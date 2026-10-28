@@ -79,14 +79,20 @@ private def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (
       let c ← get actual
       return {line with words := ["call",calleeName target internal,n.root,c.first,c.count] ++ tail,
                         callOrigin := some callee.origin}
+    | "call", [_,_], left :: right :: tail =>
+      let a ← get left
+      let b ← get right
+      if a.name == b.name then throw s!"cannot lend the same exclusive child '{left}' twice"
+      return {line with words := ["call",calleeName target internal,n.root,a.first,a.count,b.first,b.count] ++ tail,
+                        callOrigin := some callee.origin}
     | "split.call", [_,_], root :: cut :: tail =>
-      return {line with words := ["call",calleeName target internal,root,cut] ++ tail,
+      return {line with words := ["call",calleeName target (internal++"_split"),root,cut] ++ tail,
                         callOrigin := some callee.origin}
     | _, _, _ => throw s!"exclusive children of '{name}' must come from one split or a live child parameter"
   | _ => return line
 
 private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (n : Names) (d : Proc) :
-    Result Proc := do
+    Result (List Proc) := do
   let cs := children d
   let ordinary := d.args.drop cs.length
   if ordinary.any (fun s => (element? s.ty).isSome) || d.locals.any (fun s => (element? s.ty).isSome) then
@@ -95,30 +101,36 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
     unless c.live && d.yes.contains c.name && d.no.contains c.name && c.loanFrom.isNone do
       throw s!"exclusive child '{c.name}' must stay in its parameter on both exits"
   let rewrite := fun spans => d.body.mapM fun l => (lowerLine scope ids n d spans l).mapError fun e => s!"{l.location}: {e}"
-  if cs.isEmpty then return {d with body := ← rewrite []}
+  if cs.isEmpty then return [{d with body := ← rewrite []}]
   if d.foreignSymbol.isSome then throw "an exclusive child requires a checked callee"
   let some t := element? cs.head!.ty | throw "expected an exclusive child"
-  let layout : List Slot × List Slot × List Child × Array Line ← match cs with
-    | [child] => pure ([slot n.first .word,slot n.count .word],[],[⟨child.name,n.first,n.count,t⟩],#[])
+  let spans : List Child ← match cs with
+    | [child] => pure [⟨child.name,n.first,n.count,t⟩]
     | [left,right] => do
       unless element? right.ty == some t do throw "the children of one split must have the same element type"
-      pure ([slot n.cut .word], [{name := n.size, ty := .word},{name := n.right, ty := .word}],
-        [⟨left.name,"0",n.cut,t⟩,⟨right.name,n.cut,n.right,t⟩],
-        #[loc d ["buffer.len",n.size,n.root],loc d ["le",n.cut,n.size,"else",n.refusal],
-          loc d ["sub",n.right,n.size,n.cut]])
+      pure [⟨left.name,n.first,n.count,t⟩,⟨right.name,n.cut,n.right,t⟩]
     | _ => throw "a scoped callee takes one child or one pair of children"
-  let (extra,locals,spans,setup) := layout
-  let head := slot n.root (.buf t) :: extra
-  let outputs := fun (xs : List String) => head.map (·.name) ++ xs.filter (fun name => !cs.any (·.name == name))
-  let body ← rewrite spans
-  let labels := d.labels.map fun (label,i) => (label,i+setup.size)
+  let root := slot n.root (.buf t)
+  let head := root :: spans.flatMap fun c => [slot c.first .word, slot c.count .word]
+  let outputs := fun (formals : List Slot) (xs : List String) =>
+    formals.map (·.name) ++ xs.filter (fun name => !cs.any (·.name == name))
   let linked ← scope.resolve d.origin d.name
   let some name := ids.lookup linked.name | throw "missing scoped callee"
-  return {d with
-    name := name, isPrivate := true, args := head++ordinary, locals := locals++d.locals
-    yes := outputs d.yes, no := outputs d.no
-    labels := if setup.isEmpty then labels else (n.refusal,setup.size+body.size)::labels
-    body := if setup.isEmpty then body else (setup++body).push (loc d ["return","err"])}
+  let worker := {d with
+    name := name, isPrivate := true, args := head++ordinary
+    yes := outputs head d.yes, no := outputs head d.no, body := ← rewrite spans}
+  if cs.length == 1 then return [worker]
+  let splitHead := [root,slot n.cut .word]
+  let call := {loc d (["call",name,n.root,"0",n.cut,n.cut,n.right] ++ ordinary.map (·.name) ++ ["else",n.refusal]) with
+    resolvedCall := some (d.params.map Ty.var), callOrigin := some d.origin}
+  let wrapper := {d with
+    name := name++"_split", isPrivate := true, args := splitHead++ordinary
+    locals := [{name := n.size, ty := .word},{name := n.right, ty := .word}]
+    yes := outputs splitHead d.yes, no := outputs splitHead d.no
+    labels := [(n.refusal,5)], tabulate := none, byteMap := none
+    body := #[loc d ["buffer.len",n.size,n.root],loc d ["le",n.cut,n.size,"else",n.refusal],
+      loc d ["sub",n.right,n.size,n.cut],call,loc d ["return","ok"],loc d ["return","err"]]}
+  return [worker,wrapper]
 
 def lower (p : Program) : Result Program := do
   unless p.procs.any (fun d => d.args.any (fun a => (element? a.ty).isSome)) do return p
@@ -129,6 +141,6 @@ def lower (p : Program) : Result Program := do
   let ids := scope.procs.zipIdx.filterMap fun (d,i) =>
     if (children d).isEmpty then none else some (d.name,stem++"callee_"++toString i)
   let ps ← p.procs.mapM fun d => (lowerProc scope ids n d).mapError fun e => s!"{d.location}: {e}"
-  return {p with procs := exchange n.worker :: ps}
+  return {p with procs := exchange n.worker :: ps.flatten}
 
 end Vive.Values.ExclusiveSlices

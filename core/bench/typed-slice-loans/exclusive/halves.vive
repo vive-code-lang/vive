@@ -4,19 +4,10 @@ import exchange.vive
 private proc edit_children<T> in left:mutslice<T> right:mutslice<T> li:word ri:word first:T second:T reverse:word outcome?:word ok = outcome err =
   eq reverse 0 -> left_first right_first
 left_first:
-  call replace_child<T> left li first else left_failed
-  call replace_child<T> right ri second -> edited right_failed
+  call edit_pair<T> left right li ri first second 2 3 outcome ?
+  return ok
 right_first:
-  call replace_child<T> right ri second else right_failed
-  call replace_child<T> left li first -> edited left_failed
-edited:
-  set outcome 0
-  return ok
-left_failed:
-  set outcome 2
-  return ok
-right_failed:
-  set outcome 3
+  call edit_pair<T> right left ri li second first 3 2 outcome ?
   return ok
 end
 
