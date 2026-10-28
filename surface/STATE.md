@@ -38,8 +38,10 @@ Core record or stored Result. Next qualify native backing/refusal behavior, then
 implement only the reviewed private forwarding subset. Preserve the separate
 ordinary variants and do not invent a third duty-abandoning trap.
 
-Latest incoming Core call-site integration `25da158d` is being reconciled before
-publication. Historical records below retain their actual source/tool pins.
+Core call-site integration `25da158d` is preserved at `9fdfe06a`. Fresh source/tools
+at that merge repeat the full 40/160 receiver and all ten split-source pairs;
+373 Surface unit tests and the 289-page atlas pass. Those replay receipts remain
+local; committed historical records retain their actual source/tool pins.
 
 The [first resource model diagnostic](authoring/resource-pilot/DIAGNOSTIC.md)
 is complete at `bcb62cb0`, with actual Core tools `1431e7cc`: all six clients

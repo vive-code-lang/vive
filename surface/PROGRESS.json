@@ -303,7 +303,6 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Reconcile Core25da158d and replay the affected receiver before publishing",
       "Qualify independent split-result native backing/refusal behavior",
       "Implement reviewed private forwarding with flat owning exit slots; no stored Core product or hidden trap"
     ],
@@ -1590,7 +1589,7 @@
       ],
       "authoring_cohort": false
     },
-    "latest_unit_groups": 372,
+    "latest_unit_groups": 373,
     "split_source": {
       "source": "55c67a2a7df35a952b5a7038e11498e73f3d9022",
       "tools": "684f68b6da5686f74a936b946344a59d5ecd2b96",
@@ -1600,6 +1599,13 @@
       "surface_admitted": false,
       "native_execution": false,
       "review": "Core confirmed exact branch roles; named source product must flatten to private exit slots, not ordinary stored Core records"
+    },
+    "callsite_carry_replay": {
+      "source_and_tools": "9fdfe06a84447a1b56ac1e54e100e435813a9a22",
+      "reference_observations": 40,
+      "native_observations": 160,
+      "split_source_pairs": 10,
+      "raw_receipts": "Local replay; earlier committed raw records retain their original pins"
     }
   }
 }
