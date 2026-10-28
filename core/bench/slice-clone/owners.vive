@@ -1,0 +1,122 @@
+import ../../std/slice_clone.vive
+
+private proc fill in vec:Vector<owner> count:word base:word ok = err =
+  locals i:word tag:word tail:word value:owner
+  set i 0
+next:
+  lt i count else done
+  add tag base i
+  xor tail tag 90
+  owner.from value tag tail else refused
+  buffer.put vec value else held
+  add i i 1
+  jump next
+held:
+  drop value
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc collect in view:slice<owner> scan:SliceClone<owner>@view limit:word retry:word dest?:Vector<owner> completed:word ok view limit retry dest completed err view scan limit retry completed
+  locals slot:SliceCloneSlot<owner>@view item:ref<owner> clone:owner tag:word tail:word old:word
+  set completed 0
+next:
+  call slice_clone_finish<owner> view scan dest -> done pending
+pending:
+  lt completed limit else partial
+  call slice_clone_next<owner> view scan slot item else partial
+  eq retry 0 -> copy retry_one
+retry_one:
+  ref.load old item 0 else release
+  drop item
+cancel_retry:
+  call slice_clone_cancel<owner> view slot scan else cancel_retry
+  call slice_clone_next<owner> view scan slot item else partial
+  ref.load tag item 0 else release
+  eq tag old else release
+copy:
+  ref.load tag item 0 else release
+  ref.load tail item 1 else release
+  owner.from clone tag tail else release
+  drop item
+  call slice_clone_put<owner> view slot clone scan else refused_clone
+  add completed completed 1
+  jump next
+refused_clone:
+  drop clone
+  jump cancel
+release:
+  drop item
+cancel:
+  call slice_clone_cancel<owner> view slot scan else cancel
+partial:
+  call slice_clone_into_partial<owner> view scan dest -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+# Report the destination length, number of completed clones, or its content
+# digest after dropping the original vector. The two backings are independent.
+proc owners in n:word first:word stop:word extend:word prefix:word limit:word retry:word report:word result?:word ok = result err =
+  locals src:Vector<owner> dest:Vector<owner> root:ref<Vector<owner>> view:slice<owner> scan:SliceClone<owner>@view value:owner base:word copied:word length:word h:word tag:word
+  buffer.init src n else refused
+  set base 0
+  call fill src n base else discard_src
+  ref.local root src
+  call vector_slice<owner> root first stop view else invalid
+  eq extend 0 -> fresh previous
+fresh:
+  call slice_to_vec<owner> view scan else discard_view
+  jump copy
+previous:
+  buffer.init dest prefix else discard_view
+  set base 64
+  call fill dest prefix base else discard_dest
+  call vector_extend_from_slice<owner> view dest scan else discard_dest
+copy:
+  set copied 0
+  call collect view scan limit retry dest copied else unfinished
+  drop view
+  drop root
+  drop src
+  buffer.len length dest
+  set h length
+drain:
+  buffer.take dest value else done
+  owner.load tag value 0 else malformed
+  mul h h 33
+  add h h tag
+  drop value
+  jump drain
+done:
+  drop dest
+  eq report 0 -> digest size
+size:
+  select.eq result report 1 length copied
+  return ok
+digest:
+  set result h
+  return ok
+malformed:
+  drop value
+  drop dest
+  return err
+unfinished:
+  call slice_clone_into_partial<owner> view scan dest else unfinished
+discard_dest:
+  drop dest
+discard_view:
+  drop view
+  drop root
+  jump discard_src
+invalid:
+  drop root
+discard_src:
+  drop src
+refused:
+  return err
+end

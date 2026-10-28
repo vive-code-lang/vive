@@ -1,0 +1,192 @@
+import @MAP@
+
+private proc fill in table:HashMap<@T@,@T@> n:word salt:word ok = err =
+  locals i:word tag:word head:word tail:word key:@T@ value:@T@
+  set i 0
+next:
+  lt i n else done
+  shl tag i 6
+  or tag tag salt
+  @NEW_KEY@
+  xor head i 256
+  @NEW_VALUE@
+  call map_put<@T@,@T@> table key value else held_pair
+  add i i 1
+  jump next
+held_pair:
+  drop value
+held_key:
+  drop key
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc choose in tag:word predicate:word selected?:word ok = selected err =
+  locals lane:word
+  eq predicate 0 -> none all_test
+all_test:
+  eq predicate 1 -> all parity_test
+parity_test:
+  and lane tag 1
+  select.eq selected lane 0 1 0
+  eq predicate 2 -> done singleton
+singleton:
+  sub lane predicate 3
+  select.eq selected tag lane 1 0
+done:
+  return ok
+none:
+  set selected 0
+  return ok
+all:
+  set selected 1
+  return ok
+end
+
+# Keep the original or supply a newly owned replacement, independently of
+# whether this visit ultimately extracts the entry. On allocation refusal
+# refill with the original value and close the map.
+private proc apply in table:HashMap<@T@,@T@> predicate:word limit:word change:word seen:word removed:word changed:word interrupted:word ok = err =
+  locals scan:HashMapFilter<@T@,@T@> visit:HashMapFilterVisit<@T@,@T@> root:ref<HashMapFilterVisit<@T@,@T@>> view:ref<@T@> key:@T@ value:@T@ fresh:@T@ read:word tag:word bit:word overlap:word count:word selected:word head:word tail:word
+  call map_filter<@T@,@T@> table scan else refused
+  set count 0
+next:
+  lt count limit else close
+  call map_filter_next<@T@,@T@> scan visit value else close
+  ref.local root visit
+  call map_filter_key<@T@,@T@> root view else bad_root
+  @READ_KEY_REF@
+  drop view
+  drop root
+  shr tag read 6
+  set bit 1
+  shl bit bit tag
+  and overlap seen bit
+  eq overlap 0 else abort_visit
+  or seen seen bit
+  @VISIT_VALUE@
+  xor head tag 256
+  eq read head else abort_visit
+  call choose tag predicate selected else abort_visit
+  eq change 0 -> decide update
+update:
+  xor head tag 512
+  eq change 1 -> in_place replace
+in_place:
+  @EDIT_VALUE@
+  jump recorded
+replace:
+  @NEW_REPLACEMENT@
+  drop value
+  move fresh value
+recorded:
+  or changed changed bit
+decide:
+  eq selected 0 -> keep take
+keep:
+  drop selected
+keep_value:
+  call map_filter_keep<@T@,@T@> visit value scan else keep_value
+  jump next
+take:
+  drop selected
+  call map_filter_take<@T@,@T@> visit scan key else abort_visit
+  @TAKEN_KEY@
+  shr read read 6
+  eq read tag else abort_taken
+  select.eq head change 0 256 512
+  xor head tag head
+  @TAKEN_VALUE@
+  eq read head else abort_taken
+  or removed removed bit
+  drop key
+  drop value
+  add count count 1
+  jump next
+restore:
+  set interrupted 1
+refill:
+  call map_filter_keep<@T@,@T@> visit value scan else refill
+close:
+  call map_filter_close<@T@,@T@> scan table else close
+  return ok
+bad_borrow:
+  drop view
+bad_root:
+  drop root
+abort_visit:
+  call map_filter_keep<@T@,@T@> visit value scan else abort_visit
+  jump abort_scan
+abort_taken:
+  drop key
+  drop value
+abort_scan:
+  call map_filter_close<@T@,@T@> scan table else abort_scan
+refused:
+  return err
+end
+
+proc map_filter_trace in reserve:word n:word salt:word predicate:word limit:word change:word report:word result?:word ok = result err =
+  locals table:HashMap<@T@,@T@> seen:word removed:word changed:word interrupted:word remains:word tag:word head:word read:word bit:word overlap:word tail:word key:@T@ value:@T@ iter:HashMapIntoIter<@T@,@T@>
+  call map_init<@T@,@T@> table reserve else refused
+  call fill table n salt else discard
+  set seen 0
+  set removed 0
+  set changed 0
+  set interrupted 0
+  call apply table predicate limit change seen removed changed interrupted else discard
+  set remains 0
+  call map_into_iter<@T@,@T@> table iter else discard
+drain:
+  call map_into_next<@T@,@T@> iter key value else empty
+  @DRAIN_KEY@
+  and tag read 63
+  eq tag salt else bad_pair
+  shr tag read 6
+  lt tag n else bad_pair
+  set bit 1
+  shl bit bit tag
+  or overlap remains removed
+  and overlap overlap bit
+  eq overlap 0 else bad_pair
+  or remains remains bit
+  and overlap changed bit
+  select.eq head overlap 0 256 512
+  xor head tag head
+  @DRAIN_VALUE@
+  eq read head else bad_pair
+  drop key
+  drop value
+  jump drain
+empty:
+  call map_into_release_empty<@T@,@T@> iter else bad_iter
+  eq report 0 -> visits one
+one:
+  eq report 1 -> removals two
+two:
+  eq report 2 -> changes three
+three:
+  select.eq result report 3 remains interrupted
+  return ok
+visits:
+  set result seen
+  return ok
+removals:
+  set result removed
+  return ok
+changes:
+  set result changed
+  return ok
+discard:
+  drop table
+refused:
+  return err
+bad_pair:
+  drop key
+  drop value
+bad_iter:
+  drop iter
+  return err
+end

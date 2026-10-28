@@ -734,3 +734,90 @@ empty:
   call map_drain_finish_empty<K,V> drain map ?
   return ok
 end
+
+# A filter owns the table until close. A visit owns its hole and resident key
+# while the caller exclusively holds the value, including any replacement.
+resource HashMapFilter<K,V> cells:slots<HmBucket<K,V>> mask:word pos:word left:word
+resource HashMapFilterVisit<K,V> scan:HashMapFilter<K,V> hash:word key:K
+
+proc map_filter<K,V> in map:HashMap<K,V> scan?:HashMapFilter<K,V> ok scan err map
+  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word
+  unpack map cells mask
+  slots.len left cells
+  add pos mask 1
+  pack scan cells mask pos left
+  return ok
+end
+
+# Start just after an original vacancy so backshifting a wrapped cluster
+# can only bring an unvisited resident to the current hole.
+proc map_filter_next<K,V> in scan:HashMapFilter<K,V> visit?:HashMapFilterVisit<K,V> value?:V ok visit value err scan
+  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word bucket:HmBucket<K,V> hash:word key:K
+  unpack scan cells mask pos left
+  eq left 0 -> exhausted start
+start:
+  le pos mask -> probe origin
+origin:
+  set pos mask
+boundary:
+  slots.has cells pos -> previous advance
+previous:
+  sub pos pos 1
+  and pos pos mask
+  jump boundary
+advance:
+  add pos pos 1
+  and pos pos mask
+probe:
+  slots.take cells pos bucket else advance
+  unpack bucket hash key value
+  sub left left 1
+  pack scan cells mask pos left
+  pack visit scan hash key
+  return ok
+exhausted:
+  pack scan cells mask pos left
+  return err
+end
+
+proc map_filter_key<K,V> in visit:ref<HashMapFilterVisit<K,V>> key?:ref<K>@visit ok = key err =
+  ref.field key visit key
+  return ok
+end
+
+proc map_filter_keep<K,V> in visit:HashMapFilterVisit<K,V> value:V scan?:HashMapFilter<K,V> ok scan err visit value
+  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word bucket:HmBucket<K,V> hash:word key:K
+  unpack visit scan hash key
+  unpack scan cells mask pos left
+  pack bucket hash key value
+  slots.put cells pos bucket else restore
+  add pos pos 1
+  and pos pos mask
+  pack scan cells mask pos left
+  return ok
+restore:
+  unpack bucket hash key value
+  pack scan cells mask pos left
+  pack visit scan hash key
+  return err
+end
+
+# The value stays with the caller. Return the matching original key and
+# inspect this same position again if deletion moved another resident here.
+proc map_filter_take<K,V> in visit:HashMapFilterVisit<K,V> scan?:HashMapFilter<K,V> key?:K ok scan key err visit
+  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word hash:word hole:word
+  unpack visit scan hash key
+  unpack scan cells mask pos left
+  set hole pos
+  call hm_close<K,V> cells mask hole -> done done
+done:
+  pack scan cells mask pos left
+  return ok
+end
+
+proc map_filter_close<K,V> in scan:HashMapFilter<K,V> map?:HashMap<K,V> ok map err scan
+  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word
+  unpack scan cells mask pos left
+  pack map cells mask
+  return ok
+end
