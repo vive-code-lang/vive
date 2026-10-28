@@ -579,6 +579,16 @@ Use the strongest qualified direct Core programs with ordinary library reuse.
 Follow with multi-client generation/repair tasks that count API retrieval,
 diagnostics and all model turns. Source reuse alone does not pass S3.
 
+The [exact recovered comparison](tests/collections/opaque/accounting/README.md)
+now qualifies both forms and direct Core controls. Shared Surface costs 864
+tokens for three clients versus direct Core's 744/741; repeated cold closures
+also lose. The next active diagnostic is actual multi-client retrieval,
+generation and repair, with a fixed interface and bounded feedback. Preserve
+all failures, model usage and cold teaching costs; do not attribute reuse to
+agent savings before those observations exist. Core owns the next paired
+edition for its proposed borrowed map context; this accounting adds no language
+contract and does not admit Surface byte borrowing.
+
 Anchored/split-result operation lowering follows this boundary work. Keep
 physical anchor identity, target/ack phase distinctions and explicit pending
 responsibility separate; a synchronous terminal finalizer cannot settle an

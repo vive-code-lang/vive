@@ -1,0 +1,593 @@
+{
+  "status": "counted-after-qualification",
+  "counting_revision": "9890c896361f3d71f76d08178e1b7f0a0c2600e5",
+  "qualification_revisions": {
+    "surface_flat": "e498db48351e5ab01836cc2525f65c3237c565ec",
+    "surface_shared": "e498db48351e5ab01836cc2525f65c3237c565ec",
+    "core_direct": "c8d216f190220562c26af0b70957938b6e3304e2"
+  },
+  "inputs": [
+    "core/std/compaction.vive",
+    "core/std/owned_vector.vive",
+    "docs/spec/results/surface-resource-reuse-core.json",
+    "docs/spec/results/surface-resource-reuse.json",
+    "surface/tests/collections/direct/count.py",
+    "surface/tests/collections/opaque/accounting/PROTOCOL.md",
+    "surface/tests/collections/opaque/accounting/core/larger_roundtrip.vive",
+    "surface/tests/collections/opaque/accounting/core/probe.vive",
+    "surface/tests/collections/opaque/accounting/count.py",
+    "surface/tests/collections/opaque/accounting/evidence.py",
+    "surface/tests/collections/opaque/accounting/probe-cases.json",
+    "surface/tests/collections/opaque/accounting/replay.py",
+    "surface/tests/collections/opaque/accounting/shared/application.vive",
+    "surface/tests/collections/opaque/accounting/shared/bag.vive",
+    "surface/tests/collections/opaque/accounting/shared/larger_roundtrip.vive",
+    "surface/tests/collections/opaque/accounting/shared/probe.vive",
+    "surface/tests/collections/opaque/accounting/single/application.vive",
+    "surface/tests/collections/opaque/accounting/single/larger_roundtrip.vive",
+    "surface/tests/collections/opaque/accounting/single/probe.vive",
+    "surface/tests/collections/opaque/peer/fixture/cases.json",
+    "surface/tests/collections/vector/cases.json",
+    "surface/tests/collections/vector/core-direct.vive"
+  ],
+  "tokenizer_version": "0.12.0",
+  "client_order": [
+    "application",
+    "probe",
+    "larger_roundtrip"
+  ],
+  "builtin_profiles": [
+    "storage"
+  ],
+  "counts": {
+    "cl100k_base": {
+      "files": {
+        "core/std/compaction.vive": 111,
+        "core/std/owned_vector.vive": 1559,
+        "surface/tests/collections/opaque/accounting/core/larger_roundtrip.vive": 190,
+        "surface/tests/collections/opaque/accounting/core/probe.vive": 177,
+        "surface/tests/collections/opaque/accounting/shared/application.vive": 323,
+        "surface/tests/collections/opaque/accounting/shared/bag.vive": 137,
+        "surface/tests/collections/opaque/accounting/shared/larger_roundtrip.vive": 200,
+        "surface/tests/collections/opaque/accounting/shared/probe.vive": 204,
+        "surface/tests/collections/opaque/accounting/single/application.vive": 436,
+        "surface/tests/collections/opaque/accounting/single/larger_roundtrip.vive": 314,
+        "surface/tests/collections/opaque/accounting/single/probe.vive": 318,
+        "surface/tests/collections/vector/core-direct.vive": 377
+      },
+      "projects": [
+        {
+          "clients": 1,
+          "arms": {
+            "surface_flat": {
+              "authored_tokens": 436,
+              "complete_tokens": 2106,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/single/application.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/single/application.vive"
+              ],
+              "per_client_cold_authored": [
+                436
+              ],
+              "per_client_cold_complete": [
+                2106
+              ],
+              "uncached_cold_complete_total": 2106
+            },
+            "surface_shared": {
+              "authored_tokens": 460,
+              "complete_tokens": 2130,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/shared/application.vive",
+                "surface/tests/collections/opaque/accounting/shared/bag.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/shared/application.vive",
+                "surface/tests/collections/opaque/accounting/shared/bag.vive"
+              ],
+              "per_client_cold_authored": [
+                460
+              ],
+              "per_client_cold_complete": [
+                2130
+              ],
+              "uncached_cold_complete_total": 2130
+            },
+            "core_direct": {
+              "authored_tokens": 377,
+              "complete_tokens": 2047,
+              "authored_paths": [
+                "surface/tests/collections/vector/core-direct.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/vector/core-direct.vive"
+              ],
+              "per_client_cold_authored": [
+                377
+              ],
+              "per_client_cold_complete": [
+                2047
+              ],
+              "uncached_cold_complete_total": 2047
+            }
+          },
+          "authored_ratios_to_core": {
+            "surface_flat": 1.156498673740053,
+            "surface_shared": 1.220159151193634
+          },
+          "complete_ratios_to_core": {
+            "surface_flat": 1.0288226673180263,
+            "surface_shared": 1.0405471421592574
+          }
+        },
+        {
+          "clients": 2,
+          "arms": {
+            "surface_flat": {
+              "authored_tokens": 754,
+              "complete_tokens": 2424,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/single/application.vive",
+                "surface/tests/collections/opaque/accounting/single/probe.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/single/application.vive",
+                "surface/tests/collections/opaque/accounting/single/probe.vive"
+              ],
+              "per_client_cold_authored": [
+                436,
+                318
+              ],
+              "per_client_cold_complete": [
+                2106,
+                1988
+              ],
+              "uncached_cold_complete_total": 4094
+            },
+            "surface_shared": {
+              "authored_tokens": 664,
+              "complete_tokens": 2334,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/shared/application.vive",
+                "surface/tests/collections/opaque/accounting/shared/bag.vive",
+                "surface/tests/collections/opaque/accounting/shared/probe.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/shared/application.vive",
+                "surface/tests/collections/opaque/accounting/shared/bag.vive",
+                "surface/tests/collections/opaque/accounting/shared/probe.vive"
+              ],
+              "per_client_cold_authored": [
+                460,
+                341
+              ],
+              "per_client_cold_complete": [
+                2130,
+                2011
+              ],
+              "uncached_cold_complete_total": 4141
+            },
+            "core_direct": {
+              "authored_tokens": 554,
+              "complete_tokens": 2224,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/core/probe.vive",
+                "surface/tests/collections/vector/core-direct.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/core/probe.vive",
+                "surface/tests/collections/vector/core-direct.vive"
+              ],
+              "per_client_cold_authored": [
+                377,
+                177
+              ],
+              "per_client_cold_complete": [
+                2047,
+                1847
+              ],
+              "uncached_cold_complete_total": 3894
+            }
+          },
+          "authored_ratios_to_core": {
+            "surface_flat": 1.3610108303249098,
+            "surface_shared": 1.1985559566787003
+          },
+          "complete_ratios_to_core": {
+            "surface_flat": 1.089928057553957,
+            "surface_shared": 1.0494604316546763
+          }
+        },
+        {
+          "clients": 3,
+          "arms": {
+            "surface_flat": {
+              "authored_tokens": 1068,
+              "complete_tokens": 2738,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/single/application.vive",
+                "surface/tests/collections/opaque/accounting/single/larger_roundtrip.vive",
+                "surface/tests/collections/opaque/accounting/single/probe.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/single/application.vive",
+                "surface/tests/collections/opaque/accounting/single/larger_roundtrip.vive",
+                "surface/tests/collections/opaque/accounting/single/probe.vive"
+              ],
+              "per_client_cold_authored": [
+                436,
+                318,
+                314
+              ],
+              "per_client_cold_complete": [
+                2106,
+                1988,
+                1984
+              ],
+              "uncached_cold_complete_total": 6078
+            },
+            "surface_shared": {
+              "authored_tokens": 864,
+              "complete_tokens": 2534,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/shared/application.vive",
+                "surface/tests/collections/opaque/accounting/shared/bag.vive",
+                "surface/tests/collections/opaque/accounting/shared/larger_roundtrip.vive",
+                "surface/tests/collections/opaque/accounting/shared/probe.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/shared/application.vive",
+                "surface/tests/collections/opaque/accounting/shared/bag.vive",
+                "surface/tests/collections/opaque/accounting/shared/larger_roundtrip.vive",
+                "surface/tests/collections/opaque/accounting/shared/probe.vive"
+              ],
+              "per_client_cold_authored": [
+                460,
+                341,
+                337
+              ],
+              "per_client_cold_complete": [
+                2130,
+                2011,
+                2007
+              ],
+              "uncached_cold_complete_total": 6148
+            },
+            "core_direct": {
+              "authored_tokens": 744,
+              "complete_tokens": 2414,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/core/larger_roundtrip.vive",
+                "surface/tests/collections/opaque/accounting/core/probe.vive",
+                "surface/tests/collections/vector/core-direct.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/core/larger_roundtrip.vive",
+                "surface/tests/collections/opaque/accounting/core/probe.vive",
+                "surface/tests/collections/vector/core-direct.vive"
+              ],
+              "per_client_cold_authored": [
+                377,
+                177,
+                190
+              ],
+              "per_client_cold_complete": [
+                2047,
+                1847,
+                1860
+              ],
+              "uncached_cold_complete_total": 5754
+            }
+          },
+          "authored_ratios_to_core": {
+            "surface_flat": 1.435483870967742,
+            "surface_shared": 1.1612903225806452
+          },
+          "complete_ratios_to_core": {
+            "surface_flat": 1.1342170671085336,
+            "surface_shared": 1.0497100248550124
+          }
+        }
+      ]
+    },
+    "o200k_base": {
+      "files": {
+        "core/std/compaction.vive": 111,
+        "core/std/owned_vector.vive": 1561,
+        "surface/tests/collections/opaque/accounting/core/larger_roundtrip.vive": 189,
+        "surface/tests/collections/opaque/accounting/core/probe.vive": 176,
+        "surface/tests/collections/opaque/accounting/shared/application.vive": 323,
+        "surface/tests/collections/opaque/accounting/shared/bag.vive": 137,
+        "surface/tests/collections/opaque/accounting/shared/larger_roundtrip.vive": 200,
+        "surface/tests/collections/opaque/accounting/shared/probe.vive": 204,
+        "surface/tests/collections/opaque/accounting/single/application.vive": 436,
+        "surface/tests/collections/opaque/accounting/single/larger_roundtrip.vive": 314,
+        "surface/tests/collections/opaque/accounting/single/probe.vive": 318,
+        "surface/tests/collections/vector/core-direct.vive": 376
+      },
+      "projects": [
+        {
+          "clients": 1,
+          "arms": {
+            "surface_flat": {
+              "authored_tokens": 436,
+              "complete_tokens": 2108,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/single/application.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/single/application.vive"
+              ],
+              "per_client_cold_authored": [
+                436
+              ],
+              "per_client_cold_complete": [
+                2108
+              ],
+              "uncached_cold_complete_total": 2108
+            },
+            "surface_shared": {
+              "authored_tokens": 460,
+              "complete_tokens": 2132,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/shared/application.vive",
+                "surface/tests/collections/opaque/accounting/shared/bag.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/shared/application.vive",
+                "surface/tests/collections/opaque/accounting/shared/bag.vive"
+              ],
+              "per_client_cold_authored": [
+                460
+              ],
+              "per_client_cold_complete": [
+                2132
+              ],
+              "uncached_cold_complete_total": 2132
+            },
+            "core_direct": {
+              "authored_tokens": 376,
+              "complete_tokens": 2048,
+              "authored_paths": [
+                "surface/tests/collections/vector/core-direct.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/vector/core-direct.vive"
+              ],
+              "per_client_cold_authored": [
+                376
+              ],
+              "per_client_cold_complete": [
+                2048
+              ],
+              "uncached_cold_complete_total": 2048
+            }
+          },
+          "authored_ratios_to_core": {
+            "surface_flat": 1.1595744680851063,
+            "surface_shared": 1.2234042553191489
+          },
+          "complete_ratios_to_core": {
+            "surface_flat": 1.029296875,
+            "surface_shared": 1.041015625
+          }
+        },
+        {
+          "clients": 2,
+          "arms": {
+            "surface_flat": {
+              "authored_tokens": 754,
+              "complete_tokens": 2426,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/single/application.vive",
+                "surface/tests/collections/opaque/accounting/single/probe.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/single/application.vive",
+                "surface/tests/collections/opaque/accounting/single/probe.vive"
+              ],
+              "per_client_cold_authored": [
+                436,
+                318
+              ],
+              "per_client_cold_complete": [
+                2108,
+                1990
+              ],
+              "uncached_cold_complete_total": 4098
+            },
+            "surface_shared": {
+              "authored_tokens": 664,
+              "complete_tokens": 2336,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/shared/application.vive",
+                "surface/tests/collections/opaque/accounting/shared/bag.vive",
+                "surface/tests/collections/opaque/accounting/shared/probe.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/shared/application.vive",
+                "surface/tests/collections/opaque/accounting/shared/bag.vive",
+                "surface/tests/collections/opaque/accounting/shared/probe.vive"
+              ],
+              "per_client_cold_authored": [
+                460,
+                341
+              ],
+              "per_client_cold_complete": [
+                2132,
+                2013
+              ],
+              "uncached_cold_complete_total": 4145
+            },
+            "core_direct": {
+              "authored_tokens": 552,
+              "complete_tokens": 2224,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/core/probe.vive",
+                "surface/tests/collections/vector/core-direct.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/core/probe.vive",
+                "surface/tests/collections/vector/core-direct.vive"
+              ],
+              "per_client_cold_authored": [
+                376,
+                176
+              ],
+              "per_client_cold_complete": [
+                2048,
+                1848
+              ],
+              "uncached_cold_complete_total": 3896
+            }
+          },
+          "authored_ratios_to_core": {
+            "surface_flat": 1.3659420289855073,
+            "surface_shared": 1.2028985507246377
+          },
+          "complete_ratios_to_core": {
+            "surface_flat": 1.0908273381294964,
+            "surface_shared": 1.0503597122302157
+          }
+        },
+        {
+          "clients": 3,
+          "arms": {
+            "surface_flat": {
+              "authored_tokens": 1068,
+              "complete_tokens": 2740,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/single/application.vive",
+                "surface/tests/collections/opaque/accounting/single/larger_roundtrip.vive",
+                "surface/tests/collections/opaque/accounting/single/probe.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/single/application.vive",
+                "surface/tests/collections/opaque/accounting/single/larger_roundtrip.vive",
+                "surface/tests/collections/opaque/accounting/single/probe.vive"
+              ],
+              "per_client_cold_authored": [
+                436,
+                318,
+                314
+              ],
+              "per_client_cold_complete": [
+                2108,
+                1990,
+                1986
+              ],
+              "uncached_cold_complete_total": 6084
+            },
+            "surface_shared": {
+              "authored_tokens": 864,
+              "complete_tokens": 2536,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/shared/application.vive",
+                "surface/tests/collections/opaque/accounting/shared/bag.vive",
+                "surface/tests/collections/opaque/accounting/shared/larger_roundtrip.vive",
+                "surface/tests/collections/opaque/accounting/shared/probe.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/shared/application.vive",
+                "surface/tests/collections/opaque/accounting/shared/bag.vive",
+                "surface/tests/collections/opaque/accounting/shared/larger_roundtrip.vive",
+                "surface/tests/collections/opaque/accounting/shared/probe.vive"
+              ],
+              "per_client_cold_authored": [
+                460,
+                341,
+                337
+              ],
+              "per_client_cold_complete": [
+                2132,
+                2013,
+                2009
+              ],
+              "uncached_cold_complete_total": 6154
+            },
+            "core_direct": {
+              "authored_tokens": 741,
+              "complete_tokens": 2413,
+              "authored_paths": [
+                "surface/tests/collections/opaque/accounting/core/larger_roundtrip.vive",
+                "surface/tests/collections/opaque/accounting/core/probe.vive",
+                "surface/tests/collections/vector/core-direct.vive"
+              ],
+              "complete_paths": [
+                "core/std/compaction.vive",
+                "core/std/owned_vector.vive",
+                "surface/tests/collections/opaque/accounting/core/larger_roundtrip.vive",
+                "surface/tests/collections/opaque/accounting/core/probe.vive",
+                "surface/tests/collections/vector/core-direct.vive"
+              ],
+              "per_client_cold_authored": [
+                376,
+                176,
+                189
+              ],
+              "per_client_cold_complete": [
+                2048,
+                1848,
+                1861
+              ],
+              "uncached_cold_complete_total": 5757
+            }
+          },
+          "authored_ratios_to_core": {
+            "surface_flat": 1.4412955465587045,
+            "surface_shared": 1.165991902834008
+          },
+          "complete_ratios_to_core": {
+            "surface_flat": 1.1355159552424368,
+            "surface_shared": 1.050973891421467
+          }
+        }
+      ]
+    }
+  },
+  "minimum_gate_established": false,
+  "whole_agent_cost": "unmeasured",
+  "held_out": false,
+  "limits": [
+    "Visible source comparison; direct Core implements finite behavior, not an opaque public Surface API.",
+    "Whole-file provider closures are not compiled/reachable binary size.",
+    "Common observers, teaching, tools, failed authoring and repair tokens are excluded from source counts.",
+    "Core controls are locally authored and qualified, not model-generated or externally optimized."
+  ]
+}

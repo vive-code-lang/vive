@@ -102,12 +102,11 @@ interface, not evidence of compression. See [the accounting boundary](ACCOUNTING
 .venv/bin/python surface/tests/collections/opaque/count.py --output /tmp/vive-resource-counts.json
 ```
 
-The reported three-client saving is 1,068 to 864 authored tokens, counting the
-shared library once; one client instead grows from 436 to 460. These are peer
-counts pending recovery of the exact comparison inputs. The retained independent
-packet uses a different, 166-token private-finalizer library; counting it as the
-137-token original library would hide a real source boundary. These are not a
-comparison with the strongest Core controls
-or a whole-agent cost result. Neither minimum 2x gate is met. Anchored operation
+The [recovered three-client comparison](accounting/README.md) is now locally
+qualified and recounted: 1,068 flat Surface tokens versus 864 with the 137-token
+shared bag, but 744/741 for direct Core. Repeated cold closure retrieval also
+loses. The independent packet retains its different, 166-token private-finalizer
+bag. These are source counts, not a whole-agent result. Neither minimum 2x gate
+is met. Anchored operation
 states, split owner results, asynchronous finalization and host-owned resource
 transport remain separate work.

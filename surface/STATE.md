@@ -58,9 +58,16 @@ publication; the minimum source and whole-agent token gates remain open.
 
 The local count at `d0fd2f2f` records 460 tokens for the qualified modular vector
 program versus 451 for its self-contained Surface control and 377/376 for the
-strongest direct Core. Preserve this loss. Original peer multi-client controls
-are requested; do not count the independent packet's different private-finalizer
-library as the smaller original bag. See `tests/collections/opaque/ACCOUNTING.md`.
+strongest direct Core. Preserve this loss. The original seven peer multi-client
+files are now recovered and frozen unchanged at `fbd418e1`. Surface receiver
+`e498db48` passes 1,136 Reference / 4,544 native observations; direct Core
+`c8d216f1` passes 284 / 1,136 with the same tools. Counting `9890c896` records
+864 shared Surface tokens versus 744/741 direct Core for all three clients.
+Cold complete closures also lose. Read `tests/collections/opaque/accounting/README.md`.
+Publish this evidence checkpoint, then freeze a visible resource generation/repair
+pilot with fair primers, actual retrieval, failure-inclusive usage and independent
+acceptance. Do not silently treat these public tasks as held-out S3 acceptance.
+Core owns proposed D47 borrowed-map integration; no Surface borrowed view is added.
 
 The broader S1 operation corpus is frozen at `b18e297d`; its independent model
 at `5309173c` passes 13 histories, 93 intermediate checkpoints and ten policy
