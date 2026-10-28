@@ -8,8 +8,10 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2] / "core"
+sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent / "upstream"))
 from build import prepare
+from native_exports import export_sources
 
 EXPORTS = ("ogg_opus_ident", "ogg_opus_header", "ogg_opus_kind", "ogg_opus_anchor", "ogg_opus_clock")
 LACING = ("ogg_lace_table", "ogg_lace_span")
@@ -37,11 +39,7 @@ def archive_library(link, native, cc, runtime, source, sanitize, feature, export
     for name in headers:
         shutil.copyfile(HERE / name, include / name)
     objects = []
-    for name in exports:
-        c = link / (name + ".c")
-        with c.open("w") as output:
-            subprocess.run([native, "export", source, name, "vive_" + name],
-                           stdout=output, check=True)
+    for c in export_sources(native, link, [(source, exports)]):
         obj = c.with_suffix(".o")
         subprocess.run([cc, "-O2", "-fPIC", *(SANITIZERS if sanitize else []),
                         "-I", runtime or CORE / "runtime", "-c", c, "-o", obj], check=True)
