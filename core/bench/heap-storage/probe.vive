@@ -1,0 +1,125 @@
+import ../../std/binary_heap.vive
+
+private proc insert in heap:BinaryHeap<owner> id:word ok = err =
+  locals x:owner tail:word
+  xor tail id 90
+  owner.from x id tail ?
+  call heap_push<owner> heap x else held
+  return ok
+held:
+  drop x
+  return err
+end
+
+# Heap storage order need not agree across implementations. Check that each
+# parent dominates its children and fold an order-independent sum of IDs.
+private proc observe in heap:ref<BinaryHeap<owner>> h:word ok = err =
+  locals view:slice<owner> count:word cap:word size:word i:word j:word id:word sum:word first:word item:ref<owner> parent:ref<owner> cmp:word
+  call heap_len_ref<owner> heap count ?
+  call heap_capacity_ref<owner> heap cap ?
+  le count cap else invalid
+  call heap_as_slice<owner> heap view else invalid
+  slice.len size view
+  eq count size else bad_view
+  set i 0
+  set sum 0
+  set first 0
+next:
+  lt i size else finish
+  slice.get item view i else bad_view
+  ref.load id item 0 else bad_item
+  add id id 1
+  eq i 0 -> root child
+root:
+  set first id
+  jump collect
+child:
+  sub j i 1
+  shr j j 1
+  slice.get parent view j else bad_item
+  ref.cmp cmp parent item
+  drop parent
+  lt cmp 1 -> bad_item collect
+collect:
+  drop item
+  mul id id id
+  add sum sum id
+  add i i 1
+  jump next
+finish:
+  drop view
+  mul h h 33
+  add h h count
+  mul h h 33
+  add h h first
+  mul h h 33
+  add h h sum
+  return ok
+bad_item:
+  drop item
+bad_view:
+  drop view
+invalid:
+  return err
+end
+
+proc heap_storage_trace in n:word cap:word extra:word mode:word result?:word ok = result err =
+  locals heap:BinaryHeap<owner> view:ref<BinaryHeap<owner>> i:word ok_flag:word exact:word item:owner id:word h:word
+  call heap_init<owner> heap cap ?
+  set i 0
+fill:
+  lt i n else before
+  call insert heap i else bad_heap
+  add i i 1
+  jump fill
+before:
+  set h 7
+  ref.local view heap
+  call observe view h else bad_view
+  drop view
+  lt mode 2 -> capacity clear
+clear:
+  call heap_clear<owner> heap else bad_heap
+capacity:
+  and exact mode 1
+  eq exact 0 -> geometric precise
+geometric:
+  call heap_reserve<owner> heap extra -> reserved refused_grow
+precise:
+  call heap_reserve_exact<owner> heap extra -> reserved refused_grow
+reserved:
+  set ok_flag 1
+  jump after
+refused_grow:
+  set ok_flag 0
+after:
+  mul h h 33
+  add h h ok_flag
+  ref.local view heap
+  call observe view h else bad_view
+  drop view
+  call insert heap n else bad_heap
+  ref.local view heap
+  call observe view h else bad_view
+  drop view
+drain:
+  call heap_pop<owner> heap item else done
+  owner.load id item 0 else bad_item
+  mul h h 33
+  add h h id
+  drop item
+  jump drain
+done:
+  call heap_drop<owner> heap else invalid
+  set result h
+  return ok
+bad_item:
+  drop item
+  jump bad_heap
+bad_view:
+  drop view
+bad_heap:
+  call heap_drop<owner> heap -> invalid invalid
+invalid:
+  return err
+end
