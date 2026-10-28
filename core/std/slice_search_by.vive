@@ -1,0 +1,74 @@
+import storage
+
+private record SliceSearch<T> anchored slice<T> base:word remaining:word found:word
+private record SearchProbe<T> anchored slice<T> base:word middle:word remaining:word
+
+# The caller owns its comparison state. The empty slice is already finished.
+proc slice_binary_search_by<T> in data:slice<T> scan?:SliceSearch<T>@data ok = scan err =
+  locals base:word size:word found:word
+  set base 0
+  slice.len size data
+  set found 0
+  pack scan base size found
+  return ok
+end
+
+# Each successful probe returns the original resident. Its pending decision
+# belongs to this same slice, including when the last comparison repeats a slot.
+proc slice_search_probe<T> in data:slice<T> scan:SliceSearch<T>@data pending?:SearchProbe<T>@data item?:ref<T>@data ok data pending item err data scan
+  locals base:word size:word found:word half:word middle:word remaining:word
+  unpack scan base size found
+  eq size 0 -> finished compare
+compare:
+  shr half size 1
+  add middle base half
+  slice.get item data middle else finished
+  sub remaining size half
+  select.eq remaining half 0 0 remaining
+  pack pending base middle remaining
+  return ok
+finished:
+  pack scan base size found
+  return err
+end
+
+# The ordering uses the same less/equal/greater words as ref.cmp. An invalid
+# word leaves the pending decision available for correction.
+proc slice_search_answer<T> in data:slice<T> pending:SearchProbe<T>@data order:word scan?:SliceSearch<T>@data ok data order scan err =
+  locals base:word middle:word remaining:word found:word
+  le order 2 else invalid
+  unpack pending base middle remaining
+  eq remaining 0 -> last narrow
+narrow:
+  select.lt base order 2 middle base
+  set found 0
+  jump ready
+last:
+  select.eq found order 1 1 0
+  add middle base 1
+  select.eq base order 0 middle base
+ready:
+  pack scan base remaining found
+  return ok
+invalid:
+  return err
+end
+
+proc slice_partition_answer<T> in data:slice<T> pending:SearchProbe<T>@data before:word scan?:SliceSearch<T>@data ok data before scan err =
+  locals order:word
+  select.eq order before 0 2 0
+  call slice_search_answer<T> data pending order scan ?
+  return ok
+end
+
+# A miss returns its insertion position. A hit returns a matching position.
+proc slice_search_result<T> in data:slice<T> scan:SliceSearch<T>@data pos?:word found?:word ok data pos found err data scan
+  locals remaining:word
+  unpack scan pos remaining found
+  eq remaining 0 -> done incomplete
+incomplete:
+  pack scan pos remaining found
+  return err
+done:
+  return ok
+end
