@@ -344,6 +344,7 @@ inductive ScalarInstr where
   | ofWord (p : IEEE.Precision) (a : Arg)
   | convert (src dst : IEEE.Precision) (a : Nat)
   | neg (p : IEEE.Precision) (a : Nat)
+  | sqrt (p : IEEE.Precision) (a : Nat)
   | binary (p : IEEE.Precision) (op : IEEE.Binary) (a b : Nat)
   | fma (p : IEEE.Precision) (a b c : Nat)
   deriving Repr, Inhabited
@@ -351,13 +352,13 @@ inductive ScalarInstr where
 def ScalarInstr.inputs : ScalarInstr → List Nat
   | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
   | .fromBits _ (.lit _) | .ofWord _ (.lit _) => []
-  | .bits _ i | .convert _ _ i | .neg _ i => [i]
+  | .bits _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
   | .binary _ _ a b => [a,b]
   | .fma _ a b c => [a,b,c]
 
 def ScalarInstr.arithmetic : ScalarInstr → Bool
   | .fromBits .. | .bits .. | .neg .. => false
-  | .ofWord .. | .convert .. | .binary .. | .fma .. => true
+  | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
 
 inductive Op where
   | scalar (dst : Nat) (instr : ScalarInstr)

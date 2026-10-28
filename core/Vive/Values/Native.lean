@@ -158,6 +158,9 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
   | .bits _ i => return r i
   | .convert p q i => return bits q (cast q (load p i))
   | .neg p i => return r i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"
+  | .sqrt p i =>
+    let fn := if p == .binary32 then "sqrtf(" else "sqrt("
+    return bits p (fn ++ load p i ++ ")")
   | .binary p fn i j =>
     let token := match fn with | .add => " + " | .sub => " - " | .mul => " * " | .div => " / "
     return bits p (load p i ++ token ++ load p j)
@@ -474,7 +477,7 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
     if let some symbol := proc.decl.foreignSymbol then
       if symbol == exported then
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-      if fpEnvironment && (symbol.startsWith "vv_ieee_" || ["fma","fmaf"].contains symbol) then
+      if fpEnvironment && fpRuntimeSymbol symbol then
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
       if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
           widths.any (fun width => signedName namePrefix width == symbol) ||
