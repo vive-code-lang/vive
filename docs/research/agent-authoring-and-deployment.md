@@ -1,6 +1,6 @@
 # Smaller decisions, smaller programs
 
-Research review: 2026-10-26. These are proposed experiments for Surface and its agreed Core boundary. The experiments remain candidates rather than production syntax decisions or new proofs. The bounded scalar [source probe](authoring/README.md) and [procedure-sharing experiment](CALL_SHARING.md) now have implementation evidence; neither meets the whole-agent or deployment acceptance gates. The [S0 specification](spec/SPEC.md) remains the concrete source candidate; the [plan](PLAN.md) and [token protocol](TOKENS.md) control acceptance.
+Research review: 2026-10-26. These are proposed experiments for Surface and its agreed Core boundary. The experiments remain candidates rather than production syntax decisions or new proofs. The bounded scalar [source probe](../../surface/authoring/README.md) and [procedure-sharing experiment](../../surface/CALL_SHARING.md) now have implementation evidence; neither meets the whole-agent or deployment acceptance gates. The [S0 specification](../../surface/spec/SPEC.md) remains the concrete source candidate; the [plan](../../surface/PLAN.md) and [token protocol](../../surface/TOKENS.md) control acceptance.
 
 The most promising direction is to make agents supply the decisions that determine behavior, while the compiler reconstructs routine wiring from checked contracts. Carry those same contracts far enough through compilation to avoid unnecessary representations, duplicated bodies and runtime dependencies. This connects authoring cost with deployment cost without assuming that fewer source tokens automatically produce a smaller binary.
 
@@ -22,7 +22,7 @@ The candidate contribution is the combination and its demonstrated economics: le
 
 ## Experiment A: edit a typed decision
 
-A bounded [body-edit prototype](EDITING.md) now validates whole modules and source revisions before atomic publication. It does not yet bind compiler/dependency context or present typed holes/resource duties. The six-task format replay records a modest 6.6% token reduction with explicit exclusions; the whole-agent hypothesis remains open.
+A bounded [body-edit prototype](../../surface/EDITING.md) now validates whole modules and source revisions before atomic publication. It does not yet bind compiler/dependency context or present typed holes/resource duties. The six-task format replay records a modest 6.6% token reduction with explicit exclusions; the whole-agent hypothesis remains open.
 
 Make a function body or expression hole a compiler-supported work item. Its response contains the expected result, usable values, access/custody facts, admitted effects, outstanding terminal duties and a small relevant operation set. The agent proposes a change against that exact context; the compiler validates the transaction before applying it.
 
@@ -60,7 +60,7 @@ Resource handling repeats two different things: necessary decisions and mechanic
 
 For example, a caller that transforms `Applied(receipt)` but forwards `Refused(request)` and `Unknown(pending)` unchanged could state a checked forwarding rule for those two alternatives. The compiler can expand the corresponding branches if the result contracts match exactly. This is a candidate generalization of ordinary error propagation, not permission to discard the pending owner or silently combine distinct outcomes.
 
-An ordinary lexical scope could similarly apply a library's explicitly admitted file-close policy without repeating cleanup on every exit. It cannot choose transaction commit versus abort, invent asynchronous completion, or equate a close attempt with remote acknowledgement. Those remain explicit policy/outcome contracts. Preserve SSH alongside files, locks, cursors, sockets, task handles, GPU submissions and the other [resource profiles](RESOURCES.md).
+An ordinary lexical scope could similarly apply a library's explicitly admitted file-close policy without repeating cleanup on every exit. It cannot choose transaction commit versus abort, invent asynchronous completion, or equate a close attempt with remote acknowledgement. Those remain explicit policy/outcome contracts. Preserve SSH alongside files, locks, cursors, sockets, task handles, GPU submissions and the other [resource profiles](../../surface/RESOURCES.md).
 
 Evaluate both expanded branches and compact forwarding on success, refusal, cancellation, partial initialization and ambiguous external outcomes. Reject the compact form if diagnostics become materially harder, the contract is more expensive to retrieve, or error behavior changes. General phase/instance checking depends on closing the recorded Core source/native gap; the separate formal models are not an implementation shortcut.
 
@@ -104,7 +104,7 @@ A new executable format, assembler or ISA is not the first implementation priori
 
 ## What the existing numbers do and do not predict
 
-These are historical records from the [size study](../docs/vive/14-size-optimization.md) and [pinned Defra baselines](../docs/vive/15-defra-baselines.md), not new runs:
+These are historical records from the [size study](../vive/14-size-optimization.md) and [pinned Defra baselines](../vive/15-defra-baselines.md), not new runs:
 
 | Observation | Interpretation |
 | --- | --- |

@@ -6,6 +6,9 @@ Status: research baseline, 2026-10-24. The language name is Vive, confirmed on 2
 
 The initial workspace contains only `prompt/1_Intro.txt` (186 lines). There is no CoLang source, compiler, test suite, dependency manifest, Git metadata, or existing site to reuse. The prompt is preserved unchanged. New documentation follows `docs/vive/`. No existing implementation was renamed.
 
+The original brief now lives at [docs/project-brief.txt](../project-brief.txt);
+the paragraph above describes the initial workspace, not the current tree.
+
 Read-only inspection found adjacent DefraDB checkouts. The local Rust checkout at `../source/rustradb` is commit `571980792e8c936335ae97ff6bba879f6325c7b0`; the local Go checkout is `c337529f68afa65de207dddf4f687b647844bfa6`. The local Rust README describes about 85% completion and redb storage. The public default branch describes Regolith and fuller parity. These are different snapshots; neither is a verified current parity baseline. Public commit pins and feature manifests must govern the final comparison. The local Rust release profile already enables LTO, one codegen unit, and stripping: weak default Rust builds are an inappropriate opponent.
 
 Available tools include Python 3.12.7, rustc 1.87.0, Clang 18.1.8, Node, and Go. Browser automation packages and cached engines are present outside this workspace. Their availability does not establish target support or benchmark results.

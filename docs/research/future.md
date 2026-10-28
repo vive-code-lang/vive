@@ -1,6 +1,6 @@
 # Future research
 
-These are retained leads, not current implementation commitments. Revisit each only when its entry conditions are met; preserve the active [Surface plan](../surface/PLAN.md) and [Core design](../core/DESIGN.md).
+These are retained leads, not current implementation commitments. Revisit each only when its entry conditions are met; preserve the active [Surface plan](../../surface/PLAN.md) and [Core design](../../core/DESIGN.md).
 
 ## FR-001 · Interactive compilation and live updates
 

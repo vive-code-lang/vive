@@ -13,7 +13,7 @@ def prove_layouts(layouts):
     try:
         import z3
     except ImportError:
-        raise RuntimeError('This experiment requires .venv/bin/pip install -r requirements-research.txt')
+        raise RuntimeError('This experiment requires .venv/bin/pip install -r requirements/research.txt')
     maximum=(1<<64)-1
     results=[]
     for layout in layouts:

@@ -30,6 +30,8 @@ SURFACE = ROOT / 'surface'
 SPEC_DOCS = ROOT / 'docs/spec'
 SITE = ROOT / 'site'
 PAGES = [
+ ('README','Documentation map'), ('research/README','Cross-layer research'),
+ ('research/async-operation-contracts','Async operation contracts'),
  ('index','Executive recommendation'), ('01-feasibility','Feasibility & inventory'),
  ('../surface/spec/SPEC','Surface language specification'), ('../core/spec/SPEC','Core language specification'),
  ('spec/README','Keeping the specifications aligned'),
@@ -37,7 +39,7 @@ PAGES = [
  ('surface/DECISIONS','Surface decisions'), ('surface/CORE_INTERFACE','Surface to Core'),
  ('surface/RESEARCH','Surface evidence map'),
  ('surface/TOKENS','Surface token target'), ('surface/SYNTAX','Surface source experiments'),
- ('surface/EXPERIMENTS','Agent authoring & deployment experiments'),
+ ('research/agent-authoring-and-deployment','Agent authoring & deployment experiments'),
  ('surface/TESTING','Surface behavior & integration tests'), ('surface/STATE','Resume Surface development'),
  ('surface/FEATURES','Recovered features & guarantees'), ('surface/RESOURCES','Resource protocol coverage'),
  ('06-language-specification','Historical 0.1 grammar'), ('07-resources-and-ssh','Resource protocols & examples'),
@@ -73,7 +75,11 @@ def shell(title, content, prefix='', active='', article=False, toc=''):
     side = f'<aside class="sidebar" id="navigation">{sidebar(prefix, active)}</aside>' if article else ''
     primary = (f'<a href="{prefix}surface/spec/SPEC.html">Specification</a><a href="{prefix}docs/02-language-audit.html">The audit</a><a href="{prefix}docs/13-roadmap.html">Roadmap</a>' if article else f'<a href="{prefix}index.html#research">Research</a><a href="{prefix}index.html#binary-size">Results</a><a href="{prefix}index.html#defradb">DefraDB</a><a href="{prefix}surface/spec/SPEC.html">Specification</a>')
     overview_assets=f'<link rel="stylesheet" href="{prefix}assets/overview.css"><script src="{prefix}assets/overview.js" defer></script>' if not article else ''
-    article_label = 'Surface / development context' if active.startswith('surface/') else 'Research specification / revision 0.1'
+    article_label = ('Surface / development context' if active.startswith('surface/') else
+                     'Cross-layer research' if active.startswith('research/') else
+                     'Design system' if active.startswith('design/') else
+                     'Documentation map' if active == 'README' else
+                     'Research specification / revision 0.1')
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)} - Vive</title>
@@ -120,6 +126,7 @@ def build():
     shutil.copytree(DOCS / 'research', SITE / 'docs/research',
                     ignore=shutil.ignore_patterns('*.md', '__pycache__', '*.pyc'))
     shutil.copytree(ROOT / 'docs/third-party', SITE / 'docs/third-party')
+    shutil.copy(ROOT / 'docs/project-brief.txt', SITE / 'docs/project-brief.txt')
     shutil.copytree(SPEC_DOCS, SITE / 'docs/spec', ignore=shutil.ignore_patterns('*.md'))
     for record in DOCS.glob('*.json'):
         shutil.copy(record, SITE / 'docs' / record.name)
@@ -143,13 +150,23 @@ def build():
     sources += sorted((SURFACE / 'tests/public-outcomes/nullary').glob('*.md'))
     sources += sorted((SURFACE / 'tests/libraries/consumed-words').glob('*.md'))
     sources += sorted((SURFACE / 'tests/collections/direct').glob('*.md'))
-    for source in sources:
+    sources += [ROOT / 'docs/README.md']
+    sources += sorted((ROOT / 'docs/research').rglob('*.md'))
+    sources += sorted((ROOT / 'docs/design').rglob('*.md'))
+
+    def relative_document(source):
         if source.is_relative_to(SURFACE):
-            relative = Path('surface') / source.relative_to(SURFACE)
-        elif source.is_relative_to(SPEC_DOCS):
-            relative = Path('spec') / source.relative_to(SPEC_DOCS)
-        else:
-            relative = source.relative_to(DOCS) if source.is_relative_to(DOCS) else Path(source.name)
+            return Path('surface') / source.relative_to(SURFACE)
+        if source.is_relative_to(DOCS):
+            return source.relative_to(DOCS)
+        return source.relative_to(ROOT / 'docs')
+
+    document_urls = {source.resolve(): Path('docs') / relative_document(source).with_suffix('.html')
+                     for source in sources}
+    if len(set(document_urls.values())) != len(document_urls):
+        raise ValueError('Documentation sources collide at a generated URL')
+    for source in sources:
+        relative = relative_document(source)
         text = source.read_text()
         title = next((line[2:] for line in text.splitlines() if line.startswith('# ')), source.stem)
         parser = markdown.Markdown(extensions=['fenced_code','tables','toc','sane_lists'], extension_configs={'toc': {'toc_depth': '2-3'}})
@@ -171,6 +188,15 @@ def build():
                     link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
                 else:
                     target = (source.parent / source_path).resolve()
+                    if target in document_urls and not re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment):
+                        web_path = posixpath.relpath(document_urls[target].as_posix(),
+                                                    (Path('docs') / relative.parent).as_posix())
+                        return attribute+'="'+urlunsplit(('', '', web_path, parsed.query, parsed.fragment))+'"'
+                    if (target.is_relative_to(ROOT / 'assets') or
+                            target in (ROOT / 'LICENSE', ROOT / 'NOTICE', ROOT / 'docs/project-brief.txt')):
+                        web_path = posixpath.relpath(target.relative_to(ROOT).as_posix(),
+                                                    (Path('docs') / relative.parent).as_posix())
+                        return attribute+'="'+urlunsplit(('', '', web_path, parsed.query, parsed.fragment))+'"'
                     if target in [ROOT / layer / ('spec/SPEC' + extension) for layer in ('surface', 'core') for extension in ('.md', '.html')]:
                         destination = target.relative_to(ROOT).with_suffix('.html')
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())

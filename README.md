@@ -62,4 +62,4 @@ Then open [localhost:8787](http://localhost:8787).
 
 <p align="center"><strong>Made for agents. Rooting for you.</strong></p>
 
-<p align="center"><a href="LICENSE">Apache 2.0 with LLVM exception</a> &middot; <a href="docs/design-identity.md">Design identity &amp; assets</a></p>
+<p align="center"><a href="docs/README.md">Documentation</a> &middot; <a href="LICENSE">Apache 2.0 with LLVM exception</a> &middot; <a href="docs/design-identity.md">Design identity &amp; assets</a></p>

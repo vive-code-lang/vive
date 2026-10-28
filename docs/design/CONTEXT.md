@@ -1,4 +1,4 @@
-## Design Context
+# Design context
 
 ### Users
 The brief names people directing coding agents and engineers evaluating language semantics, safety, deployment, and DefraDB compatibility. Their first job is to inspect a research-backed design and reproduce its experiments in a local browser.

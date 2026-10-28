@@ -34,7 +34,7 @@ experiments:
 	$(PYTHON) scripts/build_results.py
 
 size-research:
-	$(PYTHON) -m pip install -r requirements-research.txt
+	$(PYTHON) -m pip install -r requirements/research.txt
 	./vive experiment size-optimization
 	./vive experiment generic-sharing
 	$(PYTHON) scripts/verify_size.py
@@ -48,7 +48,7 @@ proof:
 	$(PYTHON) scripts/check_lean.py
 
 brand:
-	$(PYTHON) -m pip install -r requirements-brand.txt
+	$(PYTHON) -m pip install -r requirements/brand.txt
 	$(PYTHON) scripts/build_theme.py --check
 	node scripts/prepare_golden_swing.cjs
 	$(PYTHON) scripts/build_brand_assets.py

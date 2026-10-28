@@ -81,7 +81,7 @@ Remove repeated labels, instruction temporaries, private slot partitions, routin
 
 The [syntax lessons](SYNTAX.md) identify boundary access modes, direct outcome alternatives, scoped task observations and compositional values as leading mechanisms to test. The [feature ledger](FEATURES.md) prevents recovered guarantees from being lost during simplification.
 
-The [authoring and deployment experiments](EXPERIMENTS.md) propose concrete alternatives beyond conventional source spelling and connect contract preservation to code sharing. Their prior-art review, bounded experiments and rejection criteria inform S2/S3 and S6; they introduce no new frozen syntax, Core implementation or measured savings.
+The [authoring and deployment experiments](../docs/research/agent-authoring-and-deployment.md) propose concrete alternatives beyond conventional source spelling and connect contract preservation to code sharing. Their prior-art review, bounded experiments and rejection criteria inform S2/S3 and S6; they introduce no new frozen syntax, Core implementation or measured savings.
 
 ## Realistic path from the master findings
 

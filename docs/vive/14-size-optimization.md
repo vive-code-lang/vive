@@ -130,7 +130,7 @@ At this arithmetic experiment round, full Go/Rust/candidate builds, Lens-engine 
 ## Reproduce and inspect
 
 ```bash
-.venv/bin/pip install -r requirements-research.txt
+.venv/bin/pip install -r requirements/research.txt
 ./vive experiment size-optimization
 ./vive experiment generic-sharing
 .venv/bin/python scripts/verify_size.py

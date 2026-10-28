@@ -75,7 +75,7 @@ see the [real-file loop corpus](tests/resources/loops/README.md).
 | [Recovered features](FEATURES.md) | Feature-by-feature preservation, evidence, limits and acceptance |
 | [Resource protocols](RESOURCES.md) | Shared checking model and 24 resource profiles, including SSH |
 | [Syntax lessons](SYNTAX.md) | Surface candidates recovered from the earlier design |
-| [Authoring and deployment experiments](EXPERIMENTS.md) | Prior art, compact decision edits and contract-aware code sharing to evaluate |
+| [Authoring and deployment experiments](../docs/research/agent-authoring-and-deployment.md) | Prior art, compact decision edits and contract-aware code sharing to evaluate |
 | [Checked body edits](EDITING.md) | Experimental source-revision validation, atomic publication and independent tests |
 | [Shared scalar calls](CALL_SHARING.md) | Optional procedure sharing, native evidence and unchanged default |
 | [Checkpoint](PROGRESS.json) | Machine-readable implementation status and next milestone |

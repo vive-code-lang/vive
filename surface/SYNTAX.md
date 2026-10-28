@@ -58,7 +58,7 @@ The same machinery should serve SSH, files, sockets, cursors, locks, task handle
 
 ## Selection rule
 
-The [authoring experiments](EXPERIMENTS.md) extend these lessons with revision-bound typed edits, outcome forwarding and bounded dependency inference. They include direct prior art and rejection criteria; their sketches are not additional S0 grammar productions.
+The [authoring experiments](../docs/research/agent-authoring-and-deployment.md) extend these lessons with revision-bound typed edits, outcome forwarding and bounded dependency inference. They include direct prior art and rejection criteria; their sketches are not additional S0 grammar productions.
 
 Use the [token protocol](TOKENS.md) to compare familiar text, compact text and structured edits with identical semantics and API access. Retain canonical spelling, bounded local inference and clear errors. Do not choose punctuation by character count, hide required API information in the benchmark setup, or advertise a one-shot guarantee from a grammar mask.
 

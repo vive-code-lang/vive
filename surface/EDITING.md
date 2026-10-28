@@ -147,4 +147,4 @@ Including serialized complete-source context, revisions, requests and actual rep
 .venv/bin/python surface/authoring/edit_cost.py --report /tmp/vive-edit-cost.json
 ```
 
-The useful demonstrated property is checked publication under a source revision. Full typed decision contexts, multi-file transactions and whole-agent economics remain Experiment A follow-ups in [the research plan](EXPERIMENTS.md).
+The useful demonstrated property is checked publication under a source revision. Full typed decision contexts, multi-file transactions and whole-agent economics remain Experiment A follow-ups in [the research plan](../docs/research/agent-authoring-and-deployment.md).

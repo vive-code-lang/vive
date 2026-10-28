@@ -113,7 +113,7 @@ def main():
         'At this arithmetic experiment round, full Go/Rust/candidate builds, Lens-engine substitution, independent database parity suites and complete installed footprint were unrun. The later [pinned application baseline investigation](15-defra-baselines.md) records toolchain setup and actual build/check progress. No feature-equivalent Defra size victory is claimed. The [parity gate](10-defradb-parity.md) remains mandatory; removing Lens or networking does not satisfy it.', '',
         '## Reproduce and inspect', '',
         '```bash',
-        '.venv/bin/pip install -r requirements-research.txt',
+        '.venv/bin/pip install -r requirements/research.txt',
         './vive experiment size-optimization',
         './vive experiment generic-sharing',
         '.venv/bin/python scripts/verify_size.py',

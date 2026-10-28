@@ -1,0 +1,30 @@
+# Vive research
+
+Research that spans the language, compiler, runtime and agent workflow belongs
+here. Each study distinguishes inspected source, tested behavior, modeled
+guarantees and proposed work. The implementation plans remain with their layers.
+
+| Study | Scope and state |
+| --- | --- |
+| [Checked async operation contracts](async-operation-contracts.md) | Nuclei source research and independent Opus 5.5 xhigh review; staged cancellation, completion and buffer-custody work; no async/runtime adoption |
+| [Agent authoring and deployment](agent-authoring-and-deployment.md) | Prior art and experiments connecting compact agent decisions, checked editing and code sharing; candidates and measured subsets stay distinct |
+| [Future leads](future.md) | Deferred work, including ra-jit-style incremental compilation after feature/performance gates |
+
+## Retained research and evidence
+
+The earlier research series and experiment bundles keep their recorded locations
+so source pins, reproduction scripts and historical result paths stay together.
+Use this index to find the cross-layer material without duplicating it.
+
+| Collection | Read first |
+| --- | --- |
+| Language design and prior art | [100-language audit](../vive/02-language-audit.md), [first principles](../vive/17-first-principles.md), [architecture](../vive/04-architecture.md) |
+| Resource and concurrency guarantees | [Recovered Surface/Core design](../vive/20-vive-2-design.md), [resources and SSH](../vive/07-resources-and-ssh.md), [parallelism](../vive/08-parallelism.md) |
+| Binary size and deployment | [Size studies](../vive/14-size-optimization.md), [deployment](../vive/09-deployment-and-size.md), [evaluation](../vive/11-evaluation.md) |
+| Application research | [DefraDB source investigation](../vive/research/defradb-2026-10-25/README.md), [substitution study](../vive/research/defradb-substitution.md) |
+| Formal evidence | [Independent Lean model](../vive/19-lean-core.md), [Core guarantee boundaries](../../core/DESIGN.md) |
+
+Layer-specific syntax, decisions and active progress belong in
+[`surface/`](../../surface/README.md) and [`core/`](../../core/README.md).
+Tests and raw measurements stay beside the code or in their established result
+bundles. Broad new research goes here and links to the relevant development phase.
