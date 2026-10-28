@@ -7,6 +7,8 @@ private proc filter_trace in q:Deque<@T@> limit:word predicate:word mode:word h:
   locals scan:DequeFilter<@T@> visit:DequeFilterVisit<@T@> item:@T@ anchor:ref<DequeFilter<@T@>> view:ref<@T@> seen:word tag:word keep:word
   call deque_filter<@T@> q scan else refused
   set seen 0
+  set tag 0
+  set keep 0
 next:
   lt seen limit else close
   ref.local anchor scan
@@ -57,7 +59,7 @@ refused:
   return err
 end
 
-private proc decide in tag:word predicate:word keep?:word ok = keep err = keep
+private proc decide in tag:word predicate:word keep:word ok = err =
   eq predicate 0 -> yes some
 some:
   eq predicate 1 -> no parity
@@ -78,7 +80,7 @@ no:
 end
 
 proc retained in cap:word n:word front:word limit:word predicate:word mode:word result?:word ok = result err =
-  locals q:Deque<@T@> item:@T@ i:word h:word size:word view:ref<Deque<@T@>>
+  locals q:Deque<@T@> item:@T@ i:word h:word size:word
   call deque_init<@T@> q cap else refused
   set i 0
 fill:
@@ -95,11 +97,6 @@ advance:
 run:
   set h 11
   call filter_trace q limit predicate mode h else cleanup
-  ref.local view q
-  call deque_capacity_ref<@T@> view size else bad_view
-  drop view
-  mul h h 33
-  add h h size
   call deque_len<@T@> q size else cleanup
   mul h h 33
   add h h size
@@ -111,9 +108,6 @@ empty:
 done:
   set result h
   return ok
-bad_view:
-  drop view
-  jump cleanup
 lost:
   call dispose_item item -> cleanup cleanup
 cleanup:

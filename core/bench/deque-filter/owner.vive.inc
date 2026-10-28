@@ -12,7 +12,7 @@ refused:
   return err
 end
 
-private proc read_tag in item:ref<Resident> tag?:word ok = tag err =
+private proc read_tag in item:ref<Resident> tag:word ok = err =
   locals box:ref<owner>
   ref.field box item payload
   ref.load tag box 0 else failed

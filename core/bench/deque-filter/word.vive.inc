@@ -6,7 +6,7 @@ private proc create_item in id:word item?:word ok = item err =
   return ok
 end
 
-private proc read_tag in item:ref<word> tag?:word ok = tag err =
+private proc read_tag in item:ref<word> tag:word ok = err =
   ref.word tag item
   and tag tag 7
   return ok
