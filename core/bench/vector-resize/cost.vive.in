@@ -37,7 +37,7 @@ proc resize_cost in n:word cap:word target:word seed:word result?:word ok = resu
 fill:
   lt i n else resize
   @INITIAL@
-  buffer.put vec item else broken
+  buffer.put vec item else bad_put
   add i i 1
   add pos pos 1
   jump fill
@@ -52,14 +52,16 @@ drain:
   drop item
   jump drain
 release:
-  buffer.release_empty vec else broken
+  buffer.release_empty vec else bad_release
   set result h
   return ok
 cleanup:
   drop vec
 refused:
   return err
-broken:
+bad_put:
+  fault
+bad_release:
   fault
 bad_key:
   fault
