@@ -191,7 +191,7 @@ end
 private record HashSetReturned<K> replaced:word key:K
 
 proc set_replace<K:key> in set:HashSet<K> key:K returned?:HashSetReturned<K> ok set err set returned
-  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word old:K replaced:word inserted:word
+  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word old:K replaced:word inserted:word cap:word at:word link:word
   unpack set cells meta mask top free
   value.hash hash key
   call set_find<K> cells meta mask key hash pred i else absent
@@ -202,6 +202,21 @@ proc set_replace<K:key> in set:HashSet<K> key:K returned?:HashSetReturned<K> ok 
   pack returned replaced old
   return err
 absent:
+  # The miss already located the zero link. With spare dense storage,
+  # install the key there without walking the same bucket a second time.
+  eq free 0 else insert
+  slots.capacity cap cells
+  lt top cap else insert
+  add at mask 1
+  add at at top
+  owner.store meta at 0 else broken
+  add link top 1
+  owner.store meta pred link else broken
+  slots.put cells top key else broken
+  set top link
+  pack set cells meta mask top free
+  return ok
+insert:
   pack set cells meta mask top free
   call set_insert<K> set key inserted else refused
   return ok
