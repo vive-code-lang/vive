@@ -497,3 +497,208 @@ proc natural_http_stock_request in wire:bytes collection:bytes method?:word id_a
   call http_decode wire collection 1 method id_at id_len body_at body_len show_deleted selector_at selector_len ?
   return ok
 end
+
+private proc http_hex in byte:word value?:word ok = value err =
+  locals digit:word lower:word
+  sub digit byte 48
+  lt digit 10 -> decimal letter
+decimal:
+  set value digit
+  return ok
+letter:
+  or lower byte 32
+  sub digit lower 97
+  lt digit 6 ?
+  add value digit 10
+  return ok
+end
+
+# A URL query value from Go's form encoder consists of unreserved ASCII,
+# a plus for space, and percent-escaped octets. Decode one complete octet.
+private proc http_query_octet in text:bytes at:word next?:word value?:word ok = next value err =
+  locals ch:word lower:word digit:word pos:word high:word low:word
+  bytes.load ch text at ?
+  eq ch 37 -> percent plus
+plus:
+  eq ch 43 -> space letter
+space:
+  set ch 32
+  jump plain
+letter:
+  or lower ch 32
+  sub lower lower 97
+  lt lower 26 -> plain number
+number:
+  sub digit ch 48
+  lt digit 10 -> plain dash
+dash:
+  eq ch 45 -> plain dot
+dot:
+  eq ch 46 -> plain underscore
+underscore:
+  eq ch 95 -> plain tilde
+tilde:
+  eq ch 126 ?
+plain:
+  set value ch
+  add next at 1
+  return ok
+percent:
+  add pos at 1
+  bytes.load ch text pos ?
+  call http_hex ch high ?
+  add pos pos 1
+  bytes.load ch text pos ?
+  call http_hex ch low ?
+  shl high high 4
+  or value high low
+  add next pos 1
+  return ok
+end
+
+private proc http_query_valid in text:bytes ok = err =
+  locals size:word pos:word next:word value:word
+  bytes.len size text
+  set pos 0
+scan:
+  lt pos size else done
+  call http_query_octet text pos next value ?
+  set pos next
+  drop next
+  drop value
+  jump scan
+done:
+  return ok
+end
+
+proc natural_http_query_name in text:bytes out:mutbytes written?:word ok = written err =
+  locals size:word pos:word i:word next:word value:word
+  bytes.len size text
+  set pos 0
+  set i 0
+scan:
+  lt pos size else done
+  call http_query_octet text pos next value ?
+  bytes.store out i value ?
+  add i i 1
+  set pos next
+  drop next
+  drop value
+  jump scan
+done:
+  set written i
+  return ok
+end
+
+# Resolve the request shape before the application looks up a named store.
+# Point document paths use the stock route and the collection in that path.
+private proc http_registry_route in line:bytes method?:word action?:word id_at?:word id_len?:word show_deleted?:word selector_at?:word selector_len?:word collection_at?:word collection_len?:word ok = method action id_at id_len show_deleted selector_at selector_len collection_at collection_len err =
+  locals space:word path:word pos:word op:word v1:word same:word ch:word name:word width:word size:word tail:word version:word code:word selector:word count:word
+  call byte_find line 0 32 space ?
+  call http_method line[0,space] op ?
+  add path space 1
+  call http_word line[path,19] 18 19 0 same ?
+  eq same 1 -> old_version new_version
+old_version:
+  set v1 0
+  jump target
+new_version:
+  drop same
+  call http_word line[path,19] 91 19 0 same ?
+  eq same 1 ?
+  set v1 1
+target:
+  add pos path 19
+  bytes.load ch line pos ?
+  eq ch 47 -> point root
+point:
+  add pos pos 1
+  call sdl_name line pos name width ?
+  eq name pos ?
+  call http_route line line[name,width] 1 method action id_at id_len show_deleted selector_at selector_len ?
+  set collection_at name
+  set collection_len width
+  return ok
+root:
+  bytes.len size line
+  le 9 size ?
+  sub tail size 9
+  bytes.load ch line tail ?
+  eq ch 32 ?
+  add version tail 1
+  drop same
+  call http_word line[version,8] 48 8 0 same ?
+  eq same 1 ?
+  set selector 0
+  set count 0
+  eq op 1 -> register lookup
+register:
+  eq v1 1 ?
+  eq pos tail ?
+  set code 8
+  jump result
+lookup:
+  eq op 2 ?
+  set code 6
+  eq pos tail -> result filtered
+filtered:
+  drop same
+  call http_word line[pos,6] 110 6 0 same ?
+  eq same 1 ?
+  add selector pos 6
+  le selector tail ?
+  sub count tail selector
+  call http_query_valid line[selector,count] ?
+result:
+  set method op
+  set action code
+  set id_at 0
+  set id_len 0
+  set show_deleted 0
+  set selector_at selector
+  set selector_len count
+  set collection_at 0
+  set collection_len 0
+  return ok
+end
+
+proc natural_http_dynamic_request in wire:bytes method?:word id_at?:word id_len?:word body_at?:word body_len?:word show_deleted?:word selector_at?:word selector_len?:word collection_at?:word collection_len?:word ok = method id_at id_len body_at body_len show_deleted selector_at selector_len collection_at collection_len err =
+  locals size:word head:word lf:word cr:word start:word op:word action:word id:word ids:word visible:word selector:word width:word name:word name_len:word body:word end:word
+  bytes.len size wire
+  le size 12288 ?
+  call http_head_end wire head ?
+  eq head 0 -> pending decode
+decode:
+  call byte_find wire 0 10 lf ?
+  sub cr lf 1
+  call http_registry_route wire[0,cr] op action id ids visible selector width name name_len ?
+  add start lf 1
+  call http_body_length wire[0,head] start op body ?
+  add end head body
+  lt size end -> pending complete
+complete:
+  eq size end ?
+  set method action
+  set id_at id
+  set id_len ids
+  set body_at head
+  set body_len body
+  set show_deleted visible
+  set selector_at selector
+  set selector_len width
+  set collection_at name
+  set collection_len name_len
+  return ok
+pending:
+  set method 0
+  set id_at 0
+  set id_len 0
+  set body_at 0
+  set body_len 0
+  set show_deleted 0
+  set selector_at 0
+  set selector_len 0
+  set collection_at 0
+  set collection_len 0
+  return ok
+end

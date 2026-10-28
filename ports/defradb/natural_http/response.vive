@@ -65,10 +65,8 @@ end
 
 # The application supplies the status and exact JSON entity. Empty entities
 # omit the media type. A 204 response carries neither content nor a length.
-proc natural_http_response in status:word body:bytes wire:mutbytes written?:word ok = written err =
-  locals size:word first:word width:word at:word next:word pos:word digits:word value:word quotient:word digit:word copied:word
-  bytes.len size body
-  le size 8192 ?
+proc natural_http_response_header in status:word size:word wire:mutbytes written?:word ok = written err =
+  locals first:word width:word at:word next:word pos:word digits:word value:word quotient:word digit:word
   call http_status_text status first width ?
   call http_put_text wire 0 0 9 at ?
   call http_put_text wire at first width next ?
@@ -112,8 +110,16 @@ encoded:
   set at next
   drop next
 end_header:
-  call http_put_text wire at 144 23 next ?
-  call byte_copy body wire[next,size] copied ?
-  add written next copied
+  call http_put_text wire at 144 23 written ?
+  return ok
+end
+
+proc natural_http_response in status:word body:bytes wire:mutbytes written?:word ok = written err =
+  locals size:word head:word copied:word
+  bytes.len size body
+  le size 8192 ?
+  call natural_http_response_header status size wire head ?
+  call byte_copy body wire[head,size] copied ?
+  add written head copied
   return ok
 end

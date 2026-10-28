@@ -15,6 +15,7 @@ enum {
     NATURAL_HTTP_COLLECTION_NOT_FOUND,
     NATURAL_HTTP_COLLECTION_LOOKUP,
     NATURAL_HTTP_COLLECTION_LOOKUP_EMPTY,
+    NATURAL_HTTP_COLLECTION_REGISTER,
     NATURAL_HTTP_HEAD_MAX = 8192,
     NATURAL_HTTP_BODY_MAX = 4096,
     NATURAL_HTTP_REQUEST_MAX = NATURAL_HTTP_HEAD_MAX + NATURAL_HTTP_BODY_MAX
@@ -30,6 +31,12 @@ struct natural_http_stock_request {
     uint64_t show_deleted, selector_at, selector_len;
 };
 
+// Registry routing borrows the document collection and original encoded name.
+struct natural_http_dynamic_request {
+    struct natural_http_request request;
+    uint64_t show_deleted, selector_at, selector_len, collection_at, collection_len;
+};
+
 bool vive_natural_http_request(const uint8_t *wire, size_t wire_len,
                                const uint8_t *collection, size_t collection_len,
                                uint64_t *method, uint64_t *doc_at, uint64_t *doc_len,
@@ -39,6 +46,15 @@ bool vive_natural_http_stock_request(const uint8_t *wire, size_t wire_len,
                                      uint64_t *method, uint64_t *doc_at, uint64_t *doc_len,
                                      uint64_t *body_at, uint64_t *body_len, uint64_t *show_deleted,
                                      uint64_t *selector_at, uint64_t *selector_len);
+bool vive_natural_http_dynamic_request(const uint8_t *wire, size_t wire_len,
+                                       uint64_t *method, uint64_t *doc_at, uint64_t *doc_len,
+                                       uint64_t *body_at, uint64_t *body_len, uint64_t *show_deleted,
+                                       uint64_t *selector_at, uint64_t *selector_len,
+                                       uint64_t *collection_at, uint64_t *collection_len);
+bool vive_natural_http_query_name(const uint8_t *encoded, size_t encoded_len,
+                                  uint8_t *out, size_t capacity, uint64_t *written);
+bool vive_natural_http_response_header(uint64_t status, uint64_t entity_length,
+                                       uint8_t *wire, size_t wire_cap, uint64_t *written);
 bool vive_natural_http_response(uint64_t status, const uint8_t *body, size_t body_len,
                                 uint8_t *wire, size_t wire_cap, uint64_t *written);
 
@@ -50,6 +66,8 @@ ssize_t natural_http_receive(int client, const uint8_t *collection, size_t colle
 ssize_t natural_http_receive_stock(int client, const uint8_t *collection, size_t collection_len,
                                    uint8_t *wire, size_t wire_cap,
                                    struct natural_http_stock_request *request, int timeout_ms);
+ssize_t natural_http_receive_dynamic(int client, uint8_t *wire, size_t wire_cap,
+                                     struct natural_http_dynamic_request *request, int timeout_ms);
 int natural_http_send(int client, const uint8_t *wire, size_t wire_len, int timeout_ms);
 
 #endif
