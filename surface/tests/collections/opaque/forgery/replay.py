@@ -73,14 +73,14 @@ for mode in ('inline','shared'):
             rows=list(map(json.loads,ref.splitlines()))
             assert [r['words'] for r in rows]==[[42],[7],[63]]
             assert all(r['status']=='returned' and r['elements_held']==0 and r['fault'] is None for r in rows)
-            (folder/'unit.c').write_text(run(mode+'-export',[CORE/'.lake/build/bin/nativeC','export',source,'surface_export','forged'],artifact=True))
+            (folder/'unit.c').write_text(run(mode+'-export',[CORE/'.lake/build/bin/nativeC','export',source,'surface_export','vive_forged'],artifact=True))
             (folder/'caller.c').write_text('''#include <assert.h>
 #include <stdio.h>
 #include "unit.c"
 int main(void) {
   const uint64_t inputs[] = {42,7,63};
   for (unsigned i=0;i<3;i++) { uint64_t result=999;
-    assert(forged(inputs[i], &result)); assert(result==inputs[i]);
+    assert(vive_forged(inputs[i], &result)); assert(result==inputs[i]);
     printf("%llu\\n", (unsigned long long)result);
   }
 }
