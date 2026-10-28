@@ -69,7 +69,7 @@ def main():
     name=sp.check_output(['lean','--run',HERE.parent/'slice-match/query-only/Worker.lean',source,'vector_trace','decide'],text=True).strip()
     pattern=rf'(static inline bool {name}\(const vv_ref_[0-9]+ \*restrict a0,[^\n]*\) \{{)'
     observed,count=re.subn(pattern,r'\1\n  predicate_site(*a0);',unit);assert count==1,name
-    cc=os.getenv('CC','cc')
+    cc=os.getenv('CC','clang')
     for arm,code in [('pristine',unit),('observed',observed)]:
         sub=out/arm;sub.mkdir();(sub/'unit.c').write_text(code)
         flags=['-DPRISTINE'] if arm=='pristine' else []
