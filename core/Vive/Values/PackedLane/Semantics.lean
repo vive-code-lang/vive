@@ -1,0 +1,310 @@
+import Vive.Values.PackedLane
+
+namespace Vive.Values.PackedLane
+open Reference Reference.Machine
+
+/-- Executing the checked projection takes exactly two word assignments and a
+    return. It restores the source caller and carries the same memory. -/
+theorem Projection.exec_return (q : Projection mapper) (k : Continuation)
+    (sample shift : UInt64) (tail : Slots) :
+    let inSlots : Slots := #[some (.word sample),some (.word shift)] ++ tail
+    let result := Bin.band.eval (Bin.shr.eval sample shift) 255
+    let outSlots := inSlots.set! 0 (some (.word result))
+    exec program policy (fuel+3) ⟨mapper,0,inSlots⟩ (k :: stack) m =
+      exec program policy fuel {k.caller with pc := k.yes, slots := restoreArgs k.caller.slots k.args (restoreParents k.parents outSlots)} stack m := by
+  dsimp only
+  let s : Slots := #[some (.word sample),some (.word shift)] ++ tail
+  let middle := s.set! 0 (some (.word (Bin.shr.eval sample shift)))
+  let shifted := Bin.shr.eval sample shift
+  let projected := Bin.band.eval shifted 255
+  let out := s.set! 0 (some (.word projected))
+  have r0 : readArg s (.reg 0) = .ok sample := by simp [s,readArg,liveAt,Array.getElem?_append,bind,Except.bind,pure,Except.pure]
+  have r1 : readArg s (.reg 1) = .ok shift := by simp [s,readArg,liveAt,Array.getElem?_append,bind,Except.bind,pure,Except.pure]
+  have r2 : readArg middle (.reg 0) = .ok shifted := by simp [middle,s,shifted,readArg,liveAt,Array.getElem?_append,bind,Except.bind,pure,Except.pure]
+  have overwrite : middle.set! 0 (some (.word projected)) = out := by simp [middle,out,Array.set!_eq_setIfInBounds]
+  have first : advance program policy ⟨mapper,0,s⟩ (k :: stack) m = .ok (.next ⟨mapper,1,middle⟩ (k :: stack) m) := by
+    simp [advance,q.shift,runOp,r0,r1,middle,bind,Except.bind,pure,Except.pure]
+  have mask : advance program policy ⟨mapper,1,middle⟩ (k :: stack) m = .ok (.next ⟨mapper,2,out⟩ (k :: stack) m) := by
+    have literal : readArg middle (.lit 255) = .ok 255 := rfl
+    rw [← overwrite]
+    simp [advance,q.mask,runOp,r2,literal,projected,bind,Except.bind,pure,Except.pure]
+  have ret : advance program policy ⟨mapper,2,out⟩ (k :: stack) m = .ok (.next {k.caller with pc := k.yes, slots := restoreArgs k.caller.slots k.args (restoreParents k.parents out)} stack m) := by
+    simp [advance,q.ret,bind,Except.bind,pure,Except.pure]
+  change exec program policy (fuel+3) ⟨mapper,0,s⟩ (k :: stack) m = _
+  simp only [exec,first,mask,ret,bind,Except.bind]
+  rfl
+
+/-- The byte lanes in the public map body are combined with XOR. The earlier
+    field-load interpreter used OR for the same disjoint octets. -/
+def assemble (l : ByteLayout) (withOr : Bool) (a b c d : UInt8) : UInt64 :=
+  let shifted (i : Nat) (v : UInt8) := Bin.shl.eval v.toUInt64 (l.shiftAt i).toUInt64
+  let combine (x y : UInt64) := if withOr then x ||| y else x ^^^ y
+  let two := combine (shifted 0 a) (shifted 1 b)
+  let three := if 2 < l.bytes then combine two (shifted 2 c) else two
+  if 3 < l.bytes then combine three (shifted 3 d) else three
+
+private def originalByte (l : ByteLayout) (j : Nat) (a b c d : UInt8) : UInt8 :=
+  [a,b,c,d].getD (if l.bigEndian then l.bytes-1-j else j) 0
+
+set_option maxHeartbeats 6000000 in
+/-- The ordinary private mapper returns precisely the selected physical octet
+    on every admitted aligned selector, for both source layouts. -/
+theorem selected_byte (l : ByteLayout) (j : Nat) (withOr : Bool) (a b c d : UInt8)
+    (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes) :
+    (Bin.band.eval (Bin.shr.eval (assemble l withOr a b c d) (8*j).toUInt64) 255).toUInt8 =
+      originalByte l j a b c d := by
+  have lanes : j=0 ∨ j=1 ∨ j=2 ∨ j=3 := by omega
+  rcases lanes with rfl|rfl|rfl|rfl <;> cases l <;> cases withOr <;>
+    simp [ByteLayout.bytes] at min max inside
+  all_goals
+    simp [assemble,originalByte,ByteLayout.shiftAt,ByteLayout.bytes,ByteLayout.bigEndian,Bin.eval,List.getD]
+  all_goals
+    apply UInt8.toBitVec_inj.mp
+    simp only [UInt8.toBitVec_and,UInt8.toBitVec_xor,UInt8.toBitVec_or,UInt64.toBitVec_toUInt8,UInt8.toBitVec_toUInt64,UInt64.toBitVec_xor,UInt64.toBitVec_or,
+      UInt64.toBitVec_shiftLeft,UInt64.toBitVec_shiftRight,UInt64.toBitVec_and]
+    apply BitVec.eq_of_getLsbD_eq
+    intro bit bound
+    have choices : bit=0 ∨ bit=1 ∨ bit=2 ∨ bit=3 ∨ bit=4 ∨ bit=5 ∨ bit=6 ∨ bit=7 := by omega
+    rcases choices with h|h|h|h|h|h|h|h <;> subst bit <;>
+      simp [BitVec.ushiftRight_eq',BitVec.shiftLeft_eq',BitVec.getLsbD_setWidth,← BitVec.getLsbD_eq_getElem]
+
+theorem masked_fits (src shift : UInt64) : Bin.band.eval (Bin.shr.eval src shift) 255 ≤ 255 := by
+  exact UInt64.and_le_right
+
+/-- The dynamic tests in the generated prefix select a whole byte of this
+    mapper. All three machine steps return that byte as a word to the original
+    continuation, leaving the selector, caller stack and memory intact. -/
+theorem Plan.exec_guarded_mapper (plan : Plan program f) (k : Continuation)
+    (selector : UInt64) (aligned : selector &&& 7 = 0)
+    (within : selector.toNat < 8 * plan.spec.input.bytes)
+    (a b c d : UInt8) (tail : Slots) :
+    let sample := assemble plan.spec.input false a b c d
+    let slots : Slots := #[some (.word sample), some (.word selector)] ++ tail
+    let byte := originalByte plan.spec.input (selector >>> 3).toNat a b c d
+    let result := slots.set! 0 (some (.word byte.toUInt64))
+    exec program policy (fuel+3) ⟨plan.mapper,0,slots⟩ (k :: stack) m =
+      exec program policy fuel
+        { k.caller with
+          pc := k.yes
+          slots := restoreArgs k.caller.slots k.args (restoreParents k.parents result) } stack m := by
+  dsimp only
+  let j := (selector >>> 3).toNat
+  have index : j = selector.toNat / 8 := by
+    simp only [j, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
+    rfl
+  have alignedNat : selector.toNat % 8 = 0 := by
+    have bits := congrArg UInt64.toNat aligned
+    rw [UInt64.toNat_and] at bits
+    change selector.toNat &&& (2^3-1) = 0 at bits
+    simpa only [Nat.and_two_pow_sub_one_eq_mod] using bits
+  have shift : (8*j).toUInt64 = selector := by
+    have n : 8*j = selector.toNat := by omega
+    rw [n]; exact UInt64.ofNat_toNat
+  have widths := plan.form
+  simp [eligible] at widths
+  have inside : j < plan.spec.input.bytes := by omega
+  have lane := selected_byte plan.spec.input j false a b c d (by omega) (by omega) inside
+  rw [shift] at lane
+  let word := Bin.band.eval (Bin.shr.eval (assemble plan.spec.input false a b c d) selector) 255
+  have small : word.toNat < 2^8 := by
+    have fit := UInt64.le_iff_toNat_le.mp (masked_fits (assemble plan.spec.input false a b c d) selector)
+    change word.toNat ≤ 255 at fit
+    omega
+  have physical : word = (originalByte plan.spec.input j a b c d).toUInt64 := by
+    apply UInt64.toNat_inj.mp
+    have byteNat := congrArg UInt8.toNat lane
+    change word.toUInt8.toNat = _ at byteNat
+    simpa only [UInt64.toNat_toUInt8, Nat.mod_eq_of_lt small, UInt8.toNat_toUInt64] using byteNat
+  have run := plan.projection.exec_return (program := program) (policy := policy)
+    (fuel := fuel) (stack := stack) (m := m) k (assemble plan.spec.input false a b c d) selector tail
+  simpa only [word, j] using (physical ▸ run)
+
+/-- Every scalar byte skipped by the counted loop occurs inside the real
+    source extent. Its final scalar iteration starts at a complete element. -/
+theorem prefix_extent {n w lane i : Nat} (width : 0 < w) (whole : n % w = 0)
+    (many : w < n) (laneFits : lane < w) (prior : i < n/w-1) :
+    i*w+lane < n ∧ (n/w-1)*w+w = n ∧ n/w-1 < n/w := by
+  have countPos : 0 < n/w := (Nat.div_pos (by omega) width)
+  have complete : n/w*w = n := by have := Nat.mod_add_div n w; simpa [whole,Nat.mul_comm] using this
+  have addOne : n/w-1+1 = n/w := by omega
+  have fit := Nat.mul_le_mul_right w (show i+1 ≤ n/w by omega)
+  have last := congrArg (· * w) addOne
+  change (n/w-1+1)*w = (n/w)*w at last
+  simp only [Nat.add_mul,Nat.one_mul] at fit last
+  omega
+
+def putByte (dst : ByteView) (i : Nat) (byte : UInt8) (m : Memory) : Memory :=
+  {m with regions := m.regions.set! dst.region (m.regions[dst.region]!.set! (dst.start+i) byte)}
+
+private theorem store_in_range (view : readByteView s target = .ok dst)
+    (index : readArg s idx = .ok i) (source : readArg s arg = .ok v)
+    (available : i.toNat+1 ≤ dst.length) (fits : v ≤ 255) :
+    runOp policy s m (.byteStore target idx arg .u8) = .ok ⟨true,s,putByte dst i.toNat v.toUInt8 m⟩ := by
+  have max : ByteLayout.u8.maxValue = 255 := by decide
+  have noOverflow : ¬ 255 < v := UInt64.not_lt.mpr fits
+  simp [runOp,view,index,source,putByte,ByteLayout.bytes,max,noOverflow,Nat.not_lt.mpr available,
+    ByteLayout.shiftAt,Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,Except.bind,pure,Except.pure]
+
+/-- A real checked store from this mapper takes the success edge and changes
+    exactly the destination byte in interpreter memory, even with a suspended
+    caller. All other regions and slots retain their previous values. -/
+theorem advance_selected_store (l : ByteLayout) (j : Nat) (withOr : Bool) (a b c d : UInt8)
+    (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes)
+    (hit : proc.code[pc]? = some (.step (.byteStore target idx arg .u8) yes no))
+    (view : readByteView s target = .ok dst) (index : readArg s idx = .ok i)
+    (source : readArg s arg = .ok (Bin.band.eval (Bin.shr.eval (assemble l withOr a b c d) (8*j).toUInt64) 255))
+    (available : i.toNat+1 ≤ dst.length) :
+    advance program policy ⟨proc,pc,s⟩ stack m =
+      .ok (.next ⟨proc,yes,s⟩ stack (putByte dst i.toNat (originalByte l j a b c d) m)) := by
+  have actual := store_in_range (policy := policy) (m := m) view index source available (masked_fits ..)
+  rw [selected_byte l j withOr a b c d min max inside] at actual
+  simp [advance,hit,actual,bind,Except.bind,pure,Except.pure]
+
+private def byteAt (src : ByteView) (j : Nat) (m : Memory) : UInt8 :=
+  (m.regions[src.region]!)[src.start+j]!
+private theorem get_byte_data (b : ByteArray) (j : Nat) : b[j]! = b.data[j]! := by
+  cases b with
+  | mk xs =>
+    by_cases inside : j < xs.size
+    · rw [getElem!_pos (ByteArray.mk xs) j (show j < (ByteArray.mk xs).size by exact inside),getElem!_pos xs j inside]
+      rfl
+    · rw [getElem!_neg (ByteArray.mk xs) j (show ¬ j < (ByteArray.mk xs).size by exact inside),getElem!_neg xs j inside]
+
+private theorem bytes_other (b : ByteArray) (off : i ≠ j) : (b.set! i v)[j]! = b[j]! := by
+  cases b with
+  | mk xs =>
+    rw [get_byte_data,get_byte_data]
+    change (xs.set! i v)[j]! = xs[j]!
+    simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,off]
+
+private theorem otherByte (separate : dst.region ≠ src.region ∨ dst.start+i ≠ src.start+j)
+    (valid : src.region < m.regions.size) :
+    byteAt src j (putByte dst i v m) = byteAt src j m := by
+  rcases separate with region | offset
+  · simp [byteAt,putByte,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,region]
+  · by_cases region : dst.region = src.region
+    · simp [byteAt,putByte,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,region,Array.getElem?_setIfInBounds_self_of_lt valid,bytes_other _ offset]
+    · simp [byteAt,putByte,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,region]
+
+/-- Native writes only the selected output prefix, in increasing address order. -/
+private def writes (dst : ByteView) (pos : Nat) (m : Memory) : List UInt8 → Memory
+  | [] => m
+  | b :: rest => writes dst (pos+1) (putByte dst pos b m) rest
+
+private theorem source_unchanged_aux (bytes : List UInt8)
+    (valid : src.region < m.regions.size)
+    (disjoint : ∀ k, k < bytes.length → dst.region ≠ src.region ∨ dst.start+(pos+k) ≠ src.start+j) :
+    byteAt src j (writes dst pos m bytes) = byteAt src j m := by
+  induction bytes generalizing m pos with
+  | nil => rfl
+  | cons b rest ih =>
+    have stillValid : src.region < (putByte dst pos b m).regions.size := by
+      simpa [putByte,Array.set!_eq_setIfInBounds] using valid
+    have next : ∀ k, k < rest.length → dst.region ≠ src.region ∨ dst.start+(pos+1+k) ≠ src.start+j := by
+      intro k bound
+      have h := disjoint (k+1) (by simp;omega)
+      simpa [Nat.add_assoc,Nat.add_comm 1 k] using h
+    change byteAt src j (writes dst (pos+1) (putByte dst pos b m) rest) = _
+    rw [ih stillValid next]
+    exact otherByte (by simpa using disjoint 0 (by simp)) valid
+
+/-- Separate backing or disjoint byte intervals suffice for every source byte
+    to survive an arbitrary output prefix, including adjacent views of one backing. -/
+theorem source_after_prefix (bytes : List UInt8) (valid : src.region < m.regions.size)
+    (inside : j < src.length)
+    (separate : dst.region ≠ src.region ∨ dst.start+pos+bytes.length ≤ src.start ∨
+      src.start+src.length ≤ dst.start+pos) :
+    byteAt src j (writes dst pos m bytes) = byteAt src j m := by
+  apply source_unchanged_aux bytes valid
+  intro k bound
+  rcases separate with region|before|after
+  · exact Or.inl region
+  · exact Or.inr (by omega)
+  · exact Or.inr (by omega)
+
+private def laneIndex (l : ByteLayout) (j : Nat) :=
+  if l.bigEndian then l.bytes-1-j else j
+
+private theorem lane_lt (jlt : j < l.bytes) : laneIndex l j < l.bytes := by
+  unfold laneIndex
+  split <;> omega
+
+private def octet (src : ByteView) (r : Nat) (l : ByteLayout) (m : Memory) (k : Nat) : UInt8 :=
+  if k < l.bytes then byteAt src (r+k) m else 0
+
+private def mappedByte (src : ByteView) (r : Nat) (l : ByteLayout) (j : Nat) (withOr : Bool) (m : Memory) :=
+  let b := octet src r l m
+  (Bin.band.eval (Bin.shr.eval (assemble l withOr (b 0) (b 1) (b 2) (b 3)) (8*j).toUInt64) 255).toUInt8
+
+private theorem map_reads_lane (src : ByteView) (r : Nat) (l : ByteLayout) (j : Nat) (withOr : Bool) (m : Memory)
+    (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes) :
+    mappedByte src r l j withOr m = byteAt src (r+laneIndex l j) m := by
+  let b := octet src r l m
+  have select := selected_byte l j withOr (b 0) (b 1) (b 2) (b 3) min max inside
+  change _ = [b 0,b 1,b 2,b 3].getD (laneIndex l j) 0 at select
+  rw [show mappedByte src r l j withOr m = _ from select]
+  have fits := lane_lt inside
+  have choices : laneIndex l j=0 ∨ laneIndex l j=1 ∨ laneIndex l j=2 ∨ laneIndex l j=3 := by omega
+  rcases choices with h|h|h|h <;> rw [h] at fits ⊢ <;> simp [List.getD,b,octet,fits]
+
+/-- The checked loop reads each packed element from the current memory and
+    writes its projection before starting the next element. -/
+private def runPrefix (src dst : ByteView) (l : ByteLayout) (j : Nat) (withOr : Bool)
+    (n r pos : Nat) (m : Memory) : Memory :=
+  match n with
+  | 0 => m
+  | count+1 =>
+    let next := putByte dst pos (mappedByte src r l j withOr m) m
+    runPrefix src dst l j withOr count (r+l.bytes) (pos+1) next
+
+/-- The counted native loop can take every source byte from its entry memory.
+    Disjoint ranges permit this even when both views belong to one backing. -/
+private def sampledPrefix (src : ByteView) (l : ByteLayout) (j : Nat) (entry : Memory) (n r : Nat) : List UInt8 :=
+  match n with
+  | 0 => []
+  | count+1 => byteAt src (r+laneIndex l j) entry :: sampledPrefix src l j entry count (r+l.bytes)
+
+private theorem prefix_agrees (src dst : ByteView) (l : ByteLayout) (j : Nat) (withOr : Bool)
+    (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes)
+    (n r pos : Nat) (entry m : Memory) (live : src.region < m.regions.size)
+    (extent : r+n*l.bytes ≤ src.length)
+    (ranges : dst.region ≠ src.region ∨ dst.start+pos+n ≤ src.start ∨ src.start+src.length ≤ dst.start+pos)
+    (agree : ∀ off, off < src.length → byteAt src off m = byteAt src off entry) :
+    runPrefix src dst l j withOr n r pos m = writes dst pos m (sampledPrefix src l j entry n r) := by
+  induction n generalizing r pos m with
+  | zero => rfl
+  | succ n ih =>
+    have ext : r + n*l.bytes+l.bytes ≤ src.length := by simpa [Nat.succ_mul,Nat.add_assoc] using extent
+    have lane : r+laneIndex l j < src.length := by have := lane_lt inside; omega
+    have same := (map_reads_lane src r l j withOr m min max inside).trans (agree _ lane)
+    let v := byteAt src (r+laneIndex l j) entry
+    let next := putByte dst pos v m
+    have stillLive : src.region < next.regions.size := by simpa [next,putByte,Array.set!_eq_setIfInBounds] using live
+    have nextAgree : ∀ off, off < src.length → byteAt src off next = byteAt src off entry := by
+      intro off bound
+      have sep : dst.region ≠ src.region ∨ dst.start+pos ≠ src.start+off := by
+        rcases ranges with different|before|after
+        · exact Or.inl different
+        · exact Or.inr (by omega)
+        · exact Or.inr (by omega)
+      exact (otherByte (v := v) sep live).trans (agree off bound)
+    have nextRanges : dst.region ≠ src.region ∨ dst.start+(pos+1)+n ≤ src.start ∨ src.start+src.length ≤ dst.start+(pos+1) := by
+      rcases ranges with different|before|after
+      · exact Or.inl different
+      · exact Or.inr (Or.inl (by omega))
+      · exact Or.inr (Or.inr (by omega))
+    simp only [runPrefix,sampledPrefix,writes,same]
+    exact ih (r+l.bytes) (pos+1) next stillLive (by omega) nextRanges nextAgree
+
+/-- At any length, the ordinary sequential pixel reads and writes produce the
+    same entire memory as copying the selected lane out of the entry buffer.
+    The caller's remaining computation can observe that same memory. -/
+theorem projected_prefix (src dst : ByteView) (l : ByteLayout) (j : Nat) (withOr : Bool)
+    (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes)
+    (n r pos : Nat) (m : Memory) (live : src.region < m.regions.size)
+    (extent : r+n*l.bytes ≤ src.length)
+    (ranges : dst.region ≠ src.region ∨ dst.start+pos+n ≤ src.start ∨ src.start+src.length ≤ dst.start+pos) :
+    runPrefix src dst l j withOr n r pos m = writes dst pos m (sampledPrefix src l j m n r) :=
+  prefix_agrees src dst l j withOr min max inside n r pos m m live extent ranges (fun _ _ => rfl)
+
+end Vive.Values.PackedLane
