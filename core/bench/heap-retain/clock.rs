@@ -1,4 +1,5 @@
 use std::collections::BinaryHeap;
+use std::mem::MaybeUninit;
 
 fn run<T: Ord>(n: u64, mode: u64, make: impl Fn(u64) -> T, tag: impl Fn(&T) -> u64) -> u64 {
     let values: Vec<T> = (0..n).map(|i| make(i.wrapping_mul(2_654_435_761).wrapping_add(97))).collect();
@@ -16,11 +17,13 @@ fn run<T: Ord>(n: u64, mode: u64, make: impl Fn(u64) -> T, tag: impl Fn(&T) -> u
 }
 
 #[no_mangle]
-pub extern "C" fn run_retain_word(n: u64, mode: u64) -> u64 {
-    run(n, mode, |v| v, |v| *v)
+pub extern "C" fn run_retain_word(n: u64, mode: u64, result: &mut MaybeUninit<u64>) -> bool {
+    result.write(run(n, mode, |v| v, |v| *v));
+    true
 }
 
 #[no_mangle]
-pub extern "C" fn run_retain_owner(n: u64, mode: u64) -> u64 {
-    run(n, mode, |v| -> Box<[u64]> { Box::from([v,v ^ 90]) }, |v| v[0])
+pub extern "C" fn run_retain_owner(n: u64, mode: u64, result: &mut MaybeUninit<u64>) -> bool {
+    result.write(run(n, mode, |v| -> Box<[u64]> { Box::from([v, v ^ 90]) }, |v| v[0]));
+    true
 }
