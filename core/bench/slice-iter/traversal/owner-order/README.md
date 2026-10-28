@@ -2,7 +2,7 @@
 
 A borrowed owner compares its words in order. At the first unequal pair, only the less and greater outcomes remain possible. The shared key template now selects one of those two codes directly. Equal common prefixes still compare lengths. This applies to any checked caller of the borrowed-owner comparator. The unchanged word specialization rebuilt to exactly the two original timed executable images. [Template](../../../../std/structural_keys.vive) · [Full-word equivalence](Order.lean)
 
-The table shows median microseconds to scan 65,536 resident two-word owners. Each entry gives the clock-first and kernel-first link layouts, in that order. Both languages build their arrays before the timed call. The C++20 control stores an owned heap pointer and a length in each element and scans a span of those descriptors. The scanned owner is compared with a distinct resident pivot except when the scan reaches the pivot itself. [C++ control](stock.cpp) · [Vive traversal](../workload.vive)
+The table shows median microseconds to scan 65,536 resident two-word owners. Each entry gives the clock-first and kernel-first link layouts, in that order. Each arm builds its arrays before the timed call. The C++20 control stores an owned heap pointer and a length in each element and scans a span of those descriptors. The scanned owner is compared with a distinct resident pivot except when the scan reaches the pivot itself. [C++ control](stock.cpp) · [Vive traversal](../workload.vive)
 
 | Traversal | Previous Vive | Updated Vive | Rust 1.88 | C++20 |
 | --- | ---: | ---: | ---: | ---: |
