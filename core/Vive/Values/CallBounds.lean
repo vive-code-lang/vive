@@ -1,4 +1,5 @@
 import Vive.Values.CallBounds.Plan
+import Vive.Values.OwnerCapacity
 import Vive.Values.ConservedReference
 
 namespace Vive.Values.CallBounds
