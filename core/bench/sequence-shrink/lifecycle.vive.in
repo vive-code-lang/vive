@@ -1,0 +1,33 @@
+import @FAMILY@.vive
+
+proc @KIND@ in n:word mode:word h?:word ok = h err =
+  locals len:word front:word floor:word fit:word report:word
+  shr len n 1
+  set fit 1
+  set floor 0
+  eq mode 0 -> full_floor thin
+full_floor:
+  set fit 0
+  set floor n
+  jump go
+thin:
+  eq mode 2 -> sparse bounded
+sparse:
+  shr len n 4
+  jump go
+bounded:
+  eq mode 3 -> keep_floor empty
+keep_floor:
+  shr floor n 2
+  sub floor n floor
+  set fit 0
+  jump go
+empty:
+  eq mode 4 else go
+  set len 0
+go:
+  shr front len 1
+  set report 0
+  call shrink_trace n len front floor fit report h ?
+  return ok
+end

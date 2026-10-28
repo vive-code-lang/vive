@@ -1,0 +1,38 @@
+import owned_deque.vive
+
+# A ring stays power-of-two sized. Requests in the upper half of its current
+# capacity cannot produce a smaller backing, so they leave it untouched.
+proc deque_shrink_to<T> in deq:Deque<T> minimum:word ok = err =
+  locals root:ref<Deque<T>> cap:word len:word target:word half:word fresh:Deque<T>
+  ref.local root deq
+  call deque_capacity_ref<T> root cap else bad_read
+  call deque_len_ref<T> root len else bad_read
+  drop root
+  eq cap 0 -> done choose
+choose:
+  select.lt target len minimum minimum len
+  shr half cap 1
+  lt half target -> done resize
+resize:
+  call deque_init<T> fresh target else refused
+  call deque_append<T> fresh deq -> release_old release_new
+release_old:
+  call deque_release_empty<T> deq -> install release_old
+install:
+  move fresh deq
+done:
+  return ok
+release_new:
+  call deque_release_empty<T> fresh -> refused release_new
+bad_read:
+  drop root
+refused:
+  return err
+end
+
+proc deque_shrink_to_fit<T> in deq:Deque<T> ok = err =
+  locals zero:word
+  set zero 0
+  call deque_shrink_to<T> deq zero ?
+  return ok
+end
