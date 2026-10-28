@@ -97,10 +97,8 @@ end
 private proc natural_mapping_item in layout:bytes slot:word at?:word width?:word ok = at width err =
   locals tag:word pos:word len:word
   call natural_mapping_field layout slot tag pos len ?
-  eq tag 1 -> name string
-string:
-  eq tag 3 ?
-name:
+  le 1 tag ?
+  le tag 3 ?
   call natural_name layout[pos,len] ?
   set at pos
   set width len
@@ -138,12 +136,20 @@ proc natural_scalar in layout:bytes slot:word frame:bytes offset:word size:word 
   bytes.load tag frame offset else malformed
   add start offset 1
   eq declared tag else wrong
-  eq tag 3 -> text integer
+  eq tag 3 -> text numeric
 text:
   sub payload size 1
   call valid_utf8 frame[start,payload] else malformed
   set k 0
   set number 0
+  jump decoded
+numeric:
+  eq tag 2 -> boolean integer
+boolean:
+  eq size 2 else malformed
+  bytes.load number frame start else malformed
+  le number 1 else malformed
+  set k 4
   jump decoded
 integer:
   eq size 9 else malformed
