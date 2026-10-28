@@ -64,7 +64,7 @@ private def builtinAtom : String → Option Ty
   | "word" => some .word | "owner" => some .owner | "span" => some .span
   | "bytes" => some .bytes | "mutbytes" => some .mutbytes | _ => none
 
-def reservedTypeName (name : String) := (builtinAtom name).isSome || ["buffer", "slots", "compact", "ref", "slice"].contains name
+def reservedTypeName (name : String) := (builtinAtom name).isSome || ["buffer", "slots", "compact", "ref", "slice", "mutslice"].contains name
 
 /-- The source name, type parameters and procedure-only bounds from a header. -/
 structure ProcedureName where
@@ -125,13 +125,14 @@ private partial def resolve (aliases : List Alias) (records : Option RecordAriti
     if let some t := builtinAtom n then
       arity n 0 ts.length
       return t
-    if ["buffer", "slots", "compact", "ref", "slice"].contains n then
+    if ["buffer", "slots", "compact", "ref", "slice", "mutslice"].contains n then
       let [t] := ts | throw s!"expected {n}<type>"
       return match n with
         | "buffer" => .buf t
         | "slots" => .slots t
         | "compact" => .compact t
         | "slice" => .slice t
+        | "mutslice" => .named n [t]
         | _ => .ref t
     if let some a := aliases.find? (·.name == n) then
       arity n a.params.length ts.length

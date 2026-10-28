@@ -1,5 +1,6 @@
 import Vive.IEEE.SqrtBounds
 import Vive.Values.CursorReference
+import Vive.Values.ExclusiveSliceBounds
 import Vive.Values.CopyMemory
 import Vive.Values.ByteMoveMemory
 import Vive.Values.WindowReference
