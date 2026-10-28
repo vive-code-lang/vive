@@ -1,0 +1,30 @@
+{
+  "status": "independent expectations before settlement implementation",
+  "scope": "Private caller settles one late acknowledgement, recycles or retires, and explicitly closes a reusable identity. Scripted driver supplies receipt authority; no OS adapter.",
+  "client_contract": {
+    "entry": ["slot", "late", "notice"],
+    "ok": ["slot", "reused"],
+    "err": ["slot", "late"],
+    "root": "slot",
+    "receipt_consumed_on_both_exits": true,
+    "refusal_preserves_original_late_duty": true
+  },
+  "cases": [
+    {"id":"zero-fresh","generation":0,"stale":0,"words":[0,1]},
+    {"id":"zero-stale","generation":0,"stale":1,"words":[1,1]},
+    {"id":"seven-fresh","generation":7,"stale":0,"words":[0,1]},
+    {"id":"seven-stale","generation":7,"stale":1,"words":[1,1]},
+    {"id":"maximum-fresh","generation":18446744073709551615,"stale":0,"words":[0,0]},
+    {"id":"maximum-stale","generation":18446744073709551615,"stale":1,"words":[1,0]}
+  ],
+  "observation_words": ["stale_ack_refused", "identity_reused_then_closed"],
+  "allocation_allowed": {"attempts":1,"allocations":1,"releases":1,"final_word":0},
+  "allocation_denied": {"ok":false,"words":[17,29],"attempts":1,"allocations":0,"releases":0,"final_word":0},
+  "source_refusals": ["abandon-late", "spend-receipt-twice", "recycle-before-ack", "abandon-ready", "fault-with-ready", "wrong-phase-close"],
+  "admitted_policy_mutants": {
+    "claim-retired-after-reuse": ["zero-fresh","zero-stale","seven-fresh","seven-stale"],
+    "accept-stale-ack": ["zero-stale","seven-stale","maximum-stale"]
+  },
+  "required_profiles": ["Core Reference", "Clang O0", "Clang O2", "fatal ASan/UBSan", "native allocation allowed and denied"],
+  "limits": "Hand-Core control only. No Surface nested call, stored outcome, host grant, new proof, timing or token-efficiency result. Original split/body fixtures stay unchanged."
+}
