@@ -1,9 +1,10 @@
 module application;
 import bag as v;
+pub domain Total = 0..1071;
 domain Small = 0..3;
 pub sum Report {
-    Complete(v.Total,v.Item,v.Count), OpenRefused,
-    PushRefused(v.Total,v.Item,v.Count), ReleaseRefused(v.Total,v.Item,v.Count)
+    Complete(Total,v.Item,v.Count), OpenRefused,
+    PushRefused(Total,v.Item,v.Count), ReleaseRefused(Total,v.Item,v.Count)
 }
 
 pub run(count:v.Count, seed:v.Item, capacity:v.Count, guard:Bool) -> Report {
@@ -18,14 +19,14 @@ pub run(count:v.Count, seed:v.Item, capacity:v.Count, guard:Bool) -> Report {
                 }
             }
             if guard { checked := Small(seed); }
-            total:v.Total := 0;
+            total:Total := 0;
             first:v.Item := 0;
             drained:v.Count := 0;
             while true {
                 match v.pop(numbers) {
                     Ok(value) => {
                         if drained == 0 { first = value; }
-                        total = total + v.Total(value);
+                        total = total + Total(value);
                         drained = drained + 1;
                     }
                     Err(_) => { break; }

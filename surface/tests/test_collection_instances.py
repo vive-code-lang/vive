@@ -42,6 +42,32 @@ def provider(deque=False):
 
 
 class CollectionInstances(unittest.TestCase):
+    def test_resource_interface_separates_module_calls_from_host_entries(self):
+        sources = HERE.parent / 'opaque'
+        bag = load(sources / 'bag.vive', provider())
+        api = bag.api('release')
+        self.assertEqual(api['resources'], ['bag.Numbers'])
+        self.assertEqual(api['functions']['release']['access'], {'numbers': 'take'})
+        with self.assertRaises(Diagnostic) as error:
+            Emitter(bag).program_export('release')
+        self.assertEqual(error.exception.code, 'S_ENTRY')
+        client = load(sources / 'probe.vive', provider())
+        self.assertIn('run', client.api()['functions'])
+
+    def test_equal_vector_representations_do_not_interchange_module_owners(self):
+        sources = HERE.parent / 'opaque'
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            bag = (sources / 'bag.vive').read_text()
+            (root / 'bag.vive').write_text(bag)
+            (root / 'other.vive').write_text(bag.replace('module bag;', 'module other;'))
+            client = (sources / 'probe.vive').read_text().replace(
+                'import bag as v;', 'import bag as v;\nimport other as o;')
+            (root / 'probe.vive').write_text(client.replace('v.push(numbers,', 'o.push(numbers,'))
+            with self.assertRaises(Diagnostic) as error:
+                load(root / 'probe.vive', provider())
+            self.assertEqual(error.exception.code, 'S_TYPE')
+
     def test_canonical_grammar_accepts_the_frozen_sources(self):
         from scripts.spec_grammar import Grammar
         grammar = Grammar((ROOT/'surface/spec/grammar.ebnf').read_text())

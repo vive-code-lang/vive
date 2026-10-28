@@ -1,7 +1,6 @@
 module bag;
 pub domain Count = 0..17;
 pub domain Item = 0..63;
-pub domain Total = 0..1071;
 pub domain Done = 0..0;
 pub domain Refused = 0..0;
 pub domain Empty = 0..0;

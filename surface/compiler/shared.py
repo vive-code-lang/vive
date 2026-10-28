@@ -1,5 +1,5 @@
 """Experimental sharing of acyclic scalar helper bodies through typed Core calls."""
-from .frontend import Emitter, PROFILE, OutcomeType, Token, fail, export_target
+from .frontend import Emitter, PROFILE, OutcomeType, fail, export_target
 
 
 class ProcedureEmitter(Emitter):
@@ -67,9 +67,7 @@ class ProcedureEmitter(Emitter):
 
 
 def emit_shared(checked, entry, *, export_name=None):
-    fn = checked.functions.get(entry)
-    if fn is None or not fn.public:
-        fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
+    fn = checked.host_entry(entry)
     target = export_target(checked, export_name)
     reachable, pending = set(), [entry]
     while pending:
