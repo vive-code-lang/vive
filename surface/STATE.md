@@ -22,6 +22,36 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+The repair cohort is complete at `136227bb` / Core tools `c11bc1a9`.
+All twelve first repairs pass; each language repeats 227 Reference / 908 native
+observations with empty sanitizer logs. Provider tokens are 20,574 Surface versus
+19,452 Core: Surface loses about 5.8%. Final source is 290 versus 360 tokens.
+See [the full repair report](authoring/agent-pilot/repairs/README.md). Both minimum
+gates remain open. All three cohorts retain prompts, sources, usage and outputs;
+independent recounting verifies both source and visible-exchange tokenizers.
+The unused division/remainder primer error is disclosed and corrected; no task
+or accepted candidate used those unsupported operators.
+
+The active implementation slice is [copied word consumption](tests/libraries/consumed-words/PROTOCOL.md),
+frozen at `a1f42e43`. Baseline `1115045c` confirms all three providers pass Core
+admission/query while Surface rejects their consumed-input shapes specifically.
+The original retaining control again passes per Clang/GCC 64 Reference / 192
+native observations, its direct Core witness and both wrong-code/alias controls.
+The first baseline launch expected CLI exit 1 instead of the actual structured
+rejection exit 2; its failure remains retained separately. No language code has
+changed yet. Implement the word-only extension with explicit retention of the
+old owner/transition gates, then qualify the unchanged oracle and new controls.
+
+The independent read-only Opus review recommends direct typed binding work;
+[the next-step decision](authoring/agent-pilot/NEXT.md) distinguishes actual
+Core aliases/storage types from the current nominal-owner gate. No private-return
+inference or anonymous-range syntax is selected. Core's D38/C37 release is being
+prepared by the other team; preserve its forthcoming spec-review metadata and
+coordinate paired edits after that handoff. The last verified published state
+is `c11bc1a9`, with a retained board receipt. Keep going after the next push.
+
+### Completed generation pilot
+
 The corrected [model-driven pilot](authoring/agent-pilot/README.md) is complete
 at `b823d213`, with its original Core tools `493e9bd0`. All six tasks per language
 pass on the first submission: each language 227 Reference/908 native observations,

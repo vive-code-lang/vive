@@ -292,11 +292,11 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/authoring/agent-pilot",
-      "surface/tests/test_agent_pilot.py"
+      "surface/compiler/core_calls.py",
+      "surface/tests/libraries/consumed-words"
     ],
-    "step": "Publish corrected model cohort and reconciled behavior, then freeze and execute six deliberate repair pairs",
-    "published_checkpoint": "0f588f713041aa18d861c1c304190bb4848a311c",
+    "step": "Implement the frozen ordinary word-copy extension after baseline qualification; compose paired rules after D38/C37 handoff",
+    "published_checkpoint": "c11bc1a984e638b7997e1ad23246ab9a9cde4052",
     "protocol": "110a74d3 with teaching correction at b823d213",
     "grader": "ff5833f5",
     "runner": "009c1952",
@@ -311,9 +311,9 @@
       "Atlas251 pages/43096 local links; no reader or visual code changed"
     ],
     "remaining": [
-      "Publish docs/evidence with verified board receipt, including requested exact nullary reconciliation record link",
-      "Freeze matched syntax and semantic repair seeds and run the complete failure-inclusive cohort without human code repairs",
-      "Continue resource/vector/module authoring and compact contract research; vector loss and broader source/agent/performance gates stay open"
+      "Implement and fully qualify word-only snapshot consumption; retain independent expectations and existing owner/transition refusals",
+      "Reconcile the incoming D38/C37 spec release before composing paired interface text; do not overwrite peer metadata",
+      "Publish complete repair evidence and pre-extension controls, then continue direct typed-binding research without hiding adapter/client costs"
     ],
     "paired_files": "No language or ABI rule change; D37/C36 unchanged",
     "continue_after_checkpoint": true,
@@ -364,7 +364,21 @@
       "core_tools": "2850ab0bd2615e3a9698b2d3042686fa9da6ba8e",
       "evidence": "docs/spec/results/surface-agent-pilot-reconciled.json",
       "scope": "Behavior replay only; no new model usage or performance measurement"
-    }
+    },
+    "repair_cohort": {
+      "source": "136227bb",
+      "core_tools": "c11bc1a984e638b7997e1ad23246ab9a9cde4052",
+      "freeze": "5eb6436a",
+      "evidence": "docs/spec/results/surface-agent-repairs.json",
+      "result": "All 12 first repairs pass; per language227 Reference/908 native, empty sanitizer logs; provider20574/19452 (Surface loses5.8%), source290/360. No 2x acceptance."
+    },
+    "binding_step": {
+      "freeze": "a1f42e43",
+      "baseline": "1115045c",
+      "status": "Core admits all three providers and checked projections expose the intended occupancy; current Surface refuses specifically for input-retention. Original control per Clang/GCC64 Reference/192 native plus direct Core witness and two controls passes. First baseline launch used wrong expected CLI exit code1; corrected to actual structured rejection2 in a separate retained run. No compiler admission change yet.",
+      "limits": "Word-only first. Owner/transition retained-input restriction stays; generic/borrowed/foreign authority unchanged."
+    },
+    "next_design": "surface/authoring/agent-pilot/NEXT.md"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
