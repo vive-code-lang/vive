@@ -4,7 +4,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def trace(directory, kind):
+def trace(directory, kind, *, cost=False):
     values = {"T": kind, "MAP": os.path.relpath(HERE.parents[1] / "std/owned_hash_map.vive", directory)}
     if kind == "word":
         values.update(NEW_KEY="set key tag", NEW_VALUE="set value head", READ_KEY_REF="ref.word read view",
@@ -21,6 +21,8 @@ def trace(directory, kind):
                       EDIT_VALUE="xor tail head 90\n  owner.store value 0 head else abort_visit\n  owner.store value 1 tail else abort_visit",
                       NEW_REPLACEMENT=create("fresh", "head", "restore"))
     source = (HERE / "workload.vive.in").read_text()
+    if cost:
+        source += "\n" + (HERE / "cost.vive.in").read_text()
     for name, value in values.items():
         source = source.replace("@" + name + "@", value)
     assert "@" not in source
