@@ -215,8 +215,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.51",
-    "contract_revision": 50,
+    "edition": "0.1-draft.52",
+    "contract_revision": 51,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -294,20 +294,22 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "private-forwarding-local-freeze",
-    "summary": "Local implementation and immediate contract guide are frozen for committed-source qualification. Do not publish the source-admission commits until Core explicitly hands back D51 and the paired D52/C51 files are updated.",
+    "status": "private-forwarding-paired-publication",
+    "summary": "Committed source 6e2b1701 and the D51 rebuilt-tool replay both pass. D52/C51 paired conformance, 392 unit tests, site links and 16 Chromium reader cases pass; publish the focused commits, hand shared spec paths back and continue lifecycle composition.",
     "paths": [
       "surface/compiler",
       "surface/tests/operations",
       "docs/research/operation-source-boundary.md",
       "surface/STATE.md",
-      "surface/PROGRESS.json"
+      "surface/PROGRESS.json",
+      "surface/spec",
+      "core/spec",
+      "docs/spec",
+      "scripts/specs.py"
     ],
     "next": [
-      "Rebuild Core tools at the frozen source revision and run forwarding.py plus control.py --surface into fresh directories",
-      "Retain the committed-source reports and run pinned source accounting; keep whole-agent and held-out gates open",
-      "Wait for explicit Core D51 handback, review/preserve the public compiler, then apply D52/C51 to both specs and the manifest",
-      "Publish only after paired documentation and affected conformance checks; notify the board and continue branch-composition controls"
+      "Publish the small source, evidence, accounting and D52 commits together, verify the mandatory broadcast and hand shared spec files back",
+      "Continue complete branch-composition controls; isolated source ratios do not satisfy the minimum whole-agent gate"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1660,7 +1662,7 @@
       "c_products_identical": 4,
       "new_surface_source_recompiled": false
     },
-    "next_source_slot": "D52/C51 reserved after Core D51 handback",
+    "next_source_slot": "D52/C51 in preparation after explicit D51 handback at dd18dd9f",
     "split_compact_control": {
       "source_and_tools": "af656429d80c908d1615b91134392187c7d7214e",
       "report": "docs/spec/results/surface-operation-split-compact.json",
@@ -1696,14 +1698,31 @@
     },
     "next_composition_plan": "docs/research/operation-source-boundary.md#the-next-gate-is-composition-not-a-shorter-alias-alone",
     "private_forwarding": {
-      "status": "local-source-freeze; paired publication pending",
+      "status": "implemented-and-finitely-qualified; paired D52 publication in progress",
       "implementation": "surface/compiler/operation_forwarding.py",
       "guide": "surface/tests/operations/split/README.md#private-source-forwarding",
       "source_corpus": "surface/tests/operations/split/forwarding-source.json",
       "admission_receiver": "surface/tests/operations/split/forwarding.py",
       "runtime_receiver": "surface/tests/operations/split/control.py --surface",
       "independent_review": "Opus 5.5 max: no confirmed compiler defect in supplied scope; runner/assertion/artifact findings repaired; full-source contract omission resolved",
-      "limits": "No stored owning product, arbitrary body, imported pending unit, host owning transport or async adapter"
+      "limits": "No stored owning product, arbitrary body, imported pending unit, host owning transport or async adapter",
+      "implementation_revision": "6e2b1701e0cd054f5f0faa95b71d3132ad0583ea",
+      "source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
+      "runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json",
+      "source_accounting": "docs/spec/results/surface-operation-forwarding-counts.json",
+      "minimum_token_gate_established": false,
+      "latest_core_replay": {
+        "source_and_tools": "d678e7b32f1d64cbaca55dd291476c96e038b03d",
+        "core_publication": "dd18dd9f085b9b6a87efe3a709d973322b32e736",
+        "source_positives": 5,
+        "source_refusals": 16,
+        "boundary_refusals": 8,
+        "reference_observations": 6,
+        "native_observations": 48,
+        "mutant_reference_observations": 18,
+        "mutant_native_observations": 18,
+        "receipts": "Both complete reports agree with the original qualification except source_revision and core_tools_built_from; replay receipts remain local"
+      }
     }
   }
 }

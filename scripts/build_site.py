@@ -151,6 +151,7 @@ def build():
     sources += sorted((SURFACE / 'authoring/agent-pilot').glob('*.md'))
     sources += sorted((SURFACE / 'authoring/agent-pilot/repairs').glob('*.md'))
     sources += sorted((SURFACE / 'authoring/resource-pilot').glob('*.md'))
+    sources += sorted((SURFACE / 'authoring/operations').glob('*.md'))
     sources += sorted((SURFACE / 'tests/public-outcomes/nullary').glob('*.md'))
     sources += sorted((SURFACE / 'tests/libraries/consumed-words').glob('*.md'))
     sources += sorted((SURFACE / 'tests/collections/direct').glob('*.md'))

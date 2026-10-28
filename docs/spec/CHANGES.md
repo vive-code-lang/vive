@@ -1,5 +1,31 @@
 # Specification changes
 
+## 0.1-draft.52 - contract revision 51
+
+Surface [S-OWNER-008](../../surface/spec/SPEC.md#s-owner-008) admits private
+whole-operation forwarding from an explicitly checked Core provider. The source
+binds every retained word to a local literal; the derived private signature keeps
+all remaining roles, exact view dependencies and both ordinary exit sets.
+Success may return backing and a separate late duty while refusal returns the
+original pending operation. Neither branch silently disposes of a duty.
+
+Both references review VC-004/005/011/012/013. The existing Core checker still
+admits each generated private procedure; its ownership, nominal identity,
+visibility and host restrictions are unchanged. D51's mutable-split and inferred
+generic-call rules are preserved without extending Surface admission to them.
+The new `mutslice` query form remains outside the bounded operation projector.
+The separately reviewed Core inventory is preserved; this edition adds no Core
+instruction, new stored product or owning host ABI.
+
+Existing valid sources need no migration. Ordinary imports named `core` retain
+their imported value meaning. The canonical forwarding grammar is unchanged;
+the new standalone provider profile has separate static admission rules.
+Full-source private context includes the contracts of every displayed alias.
+The [frozen source and behavior gates](../../surface/tests/operations/split/README.md#private-source-forwarding)
+cover actual Surface translation and distinguish the older internal-plan runs.
+The [source diagnostic](../../surface/authoring/operations/README.md) charges the
+provider separately and does not satisfy the whole-agent or held-out token gate.
+
 ## 0.1-draft.51 - contract revision 50
 
 Core storage adds a synchronous `split.call` over the initialized elements of one owned buffer. Two distinct `mutslice<T>` children can be forwarded to checked procedures. Either exit restores the caller's owner and ordinary operand dispositions. Previously committed exchanges survive a later refusal. The copied-word rule also applies through these calls. The paired Surface reference records the Core target and its current authoring boundary. [VC-005](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Executable partial refusal](../../core/spec/examples/storage-lexical-split.vive)

@@ -22,20 +22,43 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**Local source freeze; publication is held for the paired D52/C51 update.**
-The private forwarding implementation, source/context tests and immediate
-[contract guide](CORE_INTERFACE.md#private-whole-operation-forwarding) are ready
-for committed-source qualification. Rebuild tools at this source revision, run
-`forwarding.py` and `control.py --surface` into fresh ignored directories, and
-retain their reports separately. The counting tool requires those clean records.
-Core still owns the shared D51 files; do not publish this local feature until
-its explicit handback and the reserved paired D52 update are complete.
+**Private whole-operation forwarding is implemented and finitely qualified.**
+Source `6e2b1701` passes five positive sources, sixteen refusals, four generated
+Core units, retained-word writeback and eight boundary refusals. The actual
+Surface receiver passes six Reference and 48 native observations, including
+allocation denial, plus three admitted policy mutants (18/18 observations).
+The [source/runtime records](../docs/spec/results/surface-operation-forwarding-runtime.json)
+retain the original source/tool pin. Rebuilt Core D51 tools at `d678e7b3`
+repeat both complete receivers with identical recorded commands and observations
+apart from their Git revisions; the replay receipts remain local.
 
-The independent read-only Opus review found no confirmed compiler defect in its
-supplied scope. Its evidence-runner findings are fixed: optimized Python rejects,
-each Core input remains separately replayable, and full-source replies retain
-every displayed operation contract. The older uncommitted preflights remain
-preflights. The last public checkpoint is `cc2f9f06`.
+Core explicitly handed back the shared edition files after publishing D51 at
+`dd18dd9f`. D52/C51 now documents S-OWNER-008 and preserves the Core mutable-split
+and inferred-call rules without extending their Surface admission. The paired conformance, 290-page site/link check and 16 Chromium reader cases
+pass. Publish the small source/evidence/accounting/spec commits, verify the
+board receipt and hand the shared spec paths back to Core.
+The latest full unit run passes 392 tests. Static paired checks and Core
+conformance pass: 103 source fixtures, 23 bounded oracle inputs, nine native
+storage programs and four Rust-host inputs.
+
+The [source diagnostic](authoring/operations/README.md) counts 12 Surface client
+tokens versus 68 direct-Core tokens on both pinned tokenizers. Charging the
+provider leaves only about 4% fewer tokens. This does not establish the minimum
+aggregate source or whole-agent gate. Continue the
+[complete lifecycle composition gate](../docs/research/operation-source-boundary.md#the-next-gate-is-composition-not-a-shorter-alias-alone)
+after publication; do not stop at this forwarding result. The paid authoring
+cohort stays stopped.
+
+The read-only Opus review found no confirmed compiler defect in its supplied
+scope. Its evidence-runner findings are fixed: optimized Python rejects, every
+Core input remains separately replayable, and full-source replies retain every
+displayed operation contract. General owning bodies, stored products, imported
+pending units, host owning transport and external event adapters remain open.
+
+## Earlier checkpoints and retained evidence
+
+These checkpoints retain their original scope and pins; statements about an
+unimplemented candidate describe that earlier checkpoint.
 
 Core review supplied the stronger `direct-literal.vive` control. Its separate
 local replay at `a0c82ac8` passes 6/48 and three mutants (18/18), with the same
@@ -53,7 +76,7 @@ uses the unchanged literal oracle. Prefer this stronger source control for
 later counts; the original explicit source remains intact. Real CLI forwarding
 gates at `b9003a2b` cover five positive sources, sixteen refusals and seven
 private/host/exact-view boundaries. They precede the new source implementation's
-publication. Wait for Core D51 handback before editing the reserved D52/C51 pair.
+publication. The D51 handback has since been received; the D52 work above supersedes that hold.
 
 The published internal checkpoint is `687831dc`. Its rebuilt argument-count
 compiler admits all four frozen generated programs and emits byte-identical C;

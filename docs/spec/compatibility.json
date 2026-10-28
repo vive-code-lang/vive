@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.51",
+  "edition": "0.1-draft.52",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 50,
+  "contract_revision": 51,
   "core_reviewed_commit": "38c543ed8c44c605cdf425e3caca3e79a222aced",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -72,12 +72,18 @@
       "evidence": "docs/spec/results/surface-nested-owners.json",
       "opaque_resource_module_evidence": "docs/spec/results/surface-opaque-resource-modules.json",
       "private_unit_guide": "surface/tests/operations/retire/README.md",
-      "private_unit_evidence": "docs/spec/results/surface-private-duty.json"
+      "private_unit_evidence": "docs/spec/results/surface-private-duty.json",
+      "operation_forwarding_scope": "S-OWNER-008: private whole-operation forwarding from one explicit checked provider; one retained exact word-slice root, complete closed role types/anchors and both ordinary exit sets; every retained word bound to a local literal in 0..4294967295; no stored product, arbitrary body, imported pending unit, host owning ABI or async adapter",
+      "operation_forwarding_guide": "surface/tests/operations/split/README.md#private-source-forwarding",
+      "operation_forwarding_corpus": "surface/tests/operations/split/forwarding-source.json",
+      "operation_forwarding_receiver": "surface/tests/operations/split/control.py",
+      "operation_forwarding_source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
+      "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json"
     },
     {
       "id": "VC-005",
       "title": "Loans refer to actual backing",
-      "surface_status": "private-incoming-view-duty",
+      "surface_status": "private-incoming-view-duty-and-whole-operation-forwarding",
       "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit.",
       "connector_status": "private-typed-unit-only",
       "profiles": [
@@ -89,7 +95,13 @@
       "surface": "surface/spec/SPEC.md#vc-005",
       "core": "core/spec/SPEC.md#vc-005",
       "evidence": "docs/spec/results/surface-private-duty.json",
-      "lexical_split_evidence": "docs/spec/results/core-lexical-split.json"
+      "lexical_split_evidence": "docs/spec/results/core-lexical-split.json",
+      "operation_forwarding_scope": "S-OWNER-008: private whole-operation forwarding from one explicit checked provider; one retained exact word-slice root, complete closed role types/anchors and both ordinary exit sets; every retained word bound to a local literal in 0..4294967295; no stored product, arbitrary body, imported pending unit, host owning ABI or async adapter",
+      "operation_forwarding_guide": "surface/tests/operations/split/README.md#private-source-forwarding",
+      "operation_forwarding_corpus": "surface/tests/operations/split/forwarding-source.json",
+      "operation_forwarding_receiver": "surface/tests/operations/split/control.py",
+      "operation_forwarding_source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
+      "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json"
     },
     {
       "id": "VC-006",
@@ -169,7 +181,13 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-011",
       "core": "core/spec/SPEC.md#vc-011",
-      "private_unit_scope": "S-OWNER-007: one private source module, one explicit retained view and one dependent incoming duty; outputless terminal has singleton Result payloads, consumes duty on both ordinary exits; preconsumption traps/other calls reject; generated private procedure retains view and publishes no outputs on later trap; no host owning ABI, imported pending types, split owning result or async cleanup"
+      "private_unit_scope": "S-OWNER-007: one private source module, one explicit retained view and one dependent incoming duty; outputless terminal has singleton Result payloads, consumes duty on both ordinary exits; preconsumption traps/other calls reject; generated private procedure retains view and publishes no outputs on later trap; no host owning ABI, imported pending types, split owning result or async cleanup",
+      "operation_forwarding_scope": "S-OWNER-008: private whole-operation forwarding from one explicit checked provider; one retained exact word-slice root, complete closed role types/anchors and both ordinary exit sets; every retained word bound to a local literal in 0..4294967295; no stored product, arbitrary body, imported pending unit, host owning ABI or async adapter",
+      "operation_forwarding_guide": "surface/tests/operations/split/README.md#private-source-forwarding",
+      "operation_forwarding_corpus": "surface/tests/operations/split/forwarding-source.json",
+      "operation_forwarding_receiver": "surface/tests/operations/split/control.py",
+      "operation_forwarding_source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
+      "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json"
     },
     {
       "id": "VC-012",
@@ -187,7 +205,13 @@
       "finite_float_evidence": "docs/spec/results/core-float-families.json",
       "evidence": "docs/spec/results/surface-resource-modules.json",
       "named_export_evidence": "docs/spec/results/surface-named-exports.json",
-      "opaque_resource_module_evidence": "docs/spec/results/surface-opaque-resource-modules.json"
+      "opaque_resource_module_evidence": "docs/spec/results/surface-opaque-resource-modules.json",
+      "operation_forwarding_scope": "S-OWNER-008: private whole-operation forwarding from one explicit checked provider; one retained exact word-slice root, complete closed role types/anchors and both ordinary exit sets; every retained word bound to a local literal in 0..4294967295; no stored product, arbitrary body, imported pending unit, host owning ABI or async adapter",
+      "operation_forwarding_guide": "surface/tests/operations/split/README.md#private-source-forwarding",
+      "operation_forwarding_corpus": "surface/tests/operations/split/forwarding-source.json",
+      "operation_forwarding_receiver": "surface/tests/operations/split/control.py",
+      "operation_forwarding_source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
+      "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json"
     },
     {
       "id": "VC-013",
@@ -208,7 +232,13 @@
       "named_export_evidence": "docs/spec/results/surface-named-exports.json",
       "opaque_resource_module_evidence": "docs/spec/results/surface-opaque-resource-modules.json",
       "private_unit_scope": "S-OWNER-007: one private source module, one explicit retained view and one dependent incoming duty; outputless terminal has singleton Result payloads, consumes duty on both ordinary exits; preconsumption traps/other calls reject; generated private procedure retains view and publishes no outputs on later trap; no host owning ABI, imported pending types, split owning result or async cleanup",
-      "private_unit_evidence": "docs/spec/results/surface-private-duty.json"
+      "private_unit_evidence": "docs/spec/results/surface-private-duty.json",
+      "operation_forwarding_scope": "S-OWNER-008: private whole-operation forwarding from one explicit checked provider; one retained exact word-slice root, complete closed role types/anchors and both ordinary exit sets; every retained word bound to a local literal in 0..4294967295; no stored product, arbitrary body, imported pending unit, host owning ABI or async adapter",
+      "operation_forwarding_guide": "surface/tests/operations/split/README.md#private-source-forwarding",
+      "operation_forwarding_corpus": "surface/tests/operations/split/forwarding-source.json",
+      "operation_forwarding_receiver": "surface/tests/operations/split/control.py",
+      "operation_forwarding_source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
+      "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json"
     },
     {
       "id": "VC-014",
@@ -1916,6 +1946,12 @@
     "private_unit_peer_receiver": "surface/tests/operations/retire/peer.py",
     "private_unit_scope": "S-OWNER-007: one private source module, one explicit retained view and one dependent incoming duty; outputless terminal has singleton Result payloads, consumes duty on both ordinary exits; preconsumption traps/other calls reject; generated private procedure retains view and publishes no outputs on later trap; no host owning ABI, imported pending types, split owning result or async cleanup",
     "private_unit_evidence": "docs/spec/results/surface-private-duty.json",
-    "private_unit_reconciliation": "docs/spec/results/surface-private-duty-reconciled.json"
+    "private_unit_reconciliation": "docs/spec/results/surface-private-duty-reconciled.json",
+    "operation_forwarding_scope": "S-OWNER-008: private whole-operation forwarding from one explicit checked provider; one retained exact word-slice root, complete closed role types/anchors and both ordinary exit sets; every retained word bound to a local literal in 0..4294967295; no stored product, arbitrary body, imported pending unit, host owning ABI or async adapter",
+    "operation_forwarding_guide": "surface/tests/operations/split/README.md#private-source-forwarding",
+    "operation_forwarding_corpus": "surface/tests/operations/split/forwarding-source.json",
+    "operation_forwarding_receiver": "surface/tests/operations/split/control.py",
+    "operation_forwarding_source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
+    "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json"
   }
 }

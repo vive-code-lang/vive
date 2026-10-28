@@ -200,7 +200,7 @@ def check():
             assert rule['private_unit_guide'] == manifest['surface_development_profile']['private_unit_guide']
         elif rule['id'] == 'VC-005':
             assert rule['connector_status'] == 'private-typed-unit-only'
-            assert rule['surface_status'] == 'private-incoming-view-duty'
+            assert rule['surface_status'] == 'private-incoming-view-duty-and-whole-operation-forwarding'
             assert rule['evidence'] == manifest['surface_development_profile']['private_unit_evidence']
         else:
             assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'unsupported connector claim'
@@ -222,6 +222,19 @@ def check():
         if rule['id'] in ('VC-012', 'VC-013'): assert rule['named_export_evidence'] == named_path
     from surface.tests.collections.opaque import evidence as opaque_evidence
     from surface.tests.operations.retire.evidence import validate as check_private_unit, expand_reconciliation
+    from surface.tests.operations.split.evidence import validate as check_forwarding_runtime, validate_forwarding
+    development = manifest['surface_development_profile']
+    validate_forwarding(read_json(ROOT / development['operation_forwarding_source_evidence']))
+    check_forwarding_runtime(read_json(ROOT / development['operation_forwarding_runtime_evidence']), surface=True)
+    forwarding_fields = {key: value for key, value in development.items()
+                         if key.startswith('operation_forwarding_')}
+    assert set(forwarding_fields) == {
+        'operation_forwarding_scope', 'operation_forwarding_guide',
+        'operation_forwarding_corpus', 'operation_forwarding_receiver',
+        'operation_forwarding_source_evidence', 'operation_forwarding_runtime_evidence'}
+    for rule in manifest['contracts']:
+        if rule['id'] in ('VC-004', 'VC-005', 'VC-011', 'VC-012', 'VC-013'):
+            assert all(rule.get(key) == value for key, value in forwarding_fields.items()), rule['id']
     unit_path = manifest['surface_development_profile']['private_unit_evidence']
     check_private_unit(read_json(ROOT / unit_path))
     unit_replay = manifest['surface_development_profile']['private_unit_reconciliation']

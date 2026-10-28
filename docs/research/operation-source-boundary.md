@@ -1,6 +1,13 @@
 # Operation source boundary: retain the obligations, infer the plumbing
 
-Broader S5 proposal · source/query review at `bcb62cb0`, unchanged in D47. The later [S-OWNER-007](../../surface/spec/SPEC.md#s-owner-007) implements only one private incoming view/duty and consuming terminal; split outcomes and operation adapters remain pending.
+Broader S5 research · original source/query review at `bcb62cb0`, unchanged in D47.
+[S-OWNER-007](../../surface/spec/SPEC.md#s-owner-007) implements one private
+incoming view/duty and consuming terminal. The later
+[S-OWNER-008](../../surface/spec/SPEC.md#s-owner-008) implements complete private
+operation forwarding with literal word bindings and separate owning exit roles.
+Its [actual source/runtime qualification](../../surface/tests/operations/split/README.md#private-source-forwarding)
+is distinct from the earlier controls below. General owning bodies, stored
+products, branch composition and event adapters remain pending.
 
 The next connector needs more than a shorter spelling for cancellation. It must
 represent a value that cannot be discarded, a dependency on one exact live view,
