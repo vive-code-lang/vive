@@ -32,13 +32,20 @@ end"""),
         "live_chunk":("live read span or reference", """
 proc bad in vec:buffer<word> n:word ok = err =
   locals data:slice<word> it:SliceSplit<word,SplitBothEnds>@data scan:SplitScan<word,SplitBothEnds>@data part:slice<word>
-  slice.open data vec 0 n else stop
-  call slice_split<word> data it else stop
-  call slice_split_next<word,SplitBothEnds> data it scan else stop
-  call slice_split_finish<word,SplitBothEnds> data scan it part else stop
+  slice.open data vec 0 n else no_view
+  call slice_split<word> data it else no_iter
+  call slice_split_next<word,SplitBothEnds> data it scan else no_scan
+  call slice_split_finish<word,SplitBothEnds> data scan it part else no_part
   drop it
   drop data
-stop:
+  fault
+no_view:
+  fault
+no_iter:
+  fault
+no_scan:
+  fault
+no_part:
   fault
 end""")
     }

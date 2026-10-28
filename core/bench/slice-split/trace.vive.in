@@ -57,7 +57,10 @@ inspect:
   call slice_split_probe<owner,D> data scan probe item else bad_scan
   call predicate item mode h calls yes else bad_item
   drop item
-  call slice_split_answer<owner,D> data probe yes scan -> next bad_probe
+  call slice_split_answer<owner,D> data probe yes scan -> advanced bad_probe
+advanced:
+  drop yes
+  jump next
 done:
   return ok
 bad_item:
