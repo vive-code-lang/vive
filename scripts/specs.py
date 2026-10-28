@@ -209,7 +209,7 @@ def check():
     named_spec.loader.exec_module(named_evidence)
     named_path = manifest['surface_development_profile']['named_export_evidence']
     named_records = named_evidence.expand(read_json(ROOT / named_path))
-    for cohort in ('qualified', 'reconciled'):
+    for cohort in ('qualified', 'reconciled', 'expanded_core'):
         assert set(named_records[cohort]) == {'clang', 'gcc'}
         for record in named_records[cohort].values(): named_evidence.validate(record)
     named_evidence.validate_compatibility(named_records['compatibility'])

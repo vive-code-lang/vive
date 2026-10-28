@@ -81,10 +81,11 @@ def expand(record):
     return visit(record['records'])
 
 
-def retain(raw, reconciled_suffix=None):
+def retain(raw, reconciled_suffix=None, receiver_suffix=None):
     records = dict(qualified={})
     cohorts = [('qualified', '1')]
     if reconciled_suffix: cohorts.append(('reconciled', reconciled_suffix))
+    if receiver_suffix: cohorts.append(('expanded_core', receiver_suffix))
     for cohort, suffix in cohorts:
         records[cohort] = {}
         for cc in ('clang', 'gcc'):
@@ -135,14 +136,16 @@ def main():
     parser.add_argument('--output', type=Path)
     parser.add_argument('--check', type=Path)
     parser.add_argument('--reconciled-suffix')
+    parser.add_argument('--receiver-suffix')
     args = parser.parse_args()
     if args.check:
         records = expand(json.loads(args.check.read_text()))
         assert set(records['qualified']) == {'clang', 'gcc'}
         for record in records['qualified'].values(): validate(record)
-        if 'reconciled' in records:
-            assert set(records['reconciled']) == {'clang', 'gcc'}
-            for cc, record in records['reconciled'].items():
+        for cohort in ('reconciled', 'expanded_core'):
+            if cohort not in records: continue
+            assert set(records[cohort]) == {'clang', 'gcc'}
+            for cc, record in records[cohort].items():
                 validate(record)
                 for field in ('reference', 'native', 'controls'):
                     assert record[field] == records['qualified'][cc][field]
@@ -150,7 +153,8 @@ def main():
         print('PASS: frozen composition outcomes, admission, controls, native receipts and compatibility')
     else:
         assert args.raw and args.output
-        args.output.write_text(json.dumps(retain(args.raw.resolve(), args.reconciled_suffix), indent=2)+'\n')
+        args.output.write_text(json.dumps(retain(args.raw.resolve(), args.reconciled_suffix,
+                                               args.receiver_suffix), indent=2)+'\n')
 
 
 if __name__ == '__main__': main()

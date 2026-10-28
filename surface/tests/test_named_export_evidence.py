@@ -43,6 +43,17 @@ class NamedExportEvidence(unittest.TestCase):
                 else: record['refusals'][0]['diagnostic'] = 'unrelated syntax error'
                 evidence.validate(record)
 
+    def test_expanded_core_receiver_keeps_every_observation(self):
+        records = self.records()
+        self.assertEqual(set(records['expanded_core']), {'clang', 'gcc'})
+        for cc, record in records['expanded_core'].items():
+            evidence.validate(record)
+            self.assertEqual(record['source_state_start']['commit'],
+                             'a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b')
+            self.assertEqual(record['core_tools_built_from'], record['source_state_start']['commit'])
+            for field in ('reference', 'native', 'controls'):
+                self.assertEqual(record[field], records['qualified'][cc][field])
+
     def test_weakened_controls_and_sanitizer_receipts_reject(self):
         for kind in ('admission', 'duplicate', 'sanitizer', 'observation'):
             with self.subTest(kind=kind), self.assertRaises((AssertionError, KeyError)):

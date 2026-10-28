@@ -2263,7 +2263,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-clang-d43-clean/same-representation-wrong-owner/identities.surface.vive",
+        "$RUNS/replay-clang-d45/same-representation-wrong-owner/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -2284,7 +2284,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-clang-d43-clean/wrong-resource-finalizer/identities.surface.vive",
+        "$RUNS/replay-clang-d45/wrong-resource-finalizer/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -2305,7 +2305,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-clang-d43-clean/same-representation-double-consume/identities.surface.vive",
+        "$RUNS/replay-clang-d45/same-representation-double-consume/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -2326,7 +2326,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-clang-d43-clean/nonterminal-finalizer/identities.surface.vive",
+        "$RUNS/replay-clang-d45/nonterminal-finalizer/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -2347,7 +2347,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-clang-d43-clean/missing-type-argument/identities.surface.vive",
+        "$RUNS/replay-clang-d45/missing-type-argument/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -2368,7 +2368,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-clang-d43-clean/extra-type-argument/identities.surface.vive",
+        "$RUNS/replay-clang-d45/extra-type-argument/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -2389,7 +2389,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-clang-d43-clean/unsupported-type-argument/identities.surface.vive",
+        "$RUNS/replay-clang-d45/unsupported-type-argument/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -2410,7 +2410,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-clang-d43-clean/mixed-implicit-profile/identities.surface.vive",
+        "$RUNS/replay-clang-d45/mixed-implicit-profile/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -2431,7 +2431,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-clang-d43-clean/private-resource-export/entry.vive",
+        "$RUNS/replay-clang-d45/private-resource-export/entry.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -2451,7 +2451,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-clang-d43-clean/distinct-public-domains/entry.vive",
+        "$RUNS/replay-clang-d45/distinct-public-domains/entry.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -2473,7 +2473,7 @@
       "lean",
       "--run",
       "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-      "$RUNS/replay-clang-d43-clean/vector-inline.vive",
+      "$RUNS/replay-clang-d45/vector-inline.vive",
       "0,2,0,0/-1",
       "0,2,3,0/-1",
       "1,2,0,0/-1",
@@ -2515,7 +2515,7 @@
       "lean",
       "--run",
       "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-      "$RUNS/replay-clang-d43-clean/vector-shared.vive",
+      "$RUNS/replay-clang-d45/vector-shared.vive",
       "0,2,0,0/-1",
       "0,2,3,0/-1",
       "1,2,0,0/-1",
@@ -2557,7 +2557,7 @@
         "lean",
         "--run",
         "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-        "$RUNS/replay-clang-d43-clean/identities-inline.vive",
+        "$RUNS/replay-clang-d45/identities-inline.vive",
         "0/-1",
         "1/-1",
         "7/-1",
@@ -2579,7 +2579,7 @@
         "lean",
         "--run",
         "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-        "$RUNS/replay-clang-d43-clean/identities-shared.vive",
+        "$RUNS/replay-clang-d45/identities-shared.vive",
         "0/-1",
         "1/-1",
         "7/-1",
@@ -2597,7 +2597,7 @@
     "value-24": {
       "label": "deque-inline-O0",
       "argv": [
-        "$RUNS/replay-clang-d43-clean/deque-inline-O0/observe"
+        "$RUNS/replay-clang-d45/deque-inline-O0/observe"
       ],
       "exit_code": 0,
       "stdout_bytes": 405,
@@ -2610,7 +2610,7 @@
     "value-25": {
       "label": "deque-inline-O2",
       "argv": [
-        "$RUNS/replay-clang-d43-clean/deque-inline-O2/observe"
+        "$RUNS/replay-clang-d45/deque-inline-O2/observe"
       ],
       "exit_code": 0,
       "stdout_bytes": 405,
@@ -2623,7 +2623,7 @@
     "value-26": {
       "label": "deque-inline-sanitized",
       "argv": [
-        "$RUNS/replay-clang-d43-clean/deque-inline-sanitized/observe"
+        "$RUNS/replay-clang-d45/deque-inline-sanitized/observe"
       ],
       "exit_code": 0,
       "stdout_bytes": 405,
@@ -2636,7 +2636,7 @@
     "value-27": {
       "label": "deque-shared-O0",
       "argv": [
-        "$RUNS/replay-clang-d43-clean/deque-shared-O0/observe"
+        "$RUNS/replay-clang-d45/deque-shared-O0/observe"
       ],
       "exit_code": 0,
       "stdout_bytes": 405,
@@ -2649,7 +2649,7 @@
     "value-28": {
       "label": "deque-shared-O2",
       "argv": [
-        "$RUNS/replay-clang-d43-clean/deque-shared-O2/observe"
+        "$RUNS/replay-clang-d45/deque-shared-O2/observe"
       ],
       "exit_code": 0,
       "stdout_bytes": 405,
@@ -2662,7 +2662,7 @@
     "value-29": {
       "label": "deque-shared-sanitized",
       "argv": [
-        "$RUNS/replay-clang-d43-clean/deque-shared-sanitized/observe"
+        "$RUNS/replay-clang-d45/deque-shared-sanitized/observe"
       ],
       "exit_code": 0,
       "stdout_bytes": 405,
@@ -2680,7 +2680,7 @@
         "lean",
         "--run",
         "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-        "$RUNS/replay-clang-d43-clean/modules-run-inline.vive",
+        "$RUNS/replay-clang-d45/modules-run-inline.vive",
         "0/-1",
         "1/-1",
         "7/-1",
@@ -2702,7 +2702,7 @@
         "lean",
         "--run",
         "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-        "$RUNS/replay-clang-d43-clean/modules-run-shared.vive",
+        "$RUNS/replay-clang-d45/modules-run-shared.vive",
         "0/-1",
         "1/-1",
         "7/-1",
@@ -2724,7 +2724,7 @@
         "lean",
         "--run",
         "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-        "$RUNS/replay-clang-d43-clean/modules-mirrored-inline.vive",
+        "$RUNS/replay-clang-d45/modules-mirrored-inline.vive",
         "0/-1",
         "1/-1",
         "7/-1",
@@ -2746,7 +2746,7 @@
         "lean",
         "--run",
         "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-        "$RUNS/replay-clang-d43-clean/modules-mirrored-shared.vive",
+        "$RUNS/replay-clang-d45/modules-mirrored-shared.vive",
         "0/-1",
         "1/-1",
         "7/-1",
@@ -2767,7 +2767,7 @@
           "git",
           "diff",
           "--exit-code",
-          "0114c3b43df87f92cde021890988d9d9d5cccef2",
+          "a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b",
           "--",
           "."
         ],
@@ -2840,7 +2840,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-clang-d43-clean/vector-inline.vive"
+          "$RUNS/replay-clang-d45/vector-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -2855,7 +2855,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/vector-inline.vive"
+          "$RUNS/replay-clang-d45/vector-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -2885,7 +2885,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/vector-inline.vive",
+          "$RUNS/replay-clang-d45/vector-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -2904,9 +2904,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/vector-inline-O0/observer.c",
+          "$RUNS/replay-clang-d45/vector-inline-O0/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/vector-inline-O0/observe"
+          "$RUNS/replay-clang-d45/vector-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -2919,7 +2919,7 @@
       {
         "label": "vector-inline-O0",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/vector-inline-O0/observe"
+          "$RUNS/replay-clang-d45/vector-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 4755,
@@ -2936,7 +2936,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/vector-inline.vive",
+          "$RUNS/replay-clang-d45/vector-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -2955,9 +2955,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/vector-inline-O2/observer.c",
+          "$RUNS/replay-clang-d45/vector-inline-O2/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/vector-inline-O2/observe"
+          "$RUNS/replay-clang-d45/vector-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -2970,7 +2970,7 @@
       {
         "label": "vector-inline-O2",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/vector-inline-O2/observe"
+          "$RUNS/replay-clang-d45/vector-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 4755,
@@ -2987,7 +2987,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/vector-inline.vive",
+          "$RUNS/replay-clang-d45/vector-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3009,9 +3009,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/vector-inline-sanitized/observer.c",
+          "$RUNS/replay-clang-d45/vector-inline-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/vector-inline-sanitized/observe"
+          "$RUNS/replay-clang-d45/vector-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3024,7 +3024,7 @@
       {
         "label": "vector-inline-sanitized",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/vector-inline-sanitized/observe"
+          "$RUNS/replay-clang-d45/vector-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 4755,
@@ -3041,7 +3041,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/vector-inline-wrong-pop.vive"
+          "$RUNS/replay-clang-d45/vector-inline-wrong-pop.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -3059,7 +3059,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-clang-d43-clean/vector-inline-wrong-pop.vive",
+          "$RUNS/replay-clang-d45/vector-inline-wrong-pop.vive",
           "1,2,0,0/-1"
         ],
         "exit_code": 0,
@@ -3075,7 +3075,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/vector-inline-wrong-pop.vive",
+          "$RUNS/replay-clang-d45/vector-inline-wrong-pop.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3094,9 +3094,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/vector-inline-wrong-pop-native/observer.c",
+          "$RUNS/replay-clang-d45/vector-inline-wrong-pop-native/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/vector-inline-wrong-pop-native/observe"
+          "$RUNS/replay-clang-d45/vector-inline-wrong-pop-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3109,7 +3109,7 @@
       {
         "label": "vector-inline-wrong-pop-native",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/vector-inline-wrong-pop-native/observe"
+          "$RUNS/replay-clang-d45/vector-inline-wrong-pop-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 150,
@@ -3124,7 +3124,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/vector-inline-lost-refused-prefix.vive"
+          "$RUNS/replay-clang-d45/vector-inline-lost-refused-prefix.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -3142,7 +3142,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-clang-d43-clean/vector-inline-lost-refused-prefix.vive",
+          "$RUNS/replay-clang-d45/vector-inline-lost-refused-prefix.vive",
           "5,1,0,0/1"
         ],
         "exit_code": 0,
@@ -3158,7 +3158,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/vector-inline-lost-refused-prefix.vive",
+          "$RUNS/replay-clang-d45/vector-inline-lost-refused-prefix.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3177,9 +3177,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/vector-inline-lost-refused-prefix-native/observer.c",
+          "$RUNS/replay-clang-d45/vector-inline-lost-refused-prefix-native/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/vector-inline-lost-refused-prefix-native/observe"
+          "$RUNS/replay-clang-d45/vector-inline-lost-refused-prefix-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3192,7 +3192,7 @@
       {
         "label": "vector-inline-lost-refused-prefix-native",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/vector-inline-lost-refused-prefix-native/observe"
+          "$RUNS/replay-clang-d45/vector-inline-lost-refused-prefix-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 153,
@@ -3219,7 +3219,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-clang-d43-clean/vector-shared.vive"
+          "$RUNS/replay-clang-d45/vector-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3234,7 +3234,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/vector-shared.vive"
+          "$RUNS/replay-clang-d45/vector-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -3264,7 +3264,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/vector-shared.vive",
+          "$RUNS/replay-clang-d45/vector-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3283,9 +3283,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/vector-shared-O0/observer.c",
+          "$RUNS/replay-clang-d45/vector-shared-O0/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/vector-shared-O0/observe"
+          "$RUNS/replay-clang-d45/vector-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3298,7 +3298,7 @@
       {
         "label": "vector-shared-O0",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/vector-shared-O0/observe"
+          "$RUNS/replay-clang-d45/vector-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 4755,
@@ -3315,7 +3315,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/vector-shared.vive",
+          "$RUNS/replay-clang-d45/vector-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3334,9 +3334,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/vector-shared-O2/observer.c",
+          "$RUNS/replay-clang-d45/vector-shared-O2/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/vector-shared-O2/observe"
+          "$RUNS/replay-clang-d45/vector-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3349,7 +3349,7 @@
       {
         "label": "vector-shared-O2",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/vector-shared-O2/observe"
+          "$RUNS/replay-clang-d45/vector-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 4755,
@@ -3366,7 +3366,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/vector-shared.vive",
+          "$RUNS/replay-clang-d45/vector-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3388,9 +3388,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/vector-shared-sanitized/observer.c",
+          "$RUNS/replay-clang-d45/vector-shared-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/vector-shared-sanitized/observe"
+          "$RUNS/replay-clang-d45/vector-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3403,7 +3403,7 @@
       {
         "label": "vector-shared-sanitized",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/vector-shared-sanitized/observe"
+          "$RUNS/replay-clang-d45/vector-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 4755,
@@ -3420,7 +3420,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/vector-shared-wrong-pop.vive"
+          "$RUNS/replay-clang-d45/vector-shared-wrong-pop.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -3438,7 +3438,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-clang-d43-clean/vector-shared-wrong-pop.vive",
+          "$RUNS/replay-clang-d45/vector-shared-wrong-pop.vive",
           "1,2,0,0/-1"
         ],
         "exit_code": 0,
@@ -3454,7 +3454,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/vector-shared-wrong-pop.vive",
+          "$RUNS/replay-clang-d45/vector-shared-wrong-pop.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3473,9 +3473,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/vector-shared-wrong-pop-native/observer.c",
+          "$RUNS/replay-clang-d45/vector-shared-wrong-pop-native/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/vector-shared-wrong-pop-native/observe"
+          "$RUNS/replay-clang-d45/vector-shared-wrong-pop-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3488,7 +3488,7 @@
       {
         "label": "vector-shared-wrong-pop-native",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/vector-shared-wrong-pop-native/observe"
+          "$RUNS/replay-clang-d45/vector-shared-wrong-pop-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 150,
@@ -3503,7 +3503,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/vector-shared-lost-refused-prefix.vive"
+          "$RUNS/replay-clang-d45/vector-shared-lost-refused-prefix.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -3521,7 +3521,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-clang-d43-clean/vector-shared-lost-refused-prefix.vive",
+          "$RUNS/replay-clang-d45/vector-shared-lost-refused-prefix.vive",
           "5,1,0,0/1"
         ],
         "exit_code": 0,
@@ -3537,7 +3537,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/vector-shared-lost-refused-prefix.vive",
+          "$RUNS/replay-clang-d45/vector-shared-lost-refused-prefix.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3556,9 +3556,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/vector-shared-lost-refused-prefix-native/observer.c",
+          "$RUNS/replay-clang-d45/vector-shared-lost-refused-prefix-native/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/vector-shared-lost-refused-prefix-native/observe"
+          "$RUNS/replay-clang-d45/vector-shared-lost-refused-prefix-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3571,7 +3571,7 @@
       {
         "label": "vector-shared-lost-refused-prefix-native",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/vector-shared-lost-refused-prefix-native/observe"
+          "$RUNS/replay-clang-d45/vector-shared-lost-refused-prefix-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 153,
@@ -3598,7 +3598,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-clang-d43-clean/identities-inline.vive"
+          "$RUNS/replay-clang-d45/identities-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3613,7 +3613,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/identities-inline.vive"
+          "$RUNS/replay-clang-d45/identities-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -3631,7 +3631,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/identities-inline.vive",
+          "$RUNS/replay-clang-d45/identities-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3650,9 +3650,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/identities-inline-O0/observer.c",
+          "$RUNS/replay-clang-d45/identities-inline-O0/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/identities-inline-O0/observe"
+          "$RUNS/replay-clang-d45/identities-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3665,7 +3665,7 @@
       {
         "label": "identities-inline-O0",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/identities-inline-O0/observe"
+          "$RUNS/replay-clang-d45/identities-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -3680,7 +3680,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/identities-inline.vive",
+          "$RUNS/replay-clang-d45/identities-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3699,9 +3699,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/identities-inline-O2/observer.c",
+          "$RUNS/replay-clang-d45/identities-inline-O2/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/identities-inline-O2/observe"
+          "$RUNS/replay-clang-d45/identities-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3714,7 +3714,7 @@
       {
         "label": "identities-inline-O2",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/identities-inline-O2/observe"
+          "$RUNS/replay-clang-d45/identities-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -3729,7 +3729,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/identities-inline.vive",
+          "$RUNS/replay-clang-d45/identities-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3751,9 +3751,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/identities-inline-sanitized/observer.c",
+          "$RUNS/replay-clang-d45/identities-inline-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/identities-inline-sanitized/observe"
+          "$RUNS/replay-clang-d45/identities-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3766,7 +3766,7 @@
       {
         "label": "identities-inline-sanitized",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/identities-inline-sanitized/observe"
+          "$RUNS/replay-clang-d45/identities-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -3793,7 +3793,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-clang-d43-clean/identities-shared.vive"
+          "$RUNS/replay-clang-d45/identities-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3808,7 +3808,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/identities-shared.vive"
+          "$RUNS/replay-clang-d45/identities-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -3826,7 +3826,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/identities-shared.vive",
+          "$RUNS/replay-clang-d45/identities-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3845,9 +3845,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/identities-shared-O0/observer.c",
+          "$RUNS/replay-clang-d45/identities-shared-O0/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/identities-shared-O0/observe"
+          "$RUNS/replay-clang-d45/identities-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3860,7 +3860,7 @@
       {
         "label": "identities-shared-O0",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/identities-shared-O0/observe"
+          "$RUNS/replay-clang-d45/identities-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -3875,7 +3875,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/identities-shared.vive",
+          "$RUNS/replay-clang-d45/identities-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3894,9 +3894,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/identities-shared-O2/observer.c",
+          "$RUNS/replay-clang-d45/identities-shared-O2/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/identities-shared-O2/observe"
+          "$RUNS/replay-clang-d45/identities-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3909,7 +3909,7 @@
       {
         "label": "identities-shared-O2",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/identities-shared-O2/observe"
+          "$RUNS/replay-clang-d45/identities-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -3924,7 +3924,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/identities-shared.vive",
+          "$RUNS/replay-clang-d45/identities-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -3946,9 +3946,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/identities-shared-sanitized/observer.c",
+          "$RUNS/replay-clang-d45/identities-shared-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/identities-shared-sanitized/observe"
+          "$RUNS/replay-clang-d45/identities-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -3961,7 +3961,7 @@
       {
         "label": "identities-shared-sanitized",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/identities-shared-sanitized/observe"
+          "$RUNS/replay-clang-d45/identities-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -3988,7 +3988,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-clang-d43-clean/deque-inline.vive"
+          "$RUNS/replay-clang-d45/deque-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4003,7 +4003,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/deque-inline.vive"
+          "$RUNS/replay-clang-d45/deque-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -4021,7 +4021,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-clang-d43-clean/deque-inline.vive",
+          "$RUNS/replay-clang-d45/deque-inline.vive",
           "0,1,2,0/-1",
           "1,63,0,0/-1",
           "3,7,9,0/-1",
@@ -4046,7 +4046,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/deque-inline.vive",
+          "$RUNS/replay-clang-d45/deque-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4065,9 +4065,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/deque-inline-O0/observer.c",
+          "$RUNS/replay-clang-d45/deque-inline-O0/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/deque-inline-O0/observe"
+          "$RUNS/replay-clang-d45/deque-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4085,7 +4085,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/deque-inline.vive",
+          "$RUNS/replay-clang-d45/deque-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4104,9 +4104,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/deque-inline-O2/observer.c",
+          "$RUNS/replay-clang-d45/deque-inline-O2/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/deque-inline-O2/observe"
+          "$RUNS/replay-clang-d45/deque-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4124,7 +4124,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/deque-inline.vive",
+          "$RUNS/replay-clang-d45/deque-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4146,9 +4146,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/deque-inline-sanitized/observer.c",
+          "$RUNS/replay-clang-d45/deque-inline-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/deque-inline-sanitized/observe"
+          "$RUNS/replay-clang-d45/deque-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4166,7 +4166,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/deque-inline-wrong-end.vive"
+          "$RUNS/replay-clang-d45/deque-inline-wrong-end.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -4184,7 +4184,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-clang-d43-clean/deque-inline-wrong-end.vive",
+          "$RUNS/replay-clang-d45/deque-inline-wrong-end.vive",
           "0,1,2,0/-1"
         ],
         "exit_code": 0,
@@ -4200,7 +4200,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/deque-inline-wrong-end.vive",
+          "$RUNS/replay-clang-d45/deque-inline-wrong-end.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4219,9 +4219,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/deque-inline-wrong-end-native/observer.c",
+          "$RUNS/replay-clang-d45/deque-inline-wrong-end-native/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/deque-inline-wrong-end-native/observe"
+          "$RUNS/replay-clang-d45/deque-inline-wrong-end-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4234,7 +4234,7 @@
       {
         "label": "deque-inline-wrong-end-native",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/deque-inline-wrong-end-native/observe"
+          "$RUNS/replay-clang-d45/deque-inline-wrong-end-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 53,
@@ -4261,7 +4261,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-clang-d43-clean/deque-shared.vive"
+          "$RUNS/replay-clang-d45/deque-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4276,7 +4276,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/deque-shared.vive"
+          "$RUNS/replay-clang-d45/deque-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -4294,7 +4294,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-clang-d43-clean/deque-shared.vive",
+          "$RUNS/replay-clang-d45/deque-shared.vive",
           "0,1,2,0/-1",
           "1,63,0,0/-1",
           "3,7,9,0/-1",
@@ -4319,7 +4319,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/deque-shared.vive",
+          "$RUNS/replay-clang-d45/deque-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4338,9 +4338,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/deque-shared-O0/observer.c",
+          "$RUNS/replay-clang-d45/deque-shared-O0/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/deque-shared-O0/observe"
+          "$RUNS/replay-clang-d45/deque-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4358,7 +4358,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/deque-shared.vive",
+          "$RUNS/replay-clang-d45/deque-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4377,9 +4377,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/deque-shared-O2/observer.c",
+          "$RUNS/replay-clang-d45/deque-shared-O2/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/deque-shared-O2/observe"
+          "$RUNS/replay-clang-d45/deque-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4397,7 +4397,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/deque-shared.vive",
+          "$RUNS/replay-clang-d45/deque-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4419,9 +4419,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/deque-shared-sanitized/observer.c",
+          "$RUNS/replay-clang-d45/deque-shared-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/deque-shared-sanitized/observe"
+          "$RUNS/replay-clang-d45/deque-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4439,7 +4439,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/deque-shared-wrong-end.vive"
+          "$RUNS/replay-clang-d45/deque-shared-wrong-end.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -4457,7 +4457,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-clang-d43-clean/deque-shared-wrong-end.vive",
+          "$RUNS/replay-clang-d45/deque-shared-wrong-end.vive",
           "0,1,2,0/-1"
         ],
         "exit_code": 0,
@@ -4473,7 +4473,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/deque-shared-wrong-end.vive",
+          "$RUNS/replay-clang-d45/deque-shared-wrong-end.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4492,9 +4492,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/deque-shared-wrong-end-native/observer.c",
+          "$RUNS/replay-clang-d45/deque-shared-wrong-end-native/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/deque-shared-wrong-end-native/observe"
+          "$RUNS/replay-clang-d45/deque-shared-wrong-end-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4507,7 +4507,7 @@
       {
         "label": "deque-shared-wrong-end-native",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/deque-shared-wrong-end-native/observe"
+          "$RUNS/replay-clang-d45/deque-shared-wrong-end-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 53,
@@ -4534,7 +4534,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-clang-d43-clean/modules-run-inline.vive"
+          "$RUNS/replay-clang-d45/modules-run-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4549,7 +4549,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/modules-run-inline.vive"
+          "$RUNS/replay-clang-d45/modules-run-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -4567,7 +4567,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/modules-run-inline.vive",
+          "$RUNS/replay-clang-d45/modules-run-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4586,9 +4586,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/modules-run-inline-O0/observer.c",
+          "$RUNS/replay-clang-d45/modules-run-inline-O0/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/modules-run-inline-O0/observe"
+          "$RUNS/replay-clang-d45/modules-run-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4601,7 +4601,7 @@
       {
         "label": "modules-run-inline-O0",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/modules-run-inline-O0/observe"
+          "$RUNS/replay-clang-d45/modules-run-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -4616,7 +4616,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/modules-run-inline.vive",
+          "$RUNS/replay-clang-d45/modules-run-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4635,9 +4635,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/modules-run-inline-O2/observer.c",
+          "$RUNS/replay-clang-d45/modules-run-inline-O2/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/modules-run-inline-O2/observe"
+          "$RUNS/replay-clang-d45/modules-run-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4650,7 +4650,7 @@
       {
         "label": "modules-run-inline-O2",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/modules-run-inline-O2/observe"
+          "$RUNS/replay-clang-d45/modules-run-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -4665,7 +4665,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/modules-run-inline.vive",
+          "$RUNS/replay-clang-d45/modules-run-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4687,9 +4687,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/modules-run-inline-sanitized/observer.c",
+          "$RUNS/replay-clang-d45/modules-run-inline-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/modules-run-inline-sanitized/observe"
+          "$RUNS/replay-clang-d45/modules-run-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4702,7 +4702,7 @@
       {
         "label": "modules-run-inline-sanitized",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/modules-run-inline-sanitized/observe"
+          "$RUNS/replay-clang-d45/modules-run-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -4729,7 +4729,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-clang-d43-clean/modules-run-shared.vive"
+          "$RUNS/replay-clang-d45/modules-run-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4744,7 +4744,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/modules-run-shared.vive"
+          "$RUNS/replay-clang-d45/modules-run-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -4762,7 +4762,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/modules-run-shared.vive",
+          "$RUNS/replay-clang-d45/modules-run-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4781,9 +4781,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/modules-run-shared-O0/observer.c",
+          "$RUNS/replay-clang-d45/modules-run-shared-O0/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/modules-run-shared-O0/observe"
+          "$RUNS/replay-clang-d45/modules-run-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4796,7 +4796,7 @@
       {
         "label": "modules-run-shared-O0",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/modules-run-shared-O0/observe"
+          "$RUNS/replay-clang-d45/modules-run-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -4811,7 +4811,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/modules-run-shared.vive",
+          "$RUNS/replay-clang-d45/modules-run-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4830,9 +4830,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/modules-run-shared-O2/observer.c",
+          "$RUNS/replay-clang-d45/modules-run-shared-O2/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/modules-run-shared-O2/observe"
+          "$RUNS/replay-clang-d45/modules-run-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4845,7 +4845,7 @@
       {
         "label": "modules-run-shared-O2",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/modules-run-shared-O2/observe"
+          "$RUNS/replay-clang-d45/modules-run-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -4860,7 +4860,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/modules-run-shared.vive",
+          "$RUNS/replay-clang-d45/modules-run-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4882,9 +4882,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/modules-run-shared-sanitized/observer.c",
+          "$RUNS/replay-clang-d45/modules-run-shared-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/modules-run-shared-sanitized/observe"
+          "$RUNS/replay-clang-d45/modules-run-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4897,7 +4897,7 @@
       {
         "label": "modules-run-shared-sanitized",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/modules-run-shared-sanitized/observe"
+          "$RUNS/replay-clang-d45/modules-run-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -4924,7 +4924,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline.vive"
+          "$RUNS/replay-clang-d45/modules-mirrored-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4939,7 +4939,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline.vive"
+          "$RUNS/replay-clang-d45/modules-mirrored-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -4957,7 +4957,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline.vive",
+          "$RUNS/replay-clang-d45/modules-mirrored-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -4976,9 +4976,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline-O0/observer.c",
+          "$RUNS/replay-clang-d45/modules-mirrored-inline-O0/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline-O0/observe"
+          "$RUNS/replay-clang-d45/modules-mirrored-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -4991,7 +4991,7 @@
       {
         "label": "modules-mirrored-inline-O0",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline-O0/observe"
+          "$RUNS/replay-clang-d45/modules-mirrored-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -5006,7 +5006,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline.vive",
+          "$RUNS/replay-clang-d45/modules-mirrored-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -5025,9 +5025,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline-O2/observer.c",
+          "$RUNS/replay-clang-d45/modules-mirrored-inline-O2/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline-O2/observe"
+          "$RUNS/replay-clang-d45/modules-mirrored-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -5040,7 +5040,7 @@
       {
         "label": "modules-mirrored-inline-O2",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline-O2/observe"
+          "$RUNS/replay-clang-d45/modules-mirrored-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -5055,7 +5055,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline.vive",
+          "$RUNS/replay-clang-d45/modules-mirrored-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -5077,9 +5077,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline-sanitized/observer.c",
+          "$RUNS/replay-clang-d45/modules-mirrored-inline-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline-sanitized/observe"
+          "$RUNS/replay-clang-d45/modules-mirrored-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -5092,7 +5092,7 @@
       {
         "label": "modules-mirrored-inline-sanitized",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-inline-sanitized/observe"
+          "$RUNS/replay-clang-d45/modules-mirrored-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -5119,7 +5119,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared.vive"
+          "$RUNS/replay-clang-d45/modules-mirrored-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -5134,7 +5134,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared.vive"
+          "$RUNS/replay-clang-d45/modules-mirrored-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -5152,7 +5152,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared.vive",
+          "$RUNS/replay-clang-d45/modules-mirrored-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -5171,9 +5171,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared-O0/observer.c",
+          "$RUNS/replay-clang-d45/modules-mirrored-shared-O0/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared-O0/observe"
+          "$RUNS/replay-clang-d45/modules-mirrored-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -5186,7 +5186,7 @@
       {
         "label": "modules-mirrored-shared-O0",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared-O0/observe"
+          "$RUNS/replay-clang-d45/modules-mirrored-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -5201,7 +5201,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared.vive",
+          "$RUNS/replay-clang-d45/modules-mirrored-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -5220,9 +5220,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared-O2/observer.c",
+          "$RUNS/replay-clang-d45/modules-mirrored-shared-O2/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared-O2/observe"
+          "$RUNS/replay-clang-d45/modules-mirrored-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -5235,7 +5235,7 @@
       {
         "label": "modules-mirrored-shared-O2",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared-O2/observe"
+          "$RUNS/replay-clang-d45/modules-mirrored-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -5250,7 +5250,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared.vive",
+          "$RUNS/replay-clang-d45/modules-mirrored-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -5272,9 +5272,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared-sanitized/observer.c",
+          "$RUNS/replay-clang-d45/modules-mirrored-shared-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared-sanitized/observe"
+          "$RUNS/replay-clang-d45/modules-mirrored-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -5287,7 +5287,7 @@
       {
         "label": "modules-mirrored-shared-sanitized",
         "argv": [
-          "$RUNS/replay-clang-d43-clean/modules-mirrored-shared-sanitized/observe"
+          "$RUNS/replay-clang-d45/modules-mirrored-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -5304,7 +5304,7 @@
         "vector": "61e26a79",
         "holdouts": "449e6c1f"
       },
-      "core_tools_built_from": "0114c3b43df87f92cde021890988d9d9d5cccef2",
+      "core_tools_built_from": "a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b",
       "reference": {
         "$ref": "value-2"
       },
@@ -5321,13 +5321,13 @@
         "$ref": "value-34"
       },
       "source_state_start": {
-        "commit": "31c73092f8336b45b1ed81bca8e84bf2f2ed426b",
-        "tree": "631b4f59b1958b1eafa405dbeff9be2183376e3d"
+        "commit": "a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b",
+        "tree": "154c51c9195eabae779e3fb5d6fcbec2fc18734e"
       },
       "compiler": "clang version 18.1.8",
       "source_state_end": {
-        "commit": "31c73092f8336b45b1ed81bca8e84bf2f2ed426b",
-        "tree": "631b4f59b1958b1eafa405dbeff9be2183376e3d"
+        "commit": "a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b",
+        "tree": "154c51c9195eabae779e3fb5d6fcbec2fc18734e"
       },
       "reference_count": 104,
       "native_count": 312,
@@ -5343,7 +5343,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-gcc-d43-clean/same-representation-wrong-owner/identities.surface.vive",
+        "$RUNS/replay-gcc-d45/same-representation-wrong-owner/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -5364,7 +5364,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-gcc-d43-clean/wrong-resource-finalizer/identities.surface.vive",
+        "$RUNS/replay-gcc-d45/wrong-resource-finalizer/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -5385,7 +5385,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-gcc-d43-clean/same-representation-double-consume/identities.surface.vive",
+        "$RUNS/replay-gcc-d45/same-representation-double-consume/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -5406,7 +5406,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-gcc-d43-clean/nonterminal-finalizer/identities.surface.vive",
+        "$RUNS/replay-gcc-d45/nonterminal-finalizer/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -5427,7 +5427,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-gcc-d43-clean/missing-type-argument/identities.surface.vive",
+        "$RUNS/replay-gcc-d45/missing-type-argument/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -5448,7 +5448,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-gcc-d43-clean/extra-type-argument/identities.surface.vive",
+        "$RUNS/replay-gcc-d45/extra-type-argument/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -5469,7 +5469,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-gcc-d43-clean/unsupported-type-argument/identities.surface.vive",
+        "$RUNS/replay-gcc-d45/unsupported-type-argument/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -5490,7 +5490,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-gcc-d43-clean/mixed-implicit-profile/identities.surface.vive",
+        "$RUNS/replay-gcc-d45/mixed-implicit-profile/identities.surface.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -5511,7 +5511,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-gcc-d43-clean/private-resource-export/entry.vive",
+        "$RUNS/replay-gcc-d45/private-resource-export/entry.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -5531,7 +5531,7 @@
       "argv": [
         "$VIVE_ROOT/surface/vive",
         "check",
-        "$RUNS/replay-gcc-d43-clean/distinct-public-domains/entry.vive",
+        "$RUNS/replay-gcc-d45/distinct-public-domains/entry.vive",
         "--core-library",
         "$VIVE_ROOT/core/std/owned_vector.vive",
         "--lake",
@@ -5553,7 +5553,7 @@
       "lean",
       "--run",
       "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-      "$RUNS/replay-gcc-d43-clean/vector-inline.vive",
+      "$RUNS/replay-gcc-d45/vector-inline.vive",
       "0,2,0,0/-1",
       "0,2,3,0/-1",
       "1,2,0,0/-1",
@@ -5593,7 +5593,7 @@
       "lean",
       "--run",
       "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-      "$RUNS/replay-gcc-d43-clean/vector-shared.vive",
+      "$RUNS/replay-gcc-d45/vector-shared.vive",
       "0,2,0,0/-1",
       "0,2,3,0/-1",
       "1,2,0,0/-1",
@@ -5635,7 +5635,7 @@
         "lean",
         "--run",
         "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-        "$RUNS/replay-gcc-d43-clean/identities-inline.vive",
+        "$RUNS/replay-gcc-d45/identities-inline.vive",
         "0/-1",
         "1/-1",
         "7/-1",
@@ -5657,7 +5657,7 @@
         "lean",
         "--run",
         "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-        "$RUNS/replay-gcc-d43-clean/identities-shared.vive",
+        "$RUNS/replay-gcc-d45/identities-shared.vive",
         "0/-1",
         "1/-1",
         "7/-1",
@@ -5674,7 +5674,7 @@
     "value-50": {
       "label": "deque-inline-O0",
       "argv": [
-        "$RUNS/replay-gcc-d43-clean/deque-inline-O0/observe"
+        "$RUNS/replay-gcc-d45/deque-inline-O0/observe"
       ],
       "exit_code": 0,
       "stdout_bytes": 405,
@@ -5687,7 +5687,7 @@
     "value-51": {
       "label": "deque-inline-O2",
       "argv": [
-        "$RUNS/replay-gcc-d43-clean/deque-inline-O2/observe"
+        "$RUNS/replay-gcc-d45/deque-inline-O2/observe"
       ],
       "exit_code": 0,
       "stdout_bytes": 405,
@@ -5700,7 +5700,7 @@
     "value-52": {
       "label": "deque-inline-sanitized",
       "argv": [
-        "$RUNS/replay-gcc-d43-clean/deque-inline-sanitized/observe"
+        "$RUNS/replay-gcc-d45/deque-inline-sanitized/observe"
       ],
       "exit_code": 0,
       "stdout_bytes": 405,
@@ -5713,7 +5713,7 @@
     "value-53": {
       "label": "deque-shared-O0",
       "argv": [
-        "$RUNS/replay-gcc-d43-clean/deque-shared-O0/observe"
+        "$RUNS/replay-gcc-d45/deque-shared-O0/observe"
       ],
       "exit_code": 0,
       "stdout_bytes": 405,
@@ -5726,7 +5726,7 @@
     "value-54": {
       "label": "deque-shared-O2",
       "argv": [
-        "$RUNS/replay-gcc-d43-clean/deque-shared-O2/observe"
+        "$RUNS/replay-gcc-d45/deque-shared-O2/observe"
       ],
       "exit_code": 0,
       "stdout_bytes": 405,
@@ -5739,7 +5739,7 @@
     "value-55": {
       "label": "deque-shared-sanitized",
       "argv": [
-        "$RUNS/replay-gcc-d43-clean/deque-shared-sanitized/observe"
+        "$RUNS/replay-gcc-d45/deque-shared-sanitized/observe"
       ],
       "exit_code": 0,
       "stdout_bytes": 405,
@@ -5757,7 +5757,7 @@
         "lean",
         "--run",
         "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-        "$RUNS/replay-gcc-d43-clean/modules-run-inline.vive",
+        "$RUNS/replay-gcc-d45/modules-run-inline.vive",
         "0/-1",
         "1/-1",
         "7/-1",
@@ -5779,7 +5779,7 @@
         "lean",
         "--run",
         "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-        "$RUNS/replay-gcc-d43-clean/modules-run-shared.vive",
+        "$RUNS/replay-gcc-d45/modules-run-shared.vive",
         "0/-1",
         "1/-1",
         "7/-1",
@@ -5801,7 +5801,7 @@
         "lean",
         "--run",
         "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-        "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline.vive",
+        "$RUNS/replay-gcc-d45/modules-mirrored-inline.vive",
         "0/-1",
         "1/-1",
         "7/-1",
@@ -5823,7 +5823,7 @@
         "lean",
         "--run",
         "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-        "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared.vive",
+        "$RUNS/replay-gcc-d45/modules-mirrored-shared.vive",
         "0/-1",
         "1/-1",
         "7/-1",
@@ -5844,7 +5844,7 @@
           "git",
           "diff",
           "--exit-code",
-          "0114c3b43df87f92cde021890988d9d9d5cccef2",
+          "a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b",
           "--",
           "."
         ],
@@ -5917,7 +5917,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-gcc-d43-clean/vector-inline.vive"
+          "$RUNS/replay-gcc-d45/vector-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -5932,7 +5932,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/vector-inline.vive"
+          "$RUNS/replay-gcc-d45/vector-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -5962,7 +5962,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/vector-inline.vive",
+          "$RUNS/replay-gcc-d45/vector-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -5981,9 +5981,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-O0/observer.c",
+          "$RUNS/replay-gcc-d45/vector-inline-O0/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-O0/observe"
+          "$RUNS/replay-gcc-d45/vector-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -5996,7 +5996,7 @@
       {
         "label": "vector-inline-O0",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/vector-inline-O0/observe"
+          "$RUNS/replay-gcc-d45/vector-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 4755,
@@ -6013,7 +6013,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/vector-inline.vive",
+          "$RUNS/replay-gcc-d45/vector-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6032,9 +6032,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-O2/observer.c",
+          "$RUNS/replay-gcc-d45/vector-inline-O2/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-O2/observe"
+          "$RUNS/replay-gcc-d45/vector-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6047,7 +6047,7 @@
       {
         "label": "vector-inline-O2",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/vector-inline-O2/observe"
+          "$RUNS/replay-gcc-d45/vector-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 4755,
@@ -6064,7 +6064,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/vector-inline.vive",
+          "$RUNS/replay-gcc-d45/vector-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6086,9 +6086,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-sanitized/observer.c",
+          "$RUNS/replay-gcc-d45/vector-inline-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-sanitized/observe"
+          "$RUNS/replay-gcc-d45/vector-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6101,7 +6101,7 @@
       {
         "label": "vector-inline-sanitized",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/vector-inline-sanitized/observe"
+          "$RUNS/replay-gcc-d45/vector-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 4755,
@@ -6118,7 +6118,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-wrong-pop.vive"
+          "$RUNS/replay-gcc-d45/vector-inline-wrong-pop.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -6136,7 +6136,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-wrong-pop.vive",
+          "$RUNS/replay-gcc-d45/vector-inline-wrong-pop.vive",
           "1,2,0,0/-1"
         ],
         "exit_code": 0,
@@ -6152,7 +6152,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-wrong-pop.vive",
+          "$RUNS/replay-gcc-d45/vector-inline-wrong-pop.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6171,9 +6171,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-wrong-pop-native/observer.c",
+          "$RUNS/replay-gcc-d45/vector-inline-wrong-pop-native/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-wrong-pop-native/observe"
+          "$RUNS/replay-gcc-d45/vector-inline-wrong-pop-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6186,7 +6186,7 @@
       {
         "label": "vector-inline-wrong-pop-native",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/vector-inline-wrong-pop-native/observe"
+          "$RUNS/replay-gcc-d45/vector-inline-wrong-pop-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 150,
@@ -6201,7 +6201,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-lost-refused-prefix.vive"
+          "$RUNS/replay-gcc-d45/vector-inline-lost-refused-prefix.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -6219,7 +6219,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-lost-refused-prefix.vive",
+          "$RUNS/replay-gcc-d45/vector-inline-lost-refused-prefix.vive",
           "5,1,0,0/1"
         ],
         "exit_code": 0,
@@ -6235,7 +6235,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-lost-refused-prefix.vive",
+          "$RUNS/replay-gcc-d45/vector-inline-lost-refused-prefix.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6254,9 +6254,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-lost-refused-prefix-native/observer.c",
+          "$RUNS/replay-gcc-d45/vector-inline-lost-refused-prefix-native/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/vector-inline-lost-refused-prefix-native/observe"
+          "$RUNS/replay-gcc-d45/vector-inline-lost-refused-prefix-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6269,7 +6269,7 @@
       {
         "label": "vector-inline-lost-refused-prefix-native",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/vector-inline-lost-refused-prefix-native/observe"
+          "$RUNS/replay-gcc-d45/vector-inline-lost-refused-prefix-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 153,
@@ -6296,7 +6296,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-gcc-d43-clean/vector-shared.vive"
+          "$RUNS/replay-gcc-d45/vector-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6311,7 +6311,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/vector-shared.vive"
+          "$RUNS/replay-gcc-d45/vector-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -6341,7 +6341,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/vector-shared.vive",
+          "$RUNS/replay-gcc-d45/vector-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6360,9 +6360,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-O0/observer.c",
+          "$RUNS/replay-gcc-d45/vector-shared-O0/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-O0/observe"
+          "$RUNS/replay-gcc-d45/vector-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6375,7 +6375,7 @@
       {
         "label": "vector-shared-O0",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/vector-shared-O0/observe"
+          "$RUNS/replay-gcc-d45/vector-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 4755,
@@ -6392,7 +6392,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/vector-shared.vive",
+          "$RUNS/replay-gcc-d45/vector-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6411,9 +6411,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-O2/observer.c",
+          "$RUNS/replay-gcc-d45/vector-shared-O2/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-O2/observe"
+          "$RUNS/replay-gcc-d45/vector-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6426,7 +6426,7 @@
       {
         "label": "vector-shared-O2",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/vector-shared-O2/observe"
+          "$RUNS/replay-gcc-d45/vector-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 4755,
@@ -6443,7 +6443,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/vector-shared.vive",
+          "$RUNS/replay-gcc-d45/vector-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6465,9 +6465,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-sanitized/observer.c",
+          "$RUNS/replay-gcc-d45/vector-shared-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-sanitized/observe"
+          "$RUNS/replay-gcc-d45/vector-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6480,7 +6480,7 @@
       {
         "label": "vector-shared-sanitized",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/vector-shared-sanitized/observe"
+          "$RUNS/replay-gcc-d45/vector-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 4755,
@@ -6497,7 +6497,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-wrong-pop.vive"
+          "$RUNS/replay-gcc-d45/vector-shared-wrong-pop.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -6515,7 +6515,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-wrong-pop.vive",
+          "$RUNS/replay-gcc-d45/vector-shared-wrong-pop.vive",
           "1,2,0,0/-1"
         ],
         "exit_code": 0,
@@ -6531,7 +6531,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-wrong-pop.vive",
+          "$RUNS/replay-gcc-d45/vector-shared-wrong-pop.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6550,9 +6550,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-wrong-pop-native/observer.c",
+          "$RUNS/replay-gcc-d45/vector-shared-wrong-pop-native/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-wrong-pop-native/observe"
+          "$RUNS/replay-gcc-d45/vector-shared-wrong-pop-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6565,7 +6565,7 @@
       {
         "label": "vector-shared-wrong-pop-native",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/vector-shared-wrong-pop-native/observe"
+          "$RUNS/replay-gcc-d45/vector-shared-wrong-pop-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 150,
@@ -6580,7 +6580,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-lost-refused-prefix.vive"
+          "$RUNS/replay-gcc-d45/vector-shared-lost-refused-prefix.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -6598,7 +6598,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-lost-refused-prefix.vive",
+          "$RUNS/replay-gcc-d45/vector-shared-lost-refused-prefix.vive",
           "5,1,0,0/1"
         ],
         "exit_code": 0,
@@ -6614,7 +6614,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-lost-refused-prefix.vive",
+          "$RUNS/replay-gcc-d45/vector-shared-lost-refused-prefix.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6633,9 +6633,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-lost-refused-prefix-native/observer.c",
+          "$RUNS/replay-gcc-d45/vector-shared-lost-refused-prefix-native/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/vector-shared-lost-refused-prefix-native/observe"
+          "$RUNS/replay-gcc-d45/vector-shared-lost-refused-prefix-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6648,7 +6648,7 @@
       {
         "label": "vector-shared-lost-refused-prefix-native",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/vector-shared-lost-refused-prefix-native/observe"
+          "$RUNS/replay-gcc-d45/vector-shared-lost-refused-prefix-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 153,
@@ -6675,7 +6675,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-gcc-d43-clean/identities-inline.vive"
+          "$RUNS/replay-gcc-d45/identities-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6690,7 +6690,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/identities-inline.vive"
+          "$RUNS/replay-gcc-d45/identities-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -6708,7 +6708,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/identities-inline.vive",
+          "$RUNS/replay-gcc-d45/identities-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6727,9 +6727,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/identities-inline-O0/observer.c",
+          "$RUNS/replay-gcc-d45/identities-inline-O0/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/identities-inline-O0/observe"
+          "$RUNS/replay-gcc-d45/identities-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6742,7 +6742,7 @@
       {
         "label": "identities-inline-O0",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/identities-inline-O0/observe"
+          "$RUNS/replay-gcc-d45/identities-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -6757,7 +6757,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/identities-inline.vive",
+          "$RUNS/replay-gcc-d45/identities-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6776,9 +6776,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/identities-inline-O2/observer.c",
+          "$RUNS/replay-gcc-d45/identities-inline-O2/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/identities-inline-O2/observe"
+          "$RUNS/replay-gcc-d45/identities-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6791,7 +6791,7 @@
       {
         "label": "identities-inline-O2",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/identities-inline-O2/observe"
+          "$RUNS/replay-gcc-d45/identities-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -6806,7 +6806,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/identities-inline.vive",
+          "$RUNS/replay-gcc-d45/identities-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6828,9 +6828,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/identities-inline-sanitized/observer.c",
+          "$RUNS/replay-gcc-d45/identities-inline-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/identities-inline-sanitized/observe"
+          "$RUNS/replay-gcc-d45/identities-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6843,7 +6843,7 @@
       {
         "label": "identities-inline-sanitized",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/identities-inline-sanitized/observe"
+          "$RUNS/replay-gcc-d45/identities-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -6870,7 +6870,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-gcc-d43-clean/identities-shared.vive"
+          "$RUNS/replay-gcc-d45/identities-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6885,7 +6885,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/identities-shared.vive"
+          "$RUNS/replay-gcc-d45/identities-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -6903,7 +6903,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/identities-shared.vive",
+          "$RUNS/replay-gcc-d45/identities-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6922,9 +6922,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/identities-shared-O0/observer.c",
+          "$RUNS/replay-gcc-d45/identities-shared-O0/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/identities-shared-O0/observe"
+          "$RUNS/replay-gcc-d45/identities-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6937,7 +6937,7 @@
       {
         "label": "identities-shared-O0",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/identities-shared-O0/observe"
+          "$RUNS/replay-gcc-d45/identities-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -6952,7 +6952,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/identities-shared.vive",
+          "$RUNS/replay-gcc-d45/identities-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -6971,9 +6971,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/identities-shared-O2/observer.c",
+          "$RUNS/replay-gcc-d45/identities-shared-O2/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/identities-shared-O2/observe"
+          "$RUNS/replay-gcc-d45/identities-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -6986,7 +6986,7 @@
       {
         "label": "identities-shared-O2",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/identities-shared-O2/observe"
+          "$RUNS/replay-gcc-d45/identities-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -7001,7 +7001,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/identities-shared.vive",
+          "$RUNS/replay-gcc-d45/identities-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7023,9 +7023,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/identities-shared-sanitized/observer.c",
+          "$RUNS/replay-gcc-d45/identities-shared-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/identities-shared-sanitized/observe"
+          "$RUNS/replay-gcc-d45/identities-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7038,7 +7038,7 @@
       {
         "label": "identities-shared-sanitized",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/identities-shared-sanitized/observe"
+          "$RUNS/replay-gcc-d45/identities-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -7065,7 +7065,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-gcc-d43-clean/deque-inline.vive"
+          "$RUNS/replay-gcc-d45/deque-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7080,7 +7080,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/deque-inline.vive"
+          "$RUNS/replay-gcc-d45/deque-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -7098,7 +7098,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-gcc-d43-clean/deque-inline.vive",
+          "$RUNS/replay-gcc-d45/deque-inline.vive",
           "0,1,2,0/-1",
           "1,63,0,0/-1",
           "3,7,9,0/-1",
@@ -7123,7 +7123,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/deque-inline.vive",
+          "$RUNS/replay-gcc-d45/deque-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7142,9 +7142,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/deque-inline-O0/observer.c",
+          "$RUNS/replay-gcc-d45/deque-inline-O0/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/deque-inline-O0/observe"
+          "$RUNS/replay-gcc-d45/deque-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7162,7 +7162,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/deque-inline.vive",
+          "$RUNS/replay-gcc-d45/deque-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7181,9 +7181,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/deque-inline-O2/observer.c",
+          "$RUNS/replay-gcc-d45/deque-inline-O2/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/deque-inline-O2/observe"
+          "$RUNS/replay-gcc-d45/deque-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7201,7 +7201,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/deque-inline.vive",
+          "$RUNS/replay-gcc-d45/deque-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7223,9 +7223,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/deque-inline-sanitized/observer.c",
+          "$RUNS/replay-gcc-d45/deque-inline-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/deque-inline-sanitized/observe"
+          "$RUNS/replay-gcc-d45/deque-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7243,7 +7243,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/deque-inline-wrong-end.vive"
+          "$RUNS/replay-gcc-d45/deque-inline-wrong-end.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -7261,7 +7261,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-gcc-d43-clean/deque-inline-wrong-end.vive",
+          "$RUNS/replay-gcc-d45/deque-inline-wrong-end.vive",
           "0,1,2,0/-1"
         ],
         "exit_code": 0,
@@ -7277,7 +7277,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/deque-inline-wrong-end.vive",
+          "$RUNS/replay-gcc-d45/deque-inline-wrong-end.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7296,9 +7296,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/deque-inline-wrong-end-native/observer.c",
+          "$RUNS/replay-gcc-d45/deque-inline-wrong-end-native/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/deque-inline-wrong-end-native/observe"
+          "$RUNS/replay-gcc-d45/deque-inline-wrong-end-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7311,7 +7311,7 @@
       {
         "label": "deque-inline-wrong-end-native",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/deque-inline-wrong-end-native/observe"
+          "$RUNS/replay-gcc-d45/deque-inline-wrong-end-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 53,
@@ -7338,7 +7338,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-gcc-d43-clean/deque-shared.vive"
+          "$RUNS/replay-gcc-d45/deque-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7353,7 +7353,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/deque-shared.vive"
+          "$RUNS/replay-gcc-d45/deque-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -7371,7 +7371,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-gcc-d43-clean/deque-shared.vive",
+          "$RUNS/replay-gcc-d45/deque-shared.vive",
           "0,1,2,0/-1",
           "1,63,0,0/-1",
           "3,7,9,0/-1",
@@ -7396,7 +7396,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/deque-shared.vive",
+          "$RUNS/replay-gcc-d45/deque-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7415,9 +7415,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/deque-shared-O0/observer.c",
+          "$RUNS/replay-gcc-d45/deque-shared-O0/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/deque-shared-O0/observe"
+          "$RUNS/replay-gcc-d45/deque-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7435,7 +7435,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/deque-shared.vive",
+          "$RUNS/replay-gcc-d45/deque-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7454,9 +7454,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/deque-shared-O2/observer.c",
+          "$RUNS/replay-gcc-d45/deque-shared-O2/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/deque-shared-O2/observe"
+          "$RUNS/replay-gcc-d45/deque-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7474,7 +7474,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/deque-shared.vive",
+          "$RUNS/replay-gcc-d45/deque-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7496,9 +7496,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/deque-shared-sanitized/observer.c",
+          "$RUNS/replay-gcc-d45/deque-shared-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/deque-shared-sanitized/observe"
+          "$RUNS/replay-gcc-d45/deque-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7516,7 +7516,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/deque-shared-wrong-end.vive"
+          "$RUNS/replay-gcc-d45/deque-shared-wrong-end.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -7534,7 +7534,7 @@
           "lean",
           "--run",
           "$VIVE_ROOT/surface/tests/collections/vector/Reference.lean",
-          "$RUNS/replay-gcc-d43-clean/deque-shared-wrong-end.vive",
+          "$RUNS/replay-gcc-d45/deque-shared-wrong-end.vive",
           "0,1,2,0/-1"
         ],
         "exit_code": 0,
@@ -7550,7 +7550,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/deque-shared-wrong-end.vive",
+          "$RUNS/replay-gcc-d45/deque-shared-wrong-end.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7569,9 +7569,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/deque-shared-wrong-end-native/observer.c",
+          "$RUNS/replay-gcc-d45/deque-shared-wrong-end-native/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/deque-shared-wrong-end-native/observe"
+          "$RUNS/replay-gcc-d45/deque-shared-wrong-end-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7584,7 +7584,7 @@
       {
         "label": "deque-shared-wrong-end-native",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/deque-shared-wrong-end-native/observe"
+          "$RUNS/replay-gcc-d45/deque-shared-wrong-end-native/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 53,
@@ -7611,7 +7611,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline.vive"
+          "$RUNS/replay-gcc-d45/modules-run-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7626,7 +7626,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline.vive"
+          "$RUNS/replay-gcc-d45/modules-run-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -7644,7 +7644,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline.vive",
+          "$RUNS/replay-gcc-d45/modules-run-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7663,9 +7663,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline-O0/observer.c",
+          "$RUNS/replay-gcc-d45/modules-run-inline-O0/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline-O0/observe"
+          "$RUNS/replay-gcc-d45/modules-run-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7678,7 +7678,7 @@
       {
         "label": "modules-run-inline-O0",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline-O0/observe"
+          "$RUNS/replay-gcc-d45/modules-run-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -7693,7 +7693,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline.vive",
+          "$RUNS/replay-gcc-d45/modules-run-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7712,9 +7712,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline-O2/observer.c",
+          "$RUNS/replay-gcc-d45/modules-run-inline-O2/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline-O2/observe"
+          "$RUNS/replay-gcc-d45/modules-run-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7727,7 +7727,7 @@
       {
         "label": "modules-run-inline-O2",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline-O2/observe"
+          "$RUNS/replay-gcc-d45/modules-run-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -7742,7 +7742,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline.vive",
+          "$RUNS/replay-gcc-d45/modules-run-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7764,9 +7764,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline-sanitized/observer.c",
+          "$RUNS/replay-gcc-d45/modules-run-inline-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline-sanitized/observe"
+          "$RUNS/replay-gcc-d45/modules-run-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7779,7 +7779,7 @@
       {
         "label": "modules-run-inline-sanitized",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/modules-run-inline-sanitized/observe"
+          "$RUNS/replay-gcc-d45/modules-run-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -7806,7 +7806,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared.vive"
+          "$RUNS/replay-gcc-d45/modules-run-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7821,7 +7821,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared.vive"
+          "$RUNS/replay-gcc-d45/modules-run-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -7839,7 +7839,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared.vive",
+          "$RUNS/replay-gcc-d45/modules-run-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7858,9 +7858,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared-O0/observer.c",
+          "$RUNS/replay-gcc-d45/modules-run-shared-O0/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared-O0/observe"
+          "$RUNS/replay-gcc-d45/modules-run-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7873,7 +7873,7 @@
       {
         "label": "modules-run-shared-O0",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared-O0/observe"
+          "$RUNS/replay-gcc-d45/modules-run-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -7888,7 +7888,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared.vive",
+          "$RUNS/replay-gcc-d45/modules-run-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7907,9 +7907,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared-O2/observer.c",
+          "$RUNS/replay-gcc-d45/modules-run-shared-O2/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared-O2/observe"
+          "$RUNS/replay-gcc-d45/modules-run-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7922,7 +7922,7 @@
       {
         "label": "modules-run-shared-O2",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared-O2/observe"
+          "$RUNS/replay-gcc-d45/modules-run-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -7937,7 +7937,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared.vive",
+          "$RUNS/replay-gcc-d45/modules-run-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -7959,9 +7959,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared-sanitized/observer.c",
+          "$RUNS/replay-gcc-d45/modules-run-shared-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared-sanitized/observe"
+          "$RUNS/replay-gcc-d45/modules-run-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -7974,7 +7974,7 @@
       {
         "label": "modules-run-shared-sanitized",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/modules-run-shared-sanitized/observe"
+          "$RUNS/replay-gcc-d45/modules-run-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -8001,7 +8001,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline.vive"
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -8016,7 +8016,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline.vive"
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -8034,7 +8034,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline.vive",
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -8053,9 +8053,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline-O0/observer.c",
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline-O0/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline-O0/observe"
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -8068,7 +8068,7 @@
       {
         "label": "modules-mirrored-inline-O0",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline-O0/observe"
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -8083,7 +8083,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline.vive",
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -8102,9 +8102,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline-O2/observer.c",
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline-O2/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline-O2/observe"
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -8117,7 +8117,7 @@
       {
         "label": "modules-mirrored-inline-O2",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline-O2/observe"
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -8132,7 +8132,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline.vive",
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -8154,9 +8154,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline-sanitized/observer.c",
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline-sanitized/observe"
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -8169,7 +8169,7 @@
       {
         "label": "modules-mirrored-inline-sanitized",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-inline-sanitized/observe"
+          "$RUNS/replay-gcc-d45/modules-mirrored-inline-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -8196,7 +8196,7 @@
           "--core-query",
           "compiled",
           "--output",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared.vive"
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -8211,7 +8211,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/vive",
           "check",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared.vive"
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared.vive"
         ],
         "exit_code": 0,
         "stdout_bytes": 28,
@@ -8229,7 +8229,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared.vive",
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -8248,9 +8248,9 @@
           "-O0",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared-O0/observer.c",
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared-O0/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared-O0/observe"
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -8263,7 +8263,7 @@
       {
         "label": "modules-mirrored-shared-O0",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared-O0/observe"
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared-O0/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -8278,7 +8278,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared.vive",
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -8297,9 +8297,9 @@
           "-O2",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared-O2/observer.c",
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared-O2/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared-O2/observe"
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -8312,7 +8312,7 @@
       {
         "label": "modules-mirrored-shared-O2",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared-O2/observe"
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared-O2/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -8327,7 +8327,7 @@
         "argv": [
           "$VIVE_ROOT/core/.lake/build/bin/nativeC",
           "export",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared.vive",
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared.vive",
           "surface_export",
           "vive_vector"
         ],
@@ -8349,9 +8349,9 @@
           "-fno-omit-frame-pointer",
           "-I",
           "$VIVE_ROOT/core/runtime",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared-sanitized/observer.c",
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared-sanitized/observer.c",
           "-o",
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared-sanitized/observe"
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 0,
@@ -8364,7 +8364,7 @@
       {
         "label": "modules-mirrored-shared-sanitized",
         "argv": [
-          "$RUNS/replay-gcc-d43-clean/modules-mirrored-shared-sanitized/observe"
+          "$RUNS/replay-gcc-d45/modules-mirrored-shared-sanitized/observe"
         ],
         "exit_code": 0,
         "stdout_bytes": 195,
@@ -8381,7 +8381,7 @@
         "vector": "61e26a79",
         "holdouts": "449e6c1f"
       },
-      "core_tools_built_from": "0114c3b43df87f92cde021890988d9d9d5cccef2",
+      "core_tools_built_from": "a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b",
       "reference": {
         "$ref": "value-2"
       },
@@ -8398,13 +8398,13 @@
         "$ref": "value-60"
       },
       "source_state_start": {
-        "commit": "31c73092f8336b45b1ed81bca8e84bf2f2ed426b",
-        "tree": "631b4f59b1958b1eafa405dbeff9be2183376e3d"
+        "commit": "a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b",
+        "tree": "154c51c9195eabae779e3fb5d6fcbec2fc18734e"
       },
       "compiler": "gcc (GCC) 14.2.1 20240910",
       "source_state_end": {
-        "commit": "31c73092f8336b45b1ed81bca8e84bf2f2ed426b",
-        "tree": "631b4f59b1958b1eafa405dbeff9be2183376e3d"
+        "commit": "a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b",
+        "tree": "154c51c9195eabae779e3fb5d6fcbec2fc18734e"
       },
       "reference_count": 104,
       "native_count": 312,

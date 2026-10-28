@@ -55,8 +55,12 @@ pins, observations and command receipts with normalized local paths.
 
 Core D44/C43 is integrated from public `c0364581`. The paired D45/C44
 addition is committed at `7393a1a2`, preserving its reviewed source and inventory.
-All 92 Core conformance fixtures pass locally at that D45 revision; the named
-Surface replay on its rebuilt tools is the remaining publication check.
+All 92 Core conformance fixtures pass locally at that D45 revision. Both full
+Surface suites repeat at `a25425fb` with Core tools built from that same source:
+976 Reference / 2,928 native named-module observations and 104 / 312 collection
+observations per compiler. The named report retains this third `expanded_core`
+cohort alongside the original and reconciled runs. All observations and controls
+agree; the original pins remain unchanged.
 Default ABI and source APIs remain unchanged.
 
 Jeff's Technical Director independently replayed the exact public candidate
