@@ -214,7 +214,7 @@ def install(checkout: Path, compiler: Path, native: bool = False) -> None:
     original.write_text(cursor_reference[:dto] + "pub use query::plan::CursorPageInfo;" +
                         cursor_reference[end:])
 
-    for source, procedure, target in [
+    exports = [
         ("like/like.vive", "like_pattern", operations / "vive_like_generated.rs"),
         ("limit/limit.vive", "limit_action", plan / "vive_limit_action.rs"),
         ("lww/merge.vive", "merge_action", crdt / "vive_lww_generated.rs"),
@@ -235,13 +235,11 @@ def install(checkout: Path, compiler: Path, native: bool = False) -> None:
         ("create_admission/admission.vive", "create_admission", autocommit / "vive_create_admission_generated.rs"),
         ("docid/parse.vive", "split_doc_id", docid / "vive_doc_id_split.rs"),
         ("docid/parse.vive", "doc_id_version", docid / "vive_doc_id_version.rs"),
-    ]:
-        code = subprocess.check_output([compiler, "export", HERE / source, procedure])
-        target.write_bytes(code)
-
+    ]
     if not native:
-        code = subprocess.check_output([compiler, "export", HERE / "unique_delete/action.vive", "owner_equal"])
-        (stored_index / "vive_unique_delete_generated.rs").write_bytes(code)
+        exports.append(("unique_delete/action.vive", "owner_equal", stored_index / "vive_unique_delete_generated.rs"))
+    args = [arg for source, procedure, target in exports for arg in (HERE / source, procedure, target)]
+    subprocess.run([compiler, "export-many", *args], check=True)
 
     for source, target in [
         ("like/binding.rs", operations / "vive_like_binding.rs"),
