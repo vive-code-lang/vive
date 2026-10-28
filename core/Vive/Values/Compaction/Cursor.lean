@@ -15,6 +15,8 @@ namespace Compaction
 
 def unread (c : Compaction α) := c.pending.toList
 
+@[simp] theorem pending_toArray (c : Compaction α) : c.pending.toArray = c.unread.toArray := rfl
+
 @[simp] theorem pending_size (c : Compaction α) : c.pending.size = c.unread.length :=
   c.pending.size_toList
 
@@ -58,6 +60,10 @@ def keep (c : Compaction α) (x : α) : Option (Compaction α) :=
 def contents (c : Compaction α) : List α := c.kept.toList ++ c.unread
 
 def finish (c : Compaction α) : Array α := c.contents.toArray
+
+private def finishArray (c : Compaction α) := c.pending.appendToArray c.kept
+
+@[csimp] private theorem finish_eq_finishArray : @finish = @finishArray := rfl
 
 /-- Transfer the backing vector when no vacancy separates two live regions. -/
 def close (c : Compaction α) : Option (Array α) :=

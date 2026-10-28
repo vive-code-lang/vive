@@ -1,3 +1,4 @@
+import Vive.Identifier
 import Vive.Values.IR
 
 namespace Vive.Values
@@ -12,11 +13,7 @@ def isCSymbol (name : String) : Bool :=
     "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while",
     "_Alignas", "_Alignof", "_Atomic", "_Bool", "_Complex", "_Generic", "_Imaginary",
     "_Noreturn", "_Static_assert", "_Thread_local"]
-  match name.toList with
-  | first :: rest =>
-    (first.isAlpha || first == '_') && rest.all (fun c => c.isAlphanum || c == '_') &&
-      !keywords.contains name
-  | [] => false
+  Identifier.valid name && !keywords.contains name
 
 /-- The C wrapper stages every vacant word and copies only words promised on
     the exit the provider actually takes. -/

@@ -126,6 +126,30 @@ theorem overlapLast_eq (va : valid a = true) (vb : valid b = true) :
     omega
   cases l : overlapLast a b <;> cases r : overlap a b <;> simp_all
 
+/-- Once a view has passed validation, its inclusive bounds can be reused in
+    every writer pair. A nonempty view cannot begin at address zero. -/
+def bounds (v : View) : UInt64 × UInt64 :=
+  if v.size = 0 then (0xffffffffffffffff, 0) else (v.base, v.base + (v.size - 1))
+
+def boundsOverlap (a b : View) : Bool :=
+  decide ((bounds a).1 ≤ (bounds b).2 ∧ (bounds b).1 ≤ (bounds a).2)
+
+private theorem not_at_zero (x : UInt64) (h : x ≠ 0) : ¬ x ≤ 0 := by
+  have nz : x.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using h
+  simpa [UInt64.le_iff_toNat_le] using nz
+
+theorem bounds_overlap_eq (va : valid a = true) (vb : valid b = true) :
+    boundsOverlap a b = overlap a b := by
+  unfold boundsOverlap
+  rw [← overlapLast_eq va vb]
+  by_cases ha : a.size = 0 <;> by_cases hb : b.size = 0
+  · simp [bounds, overlapLast, ha, hb]
+  · have first : b.base ≠ 0 := (((valid_iff b).mp vb).resolve_left hb).1
+    simp [bounds, overlapLast, ha, hb, not_at_zero b.base first]
+  · have first : a.base ≠ 0 := (((valid_iff a).mp va).resolve_left ha).1
+    simp [bounds, overlapLast, ha, hb, not_at_zero a.base first]
+  · simp [bounds, overlapLast, ha, hb]
+
 /-- The last byte of the second range falls within one unsigned interval starting
     at the first base. If the interval's width overflows, any two valid ranges intersect. -/
 def overlapOffset (a b : View) : Bool :=
@@ -139,6 +163,32 @@ private theorem mod_once {n u : Nat} (h : n < u + u) :
   split
   · exact Nat.mod_eq_of_lt ‹_›
   · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+
+/-- Opening the bounds rejects a wrapped final byte before any pair is tested. -/
+def opens (v : View) : Bool :=
+  v.size == 0 || (v.base != 0 && decide (v.base ≤ v.base + (v.size - 1)))
+
+theorem opens_eq_valid (v : View) : opens v = valid v := by
+  by_cases empty : v.size = 0
+  · simp [opens, valid, empty]
+  by_cases zero : v.base = 0
+  · simp [opens, valid, zero, empty]
+  have positive : v.size.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using empty
+  have one : 1 ≤ v.size := UInt64.le_iff_toNat_le.mpr (by simp; omega)
+  have baseBound := v.base.toNat_lt
+  have sizeBound := v.size.toNat_lt
+  have top : v.base ≤ 0xffffffffffffffff := UInt64.le_iff_toNat_le.mpr (by simp [UInt64.size] at *; omega)
+  simp only [UInt64.size] at baseBound sizeBound
+  have last := @mod_once (v.base.toNat + (v.size.toNat - 1)) (2^64) (by omega)
+  have order : v.base ≤ v.base + (v.size - 1) ↔ v.size - 1 ≤ 0xffffffffffffffff - v.base := by
+    rw [UInt64.le_iff_toNat_le, UInt64.le_iff_toNat_le, UInt64.toNat_add,
+        UInt64.toNat_sub_of_le _ _ one, UInt64.toNat_sub_of_le _ _ top]
+    simp only [UInt64.toNat_one, last]
+    change (v.base.toNat ≤ (if v.base.toNat + (v.size.toNat - 1) < 2^64 then
+      v.base.toNat + (v.size.toNat - 1) else v.base.toNat + (v.size.toNat - 1) - 2^64)) ↔
+      v.size.toNat - 1 ≤ 18446744073709551615 - v.base.toNat
+    split <;> omega
+  simp only [opens, valid, order]
 
 theorem overlapOffset_eq (va : valid a = true) (vb : valid b = true) :
     overlapOffset a b = overlap a b := by
@@ -291,6 +341,12 @@ theorem export_offset_iff (view : α → View) (args : List α) (outs : List UIn
   rw [← export_results_iff]
   exact ⟨exportChecks_transfer (fun ha hb => overlapOffset_eq ha hb),
          exportChecks_transfer (fun ha hb => (overlapOffset_eq ha hb).symm)⟩
+
+theorem export_bounds_iff (view : α → View) (args : List α) (outs : List UInt64) :
+    ExportChecks boundsOverlap view args outs ↔ admit (outs.map resultAt ++ args.map view) = true := by
+  rw [← export_results_iff]
+  exact ⟨exportChecks_transfer (fun ha hb => bounds_overlap_eq ha hb),
+         exportChecks_transfer (fun ha hb => (bounds_overlap_eq ha hb).symm)⟩
 
 /-- Nested readers retain the parent's extent. Two such loans may coexist
     even when the original byte view was exclusive. -/

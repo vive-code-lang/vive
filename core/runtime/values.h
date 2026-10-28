@@ -108,6 +108,26 @@ static inline bool vv_byte_range_valid(const void *data, size_t len) {
     return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
 }
 
+typedef struct vv_addr_range {
+    uintptr_t first, last;
+} vv_addr_range;
+
+/* Nonempty live objects start above zero. The reversed empty interval thus
+   misses even a live object whose last byte is UINTPTR_MAX. */
+static inline bool vv_addr_range_open(vv_addr_range *range, const void *data, size_t len) {
+    if (!len) {
+        *range = (vv_addr_range){ UINTPTR_MAX, 0 };
+        return true;
+    }
+    range->first = (uintptr_t)data;
+    range->last = range->first + (len - 1);
+    return range->first && range->first <= range->last;
+}
+
+static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
+    return a.first <= b.last && b.first <= a.last;
+}
+
 /* Word spans use element counts internally and byte extents for host alias checks. */
 static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
     if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
