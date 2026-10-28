@@ -1,0 +1,480 @@
+{
+  "timed_sizes": {
+    "base": {
+      "extract_packed.o": {
+        "text_bytes": 1092,
+        "file_bytes": 2320
+      },
+      "ffmpeg": {
+        "text_bytes": 21044917,
+        "file_bytes": 30308896
+      },
+      "resident": {
+        "text_bytes": 20778111,
+        "file_bytes": 29805824
+      }
+    },
+    "selected": {
+      "extract_packed.o": {
+        "text_bytes": 2197,
+        "file_bytes": 3576
+      },
+      "ffmpeg": {
+        "text_bytes": 21046021,
+        "file_bytes": 30312992
+      },
+      "resident": {
+        "text_bytes": 20779215,
+        "file_bytes": 29805824
+      }
+    },
+    "compact": {
+      "extract_packed.o": {
+        "text_bytes": 1685,
+        "file_bytes": 3064
+      },
+      "ffmpeg": {
+        "text_bytes": 21045509,
+        "file_bytes": 30308896
+      },
+      "resident": {
+        "text_bytes": 20778703,
+        "file_bytes": 29805824
+      }
+    }
+  },
+  "size_options_prior_to_policy": {
+    "-Os/base": {
+      "text_bytes": 995,
+      "object_bytes": 2216
+    },
+    "-Os/selected": {
+      "text_bytes": 1504,
+      "object_bytes": 2872
+    },
+    "-Os/compact": {
+      "text_bytes": 1504,
+      "object_bytes": 2872
+    },
+    "-Oz/base": {
+      "text_bytes": 672,
+      "object_bytes": 1648
+    },
+    "-Oz/selected": {
+      "text_bytes": 1321,
+      "object_bytes": 2424
+    },
+    "-Oz/compact": {
+      "text_bytes": 1321,
+      "object_bytes": 2424
+    }
+  },
+  "hint_controls": {
+    "unroll": {
+      "text_bytes": 1685,
+      "text_equals_selected": false,
+      "text_equals_compact": true,
+      "object_equals_selected": false,
+      "object_equals_compact": true
+    },
+    "interleave": {
+      "text_bytes": 2197,
+      "text_equals_selected": true,
+      "text_equals_compact": false,
+      "object_equals_selected": true,
+      "object_equals_compact": false
+    },
+    "vectorize": {
+      "text_bytes": 2197,
+      "text_equals_selected": true,
+      "text_equals_compact": false,
+      "object_equals_selected": true,
+      "object_equals_compact": false
+    },
+    "unroll-interleave": {
+      "text_bytes": 1685,
+      "text_equals_selected": false,
+      "text_equals_compact": true,
+      "object_equals_selected": false,
+      "object_equals_compact": true
+    }
+  },
+  "final_generated_c_bytes": {
+    "base": 11245,
+    "expanded": 12475,
+    "final": 12577
+  },
+  "final_compiler_products": [
+    {
+      "compiler": "clang-18",
+      "option": "-O2",
+      "reference": "expanded",
+      "identical_products": ["extract_packed.o", "libvive_extractplanes.a", "ffmpeg", "resident"],
+      "arms": {
+        "base": {
+          "object_text": 1092,
+          "ffmpeg_text": 21044917,
+          "file_bytes": {
+            "extract_packed.o": 2320,
+            "libvive_extractplanes.a": 17674,
+            "ffmpeg": 30308896,
+            "resident": 29805824
+          }
+        },
+        "expanded": {
+          "object_text": 2197,
+          "ffmpeg_text": 21046021,
+          "file_bytes": {
+            "extract_packed.o": 3576,
+            "libvive_extractplanes.a": 18930,
+            "ffmpeg": 30312992,
+            "resident": 29805824
+          }
+        },
+        "final": {
+          "object_text": 2197,
+          "ffmpeg_text": 21046021,
+          "file_bytes": {
+            "extract_packed.o": 3576,
+            "libvive_extractplanes.a": 18930,
+            "ffmpeg": 30312992,
+            "resident": 29805824
+          }
+        }
+      },
+      "physical_oracle": null
+    },
+    {
+      "compiler": "clang-18",
+      "option": "-Os",
+      "reference": "base",
+      "identical_products": ["extract_packed.o", "libvive_extractplanes.a", "ffmpeg", "resident"],
+      "arms": {
+        "base": {
+          "object_text": 995,
+          "ffmpeg_text": 21044805,
+          "file_bytes": {
+            "extract_packed.o": 2216,
+            "libvive_extractplanes.a": 17570,
+            "ffmpeg": 30308896,
+            "resident": 29805824
+          }
+        },
+        "expanded": {
+          "object_text": 1504,
+          "ffmpeg_text": 21045317,
+          "file_bytes": {
+            "extract_packed.o": 2872,
+            "libvive_extractplanes.a": 18226,
+            "ffmpeg": 30308896,
+            "resident": 29805824
+          }
+        },
+        "final": {
+          "object_text": 995,
+          "ffmpeg_text": 21044805,
+          "file_bytes": {
+            "extract_packed.o": 2216,
+            "libvive_extractplanes.a": 17570,
+            "ffmpeg": 30308896,
+            "resident": 29805824
+          }
+        }
+      },
+      "physical_oracle": "79200 original row calls, 66103 refusals, 7588 disjoint refusal prefixes"
+    },
+    {
+      "compiler": "clang-18",
+      "option": "-Oz",
+      "reference": "base",
+      "identical_products": ["extract_packed.o", "libvive_extractplanes.a", "ffmpeg", "resident"],
+      "arms": {
+        "base": {
+          "object_text": 672,
+          "ffmpeg_text": 21044485,
+          "file_bytes": {
+            "extract_packed.o": 1648,
+            "libvive_extractplanes.a": 17002,
+            "ffmpeg": 30308824,
+            "resident": 29805752
+          }
+        },
+        "expanded": {
+          "object_text": 1321,
+          "ffmpeg_text": 21045125,
+          "file_bytes": {
+            "extract_packed.o": 2424,
+            "libvive_extractplanes.a": 17778,
+            "ffmpeg": 30308872,
+            "resident": 29805800
+          }
+        },
+        "final": {
+          "object_text": 672,
+          "ffmpeg_text": 21044485,
+          "file_bytes": {
+            "extract_packed.o": 1648,
+            "libvive_extractplanes.a": 17002,
+            "ffmpeg": 30308824,
+            "resident": 29805752
+          }
+        }
+      },
+      "physical_oracle": "79200 original row calls, 66103 refusals, 7588 disjoint refusal prefixes"
+    },
+    {
+      "compiler": "gcc-13",
+      "option": "-O2",
+      "reference": "expanded",
+      "identical_products": ["extract_packed.o", "libvive_extractplanes.a", "ffmpeg", "resident"],
+      "arms": {
+        "base": {
+          "object_text": 1062,
+          "ffmpeg_text": 21044885,
+          "file_bytes": {
+            "extract_packed.o": 2304,
+            "libvive_extractplanes.a": 17658,
+            "ffmpeg": 30308872,
+            "resident": 29805800
+          }
+        },
+        "expanded": {
+          "object_text": 1426,
+          "ffmpeg_text": 21045253,
+          "file_bytes": {
+            "extract_packed.o": 2656,
+            "libvive_extractplanes.a": 18010,
+            "ffmpeg": 30308872,
+            "resident": 29805800
+          }
+        },
+        "final": {
+          "object_text": 1426,
+          "ffmpeg_text": 21045253,
+          "file_bytes": {
+            "extract_packed.o": 2656,
+            "libvive_extractplanes.a": 18010,
+            "ffmpeg": 30308872,
+            "resident": 29805800
+          }
+        }
+      },
+      "physical_oracle": null
+    },
+    {
+      "compiler": "gcc-13",
+      "option": "-Os",
+      "reference": "base",
+      "identical_products": ["extract_packed.o", "libvive_extractplanes.a", "ffmpeg", "resident"],
+      "arms": {
+        "base": {
+          "object_text": 803,
+          "ffmpeg_text": 21044613,
+          "file_bytes": {
+            "extract_packed.o": 2048,
+            "libvive_extractplanes.a": 17402,
+            "ffmpeg": 30308872,
+            "resident": 29805800
+          }
+        },
+        "expanded": {
+          "object_text": 1168,
+          "ffmpeg_text": 21044981,
+          "file_bytes": {
+            "extract_packed.o": 2512,
+            "libvive_extractplanes.a": 17866,
+            "ffmpeg": 30308920,
+            "resident": 29805848
+          }
+        },
+        "final": {
+          "object_text": 803,
+          "ffmpeg_text": 21044613,
+          "file_bytes": {
+            "extract_packed.o": 2048,
+            "libvive_extractplanes.a": 17402,
+            "ffmpeg": 30308872,
+            "resident": 29805800
+          }
+        }
+      },
+      "physical_oracle": "79200 original row calls, 66103 refusals, 7588 disjoint refusal prefixes"
+    },
+    {
+      "compiler": "gcc-13",
+      "option": "-Oz",
+      "reference": "base",
+      "identical_products": ["extract_packed.o", "libvive_extractplanes.a", "ffmpeg", "resident"],
+      "arms": {
+        "base": {
+          "object_text": 803,
+          "ffmpeg_text": 21044613,
+          "file_bytes": {
+            "extract_packed.o": 2048,
+            "libvive_extractplanes.a": 17402,
+            "ffmpeg": 30308872,
+            "resident": 29805800
+          }
+        },
+        "expanded": {
+          "object_text": 1165,
+          "ffmpeg_text": 21044965,
+          "file_bytes": {
+            "extract_packed.o": 2512,
+            "libvive_extractplanes.a": 17866,
+            "ffmpeg": 30308920,
+            "resident": 29805848
+          }
+        },
+        "final": {
+          "object_text": 803,
+          "ffmpeg_text": 21044613,
+          "file_bytes": {
+            "extract_packed.o": 2048,
+            "libvive_extractplanes.a": 17402,
+            "ffmpeg": 30308872,
+            "resident": 29805800
+          }
+        }
+      },
+      "physical_oracle": "79200 original row calls, 66103 refusals, 7588 disjoint refusal prefixes"
+    }
+  ],
+  "shipping_products": {
+    "base": {
+      "C_bytes": 3675,
+      "object_text": 377,
+      "file_bytes": 30308824
+    },
+    "candidate": {
+      "C_bytes": 3675,
+      "object_text": 377,
+      "file_bytes": 30308824
+    }
+  },
+  "shipping_products_match": true,
+  "relinked_equal": {
+    "base": {
+      "row.c": 11245,
+      "extract_packed.o": 2320,
+      "libvive_extractplanes.a": 17674,
+      "ffmpeg": 30308896,
+      "resident": 29805824
+    },
+    "selected": {
+      "row.c": 12475,
+      "extract_packed.o": 3576,
+      "libvive_extractplanes.a": 18930,
+      "ffmpeg": 30312992,
+      "resident": 29805824
+    }
+  },
+  "common_91_exports": 91,
+  "current_ports": [
+    {
+      "source": "ports/ffmpeg/h264_idct_blocks.vive",
+      "entry": "h264_idct_block",
+      "symbol": "vive_h264_idct_block",
+      "arms": {
+        "parent": {
+          "C": 22773,
+          "clang-18": 6760,
+          "gcc-13": 5888
+        },
+        "candidate": {
+          "C": 22773,
+          "clang-18": 6760,
+          "gcc-13": 5888
+        }
+      }
+    },
+    {
+      "source": "ports/ffmpeg/h264_idct_blocks.vive",
+      "entry": "h264_idct_group",
+      "symbol": "vive_h264_idct_group",
+      "arms": {
+        "parent": {
+          "C": 29376,
+          "clang-18": 8792,
+          "gcc-13": 7920
+        },
+        "candidate": {
+          "C": 29376,
+          "clang-18": 8792,
+          "gcc-13": 7920
+        }
+      }
+    },
+    {
+      "source": "ports/ffmpeg/h264_idct_blocks.vive",
+      "entry": "h264_idct_luma_dc",
+      "symbol": "vive_h264_idct_luma_dc",
+      "arms": {
+        "parent": {
+          "C": 10296,
+          "clang-18": 3352,
+          "gcc-13": 3584
+        },
+        "candidate": {
+          "C": 10296,
+          "clang-18": 3352,
+          "gcc-13": 3584
+        }
+      }
+    },
+    {
+      "source": "ports/ffmpeg/h264_idct_blocks.vive",
+      "entry": "h264_idct_chroma_dc",
+      "symbol": "vive_h264_idct_chroma_dc",
+      "arms": {
+        "parent": {
+          "C": 9728,
+          "clang-18": 2688,
+          "gcc-13": 3368
+        },
+        "candidate": {
+          "C": 9728,
+          "clang-18": 2688,
+          "gcc-13": 3368
+        }
+      }
+    },
+    {
+      "source": "ports/defradb/doc_index_key/key.vive",
+      "entry": "doc_index_key",
+      "symbol": "vive_doc_index_key",
+      "arms": {
+        "parent": {
+          "C": 3196,
+          "clang-18": 1288,
+          "gcc-13": 1536
+        },
+        "candidate": {
+          "C": 3196,
+          "clang-18": 1288,
+          "gcc-13": 1536
+        }
+      }
+    },
+    {
+      "source": "stream.vive",
+      "entry": "surface_export",
+      "symbol": "vive_doc_stream_action",
+      "arms": {
+        "parent": {
+          "C": 1620,
+          "clang-18": 1032,
+          "gcc-13": 1328
+        },
+        "candidate": {
+          "C": 1620,
+          "clang-18": 1032,
+          "gcc-13": 1328
+        }
+      }
+    }
+  ],
+  "current_surface_bytes": 824,
+  "checked_pixels_per_arm": 165298176,
+  "checked_shipping_pixels": 330596352
+}
