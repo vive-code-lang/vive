@@ -48,7 +48,7 @@ private def procName (namePrefix : String) (names : List String) (name : String)
 private def Emitter.byteFits (e : Emitter) (pc view : Nat) (index : Arg) (width : Nat) :=
   match index with
   | .lit i => e.fixedBytes.admits pc view (i.toNat+width)
-  | .reg _ => e.remaining.admits pc view index width
+  | .reg i => e.remaining.admits pc view index width || e.fixedGroups.any (·.admits pc view i width)
 
 private def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
   let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
