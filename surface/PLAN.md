@@ -665,3 +665,20 @@ authorized; the stopped paid cohort remains stopped. Preserve explicit exchange
 refusal, exact roots, raw-word restrictions and matched runtime observations.
 Broader owning composition, event adapters and complete lifecycle authoring remain
 open, as do the aggregate and whole-agent minimum gates.
+
+The [next settlement control](tests/operations/settlement/README.md) now qualifies
+a complete three-call Core client: acknowledge, recycle or retire, and explicitly
+close a reusable identity. A stale acknowledgement returns the original duty.
+Seven source pairs and 6 Reference/36 native observations qualify that boundary;
+a separate 8/48 holdout observes the actual next generation through MAX and
+detects a constant-generation provider. The physical adapter remains separate.
+
+Next derive a bounded internal nested-call plan from fresh checked declarations.
+Every call must bind all formals to exact lexical slots, preserve unrelated live
+duties, and carry both ordinary exits. Nested leaves returning through the same
+outer exit must agree on the complete live set and positional result contract.
+Keep disposal explicit and raw-word arithmetic unavailable; preserve finite
+frame/action budgets. Compare the generated unit with the independent client
+and both observers before choosing a public spelling or requesting paired-spec
+admission. Core's forthcoming five-exit parallel construct is a separate target,
+not automatically part of this two-exit operation profile.

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "format": "actual-replays-with-identical-receipts",
+  "profiles": [
+    {
+      "profile": "public-body",
+      "base_record": "surface-operation-body-runtime.json",
+      "replacements": {
+        "source_revision": "1f8e5a510e561b7cac64804dde781b42e69667ea",
+        "core_tools_built_from": "1f8e5a510e561b7cac64804dde781b42e69667ea"
+      }
+    },
+    {
+      "profile": "generation",
+      "base_record": "surface-settlement-generation.json",
+      "replacements": {
+        "source_revision": "1f8e5a510e561b7cac64804dde781b42e69667ea",
+        "core_tools_built_from": "1f8e5a510e561b7cac64804dde781b42e69667ea"
+      }
+    },
+    {
+      "profile": "selected-query",
+      "base_record": "surface-query-selection.json",
+      "replacements": {
+        "source_revision": "f00c4a0acd21fe14dbb945cc0c2aeb3713229ed0"
+      }
+    }
+  ],
+  "note": "Separately executed selected-query, public-body and generation receivers after incoming compiler/runtime changes. Applying each top-level replacement reconstructs its actual normalized report exactly. All commands, diagnostics and observations are unchanged; historical records are not relabeled."
+}

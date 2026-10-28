@@ -64,9 +64,20 @@ observation authority is not part of the production provider or public Surface
 API, and is not free context for a future token comparison. It does not replace
 the unchanged baseline receiver or claim physical acknowledgement counts.
 
-Use the runtime command above with `--generation`. Its initial preflight passes
-eight Reference/48 native observations and three admitted wrong-policy controls
-(24/24); committed-source qualification is retained separately when complete.
+Use the runtime command above with `--generation`. Clean source/tools `b09acf8e`
+pass eight Reference/48 native observations and three admitted wrong-policy
+controls (24/24). The [generation record](../../../../docs/spec/results/surface-settlement-generation.json)
+retains every receipt. Strict validators reject consistently forged generation
+values, missing allocation denial, weakened sanitizer flags and a false claim
+of Surface nested-call admission.
+
+The [baseline reconciliation](../../../../docs/spec/results/surface-settlement-reconciled.json)
+repeats both original receivers after Core's compiler refactor, with identical
+receipts apart from source/tool pins. A later
+[runtime reconciliation](../../../../docs/spec/results/surface-toolset-reconciliation.json)
+also repeats the generation and public Surface body receivers at `1f8e5a51`
+after the aligned-range helper change. These are actual reruns represented
+without duplicating unchanged observations; they are not fresh general proofs.
 
 No new Surface spelling or nested-call admission follows from this corpus.
 First qualify the hand-Core client, its source refusals and independent runtime
