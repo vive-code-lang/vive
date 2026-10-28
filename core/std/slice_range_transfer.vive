@@ -79,8 +79,19 @@ invalid:
   return err
 end
 
-# The exclusive word buffer is validated before the first store.
+# Each representation has the same exclusive-buffer operation and checked
+# half-open extents. Floating copies preserve bits, including NaN payloads.
 proc vector_copy_within_words in vec:Vector<word> first:word end:word dst:word ok = err =
+  buffer.copy_within vec first end dst ?
+  return ok
+end
+
+proc vector_copy_within_f32 in vec:Vector<f32> first:word end:word dst:word ok = err =
+  buffer.copy_within vec first end dst ?
+  return ok
+end
+
+proc vector_copy_within_f64 in vec:Vector<f64> first:word end:word dst:word ok = err =
   buffer.copy_within vec first end dst ?
   return ok
 end
