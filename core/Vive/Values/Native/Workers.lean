@@ -1,0 +1,55 @@
+import Vive.Values.CLayout
+import Vive.Values.ReferenceHistory
+import Vive.Values.RemainingPlan
+import Vive.Values.FixedBytePlan
+import Vive.Values.StoredWordPlan
+import Vive.Values.SignedProductPlan
+import Vive.Values.LowWordPlan
+import Vive.Values.StripLoop
+import Vive.Values.WordNarrow
+import Vive.Values.CallBounds.Plan
+import Vive.Values.CursorBounds
+import Vive.Values.Optimize.Compaction.Vacancy
+
+/-! Assemble the plans used to render each specialized worker. -/
+namespace Vive.Values.Native
+
+structure Emitter where
+  layout : Layout
+  names : List String
+  faulty : List String
+  fpEnvironment : Bool := false
+  proc : CheckedProc
+  valueWords : List Nat := []
+  narrowWords : List Nat := []
+  lowWords : List Nat := []
+  discardedDivResults : List Nat := []
+  strips : List (StripLoop.Loop proc) := []
+  remaining : Remaining.Plan proc := []
+  fixedBytes : FixedBytes.Plan proc := []
+  storedWords : StoredWord.Plan proc := []
+  signedProducts : SignedProduct.Plan proc := none
+  direct : List Nat := []
+  ranges : Range.Plan proc
+  stores : Option (Conserved.Plan proc) := none
+  cursors : CursorBounds.Plan proc := []
+  vacancies : CursorVacancy.Plan proc := []
+
+def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
+    (fpEnvironment : Bool) (workers : List CallBounds.Worker) : List Emitter :=
+  let direct := CallBounds.directCalls workers
+  workers.map fun w =>
+    let narrow := WordNarrow.select p w.proc
+    let cursors := CursorBounds.select w.proc
+    let arity := (!narrow.isEmpty || !cursors.isEmpty) && Reference.incomingArity p w.proc
+    let low := LowWord.select w.proc
+    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
+       fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
+       signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
+       direct := direct.getD w.proc.decl.name [],
+       narrowWords := if arity then narrow else [],
+       lowWords := low, strips := StripLoop.select w.proc low,
+       cursors := if arity then cursors else [],
+       vacancies := CursorVacancy.select w.proc } : Emitter)
+
+end Vive.Values.Native
