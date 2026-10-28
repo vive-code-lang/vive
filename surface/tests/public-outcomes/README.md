@@ -20,6 +20,27 @@ observations. Every generated Core and C file is byte-identical to the original
 qualified artifact. The [separate reconciliation record](../../../docs/spec/results/surface-public-outcomes-reconciled.json)
 is a Reference replay and emission comparison, not a new native run.
 
+The original reconciliation used a local, uncommitted driver. The maintained
+[replay tool](reconcile.py) exposes that procedure with explicit input/artifact
+paths and independently checks the old observations against the frozen corpus.
+Supply the raw successful qualification report and its retained Core/C files:
+
+```sh
+python3 surface/tests/public-outcomes/reconcile.py --lake /path/to/pinned/lake \
+  --core-tools-built-from FULL_BUILD_COMMIT --prior-report /tmp/qualified.json \
+  --prior-artifacts /tmp/qualified --artifacts /tmp/reconciled \
+  --report /tmp/reconciled.json
+```
+
+Artifact custody remains a runner obligation; equality is not attestation. The
+[committed-writer reproduction](../../../docs/spec/results/surface-public-outcomes-reproduced.json)
+at `6235ea7f` passes the same 28 byte comparisons and 182 Reference observations,
+using the same `d3b571f7` Core tools. The earlier record remains unchanged.
+
+Later [physical-effect holdouts](effects/README.md) add 248 Reference and 744
+native observations per compiler, including a delayed guard detected only by
+the file-event observer. They retain all earlier public-input cases separately.
+
 The first Clang/GCC replay attempts remain failed at the fourth promotion:
 its original `[2,1,3]` input contains error code 3, outside the preexisting
 `outcomes.Code = 0..1` declaration. The compiler's trap agrees with that contract;

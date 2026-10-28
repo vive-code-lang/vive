@@ -292,14 +292,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler",
-      "surface/tests/public-outcomes",
-      "surface/tests/test_public_outcomes.py",
+      "surface/tests/public-outcomes/effects",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
-    "step": "Publish D36/C35, then continue typed-policy costs and resource boundary holdouts",
-    "published_checkpoint": "06a1e9405e32c09674f19a0f381256aa54e393f4",
+    "step": "Publish effect evidence, then investigate a bounded collection path and complete costs",
+    "published_checkpoint": "4fd7ab844601bf828f1240b845b553c171e29afb",
     "contract_freeze": "7ab539a4",
     "diagnostic_correction": "34ccf770",
     "core_tools_built_from": "06a1e9405e32c09674f19a0f381256aa54e393f4",
@@ -312,18 +310,26 @@
       "Original failed promotion attempts retained; independent Code=0..1 correction and two later valid holdouts recorded",
       "Core tools rebuilt at e0b98201 through f5bf9f1b, separately from full qualification",
       "28 exports re-admit with byte-identical Core/C and 182 matching Reference observations at d3b571f7",
-      "256 unit groups; paired D36/C35; 16 Chromium reader scenarios; 238 atlas pages and 40,913 local links"
+      "256 unit groups; paired D36/C35; 16 Chromium reader scenarios; 238 atlas pages and 40,913 local links",
+      "Effects: each Clang/GCC 248 Reference / 744 native, 8 grant refusals and 4 native-detected late guards; 496 empty sanitizer execution logs",
+      "Committed reconciliation writer 6235ea7f reproduces all 28 Core/C comparisons and 182 Reference observations",
+      "258 unit groups and unchanged D36/C35 paired checks; 240 atlas pages and 41,245 local links"
     ],
     "remaining": [
-      "Publish focused commits, verify board receipt and return shared paths",
-      "Extend independent input-before-effects coverage with real provider observations",
-      "Measure complete typed-policy reuse and agent costs; continue beyond the visible 2.15x result"
+      "Reconcile latest main, publish focused commits and verify board receipt",
+      "Screen a monomorphic Core-vector adapter, freeze independent collection behavior before implementation",
+      "Count all adapters/providers and pursue broader source and whole-agent gains beyond 2.15x"
     ],
-    "paired_files": "Explicit Core Organization handoff; D36/C35 in progress; source review remains 2e107e4b",
+    "paired_files": "D36/C35 published and released to Core Organization",
     "continue_after_checkpoint": true,
     "evidence": "docs/spec/results/surface-public-outcomes.json",
     "reconciled_core_tools": "d3b571f70571d193dc97752e35f2345123116ce1",
-    "reconciliation": "docs/spec/results/surface-public-outcomes-reconciled.json"
+    "reconciliation": "docs/spec/results/surface-public-outcomes-reconciled.json",
+    "effects_freeze": "247a1067",
+    "effects_qualification": "passed-clang-and-gcc",
+    "effects_execution_source": "82fcc0d89498ee4997d4abb00d210eb57dd515b9",
+    "effects_evidence": "docs/spec/results/surface-public-outcome-effects.json",
+    "reconciliation_reproduction": "docs/spec/results/surface-public-outcomes-reproduced.json"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

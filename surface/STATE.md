@@ -22,6 +22,29 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+Published checkpoint `4fd7ab84` and its mandatory board receipt are verified;
+paired D36/C35 paths are released. Later [physical-effect holdouts](tests/public-outcomes/effects/README.md)
+are frozen at `247a1067` and qualified at `82fcc0d8` with Core tools `d3b571f7`.
+Clang/GCC each pass 248 Reference and 744 native observations, eight grant
+refusals and four admitted late-guard controls. All 496 sanitizer execution logs
+are empty. Native file events detect the mutation; Reference trap words agree.
+Evidence at `e78e723e` retains the four duplicated admission-log labels; both
+process records survive, only the latter raw logs remain. `f93ebce4` separates
+those names prospectively without relabeling observations.
+
+The public reconciliation writer at `6235ea7f` reproduces 28 Core/C byte
+comparisons and 182 Reference observations, retained separately at `e75c7de0`.
+Jeff's independent source review reported no material boundary issue. Neither
+source review nor repeated finite observations establish a native proof.
+
+All 258 unit groups and paired checks pass; the atlas checks 240 pages and
+41,245 local links. Next publish this focused evidence/checkpoint and continue
+beyond forwarding:
+inspect a monomorphic adapter to the existing Core vector library, freeze an
+independent allocation/retained-owner workload, and include the entire adapter
+and provider in source accounting. Broader collection support and whole-agent
+costs remain open; do not infer a new capability from an available Core library.
+
 Public copyable outcome inputs are qualified at `8e9c8718`, with implementation
 `0ca7ab88`, freeze `7ab539a4` and coherent Core tools `06a1e940`. Clang/GCC each
 pass **182 Reference and 546 native observations**, eleven source refusals,
@@ -40,8 +63,7 @@ byte-identical Core/C, with 182 matching Reference observations. This separate
 reconciliation is not a new native qualification. D36/C35 passes both generated
 specs, 256 unit groups, sixteen Chromium reader scenarios and the 238-page atlas
 (40,913 local links). Preserve reviewed Core `2e107e4b`, 278 paths and all 70
-existing fixtures. Publish these small commits, verify the board receipt and
-return shared spec paths, then continue the next bounded test/accounting slice.
+existing fixtures. These commits are published; continue the bounded effects/accounting slice.
 
 Read the [public outcome guide](tests/public-outcomes/README.md). No new policy
 syntax is introduced. Public owners, nested outcomes, Core-library outcome inputs

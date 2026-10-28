@@ -1,0 +1,625 @@
+{
+  "status": "frozen-before-replay",
+  "historical_oracle": "surface/tests/resources/nested/cases.json",
+  "historical_rows": 42,
+  "historical_probe": [
+    1,
+    0
+  ],
+  "historical_report": [
+    7,
+    0,
+    0,
+    0
+  ],
+  "provider": {
+    "open_outer": {
+      "ok": null
+    },
+    "open_inner": {
+      "ok": null
+    },
+    "read": {
+      "ok": null
+    },
+    "close_outer": {
+      "ok": 0
+    },
+    "close_inner": {
+      "ok": 0
+    },
+    "bytes": [
+      2,
+      9
+    ]
+  },
+  "cases": [
+    {
+      "id": "valid-zero",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          0,
+          0
+        ],
+        "events": [
+          "open:outer:ok",
+          "open:inner:ok",
+          "read:outer:ok:2",
+          "close:inner:ok:0",
+          "close:outer:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "error-zero",
+      "inputs": [
+        1,
+        0,
+        0,
+        2,
+        1,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          0,
+          0
+        ],
+        "events": [
+          "open:outer:ok",
+          "open:inner:ok",
+          "read:outer:ok:2",
+          "close:inner:ok:0",
+          "close:outer:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "valid-max",
+      "inputs": [
+        0,
+        63,
+        0,
+        2,
+        7,
+        63,
+        63,
+        63
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          0,
+          0
+        ],
+        "events": [
+          "open:outer:ok",
+          "open:inner:ok",
+          "read:outer:ok:2",
+          "close:inner:ok:0",
+          "close:outer:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "valid-open-cleanup",
+      "inputs": [
+        1,
+        63,
+        0,
+        2,
+        10,
+        63,
+        63,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          0,
+          0
+        ],
+        "events": [
+          "open:outer:ok",
+          "open:inner:ok",
+          "read:outer:ok:2",
+          "close:inner:ok:0",
+          "close:outer:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-first-tag",
+      "inputs": [
+        2,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-first-success",
+      "inputs": [
+        0,
+        64,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-first-error",
+      "inputs": [
+        1,
+        64,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-last-tag",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        11,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-last-word-tag",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        18446744073709551615,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-last-value",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        64,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-last-work",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        1,
+        64,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-last-outer",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        2,
+        64,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-last-inner",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        3,
+        64,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-last-second",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        4,
+        0,
+        64,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-last-third",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        7,
+        0,
+        0,
+        64
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-last-open",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        8,
+        64,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "bad-last-open-cleanup",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        10,
+        0,
+        64,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "late-padding",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "late-final-padding",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "late-pair-padding",
+      "inputs": [
+        0,
+        0,
+        0,
+        2,
+        6,
+        0,
+        0,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [],
+        "finalizations": [
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    }
+  ],
+  "late_guard_control": {
+    "case": "late-padding",
+    "expected_wrong": {
+      "status": "trap",
+      "words": [],
+      "events": [
+        "open:outer:ok",
+        "open:inner:ok",
+        "read:outer:ok:2",
+        "close:inner:ok:0",
+        "close:outer:ok:0"
+      ],
+      "finalizations": [
+        1,
+        1
+      ],
+      "live": [
+        false,
+        false
+      ]
+    },
+    "reference_can_distinguish_effects": false
+  }
+}
