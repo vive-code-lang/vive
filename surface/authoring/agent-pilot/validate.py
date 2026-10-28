@@ -1,0 +1,57 @@
+"""Recheck retained observations and accounting, independently of summary claims."""
+import json
+from pathlib import Path
+import sys
+
+from retain import expand
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE.parent))
+from oracles import expected, inputs
+
+
+def validate(record):
+    data = expand(record); cohort = data['cohort']
+    assert cohort['status']=='complete'
+    tasks = json.loads((HERE.parent/'tasks.json').read_text())['tasks']
+    order = [(t['id'],lang) for i,t in enumerate(tasks) for lang in
+             (('surface','core') if i%2==0 else ('core','surface'))]
+    assert [(t['id'],t['language']) for t in cohort['tasks']]==order
+    totals = {lang:dict(tokens=0,accepted=0,requests=0,first=0) for lang in ('surface','core')}
+    for task in cohort['tasks']:
+        assert 1 <= len(task['attempts']) <= 3 and task['finished']
+        count = totals[task['language']]
+        for attempt in task['attempts']:
+            count['requests'] += 1
+            usage = attempt['provider']['usage']
+            total = sum(usage[k] for k in ('input_tokens','cache_creation_input_tokens','cache_read_input_tokens','output_tokens'))
+            assert attempt['usage']['complete'] and attempt['usage']['total']==total
+            assert attempt['usage']['raw']==usage
+            assert attempt['provider']['modelUsage']['claude-opus-5-5']['canonicalModel']=='claude-opus-5-5'
+            count['tokens'] += total
+            grade = attempt['grade']
+            if grade['accepted']:
+                assert grade['stage']=='accepted'
+                rows = []
+                for values in inputs(task['id']):
+                    want = expected(task['id'],values)
+                    rows.append(dict(inputs=list(values),ok=want['status']=='ok',
+                                     words=[want['value']] if want['status']=='ok' else [],fault=None))
+                assert set(grade['observations'])=={'reference','clang-O0','clang-O2','gcc-O2','clang-san'}
+                assert all(observed==rows for observed in grade['observations'].values())
+                assert grade['input_count']==len(rows)
+                assert all(c['exit_code']==0 and not c['timed_out'] for c in grade['commands'])
+                san = [c for c in grade['commands'] if c['label']=='clang-san']
+                assert len(san)==1 and not san[0]['stderr']
+        assert task['accepted']==task['attempts'][-1]['grade']['accepted']
+        count['accepted'] += task['accepted']
+        count['first'] += task['attempts'][0]['grade']['accepted']
+    for language,count in totals.items():
+        summary = cohort['summary']['treatments'][language]
+        assert (summary['known_provider_tokens'],summary['accepted'],summary['requests'],summary['first_submission_success'])==(
+            count['tokens'],count['accepted'],count['requests'],count['first'])
+    return data
+
+
+if __name__=='__main__':
+    for path in sys.argv[1:]:
+        validate(json.loads(Path(path).read_text())); print(path+': validated')
