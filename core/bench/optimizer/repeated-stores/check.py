@@ -35,7 +35,7 @@ def cases(width, order, changing):
         yield before, first, count, value, ok, cursor, left, bytes(after)
 
 
-def check(work, cc, width, order, changing=False):
+def counted(work, width, order, changing=False):
     suffix = "le" if order == "little" else "be"
     layout = "u8" if width == 1 else f"u{width*8}{suffix}"
     source = work / f"{layout}{'-changing' if changing else ''}.vive"
@@ -43,15 +43,22 @@ def check(work, cc, width, order, changing=False):
     if changing:
         body = body.replace(f"{layout} value else", f"{layout} count else")
     source.write_text(body)
-    return verify(source, cc, list(cases(width, order, changing)))
+    return source, list(cases(width, order, changing))
 
 
-def verify(source, cc, rows):
+def check_reference(fixtures):
     def encode(v):
         return (",".join(map(str, v)) or "-") if isinstance(v, bytes) else str(v)
-    record = source.with_suffix(".txt")
-    record.write_text("".join(" ".join(map(encode, row)) + "\n" for row in rows))
-    subprocess.run(["lake", "env", "lean", "--run", HERE / "Reference.lean", source, record], cwd=CORE, check=True)
+
+    args = []
+    for source, rows in fixtures:
+        record = source.with_suffix(".txt")
+        record.write_text("".join(" ".join(map(encode, row)) + "\n" for row in rows))
+        args.extend((source, record))
+    subprocess.run(["lake", "env", "lean", "--run", HERE / "Reference.lean", *args], cwd=CORE, check=True)
+
+
+def check_native(source, cc, rows):
     emitted = source.with_suffix(".c")
     with emitted.open("wb") as out:
         subprocess.run([CORE / ".lake/build/bin/nativeC", "export", source, "fill", "vive_probe"], stdout=out, check=True)
@@ -71,7 +78,7 @@ def verify(source, cc, rows):
     return len(rows) * 2
 
 
-def indexed(work, cc, mode):
+def indexed(work, mode):
     source = work / f"indexed-{mode}.vive"
     body = (HERE / "indexed.vive").read_text()
     if mode == "equal":
@@ -102,7 +109,7 @@ def indexed(work, cc, mode):
         else:
             ok = 1
         rows.append((before, first, stop, value, ok, cursor, stop, bytes(after)))
-    return verify(source, cc, rows)
+    return source, rows
 
 
 if __name__ == "__main__":
@@ -111,10 +118,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        calls = sum(check(work, args.cc, width, order) for width in (1, 2, 3, 4, 8)
-                    for order in (("little",) if width == 1 else ("little", "big")))
-        calls += check(work, args.cc, 2, "little", changing=True)
-        indexed_calls = sum(indexed(work, args.cc, mode)
-                            for mode in ("below", "equal", "changing", "stride", "alternate"))
+        counted_cases = [counted(work, width, order) for width in (1, 2, 3, 4, 8)
+                         for order in (("little",) if width == 1 else ("little", "big"))]
+        counted_cases.append(counted(work, 2, "little", changing=True))
+        indexed_cases = [indexed(work, mode) for mode in ("below", "equal", "changing", "stride", "alternate")]
+        check_reference(counted_cases + indexed_cases)
+        calls = sum(check_native(source, args.cc, rows) for source, rows in counted_cases)
+        indexed_calls = sum(check_native(source, args.cc, rows) for source, rows in indexed_cases)
     print(f"{calls} full native return, cursor, count and memory comparisons matched")
     print(f"{indexed_calls} indexed fill return, cursor, bound and memory comparisons matched")
