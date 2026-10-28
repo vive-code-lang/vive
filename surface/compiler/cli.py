@@ -57,20 +57,27 @@ def main(argv=None):
     parser.add_argument('--calls', choices=['inline', 'shared'], default='inline',
                         help='experimental callable export strategy; default inline')
     parser.add_argument('--within', action='store_true', help='core-api: query the entry module lexical scope')
+    parser.add_argument('--select', action='append', metavar='NAME',
+                        help='core-api: retain selected declarations and dependent types; repeat for multiple names')
     parser.add_argument('--lake', help="path to Core's pinned Lake for declaration queries")
     parser.add_argument('--core-query', choices=['interpreted', 'compiled'],
                         help='declaration engine; compiled trades a larger first build for faster repeated queries')
     parser.add_argument('--core-library', type=Path, help='checked Core provider for private scalar or owner binding declarations')
     args = parser.parse_args(argv)
     try:
+        if args.select is not None and args.command != 'core-api':
+            raise ValueError('--select requires core-api')
         if args.export_name is not None and args.command != 'emit-core-export':
             raise ValueError('--export-name is supported only by emit-core-export')
         if args.command == 'core-api':
             if args.entry or args.output or args.source_map or args.inputs != '[]' or args.calls != 'inline' or args.opt != '2' or args.core_library:
-                raise ValueError('core-api accepts only source, --within and --lake')
-            from .core_interface import query
-            print(json.dumps(query(args.source, within=args.within, lake=args.lake,
-                                   engine=args.core_query or 'interpreted')))
+                raise ValueError('core-api accepts only source, --within, --select, --core-query and --lake')
+            from .core_interface import query, select_declarations
+            interface = query(args.source, within=args.within, lake=args.lake,
+                              engine=args.core_query or 'interpreted')
+            if args.select is not None:
+                interface = select_declarations(interface, args.select)
+            print(json.dumps(interface))
             return 0
         if args.within or (args.lake and not args.core_library):
             raise ValueError('--within requires core-api; --lake requires core-api or --core-library')

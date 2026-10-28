@@ -38,3 +38,41 @@ python3 surface/tests/interfaces/replay.py --lake /path/to/pinned/lake --artifac
 Build `Vive.Values.Declarations` with Core's pinned Lake first. `LAKE` or a `lake` on PATH may supply the tool when `--lake` is omitted. The adapter runs Core's public query and preserves its JSON fields, nested types and list order. Core owns checking and visibility. A malformed envelope, tool failure or invalid linked program publishes no usable summary. Query inspection can display Core types not yet supported by Surface lowering; this does not authorize importing those values. Host grants, finalizer selection, source-snapshot consistency and generated resource cleanup remain separate.
 
 The [query evidence](../../../docs/spec/results/surface-query.json) records the actual projection observations, rejection controls and later holdouts.
+
+## Selected declarations
+
+Repeat `--select NAME` to retrieve the required checked procedures and their
+transitive nominal dependencies in ordinary JSON:
+
+```sh
+./surface/vive core-api core/bench/resource/owned-read/protocol.vive \
+  --select target_first --select late_ack --core-query compiled \
+  --lake /path/to/pinned/lake
+```
+
+Selection follows a fresh full query and preserves provider declaration order,
+every selected field, exact anchors and both exit masks. It reduces returned
+context, not Core checking work. Dependent types remain opaque or readable exactly
+as in that query; `--within` retains its existing lexical scope. Missing or hidden
+names, duplicates and incomplete nominal dependencies fail without usable JSON.
+Unknown metadata survives, including nominal references in retained envelope
+facts. The default full query is unchanged; other commands reject `--select`.
+
+The independently frozen `selection.json` covers privacy, refusal custody,
+returned loans and order. `selection.py` runs the actual CLI with both query
+engines, then edits an imported provider while preserving the entry source:
+the selected refusal contract must change, and a later invalid provider must
+fail instead of returning stale facts. Unit controls additionally cover cyclic
+type dependencies, missing/ambiguous declarations and unknown metadata.
+
+```sh
+.venv/bin/python surface/tests/interfaces/selection.py \
+  --lake /path/to/pinned/lake --artifacts /tmp/vive-query-selection
+```
+
+Review of both specs' VC-012/013 confirms no change to language admission,
+visibility or host authority. The selector displays existing checked declarations,
+including types unsupported by Surface lowering. It supplies no behavior summary,
+disposal policy, atomic source snapshot or proof of application intent. The
+[offline cost study](../../authoring/operations/CONTEXT.md) remains separately
+pinned; this tooling change does not establish whole-agent token savings.
