@@ -26,6 +26,14 @@ Jeff's independent application replay on public `4cbe835b` remains separately
 attributed. [Evidence and limits](../../surface/tests/named-exports/README.md)
 No token-efficiency, native-proof or performance claim follows.
 
+An admission repair enforces S-OWNER-001's existing explicit owner signature
+rule after private type inference. Previously an unannotated helper parameter
+could become an owner after the access and arity checks. Such source now rejects;
+spell its retained input `edit name:Resource`. Two inferred owner parameters do
+not bypass the one-owner helper limit. Scalar inference and declared-owner
+lowering stay unchanged. Core's companion needs no semantic change: ordinary
+Core admission, custody and host transport retain their existing contracts.
+
 
 ## 0.1-draft.44 - contract revision 43
 

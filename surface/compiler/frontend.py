@@ -695,6 +695,9 @@ class Checked:
             for (token, _), kind in zip(fn.params, fn.parameter_types):
                 if kind.root().name is None:
                     fail('S_INFERENCE', 'unresolved private parameter contract; add an annotation', token)
+                if (kind.root().name in self.resources and
+                        fn.annotations.get(token.text) != kind.root().name):
+                    fail('S_RESOURCE', 'owner inputs require an explicit resource type and access mode', token)
         for node in self.nodes:
             name = node.type.root().name
             if name is None:

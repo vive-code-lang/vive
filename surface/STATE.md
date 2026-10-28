@@ -22,23 +22,23 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Published checkpoint `4cbe835b` adds qualified named callable emission on D43.
-Named callable emission is now the active development slice. Frozen contract
-`02b0ca13` defines the opt-in name, private shared helper namespace and independent
-8-case helper/234-case application corpora. Implementation `8dc7a6b0` and full execution at `9204fcdb` pass with Core tools
-`fff80469`: each compiler has 976 Reference / 2,928 native observations, four
-refusals and four admitted wrong-result controls. Default/API comparison at
-`d3291898` also passes. Both complete execution suites repeat after the Core
-checker merge at `06d9611c`, using tools built at that same revision. The checkpoint is published and Jeff independently replayed `4cbe835b`;
-D45/C44 is committed at `7393a1a2` on public D44/C43 `c0364581`; all 92 Core
-conformance fixtures pass locally there. Both complete named/collection suites
-pass again at `a25425fb` with tools built from the same revision. The retained
-reports preserve their original cohorts. Core accepted the provider-scope
-wording correction `3e4f9497`; the complete collection suite additionally passes
-at `af558cd9` after scalar-capacity admission changed. Final upstream
-integration and a verified broadcast precede the next resource-module slice. See `tests/named-exports/README.md`
-and the latest `active_work` checkpoint. The earlier collection details below
-retain exact evidence pins; they are not a reason to stop.
+Published checkpoint `3cab5ec8` completes paired D45/C44 with Core peer review
+and the verified push broadcast. Named callable emission keeps its original
+`9204fcdb` and `06d9611c` cohorts, with the full receiver repeat at `a25425fb`.
+Collections additionally repeat at `af558cd9` after scalar capacity admission.
+The paired edition preserves reviewed Core `38c543ed` and all 311 source paths.
+
+Continue reusable opaque Surface resource modules from peer `2f366d72`, retaining
+its preceding `5edd5665` freeze and `d5527443` candidate history. Do not adopt
+d552 alone: Core reproduced a client bypass of private constructor/terminal
+operations by redeclaring Core bindings. The correction restricts those bindings
+to the defining module. Independent author source/cases and a receiver have
+arrived privately; inspect and retain their provenance before running them.
+The old private-helper inference gap also needs explicit-owner regression checks:
+inferred owner types must not bypass declared access or one-owner limits.
+D46/C45 is reserved for this bounded module contract; host transport, anchored
+operations and asynchronous finalizers remain excluded. Keep working after
+publication; the minimum source and whole-agent token gates remain open.
 
 The broader S1 operation corpus is frozen at `b18e297d`; its independent model
 at `5309173c` passes 13 histories, 93 intermediate checkpoints and ten policy

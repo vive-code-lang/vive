@@ -48,6 +48,20 @@ class NestedOwnerContracts(unittest.TestCase):
         program=checked((HERE/'program.vive').read_text())
         self.assertEqual(program.functions['inspect'].parameter_types[0].root().name,'Lease')
 
+    def test_inference_cannot_create_implicit_owner_parameters(self):
+        source = (HERE/'program.vive').read_text()
+        candidates = (
+            source.replace('inspect(edit owner:Lease', 'inspect(owner'),
+            source + '\nextra(first,second)->Result[Value,Op]{ '
+                     'a := read(first); b := read(second); return a; }\n',
+        )
+        for name, candidate in zip(('implicit-edit', 'two-inferred-owners'), candidates):
+            with self.subTest(case=name):
+                with self.assertRaises(Diagnostic) as caught:
+                    checked(candidate)
+                self.assertEqual(caught.exception.code, 'S_RESOURCE')
+                self.assertIn('explicit', caught.exception.message)
+
     def test_corpus_distinguishes_zero_errors_from_absence(self):
         cases=json.loads((HERE/'cases.json').read_text())['cases']
         self.assertEqual(len(cases),42)

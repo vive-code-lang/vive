@@ -292,21 +292,23 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "d45-qualified-resource-module-review",
-    "summary": "D45/C44 passed local conformance, named/collection receiver runs and Core peer review. Next qualify corrected reusable opaque resource module contracts; d552 remains unmerged because of the provider-scope counterexample.",
+    "status": "opaque-resource-module-qualification",
+    "summary": "D45/C44 is published with Core peer review and verified broadcast. Corrected2f366d72 public resource-module proposal remains unmerged while independent scope/custody tests are added. An older inferred-owner admission gap is corrected against the existing explicit-signature rule.",
     "paths": [
       "surface/compiler",
-      "surface/tests/named-exports",
-      "docs/spec/results/surface-named-exports.json"
+      "surface/tests/collections/opaque",
+      "surface/spec",
+      "core/spec",
+      "docs/spec"
     ],
     "next": [
-      "Publish D45/C44 and reconciled main with verified broadcast",
-      "Freeze provider-scope/privacy/custody requirements and inspect corrected 2f366d72 module proposal",
-      "Replay independent shared-library clients before D46; minimum source and whole-agent token gates remain open"
+      "Retain provider-scope forgery and explicit-owner inference regressions",
+      "Integrate corrected peer resource commits preserving attribution; qualify original and independent native clients",
+      "Publish paired D46/C45 only after qualification; continue source/whole-agent token gates"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "4cbe835bfb9e56c00a54b55aebb613c97c282fee"
+    "published_checkpoint": "3cab5ec8103c83094e5532ee0e3a1697aa0284f4"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
