@@ -341,6 +341,10 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let operation := match op, ← e.typeAt i with
       | .init .., _ => "buffer_init" | _, .slots _ => "slots_reserve" | _, _ => "buffer_reserve"
     return cond (e.layout.storeFunction elem operation ++ args ++ e.layout.storeArgs elem ++ ")") yes no
+  | .shrinkTo i floor =>
+    let elem ← elemType e i
+    let shrink := e.layout.storeFunction elem "buffer_shrink_to"
+    return cond (shrink ++ "(&" ++ r i ++ ", " ++ a floor ++ e.layout.storeArgs elem ++ ")") yes no
   | .len dst i | .slen dst i =>
     let store ← e.contents i
     let length := match ← e.typeAt i with
