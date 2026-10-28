@@ -295,7 +295,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "operation-branch-source-comparison",
-    "summary": "Frozen internal branch source/tools b491b6cd pass actual public query and 6/48 plus 18/18 receiver observations. No owning Surface body is admitted. Compare source forms without erasing raw-word, exact-view or separate refusal duties.",
+    "summary": "Internal branch plan and independent control agree; frozen full-width word holdouts pass 4 Reference/24 Clang native observations. Compare closed result-role transforms against explicit branches before admitting Surface body syntax.",
     "paths": [
       "surface/compiler/operation_branches.py",
       "surface/tests/operations/composition",
@@ -305,12 +305,12 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Compare source forms against the complete derived contract and strongest hand-Core control",
-      "Do not add a fallible Surface numeric guard while a duty remains live; source semantics and next paired edition require explicit review"
+      "Freeze selective-role misuse neighbors before implementation; preserve untouched duties and exact root by identity",
+      "Review the optional independent source-form advice; owning body syntax remains unadmitted and shared specs remain with Core"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "1674103f1774eac1a9fca322a53ea042f57e40ff"
+    "published_checkpoint": "ecc84913b5a0ae70dce7a4c86e442deeb3f90e81"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1750,7 +1750,15 @@
       "reference_observations": 6,
       "native_observations": 48,
       "mutant_reference_observations": 18,
-      "mutant_native_observations": 18
+      "mutant_native_observations": 18,
+      "raw_word_holdouts": {
+        "source_and_tools": "7b13253c5002b75b09aca1a4c2fe28d751f4e6d3",
+        "report": "docs/spec/results/surface-operation-branch-words.json",
+        "reference_observations": 4,
+        "native_observations": 24,
+        "numeric_domain_widened": false,
+        "limits": "Internal Core words only; unchanged independent allocation observer; no owning Surface body admission"
+      }
     }
   }
 }

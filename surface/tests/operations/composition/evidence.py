@@ -38,3 +38,43 @@ def validate_source(record):
                 assert receipt['exit_code'] == 1 and not receipt['stdout']
                 assert case['diagnostic'] in receipt['stderr']
                 assert path+':'+str(lines.index(case['at'])+1)+':' in receipt['stderr']
+
+
+def validate_words(record):
+    from surface.tests.operations.retire.evidence import commands, passed
+    assert record['status'] == 'passed' and record['kind'] == 'internal branch-plan raw Core words'
+    assert not record['source']['changes'] and record['source_after'] == record['source']
+    assert re.fullmatch(r'[0-9a-f]{40}', record['source']['revision'])
+    assert record['core_tools_built_from'] == record['source']['revision']
+    assert (record['reference_observations'], record['native_observations']) == (4, 24)
+    receipts = commands(record, 'label'); expected = {'provider-query', 'clang-version'}
+    for receipt in receipts.values(): passed(receipt)
+    query = receipts['provider-query']
+    assert 'core-api' in query['argv'] and '--within' not in query['argv']
+    procedures = {p['name']: p for p in json.loads(query['stdout'])['procedures']}
+    assert not {'fixture_ready', 'decode_target'} & procedures.keys()
+    roles = json.loads((HERE.parent/'source/roles.json').read_text())['procedures']['target_first']
+    assert {edge: [f['name'] for f in procedures['target_first']['formals'] if f[edge]]
+            for edge in roles} == roles
+    allocation = json.loads((HERE.parent/'split/cases.json').read_text())
+    observations = {}
+    for case in json.loads((HERE/'words.json').read_text())['cases']:
+        name = case['id']; path = '$RUNS/'+name+'/protocol.vive'
+        expected.update(name+suffix for suffix in ('-check', '-reference', '-export'))
+        assert receipts[name+'-check']['argv'] == ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', path]
+        observations[name+'-reference'] = dict(inputs=case['inputs'], ok=True, fault=None, words=case['words'])
+        assert json.loads(receipts[name+'-reference']['stdout']) == observations[name+'-reference']
+        for profile, flag in (('O0', '-O0'), ('O2', '-O2'), ('sanitized', '-O1')):
+            stem = name+'-'+profile; expected.add(stem+'-cc')
+            argv = receipts[stem+'-cc']['argv']
+            assert flag in argv and argv[-2:] == ['-o', '$RUNS/'+name+'/'+profile+'.bin']
+            if profile == 'sanitized':
+                assert {'-fsanitize=address,undefined', '-fno-sanitize-recover=all'} <= set(argv)
+            for denied in (0, 1):
+                key = stem+'-'+str(denied); expected.add(key)
+                assert receipts[key]['argv'] == ['$RUNS/'+name+'/'+profile+'.bin',
+                                                *map(str, case['inputs']), str(denied)]
+                observations[key] = allocation['allocation_denied'] if denied else dict(
+                    ok=True, words=case['words'], **allocation['allocation_allowed'])
+                assert json.loads(receipts[key]['stdout']) == observations[key]
+    assert set(receipts) == expected and record['observations'] == observations

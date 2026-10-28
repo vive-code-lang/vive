@@ -108,3 +108,10 @@ python3 surface/tests/operations/composition/word_holdouts.py \
 These are internal Core-word holdouts, not an extension of Surface's admitted
 numeric domains. The [source-form comparison](SOURCE.md) keeps checked conversion
 and live late-acknowledgement duties explicit before any body syntax is admitted.
+
+Frozen source/tools `7b13253c` pass all four Reference and 24 native observations.
+The [word record](../../../../docs/spec/results/surface-operation-branch-words.json)
+retains every command and the unchanged source state. Its independent validator
+rejects high-bit truncation, signed reinterpretation, missing allocation refusal,
+wrong freed contents and weakened sanitizer flags even when the corresponding
+summary and command output are changed together.

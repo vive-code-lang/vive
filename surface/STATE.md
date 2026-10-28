@@ -33,8 +33,12 @@ unchanged six Reference/48 native observations plus three admitted policy
 controls (18/18). The new source and runtime records are linked from the guide.
 The internal branch plan at `b491b6cd` now passes its twenty frozen rejection
 neighbors and clean-source public query/reference/native qualification with the
-same 6/48 plus 18/18 observations. The last full suite passes 399 tests; the added
-record-validation test passes separately. Compare source forms next. This adds no
+same 6/48 plus 18/18 observations. The project-environment suite now passes 401
+tests including record-corruption checks. Full-width holdouts at `7b13253c` now
+pass four Reference and 24 Clang native/allocation observations, including unsigned
+64-bit maximum. The original allocation oracle is unchanged; this widens no
+Surface numeric domain. Compare [source forms](tests/operations/composition/SOURCE.md)
+next, freezing a closed selected-role misuse corpus before implementation. This adds no
 Surface body admission or paired-spec semantics. Its source
 is not yet accepted Surface syntax, and the complete lifecycle is still partly
 in the scripted driver. Preserve the existing split oracle and allocation observer.

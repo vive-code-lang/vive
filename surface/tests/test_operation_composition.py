@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.tests.operations.composition.evidence import validate_source
+from surface.tests.operations.composition.evidence import validate_source, validate_words
 from surface.tests.operations.split.evidence import validate
 
 RESULTS = Path(__file__).resolve().parents[2]/'docs/spec/results'
@@ -62,6 +62,24 @@ class OperationComposition(unittest.TestCase):
                 query['stdout'] = json.dumps(interface)
             with self.subTest(mutation=mutation), self.assertRaises((AssertionError, KeyError)):
                 validate(changed, composition_plan=True)
+
+    def test_full_width_words_do_not_hide_truncation_or_cleanup_changes(self):
+        record = json.loads((RESULTS/'surface-operation-branch-words.json').read_text())
+        validate_words(record)
+        for mutation in ('truncated', 'signed', 'wrong-release', 'missing-denial', 'nonfatal-sanitizer', 'dirty-source'):
+            changed = deepcopy(record)
+            key = 'word-last-O2-0'
+            observed = changed['observations'][key]
+            if mutation == 'truncated': observed['words'][1] = 2**32-1
+            elif mutation == 'signed': observed['words'][1] = -1
+            elif mutation == 'wrong-release': observed['final_word'] = 0
+            elif mutation == 'missing-denial': del changed['observations']['word-last-O2-1']
+            elif mutation == 'nonfatal-sanitizer':
+                next(c for c in changed['commands'] if c['label'] == 'word-last-sanitized-cc')['argv'].remove('-fno-sanitize-recover=all')
+            else: changed['source_after']['changes'].append(' M surface/compiler/operation_branches.py')
+            next(c for c in changed['commands'] if c['label'] == key)['stdout'] = json.dumps(observed)+'\n'
+            with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
+                validate_words(changed)
 
 
 if __name__ == '__main__':
