@@ -52,3 +52,39 @@ first exposed an imprecise negative fixture whose exit still required the value
 it explicitly dropped. The frozen misuse instead declares that attempted loss
 and rejects the non-disposable duty at the drop itself. No compiler or oracle
 was weakened to admit it.
+
+## Internal call plans
+
+`compiler/operation_calls.py` now projects closed public operation declarations
+with one retained `slice<word>` root. It preserves exact closed nominal types,
+formal order and both complete exit sets. A bound plan uses lexical slot identity:
+two views with equal names or ranges do not become interchangeable. Refusal
+restores exactly the declared inputs, including submission's ready token and
+backing; consumed receipts stay consumed. Unrelated caller duties remain live.
+
+`roles.json` transcribes the earlier Core-reviewed eleven-row custody table.
+The query check compares it against actual compiled declarations, then exercises
+both ordinary exit projections. Separate unit examples reject wrong anchors,
+swapped roles, phase/kind substitutions, stale inputs, occupied outputs and
+attempts to advance custody with an invented fault/cancellation edge.
+
+```sh
+.venv/bin/python surface/tests/operations/source/check_plans.py \
+  --lake /path/to/pinned/lake --artifacts /tmp/vive-operation-plans
+.venv/bin/python -m unittest discover -s surface/tests -p test_operation_calls.py
+```
+
+This internal compiler component is not yet connected to the Surface parser or
+emitter. It supplies no finalizer, event authority, private-constructor grant,
+fault effect or host representation. In particular, `resource: false` does not
+make a duty disposable. Paired D47/C46 remains compatible: neither language's
+admitted syntax, outcome policy nor ABI changes in this step.
+
+The next proposed executable slice is a Surface-defined internal procedure that
+retains one exact view, consumes a Ready duty through public `close_ready` and
+returns closed values. A Core scripted driver supplies that duty; no private
+issuer becomes a Surface API. This is a smaller bring-up case than completion's
+split owning return, which remains a separate required step. Surface spelling,
+pending-trap rejection and typed-unit emission still need implementation and
+paired contract review. No early completion, automatic wait or cancellation
+cleanup is introduced.

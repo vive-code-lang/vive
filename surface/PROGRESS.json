@@ -292,21 +292,21 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "operation-source-neighbors-in-progress",
-    "summary": "Source neighbors frozen at974e10d0 and replayed with coherent Core tools1fc8bfde: 13 positive/misuse pairs pass. Continue bounded internal checked-call plans before Surface syntax or lowering. Stopped authoring diagnostic and defensive finite-family guard are published.",
+    "status": "operation-call-plan-qualified-before-source-admission",
+    "summary": "Thirteen source neighbors and eleven actual declaration plans pass; all353 Surface groups pass. Exact root identity and complete ordinary exit roles are represented internally. Next qualify a narrow Surface Ready-consuming internal procedure before split returns. No new syntax or host ABI is admitted.",
     "paths": [
       "surface/tests/operations/source",
       "surface/compiler",
       "docs/research/operation-source-boundary.md"
     ],
     "next": [
-      "Freeze and replay the operation source neighbors with exact source/tool pins",
-      "Implement a bounded checked-call plan preserving exact roots and both complete exit roles",
-      "Qualify a small Surface-to-Core operation path against the independent histories; no implicit completion or pending cleanup"
+      "Publish the bounded call plan and freeze its query projection evidence",
+      "Freeze a Ready-consuming Surface/Core source and independent scripted driver with paired contract review",
+      "Implement typed-unit emission and pending-trap rejection, then extend to split completion returns"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "1fc8bfde"
+    "published_checkpoint": "d620f34a6c9dd98307cc1d8b4f059f0f81430d28"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1506,6 +1506,15 @@
     "source_neighbors": "surface/tests/operations/source/README.md",
     "source_pairs": 13,
     "source_neighbor_status": "13 pairs passed at frozen974e10d0 with tools1fc8bfde; source admission only",
-    "source_neighbor_report": "docs/spec/results/surface-operation-source.json"
+    "source_neighbor_report": "docs/spec/results/surface-operation-source.json",
+    "call_plan": {
+      "status": "internal projection implemented; not connected to Surface parser/emitter",
+      "implementation": "surface/compiler/operation_calls.py",
+      "tests": "surface/tests/test_operation_calls.py",
+      "actual_public_declarations": 11,
+      "unit_groups": 7,
+      "surface_unit_groups": 353,
+      "limits": "One retained exact word-slice root, closed opaque positions and complete ordinary exits only; no disposal/fault/event/host authority"
+    }
   }
 }

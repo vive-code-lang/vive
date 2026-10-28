@@ -53,10 +53,16 @@ The [operation source boundary](../docs/research/operation-source-boundary.md)
 is reviewed with Core and committed at `a6d58fe4`. Thirteen [source neighbors](tests/operations/source/README.md)
 are frozen at `974e10d0` and pass with actual Core tools `1fc8bfde`. They preserve exact view
 dependencies, completion roles, pending custody and receipt consumption. The [record](../docs/spec/results/surface-operation-source.json) retains all
-26 checker invocations. Next implement the bounded call plan before Surface syntax. This
+26 checker invocations. The internal `operation_calls` projection now preserves
+exact slot identity and complete exit roles for all eleven queried public calls;
+seven focused groups and all 353 Surface groups pass. It is not connected to
+source syntax or emission yet. Next freeze a small Ready-consuming internal
+procedure and scripted Core driver, then add typed-unit emission and pending
+trap rejection under a paired contract. Split completion returns remain next. This
 proposal adds no Surface syntax, async cleanup or host transport. D47/C46 stays
 unchanged. Keep working after publication; the source and whole-agent gates
-remain open. Latest verified local publication is `1fc8bfde` (finite-family constraint rejection);
+remain open. Latest verified local publication is joined `d620f34a` (source boundary checks);
+`1fc8bfde` preserves the finite-family constraint rejection;
 `a05a77f3` retains the refusal. The upstream proof-import carry
 `2a808f62` is merged by fast-forward with both one-line import edits reviewed.
 

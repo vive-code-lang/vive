@@ -1,0 +1,179 @@
+{
+  "origin": "Authored from the eleven-row Core-reviewed custody table in docs/research/operation-source-boundary.md at a6d58fe4; not generated from the call-plan projection.",
+  "procedures": {
+    "submit": {
+      "entry": [
+        "slot",
+        "ready",
+        "data",
+        "allow"
+      ],
+      "ok": [
+        "slot",
+        "allow",
+        "op"
+      ],
+      "err": [
+        "slot",
+        "ready",
+        "data",
+        "allow"
+      ]
+    },
+    "cancel": {
+      "entry": [
+        "slot",
+        "op"
+      ],
+      "ok": [
+        "slot",
+        "waiting"
+      ],
+      "err": [
+        "slot",
+        "op"
+      ]
+    },
+    "acknowledge": {
+      "entry": [
+        "slot",
+        "both",
+        "notice"
+      ],
+      "ok": [
+        "slot",
+        "pending"
+      ],
+      "err": [
+        "slot",
+        "both"
+      ]
+    },
+    "target_first": {
+      "entry": [
+        "slot",
+        "both",
+        "notice",
+        "value"
+      ],
+      "ok": [
+        "slot",
+        "value",
+        "data",
+        "late"
+      ],
+      "err": [
+        "slot",
+        "both",
+        "value"
+      ]
+    },
+    "late_ack": {
+      "entry": [
+        "slot",
+        "late",
+        "notice"
+      ],
+      "ok": [
+        "slot",
+        "done"
+      ],
+      "err": [
+        "slot",
+        "late"
+      ]
+    },
+    "target_alone": {
+      "entry": [
+        "slot",
+        "op",
+        "notice",
+        "value"
+      ],
+      "ok": [
+        "slot",
+        "value",
+        "data",
+        "done"
+      ],
+      "err": [
+        "slot",
+        "op",
+        "value"
+      ]
+    },
+    "target_after_ack": {
+      "entry": [
+        "slot",
+        "op",
+        "notice",
+        "value"
+      ],
+      "ok": [
+        "slot",
+        "value",
+        "data",
+        "done"
+      ],
+      "err": [
+        "slot",
+        "op",
+        "value"
+      ]
+    },
+    "recycle": {
+      "entry": [
+        "slot",
+        "done"
+      ],
+      "ok": [
+        "slot",
+        "next"
+      ],
+      "err": [
+        "slot"
+      ]
+    },
+    "close_ready": {
+      "entry": [
+        "slot",
+        "ready"
+      ],
+      "ok": [
+        "slot"
+      ],
+      "err": [
+        "slot"
+      ]
+    },
+    "duplicate_ack": {
+      "entry": [
+        "slot",
+        "pending",
+        "notice"
+      ],
+      "ok": [
+        "slot",
+        "pending"
+      ],
+      "err": [
+        "slot",
+        "pending"
+      ]
+    },
+    "stop_observing": {
+      "entry": [
+        "slot",
+        "pending"
+      ],
+      "ok": [
+        "slot",
+        "pending"
+      ],
+      "err": [
+        "slot",
+        "pending"
+      ]
+    }
+  }
+}

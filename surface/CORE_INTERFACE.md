@@ -365,3 +365,10 @@ families or their generated instances. A future binding must preserve the
 defining module's authority, validate the finite argument domain and still pass
 ordinary Core admission. Public wrappers alone do not supply the missing float
 source/transport profile. D47/C46 and the admitted word-only contract are unchanged.
+
+The internal `operation_calls` projection preserves one exact retained word-slice
+root, closed opaque phase types, ordered formal roles and both whole exits. Its
+slot identities distinguish equal-looking views. It has no Surface syntax or
+emission route yet and grants no disposal, private construction, fault or host
+authority. The [source neighbors and query checks](tests/operations/source/README.md)
+are the boundary for subsequent typed-unit work; D47/C46 is unchanged.
