@@ -305,3 +305,13 @@ closed copyable values. Both emitters retain ordinary Core admission, exact
 foreign grants and the existing owner bounds. No Core operation or ABI changes.
 See the [physical-owner replay](tests/modules/resources/README.md). Public custody,
 imported owner transitions and borrowed providers remain outside this boundary.
+
+
+The [bounded vector integration](tests/collections/vector/README.md) uses an
+ordinary nongeneric opaque Numbers resource around Core's `Vector<word>`.
+The adapter and retained-owner loops follow existing word/custody rules; they
+change no Core admission or Surface representation contract. Real allocation,
+refusal, relocation and cleanup observations qualify this particular path.
+Core's generic element API remains behind the adapter; this is not general
+Surface collection/generic/borrow support. Both paired references remain
+compatible without a new rule or review-pin refresh.

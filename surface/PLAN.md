@@ -496,3 +496,22 @@ nominal closure, invalid tags/payloads, copy semantics and source/context behavi
 before changing the compiler. Keep public owners, borrowed values and general
 resource protocols separate. Evaluate this as compositional capability as well
 as source cost; do not promise a token gain before complete accounting.
+
+
+## Vector integration and the next compression problem
+
+The [real-vector corpus](tests/collections/vector/README.md) qualifies the
+existing opaque-owner/loop path against forced relocation, allocation refusal,
+retained contents and cleanup. It needs no new Surface syntax. Both independent
+handwritten Core controls pass the same literal cases. The stronger direct
+control costs 377/376 authored tokens versus Surface's 702, including its
+270-token adapter; full source closures are 2,047/2,048 versus 2,372/2,374.
+Keep this loss alongside the earlier 2.15x forwarding result.
+
+Next scrutinize checked typed-library binding and actual source repetition before
+adding syntax. Even a free adapter leaves the current 432-token Surface client
+larger than direct Core. A shared-library closure cannot stand in for actual
+agent retrieval or source authored for the task. Preserve nominal domains,
+ordinary refusal, retained contents, cleanup and cold setup in any candidate.
+Records, scopes or infallible-call summaries need independent contracts; an
+absent Core error payload is not a certificate that a call cannot refuse.

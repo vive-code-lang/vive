@@ -23,17 +23,28 @@ recovery point, not an instruction to stop autonomous development.
 ## Current continuation
 
 The effect checkpoint is published at `1ab8d04f` with a verified board receipt,
-including peer vector transfer `210fbd9e`. The next corpus is
-`tests/collections/vector/`: `61e26a79` freezes 32 literal value/allocation cases.
-Its ordinary checked Core adapter wraps `Vector<word>` in one opaque Numbers
-resource; the Surface client uses existing retained-owner loops and outcomes.
-No compiler syntax or generic/public-owner rule changed. Qualification at
-`d2c81938` with coherent `61e26a79` tools passes Clang/GCC: each 64 Reference
-and 192 native observations, three custody refusals and four admitted
-wrong-value/lost-prefix controls. All four sanitizer batch logs are empty;
-all literal allocation requests and frees agree. Evidence is retained at
-`4daf6618`. Next qualify the handwritten direct-library and same-adapter Core
-clients before choosing a source denominator; no token gain is claimed yet.
+including peer vector transfer `210fbd9e`. The [vector corpus](tests/collections/vector/README.md)
+is frozen at `61e26a79` and qualified at `d2c81938`: each Clang/GCC passes
+64 Reference and 192 native observations, three custody refusals and four
+admitted mutations. Actual Core tools are `61e26a79`; all four sanitizer batch
+logs are empty. Evidence is retained at `4daf6618`.
+
+Both handwritten Core controls qualify separately at `9cff7e25` with the same
+tools: each compiler 64 Reference / 192 native and four admitted mutations.
+Evidence is retained at `113ec4f1`. Counter/protocol `3cce15b9` reproduces 702
+Surface authored tokens versus direct Core 377/376, and complete closures
+2,372/2,374 versus 2,047/2,048. This loses: even a free adapter leaves the current
+432-token client larger than direct Core. No 2x or whole-agent gate is met.
+
+All 261 unit groups, paired checks and 243 atlas pages / 41,748 links pass.
+Next reconcile peer publications, verify affected generated behavior and publish
+this bounded result without relabeling execution/tool pins. Xatu owns D37/C36
+and the paired specs for borrowed unread slices; this vector fixture changes
+no existing rule. The optional compiled Core declaration query is published at
+`c56931d6`; measure its real Surface workflow and cold cost before adoption.
+A read-only Opus design consultation is optional input, not an execution gate.
+Continue scrutinizing typed bindings and source repetition, preserving the
+32 literal cases, strong Core controls and complete costs.
 
 Correct the initial protocol's module selection to typed `std/owned_vector.vive`:
 `std/vector.vive` is a separate System-frame facade and does not parse in this

@@ -296,7 +296,7 @@
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
-    "step": "Qualify handwritten Core vector controls before complete-cost accounting",
+    "step": "Publish qualified vector loss and evaluate the next bounded improvement",
     "published_checkpoint": "1ab8d04f7afff301355a42672d0c2ad2494c8a00",
     "contract_freeze": "7ab539a4",
     "diagnostic_correction": "34ccf770",
@@ -313,16 +313,19 @@
       "256 unit groups; paired D36/C35; 16 Chromium reader scenarios; 238 atlas pages and 40,913 local links",
       "Effects: each Clang/GCC 248 Reference / 744 native, 8 grant refusals and 4 native-detected late guards; 496 empty sanitizer execution logs",
       "Committed reconciliation writer 6235ea7f reproduces all 28 Core/C comparisons and 182 Reference observations",
-      "258 unit groups and unchanged D36/C35 paired checks; 240 atlas pages and 41,245 local links"
+      "258 unit groups and unchanged D36/C35 paired checks; 240 atlas pages and 41,245 local links",
+      "Vector: each Clang/GCC 64 Reference / 192 native, 3 custody refusals, 4 admitted mutations at d2c81938/61e26a79",
+      "Direct and same-adapter Core: each Clang/GCC 64 Reference / 192 native and 4 admitted controls at 9cff7e25/61e26a79",
+      "Source counter 3cce15b9: Surface authored 702 vs direct Core 377/376; complete closure 2372/2374 vs 2047/2048",
+      "261 unit groups, paired D36/C35 and 243 atlas pages / 41,748 local links pass"
     ],
     "remaining": [
-      "Run handwritten direct-library and same-adapter Core controls against all 32 frozen cases",
-      "Retain original qualifier pins and independent admitted controls",
-      "Count authored sources and complete library dependencies separately; use the strongest qualified Core denominator",
-      "Reconcile incoming D37/C36 and optional declaration tool without overlapping shared spec ownership",
-      "Publish focused evidence/checkpoints and continue beyond 2.15x"
+      "Run aggregate unit/paired/atlas checks, reconcile peers and publish exact bounded evidence",
+      "Evaluate typed-binding/source repetition without treating a free adapter as sufficient",
+      "Measure optional compiled declaration queries on a real Surface workflow with cold setup counted",
+      "Preserve independent controls and continue broader source/whole-agent improvements beyond 2.15x"
     ],
-    "paired_files": "D36/C35 published and released to Core Organization",
+    "paired_files": "Xatu owns D37/C36 for borrowed unread slices; collection fixture changes no rule",
     "continue_after_checkpoint": true,
     "evidence": "docs/spec/results/surface-public-outcomes.json",
     "reconciled_core_tools": "d3b571f70571d193dc97752e35f2345123116ce1",
@@ -337,7 +340,10 @@
     "collection_core_tools": "61e26a79b6431c991cddf52cd4b94e9f5c8edc7c",
     "collection_execution_source": "d2c819386555d2566f5896ca233f60f015d899db",
     "collection_evidence": "docs/spec/results/surface-vector.json",
-    "collection_core_controls": "not-run"
+    "collection_core_controls": "passed-clang-and-gcc",
+    "collection_core_control_source": "9cff7e2506086ce8a3c37b43f7cfc6df8f6ac6ae",
+    "collection_core_control_evidence": "docs/spec/results/surface-vector-core.json",
+    "collection_counts": "docs/spec/results/surface-vector-counts.json"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
