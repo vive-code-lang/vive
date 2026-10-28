@@ -1,0 +1,5 @@
+module bridge;
+import worker as w;
+pub run(probe:Result[w.Value,w.Op], flow:w.Flow, value:w.Value, report:w.Report) -> w.Report {
+    return w.run(flow,value);
+}
