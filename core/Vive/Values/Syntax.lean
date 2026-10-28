@@ -197,11 +197,14 @@ private def rawMaps (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args
   let name :: layouts := args | throw message
   let reverseInput := layouts.head? == some "reverse"
   let src :: dst :: mapper :: opts := (if reverseInput then layouts.drop 1 else layouts) | throw message
-  let capturesWord ← match opts with
-    | [] => pure false | ["with", "word"] => pure true | _ => throw "expected map option 'with word'"
+  let capture ← match opts with
+    | [] => pure none
+    | ["with", "word"] => pure (some MapCapture.word)
+    | ["with", "bytes"] => pure (some MapCapture.bytes)
+    | _ => throw "expected map option 'with word' or 'with bytes'"
   let mapper ← identifier mapper
   return (← layoutInstances sets name src dst).map fun (name, input, separateOutput) =>
-    let spec := { input, separateOutput, mapper, capturesWord, reverseInput : MapSpec }
+    let spec := { input, separateOutput, mapper, capture, reverseInput : MapSpec }
     { header := ln, name, sig := [], isPrivate, byteMap := some spec }
 
 private def pendingMap (ln : Line) (isPrivate : Bool) (args : List String) : RawProc :=

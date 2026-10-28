@@ -21,10 +21,15 @@ def main (args : List String) : IO Unit := do
     let initial : ByteArray := ⟨Array.replicate want.size (231 : UInt8)⟩
     let viewsIn : List HostInput := if spec.inPlace then [.mutbytes src] else [.bytes src, .mutbytes initial]
     let arguments ← captured.mapM fun token => do
+      if spec.capture == some .bytes then return HostInput.bytes (← byteList token)
       let some n := token.toNat? | throw <| IO.userError token
       return HostInput.word n.toUInt64
     let (report, views) ← IO.ofExcept <| runHostObserved p name (viewsIn ++ arguments)
     let word := if status == "err" || status == "fault" then none else status.toNat?.map Nat.toUInt64
+    let result := if spec.inPlace then #[want.data] else #[src.data, want.data]
+    let borrowed := arguments.toArray.filterMap fun
+      | .bytes data => some data.data
+      | _ => none
     unless report.ok == word.isSome && report.word == word && report.fault.isSome == (status == "fault") &&
-        views.map ByteArray.data == (if spec.inPlace then #[want.data] else #[src.data, want.data]) do
+        views.map ByteArray.data == result ++ borrowed do
       throw <| IO.userError s!"reference disagreement: {line}"
