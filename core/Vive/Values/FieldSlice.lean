@@ -1,4 +1,4 @@
-import Vive.Values.CopyBytes
+import Vive.Values.CopyBytes.Fields
 
 /-! Packed fields are storage representations of one machine word. -/
 namespace Vive.Values.FieldSlice
