@@ -4,8 +4,10 @@ namespace Vive.Optimize.SilentReturns
 
 open Language
 
-abbrev Code (Op Cut : Type) := Array (List (Instr Op Cut))
+abbrev Code (Op Cut : Type) := Array (Array (Instr Op Cut))
 abbrev Point := Nat × Nat
+
+def encode (image : Image Op Cut) : Code Op Cut := image.toArray.map List.toArray
 
 def at? (code : Code Op Cut) (point : Point) : Option (Instr Op Cut) :=
   code[point.1]?.bind (·[point.2]?)
@@ -19,28 +21,43 @@ inductive Path (code : Code Op Cut) : Point → Bool → Prop where
 private abbrev Answer (code : Code Op Cut) (p : Point) := Option { b : Bool // Path code p b }
 private abbrev Memo (code : Code Op Cut) := Std.DHashMap Point (Answer code)
 
-/-- A pending cell and a completed unknown both carry no certified result.
-    Encountering a pending cell therefore stops a jump or tail cycle. -/
-private partial def resolve (code : Code Op Cut) (p : Point) : StateM (Memo code) (Answer code p) := do
-  if let some cached := (← get).get? p then return cached
-  modify (·.insert p none)
-  let answer : Answer code p ← match h : at? code p with
-    | some (.ret b) => pure (some ⟨b,.ret h⟩)
-    | some (.jump next) => do
-      let child ← resolve code (p.1,next)
-      pure (child.map fun v => ⟨v.val,.jump h v.property⟩)
-    | some (.tail callee) => do
-      let child ← resolve code (callee,0)
-      pure (child.map fun v => ⟨v.val,.tail h v.property⟩)
-    | _ => pure none
-  modify (·.insert p answer)
-  return answer
+private structure Link (code : Code Op Cut) where
+  source : Point
+  target : Point
+  extend : ∀ {b}, Path code target b → Path code source b
+
+/-- Visit each point once. Pending cells stop cycles, and the heap worklist
+    propagates the terminal answer without consuming the compiler's call stack. -/
+private def resolve (code : Code Op Cut) (start : Point) (initial : Memo code) : Memo code := Id.run do
+  let mut memo := initial
+  let mut trail : List (Link code) := []
+  let mut point := start
+  while !(memo.contains point) do
+    let here := point
+    memo := memo.insert here none
+    match h : at? code here with
+    | some (.ret b) =>
+      memo := memo.insert here (some ⟨b,.ret h⟩)
+      break
+    | some (.jump next) =>
+      let target := (here.1,next)
+      trail := ⟨here,target,fun rest => .jump h rest⟩ :: trail
+      point := target
+    | some (.tail callee) =>
+      let target := (callee,0)
+      trail := ⟨here,target,fun rest => .tail h rest⟩ :: trail
+      point := target
+    | _ => break
+  for link in trail do
+    let answer := (memo.get? link.target).join
+    memo := memo.insert link.source (answer.map fun v => ⟨v.val,link.extend v.property⟩)
+  return memo
 
 private def memoize (code : Code Op Cut) : Memo code := Id.run do
   let mut memo : Memo code := {}
   for id in [:code.size] do
-    match code[id]!.head? with
-    | some (.jump _) | some (.tail _) => memo := ((resolve code (id,0)).run memo).2
+    match at? code (id,0) with
+    | some (.jump _) | some (.tail _) => memo := resolve code (id,0) memo
     | _ => pure ()
   return memo
 
@@ -50,16 +67,16 @@ private def entry (code : Code Op Cut) (memo : Memo code) (id : Nat) : Answer co
   | _ => (memo.get? (id,0)).join
 
 def entries (image : Image Op Cut) : Array (Option Bool) :=
-  let code := image.toArray
+  let code := encode image
   let memo := memoize code
   Array.ofFn fun (i : Fin code.size) => (entry code memo i.val).map Subtype.val
 
 /-- Every outcome published to codegen has a finite source path. -/
 theorem entries_sound (id : Nat) (found : (entries image)[id]? = some (some b)) :
-    Path image.toArray (id,0) b := by
+    Path (encode image) (id,0) b := by
   simp only [entries,Array.getElem?_ofFn] at found
   split at found
-  · cases h : entry image.toArray (memoize image.toArray) id with
+  · cases h : entry (encode image) (memoize (encode image)) id with
     | none => simp [h] at found
     | some v =>
       simp [h] at found
@@ -67,11 +84,13 @@ theorem entries_sound (id : Nat) (found : (entries image)[id]? = some (some b)) 
   · contradiction
 
 private theorem at_fetch (image : Image Op Cut) (p : Point) :
-    at? image.toArray p = fetch image p.1 p.2 := by simp [at?,fetch]
+    at? (encode image) p = fetch image p.1 p.2 := by
+  simp [at?,encode,fetch,Option.bind_map,Function.comp_def]
 
 /-- Any schedule of the certified length reaches the same result with the
     original child frame and store. No primitive, branch choice or join runs. -/
-theorem Path.runs (path : Path image.toArray p b) (rt : Runtime X Op Cut E G) (x : X) (g : G) :
+theorem Path.runs {image : Image Op Cut} (path : Path (encode image) p b)
+    (rt : Runtime X Op Cut E G) (x : X) (g : G) :
     ∃ n, ∀ turns : List (Turn E), turns.length = n →
       run rt image (.active p.1 p.2 x) g turns = some (.returned b x,g) := by
   induction path with
