@@ -375,6 +375,8 @@ def check():
         assert (base / 'SPEC.html').read_text() == render(layer), f'{layer}: stale HTML; run --write'
         found = re.findall(r'<a id="(vc-\d{3})"></a>', expected)
         assert len(found) == len(ids) and {s.upper() for s in found} == ids, f'{layer}: missing/duplicate contract rules'
+        for anchor in found:
+            assert f'<a id="{anchor}"></a>\n### {anchor.upper()} - ' in expected, f'{layer}: {anchor} must lead to its own heading'
         page = References(render(layer))
         assert len(page.ids) == len(set(page.ids)), f'{layer}: duplicate HTML IDs'
         for url in page.links:

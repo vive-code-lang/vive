@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.50",
-  "contract_revision": 49,
+  "edition": "0.1-draft.51",
+  "contract_revision": 50,
   "passed": true,
-  "git_base": "4d36c1e82de6c8cb8c0221ffbcadb6956bd720a7",
+  "git_base": "ec1f96e7f802217f9ea4f6d58ab4860ab35c5ee9",
   "reviewed_core_revision": "38c543ed8c44c605cdf425e3caca3e79a222aced",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
@@ -102,7 +102,13 @@
     "core/bench/byte-windows/borrowed.vive",
     "core/spec/examples/borrowed-rust-boundaries.vive",
     "core/spec/examples/borrowed-rust-boundaries.vive",
-    "core/spec/examples/borrowed-rust-boundaries.vive"
+    "core/spec/examples/borrowed-rust-boundaries.vive",
+    "core/spec/examples/storage-lexical-split.vive",
+    "core/bench/typed-slice-loans/exclusive/value-input.vive",
+    "core/bench/typed-slice-loans/lexical/repeated_child.vive",
+    "core/spec/examples/storage-lexical-split-escape.vive",
+    "core/bench/typed-slice-loans/lexical/wrong_root.vive",
+    "core/bench/typed-slice-loans/lexical/parked_fault.vive"
   ],
   "fixtures": [
     {
@@ -686,6 +692,42 @@
       "profile": "rust-values",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "storage-lexical-split",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "storage-lexical-split-val",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "storage-lexical-split-repeated",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "storage-lexical-split-escape",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "storage-lexical-split-parked-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "storage-lexical-split-parked-fault",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -721,7 +763,8 @@
     "compaction-finish",
     "compact-endpoints",
     "compact-unread-slice",
-    "sqrt-zero"
+    "sqrt-zero",
+    "storage-lexical-split"
   ],
   "native_rust_host_inputs": [
     "0",
@@ -731,8 +774,8 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "cc (GCC) 14.2.1 20240910",
-    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
+    "c": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",
   "borrowed_rust_reference": "271 borrowed Rust frames\n271 reference frames\n2 full-width Rust and 3 native C counter frames",

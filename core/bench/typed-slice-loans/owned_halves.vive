@@ -1,0 +1,58 @@
+import ../../std/vector_transfer.vive
+
+# Existing owning-vector control. The suffix has its own allocation.
+# The four outcomes are success, split refusal, left refusal and right refusal.
+proc edit_owned_halves<T> in root:Vector<T> mid:word li:word ri:word first:T second:T reverse:word outcome?:word ok = outcome err =
+  locals suffix:Vector<T>
+  call vector_split_off<T> root mid suffix else refused
+  eq reverse 0 -> left_first right_first
+left_first:
+  call vector_exchange<T> root li first else left_failed
+  call vector_exchange<T> suffix ri second -> edited right_failed
+right_first:
+  call vector_exchange<T> suffix ri second else right_failed
+  call vector_exchange<T> root li first -> edited left_failed
+edited:
+  set outcome 0
+  jump join
+left_failed:
+  set outcome 2
+  jump join
+right_failed:
+  set outcome 3
+join:
+  call vector_append<T> root suffix -> empty join
+empty:
+  call vector_release_empty<T> suffix -> done empty
+done:
+  return ok
+refused:
+  set outcome 1
+  return ok
+end
+
+# Independent suffix owners can be interchanged between same-shaped roots.
+proc mix_owned_halves<T> in a:Vector<T> b:Vector<T> mid:word ok = err =
+  locals ar:Vector<T> br:Vector<T> na:word nb:word
+  buffer.len na a
+  buffer.len nb b
+  eq na nb else refused
+  call vector_split_off<T> a mid ar else refused
+  call vector_split_off<T> b mid br else restore
+append_b:
+  call vector_append<T> b ar -> append_a append_b
+append_a:
+  call vector_append<T> a br -> close_ar append_a
+close_ar:
+  call vector_release_empty<T> ar -> close_br close_ar
+close_br:
+  call vector_release_empty<T> br -> done close_br
+done:
+  return ok
+restore:
+  call vector_append<T> a ar -> close_restore restore
+close_restore:
+  call vector_release_empty<T> ar -> refused close_restore
+refused:
+  return err
+end
