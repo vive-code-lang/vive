@@ -1,0 +1,17 @@
+import ../../std/slice.vive
+
+# D49's original shared views keep their root immutable through both halves.
+proc bad in root:Vector<word> mid:word i:word replacement:word ok = err =
+  locals data:slice<word> left:slice<word> right:slice<word> n:word
+  buffer.len n root
+  slice.open data root 0 n else refused
+  call slice_split_at<word> data mid left right else close_data
+  buffer.exchange root i replacement else close_children
+close_children:
+  drop left
+  drop right
+close_data:
+  drop data
+refused:
+  return err
+end

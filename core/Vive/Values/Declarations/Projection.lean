@@ -13,6 +13,7 @@ private partial def typeJson (t : Ty) : Value := Id.run do
     object [("kind", encode name), ("element", typeJson arg)]
   match t with
   | .var name => return object [("kind", .string "parameter"), ("name", encode name)]
+  | .named "mutslice" [e] => return unary "mutslice" e
   | .named name args => return object [("kind", .string "nominal"), ("name", encode name),
       ("arguments", .array (args.map typeJson))]
   | .buf e => return unary "buffer" e
