@@ -44,7 +44,7 @@ refused:
   return err
 end
 
-# Allocate the replacement before opening a cursor on the original owners.
+# A refused contraction preserves the original backing and every live owner.
 proc vector_shrink_to<T> in vec:Vector<T> minimum:word ok = err =
   buffer.shrink_to vec minimum ?
   return ok
