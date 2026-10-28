@@ -35,9 +35,10 @@ semantic-contract corpus at S1, followed by one runnable connector at S2.
 Its [Core interface](../../surface/CORE_INTERFACE.md) specifies how to check
 emitted source and what the typed host prototype can accept. The root
 numeric-domain prototype and Core frontend are independent implementations.
-Core accepts
-`.vive` procedures or a resolved named procedure table through
-`LowLevel.compileSource`. Both routes infer block contexts and check the graph.
+For `.vive` text, `LowLevel.compile` parses the input and passes the document
+to `LowLevel.compileDocument`. A frontend that has resolved procedure and
+block numbers can pass a named procedure table to `LowLevel.compileSource`.
+Both routes infer block contexts and check the graph.
 The standalone `checkExecutable` entry additionally checks that both exits
 discharge the executable's owners and granted obligations.
 [Current interface](../../core/Vive/LowLevel.lean),
@@ -102,6 +103,15 @@ and checked, wrapping or approximate policies remain separate decisions.
 [Numeric direction](17-first-principles.md).
 
 ## Concurrency and cleanup
+
+The D50 connector compiles a private Surface unit with one retained view and
+one incoming duty that depends on that view. The checked provider supplies
+their physical types and identifies the view the duty depends on. Both ordinary
+exits consume the duty and retain the original view. The unit reconstructs a distinct singleton `Result`
+payload for each exit even though the provider returns no output slots.
+The proposed split completion would return the backing and a late-ack duty on
+success, or the original read on refusal. [Surface/Core interface](../../surface/CORE_INTERFACE.md),
+[D50 receiver](../../surface/tests/operations/retire/README.md).
 
 A child belongs to a lexical scope or an explicitly owned root. Its captured
 storage remains live through completion. Immutable footprints may overlap.
@@ -238,7 +248,8 @@ results show workload-dependent gaps that further lowering must earn back.
 The baseline study uses Rust DefraDB
 `76e33a06a85d4e5108a59f2aac92070df70e51de`. Preserve its selected policy before
 changing algorithms. Keep parsing, snapshots, storage, authorization and async
-I/O in the host while introducing useful components.
+I/O in the host while introducing useful components. The phases below describe
+the initial acceptance plan.
 
 | Phase | Component and acceptance |
 | --- | --- |
@@ -257,11 +268,27 @@ this route. A preservation proof for those host operations remains open.
 The ordinary `LowLevel.compileSource` entry
 accepts System values. Support for those host views at that entry still needs
 a connector. K-means exercises mutable traversal inside the pinned Rust module.
-[Host renderer](../../core/Vive/RustHost.lean).
-Their retained results and
-reproduction details belong in the
-[ordering integration record](../../core/bench/defradb-ordering/integration/direct/README.md)
-and [scoped-slice benchmark](../../core/bench/defradb-slices/README.md).
+The ordering and scoped-slice records describe the original host inputs,
+results and reproduction steps. [Host renderer](../../core/Vive/RustHost.lean),
+[ordering integration](../../core/bench/defradb-ordering/integration/direct/README.md)
+and [scoped slices](../../core/bench/defradb-slices/README.md).
+
+The storage pilot replaces one loop in the safe LZ4 decoder used by Regolith
+0.2.1. Rust lends a mutable output slice to a synchronous Vive call. The
+`mutbytes` procedure copies in forward order, so a later read can observe an
+earlier write. The caller advances its cursor only after success. A short view
+can retain a copied prefix on refusal. A small Rust bridge owns the unsafe
+external call. With both safe codec features enabled, the original LZ4 sink
+module still forbids unsafe code. Linking the intended provider is a host
+obligation. [Vive loop and Rust bridge](../../ports/defradb/regolith_lz4/README.md).
+
+The private Clang qualification used application `642779b5` and the original
+Regolith write, flush, read and reopen test. All 30 captured SSTable blocks
+and all 210 full or truncated decoder responses matched stock Rust. Over the
+complete tape, compiler `f748260b` used 435,945 guest instructions, 6.85%
+below the 468,003 from `e43ad3bf` and 0.72% above stock Rust's 432,818.
+Elapsed database throughput requires a separate measurement.
+
 The broader phases remain proposed. The
 [port contract](research/defradb-2026-10-25/first-port-contract.md) defines the
 required null/missing, numeric, residual-filter and pagination distinctions.

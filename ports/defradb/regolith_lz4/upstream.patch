@@ -1,0 +1,35 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -66,7 +66,7 @@
+     "dep:twox-hash",
+ ]
+ nightly = []
+-safe-decode = []
++safe-decode = ["dep:vive-regolith-lz4"]
+ safe-encode = []
+ std = []
+ 
+@@ -113,3 +113,7 @@
+ opt-level = 3
+ codegen-units = 1
+ panic = "unwind"
++
++[dependencies.vive-regolith-lz4]
++path = "vive-regolith-lz4"
++optional = true
+--- a/src/sink.rs
++++ b/src/sink.rs
+@@ -189,11 +189,8 @@
+     #[cfg(feature = "safe-decode")]
+     #[cfg_attr(feature = "nightly", optimize(size))] // to avoid loop unrolling
+     fn extend_from_within_overlapping(&mut self, start: usize, num_bytes: usize) {
+-        let offset = self.pos - start;
+-        for i in start + offset..start + offset + num_bytes {
+-            self.output[i] = self.output[i - offset];
+-        }
+-        self.pos += num_bytes;
++        self.pos = vive_regolith_lz4::expand_match(self.output, start, start + num_bytes, self.pos)
++            .expect("checked LZ4 match extent");
+     }
+ }
+ 
