@@ -57,9 +57,9 @@ specialize to Rust helpers. Both return edges restore changed arguments.
 
 Checked comparisons use slice equality when both views cover the span.
 Straight-line reads at constant cursor offsets can share one bounds check.
-A short view follows the original reads when their partial results are
-visible. Adjacent reads that can only refuse with the same observable state
-share the failure branch. Literal tables use their declared element width.
+A short view executes intervening calls and preserves observable partial
+results. Call-free adjacent reads that can only refuse with the same
+observable state share the failure branch. Literal tables use their declared element width.
 A `tabulate` helper caches its checked prefix at compile time and executes its
 ordinary body for other inputs. [Byte comparisons](bench/optimizer/byte-equality/cases.vive) · [Checked tables](bench/tabulate/rust.py)
 

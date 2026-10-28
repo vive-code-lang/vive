@@ -58,7 +58,9 @@ private def scan (proc : CheckedProc) (observed : List Nat) (first view cursor :
         if !ScalarInputs.untouched view op || !ScalarInputs.untouched cursor op then break
       | _ => break
       if let .call name _ args [] := op then
-        mayRefuseEarly := mayRefuseEarly && refuses
+        -- A checked callee may loop forever, even when it preserves every
+        -- returned slot. A short view must execute that call in source order.
+        mayRefuseEarly := false
         steps := .invoke name args no :: steps
       else steps := .calculate op :: steps
   return best.map fun plan => { plan with steps := plan.steps.reverse }

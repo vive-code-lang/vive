@@ -11,7 +11,7 @@ with TemporaryDirectory() as tmp:
                "recover": CORE / "bench/optimizer/entry-spans/frames.vive",
                "partial_words": HERE / "calls.vive",
                "observe": CORE / "bench/optimizer/strip-loops/prefix.vive"}
-    for entry in ("gather", "mixed_fields", "redirected", "recovered_prefix"):
+    for entry in ("gather", "mixed_fields", "redirected", "recovered_prefix", "before_short"):
         sources[entry] = HERE / "calls.vive"
     for entry, source in sources.items():
         with (run / f"{entry}.rs").open("w") as stream:
@@ -26,7 +26,16 @@ mod gather;
 mod mixed_fields;
 mod redirected;
 mod recovered_prefix;
+mod before_short;
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("short-loop") {
+        println!("entered");
+        println!("{:?}", before_short::evaluate(&[1], 0, 1));
+        return;
+    }
+    assert_eq!(before_short::evaluate(&[], 0, 1), None);
+    assert_eq!(before_short::evaluate(&[1], 0, 0), None);
+    assert_eq!(before_short::evaluate(&[1, 2, 3], 0, 0), Some(3));
     let data = [11, u64::MAX, 9, 81, 222];
     let words = &data[1..4];
     assert_eq!(read_at::evaluate(words, 0), Some(u64::MAX));
@@ -63,3 +72,11 @@ fn main() {
 ''')
     subprocess.run(["rustc", "--edition=2021", "-O", main, "-o", run / "test"], check=True)
     subprocess.run([run / "test"], check=True)
+    with subprocess.Popen([run / "test", "short-loop"], stdout=subprocess.PIPE, text=True) as child:
+        assert child.stdout.readline() == "entered\n"
+        try:
+            child.wait(timeout=0.25)
+        except subprocess.TimeoutExpired:
+            child.kill()
+        else:
+            raise AssertionError("a later short read bypassed an earlier nonreturning call")

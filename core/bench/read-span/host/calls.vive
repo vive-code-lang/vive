@@ -70,6 +70,25 @@ done:
   return ok
 end
 
+private proc wait_flag in flag:word ok = err =
+spin:
+  eq flag 0 -> done spin
+done:
+  return ok
+end
+
+proc before_short in data:bytes pos:word flag:word out?:word ok = out err =
+  locals a:word b:word c:word
+  bytes.load a data pos ?
+  add pos pos 1
+  call wait_flag flag ?
+  bytes.load b data pos ?
+  add pos pos 1
+  bytes.load c data pos ?
+  set out c
+  return ok
+end
+
 proc partial_words in data:span seed:word status?:word seen?:word ok = status seen err =
   call read_three data seed -> full short
 full:
