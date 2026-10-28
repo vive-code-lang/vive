@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.37",
+  "edition": "0.1-draft.38",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 36,
-  "core_reviewed_commit": "4ad9f71d5679c7337f00151131ea07d4f7dffe68",
+  "contract_revision": 37,
+  "core_reviewed_commit": "501b1499b64e492a4ed3e2cf466667f8bdff1f6e",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -100,7 +100,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits",
+      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order",
       "connector_status": "pending",
       "profiles": [
         "storage",
@@ -226,7 +226,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries; checked record movement preserves slots outside its footprint; guarded directional byte scans retain scalar propagation/refusal fallback and final byte/cursor/count results, with local memory proofs separate from native refinement; local join-retention and universal origin-coverage proofs retain slot-table premises and do not establish full checker/native refinement; origin unions add no runtime tag or host ABI; paired dependency identity and separate bounded closed-jobs/FIFO model evidence retain their assumptions and native trust boundaries",
+      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries; checked record movement preserves slots outside its footprint; guarded directional byte scans retain scalar propagation/refusal fallback and final byte/cursor/count results, with local memory proofs separate from native refinement; local join-retention and universal origin-coverage proofs retain slot-table premises and do not establish full checker/native refinement; origin unions add no runtime tag or host ABI; paired dependency identity and separate bounded closed-jobs/FIFO model evidence retain their assumptions and native trust boundaries, including six-byte field maps",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -773,6 +773,30 @@
         "VC-016"
       ],
       "note": "four concrete endian combinations of one checked mapper; reference and native storage replay verify their outputs"
+    },
+    {
+      "id": "storage-u48",
+      "path": "core/spec/examples/storage-u48.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-007",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "storage-u48-readonly-invalid",
+      "path": "core/spec/examples/storage-u48-readonly-invalid.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected mutbytes, found bytes",
+      "contracts": [
+        "VC-005",
+        "VC-007",
+        "VC-016"
+      ]
     },
     {
       "id": "duplicate-layout-tag",
