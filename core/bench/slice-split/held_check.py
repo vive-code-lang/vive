@@ -1,18 +1,16 @@
 """Hold two chunks and an earlier probe while all mandatory residents stay live."""
+import argparse
 import json
 from itertools import product
 import os
 from pathlib import Path
 import subprocess as sp
-import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 BIN=CORE/".lake/build/bin"
-source=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else HERE/"held.vive"
-with tempfile.TemporaryDirectory() as tmp:
-    tmp=Path(tmp)
+def check(source, tmp):
     sp.run([BIN/"vive","check",source],check=True)
     (tmp/"unit.c").write_bytes(sp.check_output([BIN/"nativeC","export",source,"held_split","vive_held"]))
     exe=tmp/"held"
@@ -20,7 +18,8 @@ with tempfile.TemporaryDirectory() as tmp:
             "-I",CORE/"runtime","-I",tmp,HERE/"held.c","-o",exe],check=True)
     choices=(0,1,(1<<64)-1);rows=list(product(choices,choices,choices,(-1,0,1,2,3,4)))
     lines=sp.check_output([exe],text=True,input="".join(" ".join(map(str,row))+"\n" for row in rows)).splitlines()
-    references=0
+    (tmp/"native.tsv").write_text("\n".join(lines)+"\n")
+    references=[]
     for i,((a,b,c,deny),line) in enumerate(zip(rows,lines,strict=True)):
         ok=not 0<=deny<4
         h=7
@@ -33,5 +32,14 @@ with tempfile.TemporaryDirectory() as tmp:
             opts=["--deny-allocation",str(deny)] if deny>=0 else []
             result=json.loads(sp.check_output([BIN/"nativeC","reference",source,"held_split",*map(str,[a,b,c]),*opts,"--fuel","2000000"]))
             assert result==dict(status="ok" if ok else "err",result=h if ok else None)
-            references+=1
-    print(len(rows),"mandatory-resource histories;",references,"Reference; retained first probe and first chunk through later traversal")
+            references.append(dict(case=[a,b,c],deny=deny,output=result))
+    (tmp/"references.json").write_text(json.dumps(references)+"\n")
+    print(len(rows),"mandatory-resource histories;",len(references),"Reference; retained first probe and first chunk through later traversal")
+
+
+if __name__ == "__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source",nargs="?",type=Path,default=HERE/"held.vive")
+    args=parser.parse_args()
+    with tempfile.TemporaryDirectory() as folder:
+        check(args.source.resolve(),Path(folder))
