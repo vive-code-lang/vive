@@ -1,6 +1,7 @@
 """Replay per-arm calibration and paired timings of the empty-destructor experiment."""
 import argparse
 import csv
+import gzip
 from itertools import permutations, product
 import json
 from math import ceil
@@ -15,7 +16,9 @@ PAIRS = (("guarded", "original"), ("original", "rust"), ("guarded", "rust"))
 
 
 def read(path):
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    stream = path.open() if path.is_file() else gzip.open(str(path) + ".gz", "rt")
+    with stream:
+        return [json.loads(line) for line in stream]
 
 
 def replay(path):
@@ -88,6 +91,11 @@ def replay(path):
 
 if __name__ == "__main__":
     args = argparse.ArgumentParser(description=__doc__)
-    args.add_argument("data", type=Path)
-    report, choices = replay(args.parse_args().data)
+    args.add_argument("data", type=Path, nargs="?", default=Path(__file__).with_name("results"))
+    data = args.parse_args().data
+    report, choices = replay(data)
+    if (data / "qualification.json").is_file():
+        retained = json.loads((data / "qualification.json").read_text())
+        assert all(retained[key] == value for key, value in report.items())
+        assert json.loads((data / "selection.json").read_text()) == choices
     print(json.dumps(dict(report=report,selection=choices), indent=2))
