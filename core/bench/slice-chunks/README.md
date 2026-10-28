@@ -1,0 +1,9 @@
+# Shared slice chunks
+
+`slice_chunks` and `slice_rchunks` partition the source from opposite ends. Their position exposes both iteration directions and the remaining count. The exact constructors omit the short part and allow the caller to borrow it before iteration, after exhaustion, or across a later step. Every returned view stays tied to the original slice descriptor. Width zero takes Vive's ordinary refusal exit. Rust panics for each of the four zero-width constructors. [Library](../../std/slice_chunks.vive)
+
+The two opaque cursor types distinguish ordinary chunks from exact chunks. Both exact and ordinary positions use the checked word `divmod` once at construction, then keep the unread count. A reverse chunk iterator produces full chunks starting at the original right edge, with any short chunk on the left. The library stores word positions only. [Proof](Chunks.lean)
+
+The Rust fixture records the relative offset and length of every returned subrange. Native checks compare the original owner payload address and contents for every resident. The separate Reference check runs the same client, including ordinary refusal. Exact remainders stay live across iteration and are read after the position has been dropped. [Checked client](probe.vive) · [Rust fixture](stock.rs) · [Physical audit](audit.c)
+
+Use `python check.py --sanitize` with the selected slice-anchor compiler. This private client requires the direct-slice descriptor admission at `1ad79712`.

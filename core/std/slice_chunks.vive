@@ -1,0 +1,178 @@
+import slice.vive
+
+# Inexact chunks have a short chunk at the original back of iteration.
+# Exact chunks exclude that fixed subrange and can expose it at any time.
+private record SliceChunks<T> anchored slice<T> front:word stop:word width:word short:word left:word reverse:word
+private record SliceChunksExact<T> anchored slice<T> front:word stop:word width:word remainder:word left:word reverse:word
+
+private proc chunks_new<T> in data:slice<T> width:word reverse:word iter?:SliceChunks<T>@data ok = iter err =
+  locals front:word stop:word size:word short:word count:word extra:word direction:word
+  slice.len stop data
+  divmod count short stop width else zero
+  select.eq extra short 0 0 1
+  add count count extra
+  set front 0
+  set size width
+  set direction reverse
+  pack iter front stop size short count direction
+  return ok
+zero:
+  return err
+end
+
+private proc chunks_exact_new<T> in data:slice<T> width:word reverse:word iter?:SliceChunksExact<T>@data ok = iter err =
+  locals n:word front:word stop:word size:word remainder:word count:word direction:word
+  slice.len n data
+  divmod count remainder n width else zero
+  select.eq front reverse 0 0 remainder
+  sub stop n remainder
+  select.eq stop reverse 0 stop n
+  set size width
+  set direction reverse
+  pack iter front stop size remainder count direction
+  return ok
+zero:
+  return err
+end
+
+# A next_back call consumes the outstanding short chunk first. A next call
+# reaches it only when it is the final chunk. This holds in both orientations.
+private proc chunks_take<T> in data:slice<T> front:word stop:word width:word short:word count:word reverse:word back:word view?:slice<T>@data ok = view err =
+  locals span:word size:word right:word start:word
+  eq count 0 -> empty pick
+pick:
+  sub span stop front
+  select.lt size span width span width
+  eq back 0 -> locate short_side
+short_side:
+  select.eq size short 0 size short
+locate:
+  xor right reverse back
+  sub start stop size
+  select.eq start right 0 front start
+  slice.open view data start size else empty
+  eq right 0 -> left_end right_end
+left_end:
+  add front front size
+  jump advance
+right_end:
+  set stop start
+advance:
+  sub count count 1
+  select.eq short back 0 short 0
+  select.eq short count 0 0 short
+  return ok
+empty:
+  return err
+end
+
+proc slice_chunks_exact_remainder<T> in data:slice<T> iter:SliceChunksExact<T>@data view?:slice<T>@data ok = view err =
+  locals front:word stop:word width:word remainder:word count:word reverse:word n:word start:word
+  unpack iter front stop width remainder count reverse
+  slice.len n data
+  sub start n remainder
+  select.eq start reverse 0 start 0
+  slice.open view data start remainder else restore
+  pack iter front stop width remainder count reverse
+  return ok
+restore:
+  pack iter front stop width remainder count reverse
+  return err
+end
+
+proc slice_chunks<T> in data:slice<T> width:word iter?:SliceChunks<T>@data ok = iter err =
+  locals reverse:word
+  set reverse 0
+  call chunks_new<T> data width reverse iter ?
+  return ok
+end
+
+proc slice_rchunks<T> in data:slice<T> width:word iter?:SliceChunks<T>@data ok = iter err =
+  locals reverse:word
+  set reverse 1
+  call chunks_new<T> data width reverse iter ?
+  return ok
+end
+
+proc slice_chunks_len<T> in data:slice<T> iter:SliceChunks<T>@data n?:word ok = n err =
+  locals front:word stop:word width:word short:word count:word reverse:word
+  unpack iter front stop width short count reverse
+  set n count
+  pack iter front stop width short count reverse
+  return ok
+end
+
+private proc chunks_step<T> in data:slice<T> iter:SliceChunks<T>@data back:word view?:slice<T>@data ok = view err =
+  locals front:word stop:word width:word short:word count:word reverse:word
+  unpack iter front stop width short count reverse
+  call chunks_take<T> data front stop width short count reverse back view -> success empty
+success:
+  pack iter front stop width short count reverse
+  return ok
+empty:
+  pack iter front stop width short count reverse
+  return err
+end
+
+proc slice_chunks_next<T> in data:slice<T> iter:SliceChunks<T>@data view?:slice<T>@data ok = view err =
+  locals back:word
+  set back 0
+  call chunks_step<T> data iter back view ?
+  return ok
+end
+
+proc slice_chunks_next_back<T> in data:slice<T> iter:SliceChunks<T>@data view?:slice<T>@data ok = view err =
+  locals back:word
+  set back 1
+  call chunks_step<T> data iter back view ?
+  return ok
+end
+
+proc slice_chunks_exact<T> in data:slice<T> width:word iter?:SliceChunksExact<T>@data ok = iter err =
+  locals reverse:word
+  set reverse 0
+  call chunks_exact_new<T> data width reverse iter ?
+  return ok
+end
+
+proc slice_rchunks_exact<T> in data:slice<T> width:word iter?:SliceChunksExact<T>@data ok = iter err =
+  locals reverse:word
+  set reverse 1
+  call chunks_exact_new<T> data width reverse iter ?
+  return ok
+end
+
+proc slice_chunks_exact_len<T> in data:slice<T> iter:SliceChunksExact<T>@data n?:word ok = n err =
+  locals front:word stop:word width:word remainder:word count:word reverse:word
+  unpack iter front stop width remainder count reverse
+  set n count
+  pack iter front stop width remainder count reverse
+  return ok
+end
+
+private proc chunks_exact_step<T> in data:slice<T> iter:SliceChunksExact<T>@data back:word view?:slice<T>@data ok = view err =
+  locals front:word stop:word width:word remainder:word count:word reverse:word pending:word
+  unpack iter front stop width remainder count reverse
+  set pending 0
+  call chunks_take<T> data front stop width pending count reverse back view -> success empty
+success:
+  pack iter front stop width remainder count reverse
+  return ok
+empty:
+  pack iter front stop width remainder count reverse
+  return err
+end
+
+proc slice_chunks_exact_next<T> in data:slice<T> iter:SliceChunksExact<T>@data view?:slice<T>@data ok = view err =
+  locals back:word
+  set back 0
+  call chunks_exact_step<T> data iter back view ?
+  return ok
+end
+
+proc slice_chunks_exact_next_back<T> in data:slice<T> iter:SliceChunksExact<T>@data view?:slice<T>@data ok = view err =
+  locals back:word
+  set back 1
+  call chunks_exact_step<T> data iter back view ?
+  return ok
+end
