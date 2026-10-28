@@ -11,9 +11,10 @@ import sys
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 sys.path.insert(0, str(CORE/"bench/owned-vector"))
-from paired_lifecycle import ARMS, CLOCK, LAYOUTS, SIZES, measure, write_ratios
+from paired_lifecycle import CLOCK, LAYOUTS, SIZES, measure, write_ratios
 
 KINDS = ("query_word", "query_owner")
+ARMS = {"vive": 0, "rust": 0, "cpp": 0}
 
 
 def answer(n, mode):
@@ -36,7 +37,9 @@ def call(*args):
 
 def build(out):
     cc, rust = os.getenv("CC","clang-18"), os.getenv("RUSTC","rustc")
+    cxx = os.getenv("CXX", "clang++-18")
     cflags = ["-O3", "-std=c11", "-march=x86-64-v3"]
+    cxxflags = ["-O3", "-std=c++20", "-march=x86-64-v3"]
     rflags = ["--edition=2021","--crate-type=staticlib","-Copt-level=3","-Ctarget-cpu=x86-64-v3","-Cpanic=abort"]
     workload = HERE.parent/"workload.vive"
     call(cc,*cflags,"-c",HERE/"bridge.c","-o",out/"bridge.o")
@@ -54,16 +57,21 @@ def build(out):
              "-DVIVE_OBSERVE=0","-c",HERE/"fixture.c","-o",obj)
         cfg = ["--cfg","owner"] if owner else []
         call(rust,*rflags,*cfg,HERE/"stock.rs","-o",lib)
-        for arm,kernel in (("vive",obj),("rust",lib)):
-            driver=scratch/"driver.o"
-            call(cc,*cflags,"-DPREPARE=prepare_query","-DKERNEL=run_query","-c",CLOCK/"driver.c","-o",driver)
+        cpp = scratch/"cpp.o"
+        call(cxx,*cxxflags,f"-DOWNER={int(owner)}","-c",HERE/"stock.cpp","-o",cpp)
+        driver = scratch/"driver.o"
+        audit_driver = scratch/"audit-driver.o"
+        common = ["-DPREPARE=prepare_query", "-DKERNEL=run_query"]
+        call(cc,*cflags,*common,"-c",CLOCK/"driver.c","-o",driver)
+        call(cc,*cflags,*common,"-DOWNED_ALLOC_AUDIT=1","-c",CLOCK/"driver.c","-o",audit_driver)
+        for arm,kernel,linker in (("vive",obj,cc),("rust",lib,cc),("cpp",cpp,cxx)):
             for layout in LAYOUTS:
                 objects=(driver,out/"bridge.o",kernel) if layout=="clock-first" else (kernel,out/"bridge.o",driver)
-                call(cc,"-Wl,-u,state_query",*objects,"-pthread","-lm","-ldl","-o",out/f"{kind}-{arm}-{layout}")
-            call(cc,*cflags,"-DPREPARE=prepare_query","-DKERNEL=run_query","-DOWNED_ALLOC_AUDIT=1","-c",CLOCK/"driver.c","-o",scratch/"audit-driver.o")
-            call(cc,scratch/"audit-driver.o",out/"bridge.o",out/"audit.o",kernel,"-pthread","-lm","-ldl","-o",out/f"{kind}-{arm}-audit")
+                call(linker,"-Wl,-u,state_query",*objects,"-pthread","-lm","-ldl","-o",out/f"{kind}-{arm}-{layout}")
+            call(linker,audit_driver,out/"bridge.o",out/"audit.o",kernel,"-pthread","-lm","-ldl","-o",out/f"{kind}-{arm}-audit")
     env=dict(source=call("git","-C",CORE,"rev-parse","HEAD").strip(), cc=call(cc,"--version").splitlines()[0],
-             rust=call(rust,"--version","--verbose").strip(), cflags=cflags,rustflags=rflags,checked_workers=mapping)
+             rust=call(rust,"--version","--verbose").strip(), cxx=call(cxx,"--version").splitlines()[0],
+             cflags=cflags,cxxflags=cxxflags,rustflags=rflags,checked_workers=mapping)
     (out/"environment.json").write_text(json.dumps(env,indent=2)+"\n")
 
 
@@ -84,7 +92,7 @@ def check(out):
     with (out/"query-allocations.tsv").open("w") as f:
         w=csv.writer(f,delimiter="\t",lineterminator="\n")
         w.writerow(("kind","n","mode","arm","malloc","calloc","initial_realloc","frees","resizes","sixteen_byte","digest"));w.writerows(rows)
-    print(functional,"prebuilt native/Rust executions;",len(rows),"zero-allocation query histories",flush=True)
+    print(functional,"prebuilt Vive/Rust/C++ executions;",len(rows),"zero-allocation query histories",flush=True)
 
 
 if __name__=="__main__":
@@ -97,3 +105,4 @@ if __name__=="__main__":
         measure(out,args.cpu,list(product(KINDS,SIZES,range(8),LAYOUTS)),lambda k,n,m:answer(n,m),
                 175,modes=ARMS,seed=807841,name="query")
         write_ratios(out,"query")
+        write_ratios(out,"query","cpp")
