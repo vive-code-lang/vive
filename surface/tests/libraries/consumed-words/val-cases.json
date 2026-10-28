@@ -1,0 +1,11 @@
+{
+  "source": "core/bench/scalar-inputs/value-bindings.vive",
+  "entry": "value_alias",
+  "scope": "Existing explicit-val control, separate from ordinary input snapshot consumption",
+  "cases": [
+    {"inputs": [0], "expected": {"status": "returned", "words": [87]}},
+    {"inputs": [1], "expected": {"status": "returned", "words": [105]}},
+    {"inputs": [7], "expected": {"status": "returned", "words": [213]}},
+    {"inputs": [18446744073709551615], "expected": {"status": "returned", "words": [69]}}
+  ]
+}

@@ -7,6 +7,12 @@ or both; they preserve its original output values, including the deliberately
 invalid payload. Their `pair` operation consumes its first input on success.
 The original retaining provider remains the independent before/control arm.
 
+Keep Core's existing `value_alias` explicit-`val` procedure as a separate control.
+The four literal [boundary observations](val-cases.json) cover repeated caller
+arguments, repeated literals and unsigned wraparound. Its private word copies
+must remain correct; that existing Core rule is not the new ordinary-word bridge
+rule and cannot substitute for the consuming fixtures.
+
 Surface arguments remain values. A private, monomorphic, ordinary word-only
 Core callee may consume its **distinct temporary input copy**, not the caller's
 binding. The caller's nominal domain and value survive both ordinary outcomes.

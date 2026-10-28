@@ -42,13 +42,13 @@ def main():
         assert result.returncode==code,(label,result.returncode,result.stderr[-2500:])
         return result
     def observations(result):return [json.loads(line) for line in result.stdout.splitlines()]
-    def reference(label,path,cases):
+    def reference(label,path,cases,entry='surface_export'):
         run(label+'-admit',[CORE/'.lake/build/bin/vive','check',path])
         return observations(run(label,[lake,'env','lean','--run',TESTS/'results/Reference.lean',
-            path,'surface_export',*[','.join(map(str,c['inputs'])) for c in cases]]))
-    def native(label,path,arity,width,cases,flags,sanitized=False):
+            path,entry,*[','.join(map(str,c['inputs'])) for c in cases]]))
+    def native(label,path,arity,width,cases,flags,sanitized=False,entry='surface_export'):
         c,host,binary=[out/(label+suffix) for suffix in ('.c','-host.c','.bin')]
-        c.write_text(run(label+'-export',[CORE/'.lake/build/bin/nativeC','export',path,'surface_export','vive_outcome']).stdout)
+        c.write_text(run(label+'-export',[CORE/'.lake/build/bin/nativeC','export',path,entry,'vive_outcome']).stdout)
         host.write_text(caller(arity,width))
         run(label+'-compile',[cc,'-std=c11',*flags,'-I',CORE/'runtime',c,host,'-o',binary])
         result=run(label,[binary,*[','.join(map(str,c['inputs'])) for c in cases]])
@@ -61,6 +61,14 @@ def main():
     try:
         run('core-source',['git','diff','--exit-code',args.core_tools_built_from,'--','.'])
         report['compiler']=run('cc-version',[cc,'--version']).stdout.splitlines()[0]
+        value=json.loads((HERE/'val-cases.json').read_text())
+        expected=list(map(wanted,value['cases']))
+        report['explicit_val_control']=dict(reference=reference('val-reference',ROOT/value['source'],value['cases'],value['entry']),native={})
+        assert report['explicit_val_control']['reference']==expected
+        for profile,flags in profiles.items():
+            actual=native('val-'+profile,ROOT/value['source'],1,1,value['cases'],flags,profile=='sanitized',value['entry'])
+            assert actual==expected
+            report['explicit_val_control']['native'][profile]=actual
         for mode in ('ok','err','both'):
             provider=HERE/(mode+'.vive')
             for strategy in ('inline','shared'):
