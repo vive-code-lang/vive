@@ -8,12 +8,13 @@ from surface.tests.operations.retire.evidence import commands, passed
 HERE = Path(__file__).resolve().parent
 
 
-def validate(run, *, planned=False, surface=False):
-    assert not (planned and surface)
+def validate(run, *, planned=False, surface=False, compact=False):
+    assert sum((planned, surface, compact)) <= 1
     assert run['status'] == 'passed' and not run['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
     assert run['source_revision'] == run['core_tools_built_from']
     assert run['source_kind'] == ('generated Surface private operation forwarding' if surface else
+                                 'concise hand-Core split-result control; Surface candidate not compiled' if compact else
                                  'generated internal literal plan; no Surface source admission' if planned
                                  else 'hand-Core split-result control; Surface candidate not compiled')
     assert (run['reference_observations'], run['native_observations']) == (6, 48)

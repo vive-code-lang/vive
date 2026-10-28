@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify independent split-result behavior before Surface implementation."""
+"""Qualify hand-Core, internal-plan or actual Surface split-result behavior."""
 import argparse
 import json
 import os
@@ -20,7 +20,11 @@ def main():
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
     parser.add_argument('--planned', action='store_true', help='generate the client from checked operation/literal plans; no Surface source parsing')
+    parser.add_argument('--surface', action='store_true', help='compile the private Surface forwarding candidate through the normal CLI')
+    parser.add_argument('--compact', action='store_true', help='use the concise independent Core control')
     args = parser.parse_args()
+    if sum((args.planned, args.surface, args.compact)) > 1:
+        parser.error('select only one of --planned, --surface or --compact')
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.resolve()
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -29,10 +33,13 @@ def main():
                    check=True, capture_output=True, text=True)
     corpus = json.loads((HERE/'cases.json').read_text())
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
-        source_kind=('generated internal literal plan; no Surface source admission' if args.planned
+        source_kind=('generated Surface private operation forwarding' if args.surface else
+                     'concise hand-Core split-result control; Surface candidate not compiled' if args.compact else
+                     'generated internal literal plan; no Surface source admission' if args.planned
                      else 'hand-Core split-result control; Surface candidate not compiled'),
         working_changes=subprocess.check_output(['git', 'status', '--porcelain', '--',
-            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.planned else [])],
+            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.planned or args.surface else []),
+            *(['surface/tools'] if args.surface else [])],
             cwd=ROOT, text=True).splitlines(), commands=[], observations={})
 
     def save():
@@ -57,7 +64,7 @@ def main():
     save()
     try:
         original = (CORE/'bench/resource/owned-read/protocol.vive').read_text()
-        client = (HERE/'direct.vive').read_text()+'\n'+(HERE/'forward.vive.inc').read_text()
+        client = (HERE/('compact.vive' if args.compact else 'direct.vive')).read_text()+'\n'+(HERE/'forward.vive.inc').read_text()
         if args.planned:
             sys.path.insert(0, str(ROOT/'surface'))
             from compiler.core_calls import CoreLibrary
@@ -92,7 +99,18 @@ def main():
             'accept-stale-ack': (without_generation_check('proc late_ack in'), client)}
         for label, (provider, implementation) in controls.items():
             directory = out/label; directory.mkdir()
-            path = directory/'protocol.vive'; path.write_text(provider+'\n'+driver)
+            path = directory/'protocol.vive'
+            if args.surface:
+                path.write_text(provider)
+                candidate = (HERE/'forwarding-candidate.vive').read_text()
+                assert candidate.count('value:0') == 1
+                if label == 'wrong-local-value': candidate = candidate.replace('value:0', 'value:1')
+                source = directory/'client.surface.vive'; source.write_text(candidate)
+                run(label+'-surface', [ROOT/'surface/vive', 'emit-core-unit', source, '--entry', 'finish',
+                    '--core-library', path, '--core-query', 'compiled', '--lake', lake,
+                    '--output', directory/'client.vive'])
+                implementation = (directory/'client.vive').read_text()+'\n'+(HERE/'forward.vive.inc').read_text()
+            path.write_text(provider+'\n'+driver)
             (directory/'client.vive').write_text(implementation)
             run(label+'-check', [CORE/'.lake/build/bin/vive', 'check', path])
             inputs = [','.join(map(str, case['inputs'])) for case in corpus['cases']]
@@ -131,7 +149,8 @@ def main():
         report.update(status='passed', reference_observations=6, native_observations=48,
             admitted_policy_mutants=list(corpus['mutants']), mutant_reference_observations=18,
             mutant_native_observations=18,
-            limits='No Surface source admission, real I/O, quiescence proof or timing claim.')
+            limits=('Bounded private Surface forwarding; no real I/O, quiescence proof or timing claim.' if args.surface
+                    else 'No Surface source admission, real I/O, quiescence proof or timing claim.'))
         save(); print('PASS: '+report['source_kind']+'; 6 Reference/48 native, three admitted policy mutants (18/18)')
     except Exception as error:
         report.update(status='failed', error=repr(error)); save()
