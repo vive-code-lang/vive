@@ -18,7 +18,23 @@ private proc set_storage<K> in cells?:slots<K> meta?:owner cap:word mask?:word o
   sub mask dirs 1
   return ok
 release_cells:
-  drop cells
+  slots.release_empty cells else broken
+refused:
+  return err
+broken:
+  fault
+end
+
+private proc set_capacity_for in cap:word need:word ok = err =
+size:
+  le need cap -> ready more
+more:
+  # Doubling must leave room for three metadata words per slot.
+  le cap 3074457345618258602 else refused
+  add cap cap cap
+  jump size
+ready:
+  return ok
 refused:
   return err
 end
@@ -26,14 +42,7 @@ end
 proc set_init<K> in set?:HashSet<K> reserve:word ok set reserve err reserve
   locals cells:slots<K> meta:owner cap:word mask:word top:word free:word
   set cap 4
-size:
-  le reserve cap -> allocate more
-more:
-  # Doubling must leave room for three metadata words per slot.
-  le cap 3074457345618258602 else refused
-  add cap cap cap
-  jump size
-allocate:
+  call set_capacity_for cap reserve else refused
   call set_storage<K> cells meta cap mask else refused
   set top 0
   set free 0
@@ -119,36 +128,42 @@ broken:
   fault
 end
 
-# A grow is requested only with 'top == capacity' and an empty free list;
-# every original dense position is live. Keep its index while rebuilding heads.
-private proc set_grow<K:key> in cells:slots<K> meta:owner mask:word cap:word ok cells meta mask cap err cells meta mask cap
-  locals fresh:slots<K> nextmeta:owner next_cap:word dirs:word newmask:word i:word link:word prev:word head:word hash:word at:word key:K
-  # The new directory and links occupy 12 * cap words.
-  le cap 1537228672809129301 else refused
-  mul next_cap cap 4
+# Allocate both replacements before taking any key. A walk in physical order
+# preserves the relative visit order while compacting holes left by removals.
+private proc set_rehash<K:key> in cells:slots<K> meta:owner mask:word top:word free:word next_cap:word ok = err =
+  locals fresh:slots<K> nextmeta:owner cap:word dirs:word newmask:word i:word out:word link:word prev:word head:word hash:word at:word key:K
+  slots.capacity cap cells
+  eq next_cap cap -> done allocate
+allocate:
   call set_storage<K> fresh nextmeta next_cap newmask else refused
   add dirs newmask 1
   set i 0
+  set out 0
 scan:
-  lt i cap -> one install
+  lt i top -> one install
 one:
-  slots.take cells i key else broken
+  slots.take cells i key else advance
   value.hash hash key
-  slots.put fresh i key else broken_key
+  slots.put fresh out key else broken_key
   and head hash newmask
   owner.load prev nextmeta head else broken
-  add link i 1
+  add link out 1
   owner.store nextmeta head link else broken
-  add at dirs i
+  add at dirs out
   owner.store nextmeta at prev else broken
+  add out out 1
+advance:
   add i i 1
   jump scan
 install:
-  drop cells
+  slots.release_empty cells else broken
   drop meta
   move fresh cells
   move nextmeta meta
   set mask newmask
+  set top out
+  set free 0
+done:
   return ok
 refused:
   return err
@@ -156,6 +171,49 @@ broken:
   fault
 broken_key:
   fault
+end
+
+proc set_reserve<K:key> in set:HashSet<K> additional:word ok = err =
+  locals cells:slots<K> meta:owner mask:word top:word free:word live:word need:word cap:word
+  unpack set cells meta mask top free
+  slots.len live cells
+  add need live additional
+  lt need live -> refused size
+size:
+  slots.capacity cap cells
+  call set_capacity_for cap need else refused
+  call set_rehash<K> cells meta mask top free cap else refused
+  pack set cells meta mask top free
+  return ok
+refused:
+  pack set cells meta mask top free
+  return err
+end
+
+proc set_shrink_to<K:key> in set:HashSet<K> minimum:word ok = err =
+  locals cells:slots<K> meta:owner mask:word top:word free:word live:word need:word cap:word
+  unpack set cells meta mask top free
+  slots.capacity cap cells
+  le cap minimum -> done size
+size:
+  slots.len live cells
+  select.lt need live minimum minimum live
+  set cap 4
+  call set_capacity_for cap need else refused
+  call set_rehash<K> cells meta mask top free cap else refused
+done:
+  pack set cells meta mask top free
+  return ok
+refused:
+  pack set cells meta mask top free
+  return err
+end
+
+proc set_shrink_to_fit<K:key> in set:HashSet<K> ok = err =
+  locals zero:word
+  set zero 0
+  call set_shrink_to<K> set zero ?
+  return ok
 end
 
 proc set_contains<K:key> in set:HashSet<K> query:K found?:word ok set query found err set query
@@ -195,7 +253,9 @@ end_pos:
   slots.capacity cap cells
   lt top cap -> extend grow
 grow:
-  call set_grow<K> cells meta mask cap else refused
+  le cap 1537228672809129301 else refused
+  mul cap cap 4
+  call set_rehash<K> cells meta mask top free cap else refused
   # Prior pred belongs to the old directory. Prepend to the new head instead.
   and pred hash mask
   owner.load follow meta pred else broken_item

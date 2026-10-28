@@ -1,0 +1,16 @@
+{
+  "cells": 112,
+  "calibrations": 224,
+  "attempts": 1211,
+  "admitted": 896,
+  "admitted_subjects": 1792,
+  "subjects": 2870,
+  "min_cpu_wall": 0.9806676093823488,
+  "max_sibling_ticks": 0,
+  "source": "47a38bd9ac58476b9e5119e806376ea452f75b8f",
+  "portable_replay": "2abe227ef83b3d1683599e75e3ebafb045feb4de",
+  "scored_products": 16,
+  "known_subject_ids": 2872,
+  "remaining": [],
+  "point_ns": 1793188987355924129
+}

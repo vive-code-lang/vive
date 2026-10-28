@@ -1,0 +1,81 @@
+proc @KIND@ in n:word mode:word h?:word ok = h err =
+  locals table:@TABLE@ root:ref<@TABLE@> reserve:word additional:word floor:word holes:word before:word after:word expected:word live:word valid:word
+  set reserve n
+  set holes 0
+  eq mode 1 -> empty sparse
+empty:
+  set reserve 0
+  jump init
+sparse:
+  eq mode 2 -> cut spare
+spare:
+  eq mode 3 -> large maybe_floor
+maybe_floor:
+  eq mode 4 -> large init
+large:
+  mul reserve n 4
+cut:
+  set holes 1
+init:
+  call @INIT@ table reserve else refused
+  eq mode 1 -> upfront fill
+upfront:
+  call @RESERVE@ table n else discard
+fill:
+  call @FILL@ table n else discard
+  call @CUT@ table n holes else discard
+  ref.local root table
+  call @CAP@ root before else bad_root
+  drop root
+  call @LEN@ table live else discard
+  set expected live
+  eq mode 2 -> grow choose_fit
+grow:
+  mul additional n 2
+  add expected live additional
+  call @RESERVE@ table additional -> read discard
+choose_fit:
+  eq mode 3 -> fit choose_floor
+fit:
+  call @FIT@ table -> read discard
+choose_floor:
+  eq mode 4 -> shrink noop_reserve
+shrink:
+  set expected n
+  call @SHRINK@ table n -> read discard
+noop_reserve:
+  eq mode 5 -> reserve_zero noop_shrink
+reserve_zero:
+  set additional 0
+  call @RESERVE@ table additional -> read discard
+noop_shrink:
+  eq mode 6 -> shrink_high read
+shrink_high:
+  set floor 18446744073709551615
+  call @SHRINK@ table floor else discard
+read:
+  ref.local root table
+  call @CAP@ root after else bad_root
+  drop root
+  select.lt valid after expected 0 1
+  set h 7
+  mul h h 33
+  add h h live
+  mul h h 33
+  add h h valid
+  drop live
+  call @LEN@ table live else bad
+  mul h h 33
+  add h h live
+  drop table
+  return ok
+bad_root:
+  drop root
+discard:
+  drop table
+refused:
+  return err
+bad:
+  drop h
+  jump discard
+end

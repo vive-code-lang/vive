@@ -9,19 +9,28 @@ private record HashMap<K,V> cells:slots<HmBucket<K,V>> mask:word
 private record MapEntry<K,V> map:HashMap<K,V> pos:word hash:word key:K
 private record MapVacant<K,V> map:HashMap<K,V> pos:word hash:word key:K
 
-# reserve is the requested number of entries, rather than the raw bucket count.
-proc map_init<K,V> in map?:HashMap<K,V> reserve:word ok map reserve err reserve
-  locals cells:slots<HmBucket<K,V>> cap:word mask:word limit:word
-  set cap 8
-loop:
+# Choose the smallest power-of-two backing at or above cap that fits need.
+private proc hm_buckets in cap:word need:word ok = err =
+  locals limit:word
+size:
   shr limit cap 2
   sub limit cap limit
-  le reserve limit -> alloc more
+  le need limit -> ready more
 more:
   le cap 9223372036854775807 else refused
   add cap cap cap
-  jump loop
-alloc:
+  jump size
+ready:
+  return ok
+refused:
+  return err
+end
+
+# reserve counts live entries, rather than raw buckets.
+proc map_init<K,V> in map?:HashMap<K,V> reserve:word ok map reserve err reserve
+  locals cells:slots<HmBucket<K,V>> cap:word mask:word
+  set cap 8
+  call hm_buckets cap reserve else refused
   slots.init cells cap else refused
   sub mask cap 1
   pack map cells mask
@@ -143,11 +152,11 @@ end
 
 # Allocate the replacement before taking any entry. Refusal preserves the old
 # table; after that every old bucket can move to a vacant slot without allocation.
-private proc hm_grow<K,V> in cells:slots<HmBucket<K,V>> mask:word ok = err =
-  locals next:slots<HmBucket<K,V>> cap:word next_cap:word next_mask:word i:word dest:word hash:word bucket:ref<HmBucket<K,V>> tag:ref<word>
+private proc hm_rehash<K,V> in cells:slots<HmBucket<K,V>> mask:word next_cap:word ok = err =
+  locals next:slots<HmBucket<K,V>> cap:word next_mask:word i:word dest:word hash:word bucket:ref<HmBucket<K,V>> tag:ref<word>
   slots.capacity cap cells
-  le cap 9223372036854775807 else refused
-  add next_cap cap cap
+  eq next_cap cap -> done allocate
+allocate:
   slots.init next next_cap else refused
   sub next_mask next_cap 1
 scan_start:
@@ -173,9 +182,55 @@ finish:
   slots.release_empty cells else scan_start
   move next cells
   set mask next_mask
+done:
   return ok
 refused:
   return err
+end
+
+proc map_reserve<K,V> in map:HashMap<K,V> additional:word ok = err =
+  locals cells:slots<HmBucket<K,V>> mask:word live:word need:word cap:word
+  unpack map cells mask
+  slots.len live cells
+  add need live additional
+  lt need live -> refused size
+size:
+  add cap mask 1
+  call hm_buckets cap need else refused
+  call hm_rehash<K,V> cells mask cap else refused
+  pack map cells mask
+  return ok
+refused:
+  pack map cells mask
+  return err
+end
+
+proc map_shrink_to<K,V> in map:HashMap<K,V> minimum:word ok = err =
+  locals cells:slots<HmBucket<K,V>> mask:word live:word need:word cap:word limit:word
+  unpack map cells mask
+  add cap mask 1
+  shr limit cap 2
+  sub limit cap limit
+  le limit minimum -> done size
+size:
+  slots.len live cells
+  select.lt need live minimum minimum live
+  set cap 8
+  call hm_buckets cap need else refused
+  call hm_rehash<K,V> cells mask cap else refused
+done:
+  pack map cells mask
+  return ok
+refused:
+  pack map cells mask
+  return err
+end
+
+proc map_shrink_to_fit<K,V> in map:HashMap<K,V> ok = err =
+  locals zero:word
+  set zero 0
+  call map_shrink_to<K,V> map zero ?
+  return ok
 end
 
 proc map_contains<K:key,V> in map:HashMap<K,V> key:K found?:word ok map key found err map key
@@ -202,7 +257,9 @@ private proc hm_insert_at<K,V> in cells:slots<HmBucket<K,V>> mask:word pos:word 
   sub limit cap limit
   lt n limit -> insert grow
 grow:
-  call hm_grow<K,V> cells mask else refused
+  le cap 9223372036854775807 else refused
+  add cap cap cap
+  call hm_rehash<K,V> cells mask cap else refused
   drop pos
   call hm_gap<K,V> cells mask hash pos else refused
 insert:
