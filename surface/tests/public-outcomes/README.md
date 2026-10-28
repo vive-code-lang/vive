@@ -14,6 +14,12 @@ witnesses and four historical promotions were frozen at `7ab539a4`, before
 compiler edits. `34ccf770` corrects only the filename expectation for two legacy
 import-free diagnostics; codes and behavior remain unchanged.
 
+After merging Core through `c134a37d`, coherent tools built at `d3b571f7`
+re-admit all 28 main/promotion exports and pass the same 182 Reference
+observations. Every generated Core and C file is byte-identical to the original
+qualified artifact. The [separate reconciliation record](../../../docs/spec/results/surface-public-outcomes-reconciled.json)
+is a Reference replay and emission comparison, not a new native run.
+
 The first Clang/GCC replay attempts remain failed at the fourth promotion:
 its original `[2,1,3]` input contains error code 3, outside the preexisting
 `outcomes.Code = 0..1` declaration. The compiler's trap agrees with that contract;

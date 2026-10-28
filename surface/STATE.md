@@ -34,13 +34,14 @@ and adds two later valid holdouts. The earlier diagnostic correction `34ccf770`
 changes only two import-free filename expectations, not codes or acceptance.
 
 APIs, inline/shared emissions and source maps for 94 earlier exports match their
-preimplementation snapshots exactly. Core tools rebuilt at merge `e0b98201`
-include upstream drain/lookup/document-index work through `f5bf9f1b`; that build
-is distinct from the full qualification pin. Reconcile the subsequent endian-map
-release and check affected boundaries before publication. D36/C35 paired paths
-are handed to this update; preserve reviewed Core `2e107e4b`, 278 paths and all
-70 existing fixtures. Finish generated references, reader/atlas checks, publish
-small commits and verify the mandatory board receipt, then return shared paths.
+preimplementation snapshots exactly. Core tools rebuilt at `d3b571f7` include
+upstream work through `c134a37d`. All 28 main/promotion exports admit and reproduce
+byte-identical Core/C, with 182 matching Reference observations. This separate
+reconciliation is not a new native qualification. D36/C35 passes both generated
+specs, 256 unit groups, sixteen Chromium reader scenarios and the 238-page atlas
+(40,913 local links). Preserve reviewed Core `2e107e4b`, 278 paths and all 70
+existing fixtures. Publish these small commits, verify the board receipt and
+return shared spec paths, then continue the next bounded test/accounting slice.
 
 Read the [public outcome guide](tests/public-outcomes/README.md). No new policy
 syntax is introduced. Public owners, nested outcomes, Core-library outcome inputs

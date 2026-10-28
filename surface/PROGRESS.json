@@ -298,7 +298,7 @@
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
-    "step": "Finish D36/C35, reconcile current Core, publish and continue complete-cost experiments",
+    "step": "Publish D36/C35, then continue typed-policy costs and resource boundary holdouts",
     "published_checkpoint": "06a1e9405e32c09674f19a0f381256aa54e393f4",
     "contract_freeze": "7ab539a4",
     "diagnostic_correction": "34ccf770",
@@ -310,17 +310,20 @@
       "56 empty sanitizer execution batch logs",
       "94 earlier public APIs, inline/shared emissions and source maps unchanged",
       "Original failed promotion attempts retained; independent Code=0..1 correction and two later valid holdouts recorded",
-      "Core tools rebuilt at e0b98201 through f5bf9f1b, separately from full qualification"
+      "Core tools rebuilt at e0b98201 through f5bf9f1b, separately from full qualification",
+      "28 exports re-admit with byte-identical Core/C and 182 matching Reference observations at d3b571f7",
+      "256 unit groups; paired D36/C35; 16 Chromium reader scenarios; 238 atlas pages and 40,913 local links"
     ],
     "remaining": [
-      "Finish generated paired specs, unit/reader/atlas checks",
-      "Reconcile newer Core endian-map release and affected boundary checks",
       "Publish focused commits, verify board receipt and return shared paths",
+      "Extend independent input-before-effects coverage with real provider observations",
       "Measure complete typed-policy reuse and agent costs; continue beyond the visible 2.15x result"
     ],
     "paired_files": "Explicit Core Organization handoff; D36/C35 in progress; source review remains 2e107e4b",
     "continue_after_checkpoint": true,
-    "evidence": "docs/spec/results/surface-public-outcomes.json"
+    "evidence": "docs/spec/results/surface-public-outcomes.json",
+    "reconciled_core_tools": "d3b571f70571d193dc97752e35f2345123116ce1",
+    "reconciliation": "docs/spec/results/surface-public-outcomes-reconciled.json"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

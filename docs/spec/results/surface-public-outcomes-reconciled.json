@@ -1,0 +1,4408 @@
+{
+  "status": "passed",
+  "source": "d3b571f70571d193dc97752e35f2345123116ce1",
+  "core_tools": "d3b571f70571d193dc97752e35f2345123116ce1",
+  "comparison_source": "8e9c8718ed81f64410705777708f01b28f0ef3c6",
+  "comparison_core_tools": "06a1e9405e32c09674f19a0f381256aa54e393f4",
+  "runs": [
+    {
+      "id": "inline-identity",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "identity-empty",
+        "identity-value-zero",
+        "identity-value-upper",
+        "identity-pair-zero",
+        "identity-pair-distinct",
+        "identity-detail-upper",
+        "identity-detail-zero",
+        "identity-invalid-tag",
+        "identity-word-tag",
+        "identity-empty-pad-one",
+        "identity-empty-pad-two",
+        "identity-empty-pad-three",
+        "identity-value-pad-two",
+        "identity-value-pad-three",
+        "identity-pair-pad-three",
+        "identity-invalid-value",
+        "identity-invalid-pair-first",
+        "identity-invalid-pair-second",
+        "identity-invalid-detail-value",
+        "identity-invalid-detail-error",
+        "identity-invalid-detail-bool"
+      ],
+      "reference": [
+        {
+          "words": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            7,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            7,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            1,
+            3,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            1,
+            3,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            3,
+            7,
+            3,
+            1
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            7,
+            3,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            3,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            4,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            18446744073709551615,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            7,
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            7,
+            0,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            1,
+            3,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            8,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            4,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            0,
+            4,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            3,
+            8,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            3,
+            0,
+            4,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            3,
+            0,
+            0,
+            2
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-result",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "result-ok-zero",
+        "result-ok-upper",
+        "result-err-zero",
+        "result-err-upper",
+        "result-bad-tag",
+        "result-bad-ok",
+        "result-bad-err",
+        "result-err-not-success-domain"
+      ],
+      "reference": [
+        {
+          "words": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            7,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            7
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            3,
+            3,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            3
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            8
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            4
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            7
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-copied",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "copied-empty",
+        "copied-value",
+        "copied-pair",
+        "copied-detail",
+        "copied-bad-padding"
+      ],
+      "reference": [
+        {
+          "words": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            5,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            5,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            1,
+            3,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            1,
+            3,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            3,
+            7,
+            2,
+            1
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            7,
+            2,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            1,
+            3,
+            1
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-read",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "read-empty",
+        "read-value",
+        "read-pair",
+        "read-detail-value",
+        "read-detail-error",
+        "read-bad-padding",
+        "read-bad-bool"
+      ],
+      "reference": [
+        {
+          "words": [
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            7
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            7,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            4
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            1,
+            3,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            7
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            7,
+            2,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            7,
+            2,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            3,
+            7,
+            2,
+            2
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-pick",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "pick-left-ok",
+        "pick-right-err",
+        "pick-left-zero-err",
+        "pick-right-ok",
+        "pick-left-same-contract",
+        "pick-right-same-contract",
+        "pick-invalid-unused-tag",
+        "pick-invalid-unused-payload",
+        "pick-invalid-unused-left",
+        "pick-invalid-bool"
+      ],
+      "reference": [
+        {
+          "words": [
+            0,
+            7
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            7,
+            1,
+            3,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            3
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            7,
+            1,
+            3,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            0,
+            0,
+            7,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            0,
+            7
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            0,
+            0,
+            7,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            1
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            1,
+            1,
+            3,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            3
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            1,
+            1,
+            3,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            1,
+            2,
+            0,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            1,
+            1,
+            4,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            4,
+            0,
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            1,
+            0,
+            2,
+            2
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-sequence",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "sequence-distinct-positions",
+        "sequence-detail-error",
+        "sequence-refusal-positions",
+        "sequence-zero-refusal",
+        "sequence-selected-narrowing-trap",
+        "sequence-marker-narrowing-trap",
+        "sequence-invalid-first-tag",
+        "sequence-invalid-second-tag",
+        "sequence-invalid-marker"
+      ],
+      "reference": [
+        {
+          "words": [
+            3,
+            7,
+            3,
+            1
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            1,
+            2,
+            0,
+            0,
+            7,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            3,
+            4,
+            2,
+            1
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            7,
+            2,
+            0,
+            0,
+            4,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            3,
+            2,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            7,
+            0,
+            0,
+            1,
+            3,
+            2
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            0,
+            3,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            3,
+            3,
+            0,
+            1,
+            0,
+            3
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            3,
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            7
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            8
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-signal",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "signal-first",
+        "signal-second",
+        "signal-invalid",
+        "signal-word"
+      ],
+      "reference": [
+        {
+          "words": [
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1
+          ],
+          "ok": true,
+          "inputs": [
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            18446744073709551615
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-forward",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "forward-success",
+        "forward-zero-refusal",
+        "forward-refusal",
+        "forward-bad-tag",
+        "forward-bad-domain"
+      ],
+      "reference": [
+        {
+          "words": [
+            1,
+            7,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            7
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            3,
+            3,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            3
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            4
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-wrapper",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "wrapper-success",
+        "wrapper-zero-refusal",
+        "wrapper-refusal",
+        "wrapper-bad-domain",
+        "wrapper-bad-bool"
+      ],
+      "reference": [
+        {
+          "words": [
+            1,
+            7,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            7,
+            3,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            7,
+            0,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            3,
+            3,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            7,
+            3,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            8,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            2
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-constant",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "constant-unused-valid",
+        "constant-unused-nullary",
+        "constant-unused-bad-tag",
+        "constant-unused-bad-active",
+        "constant-unused-bad-padding"
+      ],
+      "reference": [
+        {
+          "words": [
+            7
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            7,
+            3,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            7
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            4,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            3,
+            7,
+            4,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-identity",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "identity-empty",
+        "identity-value-zero",
+        "identity-value-upper",
+        "identity-pair-zero",
+        "identity-pair-distinct",
+        "identity-detail-upper",
+        "identity-detail-zero",
+        "identity-invalid-tag",
+        "identity-word-tag",
+        "identity-empty-pad-one",
+        "identity-empty-pad-two",
+        "identity-empty-pad-three",
+        "identity-value-pad-two",
+        "identity-value-pad-three",
+        "identity-pair-pad-three",
+        "identity-invalid-value",
+        "identity-invalid-pair-first",
+        "identity-invalid-pair-second",
+        "identity-invalid-detail-value",
+        "identity-invalid-detail-error",
+        "identity-invalid-detail-bool"
+      ],
+      "reference": [
+        {
+          "words": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            7,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            7,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            1,
+            3,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            1,
+            3,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            3,
+            7,
+            3,
+            1
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            7,
+            3,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            3,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            4,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            18446744073709551615,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            7,
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            7,
+            0,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            1,
+            3,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            8,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            4,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            0,
+            4,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            3,
+            8,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            3,
+            0,
+            4,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            3,
+            0,
+            0,
+            2
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-result",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "result-ok-zero",
+        "result-ok-upper",
+        "result-err-zero",
+        "result-err-upper",
+        "result-bad-tag",
+        "result-bad-ok",
+        "result-bad-err",
+        "result-err-not-success-domain"
+      ],
+      "reference": [
+        {
+          "words": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            7,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            7
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            3,
+            3,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            3
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            8
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            4
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            7
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-copied",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "copied-empty",
+        "copied-value",
+        "copied-pair",
+        "copied-detail",
+        "copied-bad-padding"
+      ],
+      "reference": [
+        {
+          "words": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            5,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            5,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            1,
+            3,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            1,
+            3,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            3,
+            7,
+            2,
+            1
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            7,
+            2,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            1,
+            3,
+            1
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-read",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "read-empty",
+        "read-value",
+        "read-pair",
+        "read-detail-value",
+        "read-detail-error",
+        "read-bad-padding",
+        "read-bad-bool"
+      ],
+      "reference": [
+        {
+          "words": [
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            7
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            7,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            4
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            1,
+            3,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            7
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            7,
+            2,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            7,
+            2,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            3,
+            7,
+            2,
+            2
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-pick",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "pick-left-ok",
+        "pick-right-err",
+        "pick-left-zero-err",
+        "pick-right-ok",
+        "pick-left-same-contract",
+        "pick-right-same-contract",
+        "pick-invalid-unused-tag",
+        "pick-invalid-unused-payload",
+        "pick-invalid-unused-left",
+        "pick-invalid-bool"
+      ],
+      "reference": [
+        {
+          "words": [
+            0,
+            7
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            7,
+            1,
+            3,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            3
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            7,
+            1,
+            3,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            0,
+            0,
+            7,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            0,
+            7
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            0,
+            0,
+            7,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            1
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            1,
+            1,
+            3,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1,
+            3
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            1,
+            1,
+            3,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            1,
+            2,
+            0,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            1,
+            1,
+            4,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            4,
+            0,
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            1,
+            0,
+            2,
+            2
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-sequence",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "sequence-distinct-positions",
+        "sequence-detail-error",
+        "sequence-refusal-positions",
+        "sequence-zero-refusal",
+        "sequence-selected-narrowing-trap",
+        "sequence-marker-narrowing-trap",
+        "sequence-invalid-first-tag",
+        "sequence-invalid-second-tag",
+        "sequence-invalid-marker"
+      ],
+      "reference": [
+        {
+          "words": [
+            3,
+            7,
+            3,
+            1
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            1,
+            2,
+            0,
+            0,
+            7,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            3,
+            4,
+            2,
+            1
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            7,
+            2,
+            0,
+            0,
+            4,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            3,
+            2,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            7,
+            0,
+            0,
+            1,
+            3,
+            2
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            0,
+            3,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            3,
+            3,
+            0,
+            1,
+            0,
+            3
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            3,
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            7
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            8
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-signal",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "signal-first",
+        "signal-second",
+        "signal-invalid",
+        "signal-word"
+      ],
+      "reference": [
+        {
+          "words": [
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            1
+          ],
+          "ok": true,
+          "inputs": [
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            18446744073709551615
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-forward",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "forward-success",
+        "forward-zero-refusal",
+        "forward-refusal",
+        "forward-bad-tag",
+        "forward-bad-domain"
+      ],
+      "reference": [
+        {
+          "words": [
+            1,
+            7,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            7
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            3,
+            3,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            3
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1,
+            4
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-wrapper",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "wrapper-success",
+        "wrapper-zero-refusal",
+        "wrapper-refusal",
+        "wrapper-bad-domain",
+        "wrapper-bad-bool"
+      ],
+      "reference": [
+        {
+          "words": [
+            1,
+            7,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            7,
+            3,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            7,
+            0,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            3,
+            3,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            7,
+            3,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            8,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            2
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-constant",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "constant-unused-valid",
+        "constant-unused-nullary",
+        "constant-unused-bad-tag",
+        "constant-unused-bad-active",
+        "constant-unused-bad-padding"
+      ],
+      "reference": [
+        {
+          "words": [
+            7
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            7,
+            3,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            7
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            4,
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            3,
+            7,
+            4,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-promotion-0",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "0",
+        "1",
+        "2"
+      ],
+      "reference": [
+        {
+          "words": [
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            3
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            0
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-promotion-1",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "0",
+        "1"
+      ],
+      "reference": [
+        {
+          "words": [
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-promotion-2",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "0",
+        "1"
+      ],
+      "reference": [
+        {
+          "words": [
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            1,
+            2,
+            4
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "inline-promotion-3",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "reference": [
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            1,
+            3
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            3,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            3,
+            0,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            1,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            0,
+            7,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            7,
+            0
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-promotion-0",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "0",
+        "1",
+        "2"
+      ],
+      "reference": [
+        {
+          "words": [
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            3
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            0
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-promotion-1",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "0",
+        "1"
+      ],
+      "reference": [
+        {
+          "words": [
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            1
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-promotion-2",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "0",
+        "1"
+      ],
+      "reference": [
+        {
+          "words": [
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            0,
+            1,
+            2,
+            4
+          ],
+          "fault": null
+        }
+      ]
+    },
+    {
+      "id": "shared-promotion-3",
+      "core_identical": true,
+      "c_identical": true,
+      "case_ids": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "reference": [
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            2,
+            1,
+            3
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            3,
+            0,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            3,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [],
+          "ok": false,
+          "inputs": [
+            3,
+            0,
+            1
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            2,
+            1,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            2,
+            1,
+            0
+          ],
+          "fault": null
+        },
+        {
+          "words": [
+            0,
+            7,
+            0
+          ],
+          "ok": true,
+          "inputs": [
+            0,
+            7,
+            0
+          ],
+          "fault": null
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "label": "inline-identity-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "identity",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-identity.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-identity-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-identity.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-identity-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-identity.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-identity-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-identity.vive",
+        "surface_export",
+        "0,0,0,0",
+        "1,0,0,0",
+        "1,7,0,0",
+        "2,0,0,0",
+        "2,1,3,0",
+        "3,7,3,1",
+        "3,0,0,0",
+        "4,0,0,0",
+        "18446744073709551615,0,0,0",
+        "0,1,0,0",
+        "0,0,1,0",
+        "0,0,0,1",
+        "1,7,1,0",
+        "1,7,0,1",
+        "2,1,3,1",
+        "1,8,0,0",
+        "2,4,0,0",
+        "2,0,4,0",
+        "3,8,0,0",
+        "3,0,4,0",
+        "3,0,0,2"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-result-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "result",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-result.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-result-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-result.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-result-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-result.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-result-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-result.vive",
+        "surface_export",
+        "0,0",
+        "0,7",
+        "1,0",
+        "1,3",
+        "2,0",
+        "0,8",
+        "1,4",
+        "1,7"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-copied-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "copied",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-copied.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-copied-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-copied.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-copied-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-copied.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-copied-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-copied.vive",
+        "surface_export",
+        "0,0,0,0",
+        "1,5,0,0",
+        "2,1,3,0",
+        "3,7,2,1",
+        "2,1,3,1"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-read-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "read",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-read-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-read-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-read.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-read-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-read.vive",
+        "surface_export",
+        "0,0,0,0",
+        "1,7,0,0",
+        "2,1,3,0",
+        "3,7,2,1",
+        "3,7,2,0",
+        "0,0,1,0",
+        "3,7,2,2"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-pick-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "pick",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-pick.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-pick-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-pick.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-pick-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-pick.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-pick-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-pick.vive",
+        "surface_export",
+        "0,7,1,3,1",
+        "0,7,1,3,0",
+        "1,0,0,7,1",
+        "1,0,0,7,0",
+        "1,1,1,3,1",
+        "1,1,1,3,0",
+        "0,1,2,0,1",
+        "0,1,1,4,1",
+        "1,4,0,1,0",
+        "0,1,0,2,2"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-sequence-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "sequence",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-sequence.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-sequence-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-sequence.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-sequence-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-sequence.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-sequence-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-sequence.vive",
+        "surface_export",
+        "2,1,2,0,0,7,0",
+        "3,7,2,0,0,4,0",
+        "1,7,0,0,1,3,2",
+        "2,3,3,0,1,0,3",
+        "2,3,3,0,0,0,0",
+        "0,0,0,0,1,0,7",
+        "4,0,0,0,0,0,0",
+        "0,0,0,0,2,0,0",
+        "0,0,0,0,0,0,8"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-signal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "signal",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-signal.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-signal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-signal.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-signal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-signal.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-signal-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-signal.vive",
+        "surface_export",
+        "0",
+        "1",
+        "2",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-forward-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "forward",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-forward.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-forward-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-forward.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-forward-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-forward.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-forward-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-forward.vive",
+        "surface_export",
+        "0,7",
+        "1,0",
+        "1,3",
+        "2,0",
+        "1,4"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-wrapper-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "wrapper",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-wrapper.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-wrapper-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-wrapper.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-wrapper-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-wrapper.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-wrapper-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-wrapper.vive",
+        "surface_export",
+        "7,3,0",
+        "7,0,1",
+        "7,3,1",
+        "8,0,0",
+        "0,0,2"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-constant-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "constant",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-constant.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-constant-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-constant.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-constant-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-constant.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-constant-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-constant.vive",
+        "surface_export",
+        "3,7,3,1",
+        "0,0,0,0",
+        "4,0,0,0",
+        "3,7,4,1",
+        "0,0,0,1"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-identity-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "identity",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-identity.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-identity-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-identity.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-identity-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-identity.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-identity-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-identity.vive",
+        "surface_export",
+        "0,0,0,0",
+        "1,0,0,0",
+        "1,7,0,0",
+        "2,0,0,0",
+        "2,1,3,0",
+        "3,7,3,1",
+        "3,0,0,0",
+        "4,0,0,0",
+        "18446744073709551615,0,0,0",
+        "0,1,0,0",
+        "0,0,1,0",
+        "0,0,0,1",
+        "1,7,1,0",
+        "1,7,0,1",
+        "2,1,3,1",
+        "1,8,0,0",
+        "2,4,0,0",
+        "2,0,4,0",
+        "3,8,0,0",
+        "3,0,4,0",
+        "3,0,0,2"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-result-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "result",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-result.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-result-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-result.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-result-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-result.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-result-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-result.vive",
+        "surface_export",
+        "0,0",
+        "0,7",
+        "1,0",
+        "1,3",
+        "2,0",
+        "0,8",
+        "1,4",
+        "1,7"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-copied-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "copied",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-copied.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-copied-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-copied.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-copied-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-copied.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-copied-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-copied.vive",
+        "surface_export",
+        "0,0,0,0",
+        "1,5,0,0",
+        "2,1,3,0",
+        "3,7,2,1",
+        "2,1,3,1"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-read-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "read",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-read-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-read-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-read.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-read-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-read.vive",
+        "surface_export",
+        "0,0,0,0",
+        "1,7,0,0",
+        "2,1,3,0",
+        "3,7,2,1",
+        "3,7,2,0",
+        "0,0,1,0",
+        "3,7,2,2"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-pick-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "pick",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-pick.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-pick-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-pick.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-pick-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-pick.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-pick-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-pick.vive",
+        "surface_export",
+        "0,7,1,3,1",
+        "0,7,1,3,0",
+        "1,0,0,7,1",
+        "1,0,0,7,0",
+        "1,1,1,3,1",
+        "1,1,1,3,0",
+        "0,1,2,0,1",
+        "0,1,1,4,1",
+        "1,4,0,1,0",
+        "0,1,0,2,2"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-sequence-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "sequence",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-sequence.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-sequence-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-sequence.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-sequence-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-sequence.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-sequence-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-sequence.vive",
+        "surface_export",
+        "2,1,2,0,0,7,0",
+        "3,7,2,0,0,4,0",
+        "1,7,0,0,1,3,2",
+        "2,3,3,0,1,0,3",
+        "2,3,3,0,0,0,0",
+        "0,0,0,0,1,0,7",
+        "4,0,0,0,0,0,0",
+        "0,0,0,0,2,0,0",
+        "0,0,0,0,0,0,8"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-signal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "signal",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-signal.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-signal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-signal.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-signal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-signal.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-signal-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-signal.vive",
+        "surface_export",
+        "0",
+        "1",
+        "2",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-forward-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "forward",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-forward.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-forward-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-forward.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-forward-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-forward.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-forward-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-forward.vive",
+        "surface_export",
+        "0,7",
+        "1,0",
+        "1,3",
+        "2,0",
+        "1,4"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-wrapper-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "wrapper",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-wrapper.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-wrapper-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-wrapper.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-wrapper-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-wrapper.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-wrapper-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-wrapper.vive",
+        "surface_export",
+        "7,3,0",
+        "7,0,1",
+        "7,3,1",
+        "8,0,0",
+        "0,0,2"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-constant-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/source/entry.vive",
+        "--entry",
+        "constant",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-constant.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-constant-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-constant.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-constant-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-constant.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-constant-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-constant.vive",
+        "surface_export",
+        "3,7,3,1",
+        "0,0,0,0",
+        "4,0,0,0",
+        "3,7,4,1",
+        "0,0,0,1"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-0-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/inline-promotion-0/entry.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-promotion-0.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-promotion-0.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-0-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-promotion-0.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-0-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-promotion-0.vive",
+        "surface_export",
+        "0,3",
+        "1,0",
+        "2,0"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-1-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/inline-promotion-1/entry.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-promotion-1.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-1-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-promotion-1.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-1-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-promotion-1.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-1-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-promotion-1.vive",
+        "surface_export",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-2-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/inline-promotion-2/entry.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-promotion-2.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-2-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-promotion-2.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-2-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-promotion-2.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-2-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-promotion-2.vive",
+        "surface_export",
+        "0,1,2,3",
+        "0,1,2,4"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-3-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/inline-promotion-3/entry.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$ARTIFACTS/inline-promotion-3.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-3-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/inline-promotion-3.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-3-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/inline-promotion-3.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "inline-promotion-3-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/inline-promotion-3.vive",
+        "surface_export",
+        "2,1,3",
+        "3,0,0",
+        "3,0,1",
+        "2,1,0",
+        "0,7,0"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-0-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/shared-promotion-0/entry.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-promotion-0.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-promotion-0.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-0-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-promotion-0.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-0-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-promotion-0.vive",
+        "surface_export",
+        "0,3",
+        "1,0",
+        "2,0"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-1-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/shared-promotion-1/entry.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-promotion-1.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-1-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-promotion-1.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-1-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-promotion-1.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-1-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-promotion-1.vive",
+        "surface_export",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-2-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/shared-promotion-2/entry.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-promotion-2.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-2-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-promotion-2.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-2-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-promotion-2.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-2-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-promotion-2.vive",
+        "surface_export",
+        "0,1,2,3",
+        "0,1,2,4"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-3-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$PRIOR_ARTIFACTS/shared-promotion-3/entry.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$ARTIFACTS/shared-promotion-3.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-3-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$ARTIFACTS/shared-promotion-3.vive"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-3-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$ARTIFACTS/shared-promotion-3.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    },
+    {
+      "label": "shared-promotion-3-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$ARTIFACTS/shared-promotion-3.vive",
+        "surface_export",
+        "2,1,3",
+        "3,0,0",
+        "3,0,1",
+        "2,1,0",
+        "0,7,0"
+      ],
+      "exit_code": 0,
+      "stderr_bytes": 0
+    }
+  ],
+  "limitations": [
+    "Reference replay and byte comparisons only; no new native execution or timing claim.",
+    "Earlier native observations retain their original source/tool pins.",
+    "Reader report is modified by an independent browser check; compiler source matches committed HEAD."
+  ],
+  "reference_count": 182,
+  "end_source": "d3b571f70571d193dc97752e35f2345123116ce1"
+}
