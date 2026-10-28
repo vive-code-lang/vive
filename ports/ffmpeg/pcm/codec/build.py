@@ -50,7 +50,7 @@ def build(a):
                  "--disable-network", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
                  "--enable-protocol=file,pipe,md5", "--enable-filter=aresample,aformat,anull",
                  "--enable-muxer=" + formats + ",framecrc,crc,null", "--enable-demuxer=" + formats,
-                 "--enable-encoder=" + ",".join(CODECS), "--enable-decoder=" + ",".join(CODECS),
+                 "--enable-encoder=" + ",".join((*CODECS, "rawvideo")), "--enable-decoder=" + ",".join(CODECS),
                  "--cc=" + a.cc]
     if a.mode == "vive":
         patch = HERE / "ffmpeg.patch"
