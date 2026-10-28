@@ -182,7 +182,7 @@ control; implicit fault disposal does not justify implicit ordinary-return clean
 
 ## Direct-continuation alternative
 
-`continuation-source.json` freezes a second, not-yet-parsed source form with the
+`continuation-source.json` freezes a second source form, now parsed by the experimental probe, with the
 same five positive meanings and 26 refusal conditions. A body directly after the
 selected call is its success continuation; an optional `else` body handles its
 ordinary refusal. Either omitted body forwards that exit by identity. A written
