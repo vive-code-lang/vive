@@ -1,0 +1,37 @@
+{
+  "status": "passed",
+  "source_revision": "779c7fc3ce61b610c4a042d330ad4cd30693c907",
+  "core_tools_built_from": "779c7fc3ce61b610c4a042d330ad4cd30693c907",
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "checks": [
+    {
+      "id": "ordinary-return-requires-vacant-buffer",
+      "control": "compact.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/ordinary-return-requires-vacant-buffer-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/ordinary-return-requires-vacant-buffer-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/ordinary-return-requires-vacant-buffer-negative.vive:9: 'data' must be vacant\n"
+      }
+    }
+  ],
+  "source_only": true,
+  "surface_lowering": false,
+  "reference_execution": false,
+  "native_execution": false,
+  "working_changes": []
+}

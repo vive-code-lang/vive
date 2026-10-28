@@ -186,3 +186,13 @@ plus the actual public-CLI refusal. Its validator rejects erased context duties,
 invented numeric domains and changed rejection locations. Development preflights
 remain separate; the first preflight had an output-relative import-path error
 in the runner, repaired without changing any oracle.
+
+## Shorter independent Core control
+
+`compact.vive` uses `else done`, an ordinary private name and the same explicit
+buffer release. Its separate forwarder adapts that name only. Source/tools
+`779c7fc3` pass the [missing-release source pair](../../../../docs/spec/results/surface-operation-composition-cleanup.json)
+and [complete runtime receiver](../../../../docs/spec/results/surface-operation-composition-compact.json)
+(6/48 plus 18/18), matching the experimental body observations. Use
+`../split/control.py --composition-compact` for this mode. No fixture was weakened
+to shorten the Core source.

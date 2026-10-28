@@ -90,6 +90,15 @@ class OperationComposition(unittest.TestCase):
         next(c for c in changed['commands'] if c['label'] == key)['stdout'] = json.dumps(changed['observations'][key])+'\n'
         with self.assertRaises(AssertionError): validate_words(changed, ordering=True)
 
+    def test_compact_core_control_requires_explicit_ordinary_cleanup(self):
+        source = json.loads((RESULTS/'surface-operation-composition-cleanup.json').read_text())
+        runtime = json.loads((RESULTS/'surface-operation-composition-compact.json').read_text())
+        validate_source(source, compact=True)
+        validate(runtime, composition_compact=True)
+        changed = deepcopy(source)
+        changed['checks'][0]['negative']['stderr'] = 'unrelated parse error'
+        with self.assertRaises(AssertionError): validate_source(changed, compact=True)
+
 
 if __name__ == '__main__':
     unittest.main()
