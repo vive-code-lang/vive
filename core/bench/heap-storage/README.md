@@ -36,3 +36,20 @@ At 65,536 elements, the entries below are Vive time divided by Rust time. Each c
 | Scan empty, then fill | 1.342 / 1.347 | 1.559 / 1.419 |
 
 The timed source was `8bca0b2c`, using Clang 18.1.3 and Rust 1.88 with x86-64-v3. Each of the 64 cases has eight pairs balanced across both orders. Of 609 attempted pairs, 512 met the CPU-time and sibling-isolation thresholds. Rust was faster in both layouts for all 16 large payload/operation combinations. Run `python measure.py --out /tmp/vive-heap-storage` for the functional controls. Add `--cpu <logical-cpu>` to run the paired measurement. [All paired results](results/paired-rust.tsv) · [Allocation and digest controls](results/allocations.tsv) · [Rust method mapping](results/rust-methods.tsv)
+
+## C++20 and Rust on the same clock
+
+The C++20 control uses `std::vector` with `std::push_heap` and `std::pop_heap`. A scan reads the underlying elements in heap order. The two C++ reserve cases both call `vector::reserve` with the required capacity. Its owning element contains a pointer and a length, matching the 16-byte Vive and Rust resident descriptors on x86-64. Each owns one separate 16-byte payload. [C++ workload](clock.cpp)
+
+On Clang 18 and GCC 13, each toolchain passed 576 native executions, 64 Reference cases and 96 allocation histories. In the two growth cases C++ allocated a second backing and freed the first. Vive and Rust each used one backing and one realloc. All three released every payload.
+
+The timing used source `261612e0`, Clang 18.1.3 with libstdc++ 14, and Rust 1.88 at `-O3 -march=x86-64-v3` or its Rust equivalent. The sizes were 4,096 and 65,536. All six arm orders passed in each of the 64 cells. Of 462 attempted triples, 384 were admitted. Each of the 1,152 admitted children reached at least 99.71% CPU time relative to wall time and recorded zero busy ticks on its SMT sibling.
+
+| 65,536 elements | Vive / Rust, words | Vive / C++, words | Vive / Rust, owners | Vive / C++, owners |
+|---|---:|---:|---:|---:|
+| Build and pop | 1.360 / 1.355 | 0.936 / 0.973 | 1.552 / 1.416 | 1.218 / 1.197 |
+| Scan, then pop | 1.370 / 1.356 | 0.934 / 0.968 | 1.536 / 1.408 | 1.218 / 1.193 |
+| Build and clear | 2.200 / 2.260 | 2.179 / 2.215 | 1.346 / 1.093 | 0.902 / 0.879 |
+| Clear, refill and pop | 1.538 / 1.562 | 1.145 / 1.182 | 1.517 / 1.349 | 1.118 / 1.093 |
+
+Each pair gives driver-first and kernel-first link order. Keys increase during construction, so a new maximum rises to the root on every push. The other four modes, absolute times and interquartile bounds are in the complete tables. [Vive / Rust](results/261612e0-vive-rust.tsv) · [Vive / C++](results/261612e0-vive-cpp.tsv)

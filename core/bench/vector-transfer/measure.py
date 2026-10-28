@@ -28,7 +28,7 @@ def model(n, mode):
     return h, n
 
 
-def storage_counts(n, mode):
+def storage_counts(n, mode, _arm):
     if mode <= 4:
         return 2, int(mode == 2)
     if mode == 5:

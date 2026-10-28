@@ -30,4 +30,4 @@ def model(n, mode):
 
 if __name__ == "__main__":
     compare(HERE, {"suffix_word": False, "suffix_owner": True}, range(8), model,
-            "suffix", 807319, __doc__, storage_counts=lambda n, mode: (1, 0))
+            "suffix", 807319, __doc__)
