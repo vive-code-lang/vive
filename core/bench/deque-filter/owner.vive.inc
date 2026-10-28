@@ -1,11 +1,12 @@
 resource Resident id:word payload:owner
 
 private proc create_item in id:word item?:Resident ok = item err =
-  locals box:owner tag:word tail:word
+  locals box:owner tag:word tail:word identity:word
+  set identity id
   and tag id 3
   xor tail tag 90
   owner.from box tag tail else refused
-  pack item id box
+  pack item identity box
   return ok
 refused:
   return err

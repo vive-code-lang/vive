@@ -19,6 +19,7 @@ private proc revise in item:word mode:word tag:word ok = err =
 end
 
 private proc dispose_item in item:word ok - err -
+  drop item
   return ok
 end
 
@@ -30,5 +31,6 @@ private proc fold_item in item:word h:word ok h err h
   add h h id
   mul h h 33
   add h h tag
+  drop item
   return ok
 end
