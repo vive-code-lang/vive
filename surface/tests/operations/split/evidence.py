@@ -38,14 +38,16 @@ def expand_roles(baseline, record):
     return result
 
 
-def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False, composition_compact=False):
+def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False, composition_compact=False, continuation=False):
     assert sum((planned, surface, compact, literal, composition, composition_plan, role_plan, body_probe, composition_compact)) <= 1
+    assert not continuation or body_probe
     assert run['status'] == 'passed' and not run['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
     assert run['source_revision'] == run['core_tools_built_from']
     assert run['source_kind'] == ('generated Surface private operation forwarding' if surface else
                                  'compact hand-Core branch composition; Surface body not implemented' if composition_compact else
-                                 'experimental explicit source-body probe; outside public Surface loader' if body_probe else
+                                 ('experimental direct-continuation source probe; outside public Surface loader' if continuation
+                                  else 'experimental explicit source-body probe; outside public Surface loader') if body_probe else
                                  'generated closed selected-role plan; no Surface body admission' if role_plan else
                                  'generated internal branch plan; no Surface body admission' if composition_plan else
                                  'hand-Core branch composition; Surface body not implemented' if composition else
@@ -61,7 +63,7 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
     expected_receipts = {'clang-version', 'gcc-version'}
     for name in expected_receipts: passed(receipts[name])
     if body_probe:
-        source_corpus = json.loads((HERE.parent/'composition/body-source.json').read_text())
+        source_corpus = json.loads((HERE.parent/'composition'/('continuation-source.json' if continuation else 'body-source.json')).read_text())
         rows = run['body_sources']
         for kind in ('positive', 'negative'):
             assert [r['id'] for r in rows[kind]] == [c['id'] for c in source_corpus[kind]]
@@ -71,6 +73,7 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
                                               '$RUNS/baseline/'+case['id']+'.core.vive']
             contract = row['contract']
             assert contract['experimental'] is True and contract['public'] is False
+            assert contract.get('source_form', 'explicit') == ('continuation' if continuation else 'explicit')
             assert contract['bound_literals'] == {'value': 0}
             expected_ok = ['slot', 'observed', 'late'] if case['plan'] == 'existing explicit branch positive' else ['slot', 'data', 'late']
             expected_err = ['slot', 'both', 'hint'] if case['id'] == 'extra-refusal-word' else ['slot', 'both']
@@ -109,6 +112,7 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
                     for edge in expected_roles} == expected_roles
             contract = run['derived_contracts'][label]
             assert contract['public'] is False and contract['experimental'] is True
+            assert contract.get('source_form', 'explicit') == ('continuation' if continuation else 'explicit')
             assert contract['source_target'] == 'core.target_first'
             assert contract['bound_literals'] == {'value': 1 if label == 'wrong-local-value' else 0}
             assert contract['identity_forwarded_exits'] == ['err']
@@ -120,7 +124,7 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
             for role in ('both', 'notice', 'late'):
                 assert next(f for f in contract['roles'] if f['name'] == role)['anchor'] == 'slot'
             maps = run['source_maps'][label]
-            assert {m['line'] for m in maps} == {2, 4, 5, 6, 7}
+            assert {m['line'] for m in maps} == ({2, 3, 4, 5, 6} if continuation else {2, 4, 5, 6, 7})
             assert all(m['source'] == 'client.body.vive' and m['column'] > 0 for m in maps)
             assert [m['core_line'] for m in maps] == list(range(4, 4+len(maps)))
         if surface:

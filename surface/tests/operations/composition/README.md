@@ -196,3 +196,18 @@ and [complete runtime receiver](../../../../docs/spec/results/surface-operation-
 (6/48 plus 18/18), matching the experimental body observations. Use
 `../split/control.py --composition-compact` for this mode. No fixture was weakened
 to shorten the Core source.
+
+## Direct-continuation alternative
+
+`probe(..., syntax='continuation')` parses `continuation-source.json` with the same
+action checker and emitter. The body after the selected call handles success;
+`else` handles refusal. Omitted bodies forward the complete exit by identity,
+while written empty bodies reject. The declaration ends at its closing brace.
+All five sources have the same complete contracts, actions and emitted Core as
+their explicit-body controls; separate parses keep distinct lexical view objects.
+The same 26 source refusals retain their own frozen locations.
+
+Run `../split/control.py --body-probe --body-syntax continuation` for the separate
+public-query/Core/reference/native receiver. Its metadata identifies the source
+form, and source maps follow the shorter source's actual lines. Both source forms
+remain outside the public loader pending paired specification review.

@@ -79,6 +79,45 @@ class OperationBodies(unittest.TestCase):
             with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
                 validate(changed, body_probe=True)
 
+    def test_direct_continuations_preserve_all_explicit_plans(self):
+        corpus = json.loads((HERE/'continuation-source.json').read_text())
+        controls = {case['id']: case for case in self.corpus['positive']}
+        for case in corpus['positive']:
+            with self.subTest(case=case['id']):
+                body = probe(case['source'], self.library, syntax='continuation')
+                control = probe(controls[case['id']]['source'], self.library)
+                # Separate parses intentionally allocate distinct lexical views.
+                # Compare complete contracts/actions without merging slot identity.
+                self.assertEqual(body.plan.specialized, control.plan.specialized)
+                self.assertEqual(body.plan.boundary, control.plan.boundary)
+                self.assertEqual(body.plan.arms, control.plan.arms)
+                self.assertIsNot(body.plan.slots[0], control.plan.slots[0])
+                for plan in (body.plan, control.plan):
+                    root = next(s for s in plan.slots if s.name == plan.boundary.root)
+                    self.assertTrue(all(s.anchor is root for s in plan.slots if s.anchor is not None))
+                self.assertEqual(body.emit()[0], control.emit()[0])
+                context = body.contract(); expected = control.contract()
+                self.assertEqual(context.pop('source_form'), 'continuation')
+                expected.pop('source_form')
+                self.assertEqual(context, expected)
+
+    def test_continuation_refusals_keep_their_frozen_locations(self):
+        corpus = json.loads((HERE/'continuation-source.json').read_text())
+        base = (HERE/corpus['base']).read_text()
+        for case in corpus['negative']:
+            self.assertEqual(base.count(case['old']), 1)
+            with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
+                probe(base.replace(case['old'], case['new']), self.library,
+                      syntax='continuation', source_name='client.vive')
+            self.assertEqual((caught.exception.code, caught.exception.token.line), (case['code'], case['line']))
+
+    def test_written_empty_continuation_is_not_identity_forwarding(self):
+        for suffix in ('{}', 'else {}', '{} else { return (both); }'):
+            with self.subTest(suffix=suffix), self.assertRaises(Diagnostic) as caught:
+                probe('module completion; finish = core.target_first(value:0) '+suffix,
+                      self.library, syntax='continuation')
+            self.assertEqual(caught.exception.code, 'S_BODY_PLAN')
+
 
 if __name__ == '__main__':
     unittest.main()

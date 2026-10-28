@@ -15,10 +15,11 @@ class BodyProbe:
     plan: object
     positions: dict
     identity_edges: tuple
+    syntax: str
 
     def contract(self):
         boundary = self.plan.boundary
-        return dict(public=False, experimental=True,
+        return dict(public=False, experimental=True, source_form=self.syntax,
             source_target='core.'+self.plan.specialized.operation.procedure,
             bound_literals=dict(self.plan.specialized.literals),
             roles=[dict(name=f.name, core_type=f.core_type, anchor=f.anchor,
@@ -40,8 +41,10 @@ class BodyProbe:
         return prefix+body, sorted(mappings, key=lambda row: row['core_line'])
 
 
-def probe(source, library, *, source_name=None):
+def probe(source, library, *, source_name=None, syntax='explicit'):
     """Parse one closed candidate and elaborate to the existing checked plan."""
+    if syntax not in ('explicit', 'continuation'):
+        raise ValueError('unknown operation-body source probe')
     p = Parser(source, allow_imports=True, source_name=source_name)
 
     def raw():
@@ -82,13 +85,10 @@ def probe(source, library, *, source_name=None):
     except ValueError as error:
         fail('S_BODY_SCOPE', str(error), target)
     reserved = {f.name for f in operation.formals}
-    p.take('{'); arms, positions, arm_tokens = {}, {}, {}
-    while p.token.text != '}':
-        arm = p.token
-        if arm.text not in ('ok', 'err'):
-            fail('S_BODY_SCOPE', 'select an ordinary ok or err body', arm)
-        p.take()
-        if arm.text in arms: fail('S_DUPLICATE', 'duplicate ordinary exit body', arm)
+    arms, positions, arm_tokens = {}, {}, {}
+
+    def parse_arm(edge, arm):
+        if edge in arms: fail('S_DUPLICATE', 'duplicate ordinary exit body', arm)
         p.take('{'); actions, locals_ = [], set()
         while p.token.text != '}':
             token = p.token
@@ -123,10 +123,23 @@ def probe(source, library, *, source_name=None):
                 value = raw()
                 if p.token.text != ';': fail('S_BODY_WORD', 'raw-word initializers cannot contain expressions', p.token)
                 p.take(';'); locals_.add(local.text); action = {'set': local.text, 'value': value}
-            positions[(arm.text, len(actions))] = token
+            positions[(edge, len(actions))] = token
             actions.append(action)
-        p.take('}'); arms[arm.text] = actions; arm_tokens[arm.text] = arm
-    p.take('}'); p.take(';')
+        p.take('}'); arms[edge] = actions; arm_tokens[edge] = arm
+
+    if syntax == 'explicit':
+        p.take('{')
+        while p.token.text != '}':
+            arm = p.token
+            if arm.text not in ('ok', 'err'):
+                fail('S_BODY_SCOPE', 'select an ordinary ok or err body', arm)
+            p.take(); parse_arm(arm.text, arm)
+        p.take('}'); p.take(';')
+    else:
+        if p.token.text == '{': parse_arm('ok', name)
+        if p.token.text == 'else':
+            arm = p.take(); parse_arm('err', arm)
+
     if p.token.text != '<eof>' or not arms:
         fail('S_BODY_SCOPE', 'the probe requires one declaration with at least one explicit body', p.token)
     identity = tuple(edge for edge in ('ok', 'err') if edge not in arms)
@@ -137,4 +150,4 @@ def probe(source, library, *, source_name=None):
     except BranchPlanError as error:
         token = positions.get((error.edge, error.action_index), arm_tokens.get(error.edge, name))
         fail('S_BODY_PLAN', str(error), token)
-    return BodyProbe(module, name, library, plan, positions, identity)
+    return BodyProbe(module, name, library, plan, positions, identity, syntax)

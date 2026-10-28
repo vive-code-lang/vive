@@ -30,7 +30,10 @@ def main():
     parser.add_argument('--role-plan', action='store_true', help='emit a closed selected-role plan; no Surface body parsing')
     parser.add_argument('--body-probe', action='store_true', help='compile experimental body source outside the public Surface loader')
     parser.add_argument('--composition-compact', action='store_true', help='use the shorter independently admitted Core body with explicit release')
+    parser.add_argument('--body-syntax', choices=('explicit', 'continuation'), default='explicit')
     args = parser.parse_args()
+    if args.body_syntax != 'explicit' and not args.body_probe:
+        parser.error('--body-syntax requires --body-probe')
     if sum((args.planned, args.surface, args.compact, args.literal, args.composition, args.composition_plan, args.role_plan, args.body_probe, args.composition_compact)) > 1:
         parser.error('select only one source mode')
     composition = args.composition or args.composition_plan or args.role_plan or args.body_probe or args.composition_compact
@@ -44,7 +47,8 @@ def main():
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
         source_kind=('generated Surface private operation forwarding' if args.surface else
                      'compact hand-Core branch composition; Surface body not implemented' if args.composition_compact else
-                     'experimental explicit source-body probe; outside public Surface loader' if args.body_probe else
+                     ('experimental direct-continuation source probe; outside public Surface loader' if args.body_syntax == 'continuation'
+                      else 'experimental explicit source-body probe; outside public Surface loader') if args.body_probe else
                      'generated closed selected-role plan; no Surface body admission' if args.role_plan else
                      'generated internal branch plan; no Surface body admission' if args.composition_plan else
                      'hand-Core branch composition; Surface body not implemented' if args.composition else
@@ -145,19 +149,19 @@ def main():
                 path.write_text(provider)
                 interface = json.loads(run(label+'-body-query', [ROOT/'surface/vive', 'core-api', path,
                     '--core-query', 'compiled', '--lake', lake]))
-                candidate = (fixtures/'body-candidate.vive').read_text()
+                candidate = (fixtures/('continuation-candidate.vive' if args.body_syntax == 'continuation' else 'body-candidate.vive')).read_text()
                 assert candidate.count('value:0') == 1
                 if label == 'wrong-local-value': candidate = candidate.replace('value:0', 'value:1')
                 (directory/'client.body.vive').write_text(candidate)
                 library = CoreLibrary(path, interface, directory)
                 if label == 'baseline':
                     from compiler.frontend import Diagnostic
-                    sources = json.loads((fixtures/'body-source.json').read_text())
+                    sources = json.loads((fixtures/('continuation-source.json' if args.body_syntax == 'continuation' else 'body-source.json')).read_text())
                     rows = report['body_sources'] = {'positive': [], 'negative': []}
                     for case in sources['positive']:
                         source_name = case['id']+'.body.vive'
                         (directory/source_name).write_text(case['source'])
-                        parsed = probe(case['source'], library, source_name=source_name)
+                        parsed = probe(case['source'], library, source_name=source_name, syntax=args.body_syntax)
                         emitted, mapped = parsed.emit()
                         unit_path = directory/(case['id']+'.core.vive'); unit_path.write_text(emitted)
                         run('body-source-'+case['id'], [CORE/'.lake/build/bin/vive', 'check', unit_path])
@@ -168,7 +172,7 @@ def main():
                         source = candidate.replace(case['old'], case['new'])
                         (directory/source_name).write_text(source)
                         try:
-                            probe(source, library, source_name=source_name)
+                            probe(source, library, source_name=source_name, syntax=args.body_syntax)
                         except Diagnostic as error:
                             assert (error.code, error.token.line) == (case['code'], case['line'])
                             rows['negative'].append(dict(id=case['id'], diagnostic=error.record()))
@@ -176,7 +180,7 @@ def main():
                             raise AssertionError('source refusal admitted: '+case['id'])
                     run('body-public-cli', [ROOT/'surface/vive', 'check', directory/'client.body.vive'], expected_exit=2)
                     assert json.loads(report['commands'][-1]['stderr'])['diagnostic']['code'] == 'S_SYNTAX'
-                body = probe(candidate, library, source_name='client.body.vive')
+                body = probe(candidate, library, source_name='client.body.vive', syntax=args.body_syntax)
                 implementation, mappings = body.emit()
                 report.setdefault('source_maps', {})[label] = mappings
                 report.setdefault('derived_contracts', {})[label] = body.contract()
