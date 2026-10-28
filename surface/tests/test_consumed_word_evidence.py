@@ -23,7 +23,7 @@ class ConsumedWordEvidence(unittest.TestCase):
             validate(record)
 
     def test_reconciled_values_match_original_execution(self):
-        for suffix in ('reconciled', 'current'):
+        for suffix in ('reconciled', 'current', 'head'):
             replay = expand(json.loads(REPORT.with_name(f'surface-consumed-words-{suffix}.json').read_text()))
             self.assertEqual(set(replay['qualified']), {'clang', 'gcc'})
             for cc, record in replay['qualified'].items():

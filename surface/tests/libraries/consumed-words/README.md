@@ -48,6 +48,11 @@ stopped at the source-identity preflight because the Core spec changed after the
 build pin; no behavior cases ran in that launch. A cached build at the actual
 D40 source aligned the pin before the qualified run.
 
+The [final integration replay](../../../../docs/spec/results/surface-consumed-words-head.json)
+at `63942e63` repeats the same complete matrix and controls after the shared
+identifier, lazy key-template, Reference cursor and host-range updates through
+`75888df9`. Both compilers still match every original observation.
+
 Before implementation, all three providers passed real Core admission and the
 checked query, but Surface rejected their consumed-input shape specifically.
 The retaining provider separately passed 64 Reference / 192 native observations
