@@ -73,9 +73,31 @@ end""", 'borrowed parameter cannot be rebound'),
                      '  locals start:word\n  set start 0\n  call window_begin<word> view start pos ?\n  return ok\nend\n')
     accepted([TOOLS / 'vive', 'check', entry])
     refused = run([TOOLS / 'nativeC', 'export', entry, 'boundary', 'vive_boundary'])
-    assert refused.returncode == 1 and not refused.stdout, refused.stderr
+    assert refused.returncode == 1 and not refused.stdout and 'word or borrowed word/byte views' in refused.stderr, refused.stderr
     return len(mutations) + len(declarations) + 1
 
+
+
+def file_cases(tmp, cc, flags):
+    library = HERE / 'file/file.vive'
+    client = HERE / 'file/client.vive'
+    entry = [TOOLS / 'nativeC', 'export', client, 'file_case', 'vive_file_case', '--trust-foreign-module']
+    wrong = run([*entry, client])
+    assert wrong.returncode == 1 and not wrong.stdout and 'requires host trust' in wrong.stderr
+    (tmp / 'checked.inc').write_text(accepted([*entry, library]))
+    exe = tmp / 'file-host'
+    accepted([cc, '-std=c11', *flags, '-I', CORE / 'runtime', '-I', tmp, HERE / 'file/host.c', '-o', exe])
+    trace = accepted([exe]).splitlines()
+    assert len(trace) == 8  # Each row checks the actual descriptor and its final kernel state.
+
+    src = client.read_text()
+    (tmp / 'file.vive').write_text(library.read_text())
+    for name, statement in [('drop', 'drop pos\n  jump done'), ('fault', 'fault')]:
+        bad = tmp / (name + '-live-file.vive')
+        bad.write_text(src.replace('call end_file view pos refused -> done pending', statement))
+        result = run([TOOLS / 'vive', 'check', bad])
+        assert result.returncode == 1 and "'ReadPosition' has no implicit disposer" in result.stderr, result.stderr
+    return trace
 
 def main(args):
     source = HERE / 'probe.vive'
@@ -114,7 +136,8 @@ def main(args):
         data = ''.join(f'{a} {b} {c}\n' for a, b, c in cases)
         output = accepted([exe], input=data).splitlines()
         assert output == [str(v) if v is not None else 'err' for v in expected]
-    print(f'{len(cases)} slice geometries, 4 branch/reopen histories in Reference and native, {rejected} rejected programs')
+        file_trace = file_cases(tmp, args.cc, flags)
+    print(f'{len(cases)} slice geometries, 4 branch/reopen histories in Reference and native, {rejected} source/export refusals, {len(file_trace)} real-file paths and 3 rejected file operations')
 
 
 if __name__ == '__main__':
