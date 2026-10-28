@@ -98,16 +98,26 @@ def lines(exe, cases, *args):
 def negative(tmp):
     module = os.path.relpath(CORE / "std/vector_into_iter.vive", tmp)
     examples = {
-        "drain-advance": ("proc bad in d:VectorDrain<word> x?:word ok = x err =\n"
+        "drop-drain-parent": ("proc bad in d:VectorDrain<word> x?:word ok = x err =\n"
             "  locals r:ref<VectorDrain<word>> s:slice<word>\n  ref.local r d\n"
             "  call vector_drain_slice<word> r s else refused\n  drop r\n"
             "  call vector_drain_next<word> d x -> yes no\nyes:\n  drop s\n  return ok\n"
-            "no:\n  drop s\n  return err\nrefused:\n  drop r\n  return err", "live read span or reference"),
-        "cursor-after-child": ("proc bad in c:compact<word> x?:word ok = x err =\n"
+            "no:\n  drop s\n  return err\nrefused:\n  drop r\n  return err", "'r' has a live read span or reference"),
+        "drop-slice-parent": ("proc bad in c:compact<word> x?:word ok = x err =\n"
             "  locals s:slice<word> r:ref<word>\n  slice.open s c 0 1 else refused\n"
             "  slice.get r s 0 else miss\n  drop s\n  compact.next_back c x -> yes no\n"
             "yes:\n  drop r\n  return ok\nno:\n  drop r\n  return err\n"
-            "miss:\n  drop s\nrefused:\n  return err", "live read span or reference"),
+            "miss:\n  drop s\nrefused:\n  return err", "'s' has a live read span or reference"),
+        "drain-advance": ("proc bad in d:VectorDrain<word> x?:word ok = x err =\n"
+            "  locals r:ref<VectorDrain<word>> s:slice<word>\n  ref.local r d\n"
+            "  call vector_drain_slice<word> r s else refused\n"
+            "  call vector_drain_next<word> d x -> yes no\nyes:\n  drop s\n  drop r\n  return ok\n"
+            "no:\n  drop s\nrefused:\n  drop r\n  return err", "'d' has a live read span or reference"),
+        "cursor-backed-element": ("proc bad in c:compact<word> x?:word ok = x err =\n"
+            "  locals s:slice<word> r:ref<word>\n  slice.open s c 0 1 else refused\n"
+            "  slice.get r s 0 else miss\n  compact.next_back c x -> yes no\n"
+            "yes:\n  drop r\n  drop s\n  return ok\nno:\n  drop r\n"
+            "miss:\n  drop s\nrefused:\n  return err", "'c' has a live read span or reference"),
         "wrong-parent": ("proc bad in a:ref<compact<word>> b:ref<compact<word>> s?:slice<word>@b "
             "ok = s err =\n  slice.open s a 0 0 else refused\n  return ok\nrefused:\n  return err", "must derive from"),
         "wrong-element": ("proc bad in c:compact<word> ok = err =\n  locals s:slice<owner>\n"
