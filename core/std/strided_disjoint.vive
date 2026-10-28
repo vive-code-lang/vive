@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import strided_range.vive
+
+# Rows are described in increasing address order, by their lowest byte and
+# nonnegative pitch. Their half-open endpoint must fit in one machine word.
+private proc grid_end in base:word width:word rows:word pitch:word end?:word ok = end err =
+  locals limit:word valid?:word last:word span:word
+  lt pitch 0x8000000000000000 ?
+  le rows 1 -> extent separated
+separated: le width pitch ?
+extent: set limit 0xffffffffffffffff
+  call byte_rows_within base limit width rows pitch valid ?
+  eq valid 1 ?
+  sub last rows 1
+  mul span last pitch
+  add span span width
+  add end base span
+  return ok
+end
+
+# Return 0 for separate envelopes, 1 for disjoint active rows in overlapping
+# envelopes, or 2 for intersecting active bytes. Touching endpoints are disjoint.
+proc byte_rows_relation in left:word lwidth:word lrows:word lpitch:word right:word rwidth:word rrows:word rpitch:word kind?:word ok = kind err =
+  locals lend?:word rend?:word a:word b:word an:word bn:word end:word
+  eq lwidth 0 -> separate next_width
+next_width: eq rwidth 0 -> separate counts
+counts: eq lrows 0 -> separate other_count
+other_count: eq rrows 0 -> separate bounds
+bounds: call grid_end left lwidth lrows lpitch lend ?
+  call grid_end right rwidth rrows rpitch rend ?
+  le lend right -> separate other_bound
+other_bound: le rend left -> separate start
+start: set a left
+  set b right
+  set an lrows
+  set bn rrows
+row: le a b -> left_first right_first
+left_first: add end a lwidth
+  le end b else overlap
+  sub an an 1
+  eq an 0 -> interleaved step_left
+step_left: add a a lpitch
+  jump row
+right_first: add end b rwidth
+  le end a else overlap
+  sub bn bn 1
+  eq bn 0 -> interleaved step_right
+step_right: add b b rpitch
+  jump row
+separate: set kind 0
+  return ok
+interleaved: set kind 1
+  return ok
+overlap: set kind 2
+  return ok
+end

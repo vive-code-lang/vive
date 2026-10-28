@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import byte_copy.vive
+import strided_disjoint.vive
+
+# A signed-pitch read can span two immutable regions separated by an
+# inaccessible interval. Empty rows require no storage. An empty suffix
+# describes the ordinary case of one contiguous allocation.
+proc byte_rows_readable in first:word prefix_len:word suffix_at:word suffix_len:word width:word rows:word pitch:word ok = err =
+  locals extent:word fits?:word low:word step:word distance:word gap:word active_width:word active_rows:word relation?:word
+  eq width 0 -> done count
+count: eq rows 0 -> done storage
+storage: eq suffix_len 0 -> single split
+single: call byte_rows_within first prefix_len width rows pitch fits ?
+  eq fits 1 ?
+  return ok
+split: le prefix_len suffix_at ?
+  add extent suffix_at suffix_len
+  le suffix_at extent ?
+  call byte_rows_within first extent width rows pitch fits ?
+  eq fits 1 ?
+  set low first
+  set step pitch
+  lt pitch 0x8000000000000000 -> grid descending
+descending: sub step 0 pitch
+  sub distance rows 1
+  mul distance distance step
+  sub low first distance
+grid: set active_width width
+  set active_rows rows
+  le width step -> relation_check contiguous
+# Overlapping or repeated input rows cover one continuous interval.
+contiguous: sub distance rows 1
+  mul distance distance step
+  add active_width width distance
+  set active_rows 1
+  set step 0
+relation_check: sub gap suffix_at prefix_len
+  call byte_rows_relation low active_width active_rows step prefix_len gap 1 0 relation -> classified check_row
+classified: lt relation 2 ?
+done: return ok
+# INT64_MIN has no positive signed pitch. The checked extent can contain at
+# most two such rows. Compare their active bytes directly with the gap.
+check_row: le suffix_at low -> next_row before_gap
+before_gap: add distance low active_width
+  le distance prefix_len ?
+next_row: sub active_rows active_rows 1
+  eq active_rows 0 -> done advance_row
+advance_row: add low low step
+  jump check_row
+end
+
+# Pack the active rows in display order. Validate both views before writing
+# any byte. The fast path copies all tightly packed rows in one operation.
+proc byte_copy_rows in prefix:bytes suffix:bytes dst:mutbytes first:word pitch:word width:word rows:word suffix_at:word copied?:word ok = copied err =
+  locals left:word right:word capacity:word room:word rem:word total:word at:word pos:word n:word start:word
+  eq width 0 -> empty count
+count: eq rows 0 -> empty views
+empty: set copied 0
+  return ok
+views: bytes.len left prefix
+  bytes.len right suffix
+  call byte_rows_readable first left suffix_at right width rows pitch ?
+  bytes.len capacity dst
+  divmod room rem capacity width ?
+  le rows room ?
+  mul total width rows
+  eq right 0 -> tight init
+tight: eq pitch width -> bulk single
+bulk: call byte_copy prefix[first,total] dst[0,total] copied ?
+  return ok
+single: set at first
+  set pos 0
+single_row: lt pos total else done
+  call byte_copy_bulk prefix[at,width] dst[pos,width] n ?
+  drop n
+  add pos pos width
+  add at at pitch
+  jump single_row
+init: set at first
+  set pos 0
+row: lt pos total else done
+  lt at left -> from_prefix from_suffix
+from_prefix: sub room left at
+  le width room -> whole joined
+whole: call byte_copy_bulk prefix[at,width] dst[pos,width] n ?
+  jump next
+# An empty gap can put the boundary between the two reads inside a row.
+joined: call byte_copy_bulk prefix[at,room] dst[pos,room] n ?
+  sub rem width room
+  add start pos room
+  drop n
+  call byte_copy_bulk suffix[0,rem] dst[start,rem] n ?
+  jump next
+from_suffix: sub start at suffix_at
+  call byte_copy_bulk suffix[start,width] dst[pos,width] n ?
+next: drop n
+  add pos pos width
+  add at at pitch
+  jump row
+done: set copied pos
+  return ok
+end
