@@ -1,0 +1,46 @@
+import ../../std/slice_clone.vive
+
+proc words in n:word first:word stop:word copies:word one:word result?:word ok = result err =
+  locals src:Vector<word> dest:Vector<word> root:ref<Vector<word>> view:slice<word> i:word value:word h:word
+  buffer.init src n else refused
+  set i 0
+fill:
+  lt i n else open
+  add value i 7
+  buffer.put src value else discard_src
+  add i i 1
+  jump fill
+open:
+  ref.local root src
+  call vector_slice<word> root first stop view else invalid
+  drop root
+  eq one 0 -> repeat single
+repeat:
+  call slice_repeat_word view copies dest else no_dest
+  jump release
+single:
+  call slice_to_vec_word view dest else no_dest
+release:
+  drop view
+  drop src
+  buffer.len h dest
+drain:
+  buffer.take dest value else done
+  mul h h 33
+  add h h value
+  drop value
+  jump drain
+done:
+  drop dest
+  set result h
+  return ok
+invalid:
+  drop root
+  jump discard_src
+no_dest:
+  drop view
+discard_src:
+  drop src
+refused:
+  return err
+end
