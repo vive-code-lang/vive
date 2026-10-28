@@ -41,24 +41,29 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
     | some .word => ["set arg context", s!"call {spec.mapper} sample arg else refused"]
     | some .bytes => [s!"call {spec.mapper} sample context else refused"]
     | none => [s!"call {spec.mapper} sample else refused"]
-  -- Keep the destination cursor increasing. The source index changes by whole elements.
-  let (more, index) := if spec.reverseInput then
-    ("eq count 0 -> done element", ["sub count count 1", s!"mul read count {spec.input.bytes}"])
-  else ("lt read length -> element done", [])
-  -- Existing maps retain their scalar reference steps. The borrowed-table form
-  -- reads and writes one checked element at a time in its declared layout.
+  -- Existing maps retain their scalar reference steps. In-place borrowed maps
+  -- share a cursor, so the remaining-byte test proves both accesses fit.
   let borrowed := spec.capture == some .bytes
+  let sharedCursor := borrowed && spec.inPlace
+  let written := if sharedCursor then "read" else "written"
+  let (loop, index) := if sharedCursor then
+    (["sub left length read", s!"lt left {spec.input.bytes} -> done element"], [])
+  else if spec.reverseInput then
+    (["eq count 0 -> done element"], ["sub count count 1", s!"mul read count {spec.input.bytes}"])
+  else (["lt read length -> element done"], [])
   let (load, store) := if borrowed then
-    ([s!"bytes.read sample {src} read {spec.input.spelling} else refused", s!"add read read {spec.input.bytes}"],
-     [s!"bytes.write {dst} written {spec.output.spelling} sample else refused", s!"add written written {spec.output.bytes}"])
+    let advance := if sharedCursor then [] else [s!"add read read {spec.input.bytes}"]
+    ([s!"bytes.read sample {src} read {spec.input.spelling} else refused"] ++ advance,
+     [s!"bytes.write {dst} {written} {spec.output.spelling} sample else refused",
+      s!"add {written} {written} {spec.output.bytes}"])
   else (loadElement spec.input src, storeElement spec.output dst)
   let blocks := [
     ("", [s!"bytes.len length {src}", s!"divmod count residue length {spec.input.bytes} else refused",
       "eq residue 0 else refused"] ++
-      capacity ++ ["set read 0", "set written 0"]),
-    ("loop", [more]),
+      capacity ++ ["set read 0", if sharedCursor then "le read length else refused" else "set written 0"]),
+    ("loop", loop),
     ("element", index ++ load ++ invoke ++ store ++ ["jump loop"]),
-    ("done", ["set out written", "return ok"]),
+    ("done", [s!"set out {written}", "return ok"]),
     ("refused", ["return err"])]
   let mut labels := []
   let mut body := #[]
@@ -68,7 +73,8 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
       body := body.push { location, words := line.splitOn " " }
   let inputs := views ++ spec.capture.toList.map (fun c => slot "context" c.ty true)
   let names := inputs.map (·.name)
-  let locals := ["length", "count", "residue", "read", "written", "sample"] ++ (if borrowed then [] else ["byte"]) ++
+  let locals := ["length", "count", "residue", "read", if sharedCursor then "left" else "written", "sample"] ++
+    (if borrowed then [] else ["byte"]) ++
     (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capture == some .word then ["arg"] else [])
   return {
     name, origin, location, isPrivate, params := [], labels := labels.reverse, body,

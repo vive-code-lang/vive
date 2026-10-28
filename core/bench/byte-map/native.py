@@ -65,6 +65,7 @@ private proc lookup in x:word table:bytes ok = err =
 end
 map lookup_output u8 u8 lookup with bytes
 map lookup_inplace inplace u8 lookup with bytes
+map lookup_words inplace u16be lookup with bytes
 """
 
 
@@ -161,14 +162,16 @@ def main():
                     for name, _, src, dst, context, status in inplace)
         rows += ["captured_output 1,2 0,6,0,7 4 5", "inplace_unary 0,1,0,2 0,2,0,3 4"]
         rows += ["lookup_output 2,0 14,10 2 10,12,14", "lookup_output 1,3 12,231 err 10,12,14",
-                 "lookup_inplace 2,0 14,10 2 10,12,14", "lookup_inplace 1,3 12,3 err 10,12,14"]
+                 "lookup_inplace 2,0 14,10 2 10,12,14", "lookup_inplace 1,3 12,3 err 10,12,14",
+                 "lookup_words 0,2,0,1 0,14,0,12 4 10,12,14", "lookup_words 0,1,0,3 0,12,0,3 err 10,12,14",
+                 "lookup_words 0,1,0 0,1,0 err 10,12,14"]
         expected = temp / "reference.txt"
         expected.write_text("\n".join(rows))
         subprocess.run(["lake", "env", "lean", "--run", HERE / "Compare.lean", source, expected],
                        cwd=CORE, check=True)
         units = []
         for name in ("exercise", "partial_table", "exercise_inplace", "captured_output", "inplace_unary",
-                     "map_u24be_u24le", "lookup_output", "lookup_inplace"):
+                     "map_u24be_u24le", "lookup_output", "lookup_inplace", "lookup_words"):
             unit = temp / f"{name}.c"
             with unit.open("w") as stream:
                 subprocess.run([args.bin_dir / "nativeC", "export", source, name, "vive_" + name],
