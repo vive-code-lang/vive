@@ -82,6 +82,30 @@ class OperationUnits(unittest.TestCase):
                 check(case['source'])
             self.assertEqual(caught.exception.code, case['diagnostic'])
 
+    def test_pending_values_are_range_checked_before_guard_elision(self):
+        # Review holdout: a saved Result is copied on return without a later
+        # payload guard, so the source checker must reject its bad literal now.
+        source = SOURCE.replace('domain Done = 0..0;',
+            'domain Done = 0..0; domain Small = 0..10;').replace(
+            'retire(view slot:Slot, take ready:Ready) -> Result[Done,Done]',
+            'retire(view slot:Slot, take ready:Ready) -> Result[Small,Done]')
+        for value in (0, 10, 11):
+            body = (f'early:Result[Small,Done]:=Ok({value}); '
+                    'closed:=close_ready(slot,ready); return early;')
+            candidate = source.replace('return close_ready(slot,ready);', body)
+            if value <= 10:
+                emit_unit(check(candidate), 'retire')
+            else:
+                self.refused(candidate, 'S_CONSTANT', 'outside domain Small')
+        self.refused(source.replace('return close_ready(slot,ready);',
+            'n:Small:=11; closed:=close_ready(slot,ready); return Ok(n);'),
+            'S_CONSTANT', 'outside domain Small')
+
+    def test_tail_loop_does_not_invent_a_consumed_fallthrough(self):
+        self.refused(SOURCE.replace('return close_ready(slot,ready);',
+            'while true { return close_ready(slot,ready); }'),
+            'S_RETURN', 'without returning')
+
     def test_no_other_call_or_propagation_can_abandon_a_pending_duty(self):
         helper = '\nhelper()->Done { return 0; }\n'
         self.refused(SOURCE.replace('return close_ready(slot,ready);',
