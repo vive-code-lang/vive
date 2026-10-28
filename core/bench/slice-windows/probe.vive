@@ -1,0 +1,110 @@
+import ../../std/slice_windows.vive
+
+private proc window_sum in w:slice<owner> h:word ok = err =
+  locals i:word n:word item:ref<owner> id:word tail:word
+  slice.len n w
+  mul h h 33
+  add h h n
+  set i 0
+next:
+  lt i n else done
+  slice.get item w i else bad
+  ref.load id item 0 else held
+  ref.load tail item 1 else held
+  drop item
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h tail
+  add i i 1
+  jump next
+held:
+  drop item
+bad:
+  return err
+done:
+  return ok
+end
+
+# An iterator may be returned on the error exit. It still has the exact
+# descriptor supplied for data.
+private proc on_error<T> in data:slice<T> width:word it?:SliceWindows<T>@data ok data width err data width it
+  call slice_windows<T> data width it -> made declined
+made:
+  return err
+declined:
+  return ok
+end
+
+proc windows_trace in n:word first:word length:word width:word pattern:word h?:word ok = h err =
+  locals vec:Vector<owner> box:owner i:word second:word data:slice<owner> iter:SliceWindows<owner>@data w:slice<owner> held:slice<owner> bits:word which:word count:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else outer
+  xor second i 90
+  owner.from box i second else discard
+  buffer.put vec box else bad_box
+  add i i 1
+  jump fill
+outer:
+  slice.open data vec first length else discard
+  call on_error<owner> data width iter -> bad_outer consume
+consume:
+  set bits pattern
+  set h 7
+  # Read the first window again after taking a second overlapping window.
+  call slice_windows_next<owner> data iter held else exhausted
+  call slice_windows_next_back<owner> data iter w else last
+  call window_sum w h else bad_two
+  drop w
+last:
+  call window_sum held h else bad_held
+  drop held
+next:
+  call slice_windows_len<owner> data iter count else bad_iter
+  mul h h 33
+  add h h count
+  drop count
+  and which bits 1
+  shr bits bits 1
+  eq which 0 -> front back
+front:
+  call slice_windows_next<owner> data iter w -> sum exhausted
+back:
+  call slice_windows_next_back<owner> data iter w -> sum exhausted
+sum:
+  call window_sum w h else bad_w
+  drop w
+  jump next
+exhausted:
+  call slice_windows_next_back<owner> data iter w -> unexpected finish
+unexpected:
+  drop w
+  jump bad_iter
+finish:
+  drop iter
+  drop data
+  drop vec
+  return ok
+bad_two:
+  drop w
+bad_held:
+  drop held
+  jump bad_iter
+bad_w:
+  drop w
+bad_iter:
+  drop h
+  drop iter
+bad_outer:
+  drop data
+discard:
+  drop vec
+  return err
+bad_box:
+  drop box
+  jump discard
+refused:
+  return err
+end
