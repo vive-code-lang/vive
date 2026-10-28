@@ -2,11 +2,11 @@ import Vive.Values.ByteLayout
 
 namespace Vive.Values.Native
 
-/-- Fixed-size memcpy permits an unaligned native load or store. Three-byte
-    integers have no matching C type; assemble exactly their three bytes. -/
+/-- Use an unaligned copy for native integer widths and assemble other widths
+    from exactly the bytes in the field. -/
 private def nativeOrder (layout : ByteLayout) (native : (String → String) → List String)
     (portable : List String) : List String :=
-  if layout.bytes == 1 || layout.bytes == 3 then portable else
+  if ![2, 4, 8].contains layout.bytes then portable else
     let order := if layout.bigEndian then "VV_BIG_WORD" else "VV_LITTLE_WORD"
     let convert := fun value => order ++ "(" ++ toString (layout.bytes * 8) ++ ", " ++ value ++ ")"
     ["#ifdef " ++ order] ++ native convert ++ ["#else"] ++ portable ++ ["#endif"]

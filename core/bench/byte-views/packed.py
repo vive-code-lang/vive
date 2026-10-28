@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 LAYOUTS = [(1, "little", "u8")] + [
     (size, order, f"u{size * 8}{suffix}")
-    for size in (2, 3, 4, 8) for order, suffix in (("little", "le"), ("big", "be"))
+    for size in (2, 3, 4, 6, 8) for order, suffix in (("little", "le"), ("big", "be"))
 ]
 DATA = bytes.fromhex("81f405ea346bc91e0082bf7a")
 MAX = (1 << 64) - 1

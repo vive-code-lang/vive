@@ -4,4 +4,5 @@ import storage
 layouts U16Order l:u16le b:u16be
 layouts U24Order l:u24le b:u24be
 layouts U32Order l:u32le b:u32be
+layouts U48Order l:u48le b:u48be
 layouts U64Order l:u64le b:u64be
