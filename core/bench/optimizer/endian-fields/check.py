@@ -8,7 +8,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "byte-views"))
-from packed import LAYOUTS, MAX
+from field_layouts import LAYOUTS, MAX, export_fields
 
 
 def program():
@@ -74,12 +74,7 @@ def reference(core, source, inputs, work):
 
 def native(args, source, inputs):
     names = sorted({row[0] for row in inputs})
-    units = []
-    for name in names:
-        unit = args.work / (name + ".c")
-        with unit.open("w") as f:
-            subprocess.run([args.compiler, "export", source, name, "vive_" + name], stdout=f, check=True)
-        units.append(unit)
+    units = export_fields(args.compiler, source, args.work, names)
     library = args.work / "fields.so"
     flags = ["-U__BYTE_ORDER__"] if args.portable else []
     if args.no_swap:

@@ -4,15 +4,9 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from field_layouts import CORE, DATA, LAYOUTS, MAX, export_fields
 
 HERE = Path(__file__).resolve().parent
-CORE = HERE.parents[1]
-LAYOUTS = [(1, "little", "u8")] + [
-    (size, order, f"u{size * 8}{suffix}")
-    for size in (2, 3, 4, 6, 8) for order, suffix in (("little", "le"), ("big", "be"))
-]
-DATA = bytes.fromhex("81f405ea346bc91e0082bf7a")
-MAX = (1 << 64) - 1
 PROCEDURE = """proc {name} in src:{view} offset:word hit?:word out?:word ok = hit out err =
   bytes.read offset src offset {layout} -> found short
 found:
@@ -76,12 +70,7 @@ def main():
         corpus = work / "cases"
         corpus.write_text("\n".join(cases))
         subprocess.run(["lake", "env", "lean", "--run", HERE/"Packed.lean", src, corpus], cwd=CORE, check=True)
-        emitted = []
-        for name in exports:
-            unit = work / f"{name}.c"
-            with unit.open("w") as output:
-                subprocess.run([args.bin_dir/"nativeC", "export", src, name, "vive_"+name], stdout=output, check=True)
-            emitted.append(unit)
+        emitted = export_fields(args.bin_dir/"nativeC", src, work, exports)
         host = work / "host.c"
         host.write_text(HOST % ("\n".join(decls), ",".join(map(str, DATA)), "\n".join(expressions)))
         san = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if args.sanitize else []

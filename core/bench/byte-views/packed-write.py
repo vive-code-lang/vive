@@ -8,7 +8,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from packed import CORE, DATA, LAYOUTS, MAX
+from field_layouts import CORE, DATA, LAYOUTS, MAX, export_fields
 
 PROCEDURE = """proc put_{layout} in dst:mutbytes offset:word value:word out?:word ok = out err =
   bytes.write dst offset {layout} value else failed
@@ -69,14 +69,9 @@ def check(work, source, layouts, bin_dir, sanitize):
     cases.write_text('\n'.join(f'{name} {byte_text(src)} {offset} {value} {int(ok)} {byte_text(out)}'
         for name, src, offset, value, ok, out in rows))
     subprocess.run(['lake', 'env', 'lean', '--run', HERE/'packed-write.lean', source, cases], cwd=CORE, check=True)
-    units, decls = [], []
-    for _, _, layout in layouts:
-        name = 'put_' + layout
-        unit = work/(name + '.c')
-        with unit.open('w') as output:
-            subprocess.run([bin_dir/'nativeC', 'export', source, name, 'vive_'+name], stdout=output, check=True)
-        units.append(unit)
-        decls.append(f'store vive_{name};')
+    names = ['put_' + layout for _, _, layout in layouts]
+    units = export_fields(bin_dir/'nativeC', source, work, names)
+    decls = [f'store vive_{name};' for name in names]
     calls = [f'    verify(vive_{name}, {len(src)}, UINT64_C({offset}), UINT64_C({value}), {int(ok)}, '
              + ('(const uint8_t[]){'+byte_text(out)+'}' if out else 'NULL') + ');'
              for name, src, offset, value, ok, out in rows]
