@@ -57,8 +57,12 @@ New provider/local collisions reject at the original source position. All ten
 positive bodies preserve their emitted Core, source maps and complete contracts
 relative to `52fe5225`; this comparison is not a new native qualification.
 
-The latest full project-environment suite passes **424 tests**, including the
-fresh-provider, continuation evidence and complete-frame cases. Latest paired static checks pass
+The latest full project-environment suite passes **430 tests**, including the
+context selection, fresh-provider, continuation evidence and complete-frame cases.
+Incoming Core/stdlib work through `e3eae222` is preserved in merge `1f1e0543`;
+all 76 operation tests and a fresh complete provider query pass on that merge.
+The query agrees with the historical receiver, without claiming a new runtime run.
+Latest paired static checks pass
 20 contracts, 42 retained features, 24 resource profiles and 311 reviewed sources.
 The last atlas check covered 293 pages/51,432 local links. These records are not
 claims about unrun future revisions or general native correctness.
@@ -80,11 +84,17 @@ The pinned [source accounting](authoring/operations/README.md) records 43/94 tok
 for the continuation fragment (about 2.19×), versus 48/94 for explicit bodies, on
 both encodings. Charging the provider leaves only about 3.6% fewer tokens for the
 continuation. The aggregate source and whole-agent gates remain open. The paid
-authoring cohort stays stopped. Continue operation-scoped context cards and broader
-composition without hiding provider, helper, failure or repair costs.
+authoring cohort stays stopped. The offline [context study](authoring/operations/CONTEXT.md)
+at `03fe3f4e` now preserves full selected metadata and transitive nominal closure.
+It saves about 78% over the full JSON query for one operation, but shared context
+reduces the client saving to only about 8%. The table candidate adds only 4–5%
+for that case; keep ordinary metadata as the next integration direction.
+Two behavior-breaking stale-event controls retain the entire checked query.
+Do not treat a custody card as an intent, authentication or fault-safety proof.
 
-Next: prepare the concrete [admission proposal](tests/operations/composition/ADMISSION.md)
-and public-loader integration for the next paired-spec handoff. Preserve all
+Core has acknowledged the concrete [admission proposal](tests/operations/composition/ADMISSION.md)
+as next after D53 publication and will explicitly return the paired paths.
+Next: integrate the public loader after that handback, preserving all
 independent controls and actual public-CLI refusal until admission is reviewed.
 The driver still supplies receipts and settles/recycles the late duty; complete
 Surface lifecycle authoring, external event adapters and broader multi-outcome

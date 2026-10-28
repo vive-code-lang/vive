@@ -176,3 +176,11 @@ The separately qualified direct-continuation variant reduces that fragment to
 matched finite observations. Provider-inclusive savings remain about 3.6%.
 The aggregate and whole-agent gates are still open, and work continues beyond
 this local ratio. Both experimental forms remain outside the public loader.
+
+The [operation-context comparison](authoring/operations/CONTEXT.md) adds the same
+complete selected contract to both clients. Source plus JSON retrieval totals
+590/641 tokens (cl100k) and 600/651 (o200k), Surface/Core: about 8% fewer. For
+this 43/94-token pair, any common context above eight tokens removes the isolated
+2× ratio. This arithmetic is a limitation of this development fragment, not a
+forecast for larger tasks. Continue useful-client and repair-cost work rather
+than hiding shared context or weakening resource obligations to improve the ratio.

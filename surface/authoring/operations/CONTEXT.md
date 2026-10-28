@@ -63,3 +63,41 @@ dependencies; its tabular candidate round-trips the formal objects. The runner
 requires both qualified finite receivers before comparing their clients. Dirty
 study source produces a labeled preflight. Retain a clean committed-source
 result separately; this never reruns or relabels the original native evidence.
+
+## Recorded screen
+
+The [clean accounting record](../../../docs/spec/results/surface-operation-context-counts.json)
+uses study revision `03fe3f4e`, actual query receipts from `b2a8c640`, and the
+independent compact Core receiver at `779c7fc3`. Both finite receivers agree.
+Each cell below is **cl100k / o200k** request-plus-reply tokens, including limits
+and the table legend where used:
+
+| Requested scope | Full query | Selected JSON | Selected table |
+| --- | --- | --- | --- |
+| Target completion | 2,457 / 2,489 | 547 / 557 | 524 / 530 |
+| Completion, acknowledgement, reuse and close | 2,457 / 2,489 | 1,083 / 1,094 | 997 / 998 |
+| All public operations | 2,457 / 2,489 | 2,464 / 2,500 | 2,121 / 2,128 |
+
+Selecting one operation saves about 78% against the full JSON query. The extra
+table encoding saves only 4–5% over that selection; its larger-scope savings are
+about 8–15%. Requesting every operation as a selected JSON list slightly loses
+to the full query. These comparisons do not establish that an agent can complete
+its task from declarations alone, and the full provider source is itself shorter
+than the full query. Its 1,331/1,312 tokens remain separately disclosed.
+
+With the same selected JSON charged to both qualified clients, totals are
+**590/641** (cl100k) and **600/651** (o200k), Surface/Core: only about 8% fewer
+tokens. The table gives 567/618 and 573/624. None includes the full implementation,
+receiver or an agent session. Adding the same context cost `C` to the isolated
+43/94-token clients retains a 2× ratio only when `C ≤ 8`; trimming this one
+declaration cannot satisfy the complete-task target.
+
+Both stale-event controls retain the *entire* query. The target mutation changes
+3/6 matched Reference and 3/6 allocation-allowed Clang observations; the ack
+mutation changes 6/6 in each. Baseline allocation-denied cases remain in the
+original receiver, outside these matched mutant comparisons.
+
+The immediate direction is selective retrieval with ordinary metadata, larger
+independent client tasks, and explicit behavior evidence. Keep the table as an
+experiment until agent reliability justifies a second encoding. Neither a new
+public schema nor a winning whole-agent result follows from this screen.

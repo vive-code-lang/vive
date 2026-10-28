@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "operation-parser-separated-context-next",
-    "summary": "Pure branch parsing is separated from fresh checked-provider elaboration. All 10 positives preserve emitted Core/maps/contracts vs52fe5225; 424 unit tests and static paired specs pass. Public admission still waits for shared-spec handback; required-context and broader composition remain next.",
+    "status": "operation-context-screened-admission-next",
+    "summary": "Offline context selection preserves all chosen facts and transitive nominals. One-operation query retrieval saves ~78%, but source plus common context saves only ~8%; custody-equal stale-event mutants still differ behaviorally. 430 tests pass; 76 operation tests and a fresh query pass after preserving Core/stdlib through e3eae222. Core has accepted the body proposal as next after D53 handback.",
     "paths": [
       "surface/compiler/operation_branches.py",
       "surface/tests/operations/composition",
@@ -304,16 +304,20 @@
       "surface/STATE.md",
       "surface/PROGRESS.json",
       "surface/compiler/operation_bodies.py",
-      "surface/tests/test_operation_bodies.py"
+      "surface/tests/test_operation_bodies.py",
+      "surface/authoring/operations",
+      "surface/tests/test_operation_context.py"
     ],
     "next": [
-      "Prepare the concrete paired-spec/public-loader admission handoff without editing Core-owned shared files",
-      "Continue operation-scoped context-card and broader-client accounting; the isolated 2.19x fragment does not satisfy the aggregate or whole-agent gate"
+      "Receive published D53 handback, review incoming shared contracts, then integrate qualified continuation source through the public loader with full independent CLI/behavior gates",
+      "Expand complete client workloads and ordinary selected-contract retrieval; do not add table encoding or restart the paid cohort on this offline result alone"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "52fe522595685f1b30153cbbad8763cbee5502a6",
-    "admission_proposal": "surface/tests/operations/composition/ADMISSION.md"
+    "published_checkpoint": "f1d7e99a",
+    "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
+    "context_study": "surface/authoring/operations/CONTEXT.md",
+    "context_evidence": "docs/spec/results/surface-operation-context-counts.json"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

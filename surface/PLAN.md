@@ -643,10 +643,21 @@ identity-forwarded exits. Core still owns the shared paired-spec paths; obtain
 the requested handback before public admission. The independent review exposed
 and helped repair positional return-order and diagnostic defects before that step.
 
-Its [source screen](authoring/operations/README.md#explicit-body-experiment) is
-48 tokens versus 94 for the shorter admitted Core control, and roughly 3.2%
-fewer when the provider is charged. Continue direct-continuation syntax and
-operation-scoped context-card comparisons; do not treat this fragment as a token
-gate pass. Every candidate must retain explicit exchange refusal, exact roots,
-raw-word restrictions and matched independent runtime observations. Broader
-owning composition, event adapters and complete lifecycle authoring remain open.
+Its [source screen](authoring/operations/README.md#explicit-body-experiment) now
+qualifies direct continuations at 43 tokens versus 94 for the shorter admitted
+Core control, with only about 3.6% saved when the provider is charged. The
+[context screen](authoring/operations/CONTEXT.md) selects complete declarations
+for both languages: roughly 78% fewer retrieval tokens for one operation, but
+only about 8% fewer tokens for the client plus that shared context. Defer a new
+table encoding; its extra one-operation saving is only 4–5%. Identical custody
+queries survive two stale-event behavior mutations, so provider intent and
+independent behavior evidence remain separate from typed contract retrieval.
+
+Next admit the qualified continuation through the reviewed public loader, then
+expand independent client tasks beyond this fragment. Compare complete useful
+control flow and lifecycle work, including the same helpers and retrieval options
+for direct Core. Measure repair and failure cost when an authoring study is
+authorized; the stopped paid cohort remains stopped. Preserve explicit exchange
+refusal, exact roots, raw-word restrictions and matched runtime observations.
+Broader owning composition, event adapters and complete lifecycle authoring remain
+open, as do the aggregate and whole-agent minimum gates.

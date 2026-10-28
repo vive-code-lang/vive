@@ -84,3 +84,9 @@ This exceeds 2× only for one development fragment. It does not establish the
 held-out source or whole-agent gate, public body admission or a complete
 lifecycle client. Continue required-context and broader composition work; do not
 stop at this local ratio or remove safety information to improve it.
+
+The [operation-context screen](CONTEXT.md) now charges complete selected contracts
+equally to both clients. Selection removes about 78% of the full JSON query for
+one operation, but client-plus-selected-context savings are only about 8%.
+Identical checked declarations also survive two behavior-breaking stale-event
+mutations. Preserve separate behavior evidence and continue larger client work.
