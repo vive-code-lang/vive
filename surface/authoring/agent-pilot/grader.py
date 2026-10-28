@@ -12,8 +12,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 CORE = ROOT / 'core'
 sys.path.insert(0, str(HERE.parent))
-sys.path.insert(0, str(ROOT / 'surface/tests'))
 from oracles import expected, inputs
+sys.path.insert(0, str(ROOT / 'surface/tests'))
 from propagation.transport import caller
 
 
