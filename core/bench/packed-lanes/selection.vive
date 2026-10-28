@@ -1,0 +1,53 @@
+import storage
+private proc project in v:word shift:word ok = err =
+  shr v v shift
+  and v v 255
+  return ok
+end
+map lane2le u16le u8 project with word
+map lane2be u16be u8 project with word
+map lane3le u24le u8 project with word
+map lane3be u24be u8 project with word
+map lane4le u32le u8 project with word
+map lane4be u32be u8 project with word
+private proc mask254 in v:word shift:word ok = err =
+  shr v v shift
+  and v v 254
+  return ok
+end
+map othermask u16le u8 mask254 with word
+private proc swapped in v:word shift:word ok = err =
+  shr v shift v
+  and v v 255
+  return ok
+end
+map backwardsargs u16le u8 swapped with word
+private proc stop_at_marker in v:word shift:word ok = err =
+  eq v 4660 -> refusal keep
+keep: shr v v shift
+  and v v 255
+  return ok
+refusal: return err
+end
+map fallible u16le u8 stop_at_marker with word
+proc marked in src:bytes dst:mutbytes shift:word out?:word ok = out err =
+  locals owner:owner count?:word
+  owner.new owner 1 -> run failed
+run: call lane3be src dst shift count else close
+  eq count 0 -> finish mark
+mark: bytes.store dst 0 173 else close
+finish: add out count 17
+  drop owner
+  return ok
+close: drop owner
+failed: return err
+end
+proc refused in src:bytes dst:mutbytes shift:word out?:word ok = out err =
+  locals owner:owner count?:word
+  owner.new owner 1 -> run failed
+run: call lane4le src dst shift count else close
+  eq count 0 -> close mark
+mark: bytes.store dst 0 173 else close
+close: drop owner
+failed: return err
+end
