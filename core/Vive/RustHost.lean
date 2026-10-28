@@ -197,8 +197,11 @@ private def emit (s : Schema) (p : Compiled (rules s)) (name : String) : Result 
     | _ => throw "host leaves cannot call, fork or observe external branch state"
   let body ← RustControl.emit (f.blocks.map fun (_,ins) => successors ins) code
   return String.intercalate "\n" (lines ++ [body,"}"])
-def compile (source name : String) : Result String := do
+def prepare (source : String) : Result (String → Result String) := do
   let (s,doc) ← parse source
   let p ← Frontend.elaborate (rules s) (fun _ => resolver) doc
-  emit s p name
+  return emit s p
+
+def compile (source name : String) : Result String := do
+  (← prepare source) name
 end Vive.RustHost
