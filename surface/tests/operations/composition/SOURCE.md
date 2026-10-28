@@ -96,3 +96,24 @@ for this closed experiment.
 
 These are inspirations, not a novelty claim or a dependency choice. The next
 decision depends on matched behavior, source cost and agent reliability.
+
+## Bounded selected-role experiment
+
+`role-cases.json` freezes the next internal comparison before implementation.
+Select an output-only word buffer on exactly one ordinary exit of the checked
+operation. The body can initialize local raw words, exchange with that buffer
+under an explicit refusal policy, dispose of the selected buffer and return its
+replacement words. Every unselected role is inaccessible to that body and is
+forwarded unchanged in its original position. The other exit is an identity
+continuation. Generated complete branches must still pass ordinary Core checks.
+
+The twenty neighbors target captured or shadowed duties, the exact root, spent
+receipts, hidden literal operands, wrong edges, unconsumed selected backing and
+omitted exchange-refusal policy. Returning or reconstructing an untouched role
+inside the body is rejected rather than interpreted as another ownership claim.
+The complete generated contract must match the existing explicit-branch control.
+
+This is a closed, syntax-independent experiment. It introduces no general row
+polymorphism, callback capture, owning Surface body or storable product. A body
+that needs a second resource must use a separately reviewed wider profile; the
+experiment must not infer permission to access that resource from its type.

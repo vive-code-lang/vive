@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "status": "preimplementation closed selected-role corpus; no Surface source syntax",
+  "positive": {
+    "edge": "ok",
+    "role": "data",
+    "actions": [
+      {
+        "set": "observed",
+        "value": 777
+      },
+      {
+        "exchange": "data",
+        "index": 0,
+        "word": "observed",
+        "refusal": "continue"
+      },
+      {
+        "drop": "data"
+      },
+      {
+        "return": [
+          "observed"
+        ]
+      }
+    ]
+  },
+  "expected_contract": {
+    "entry": [
+      "slot",
+      "both",
+      "notice"
+    ],
+    "ok": [
+      "slot",
+      "observed",
+      "late"
+    ],
+    "err": [
+      "slot",
+      "both"
+    ],
+    "observed_type": "word",
+    "late_type": "LateAck",
+    "late_anchor": "slot"
+  },
+  "negative": [
+    {
+      "id": "select-missing-edge",
+      "mutation": {
+        "edge": "cancelled"
+      }
+    },
+    {
+      "id": "select-unavailable-role",
+      "mutation": {
+        "edge": "err"
+      }
+    },
+    {
+      "id": "select-exact-root",
+      "mutation": {
+        "role": "slot"
+      }
+    },
+    {
+      "id": "select-opaque-duty",
+      "mutation": {
+        "role": "late"
+      }
+    },
+    {
+      "id": "select-hidden-literal",
+      "mutation": {
+        "role": "value"
+      }
+    },
+    {
+      "id": "drop-protected-duty",
+      "mutation": {
+        "prepend": {
+          "drop": "late"
+        }
+      }
+    },
+    {
+      "id": "drop-protected-root",
+      "mutation": {
+        "prepend": {
+          "drop": "slot"
+        }
+      }
+    },
+    {
+      "id": "capture-spent-receipt",
+      "mutation": {
+        "prepend": {
+          "drop": "notice"
+        }
+      }
+    },
+    {
+      "id": "shadow-protected-duty",
+      "mutation": {
+        "prepend": {
+          "set": "late",
+          "value": 0
+        }
+      }
+    },
+    {
+      "id": "shadow-other-exit",
+      "mutation": {
+        "prepend": {
+          "set": "both",
+          "value": 0
+        }
+      }
+    },
+    {
+      "id": "shadow-hidden-literal",
+      "mutation": {
+        "prepend": {
+          "set": "value",
+          "value": 0
+        }
+      }
+    },
+    {
+      "id": "read-protected-duty",
+      "mutation": {
+        "replace_action": {
+          "index": 1,
+          "with": {
+            "exchange": "data",
+            "index": 0,
+            "word": "late",
+            "refusal": "continue"
+          }
+        }
+      }
+    },
+    {
+      "id": "replace-root-through-return",
+      "mutation": {
+        "return": [
+          "slot"
+        ]
+      }
+    },
+    {
+      "id": "return-untouched-duty",
+      "mutation": {
+        "return": [
+          "observed",
+          "late"
+        ]
+      }
+    },
+    {
+      "id": "return-selected-without-consumption",
+      "mutation": {
+        "remove_action": 2,
+        "return": [
+          "observed",
+          "data"
+        ]
+      }
+    },
+    {
+      "id": "omit-selected-consumption",
+      "mutation": {
+        "remove_action": 2
+      }
+    },
+    {
+      "id": "omit-refusal-policy",
+      "mutation": {
+        "replace_action": {
+          "index": 1,
+          "with": {
+            "exchange": "data",
+            "index": 0,
+            "word": "observed"
+          }
+        }
+      }
+    },
+    {
+      "id": "duplicate-replacement",
+      "mutation": {
+        "return": [
+          "observed",
+          "observed"
+        ]
+      }
+    },
+    {
+      "id": "unreturned-local",
+      "mutation": {
+        "prepend": {
+          "set": "forgotten",
+          "value": 0
+        }
+      }
+    },
+    {
+      "id": "action-after-return",
+      "mutation": {
+        "append": {
+          "set": "orphan",
+          "value": 0
+        }
+      }
+    }
+  ]
+}
