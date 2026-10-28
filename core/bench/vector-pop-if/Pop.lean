@@ -7,10 +7,10 @@ private def backing (cap : Nat) (values : Array Value) (item : Option Value) : S
   #[some (.buffer cap values), item]
 
 private theorem take_step (policy : RunPolicy) (mem : Memory) (cap : Nat) (values : Array Value) :
-    runOp policy (backing cap values none) mem (.take 0 1) =
-      match values.back? with
-      | none => .ok ⟨false, backing cap values none, mem⟩
-      | some tail => .ok ⟨true, backing cap values.pop (some tail), mem⟩ := by
+    let s := backing cap values none
+    runOp policy s mem (.take 0 1) = (do
+      let some tail := values.back? | return ⟨false, s, mem⟩
+      return ⟨true, (s.set! 0 (some (.buffer cap values.pop))).set! 1 (some tail), mem⟩) := by
   rfl
 
 private theorem put_step (policy : RunPolicy) (mem : Memory) (cap : Nat) (values : Array Value) (tail : Value) :
@@ -25,21 +25,22 @@ theorem empty_refuses (policy : RunPolicy) (mem : Memory) (cap : Nat) :
   rw [take_step]
   rfl
 
-/-- The decision holds the original prefix, capacity and transferred tail. -/
-theorem takes_original (policy : RunPolicy) (mem : Memory) (cap : Nat) (prefix : Array Value) (tail : Value) :
-    runOp policy (backing cap (prefix.push tail) none) mem (.take 0 1) =
-      .ok ⟨true, backing cap prefix (some tail), mem⟩ := by
+/-- The decision holds the original prior, capacity and transferred tail. -/
+theorem takes_original (policy : RunPolicy) (mem : Memory) (cap : Nat) (prior : Array Value) (tail : Value) :
+    runOp policy (backing cap (prior.push tail) none) mem (.take 0 1) =
+      .ok ⟨true, backing cap prior (some tail), mem⟩ := by
   rw [take_step]
-  simp
+  simp only [Array.back?_push, Array.pop_push]
+  rfl
 
 /-- A valid original vector leaves space to restore any replacement on the same budget. -/
-theorem refill_succeeds (policy : RunPolicy) (mem : Memory) (cap : Nat) (prefix : Array Value)
-    (original replacement : Value) (valid : (prefix.push original).size ≤ cap) :
-    runOp policy (backing cap prefix (some replacement)) mem (.put 0 1) =
-      .ok ⟨true, backing cap (prefix.push replacement) none, mem⟩ := by
+theorem refill_succeeds (policy : RunPolicy) (mem : Memory) (cap : Nat) (prior : Array Value)
+    (original replacement : Value) (valid : (prior.push original).size ≤ cap) :
+    runOp policy (backing cap prior (some replacement)) mem (.put 0 1) =
+      .ok ⟨true, backing cap (prior.push replacement) none, mem⟩ := by
   rw [put_step]
   simp only [Array.size_push] at valid
-  have room : ¬cap ≤ prefix.size := by omega
+  have room : ¬cap ≤ prior.size := by omega
   simp [room]
 
 #print axioms empty_refuses
