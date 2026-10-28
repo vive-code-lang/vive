@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "aa12c7de39ae03f4e25d62a2ed35a8d4389ada19",
+  "reviewed_commit": "e2c76437c7286c8cae92c6688ec2bfa25b0b914a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -875,7 +875,43 @@
     },
     {
       "path": "core/spec/examples/compact-slice-release.vive"
+    },
+    {
+      "path": "core/bench/foreign/local_exports.py"
+    },
+    {
+      "path": "core/bench/scoped-records/slice-anchor/file/client.vive"
+    },
+    {
+      "path": "core/bench/scoped-records/slice-anchor/file/file.vive"
+    },
+    {
+      "path": "core/bench/scoped-records/slice-anchor/probe.vive"
+    },
+    {
+      "path": "core/bench/scoped-records/slice-anchor/windows.vive"
+    },
+    {
+      "path": "core/bench/slice-windows/Windows.lean"
+    },
+    {
+      "path": "core/bench/slice-windows/probe.vive"
+    },
+    {
+      "path": "core/std/slice_windows.vive"
+    },
+    {
+      "path": "core/Vive/Values/ByteRanges/AddressWord.lean"
+    },
+    {
+      "path": "core/Vive/Values/ByteRanges/NativeWordBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/WordUpdate.lean"
+    },
+    {
+      "path": "core/Vive/Values/WordUpdateBounds.lean"
     }
   ],
-  "review_reason": "Reviewed ordinary storage admission, word and shared-byte Rust parameters, successful output order, refusal, exhaustive byte decoding, shared control-flow rendering and the complete-span Core equality certificate. Rust rendering and toolchain refinement remain separate. Surface borrowed-byte lowering remains pending. Reviewed the six ordinary shared-slice library functions under the existing key, order and haystack-origin loan rules."
+  "review_reason": "Reviewed the direct slice checker, declarations, host export exclusions, windows and local C packaging on the current implementation, including draft 41 Rust exports, modular loop updates and width-parametric host range proofs."
 }

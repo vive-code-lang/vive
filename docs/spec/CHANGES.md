@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.42 - contract revision 41
+
+A private Core position can borrow a particular shared slice slot. Even two empty slices of the same allocation have distinct slots. While the position is live, the program must retain its slot. A position can also own a file and return it on a declared refusal so the caller can retry. The shared windows library uses this rule to traverse both ends of a slice and return overlapping windows over the original storage. [Loans](../../core/spec/SPEC.md#vc-005) · [Resource responsibility](../../core/spec/SPEC.md#vc-007)
+
+The declaration query reports the required type of the anchor slot. Current Surface call profiles cannot accept an attached position. The standalone C, safe Rust storage and owning-host targets also reject it. A local C package can select individual wrappers with repeated `--inline-root` options before the first source file, in either order with `--host-prototypes`. [Declarations](../../core/spec/SPEC.md#vc-012) · [Host exports](../../core/spec/SPEC.md#vc-013)
+
 ## 0.1-draft.41 - contract revision 40
 
 Core can export a checked, read-only storage procedure directly to safe Rust on 64-bit targets. Live words and shared byte slices become Rust arguments. A successful call returns the declared word outputs in order. Ordinary refusal returns `None`. Checked packed reads cover both six-byte orders. A complete byte-equality loop can use slice equality when its bounds and exit conditions qualify. Partial spans follow the original checked control flow. [Rust admission](../../core/spec/SPEC.md#vc-013) · [Execution and proof](../../core/spec/SPEC.md#vc-016)
@@ -915,3 +921,5 @@ Interface review at `4ad9f71d5679c7337f00151131ea07d4f7dffe68`: Reviewed the add
 Interface review at `501b1499b64e492a4ed3e2cf466667f8bdff1f6e`: Reviewed exact six-byte scalar storage in both byte orders, checked refusal, the U48Order library family, and the reference field-slice proof. Surface byte-map lowering remains pending.
 
 Interface review at `e077e69809b063122cb1594d9fe5fbb00f4b9859`: Reviewed the owned and shared compact.len operands, the checked unread count and native bounds, and the consuming iterator and drain on the joined six-byte-field source.
+
+Interface review at `e2c76437c7286c8cae92c6688ec2bfa25b0b914a`: Reviewed the direct slice checker, declarations, host export exclusions, windows and local C packaging on the current implementation, including draft 41 Rust exports, modular loop updates and width-parametric host range proofs.
