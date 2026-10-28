@@ -24,3 +24,5 @@ The 64 cases cover 4,096 and 65,536 elements, words and owners, eight workloads 
 | Check a last-position inversion | 0.744 / 0.479 | 0.711 / 0.703 |
 
 The build, sum and drop control already favors Vive. These ratios measure whole lifecycles. Run `python check.py --sanitize` for conformance. Run `python measure.py --out /tmp/vive-slice-match` for the digest and allocation controls, adding `--cpu <logical-cpu>` for elapsed measurements. [Paired times](results/paired-rust.tsv) · [Allocation and digest records](results/allocations.tsv)
+
+The separate prebuilt-input study measures shared queries after construction and before destruction. [Vive, Rust and C++ results](query-only/THREE_WAY.md) · [Original Vive and Rust results](query-only/README.md)
