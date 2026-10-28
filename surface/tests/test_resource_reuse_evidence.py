@@ -41,6 +41,17 @@ class ResourceReuseEvidence(unittest.TestCase):
         changed = copy.deepcopy(self.record)
         changed['comparisons'][0]['c_equal'] = False
         with self.assertRaises(AssertionError): EVIDENCE.validate(changed)
+
+    def test_direct_core_and_failed_preflights_remain_distinct(self):
+        document = json.loads((ROOT / 'docs/spec/results/surface-resource-reuse-core.json').read_text())
+        core = EVIDENCE.expand(document)
+        EVIDENCE.validate(core)
+        self.assertEqual(core['source_start'], 'c8d216f190220562c26af0b70957938b6e3304e2')
+        self.assertEqual(len(document['failed_preflight_attempts']), 2)
+        for failed in document['failed_preflight_attempts']:
+            self.assertEqual(failed['status'], 'failed')
+            self.assertEqual(failed['commands'], [])
+            with self.assertRaises(AssertionError): EVIDENCE.validate(failed)
         changed = copy.deepcopy(self.record)
         changed['controls'][0]['detected'] = False
         with self.assertRaises(AssertionError): EVIDENCE.validate(changed)

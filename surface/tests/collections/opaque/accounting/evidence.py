@@ -19,20 +19,24 @@ def validate(record):
     assert record['status'] == 'passed'
     assert record['source_start'] == record['source_end']
     assert record['contract_freeze'] == 'fbd418e1'
-    assert record['reference_count'] == 1136 and record['native_count'] == 4544
+    core = record.get('treatment') == 'core-direct'
+    assert record['reference_count'] == (284 if core else 1136)
+    assert record['native_count'] == (1136 if core else 4544)
     cases = corpus()
+    modes = ('direct',) if core else ('inline', 'shared')
+    arms = ('core',) if core else ('single', 'shared')
     profiles = ('clang_O0', 'clang_O2', 'gcc_O2', 'sanitized')
     labels = {client+'-'+mode+'-'+arm for client in cases
-              for mode in ('inline', 'shared') for arm in ('single', 'shared')}
+              for mode in modes for arm in arms}
     assert set(record['reference']) == labels
     assert set(record['native']) == {label+'-'+profile for label in labels for profile in profiles}
     commands = {r['label']: r for r in record['commands']}
-    assert len(commands) == len(record['commands']) == 179
+    assert len(commands) == len(record['commands']) == (51 if core else 179)
     assert all(r['exit_code'] == 0 for r in commands.values())
     assert commands['core-source']['stdout'] == ''
     for client, selected in cases.items():
-        for mode in ('inline', 'shared'):
-            for arm in ('single', 'shared'):
+        for mode in modes:
+            for arm in arms:
                 label = client+'-'+mode+'-'+arm
                 expected = [c['expected'] for c in selected]
                 reference = [{k: row[k] for k in ('status', 'words', 'allocation_attempts')}
@@ -40,24 +44,25 @@ def validate(record):
                 assert record['reference'][label] == reference
                 assert [json.loads(line) for line in commands[label+'-reference']['stdout'].splitlines()] == reference
                 assert commands[label+'-admit']['stdout'].startswith('checked ')
-                assert label+'-emit' in commands and label+'-export' in commands
+                if not core: assert label+'-emit' in commands
+                assert label+'-export' in commands
                 for profile in profiles:
                     key = label+'-'+profile
                     assert record['native'][key] == expected
                     assert [json.loads(line) for line in commands[key]['stdout'].splitlines()] == expected
                     assert key+'-cc' in commands
                     if profile == 'sanitized': assert commands[key]['stderr'] == ''
-    pairs = {(client, mode) for client in cases for mode in ('inline', 'shared')}
-    assert len(record['comparisons']) == 6
-    assert {(c['client'], c['calls']) for c in record['comparisons']} == pairs
+    pairs = {(client, mode) for client in cases for mode in modes}
+    assert len(record['comparisons']) == (0 if core else 6)
+    assert {(c['client'], c['calls']) for c in record['comparisons']} == (set() if core else pairs)
     assert all(c['core_equal'] is True and c['c_equal'] is True for c in record['comparisons'])
-    assert len(record['controls']) == 6
+    assert len(record['controls']) == len(pairs)
     assert {(c['client'], c['calls']) for c in record['controls']} == pairs
     for control in record['controls']:
         client, mode = control['client'], control['calls']
         case = next(c for c in cases[client] if c['id'] == control['case'])
         expected = case['expected']
-        wrong = [0, 0, 0, 1] if client == 'application' else [0, 0]
+        wrong = ([0, 2 if core else 0, 0, 1] if client == 'application' else [0, 0])
         assert control['admitted'] is True and control['detected'] is True
         assert wrong != expected['words']
         assert control['native'] == expected | dict(words=wrong)
@@ -109,13 +114,19 @@ def main():
     parser.add_argument('--raw', type=Path)
     parser.add_argument('--runs', type=Path)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--failed', type=Path, nargs='*', default=[])
     args = parser.parse_args()
     if args.check:
         validate(expand(json.loads(args.check.read_text())))
-        print('PASS: 1,136 Reference / 4,544 native observations, six matched pairs and six admitted controls')
+        print('PASS: literal observations, executed commands, admitted controls and any paired products')
     else:
         assert args.raw and args.runs and args.output
         result = retain(json.loads(args.raw.read_text()), args.runs)
+        if args.failed:
+            failures = [json.loads(p.read_text()) for p in args.failed]
+            assert all(r['status'] == 'failed' and not r['commands'] for r in failures)
+            result['failed_preflight_attempts'] = failures
+            result['preflight_note'] = 'Both launches stopped on the dirty-source guard before any compiler/execution command. They remain failures, separate from the later clean receiver.'
         args.output.write_text(json.dumps(result, indent=2)+'\n')
 
 
