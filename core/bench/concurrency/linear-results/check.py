@@ -9,7 +9,7 @@ import tempfile
 from admission import HERE, admission
 
 
-def check(core, cc, sanitize, out):
+def check(core, cc, sanitize, ndebug, out):
     cli = core / ".lake/build/bin"
     evidence = admission(cli / "vive")
     (out / "admission.json").write_text(json.dumps(evidence, indent=2) + "\n")
@@ -31,6 +31,8 @@ def check(core, cc, sanitize, out):
         units.append(src)
     flags = (["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
               "-fno-omit-frame-pointer", "-fno-pie", "-no-pie"] if sanitize else ["-O3","-flto"])
+    if ndebug:
+        flags.append("-DNDEBUG")
     binary = out / "host"
     subprocess.run([cc, "-std=c11", *flags, "-pthread", "-I", core / "runtime", "-include",
                     HERE / "provider.h", *units, HERE / "host.c", "-o", binary], check=True)
@@ -71,11 +73,12 @@ if __name__ == "__main__":
     parser.add_argument("--core", type=Path, default=HERE.parents[2])
     parser.add_argument("--cc", default="cc")
     parser.add_argument("--sanitize", action="store_true")
+    parser.add_argument("--ndebug", action="store_true")
     parser.add_argument("--output", type=Path)
     opts = parser.parse_args()
     if opts.output:
         opts.output.mkdir(parents=True, exist_ok=True)
-        check(opts.core.resolve(), opts.cc, opts.sanitize, opts.output.resolve())
+        check(opts.core.resolve(), opts.cc, opts.sanitize, opts.ndebug, opts.output.resolve())
     else:
         with tempfile.TemporaryDirectory() as td:
-            check(opts.core.resolve(), opts.cc, opts.sanitize, Path(td))
+            check(opts.core.resolve(), opts.cc, opts.sanitize, opts.ndebug, Path(td))

@@ -16,9 +16,9 @@ Beginning recovery consumes the scope before any provider operation can fail. A 
 
 Lean connects the actual checked instructions of three library procedures to the reference machine. It proves that starting recovery moves the exact handle without touching memory. After the host reply, selection either holds the owner and key together or restores the same owner. Taking a selection restores that owner on both exits and constructs one file only on the present exit, including when the file handle is zero. These five results use only `propext` and `Quot.sound`. The reference interpreter does not execute the trusted OS calls. [Proof](Source.lean)
 
-Four GCC 13.3 and Clang 18.1 builds at O3/LTO and ASan/UBSan each passed 54 native histories on public base `4ee179e8`. Across them, 480 real workers joined, 472 files were transferred and explicitly closed, and eight workers completed after an actual failed file acquisition. Fourteen paired source checks covered wrong roots, premature or repeated takes, implicit loss of an owner, private construction and vector failure custody. Native export refused all eight missing module grants. [Admission controls](admission.py) · [Pthread and file provider](provider.c)
+Four assertion-enabled GCC 13.3 and Clang 18.1 builds at O3/LTO and ASan/UBSan each passed 54 native histories on public base `4ee179e8`. Across them, 480 real workers joined, 472 files were transferred and explicitly closed, and eight workers completed after an actual failed file acquisition. Fourteen paired source checks covered wrong roots, premature or repeated takes, implicit loss of an owner, private construction and vector failure custody. Native export refused all eight missing module grants. [Admission controls](admission.py) · [Pthread and file provider](provider.c)
 
-The physical runs include these distinctions:
+The physical runs exercise the following cases.
 
 - Dropping a ready ticket after the producing worker joined still prevents finishing recovery. The file keeps its kernel identity through transfer and remains readable after the scope finishes.
 - A failed vector allocation before the first insert and a failed growth after the vector owns its first file both leave the source responsible for every file. The client also tries to release a nonempty `Vector<OpenFile>`.
@@ -26,6 +26,8 @@ The physical runs include these distinctions:
 - Closing standard input in an isolated host made `memfd_create` return descriptor 0. The trace shows the worker writing it, the caller reading it, and the eventual close followed by `EBADF`. Terminal absence uses a separate control-flow outcome. In a separate full trace, all 118 worker IDs matched successful thread creations and zero exits. Helgrind reported zero unsuppressed errors.
 
 The same generated program was also linked with three dishonest providers. An early success left a live worker. Discarding an already joined child's file left a readable descriptor with no source owner. Using descriptor zero to mean absence leaked it even though both workers joined. The probe observed these states through the kernel, then recovered its own test resources. [Counterexamples](counterprovider.c)
+
+The first version ran several OS calls inside C assertions. With `-DNDEBUG`, it recorded a join and a close while making zero calls to `pthread_join` and `pwrite`. Descriptor zero remained open and held an empty file. The corrected provider executes each OS effect before checking its outcome in every build. GCC and Clang each reran the 54 histories at O3/LTO with and without `NDEBUG`, and under ASan/UBSan with `NDEBUG`. When the first join refuses during observation, the caller returns failure, retains its output sentinel, and recovery joins both children and closes both files. A refused join in recovery itself retries and returns the original file. Injected `pwrite`, `fstat`, and `close` errors terminate the fixture before it records a false success. A refusal deliberately returned before `close` preserves the file. The fixture never retries an ambiguous system close.
 
 ## Representation and size
 
@@ -48,7 +50,7 @@ From `core/`, build the two named executables. The optional output directory pre
 ```sh
 lake build vive nativeC
 lake env lean bench/concurrency/linear-results/Source.lean
-python3 bench/concurrency/linear-results/check.py --cc gcc-13 --output /tmp/vive-linear-gcc
-python3 bench/concurrency/linear-results/counterproviders.py --cc gcc-13 /tmp/vive-linear-gcc
-python3 bench/concurrency/linear-results/check.py --cc clang-18 --sanitize
+python3 bench/concurrency/linear-results/check.py --cc gcc-13 --ndebug --output /tmp/vive-linear-gcc
+python3 bench/concurrency/linear-results/counterproviders.py --cc gcc-13 --ndebug /tmp/vive-linear-gcc
+python3 bench/concurrency/linear-results/check.py --cc clang-18 --sanitize --ndebug
 ```

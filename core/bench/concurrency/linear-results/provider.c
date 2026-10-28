@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include "provider.h"
-#include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
@@ -11,6 +10,13 @@
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <unistd.h>
+
+static void require(bool ok, const char *expression, const char *file, int line) {
+    if (ok) return;
+    fprintf(stderr, "%s:%d: %s\n", file, line, expression);
+    abort();
+}
+#define REQUIRE(test) require((test), #test, __FILE__, __LINE__)
 
 struct job {
     pthread_t thread;
@@ -46,7 +52,8 @@ void *lr_vector_grow(void *p, size_t bytes) {
 
 static ino_t identity(int fd) {
     struct stat st;
-    assert(fstat(fd, &st) == 0);
+    int status = fstat(fd, &st);
+    REQUIRE(status == 0);
     return st.st_ino;
 }
 
@@ -59,10 +66,11 @@ static void *worker(void *data) {
     j->fd = j->mode == 1 ? openat(-1, "vive-child", O_RDONLY | O_CLOEXEC)
                           : memfd_create("vive-result", MFD_CLOEXEC);
     if (j->fd < 0) {
-        assert(j->mode == 1 && errno == EBADF);
+        REQUIRE(j->mode == 1 && errno == EBADF);
         ++absent;
     } else {
-        assert(pwrite(j->fd, &j->value, sizeof j->value, 0) == sizeof j->value);
+        ssize_t written = pwrite(j->fd, &j->value, sizeof j->value, 0);
+        REQUIRE(written == sizeof j->value);
         fprintf(events, " F%d/%ju", j->fd, (uintmax_t)identity(j->fd));
         ++made;
     }
@@ -78,7 +86,7 @@ bool lr_open(uint64_t *out) {
         struct group *g = &groups[i];
         if (g->live) continue;
         for (unsigned k = 0; k < g->count; ++k)
-            assert(g->jobs[k].joined && g->jobs[k].drained && g->jobs[k].fd == -1);
+            REQUIRE(g->jobs[k].joined && g->jobs[k].drained && g->jobs[k].fd == -1);
         *g = (struct group){.live = true};
         *out = i + 1;
         return true;
@@ -88,7 +96,7 @@ bool lr_open(uint64_t *out) {
 
 bool lr_spawn(uint64_t h, uint64_t value, uint64_t mode, uint64_t *key) {
     struct group *g = &groups[h - 1];
-    assert(g->live);
+    REQUIRE(g->live);
     if (mode == 2 || g->count == 2) return false;
     struct job *j = &g->jobs[g->count];
     *j = (struct job){.value = value, .mode = (unsigned)mode, .fd = -1};
@@ -105,24 +113,27 @@ bool lr_spawn(uint64_t h, uint64_t value, uint64_t mode, uint64_t *key) {
     return true;
 }
 
-static void join_completed(uint64_t h, unsigned key) {
+static bool join_completed(uint64_t h, unsigned key) {
     struct job *j = &groups[h - 1].jobs[key];
-    if (j->joined) return;
-    assert(pthread_join(j->thread, NULL) == 0 && j->done);
+    if (j->joined) return true;
+    int status = pthread_join(j->thread, NULL);
+    if (status != 0) return false;
+    REQUIRE(j->done);
     j->joined = true;
     ++joined;
     fprintf(events, " J%" PRIu64 "/%u/%d", h, key, j->tid);
+    return true;
 }
 
 bool lr_ready(uint64_t h, uint64_t key) {
     struct group *g = &groups[h - 1];
-    assert(g->live && key < g->count && !g->jobs[key].drained);
+    REQUIRE(g->live && key < g->count && !g->jobs[key].drained);
     pthread_mutex_lock(&lock);
     bool done = g->jobs[key].done;
     pthread_mutex_unlock(&lock);
-    if (done) join_completed(h, (unsigned)key);
-    else ++pending;
-    return done;
+    if (done && join_completed(h, (unsigned)key)) return true;
+    ++pending;
+    return false;
 }
 
 static void release_locked(struct job *j) {
@@ -132,7 +143,7 @@ static void release_locked(struct job *j) {
 
 bool lr_next(uint64_t h, uint64_t *key) {
     struct group *g = &groups[h - 1];
-    assert(g->live);
+    REQUIRE(g->live);
     for (unsigned i = 0; i < g->count; ++i) {
         struct job *j = &g->jobs[i];
         if (j->drained) continue;
@@ -145,7 +156,7 @@ bool lr_next(uint64_t h, uint64_t *key) {
         }
         while (!j->done) pthread_cond_wait(&changed, &lock);
         pthread_mutex_unlock(&lock);
-        join_completed(h, i);
+        if (!join_completed(h, i)) return false;
         *key = i;
         return true;
     }
@@ -154,13 +165,13 @@ bool lr_next(uint64_t h, uint64_t *key) {
 
 bool lr_take(uint64_t h, uint64_t key, uint64_t *fd) {
     struct group *g = &groups[h - 1];
-    assert(g->live && key < g->count);
+    REQUIRE(g->live && key < g->count);
     struct job *j = &g->jobs[key];
-    assert(j->joined && !j->drained);
+    REQUIRE(j->joined && !j->drained);
     j->drained = true;
     if (j->fd < 0) { ++empty_taken; return false; }
     struct file *f = malloc(sizeof *f);
-    assert(f);
+    REQUIRE(f);
     *f = (struct file){.next = held, .fd = j->fd, .identity = identity(j->fd), .value = j->value};
     held = f;
     fprintf(events, " T%d/%ju", f->fd, (uintmax_t)f->identity);
@@ -172,7 +183,7 @@ bool lr_take(uint64_t h, uint64_t key, uint64_t *fd) {
 
 bool lr_finish(uint64_t h) {
     struct group *g = &groups[h - 1];
-    assert(g->live);
+    REQUIRE(g->live);
     for (unsigned i = 0; i < g->count; ++i) {
         if (!g->jobs[i].drained) {
             ++finish_refused;
@@ -182,7 +193,7 @@ bool lr_finish(uint64_t h) {
             }
             return false;
         }
-        assert(g->jobs[i].joined && g->jobs[i].fd == -1);
+        REQUIRE(g->jobs[i].joined && g->jobs[i].fd == -1);
     }
     g->live = false;
     fprintf(events, " E%" PRIu64, h);
@@ -192,9 +203,11 @@ bool lr_finish(uint64_t h) {
 bool lr_peek(uint64_t fd, uint64_t *value) {
     struct file *f = held;
     while (f && f->fd != (int)fd) f = f->next;
-    assert(f && identity(f->fd) == f->identity);
+    REQUIRE(f != NULL);
+    ino_t current = identity(f->fd);
+    REQUIRE(current == f->identity);
     if (pread(f->fd, value, sizeof *value, 0) != sizeof *value) return false;
-    assert(*value == f->value);
+    REQUIRE(*value == f->value);
     if (f->refused) ++retained_reads;
     fprintf(events, " I%d/%ju", f->fd, (uintmax_t)f->identity);
     return true;
@@ -204,13 +217,18 @@ bool lr_close(uint64_t fd) {
     struct file **link = &held;
     while (*link && (*link)->fd != (int)fd) link = &(*link)->next;
     struct file *f = *link;
-    assert(f && identity(f->fd) == f->identity);
+    REQUIRE(f != NULL);
+    ino_t current = identity(f->fd);
+    REQUIRE(current == f->identity);
     if (!f->refused) {
         f->refused = true;
         ++closes_refused;
         return false;
     }
-    assert(close(f->fd) == 0 && fcntl(f->fd, F_GETFD) == -1 && errno == EBADF);
+    int status = close(f->fd);
+    REQUIRE(status == 0);
+    int remaining = fcntl(f->fd, F_GETFD);
+    REQUIRE(remaining == -1 && errno == EBADF);
     fprintf(events, " C%d/%ju", f->fd, (uintmax_t)f->identity);
     *link = f->next;
     free(f);
