@@ -179,6 +179,8 @@ def main():
                             for text in (SYSTEM, prompt, response)) for name, enc in encoders.items()})
                     item['attempts'].append(attempt)
                     save()
+                    # Retain the paid response before refusing a changed grader/compiler.
+                    subprocess.run(['git', 'diff', '--exit-code', report['source'], '--', *BOUND_PATHS], cwd=ROOT, check=True)
                     if result['timed_out'] or result['exit_code'] or result['provider'].get('is_error') or not source.strip():
                         checked = dict(accepted=False, stage='provider-error', feedback='No successful source submission returned.')
                     else:
