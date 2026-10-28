@@ -1,0 +1,24 @@
+# Order-preserving deque removal
+
+`deque_remove<T>` returns the element at a logical index. If the index is outside the deque, the operation refuses and the deque stays unchanged. For a valid index it takes that element and shifts the shorter of the prefix and suffix into the hole. It allocates no storage and requires no disposer for the element type. [Vive implementation](../../std/owned_deque.vive) · [Rust 1.88 inventory](../deque-transfer/results/rust-vecdeque-1.88.tsv)
+
+The Lean proof runs the actual Reference move at every step. Each occupied source fills the current hole, the new hole is at the old source, and positions outside the visited path retain their original values. The ring index proofs establish that neither path revisits a cell and that surviving elements retain logical order across wrap. These results cover the loop and its index arithmetic under the deque representation invariant. [Reference proofs](Shift.lean)
+
+GCC 13 and Clang 18 each ran 1,404 Rust comparisons, 1,734 sanitized native histories and 18 Reference histories. The observer checked 12,324 physical positions and allocation identities, including equal-valued owners. It also exercised 284 allocation failures during construction. The checked interface rejects removal while a shared loan of the deque is live. [Trace](trace.vive) · [Functional and ownership checks](check.py)
+
+## Performance
+
+Each timed call creates a wrapped queue, removes and reinserts an item 64 times, then drains the queue in order. Word elements occupy eight bytes. Each owning element points to a separate two-word allocation. The control creates and drains the same queue without any indexed operations. The table gives both clock-first and kernel-first link layouts for 65,536 elements. A ratio above one means Vive took longer than Rust. [Vive workload](workload.vive) · [Rust workload](clock.rs) · [All 48 rows](results/shift-ratios.tsv)
+
+| Removal index | Word Vive/Rust | Owning Vive/Rust |
+| --- | ---: | ---: |
+| No removals | 0.837 / 0.949 | 1.030 / 1.047 |
+| Alternating endpoints | 0.826 / 0.942 | 1.024 / 1.063 |
+| Within seven of front | 0.816 / 0.930 | 1.029 / 1.036 |
+| Within seven of back | 0.805 / 0.974 | 1.042 / 1.039 |
+| Middle | 4.667 / 4.666 | 1.850 / 1.841 |
+| Scattered | 3.703 / 3.682 | 1.481 / 1.481 |
+
+For middle word removal, Vive took 2.517 and 2.542 ms, compared with Rust's 0.539 and 0.547 ms. At 4,096 elements the corresponding ratios were 8.066 and 8.107. The Vive emitter checks source occupancy and destination vacancy on each individual move. Rust 1.88 moves the shorter run with its wrapped-copy routine. The study admitted 384 of 500 elapsed pairs. Every accepted sample had at least 99.01% CPU/wall and zero busy ticks on its sibling. A separate grader reproduced the reported ratios from the saved rows. [Protocol](results/shift-protocol.json) · [Groups](results/shift-groups.jsonl.gz) · [Samples](results/shift-samples.jsonl.gz) · [Source lineage](results/source-lineage.json)
+
+From `core/`, run `python3 bench/deque-index-shifts/check.py --sanitize` for the ownership probes. Run `python3 bench/deque-index-shifts/measure.py --out OUT` for native, Rust, Reference and allocation controls. Adding `--cpu ID` starts a fresh elapsed comparison.
