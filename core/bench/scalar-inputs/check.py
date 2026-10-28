@@ -30,6 +30,10 @@ for name, input_word, expected in observations:
     output = json.loads(result.stdout)
     assert output["status"] == ("err" if expected is None else "ok") and output.get("result") == expected, output
 
+for options, expected in (((), 4), (("--deny-allocation", "0"), None), (("--deny-allocation", "1"), None)):
+    result = invoke("reference", SOURCE, "storage_literal", *options)
+    assert json.loads(result.stdout) == dict(status="ok" if expected is not None else "err", result=expected), result.stderr
+
 for value in (0, 4, 5, 6, 2**64 - 1):
     order = (value >= 5) + (value > 5)
     expected = 4 * value + 2 * (8 * order + (value == 5) + 1)
