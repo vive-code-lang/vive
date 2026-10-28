@@ -1,5 +1,6 @@
 """Compare safe borrowed Rust exports with the independent checked-machine frames."""
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 HERE = Path(__file__).resolve().parent
@@ -83,7 +84,14 @@ fn main() {
     large = dest/'large-counter-frames.txt'
     large.write_text(f'alternate - - 31 4294967295 4294967295\nalternate - - 4294967295 {MAX} {MAX}\n')
     subprocess.run([dest/'run',large],check=True,timeout=5)
-    print('2 full-width native counter frames',flush=True)
+    c = dest/'alternate.c'
+    with c.open('wb') as out:
+        subprocess.run([CORE/'.lake/build/bin/nativeC','export',source,'alternate','vive_alternate'],
+                       cwd=CORE,stdout=out,check=True)
+    subprocess.run([os.environ.get('CC','cc'),'-std=c11','-O2','-I',CORE/'runtime',
+                    c,HERE/'counter.c','-o',dest/'counter'],check=True)
+    subprocess.run([dest/'counter'],check=True,timeout=5)
+    print('2 full-width Rust and 3 native C counter frames',flush=True)
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:run(Path(tmp))

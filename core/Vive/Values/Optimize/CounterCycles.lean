@@ -63,6 +63,17 @@ def Analysis.at? (a : Analysis p) (pc : Nat) : Option Key := do
 def Analysis.sameEntry (a : Analysis p) (yes no : Nat) : Bool :=
   (a.at? yes).any fun key => a.at? no == some key
 
+inductive Rewrite where
+  | advance (key : Key)
+  | jump (target : Nat)
+
+def Analysis.rewrite? (a : Analysis p) (pc : Nat) (op : Op) (yes no : Nat) : Option Rewrite :=
+  match op with
+  | .cmp .. =>
+    if let some key := a.at? pc then some (.advance key)
+    else if a.sameEntry yes no then some (.jump yes) else none
+  | _ => none
+
 /-- Every selected header has its original three instructions, and their
     successor is selected with exactly the same counter, bound and exit. -/
 theorem Analysis.step (a : Analysis p) (chosen : a.at? pc = some k) :

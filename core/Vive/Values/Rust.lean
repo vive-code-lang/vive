@@ -190,12 +190,12 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : W
     return ⟨(← call workers name args windows (edge pc no)) ++ " if ok { " ++ edge pc yes ++ " } " ++ edge pc no,
       [yes,no],[.worker name]⟩
   | .step op yes no => do
-    if let .cmp .. := op then
-      if let some cycle := cycles.at? pc then
+    if let some rewrite := cycles.rewrite? pc op yes no then
+      match rewrite with
+      | .advance cycle =>
         return ⟨s!"v{cycle.index} = v{cycle.index}.max({arg cycle.limit}); " ++ edge pc cycle.finish,
           [cycle.finish],[]⟩
-      if yes == no || cycles.sameEntry yes no then
-        return ⟨edge pc yes,[yes],[]⟩
+      | .jump target => return ⟨edge pc target,[target],[]⟩
     let scalar ← opCode op (edge pc yes) (edge pc no) shared
     if let some (scan,table) := scans[pc]! then
       let terminal := scan.terminal p observed
