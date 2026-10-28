@@ -80,16 +80,23 @@ private def tuple (xs : List String) : String := match xs with
   | [x] => x
   | _ => "(" ++ String.intercalate ", " xs ++ ")"
 
-private abbrev Workers := List (Proc × String)
+private structure Worker where
+  decl : Proc
+  symbol : String
+  writebacks : List Nat
+
+private abbrev Workers := List Worker
 
 /-- An ordinary return restores the callee's formals on either edge, in actual argument order. -/
 private def call (workers : Workers) (name : String) (args : List Nat) : Result String := do
-  let some (decl,symbol) := workers.find? (fun (d,_) => d.name == name)
+  let some worker := workers.find? (·.decl.name == name)
     | throw s!"missing borrowed Rust worker '{name}'"
-  let inputs := (decl.args.zip args).filterMap fun (s,i) => if s.live then some s!"v{i}" else none
-  let returned := args.zipIdx.map fun (_,j) => s!"r{j}"
-  let invoke := "let " ++ tuple ("ok" :: returned) ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " inputs ++ ");"
-  let writes := (args.zip returned).map fun (i,r) => s!"v{i} = {r};"
+  let inputs := (worker.decl.args.zip args).filterMap fun (s,i) => if s.live then some s!"v{i}" else none
+  let returned := worker.writebacks.map fun j => s!"r{j}"
+  let invoke := "let " ++ tuple ("ok" :: returned) ++ " = " ++ worker.symbol ++ "(" ++ String.intercalate ", " inputs ++ ");"
+  let writes := worker.writebacks.filterMap fun j =>
+    let i := args[j]!
+    if (args.drop (j+1)).contains i then none else some s!"v{i} = r{j};"
   return String.intercalate " " (invoke :: writes)
 
 private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : Workers)
@@ -120,7 +127,7 @@ private def argumentTypes (decl : Proc) : Result (List String) := do
 
 private inductive Function where
   | entry (outputs : List (Slot × Nat))
-  | worker (symbol : String)
+  | worker (callee : Worker)
 
 private def definition (workers : Workers) (fn : Function) (proc : CheckedProc) : Result String := do
   let decl := proc.decl
@@ -134,9 +141,9 @@ private def definition (workers : Workers) (fn : Function) (proc : CheckedProc) 
     | .entry outputs =>
       ("pub fn evaluate", "Option<" ++ tuple (outputs.map fun _ => "u64") ++ ">",
        fun ok => if ok then "Some(" ++ tuple (outputs.map fun (_,i) => s!"v{i}") ++ ")" else "None")
-    | .worker symbol =>
-      ("fn " ++ symbol, tuple ("bool" :: types),
-       fun ok => tuple (toString ok :: decl.args.zipIdx.map fun (_,i) => s!"v{i}"))
+    | .worker callee =>
+      ("fn " ++ callee.symbol, tuple ("bool" :: callee.writebacks.map fun i => types[i]!),
+       fun ok => tuple (toString ok :: callee.writebacks.map fun i => s!"v{i}"))
   let blocks edge := proc.code.toList.zipIdx.mapM fun (ins,i) => block edge proc workers result i ins
   let labelled ← blocks RustControl.edge
   let body ← match RustControl.emit (labelled.map Prod.snd) (labelled.map Prod.fst) with
@@ -161,21 +168,24 @@ def emit (program : Checked) (name : String) : Result String := do
   unless root.code.any (fun | .step (.call ..) .. => true | _ => false) do
     return header ++ "\n" ++ (← definition [] (.entry outputs) root)
   let _ ← argumentTypes root.decl
-  let mut pending := (← lowerKeys program name).procs
+  let program ← lowerKeys program name
+  let mut pending := program.procs
   let mut workers : Workers := []
   let mut sections := #[header]
   while !pending.isEmpty do
     let (ready,rest) := pending.partition fun proc => proc.code.all fun
-      | .step (.call callee ..) .. => workers.any fun (decl,_) => decl.name == callee
+      | .step (.call callee ..) .. => workers.any (·.decl.name == callee)
       | _ => true
     if ready.isEmpty then throw "borrowed Rust export needs acyclic procedure calls"
     for proc in ready do
       if proc.decl.name == name then
         sections := sections.push (← definition workers (.entry outputs) proc)
       else
-        let symbol := s!"vive_worker_{workers.length}"
-        sections := sections.push (← definition workers (.worker symbol) proc)
-        workers := (proc.decl,symbol) :: workers
+        let writebacks := proc.decl.args.zipIdx.filterMap fun (_,i) =>
+          if ScalarInputs.retainsFormal program proc i then none else some i
+        let worker := { decl := proc.decl, symbol := s!"vive_worker_{workers.length}", writebacks : Worker }
+        sections := sections.push (← definition workers (.worker worker) proc)
+        workers := worker :: workers
     pending := rest
   return String.intercalate "\n" sections.toList
 
