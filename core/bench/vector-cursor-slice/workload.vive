@@ -1,0 +1,345 @@
+import ../../std/vector_into_iter.vive
+
+# Modes: build/pop; consuming-front length; consuming-alternating endpoints;
+# full drain front length; interior drain alternating endpoints; prefix drain
+# after one yield; and an empty middle drain.
+private proc drain_bounds in n:word mode:word first?:word end?:word ok = first end err =
+  eq mode 3 -> full interior
+full:
+  set first 0
+  set end n
+  return ok
+interior:
+  eq mode 4 -> middle prefix
+middle:
+  shr first n 2
+  sub end n first
+  return ok
+prefix:
+  eq mode 5 -> early empty
+early:
+  set first 0
+  shr end n 1
+  return ok
+empty:
+  shr first n 1
+  set end first
+  return ok
+end
+
+private proc step_into<T> in cur:VectorIntoIter<T> mode:word step:word item?:T ok = item err =
+  locals back:word
+  eq mode 2 -> alternate middle
+middle:
+  eq mode 4 -> alternate front
+alternate:
+  and back step 1
+  eq back 0 -> front back_edge
+back_edge:
+  call vector_into_next_back<T> cur item -> moved empty
+front:
+  call vector_into_next<T> cur item -> moved empty
+moved:
+  return ok
+empty:
+  return err
+end
+
+private proc step_drain<T> in cur:VectorDrain<T> mode:word step:word item?:T ok = item err =
+  locals back:word
+  eq mode 2 -> alternate middle
+middle:
+  eq mode 4 -> alternate front
+alternate:
+  and back step 1
+  eq back 0 -> front back_edge
+back_edge:
+  call vector_drain_next_back<T> cur item -> moved empty
+front:
+  call vector_drain_next<T> cur item -> moved empty
+moved:
+  return ok
+empty:
+  return err
+end
+
+# The count is always observable. Endpoint modes also read the original
+# payload through the borrowed slice, including twice for a singleton.
+private proc observe_word in view:slice<word> mode:word h:word size?:word ok = size err =
+  locals elem:ref<word> tag:word last:word
+  slice.len size view
+  mul h h 33
+  add h h size
+  eq size 0 -> done choose
+choose:
+  eq mode 1 -> done full
+full:
+  eq mode 3 -> done first
+first:
+  slice.get elem view 0 else failed
+  ref.word tag elem
+  mul h h 33
+  add h h tag
+  drop elem
+  sub last size 1
+  slice.get elem view last else failed
+  ref.word tag elem
+  mul h h 33
+  add h h tag
+  drop elem
+done:
+  return ok
+failed:
+  drop size
+  return err
+end
+
+proc cursor_word in n:word mode:word result?:word ok = result err =
+  locals vec:Vector<word> iter:VectorIntoIter<word> drain:VectorDrain<word> ip:ref<VectorIntoIter<word>> dp:ref<VectorDrain<word>> view:slice<word> item:word h:word i:word step:word size:word first:word end:word tag:word
+  call vector_init<word> vec n else refused
+  set h 7
+  set i 0
+fill:
+  lt i n else choose
+  mul tag i 2654435761
+  add tag tag 97
+  set item tag
+  call vector_push<word> vec item else bad_item
+  add i i 1
+  jump fill
+choose:
+  set step 0
+  eq mode 0 -> finish open
+open:
+  lt mode 3 -> into drain_open
+into:
+  call vector_into_iter<word> vec iter else bad_vec
+into_view:
+  ref.local ip iter
+  call vector_into_slice<word> ip view else bad_ip
+  call observe_word view mode h size else bad_iv
+  drop view
+  drop ip
+  eq size 0 -> into_end into_next
+into_next:
+  drop size
+  call step_into<word> iter mode step item else bad_iter
+  set tag item
+  mul h h 33
+  add h h tag
+  drop item
+  add step step 1
+  jump into_view
+into_end:
+  call vector_into_release_empty<word> iter else bad_iter
+  set result h
+  return ok
+drain_open:
+  call drain_bounds n mode first end else bad_vec
+  call vector_drain<word> vec first end drain else bad_vec
+drain_view:
+  ref.local dp drain
+  call vector_drain_slice<word> dp view else bad_dp
+  call observe_word view mode h size else bad_dv
+  drop view
+  drop dp
+  eq size 0 -> drain_end early
+early:
+  eq mode 5 -> prefix drain_next
+prefix:
+  eq step 1 -> close drain_next
+drain_next:
+  drop size
+  call step_drain<word> drain mode step item else bad_drain
+  set tag item
+  mul h h 33
+  add h h tag
+  drop item
+  add step step 1
+  jump drain_view
+drain_end:
+  drop size
+  call vector_drain_finish_empty<word> drain vec -> finish bad_drain
+close:
+  drop size
+  call vector_drain_close<word> drain vec -> finish bad_drain
+finish:
+  call vector_len<word> vec size else bad_vec
+  mul h h 33
+  add h h size
+pop:
+  call vector_pop<word> vec item else empty
+  set tag item
+  mul h h 33
+  add h h tag
+  drop item
+  jump pop
+empty:
+  call vector_release_empty<word> vec else bad_vec
+  set result h
+  return ok
+bad_iv:
+  drop view
+bad_ip:
+  drop ip
+  jump bad_iter
+bad_iter:
+  call vector_into_remaining<word> iter vec -> bad_vec bad_vec
+bad_dv:
+  drop view
+bad_dp:
+  drop dp
+  jump bad_drain
+bad_drain:
+  call vector_drain_close<word> drain vec -> bad_vec bad_drain
+bad_item:
+  drop item
+bad_vec:
+  drop vec
+refused:
+  return err
+end
+
+# The count is always observable. Endpoint modes also read the original
+# payload through the borrowed slice, including twice for a singleton.
+private proc observe_owner in view:slice<owner> mode:word h:word size?:word ok = size err =
+  locals elem:ref<owner> tag:word last:word
+  slice.len size view
+  mul h h 33
+  add h h size
+  eq size 0 -> done choose
+choose:
+  eq mode 1 -> done full
+full:
+  eq mode 3 -> done first
+first:
+  slice.get elem view 0 else failed
+  ref.load tag elem 0 else bad
+  mul h h 33
+  add h h tag
+  drop elem
+  sub last size 1
+  slice.get elem view last else failed
+  ref.load tag elem 0 else bad
+  mul h h 33
+  add h h tag
+  drop elem
+done:
+  return ok
+bad:
+  drop elem
+failed:
+  drop size
+  return err
+end
+
+proc cursor_owner in n:word mode:word result?:word ok = result err =
+  locals vec:Vector<owner> iter:VectorIntoIter<owner> drain:VectorDrain<owner> ip:ref<VectorIntoIter<owner>> dp:ref<VectorDrain<owner>> view:slice<owner> item:owner h:word i:word step:word size:word first:word end:word tag:word tail:word
+  call vector_init<owner> vec n else refused
+  set h 7
+  set i 0
+fill:
+  lt i n else choose
+  mul tag i 2654435761
+  add tag tag 97
+  xor tail tag 90
+  owner.from item tag tail else bad_vec
+  call vector_push<owner> vec item else bad_item
+  add i i 1
+  jump fill
+choose:
+  set step 0
+  eq mode 0 -> finish open
+open:
+  lt mode 3 -> into drain_open
+into:
+  call vector_into_iter<owner> vec iter else bad_vec
+into_view:
+  ref.local ip iter
+  call vector_into_slice<owner> ip view else bad_ip
+  call observe_owner view mode h size else bad_iv
+  drop view
+  drop ip
+  eq size 0 -> into_end into_next
+into_next:
+  drop size
+  call step_into<owner> iter mode step item else bad_iter
+  owner.load tag item 0 else bad_ii
+  mul h h 33
+  add h h tag
+  drop item
+  add step step 1
+  jump into_view
+into_end:
+  call vector_into_release_empty<owner> iter else bad_iter
+  set result h
+  return ok
+drain_open:
+  call drain_bounds n mode first end else bad_vec
+  call vector_drain<owner> vec first end drain else bad_vec
+drain_view:
+  ref.local dp drain
+  call vector_drain_slice<owner> dp view else bad_dp
+  call observe_owner view mode h size else bad_dv
+  drop view
+  drop dp
+  eq size 0 -> drain_end early
+early:
+  eq mode 5 -> prefix drain_next
+prefix:
+  eq step 1 -> close drain_next
+drain_next:
+  drop size
+  call step_drain<owner> drain mode step item else bad_drain
+  owner.load tag item 0 else bad_di
+  mul h h 33
+  add h h tag
+  drop item
+  add step step 1
+  jump drain_view
+drain_end:
+  drop size
+  call vector_drain_finish_empty<owner> drain vec -> finish bad_drain
+close:
+  drop size
+  call vector_drain_close<owner> drain vec -> finish bad_drain
+finish:
+  call vector_len<owner> vec size else bad_vec
+  mul h h 33
+  add h h size
+pop:
+  call vector_pop<owner> vec item else empty
+  owner.load tag item 0 else bad_item
+  mul h h 33
+  add h h tag
+  drop item
+  jump pop
+empty:
+  call vector_release_empty<owner> vec else bad_vec
+  set result h
+  return ok
+bad_iv:
+  drop view
+bad_ip:
+  drop ip
+  jump bad_iter
+bad_ii:
+  drop item
+bad_iter:
+  call vector_into_remaining<owner> iter vec -> bad_vec bad_vec
+bad_dv:
+  drop view
+bad_dp:
+  drop dp
+  jump bad_drain
+bad_di:
+  drop item
+bad_drain:
+  call vector_drain_close<owner> drain vec -> bad_vec bad_drain
+bad_item:
+  drop item
+bad_vec:
+  drop vec
+refused:
+  return err
+end
