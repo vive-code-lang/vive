@@ -1,0 +1,510 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_io.vive
+
+# Several formats return the extension score plus one for a four-byte signature.
+private proc imagepipe_signature in src:bytes magic:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u32be else miss
+  select.eq score v magic 51 0
+  return ok
+miss: set score 0
+  return ok
+end
+
+# Cintel RAW starts with the four-byte DVCC tag.
+proc imagepipe_cri in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u32be else miss
+  eq v 0x01000000 -> part1 miss
+part1: bytes.read v src 4 u32be else miss
+  eq v 0x04000000 -> part2 miss
+part2: bytes.read v src 8 u32be else miss
+  eq v 0x44564343 -> hit miss
+hit: set score 99
+  return ok
+miss: set score 0
+  return ok
+end
+
+# OpenEXR stores its signature little endian.
+proc imagepipe_exr in src:bytes logical:word score?:word ok = score err =
+  call imagepipe_signature src 0x762f3101 score ?
+  return ok
+end
+
+# JPEG XS SOC and PIH markers.
+proc imagepipe_jpegxs in src:bytes logical:word score?:word ok = score err =
+  call imagepipe_signature src 0xff10ff50 score ?
+  return ok
+end
+
+# Pictor stores 0x1234 little endian.
+proc imagepipe_pictor in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u16be else miss
+  eq v 0x3412 -> hit miss
+hit: set score 12
+  return ok
+miss: set score 0
+  return ok
+end
+
+# The supported PGX byte-order prefix is "PG ML ".
+proc imagepipe_pgx in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u32be else miss
+  eq v 0x5047204d -> part1 miss
+part1: bytes.read v src 4 u16be else miss
+  eq v 0x4c20 -> hit miss
+hit: set score 51
+  return ok
+miss: set score 0
+  return ok
+end
+
+# Sun rasterfile magic.
+proc imagepipe_sunrast in src:bytes logical:word score?:word ok = score err =
+  call imagepipe_signature src 0x59a66a95 score ?
+  return ok
+end
+
+# Radiance header "#?RADIANCE" followed by a newline.
+proc imagepipe_hdr in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u64be else miss
+  eq v 0x233f52414449414e -> part1 miss
+part1: bytes.read v src 8 u16be else miss
+  eq v 0x4345 -> part2 miss
+part2: bytes.read v src 10 u8 else miss
+  eq v 0x0a -> hit miss
+hit: set score 100
+  return ok
+miss: set score 0
+  return ok
+end
+
+# X PixMap C source begins with "/* XPM */".
+proc imagepipe_xpm in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u64be else miss
+  eq v 0x2f2a2058504d202a -> part1 miss
+part1: bytes.read v src 8 u8 else miss
+  eq v 0x2f -> hit miss
+hit: set score 99
+  return ok
+miss: set score 0
+  return ok
+end
+
+# Vizrt Binary Image version 3.4.
+proc imagepipe_vbn in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u32be else miss
+  eq v 0x1ef10d90 -> part1 miss
+part1: bytes.read v src 4 u32be else miss
+  eq v 0x03000000 -> part2 miss
+part2: bytes.read v src 8 u32be else miss
+  eq v 0x04000000 -> hit miss
+hit: set score 99
+  return ok
+miss: set score 0
+  return ok
+end
+
+# DDS header size is 124, with nonzero flags and height.
+proc imagepipe_dds in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u64be else miss
+  eq v 0x444453207c000000 else miss
+  bytes.read v src 8 u32le else miss
+  eq v 0 -> miss height
+height: bytes.read v src 12 u32le else miss
+  eq v 0 -> miss hit
+hit: set score 99
+  return ok
+miss: set score 0
+  return ok
+end
+
+# Accept the JP2 signature box or a JPEG 2000 SOC/SIZ codestream.
+proc imagepipe_j2k in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u64be else codestream
+  eq v 0x0000000c6a502020 -> hit codestream
+codestream: bytes.read v src 0 u32be else miss
+  eq v 0xff4fff51 -> hit miss
+hit: set score 51
+  return ok
+miss: set score 0
+  return ok
+end
+
+# The TIFF byte-order mark selects the encoding of magic 42.
+proc imagepipe_tiff in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u32be else miss
+  eq v 0x49492a00 -> hit big
+big: eq v 0x4d4d002a -> hit miss
+hit: set score 51
+  return ok
+miss: set score 0
+  return ok
+end
+
+# GIF87a and GIF89a require a nonempty logical screen.
+proc imagepipe_gif in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u32be else miss
+  eq v 0x47494638 else miss
+  bytes.read v src 4 u16be else miss
+  eq v 0x3761 -> width check89
+check89: eq v 0x3961 else miss
+width: bytes.read v src 6 u16le else miss
+  eq v 0 -> miss height
+height: bytes.read v src 8 u16le else miss
+  eq v 0 -> miss hit
+hit: set score 99
+  return ok
+miss: set score 0
+  return ok
+end
+
+# QOI requires nonzero image size, three or four channels, and a known color space.
+proc imagepipe_qoi in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u32be else miss
+  eq v 0x716f6966 else miss
+  bytes.read v src 4 u32be else miss
+  eq v 0 -> miss height
+height: bytes.read v src 8 u32be else miss
+  eq v 0 -> miss channels
+channels: bytes.read v src 12 u8 else miss
+  eq v 3 -> colorspace four
+four: eq v 4 else miss
+colorspace: bytes.read v src 13 u8 else miss
+  le v 1 -> hit miss
+hit: set score 99
+  return ok
+miss: set score 0
+  return ok
+end
+
+# SGI magic, compression flag, component size, and dimension count.
+proc imagepipe_sgi in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u16be else miss
+  eq v 474 else miss
+  bytes.read v src 2 u8 else miss
+  le v 1 else miss
+  bytes.read v src 3 u8 else miss
+  lt 0 v else miss
+  le v 3 else miss
+  bytes.read v src 4 u16be else miss
+  lt 0 v else miss
+  le v 7 -> hit miss
+hit: set score 51
+  return ok
+miss: set score 0
+  return ok
+end
+
+# DPX accepts either byte order and positive signed 32-bit dimensions.
+proc imagepipe_dpx in src:bytes logical:word score?:word ok = score err =
+  locals v:word order:word width?:word height?:word
+  le 780 logical else miss
+  bytes.read v src 0 u32be else miss
+  eq v 0x53445058 -> big little
+little: eq v 0x58504453 else miss
+  set order 0
+  jump dimensions
+big: set order 1
+dimensions: call read_u32_order src 772 order width else miss
+  call read_u32_order src 776 order height else miss
+  lt 0 width else miss
+  le width 0x7fffffff else miss
+  lt 0 height else miss
+  le height 0x7fffffff -> hit miss
+hit: set score 51
+  return ok
+miss: set score 0
+  return ok
+end
+
+# Check PCD_OPA at the start or PCD_IPI on the next sector.
+proc imagepipe_photocd in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u32be else second
+  eq v 0x5043445f else second
+  bytes.read v src 4 u16be else second
+  eq v 0x4f50 else second
+  bytes.read v src 6 u8 else second
+  eq v 65 -> hit second
+second: le 2055 logical else miss
+  bytes.read v src 2048 u32be else miss
+  eq v 0x5043445f else miss
+  bytes.read v src 2052 u16be else miss
+  eq v 0x4950 else miss
+  bytes.read v src 2054 u8 else miss
+  eq v 73 -> hit miss
+hit: set score 99
+  return ok
+miss: set score 0
+  return ok
+end
+
+# The X10 comment scores higher than the ordinary #define prefix.
+proc imagepipe_xbm in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u64be else define
+  eq v 0x2f2a2058424d2058 else define
+  bytes.read v src 8 u64be else define
+  eq v 0x313020666f726d61 else define
+  bytes.read v src 16 u32be else define
+  eq v 0x74202a2f -> x10 define
+define: bytes.read v src 0 u32be else miss
+  eq v 0x23646566 else miss
+  bytes.read v src 4 u16be else miss
+  eq v 0x696e else miss
+  bytes.read v src 6 u8 else miss
+  eq v 101 -> hit miss
+x10: set score 100
+  return ok
+hit: set score 99
+  return ok
+miss: set score 0
+  return ok
+end
+
+# PCX reserved bytes 74–127 can lower the score of an otherwise valid header.
+proc imagepipe_pcx in src:bytes logical:word score?:word ok = score err =
+  locals v:word bits:word low:word xmax:word ymax:word i:word
+  le 128 logical else miss
+  bytes.read v src 0 u8 else miss
+  eq v 10 else miss
+  bytes.read v src 1 u8 else miss
+  le v 5 else miss
+  bytes.read v src 2 u8 else miss
+  le v 1 else miss
+  bytes.read bits src 3 u8 else miss
+  lt 0 bits else miss
+  le bits 8 else miss
+  sub v bits 1
+  and v v bits
+  eq v 0 else miss
+  bytes.read low src 4 u16le else miss
+  bytes.read xmax src 8 u16le else miss
+  le low xmax else miss
+  bytes.read low src 6 u16le else miss
+  bytes.read ymax src 10 u16le else miss
+  le low ymax else miss
+  bytes.read v src 64 u8 else miss
+  eq v 0 else miss
+  set i 74
+tail: bytes.read v src i u8 else miss
+  eq v 0 else weak
+  add i i 1
+  lt i 128 -> tail hit
+weak: set score 12
+  return ok
+hit: set score 51
+  return ok
+miss: set score 0
+  return ok
+end
+
+private proc imagepipe_qdraw_marker in src:bytes base:word yes?:word ok = yes err =
+  locals at:word value:word upper:word tail:word
+  set yes 0
+  add at base 6
+  bytes.read value src at u16be else done
+  eq value 0 -> done signature
+signature: add at base 8
+  bytes.read value src at u64be else done
+  shr upper value 48
+  eq upper 0 -> done match
+match: and tail value 0xffffffffffff
+  eq tail 0x001102ff0c00 else done
+  set yes 1
+done: return ok
+end
+
+# PSD version one earns two further points for zero reserved bytes and an admitted color mode.
+proc imagepipe_psd in src:bytes logical:word score?:word ok = score err =
+  locals v:word points:word mode:word
+  bytes.read v src 0 u32be else miss
+  eq v 0x38425053 else miss
+  bytes.read v src 4 u16be else miss
+  eq v 1 else miss
+  set points 52
+  bytes.read v src 6 u32be else miss
+  eq v 0 else color
+  bytes.read v src 10 u16be else miss
+  eq v 0 else color
+  add points points 1
+color: bytes.read mode src 24 u16be else miss
+  le mode 9 else finish
+  eq mode 5 -> finish six
+six: eq mode 6 -> finish recognized
+recognized: add points points 1
+finish: set score points
+  return ok
+miss: set score 0
+  return ok
+end
+
+# A PICT header after a 512-byte file prefix scores higher than its bare form.
+proc imagepipe_qdraw in src:bytes logical:word score?:word ok = score err =
+  locals marked?:word bare?:word
+  le 528 logical else short_header
+  call imagepipe_qdraw_marker src 512 marked ?
+  eq marked 0 else hit
+short_header: call imagepipe_qdraw_marker src 0 bare ?
+  eq bare 0 -> miss weak
+weak: set score 12
+  return ok
+hit: set score 75
+  return ok
+miss: set score 0
+  return ok
+end
+
+# GEM version/dimensions/plane count admit the header. Extended tags STTT, TIMG or XIMG raise its score.
+proc imagepipe_gem in src:bytes logical:word score?:word ok = score err =
+  locals v:word
+  bytes.read v src 0 u16be else miss
+  lt 0 v else miss
+  le v 3 else miss
+  bytes.read v src 2 u16be else miss
+  le 8 v else miss
+  le v 779 else miss
+  bytes.read v src 4 u16be else miss
+  lt 0 v else miss
+  le v 32 else miss
+  bytes.read v src 6 u16be else miss
+  lt 0 v else miss
+  le v 8 else miss
+  bytes.read v src 8 u16be else miss
+  lt 0 v else miss
+  bytes.read v src 10 u16be else miss
+  lt 0 v else miss
+  bytes.read v src 12 u16be else miss
+  lt 0 v else miss
+  bytes.read v src 14 u16be else miss
+  lt 0 v else miss
+  bytes.read v src 16 u32be else weak
+  eq v 0x53545454 -> hit timg
+timg: eq v 0x54494d47 -> hit ximg
+ximg: eq v 0x58494d47 -> hit weak
+weak: set score 12
+  return ok
+hit: set score 51
+  return ok
+miss: set score 0
+  return ok
+end
+
+# SVG admits a direct tag or one at the start of a line following an XML declaration or comment.
+proc imagepipe_svg in src:bytes logical:word score?:word ok = score err =
+  locals i:word v:word left:word tag:word
+  set i 0
+space: lt i logical else miss
+  bytes.read v src i u8 else miss
+  eq v 32 -> advance other_space
+other_space: lt v 9 -> first white
+white: le v 13 -> advance first
+advance: add i i 1
+  jump space
+first: sub left logical i
+  lt 5 left else miss
+  bytes.read tag src i u32be else miss
+  eq tag 0x3c737667 -> hit possible
+possible: eq tag 0x3c212d2d -> line xml
+xml: bytes.read v src 0 u32be else miss
+  eq v 0x3c3f786d else miss
+  bytes.read v src 4 u8 else miss
+  eq v 108 else miss
+line: lt i logical else miss
+  bytes.read v src i u8 else miss
+  eq v 0 -> miss cr
+cr: eq v 13 -> carriage lf
+lf: eq v 10 -> newline ordinary
+ordinary: add i i 1
+  jump line
+carriage: add i i 1
+  lt i logical else miss
+  bytes.read v src i u8 else miss
+  eq v 13 -> carriage optional_lf
+optional_lf: eq v 10 -> newline next
+newline: add i i 1
+next: sub left logical i
+  lt 4 left else miss
+  bytes.read tag src i u32be else miss
+  eq tag 0x3c737667 -> hit line
+hit: set score 51
+  return ok
+miss: set score 0
+  return ok
+end
+
+private proc imagepipe_xwd_unit in value:word ok = err =
+  eq value 8 -> done sixteen
+sixteen: eq value 16 -> done thirty_two
+thirty_two: eq value 32 ?
+done: return ok
+end
+
+# Use the full-width padded scanline size so a forged width cannot wrap to zero.
+proc imagepipe_xwd in src:bytes logical:word score?:word ok = score err =
+  locals v:word width:word pad:word bpp:word line:word bits:word alignment:word
+  le 100 logical else miss
+  bytes.read v src 0 u32be else miss
+  le 100 v else miss
+  bytes.read v src 4 u32be else miss
+  eq v 7 else miss
+  bytes.read v src 8 u32be else miss
+  eq v 2 else miss
+  bytes.read v src 12 u32be else miss
+  lt 0 v else miss
+  le v 32 else miss
+  bytes.read width src 16 u32be else miss
+  lt 0 width else miss
+  bytes.read v src 20 u32be else miss
+  lt 0 v else miss
+  bytes.read v src 28 u32be else miss
+  le v 1 else miss
+  bytes.read v src 32 u32be else miss
+  call imagepipe_xwd_unit v else miss
+  bytes.read v src 36 u32be else miss
+  le v 1 else miss
+  bytes.read pad src 40 u32be else miss
+  call imagepipe_xwd_unit pad else miss
+  bytes.read bpp src 44 u32be else miss
+  lt 0 bpp else miss
+  le bpp 32 else miss
+  bytes.read v src 68 u32be else miss
+  le v 256 else miss
+  bytes.read line src 48 u32be else miss
+  mul bits width bpp
+  add bits bits pad
+  sub bits bits 1
+  sub alignment 0 pad
+  and bits bits alignment
+  shr bits bits 3
+  le bits line -> hit miss
+hit: set score 51
+  return ok
+miss: set score 0
+  return ok
+end
+
+# WebP is a RIFF container with the WEBP type at byte eight.
+proc imagepipe_webp in src:bytes logical:word score?:word ok = score err =
+  locals tag:word
+  bytes.read tag src 0 u32be else miss
+  eq tag 0x52494646 else miss
+  bytes.read tag src 8 u32be else miss
+  select.eq score tag 0x57454250 99 0
+  return ok
+miss: set score 0
+  return ok
+end

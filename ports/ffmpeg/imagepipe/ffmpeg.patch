@@ -1,0 +1,97 @@
+--- a/configure
++++ b/configure
+@@ -235,6 +235,7 @@
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
++  --enable-libvive-imagepipe use checked still-image pipe packet and probe policies [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
+@@ -2097,6 +2098,7 @@
+     libtorch
+     libtwolame
+     libuavs3d
++    libvive_imagepipe
+     libv4l2
+     libvmaf
+     libvorbis
+@@ -7419,6 +7421,8 @@
+     fi
+ }
+ 
++enabled libvive_imagepipe && { require libvive_imagepipe vive_imagepipe.h vive_imagepipe_size -lvive_imagepipe;
++                               avformat_extralibs="$avformat_extralibs libvive_imagepipe_extralibs"; }
+ enabled libvvenc          && require_pkg_config libvvenc "libvvenc >= 1.6.1" "vvenc/vvenc.h" vvenc_get_version
+ enabled libwebp           && {
+     enabled libwebp_encoder      && require_pkg_config libwebp "libwebp >= 0.2.0" webp/encode.h WebPGetEncoderVersion
+--- a/libavformat/img2dec.c
++++ b/libavformat/img2dec.c
+@@ -46,6 +46,10 @@
+ #include "libavcodec/xwd.h"
+ #include "subtitles.h"
+ 
++#if CONFIG_LIBVIVE_IMAGEPIPE
++#include "imagepipe_adapter.h"
++#endif
++
+ #if HAVE_GLOB
+ /* Locally define as 0 (bitwise-OR no-op) any missing glob options that
+    are non-posix glibc/bsd extensions. */
+@@ -187,6 +191,11 @@
+                s->pixel_format);
+         return AVERROR(EINVAL);
+     }
++
++#if CONFIG_LIBVIVE_IMAGEPIPE
++    if (imagepipe_named(s1))
++        return imagepipe_header(s1, st, pix_fmt);
++#endif
+ 
+     s->img_number = 0;
+     s->img_count  = 0;
+@@ -370,6 +379,10 @@
+     AVIOContext *f[3] = { NULL };
+     AVCodecParameters *par = s1->streams[0]->codecpar;
+ 
++#if CONFIG_LIBVIVE_IMAGEPIPE
++    if (s->is_pipe && imagepipe_named(s1))
++        return imagepipe_packet(s1, pkt);
++#endif
+     av_bprint_init(&filename, 0, AV_BPRINT_SIZE_UNLIMITED);
+     if (!s->is_pipe) {
+         /* loop over input */
+@@ -648,6 +661,7 @@
+ };
+ #endif
+ 
++#if !CONFIG_LIBVIVE_IMAGEPIPE
+ static int bmp_probe(const AVProbeData *p)
+ {
+     const uint8_t *b = p->buf;
+@@ -815,6 +829,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static int jpegxl_probe(const AVProbeData *p)
+ {
+     const uint8_t *b = p->buf;
+@@ -833,6 +849,7 @@
+     return 0;
+ }
+ 
++#if !CONFIG_LIBVIVE_IMAGEPIPE
+ static int jpegxs_probe(const AVProbeData *p)
+ {
+     const uint8_t *b = p->buf;
+@@ -1187,6 +1204,8 @@
+         return AVPROBE_SCORE_MAX - 1;
+     return 0;
+ }
++
++#endif
+ 
+ #define IMAGEAUTO_DEMUXER_0(imgname, codecid)
+ #define IMAGEAUTO_DEMUXER_1(imgname, codecid)\

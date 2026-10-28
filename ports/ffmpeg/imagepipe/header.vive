@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Image sequences may use file timestamps. Named image pipes use the supplied
+# frame rate. FFmpeg publishes the reciprocal as the stream's time base.
+proc imagepipe_clock in mode:word nanoseconds:word rate_num:word rate_den:word num?:word den?:word publish_rate?:word ok = num den publish_rate err =
+  eq mode 0 -> frames from_file
+frames: set num rate_den
+  set den rate_num
+  set publish_rate 1
+  return ok
+from_file: eq mode 2 -> nanos seconds
+seconds: set den 1
+  jump clock
+nanos: lt 0 nanoseconds ?
+  set den 1000000000
+clock: set num 1
+  set publish_rate 0
+  return ok
+end
+
+# A forced video codec takes precedence over a forced audio codec. A named
+# pipe otherwise exposes its registered video codec and optional pixel format.
+proc imagepipe_stream in video:word audio:word registered:word pixel:word width:word height:word codec?:word is_video?:word format?:word w?:word h?:word ok = codec is_video format w h err =
+  eq width 0 -> unspecified check_height
+check_height: eq height 0 -> unspecified size
+size: set w width
+  set h height
+  jump select
+unspecified: set w 0
+  set h 0
+select: eq video 0 -> no_video force_video
+force_video: set codec video
+  jump pixels
+no_video: eq audio 0 -> named force_audio
+named: set codec registered
+pixels: set is_video 1
+  set format pixel
+  return ok
+force_audio: set codec audio
+  set is_video 0
+  set format 0xffffffffffffffff
+  return ok
+end
+
+# Named pipe streams begin at image zero and use the full packet parser.
+proc imagepipe_initial in count?:word number?:word pipe?:word parsing?:word ok = count number pipe parsing err =
+  set count 0
+  set number 0
+  set pipe 1
+  set parsing 1
+  return ok
+end
