@@ -1,0 +1,43 @@
+import storage
+
+private proc pair in left:bytes right:bytes cursor:word seen:word ok = err =
+  locals a:word b:word
+  set cursor 0
+  bytes.len seen left
+  bytes.load a left cursor ?
+  bytes.load b right cursor ?
+  add seen a b
+  return ok
+end
+
+proc observe in data:bytes start:word count:word other:word width:word out?:word cursor?:word ok = out cursor err =
+  locals seen:word parent:word
+  set seen 77
+  call pair data[start,count] data[other,width] start seen -> done done
+done:
+  bytes.len parent data
+  mul out parent 256
+  add out out seen
+  set cursor start
+  return ok
+end
+
+private proc inside in child:bytes offset:word seen:word ok = err =
+  locals zero:word size:word
+  bytes.len seen child
+  set zero 0
+  call pair child[offset,1] child[0,1] zero seen ?
+  bytes.len size child
+  add seen seen size
+  return ok
+end
+
+proc nested_read in data:bytes start:word count:word offset:word out?:word parent?:word ok = out parent err =
+  locals seen:word
+  set seen 77
+  call inside data[start,count] offset seen -> done done
+done:
+  bytes.len parent data
+  set out seen
+  return ok
+end

@@ -52,7 +52,8 @@ For direct Rust ports, `lake exe nativeRust export FILE PROCEDURE` emits an inli
 For a Values program that imports `storage`, the same command emits safe Rust
 over borrowed `&[u8]`, `&[u64]` and word scalars. The public function returns
 its declared words in `Some` on success or `None` on refusal. Acyclic calls
-specialize to Rust helpers. Both return edges restore changed arguments.
+specialize to Rust helpers. A checked byte window passes a borrowed subslice.
+Both return edges restore the caller's parent view and changed word arguments.
 [Borrowed call examples](bench/read-span/host/calls.vive)
 
 Checked comparisons use slice equality when both views cover the span.

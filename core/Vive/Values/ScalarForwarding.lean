@@ -51,6 +51,16 @@ private theorem parents_plain (parents : List (Nat × ByteView)) (s : Slots)
     rw [ih _ (fun p h => outside p (List.mem_cons_of_mem _ h))]
     simp [Array.set!_eq_setIfInBounds,different]
 
+/-- The caller's saved byte descriptor replaces the narrowed child on
+    either return edge, independently of the callee's final formal. -/
+theorem restored_parent (returned : Slots) (others : List (Nat × ByteView)) (position : Nat)
+    (parent : ByteView) (inside : position < returned.size)
+    (last : ∀ pair ∈ others, pair.1 ≠ position) :
+    (restoreParents ((position,parent) :: others) returned)[position]? = some (some (.byteView parent)) := by
+  change (restoreParents others (returned.set! position (some (.byteView parent))))[position]? = _
+  rw [parents_plain _ _ last]
+  simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside]
+
 private theorem entry_plain (done : prepareCall s args windows = .ok (some (actual,parents)))
     (plain : ∀ w ∈ windows, w.position ≠ j) (pair : (i,j) ∈ args.zipIdx) :
     (entrySlots proc actual)[j]? = some s[i]! ∧ ∀ p ∈ parents, p.1 ≠ j := by

@@ -96,16 +96,26 @@ private structure Worker where
 private abbrev Workers := List Worker
 
 /-- An ordinary return restores the callee's formals on either edge, in actual argument order. -/
-private def call (workers : Workers) (name : String) (args : List Nat) : Result String := do
+private def call (workers : Workers) (name : String) (args : List Nat)
+    (windows : List CallWindow := []) (refused : String := "") : Result String := do
   let some worker := workers.find? (·.decl.name == name)
     | throw s!"missing borrowed Rust worker '{name}'"
-  let inputs := (worker.decl.args.zip args).filterMap fun (s,i) => if s.live then some s!"v{i}" else none
-  let returned := worker.writebacks.map fun j => s!"r{j}"
+  let narrowed := fun j => windows.any (·.position == j)
+  let children := windows.map fun w =>
+    let parent := s!"v{args[w.position]!}"
+    let child := s!"child{w.position}"
+    let range := s!"{parent}.get({arg w.start} as usize..).and_then(|tail| tail.get(..{arg w.count} as usize))"
+    -- The reference keeps the parent address for an empty child.
+    s!"let Some({child}) = {range} else " ++ "{ " ++ refused ++ " }; " ++
+      s!"let {child} = if {child}.is_empty() " ++ "{ &" ++ parent ++ "[..0] } else { " ++ child ++ " };"
+  let inputs := (worker.decl.args.zip args).zipIdx.filterMap fun ((s,i),j) =>
+    if s.live then some (if narrowed j then s!"child{j}" else s!"v{i}") else none
+  let returned := worker.writebacks.map fun j => if narrowed j then "_" else s!"r{j}"
   let invoke := "let " ++ tuple ("ok" :: returned) ++ " = " ++ worker.symbol ++ "(" ++ String.intercalate ", " inputs ++ ");"
   let writes := worker.writebacks.filterMap fun j =>
     let i := args[j]!
-    if (args.drop (j+1)).contains i then none else some s!"v{i} = r{j};"
-  return String.intercalate " " (invoke :: writes)
+    if narrowed j || (args.drop (j+1)).contains i then none else some s!"v{i} = r{j};"
+  return String.intercalate " " (children ++ invoke :: writes)
 
 /-- Run the same straight-line instructions on one checked array. A short
     view takes the scalar path, including any earlier writes on refusal. -/
@@ -134,8 +144,8 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : W
   | .jump dst => pure (edge pc dst,[dst])
   | .ret ok => pure ("return " ++ result ok ++ ";",[])
   | .fault => throw "borrowed Rust export cannot lower a faulting instruction"
-  | .step (.call name _ args []) yes no => do
-    return ((← call workers name args) ++ " if ok { " ++ edge pc yes ++ " } " ++ edge pc no, [yes,no])
+  | .step (.call name _ args windows) yes no => do
+    return ((← call workers name args windows (edge pc no)) ++ " if ok { " ++ edge pc yes ++ " } " ++ edge pc no, [yes,no])
   | .step op yes no => do
     let scalar ← opCode op (edge pc yes) (edge pc no)
     if let some window := windows[pc]! then
