@@ -11,6 +11,10 @@ def ByteLayout.parse : String → Result ByteLayout
   | "u64le" => .ok .u64le | "u64be" => .ok .u64be
   | s => .error s!"unknown byte layout '{s}'"
 
+def ByteLayout.spelling (layout : ByteLayout) : String :=
+  if layout == .u8 then "u8"
+  else "u" ++ toString (8 * layout.bytes) ++ (if layout.bigEndian then "be" else "le")
+
 def ByteLayout.shiftAt (layout : ByteLayout) (offset : Nat) :=
   8 * (if layout.bigEndian then layout.bytes - 1 - offset else offset)
 

@@ -45,12 +45,19 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
   let (more, index) := if spec.reverseInput then
     ("eq count 0 -> done element", ["sub count count 1", s!"mul read count {spec.input.bytes}"])
   else ("lt read length -> element done", [])
+  -- Existing maps retain their scalar reference steps. The borrowed-table form
+  -- reads and writes one checked element at a time in its declared layout.
+  let borrowed := spec.capture == some .bytes
+  let (load, store) := if borrowed then
+    ([s!"bytes.read sample {src} read {spec.input.spelling} else refused", s!"add read read {spec.input.bytes}"],
+     [s!"bytes.write {dst} written {spec.output.spelling} sample else refused", s!"add written written {spec.output.bytes}"])
+  else (loadElement spec.input src, storeElement spec.output dst)
   let blocks := [
     ("", [s!"bytes.len length {src}", s!"divmod count residue length {spec.input.bytes} else refused",
       "eq residue 0 else refused"] ++
       capacity ++ ["set read 0", "set written 0"]),
     ("loop", [more]),
-    ("element", index ++ loadElement spec.input src ++ invoke ++ storeElement spec.output dst ++ ["jump loop"]),
+    ("element", index ++ load ++ invoke ++ store ++ ["jump loop"]),
     ("done", ["set out written", "return ok"]),
     ("refused", ["return err"])]
   let mut labels := []
@@ -61,7 +68,7 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
       body := body.push { location, words := line.splitOn " " }
   let inputs := views ++ spec.capture.toList.map (fun c => slot "context" c.ty true)
   let names := inputs.map (·.name)
-  let locals := ["length", "count", "residue", "read", "written", "sample", "byte"] ++
+  let locals := ["length", "count", "residue", "read", "written", "sample"] ++ (if borrowed then [] else ["byte"]) ++
     (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capture == some .word then ["arg"] else [])
   return {
     name, origin, location, isPrivate, params := [], labels := labels.reverse, body,
