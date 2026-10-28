@@ -22,6 +22,7 @@ structure Emitter where
   faulty : List String
   fpEnvironment : Bool := false
   proc : CheckedProc
+  argumentCount : Nat := proc.decl.args.length
   valueWords : List Nat := []
   narrowWords : List Nat := []
   lowWords : List Nat := []
