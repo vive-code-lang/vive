@@ -1,0 +1,113 @@
+import ../../std/@MODULE@.vive
+
+private proc read_cap in table:@TABLE@ cap?:word ok table cap err table
+  locals root:ref<@TABLE@>
+  ref.local root table
+  call @CAP@ root cap -> done missing
+done:
+  drop root
+  return ok
+missing:
+  drop root
+  return err
+end
+
+private proc put_range in table:@TABLE@ count:word ok = err =
+  locals i:word key:word value:word added:word
+  set i 0
+next:
+  lt i count else done
+  set key i
+  @PUT@
+  drop added
+  add i i 1
+  jump next
+refused:
+  @RETURNED@
+  return err
+done:
+  return ok
+end
+
+private proc remove_range in table:@TABLE@ count:word holes:word ok = err =
+  locals i:word step:word key:word old:word
+  eq holes 0 -> done choose
+choose:
+  select.eq step holes 1 2 1
+  set i 0
+next:
+  lt i count else done
+  set key i
+  call @TAKE@ table key old else missing
+  drop old
+missing:
+  drop key
+  add i i step
+  jump next
+done:
+  return ok
+end
+
+proc word_trace in reserve:word count:word holes:word refill:word result?:word ok = result err =
+  locals table:@TABLE@ h:word cap:word before:word after:word len:word valid:word key:word i:word limit:word found:word
+  call @INIT@ table reserve else refused
+  call read_cap table cap else discard
+  select.lt valid cap reserve 0 1
+  set h 7
+  mul h h 33
+  add h h valid
+  call put_range table count else discard
+  call remove_range table count holes else discard
+  call @LEN@ table len else discard
+  mul h h 33
+  add h h len
+  call read_cap table before else discard
+  call @CLEAR@ table else discard
+  call @CLEAR@ table else discard
+  call read_cap table after else discard
+  select.eq valid before after 1 0
+  mul h h 33
+  add h h valid
+  call @LEN@ table len else discard
+  mul h h 33
+  add h h len
+  call put_range table refill else discard
+  call @LEN@ table len else discard
+  mul h h 33
+  add h h len
+  select.lt limit count refill refill count
+  add limit limit 1
+  set i 0
+query:
+  lt i limit else finish
+  set key i
+  call @CONTAINS@ table key found else bad_query
+  mul h h 33
+  add h h found
+  drop key
+  drop found
+  add i i 1
+  jump query
+finish:
+  drop table
+  move h result
+  return ok
+bad_query:
+  drop key
+discard:
+  drop table
+refused:
+  return err
+end
+
+proc capacity_only in reserve:word result?:word ok = result err =
+  locals table:@TABLE@
+  call @INIT@ table reserve else refused
+  call read_cap table result else discard
+  drop table
+  return ok
+discard:
+  drop table
+refused:
+  return err
+end
