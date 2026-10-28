@@ -137,6 +137,11 @@ def install_native_query(checkout: Path, core: Path) -> None:
         module.write("\nmod vive_query_native;\n")
 
 
+def lower_surface(surface: Path, source: Path, entry: str, output: Path) -> None:
+    subprocess.run([sys.executable, surface / "vive", "emit-core-export", source,
+                    "--entry", entry, "--output", output], check=True)
+
+
 def install_native_db(checkout: Path, core: Path, surface: Path | None) -> None:
     db = checkout / "crates/db"
     native = db / "vive-native"
@@ -148,9 +153,7 @@ def install_native_db(checkout: Path, core: Path, surface: Path | None) -> None:
     if surface:
         for entry in ("array_compatible", "doc_stream_action"):
             generated = native / f"{entry}.vive"
-            subprocess.run([sys.executable, surface / "vive", "emit-core-export",
-                            HERE / "surface" / f"{entry}.vive", "--entry", entry,
-                            "--output", generated], check=True)
+            lower_surface(surface, HERE / "surface" / f"{entry}.vive", entry, generated)
             exports.append((entry, generated, "surface_export"))
         shutil.copyfile(HERE / "surface/binding.rs",
                         db / "src/collection/vive_field_validation_array.rs")
@@ -187,11 +190,13 @@ def install_native_archive(crate: Path, core: Path, exports: list[tuple[str, Pat
     shutil.copyfile(HERE / "native_db/build.rs", crate / "build.rs")
 
 
-def install(checkout: Path, compiler: Path, native: bool = False) -> None:
+def install(checkout: Path, compiler: Path, surface: Path, native: bool = False) -> None:
     operations = checkout / "crates/query/src/mapper/filter/eval"
     plan = checkout / "crates/query/src/plan"
     order = plan / "vive_order"
     order.mkdir()
+    direction = order / "direction.vive"
+    lower_surface(surface, HERE / "order_by/direction.vive", "directed", direction)
     crdt = checkout / "crates/crdt/src"
     collection = checkout / "crates/db/src/collection"
     index = checkout / "crates/db/src/index/manager"
@@ -220,7 +225,7 @@ def install(checkout: Path, compiler: Path, native: bool = False) -> None:
         ("like/like.vive", "like_pattern", operations / "vive_like_generated.rs"),
         ("limit/limit.vive", "limit_action", plan / "vive_limit_action.rs"),
         ("order_by/order.vive", "ranked_words", order / "scalar.rs"),
-        ("order_by/order.vive", "directed", order / "direction.rs"),
+        (direction, "surface_export", order / "direction.rs"),
         ("../../core/std/byte_order.vive", "byte_compare", order / "bytes.rs"),
         ("lww/merge.vive", "merge_action", crdt / "vive_lww_generated.rs"),
         ("counter_delta/checked.vive", "checked_value", crdt / "vive_counter_delta_generated.rs"),
@@ -378,7 +383,8 @@ def main() -> None:
         shutil.copyfile(HERE / "tests/doc_stream.rs", checkout / "crates/db/tests/vive_doc_stream.rs")
     if args.check:
         test(checkout, args.check, ported=False, surface=bool(args.surface))
-    install(checkout, args.native_rust.resolve(), native=bool(args.native_core))
+    surface = args.surface.resolve() if args.surface else HERE.parents[1] / "surface"
+    install(checkout, args.native_rust.resolve(), surface, native=bool(args.native_core))
     install_core_archives(checkout, args)
     if args.block_verify_core:
         install_block_verify(checkout, args.block_verify_core.resolve(), args.verify_inbound)
@@ -387,7 +393,7 @@ def main() -> None:
     if args.native_core:
         core = args.native_core.resolve()
         install_native_query(checkout, core)
-        install_native_db(checkout, core, args.surface.resolve() if args.surface else None)
+        install_native_db(checkout, core, surface if args.surface else None)
         install_native_storage(checkout, core)
     if args.go_view_truncate:
         subprocess.run(["git", "apply", HERE / "view_truncate/upstream.patch"], cwd=checkout, check=True)

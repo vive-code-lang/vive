@@ -2,8 +2,6 @@ import storage
 
 # JSON ranks are null, bool, number, string, array and object (0..5).
 # Rank 6 compares two array lengths after their shared prefix ties.
-# Rust modules in src/plan/vive_order are nativeRust exports of ranked_words,
-# directed, and byte_compare from the Vive standard library's byte_order.vive.
 proc ranked_words in left_rank:word left:word right_rank:word right:word result?:word ok = result err =
   locals a:word b:word magnitude:word sign:word mask:word
   eq left_rank right_rank else kinds
@@ -41,17 +39,4 @@ different:
 equal:
   set result 1
   return ok
-end
-
-proc directed in relation:word descending:word result?:word ok = result err =
-  le relation 2 else invalid
-  eq descending 0 -> forward backward
-backward:
-  sub result 2 relation
-  return ok
-forward:
-  set result relation
-  return ok
-invalid:
-  return err
 end
