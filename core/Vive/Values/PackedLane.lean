@@ -1,7 +1,6 @@
-import Vive.Values.IdentityMap
+import Vive.Values.IdentityMap.Plan
 
 namespace Vive.Values.PackedLane
-open Reference Reference.Machine
 
 /-- The mapper shifts its first word by the captured word, masks it and returns. -/
 structure Projection (mapper : CheckedProc) where
