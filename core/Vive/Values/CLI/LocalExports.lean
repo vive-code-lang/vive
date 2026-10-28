@@ -23,7 +23,7 @@ private def localGroup (inlineRoots : List String) : List String → IO (List (T
     let trusted ← trustedModulePaths flags
     let input ← readInput path
     unless input.usesStorage do throw <| IO.userError s!"{path}: export-local requires a typed-storage module"
-    let p ← IO.ofExcept <| (parseProgram input.texts >>= check).mapError (fun msg => s!"{path}: {msg}")
+    let p ← IO.ofExcept <| (parseForCheck input.texts >>= check).mapError (fun msg => s!"{path}: {msg}")
     return pairs.map fun (proc, symbol) => Task.spawn fun _ =>
       (renderExport p proc symbol trusted (.embedded (inlineRoots.contains symbol))).mapError fun msg => s!"{path}: {msg}"
 
