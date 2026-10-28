@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "status": "frozen alternative continuation probe; no public Surface admission",
+  "syntax": "continuation",
+  "base": "continuation-candidate.vive",
+  "positive": [
+    {
+      "id": "identity-refusal",
+      "source": "module completion;\nfinish = core.target_first(value:0) {\n  observed := 777;\n  exchange(data, 0, observed) else {}\n  drop(data);\n  return (observed, late);\n}\n",
+      "plan": "existing explicit branch positive"
+    },
+    {
+      "id": "explicit-refusal",
+      "source": "module completion;\nfinish = core.target_first(value:0) {\n  observed := 777;\n  exchange(data, 0, observed) else {}\n  drop(data);\n  return (observed, late);\n} else {\n  return (both);\n}\n",
+      "plan": "existing explicit branch positive"
+    },
+    {
+      "id": "hex-local",
+      "source": "module completion;\nfinish = core.target_first(value:0) {\n  observed := 0x309;\n  exchange(data, 0, observed) else {}\n  drop(data);\n  return (observed, late);\n}\n",
+      "plan": "existing explicit branch positive"
+    },
+    {
+      "id": "unchanged-backing",
+      "source": "module completion;\nfinish = core.target_first(value:0) { return (data, late); }\n",
+      "plan": "identity on both exits"
+    },
+    {
+      "id": "extra-refusal-word",
+      "source": "module completion;\nfinish = core.target_first(value:0) else { hint := 9; return (both, hint); }\n",
+      "plan": "identity success; new raw word on refusal"
+    }
+  ],
+  "negative": [
+    {
+      "id": "missing-late",
+      "old": "return (observed, late);",
+      "new": "return (observed);",
+      "code": "S_BODY_PLAN",
+      "line": 6
+    },
+    {
+      "id": "spent-receipt",
+      "old": "return (observed, late);",
+      "new": "return (observed, late, notice);",
+      "code": "S_BODY_PLAN",
+      "line": 6
+    },
+    {
+      "id": "drop-late",
+      "old": "drop(data);",
+      "new": "drop(late);",
+      "code": "S_BODY_PLAN",
+      "line": 5
+    },
+    {
+      "id": "released-buffer",
+      "old": "return (observed, late);",
+      "new": "return (data, observed, late);",
+      "code": "S_BODY_PLAN",
+      "line": 6
+    },
+    {
+      "id": "omit-drop",
+      "old": "  drop(data);\n",
+      "new": "",
+      "code": "S_BODY_PLAN",
+      "line": 5
+    },
+    {
+      "id": "implicit-exchange-refusal",
+      "old": "exchange(data, 0, observed) else {}",
+      "new": "exchange(data, 0, observed);",
+      "code": "S_BODY_POLICY",
+      "line": 4
+    },
+    {
+      "id": "nested-exchange-refusal",
+      "old": "exchange(data, 0, observed) else {}",
+      "new": "exchange(data, 0, observed) else { drop(late); }",
+      "code": "S_BODY_POLICY",
+      "line": 4
+    },
+    {
+      "id": "raw-arithmetic",
+      "old": "observed := 777;",
+      "new": "observed := 777 + 1;",
+      "code": "S_BODY_WORD",
+      "line": 3
+    },
+    {
+      "id": "raw-branch",
+      "old": "drop(data);",
+      "new": "if observed == 0 { drop(data); }",
+      "code": "S_BODY_SCOPE",
+      "line": 5
+    },
+    {
+      "id": "raw-annotation",
+      "old": "observed := 777;",
+      "new": "observed: Small := 777;",
+      "code": "S_BODY_SCOPE",
+      "line": 3
+    },
+    {
+      "id": "stored-outcome",
+      "old": "  drop(data);",
+      "new": "  saved := core.target_first(value:0);",
+      "code": "S_BODY_WORD",
+      "line": 5
+    },
+    {
+      "id": "negative-local",
+      "old": "observed := 777;",
+      "new": "observed := -1;",
+      "code": "S_BODY_WORD",
+      "line": 3
+    },
+    {
+      "id": "boolean-local",
+      "old": "observed := 777;",
+      "new": "observed := true;",
+      "code": "S_BODY_WORD",
+      "line": 3
+    },
+    {
+      "id": "above-bound-local",
+      "old": "observed := 777;",
+      "new": "observed := 4294967296;",
+      "code": "S_BODY_WORD",
+      "line": 3
+    },
+    {
+      "id": "negative-index",
+      "old": "data, 0, observed",
+      "new": "data, -1, observed",
+      "code": "S_BODY_WORD",
+      "line": 4
+    },
+    {
+      "id": "boolean-index",
+      "old": "data, 0, observed",
+      "new": "data, true, observed",
+      "code": "S_BODY_WORD",
+      "line": 4
+    },
+    {
+      "id": "above-bound-index",
+      "old": "data, 0, observed",
+      "new": "data, 4294967296, observed",
+      "code": "S_BODY_WORD",
+      "line": 4
+    },
+    {
+      "id": "negative-provider-literal",
+      "old": "value:0",
+      "new": "value:-1",
+      "code": "S_BODY_WORD",
+      "line": 2
+    },
+    {
+      "id": "boolean-provider-literal",
+      "old": "value:0",
+      "new": "value:true",
+      "code": "S_BODY_WORD",
+      "line": 2
+    },
+    {
+      "id": "above-bound-provider-literal",
+      "old": "value:0",
+      "new": "value:4294967296",
+      "code": "S_BODY_WORD",
+      "line": 2
+    },
+    {
+      "id": "public-body",
+      "old": "finish =",
+      "new": "pub finish =",
+      "code": "S_BODY_SCOPE",
+      "line": 2
+    },
+    {
+      "id": "hidden-word-shadow",
+      "old": "observed := 777;",
+      "new": "value := 777;",
+      "code": "S_BODY_SCOPE",
+      "line": 3
+    },
+    {
+      "id": "missing-result-role",
+      "old": "return (observed, late);",
+      "new": "return (observed, wrong);",
+      "code": "S_BODY_PLAN",
+      "line": 6
+    },
+    {
+      "id": "explicit-root",
+      "old": "return (observed, late);",
+      "new": "return (slot, observed, late);",
+      "code": "S_BODY_PLAN",
+      "line": 6
+    },
+    {
+      "id": "duplicate-return",
+      "old": "return (observed, late);",
+      "new": "return (observed, observed, late);",
+      "code": "S_BODY_PLAN",
+      "line": 6
+    },
+    {
+      "id": "action-after-return",
+      "old": "return (observed, late);",
+      "new": "return (observed, late); drop(observed);",
+      "code": "S_BODY_PLAN",
+      "line": 6
+    }
+  ]
+}

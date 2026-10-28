@@ -1,0 +1,7 @@
+module completion;
+finish = core.target_first(value:0) {
+  observed := 777;
+  exchange(data, 0, observed) else {}
+  drop(data);
+  return (observed, late);
+}

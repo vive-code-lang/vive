@@ -179,3 +179,19 @@ this checked storage body cannot omit `drop data`. Actual admission rejects at
 The explicit release therefore remains in both sides. Only admitted shorthand,
 such as a single refusal label and an ordinary private name, can shorten the
 control; implicit fault disposal does not justify implicit ordinary-return cleanup.
+
+## Direct-continuation alternative
+
+`continuation-source.json` freezes a second, not-yet-parsed source form with the
+same five positive meanings and 26 refusal conditions. A body directly after the
+selected call is its success continuation; an optional `else` body handles its
+ordinary refusal. Either omitted body forwards that exit by identity. A written
+empty body is still an error, not an implicit return. The closing brace terminates
+the declaration, as it does for ordinary Surface function bodies.
+
+This removes the outer `ok`/`err` wrapper and trailing declaration semicolon while
+retaining complete returned-role lists and explicit exchange refusal. It is not
+a stored callback, closure, scalar Result or exception handler. Keep the explicit
+form as the control and require identical complete plans, source-located refusals
+and generated Core before considering source admission or counting a qualified
+alternative. This single-body screen cannot establish the aggregate token gate.
