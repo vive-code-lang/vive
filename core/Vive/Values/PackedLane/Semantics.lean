@@ -71,6 +71,54 @@ theorem selected_byte (l : ByteLayout) (j : Nat) (withOr : Bool) (a b c d : UInt
 theorem masked_fits (src shift : UInt64) : Bin.band.eval (Bin.shr.eval src shift) 255 ≤ 255 := by
   exact UInt64.and_le_right
 
+/-- The dynamic tests in the generated prefix select a whole byte of this
+    mapper. All three machine steps return that byte as a word to the original
+    continuation, leaving the selector, caller stack and memory intact. -/
+theorem Plan.exec_guarded_mapper (plan : Plan program f) (k : Continuation)
+    (selector : UInt64) (aligned : selector &&& 7 = 0)
+    (within : selector.toNat < 8 * plan.spec.input.bytes)
+    (a b c d : UInt8) (tail : Slots) :
+    let sample := assemble plan.spec.input false a b c d
+    let slots : Slots := #[some (.word sample), some (.word selector)] ++ tail
+    let byte := originalByte plan.spec.input (selector >>> 3).toNat a b c d
+    let result := slots.set! 0 (some (.word byte.toUInt64))
+    exec program policy (fuel+3) ⟨plan.mapper,0,slots⟩ (k :: stack) m =
+      exec program policy fuel
+        { k.caller with
+          pc := k.yes
+          slots := restoreArgs k.caller.slots k.args (restoreParents k.parents result) } stack m := by
+  dsimp only
+  let j := (selector >>> 3).toNat
+  have index : j = selector.toNat / 8 := by
+    simp only [j, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
+    rfl
+  have alignedNat : selector.toNat % 8 = 0 := by
+    have bits := congrArg UInt64.toNat aligned
+    rw [UInt64.toNat_and] at bits
+    change selector.toNat &&& (2^3-1) = 0 at bits
+    simpa only [Nat.and_two_pow_sub_one_eq_mod] using bits
+  have shift : (8*j).toUInt64 = selector := by
+    have n : 8*j = selector.toNat := by omega
+    rw [n]; exact UInt64.ofNat_toNat
+  have widths := plan.form
+  simp [eligible] at widths
+  have inside : j < plan.spec.input.bytes := by omega
+  have lane := selected_byte plan.spec.input j false a b c d (by omega) (by omega) inside
+  rw [shift] at lane
+  let word := Bin.band.eval (Bin.shr.eval (assemble plan.spec.input false a b c d) selector) 255
+  have small : word.toNat < 2^8 := by
+    have fit := UInt64.le_iff_toNat_le.mp (masked_fits (assemble plan.spec.input false a b c d) selector)
+    change word.toNat ≤ 255 at fit
+    omega
+  have physical : word = (originalByte plan.spec.input j a b c d).toUInt64 := by
+    apply UInt64.toNat_inj.mp
+    have byteNat := congrArg UInt8.toNat lane
+    change word.toUInt8.toNat = _ at byteNat
+    simpa only [UInt64.toNat_toUInt8, Nat.mod_eq_of_lt small, UInt8.toNat_toUInt64] using byteNat
+  have run := plan.projection.exec_return (program := program) (policy := policy)
+    (fuel := fuel) (stack := stack) (m := m) k (assemble plan.spec.input false a b c d) selector tail
+  simpa only [word, j] using (physical ▸ run)
+
 /-- Every scalar byte skipped by the counted loop occurs inside the real
     source extent. Its final scalar iteration starts at a complete element. -/
 theorem prefix_extent {n w lane i : Nat} (width : 0 < w) (whole : n % w = 0)

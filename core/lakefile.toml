@@ -21,6 +21,7 @@ roots = [
   "Vive.Values.CallBounds",
   "Vive.Values.RemainingBounds",
   "Vive.Values.FixedByteBounds",
+  "Vive.Values.PackedLane.Semantics",
   "Vive.Values.StoredWordBounds",
   "Vive.Values.SignedProductBounds",
   "Vive.Values.LowWordBounds",
