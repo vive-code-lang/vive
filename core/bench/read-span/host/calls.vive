@@ -1,0 +1,115 @@
+import storage
+
+private proc read_three in data:span seen:word ok = err =
+  span.load seen data 0 ?
+  span.load seen data 1 ?
+  span.load seen data 2 ?
+  return ok
+end
+
+private proc mark in seen:word refuse:word ok = err =
+  add seen seen 17
+  eq refuse 0 ?
+  return ok
+end
+
+proc gather in data:span pos:word refuse:word seen?:word ok = seen err =
+  set seen 99
+  span.load seen data pos else done
+  add pos pos 1
+  call mark seen refuse else done
+  span.load seen data pos else done
+  add pos pos 2
+  span.load seen data pos else done
+done:
+  return ok
+end
+
+proc mixed_fields in data:bytes pos:word seen?:word ok = seen err =
+  set seen 99
+  bytes.read seen data pos u16be else done
+  add pos pos 2
+  bytes.read seen data pos u48le else done
+  add pos pos 4
+  bytes.read seen data pos u24be else done
+done:
+  return ok
+end
+
+private proc seek in pos:word target:word ok = err =
+  set pos target
+  return ok
+end
+
+proc redirected in data:span pos:word target:word seen?:word ok = seen err =
+  set seen 99
+  span.load seen data pos else done
+  add pos pos 1
+  span.load seen data pos else done
+  call seek pos target else done
+  span.load seen data pos else done
+done:
+  return ok
+end
+
+private proc read_prefix in data:span pos:word seen:word ok = err =
+  span.load seen data pos ?
+  add pos pos 1
+  span.load seen data pos ?
+  add pos pos 1
+  span.load seen data pos ?
+  return ok
+end
+
+proc recovered_prefix in data:span pos:word out?:word ok = out err =
+  locals seen:word
+  set seen 99
+  call read_prefix data pos seen -> done done
+done:
+  set out seen
+  return ok
+end
+
+private proc wait_flag in flag:word ok = err =
+spin:
+  eq flag 0 -> done spin
+done:
+  return ok
+end
+
+proc before_short in data:bytes pos:word flag:word out?:word ok = out err =
+  locals a:word b:word c:word
+  bytes.load a data pos ?
+  add pos pos 1
+  call wait_flag flag ?
+  bytes.load b data pos ?
+  add pos pos 1
+  bytes.load c data pos ?
+  set out c
+  return ok
+end
+
+proc guarded_fields in data:bytes mode:word out?:word ok = out err =
+  locals a:word b:word c:word
+  bytes.read a data 1 u16be ?
+  eq mode 0 else first
+  bytes.read b data 5 u24le ?
+  bytes.read c data 10 u32be ?
+  xor out b c
+  return ok
+first:
+  set out a
+  return ok
+end
+
+proc partial_words in data:span seed:word status?:word seen?:word ok = status seen err =
+  call read_three data seed -> full short
+full:
+  set status 1
+  jump done
+short:
+  set status 0
+done:
+  set seen seed
+  return ok
+end

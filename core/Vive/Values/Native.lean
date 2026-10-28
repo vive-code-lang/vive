@@ -23,6 +23,7 @@ import Vive.Values.Optimize.RepeatedStores
 import Vive.Values.Optimize.IndexedFill
 import Vive.Values.SlotUse
 import Vive.Values.Optimize.LiteralBranches
+import Vive.Values.Optimize.CounterCycles
 import Vive.Values.Optimize.LoadRuns
 import Vive.Values.CallBounds.Plan
 import Vive.Values.CursorBounds
@@ -650,6 +651,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       entry ++ ["  " ++ test ++ go fields.failure]
   let identity := IdentityMap.analyze p e.proc
   let packed := PackedLane.analyze p e.proc
+  let cycles := CounterCycles.analyze e.proc
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
@@ -660,7 +662,14 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         if e.strips.any (fun l => l.finish-1 == i) then
           pure (.target gccX86Speed (.jump (label pc ++ "_scalar")) (go pc))
         else pure (go pc)
-      | .step op yes no => emitOp p e plans i op yes no window ranges hot
+      | .step op yes no =>
+        match cycles.rewrite? i op yes no with
+        | some (.advance key) =>
+          let index := e.place key.index
+          let limit := e.arg key.limit
+          pure (Statement.text s!"if ({index} < {limit}) {index} = {limit}; " ++ go key.finish)
+        | some (.jump target) => pure (go target)
+        | none => emitOp p e plans i op yes no window ranges hot
     let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
     let stmt := match ins with
       | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. =>

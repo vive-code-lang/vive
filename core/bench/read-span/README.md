@@ -4,6 +4,8 @@ The [Vive example](../../examples/read-span.vive) passes a word span through two
 
 ## Public word-span entries
 
+`nativeRust export` also accepts live word spans as borrowed Rust `&[u64]` inputs. A checked element read preserves the source’s success and refusal edges. Run `python3 bench/read-span/host/rust.py` from `core/` for subrange, maximal-index and short-read recovery cases.
+
 A live `span` formal accepts a `const uint64_t *` and a `size_t` element count. The host keeps the words initialized, readable and alive throughout the synchronous call. Multiple readers may share storage. Each writable byte view and each aligned, writable result word must be disjoint from every nonempty word span. The wrapper checks the count-to-byte conversion, nonempty input alignment, representable address ranges and conflicting overlaps before executing the body. An empty span may use a null pointer.
 
 The borrowed descriptor points into the supplied memory. Passing it to nested procedures creates no owner or copy. Scalar results publish only on success. Writes to a separate mutable byte argument survive an ordinary refusal or a later fault. The interpreter accepts a `Subarray UInt64` and uses its own start and count for indexing. The byte-range proofs apply to 64-bit addresses and extents. The caller supplies live memory for every range.

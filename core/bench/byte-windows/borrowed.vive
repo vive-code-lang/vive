@@ -1,0 +1,79 @@
+import storage
+
+private proc pair in left:bytes right:bytes cursor:word seen:word ok = err =
+  locals a:word b:word
+  set cursor 0
+  bytes.len seen left
+  bytes.load a left cursor ?
+  bytes.load b right cursor ?
+  add seen a b
+  return ok
+end
+
+proc observe in data:bytes start:word count:word other:word width:word out?:word cursor?:word ok = out cursor err =
+  locals seen:word parent:word
+  set seen 77
+  call pair data[start,count] data[other,width] start seen -> done done
+done:
+  bytes.len parent data
+  mul out parent 256
+  add out out seen
+  set cursor start
+  return ok
+end
+
+private proc inside in child:bytes offset:word seen:word ok = err =
+  locals zero:word size:word
+  bytes.len seen child
+  set zero 0
+  call pair child[offset,1] child[0,1] zero seen ?
+  bytes.len size child
+  add seen seen size
+  return ok
+end
+
+proc nested_read in data:bytes start:word count:word offset:word out?:word parent?:word ok = out parent err =
+  locals seen:word
+  set seen 77
+  call inside data[start,count] offset seen -> done done
+done:
+  bytes.len parent data
+  set out seen
+  return ok
+end
+
+private table octet u8
+  3 8 13 21 34
+end
+
+private proc match_range in data:bytes pos:word i:word stop:word actual:word expected:word ok = err =
+again:
+  lt i stop else done
+  bytes.load actual data pos ?
+  set expected i
+  call octet expected ?
+  eq expected actual ?
+  add pos pos 1
+  add i i 1
+  jump again
+done:
+  return ok
+end
+
+proc scanned_state in data:bytes pos:word i:word stop:word okword?:word endpos?:word index?:word seen?:word wanted?:word ok = okword endpos index seen wanted err =
+  locals actual:word expected:word
+  set actual 117
+  set expected 119
+  call match_range data pos i stop actual expected -> same different
+same:
+  set okword 1
+  jump finish
+different:
+  set okword 0
+finish:
+  set endpos pos
+  set index i
+  set seen actual
+  set wanted expected
+  return ok
+end
