@@ -1,0 +1,25 @@
+module consumer;
+import bag as b;
+forge(cap:b.Count)->Result[b.Numbers,b.Refused] = vector_init[word];
+finish(take owner:b.Numbers)->Result[b.Done,b.Done] = vector_drop[word];
+pub run(value:b.Item)->b.Item {
+    match forge(1) {
+        Err(_) => { return 0; }
+        Ok(owner) => {
+            result:b.Item := 0;
+            match b.push(owner,value) {
+                Err(_) => {}
+                Ok(_) => {
+                    match b.pop(owner) {
+                        Err(_) => {}
+                        Ok(item) => { result = item; }
+                    }
+                }
+            }
+            match finish(owner) {
+                Err(_) => { return 0; }
+                Ok(_) => { return result; }
+            }
+        }
+    }
+}

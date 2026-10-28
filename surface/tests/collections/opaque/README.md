@@ -24,6 +24,13 @@ one as a native entry rejects. Public scalar signatures retain their old API.
 Peer freeze `5edd5665` precedes candidate `d5527443`. Core found a successful
 provider-binding forgery in that candidate; `2f366d72` restricts bindings to the
 defining module. These original Mogball commits are preserved in the merge.
+The `forgery/` fixture is a separately authored reproduction of Core's reported
+private-constructor bypass. Its runner extracts the exact historical Surface
+compiler, uses a real checked Core query and compares both call modes with the
+corrected compiler. The literal outputs 42, 7 and 63 identify successful old
+admission, not accepted language behavior. Current refusal must leave existing
+output and map files untouched. Its local execution is still pending.
+
 An independent older inference defect is repaired separately at `a4bfc72c`:
 private inference cannot invent owner parameters after the signature checks.
 

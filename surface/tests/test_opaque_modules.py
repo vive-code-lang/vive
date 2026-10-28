@@ -88,6 +88,13 @@ class OpaqueModules(unittest.TestCase):
                     self.refused(BAG, PROBE+'\n'+public+declaration,
                                  'S_VISIBILITY', 'only bag may bind')
 
+    def test_private_constructor_counterexample_rejects_at_the_forged_binding(self):
+        with self.assertRaises(Diagnostic) as caught:
+            load(HERE/'forgery/consumer.vive', provider())
+        self.assertEqual(caught.exception.code, 'S_VISIBILITY')
+        self.assertIn('only bag may bind', caught.exception.message)
+        self.assertEqual(caught.exception.token.text, 'forge')
+
     def test_custody_is_required_on_every_ordinary_exit(self):
         leak = '''module probe; import bag as v;
 pub run(cap:v.Count)->v.Item {
