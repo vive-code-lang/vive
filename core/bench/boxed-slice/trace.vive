@@ -1,0 +1,203 @@
+import ../../std/boxed_slice.vive
+
+resource BoxDuty payload:owner
+
+private proc make_duty in tag:word duty?:BoxDuty ok = duty err =
+  locals tail:word payload:owner
+  xor tail tag 90
+  owner.from payload tag tail ?
+  pack duty payload
+  return ok
+end
+
+private proc settle in duty:BoxDuty h:word ok h err h
+  locals payload:owner tag:word
+  unpack duty payload
+  owner.load tag payload 0 else bad
+  mul h h 33
+  add h h tag
+  drop payload
+  return ok
+bad:
+  drop payload
+  return err
+end
+
+# Inspect actual borrowed residents at each side of the two conversions.
+private proc scan in view:slice<BoxDuty> phase:word h:word ok = err =
+  locals n:word i:word duty:ref<BoxDuty> payload:ref<owner> tag:word
+  slice.len n view
+  mul h h 33
+  add h h phase
+  mul h h 33
+  add h h n
+  set i 0
+next:
+  lt i n else done
+  slice.get duty view i else failed
+  ref.field payload duty payload
+  ref.load tag payload 0 else release
+  drop payload
+  drop duty
+  mul h h 33
+  add h h tag
+  add i i 1
+  jump next
+release:
+  drop payload
+  drop duty
+failed:
+  return err
+done:
+  return ok
+end
+
+private proc scan_vec in vec:ref<Vector<BoxDuty>> phase:word h:word ok = err =
+  locals len:word cap:word zero:word view:slice<BoxDuty>
+  buffer.len len vec
+  buffer.capacity cap vec
+  mul h h 33
+  add h h cap
+  set zero 0
+  call vector_slice<BoxDuty> vec zero len view ?
+  call scan view phase h else bad
+  drop view
+  return ok
+bad:
+  drop view
+  return err
+end
+
+private proc drain in vec:Vector<BoxDuty> h:word ok h err h
+  locals duty:BoxDuty
+next:
+  buffer.take vec duty else close
+  call settle duty h -> next next
+close:
+  buffer.release_empty vec -> done next
+done:
+  return ok
+end
+
+proc boxed_round_trip in n:word spare:word refill:word base:word result?:word ok = result err =
+  locals vec:Vector<BoxDuty> boxed:BoxedSlice<BoxDuty> root:ref<Vector<BoxDuty>> box:ref<BoxedSlice<BoxDuty>> view:slice<BoxDuty> duty:BoxDuty cap:word i:word tag:word phase:word h:word
+  set h 7
+  add cap n spare
+  call vector_init<BoxDuty> vec cap ?
+  set i 0
+fill:
+  lt i n else before
+  add tag base i
+  call make_duty tag duty else cleanup
+  call vector_push<BoxDuty> vec duty else rejected
+  add i i 1
+  jump fill
+before:
+  set phase 0
+  ref.local root vec
+  call scan_vec root phase h else bad_root
+  drop root
+  call vector_into_boxed_slice<BoxDuty> vec boxed else original
+  ref.local box boxed
+  call boxed_slice_view<BoxDuty> box view else bad_box
+  set phase 1
+  call scan view phase h else bad_view
+  drop view
+  drop box
+  call boxed_slice_into_vec<BoxDuty> boxed vec -> after after
+after:
+  set phase 2
+  ref.local root vec
+  call scan_vec root phase h else bad_root
+  drop root
+  eq refill 0 -> finish append
+append:
+  add tag base n
+  add tag tag 1000
+  call make_duty tag duty else cleanup
+  call vector_push<BoxDuty> vec duty -> finish rejected
+original:
+  set phase 3
+  ref.local root vec
+  call scan_vec root phase h else bad_root
+  drop root
+finish:
+  call drain vec h -> done done
+done:
+  set result h
+  return ok
+bad_view:
+  drop view
+bad_box:
+  drop box
+  call boxed_slice_into_vec<BoxDuty> boxed vec -> cleanup cleanup
+bad_root:
+  drop root
+  jump cleanup
+rejected:
+  call settle duty h -> cleanup cleanup
+cleanup:
+  call drain vec h -> failed failed
+failed:
+  return err
+end
+
+# Ordinary cost roots exclude the ownership observer and the intermediate scans.
+proc boxed_word_cost in n:word spare:word base:word unused:word result?:word ok = result err =
+  locals vec:Vector<word> boxed:BoxedSlice<word> cap:word i:word tag:word h:word
+  add cap n spare
+  call vector_init<word> vec cap ?
+  set i 0
+  set h 7
+fill:
+  lt i n else convert
+  add tag base i
+  buffer.put vec tag else failed
+  add i i 1
+  jump fill
+convert:
+  call vector_into_boxed_slice<word> vec boxed else failed
+  call boxed_slice_into_vec<word> boxed vec -> next next
+next:
+  buffer.take vec tag else close
+  mul h h 33
+  add h h tag
+  drop tag
+  jump next
+close:
+  buffer.release_empty vec else next
+  set result h
+  return ok
+failed:
+  drop vec
+  return err
+end
+
+proc boxed_duty_cost in n:word spare:word base:word unused:word result?:word ok = result err =
+  locals vec:Vector<BoxDuty> boxed:BoxedSlice<BoxDuty> duty:BoxDuty cap:word i:word tag:word h:word
+  add cap n spare
+  call vector_init<BoxDuty> vec cap ?
+  set i 0
+  set h 7
+fill:
+  lt i n else convert
+  add tag base i
+  call make_duty tag duty else cleanup
+  buffer.put vec duty else rejected
+  add i i 1
+  jump fill
+convert:
+  call vector_into_boxed_slice<BoxDuty> vec boxed else cleanup
+  call boxed_slice_into_vec<BoxDuty> boxed vec -> consume consume
+consume:
+  call drain vec h -> done done
+done:
+  set result h
+  return ok
+rejected:
+  call settle duty h -> cleanup cleanup
+cleanup:
+  call drain vec h -> failed failed
+failed:
+  return err
+end
