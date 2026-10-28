@@ -68,6 +68,19 @@ class CoreInstances(unittest.TestCase):
                                                    entry=True,ok=True,err=True,loanFrom=None))
         with self.assertRaises(ValueError): bind(data).terminal_type()
 
+    def test_finite_family_constraint_cannot_be_erased_by_word_substitution(self):
+        # The experimental Core float family is not a word-polymorphic helper.
+        # Reject even a proposed word-containing family until its profile exists.
+        for domain in ({'T': ['f32', 'f64']}, {'T': ['word', 'f64']},
+                       {'T': []}, None, []):
+            data = interface(); data['procedures'][0]['finiteDomains'] = domain
+            before = deepcopy(data)
+            with self.subTest(domain=domain), self.assertRaisesRegex(ValueError, 'finite-domain'):
+                bind(data)
+            self.assertEqual(data, before)
+        data = interface(); data['procedures'][0]['finiteDomains'] = {}
+        self.assertEqual(bind(data).callee, 'finish<word>')
+
     def test_unresolved_or_nested_owner_representation_refuses(self):
         data = interface(); data['procedures'][0]['formals'][0]['ty']['element'] = dict(kind='parameter',name='Other')
         with self.assertRaises(ValueError): bind(data)

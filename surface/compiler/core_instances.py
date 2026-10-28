@@ -57,6 +57,8 @@ def select(library, name, arguments):
         raise ValueError(f'{name}: no public Core procedure with this name')
     if proc['keyParams'] or proc['orderParams']:
         raise ValueError(f'{name}: constrained instances are outside the explicit profile')
+    if proc.get('finiteDomains', {}) != {}:
+        raise ValueError(f'{name}: finite-domain families require a separately admitted type profile')
     if len(arguments) != len(proc['params']) or any(arg != 'word' for arg in arguments):
         raise ValueError(f'{name}: supply exactly its explicit Core word type arguments')
     if len(set(proc['params'])) != len(proc['params']):

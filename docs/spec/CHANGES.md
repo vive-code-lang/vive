@@ -2,6 +2,13 @@
 
 ## 0.1-draft.47 - contract revision 46
 
+Surface's explicit word-instance selector additionally rejects nonempty or
+malformed experimental `finiteDomains` metadata. Review of S-MODULE-005 and
+VC-012/013 in both references confirms no admitted interface change: finite
+float families, lexical private-family grants and float Surface transport remain
+outside this profile. The Core companion and shared manifest need no semantic
+change. Constraint-rejection tests do not qualify the unpublished Core prototype.
+
 Core serial byte maps accept `with bytes` for forward, reverse and in-place mapping. A mapper borrows the same read-only context on every call and can pass a checked subwindow to a helper. Disjoint writable and captured ranges may belong to one allocation. A refused mapper preserves the completed output prefix. Both older map forms keep their Reference instruction sequences. VC-014 and VC-016 describe the Core addition and its Surface boundary.
 
 The compiler source for this feature is `05b4243206f3f22a27ae9633a880277b0fd97342`. The first receiver ran the same tree at `8b50afd7`. The release record covers aliasing, partial writes, faults, retained step budgets and the comparison of the original executables with a clean rebuild. [Source and execution record](results/core-borrowed-map.json). The existing Surface source and host interfaces use the same rules as D46. See the [lookup example](../../core/spec/examples/storage-byte-map-context.vive) and [Core VC-016](../../core/spec/SPEC.md#vc-016) for the provider obligations.

@@ -356,3 +356,12 @@ custody modes. Source tests and the [finite native receivers](tests/collections/
 pass; their original source/tool pins and failed harness attempts are retained.
 Anchors, phase-indexed/split owner results and pending-operation trap responsibility
 must receive their own contract before any asynchronous Surface connector.
+
+The explicit word-instance selector rejects a nonempty or malformed
+`finiteDomains` declaration. Core's experimental finite float families are not
+word-polymorphic helpers; substituting `word` must not erase their constraint.
+This defensive boundary does not admit float Surface types, private lexical
+families or their generated instances. A future binding must preserve the
+defining module's authority, validate the finite argument domain and still pass
+ordinary Core admission. Public wrappers alone do not supply the missing float
+source/transport profile. D47/C46 and the admitted word-only contract are unchanged.
