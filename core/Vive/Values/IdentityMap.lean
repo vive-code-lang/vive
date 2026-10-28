@@ -9,13 +9,13 @@ open Reference Reference.Machine
 private inductive Element where
   | zero (sample : Nat)
   | read (byte view index : Nat)
-  | shl0 (byte : Nat)
+  | shl (byte : Nat) (bits : UInt64)
   | combine (sample byte : Nat)
   | bump (index : Nat)
   | capture (arg context : Nat)
   | call (name : String) (args : List Nat)
-  | fits (sample : Nat)
-  | shr0 (byte sample : Nat)
+  | fits (sample : Nat) (limit : UInt64)
+  | shr (byte sample : Nat) (bits : UInt64)
   | mask (byte : Nat)
   | store (view index byte : Nat)
   deriving DecidableEq
@@ -23,13 +23,13 @@ private inductive Element where
 private def element : Op → Option Element
   | .set s (.lit 0) => some (.zero s)
   | .byteLoad b s (.reg i) .u8 => some (.read b s i)
-  | .bin .shl b (.reg x) (.lit 0) => if x == b then some (.shl0 b) else none
+  | .bin .shl b (.reg x) (.lit k) => if x == b then some (.shl b k) else none
   | .bin .xor s (.reg x) (.reg b) => if x == s then some (.combine s b) else none
   | .bin .add d (.reg i) (.lit 1) => if d == i then some (.bump d) else none
   | .set a (.reg c) => some (.capture a c)
   | .call f [] args [] => some (.call f args)
-  | .cmp .le (.reg s) (.lit 255) => some (.fits s)
-  | .bin .shr b (.reg s) (.lit 0) => some (.shr0 b s)
+  | .cmp .le (.reg s) (.lit k) => some (.fits s k)
+  | .bin .shr b (.reg s) (.lit k) => some (.shr b s k)
   | .bin .band b (.reg x) (.lit 255) => if x == b then some (.mask b) else none
   | .byteStore d (.reg i) (.reg b) .u8 => some (.store d i b)
   | _ => none
@@ -51,6 +51,18 @@ structure Body where
   length : Nat
   deriving DecidableEq
 
+inductive Action where
+  | copyByte
+  | swapPair
+  deriving DecidableEq
+
+private def actionFor (spec : MapSpec) : Option Action :=
+  match spec.input, spec.output with
+  | .u8, .u8 => some .copyByte
+  | .u16le, .u16be | .u16be, .u16le =>
+    if spec.inPlace || spec.capturesWord then none else some .swapPair
+  | _, _ => none
+
 private def matchBody (p : CheckedProc) (spec : MapSpec) (head : Nat) : Option Body := do
   let .step (.cmp .lt (.reg read) (.reg length)) body finish ← p.code[head]? | none
   let .step (.set out (.reg written)) ret _ ← p.code[finish]? | none
@@ -58,17 +70,20 @@ private def matchBody (p : CheckedProc) (spec : MapSpec) (head : Nat) : Option B
   let .zero sample ← formAt p body | none
   let .read byte src index ← formAt p (body+1) | none
   guard (src == 0 && index == read)
-  let before := [Element.zero sample,.read byte src read,.shl0 byte,.combine sample byte,.bump read]
+  let before := Element.zero sample :: (List.range spec.input.bytes).flatMap fun j =>
+    [.read byte src read, .shl byte (spec.input.shiftAt j).toUInt64, .combine sample byte, .bump read]
   let dst := if spec.inPlace then 0 else 1
   let context := dst+1
   let mut locals := [read,written,length,sample,byte]
   let invoke ← if spec.capturesWord then do
-    let .capture arg ctx ← formAt p (body+5) | none
+    let .capture arg ctx ← formAt p (body+before.length) | none
     guard (ctx == context)
     locals := arg :: locals
     pure [.capture arg context,.call spec.mapper [sample,arg]]
   else pure [.call spec.mapper [sample]]
-  let ops := before ++ invoke ++ [.fits sample,.shr0 byte sample,.mask byte,.store dst written byte,.bump written]
+  let after := Element.fits sample spec.output.maxValue :: (List.range spec.output.bytes).flatMap fun j =>
+    [.shr byte sample (spec.output.shiftAt j).toUInt64, .mask byte, .store dst written byte, .bump written]
+  let ops := before ++ invoke ++ after
   guard (out+1 == p.decl.args.length && locals.Nodup &&
     locals.all fun j => p.decl.args.length ≤ j && (p.decl.slots[j]?).any (·.ty == .word))
   guard (ops.zipIdx.all fun (op,j) => follows p (body+j) op)
@@ -79,8 +94,8 @@ private def matchBody (p : CheckedProc) (spec : MapSpec) (head : Nat) : Option B
 structure Plan (prog : Checked) (p : CheckedProc) where
   spec : MapSpec
   canonical : p.decl.byteMap = some spec
-  bytesIn : spec.input = .u8
-  bytesOut : spec.output = .u8
+  action : Action
+  selected : actionFor spec = some action
   forward : spec.reverseInput = false
   mapper : CheckedProc
   resolved : prog.procs.find? (·.decl.name == spec.mapper) = some mapper
@@ -93,8 +108,8 @@ def analyze (prog : Checked) (p : CheckedProc) : Option (Plan prog p) := do
   match canonical : p.decl.byteMap with
   | none => none
   | some spec =>
-    match ins : spec.input, outs : spec.output, direction : spec.reverseInput with
-    | .u8, .u8, false =>
+    match selected : actionFor spec, direction : spec.reverseInput with
+    | some action, false =>
       match resolved : prog.procs.find? (·.decl.name == spec.mapper) with
       | none => none
       | some mapper =>
@@ -103,10 +118,10 @@ def analyze (prog : Checked) (p : CheckedProc) : Option (Plan prog p) := do
         | some (.ret true) =>
           (List.range p.code.size).findSome? fun head =>
             match matched : matchBody p spec head with
-            | some body => some ⟨spec,canonical,ins,outs,direction,mapper,resolved,unchanged,head,body,matched⟩
+            | some body => some ⟨spec,canonical,action,selected,direction,mapper,resolved,unchanged,head,body,matched⟩
             | none => none
         | _ => none
-    | _, _, _ => none
+    | _, _ => none
 
 /-- The only admitted mapper immediately restores all arguments and memory. -/
 theorem Plan.mapper_return (q : Plan prog p) (k : Continuation) :

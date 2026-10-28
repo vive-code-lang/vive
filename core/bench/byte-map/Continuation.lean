@@ -1,0 +1,57 @@
+import Vive.Values.Native
+import Vive.Values.Reference.Host
+
+open Vive.Values
+
+private def changedBodies (p : Checked) (proc : CheckedProc) : IO Unit := do
+  let some plan := IdentityMap.analyze p proc | throw (IO.userError "missing canonical pair")
+  let .step _ body finish := proc.code[plan.head]! | throw (IO.userError "missing map header")
+  let .step (.byteLoad dst src _ layout) yes no := proc.code[body+1]! | throw (IO.userError "missing read")
+  let .step (.bin .shl byte arg _) more bad := proc.code[body+2]! | throw (IO.userError "missing shift")
+  let back := body+19
+  let .jump head := proc.code[back]! | throw (IO.userError "missing backedge")
+  unless head == plan.head do throw (IO.userError "wrong backedge")
+  for code in [proc.code.set! (body+1) (.step (.byteLoad dst src (.lit 0) layout) yes no),
+               proc.code.set! (body+2) (.step (.bin .shl byte arg (.lit 7)) more bad),
+               proc.code.set! back (.jump finish)] do
+    if (IdentityMap.analyze p {proc with code}).isSome then
+      throw (IO.userError "changed input offset, lane shift or exit was optimized")
+
+def main (args : List String) : IO Unit := do
+  let [file, directory] := args | throw (IO.userError "expected map source and output directory")
+  let p ← IO.ofExcept (check (← readProgram file))
+  for name in ["forward_pair","backward_pair","fallible_pair"] do
+    let some proc := p.procs.find? (·.decl.name == name) | throw (IO.userError name)
+    let plan := (IdentityMap.analyze p proc).any (fun map => map.action == .swapPair)
+    unless plan == (name != "fallible_pair") do throw (IO.userError s!"unexpected selection in {name}")
+    if plan then changedBodies p proc
+  let mut cases := 0
+  for name in ["marked","refused","fallible_pair"] do
+    let unit ← IO.ofExcept (emitExport p name ("vive_" ++ name))
+    IO.FS.writeFile ((directory : System.FilePath) / (name ++ ".c")) (unit ++ "\n")
+    if name == "fallible_pair" then
+      let (r, mem) ← IO.ofExcept (runHostObserved p name
+        [.bytes ⟨#[1,0,0x34,0x12,2,0]⟩, .mutbytes ⟨#[9,9,9,9,9,9]⟩])
+      unless !r.ok && r.fault.isNone && mem[1]!.data == #[0,1,9,9,9,9] do
+        throw (IO.userError "partial mapper refusal lost preceding writes")
+      cases := cases+1
+    else
+      for n in [0,1,2,3,4,6,8,15,16,32,65] do
+        let src : ByteArray := ⟨(List.range n |>.map (fun i => (7+13*i).toUInt8)).toArray⟩
+        for capacity in [0,1,n-1,n,n+3] do
+          let dst : ByteArray := ⟨Array.replicate capacity (0x59 : UInt8)⟩
+          let (r, mem) ← IO.ofExcept (runHostObserved p name [.bytes src, .mutbytes dst])
+          let whole := n % 2 == 0 && n ≤ capacity
+          let mut want := dst
+          if whole then
+            for i in [:n/2] do
+              want := (want.set! (2*i) src[2*i+1]!).set! (2*i+1) src[2*i]!
+            if n > 0 then want := want.set! 0 173
+          let ok := whole && name == "marked"
+          let outputs := if ok then [(n+17).toUInt64] else []
+          unless r.fault.isNone && r.ok == ok && r.outputs.map Prod.snd == outputs &&
+              r.ownersCreated == 1 && r.ownersReleased == #[0] &&
+              mem.map ByteArray.data == #[src.data,want.data] do
+            throw (IO.userError s!"{name}/{n}/{capacity}: {repr r}")
+          cases := cases+1
+  IO.println s!"{cases} checked machine continuations"

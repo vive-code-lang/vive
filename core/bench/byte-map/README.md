@@ -23,10 +23,14 @@ window to reverse only the active part of a larger buffer.
 
 An incomplete source element or insufficient destination space refuses before any write. A mapper refusal, fault or out-of-range destination value leaves the current element untouched and retains the successfully written prefix. A successful call returns the number of destination bytes written. Both byte views remain with the caller on either normal exit. The C ABI checks mutable aliasing when the program enters the host boundary.
 
-Core elaborates the declaration into an ordinary checked source loop. Both reference execution and native emission use that body. The previous special C map emitter has been removed; fixed-width byte load/store instructions still have their own primitive lowering. Run the reference and native comparisons from `core/`:
+Core elaborates the declaration into an ordinary checked source loop. Both reference execution and native emission use that body. Forward byte copies and two-byte endian maps can specialize a checked loop header. The latter retain the final source iteration and the caller’s continuation. [Forward two-byte maps](FORWARD16.md)
+
+Run the reference and native comparisons from `core/`.
 
 ```sh
 lake env lean --run bench/byte-map/Reference.lean
 python3 bench/byte-map/native.py --sanitize
 python3 bench/byte-map/reverse.py
 ```
+
+The registered FFmpeg Netpbm experiment measures the 16-bit path in the resident decoder and in the complete CLI. [Measurements and raw groups](NETPBM-RESULTS.md)
