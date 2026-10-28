@@ -35,15 +35,18 @@ def cases(width, order, changing):
         yield before, first, count, value, ok, cursor, left, bytes(after)
 
 
-def counted(work, width, order, changing=False):
+def counted(work, width, order, mode=""):
     suffix = "le" if order == "little" else "be"
     layout = "u8" if width == 1 else f"u{width*8}{suffix}"
-    source = work / f"{layout}{'-changing' if changing else ''}.vive"
+    source = work / f"{layout}{'-' + mode if mode else ''}.vive"
     body = (HERE / "fields.vive").read_text().replace("u16le", layout).replace("add index index 2", f"add index index {width}")
-    if changing:
+    if mode == "changing":
         body = body.replace(f"{layout} value else", f"{layout} count else")
+    if mode == "modular":
+        body = body.replace(f"add index index {width}", f"sub index index {MAX + 1 - width}")
+        body = body.replace("sub count count 1", f"add count {MAX} count")
     source.write_text(body)
-    return source, list(cases(width, order, changing))
+    return source, list(cases(width, order, mode == "changing"))
 
 
 def check_reference(fixtures):
@@ -87,6 +90,10 @@ def indexed(work, mode):
         body = body.replace("index value else", "index index else")
     if mode == "stride":
         body = body.replace("add index index 1", "add index index 2")
+    if mode == "commuted":
+        body = body.replace("add index index 1", "add index 1 index")
+    if mode == "reversed":
+        body = body.replace("add index index 1", f"sub index {MAX} index")
     if mode == "alternate":
         body = body.replace("loop:\n", "  eq value 254 -> write loop\nloop:\n", 1)
     source.write_text(body)
@@ -105,7 +112,10 @@ def indexed(work, mode):
                 ok = 0
                 break
             after[cursor] = byte
-            cursor += 2 if mode == "stride" else 1
+            if mode == "reversed":
+                cursor = MAX - cursor
+            else:
+                cursor += 2 if mode == "stride" else 1
         else:
             ok = 1
         rows.append((before, first, stop, value, ok, cursor, stop, bytes(after)))
@@ -120,8 +130,9 @@ if __name__ == "__main__":
         work = Path(temp)
         counted_cases = [counted(work, width, order) for width in (1, 2, 3, 4, 8)
                          for order in (("little",) if width == 1 else ("little", "big"))]
-        counted_cases.append(counted(work, 2, "little", changing=True))
-        indexed_cases = [indexed(work, mode) for mode in ("below", "equal", "changing", "stride", "alternate")]
+        counted_cases.extend(counted(work, 2, "little", mode) for mode in ("changing", "modular"))
+        indexed_cases = [indexed(work, mode) for mode in
+                         ("below", "equal", "changing", "stride", "alternate", "commuted", "reversed")]
         check_reference(counted_cases + indexed_cases)
         calls = sum(check_native(source, args.cc, rows) for source, rows in counted_cases)
         indexed_calls = sum(check_native(source, args.cc, rows) for source, rows in indexed_cases)

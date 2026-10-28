@@ -1,4 +1,4 @@
-import Vive.Values.IR
+import Vive.Values.Optimize.WordUpdate
 
 /-! A checked pre-test loop that fills a byte interval with one invariant value. -/
 namespace Vive.Values.IndexedFill
@@ -24,25 +24,23 @@ structure Loop (p : CheckedProc) (head : Nat) where
   steps : ∃ store inc back storeNo incNo,
     p.code[head]? = some (guard.instr index bound store finish) ∧
     p.code[store]? = some (.step (.byteStore view (.reg index) value .u8) inc storeNo) ∧
-    p.code[inc]? = some (.step (.bin .add index (.reg index) (.lit 1)) back incNo) ∧
+    WordUpdate.At p inc index 1 back incNo ∧
     p.code[back]? = some (.jump head)
 
 private def body? (p : CheckedProc) (head store finish i : Nat) (bound : Arg) (g : Guard)
     (test : p.code[head]? = some (g.instr i bound store finish)) : Option (Loop p head) := do
   match write : p.code[store]? with
   | some (.step (.byteStore view atIndex value .u8) inc storeNo) =>
-    match bump : p.code[inc]? with
-    | some (.step (.bin .add dst a one) back incNo) =>
-      match jump : p.code[back]? with
-      | some (.jump target) =>
-        if shape : atIndex = .reg i ∧ dst = i ∧ a = .reg i ∧ one = .lit 1 ∧ target = head then
-          if independent : view ≠ i ∧ bound ≠ .reg i ∧ value ≠ .reg i then
-            return ⟨g,i,view,bound,value,finish,independent.1,independent.2,by
-              rcases shape with ⟨rfl,rfl,rfl,rfl,rfl⟩
-              exact ⟨store,inc,back,storeNo,incNo,test,write,bump,jump⟩⟩
-          else none
+    let bump ← WordUpdate.read? p inc
+    match jump : p.code[bump.yes]? with
+    | some (.jump target) =>
+      if shape : atIndex = .reg i ∧ bump.slot = i ∧ bump.delta = 1 ∧ target = head then
+        if independent : view ≠ i ∧ bound ≠ .reg i ∧ value ≠ .reg i then
+          return ⟨g,i,view,bound,value,finish,independent.1,independent.2,by
+            obtain ⟨rfl,slot,one,rfl⟩ := shape
+            exact ⟨store,inc,bump.yes,storeNo,bump.no,test,write,slot ▸ one ▸ bump.atPC,jump⟩⟩
         else none
-      | _ => none
+      else none
     | _ => none
   | _ => none
 
