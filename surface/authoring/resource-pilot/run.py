@@ -12,6 +12,7 @@ import tempfile
 import time
 
 from grader import ACCOUNTING, CORE, HERE, ROOT, grade, source_text
+from provider import audit
 
 SYSTEM = ('Implement the task using the supplied language and library contract. '
           'Return only the complete source file. You have no tools. '
@@ -36,6 +37,8 @@ def usage_counts(provider):
 def ask(cli, prompt, out):
     argv = [cli, '-p', '--model', 'claude-opus-5-5', '--effort', 'max',
             '--tools', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
+            '--setting-sources', '', '--settings', json.dumps({
+                'switchModelsOnFlag': False, 'availableModels': ['claude-opus-5-5']}),
             '--safe-mode', '--no-session-persistence', '--output-format', 'json',
             '--system-prompt', SYSTEM, '--max-budget-usd', '2', '--no-chrome']
     start = time.monotonic()
@@ -72,6 +75,19 @@ def interface(language):
     selected = [line for line in lines if re.match(r'^(type Vector<|proc vector_(init|push|pop|drop)<)', line)]
     assert len(selected) == 5
     return '\n'.join(selected)+'\n'
+
+
+def check_submission(result, task, language, source, out, lake):
+    provider_audit = audit(result['provider'])
+    if not provider_audit['comparable']:
+        checked = dict(accepted=False, stage='provider-audit',
+            feedback='Requested model identity or provider accounting did not match; cohort stopped.')
+    elif (result['timed_out'] or result['exit_code'] or result['provider'].get('is_error')
+          or result['provider'].get('stop_reason') != 'end_turn' or not source.strip()):
+        checked = dict(accepted=False, stage='provider-error', feedback='No successful source submission returned.')
+    else:
+        checked = grade(task, language, source, out, lake)
+    return provider_audit, checked
 
 
 def prompt_for(task, language, attempts):
@@ -161,6 +177,9 @@ def main():
                 if item.get('finished'): continue
                 if any('grade' not in a or 'model_feedback' not in a for a in item['attempts']):
                     raise RuntimeError('Interrupted attempt must be audited before continuation')
+                if any(not audit(a['provider'])['comparable'] or a['grade']['stage'] == 'provider-error'
+                       for a in item['attempts']):
+                    raise RuntimeError('Provider failure closes this cohort; retain it and freeze a separate run')
                 for number in range(len(item['attempts'])+1, 4):
                     # Stop before a request if an external process changed a bound source.
                     subprocess.run(['git', 'diff', '--exit-code', report['source'], '--', *BOUND_PATHS], cwd=ROOT, check=True)
@@ -181,10 +200,8 @@ def main():
                     save()
                     # Retain the paid response before refusing a changed grader/compiler.
                     subprocess.run(['git', 'diff', '--exit-code', report['source'], '--', *BOUND_PATHS], cwd=ROOT, check=True)
-                    if result['timed_out'] or result['exit_code'] or result['provider'].get('is_error') or not source.strip():
-                        checked = dict(accepted=False, stage='provider-error', feedback='No successful source submission returned.')
-                    else:
-                        checked = grade(task, language, source, request / 'grade', args.lake)
+                    attempt['provider_audit'], checked = check_submission(
+                        result, task, language, source, request / 'grade', args.lake)
                     feedback = checked['feedback'].replace(str(request), '$REQUEST').replace(str(ROOT), '$VIVE_ROOT')
                     attempt.update(grade=checked, model_feedback=feedback[:3000]+(
                         '\n[feedback truncated at 3000 characters]' if len(feedback) > 3000 else ''),
@@ -194,8 +211,8 @@ def main():
                             final_source_tokens={name: len(enc.encode(source, disallowed_special=())) for name, enc in encoders.items()})
                     save()
                     print(' ', checked['stage'], 'provider tokens', attempt['usage'].get('total', 'unknown'), flush=True)
-                    if checked['stage'] == 'infrastructure-error':
-                        raise RuntimeError('Infrastructure failure retained; inspect before continuation')
+                    if checked['stage'] in ('infrastructure-error', 'provider-audit', 'provider-error'):
+                        raise RuntimeError(checked['stage']+' retained; inspect before continuation')
                     if item['accepted']: break
                 item['finished'] = True
                 save()

@@ -53,3 +53,10 @@ it before continuing. The runner saves the response before grading and refuses
 changed compiler/grader inputs. Missing provider usage is unknown, never zero.
 Record every failed source and repair; do not rewrite submissions or tune the
 primers during a cohort. Local raw artifacts remain ignored.
+
+The runner now sets per-request `switchModelsOnFlag: false` and an explicit
+model allowlist. It preserves refusals rather than switching models. Every
+response is saved before checking declared model identity and agreement between
+top-level and per-model usage. A mismatch or provider refusal ends that cohort
+before language grading; it cannot be resumed as a clean comparison. This does
+not change the completed diagnostic or guarantee the provider's routing.

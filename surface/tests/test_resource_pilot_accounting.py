@@ -1,11 +1,13 @@
 """Failed and interrupted model work must not become free successful work."""
 import importlib.util
+import copy
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parents[1] / 'authoring/resource-pilot'
-previous = sys.modules.pop('grader', None)
+previous = {name: sys.modules.pop(name, None) for name in ('grader', 'provider')}
 sys.path.insert(0, str(HERE))
 try:
     spec = importlib.util.spec_from_file_location('resource_pilot_runner', HERE / 'run.py')
@@ -13,11 +15,36 @@ try:
     spec.loader.exec_module(RUN)
 finally:
     sys.path.pop(0)
-    sys.modules.pop('grader', None)
-    if previous is not None: sys.modules['grader'] = previous
+    for name, module in previous.items():
+        sys.modules.pop(name, None)
+        if module is not None: sys.modules[name] = module
 
 
 class ResourcePilotAccounting(unittest.TestCase):
+    def test_provider_mismatch_and_refusal_never_reach_language_grading(self):
+        usage = dict(input_tokens=10, cache_creation_input_tokens=20,
+                     cache_read_input_tokens=0, output_tokens=30)
+        model = dict(inputTokens=10, cacheCreationInputTokens=20,
+                     cacheReadInputTokens=0, outputTokens=30, canonicalModel='claude-opus-5-5')
+        result = dict(exit_code=0, timed_out=False, provider=dict(
+            usage=usage, modelUsage={'claude-opus-5-5': model}, stop_reason='end_turn', is_error=False))
+        for defect in ('mixed', 'usage', 'missing', 'refusal'):
+            changed = copy.deepcopy(result)
+            if defect == 'mixed': changed['provider']['modelUsage']['other-model'] = dict(model)
+            elif defect == 'usage': changed['provider']['usage']['output_tokens'] += 1
+            elif defect == 'missing': changed['provider'].pop('modelUsage')
+            else: changed['provider']['stop_reason'] = 'refusal'
+            with self.subTest(defect=defect), patch.object(RUN, 'grade') as grade:
+                audit, checked = RUN.check_submission(changed, {}, 'core', 'source', '/unused', '/unused')
+                self.assertFalse(checked['accepted'])
+                self.assertIn(checked['stage'], ('provider-error', 'provider-audit'))
+                grade.assert_not_called()
+        with patch.object(RUN, 'grade', return_value={'accepted': True}) as grade:
+            audit, checked = RUN.check_submission(result, {}, 'core', 'source', '/unused', '/unused')
+            self.assertTrue(audit['comparable'])
+            self.assertTrue(checked['accepted'])
+            grade.assert_called_once()
+
     def test_all_reported_input_categories_count_once(self):
         usage = RUN.usage_counts({'usage': dict(input_tokens=100, cache_creation_input_tokens=20,
             cache_read_input_tokens=30, output_tokens=40, thinking_tokens=17)})
