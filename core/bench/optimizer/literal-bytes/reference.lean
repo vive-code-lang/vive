@@ -10,8 +10,7 @@ private def bytes (s : String) : IO ByteArray := do
   if s == "-" then return ⟨#[]⟩
   return ⟨← (s.splitOn ",").toArray.mapM fun b => do return (← nat b).toUInt8⟩
 
-def main (args : List String) : IO Unit := do
-  let [source,cases] := args | throw (IO.userError "expected source and cases")
+private def checkCases (source cases : String) : IO Unit := do
   let p ← IO.ofExcept (check (← readProgram source))
   let mut calls := 0
   for line in (← IO.FS.readFile cases).splitOn "\n" do
@@ -29,3 +28,10 @@ def main (args : List String) : IO Unit := do
       throw (IO.userError s!"{line}: {repr r}, external memory {mem.map ByteArray.data}")
     calls := calls+1
   IO.println s!"{calls} Core executions matched"
+
+def main (args : List String) : IO Unit := do
+  let files := args.toArray
+  if files.isEmpty || files.size % 2 != 0 then
+    throw (IO.userError "expected source and cases")
+  for i in [0:files.size:2] do
+    checkCases files[i]! files[i+1]!
