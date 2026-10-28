@@ -1,0 +1,15 @@
+import storage
+
+proc owners in plain:owner buffer:buffer<word> cells:slots<word> ok plain buffer cells err plain buffer cells
+  return ok
+end
+
+proc same in input:word result?:word ok input result err input
+  set result input
+  return ok
+end
+
+proc successor in input:word result?:word ok input result err input
+  add result input 1
+  return ok
+end
