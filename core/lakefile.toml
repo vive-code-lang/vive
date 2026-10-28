@@ -55,6 +55,9 @@ root = "HostOwnMain"
 [[lean_exe]]
 name = "declarations"
 srcDir = "tools"
+root = "CompiledDeclarations"
+# The interpreted query reads the public declaration module.
+needs = ["+Vive.Values.Declarations:olean"]
 
 [[lean_exe]]
 name = "wordNarrowReference"

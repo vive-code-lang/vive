@@ -1,0 +1,156 @@
+import Vive.Values.Check
+import Vive.JsonOutput
+import Vive.Values.Syntax
+
+/-! Caller-visible declarations of a checked source program. No native specialization,
+    host layout or cleanup policy participates in this projection. -/
+namespace Vive.Values.Declarations
+
+open JsonOutput (Value Encode encode object)
+
+private partial def typeJson (t : Ty) : Value := Id.run do
+  let unary (name : String) (arg : Ty) :=
+    object [("kind", encode name), ("element", typeJson arg)]
+  match t with
+  | .var name => return object [("kind", .string "parameter"), ("name", encode name)]
+  | .named name args => return object [("kind", .string "nominal"), ("name", encode name),
+      ("arguments", .array (args.map typeJson))]
+  | .buf e => return unary "buffer" e
+  | .slots e => return unary "slots" e
+  | .compact e => return unary "compact" e
+  | .ref e => return unary "ref" e
+  | .slice e => return unary "slice" e
+  | .word | .fp _ | .owner | .span | .bytes | .mutbytes =>
+    return object [("kind", encode t.spelling)]
+
+private instance : Encode Ty := ⟨typeJson⟩
+
+/-- Occupancy on an ordinary exit is conditional on taking that exit. -/
+structure Formal where
+  name : String
+  ty : Ty
+  entry : Bool
+  ok : Bool
+  err : Bool
+  loanFrom : Option String
+  loanFromAny? : Option (List String) := none
+  pairedFrom? : Option (String × String) := none
+  valueInput? : Option Bool := none
+  deriving Repr
+
+structure Procedure where
+  name : String
+  params : List String
+  keyParams : List String
+  orderParams : List String
+  formals : List Formal
+  deriving Repr
+
+structure ReadableField where
+  name : String
+  ty : Ty
+  deriving Repr
+
+structure Nominal where
+  name : String
+  params : List String
+  resource : Bool
+  hostOwned : Bool
+  /-- Source anchor as written, in this nominal's type parameters. -/
+  anchor : Option Ty
+  /-- The exact type required of the named view slot. -/
+  anchorView? : Option Ty
+  /-- Visible only inside the module that can pack or unpack the nested position. -/
+  anchorField? : Option String := none
+  pairedRoots? : Option (Ty × Ty) := none
+  pairedFields? : Option (String × String) := none
+  /-- Caller can use pack/unpack. Publicly readable fields alone do not grant this. -/
+  constructible : Bool
+  fields : List ReadableField
+  deriving Repr
+
+structure Interface where
+  procedures : List Procedure
+  nominals : List Nominal
+  deriving Repr
+
+private def optional [Encode α] (name : String) (value : Option α) : List (String × Value) :=
+  value.toList.map fun v => (name, encode v)
+
+instance : Encode Formal := ⟨fun f => object <|
+  [("name", encode f.name), ("ty", encode f.ty), ("entry", encode f.entry),
+   ("ok", encode f.ok), ("err", encode f.err), ("loanFrom", encode f.loanFrom)] ++
+  optional "loanFromAny" f.loanFromAny? ++ optional "pairedFrom" f.pairedFrom? ++
+  optional "valueInput" f.valueInput?⟩
+
+instance : Encode Procedure := ⟨fun p => object
+  [("name", encode p.name), ("params", encode p.params), ("keyParams", encode p.keyParams),
+   ("orderParams", encode p.orderParams), ("formals", encode p.formals)]⟩
+
+instance : Encode ReadableField := ⟨fun f => object [("name", encode f.name), ("ty", encode f.ty)]⟩
+
+instance : Encode Nominal := ⟨fun n => object <|
+  [("name", encode n.name), ("params", encode n.params), ("resource", encode n.resource),
+   ("hostOwned", encode n.hostOwned), ("anchor", encode n.anchor),
+   ("constructible", encode n.constructible), ("fields", encode n.fields)] ++
+  optional "anchorView" n.anchorView? ++ optional "anchorField" n.anchorField? ++
+  optional "pairedRoots" n.pairedRoots? ++ optional "pairedFields" n.pairedFields?⟩
+
+instance : Encode Interface := ⟨fun i => object [("procedures", encode i.procedures), ("nominals", encode i.nominals)]⟩
+
+private def procedure (name : String) (d : Proc) : Procedure :=
+  { name, params := d.params, keyParams := d.keyParams, orderParams := d.orderParams
+    formals := d.args.map fun a =>
+      let choices := if a.otherOrigins.isEmpty then none else some (a.loanFrom.toList ++ a.otherOrigins)
+      let pair := do return (← a.loanFrom, ← a.secondView)
+      ⟨a.name, a.ty, a.live, d.liveOnExit true a, d.liveOnExit false a,
+       if choices.isSome || pair.isSome then none else a.loanFrom, choices, pair,
+       if d.valueInputs.contains a.name then some true else none⟩ }
+
+private def nominal (records : List Record) (origin : Option String) (r : Record) : Nominal :=
+  let fields := r.fields.filterMap fun f =>
+    if r.canReadFieldFrom origin f.name then some ⟨f.name, f.ty⟩ else none
+  { name := r.name, params := r.params, resource := r.isResource, hostOwned := r.isHostOwned,
+    anchor := r.anchor, anchorView? := r.anchor.map Ty.anchorView,
+    anchorField? := if r.canOpenFrom origin then r.anchorField else none,
+    pairedRoots? := r.pairRoots? records (r.params.map Ty.var),
+    pairedFields? := if r.canOpenFrom origin then r.pairedFields else none,
+    constructible := r.canOpenFrom origin, fields }
+
+/-- Check the whole program. An external client sees public declarations; a supplied
+    origin sees that module's lexical scope. Both use original source spellings. -/
+def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Interface :=
+  withChecked p fun scope checked =>
+    let procedures := (p.procs.zip checked.procs).filterMap fun (source, checkedProc) => do
+      let visible ← match callerOrigin with
+        | none => scope.publics[source.name]?
+        | some origin => (scope.resolve origin source.name).toOption
+      guard (visible.name == checkedProc.decl.name)
+      return procedure source.name checkedProc.decl
+    -- Checking topologically orders records for layout. Preserve declaration order,
+    -- including forward references, from the now-checked program.
+    ⟨procedures, p.records.map (nominal p.records callerOrigin)⟩
+
+/-- The public interface of a library and its imports, as seen from outside. -/
+def fromFile (path : System.FilePath) : IO Interface := do
+  IO.ofExcept <| ofProgram (← readProgram path)
+
+/-- Include declarations accessible to code inside the entry file. -/
+def withinFile (path : System.FilePath) : IO Interface := do
+  let origin ← IO.FS.realPath path
+  IO.ofExcept <| ofProgram (← readProgram origin) (some origin.toString)
+
+/-- The native tool and the interpreted script share the refresh-independent query and diagnostics. -/
+def command (render : Interface → String) (args : List String) : IO UInt32 := do
+  let query : IO Interface ← match args with
+    | [path] => pure (fromFile path)
+    | ["--within", path] => pure (withinFile path)
+    | _ => IO.eprintln "usage: declarations [--within] FILE"; return 2
+  try
+    IO.println (render (← query))
+    return 0
+  catch e =>
+    IO.eprintln e.toString
+    return 1
+
+end Vive.Values.Declarations
