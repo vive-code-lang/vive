@@ -38,6 +38,11 @@ private proc full in x:word ok = err =
   return ok
 end
 
+private proc identity in x:word ok = err =
+  tabulate u8 4
+  return ok
+end
+
 # Exporting query must not evaluate this unrelated initializer.
 private proc unused in x:word ok = err =
   tabulate u8 4
@@ -49,7 +54,11 @@ proc query in x:word mode:word out?:word ok x mode out err x mode
 choose16:
   eq mode 1 -> half choose32
 choose32:
-  eq mode 2 -> word long
+  eq mode 2 -> word choose64
+choose64:
+  eq mode 3 -> long choose_identity
+choose_identity:
+  eq mode 4 -> dynamic literal
 byte:
   call narrow x -> done refused
 half:
@@ -58,6 +67,10 @@ word:
   call wide x -> done refused
 long:
   call full x -> done refused
+dynamic:
+  call identity x -> done refused
+literal:
+  call identity 2 -> done refused
 done:
   set out x
   return ok

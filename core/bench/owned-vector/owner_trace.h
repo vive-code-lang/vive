@@ -49,8 +49,8 @@ static void *move(void *old, size_t bytes) {
     void *p = fresh(bytes, false, false);
     if (old && p) {
         struct block b = live[index_of(old)];
-        assert(!b.client && b.bytes <= bytes);
-        memcpy(p, old, b.bytes);
+        assert(!b.client);
+        memcpy(p, old, b.bytes < bytes ? b.bytes : bytes);
         release(old);
     }
     return p;

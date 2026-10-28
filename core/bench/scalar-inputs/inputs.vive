@@ -12,8 +12,39 @@ proc repeated in value:word out?:word ok = out err =
   return ok
 end
 
+proc mixed_divisor in value:word out?:word ok = out err =
+  locals fixed?:word varying?:word
+  call forwarded_quotient 2 value fixed ?
+  call forwarded_quotient value value varying ?
+  add out fixed varying
+  return ok
+end
+
 private proc forwarded_quotient in a:word b:word out?:word ok = out err =
   call quotient a b out ?
+  return ok
+end
+
+private proc update_state in src:word state:word ok = err =
+  add state state src
+  add state state 1
+  eq src 0 -> refused accepted
+accepted: return ok
+refused: return err
+end
+
+private proc forward_state in src:word state:word ok = err =
+  call update_state src state ?
+  return ok
+end
+
+proc dynamic_state in value:word out?:word ok = out err =
+  locals state:word
+  set state 5
+  call forward_state value state else refused
+  add out state value
+  return ok
+refused: set out state
   return ok
 end
 

@@ -1,0 +1,29 @@
+import ../../std/vector_transfer.vive
+
+# Report the resulting capacity and distinguish refusal while preserving the owner.
+proc budget in cap:word n:word floor:word result?:word ok = result err =
+  locals vec:Vector<word> i:word item:word room:word marker:word
+  buffer.init vec cap ?
+  set i 0
+fill:
+  lt i n else trim
+  set item i
+  buffer.put vec item else invalid
+  add i i 1
+  jump fill
+trim:
+  call vector_shrink_to<word> vec floor -> good refused
+good:
+  set marker 0
+  jump report
+refused:
+  set marker 65536
+report:
+  buffer.capacity room vec
+  add result room marker
+  drop vec
+  return ok
+invalid:
+  drop vec
+  return err
+end

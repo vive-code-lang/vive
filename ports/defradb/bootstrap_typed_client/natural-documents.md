@@ -1,5 +1,7 @@
 # Natural documents in the checked client
 
+In `--canonical` mode, `01 24 CURSOR_U64BE` pages through committed document creation records. A successful reply carries reason zero, the next record ordinal as a big-endian u64, and up to six 40-byte document IDs in journal order. Start at zero and use the returned cursor until a page is empty. A cursor past the committed extent returns reason one. A retired document keeps its original place in the scan. Updates, bindings and counter records advance the cursor without adding an ID.
+
 The example declares the scalar fields for `type Users { name: String age: Int }`, creates John with age 27 and uses the returned creation ID for every later operation. It patches age, reads after reopening the journal, updates both fields, deletes the document and reopens again to read the tombstone and retained fields. The checked Vive program owns the document state, computes IDs and history blocks, and selects each response. The native adapter reads requests and synchronizes accepted journal records. Python frames the example requests. [Runnable example](natural-example.py) · [Checked session](session.vive) · [Document operations](natural.vive)
 
 From the repository's `core/` directory, run the following commands with the pinned Lean toolchain, a C compiler and Python 3.

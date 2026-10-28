@@ -1,0 +1,11 @@
+import storage
+
+proc held in vec:buffer<word> floor:word ok = err =
+  locals resident:ref<word>
+  buffer.borrow resident vec 0 else done
+  buffer.shrink_to vec floor -> release release
+release:
+  drop resident
+done:
+  return ok
+end

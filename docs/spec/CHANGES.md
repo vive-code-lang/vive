@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.53 - contract revision 52
+
+Core typed storage adds `buffer.shrink_to buf floor`. It can release unused capacity while preserving the initialized prefix and all nested element owners. A positive contraction can refuse. On that exit the caller keeps the original backing, capacity and elements. Admission excludes an outstanding resident loan because a successful allocator may move the backing. The ordinary `vector_shrink_to` library operation uses the same checked instruction. [Core rule and host boundary](../../core/spec/SPEC.md#buffer-contraction)
+
+VC-004, VC-005 and VC-007 describe custody, loan exclusion and nested element ownership. Existing sources need no migration. The Surface forwarding profile retains its D52 admission and exposes the declared provider exits. [Surface loan rule](../../surface/spec/SPEC.md#vc-005)
+
 ## 0.1-draft.52 - contract revision 51
 
 Surface [S-OWNER-008](../../surface/spec/SPEC.md#s-owner-008) admits private
@@ -1093,3 +1099,5 @@ Interface review at `501b1499b64e492a4ed3e2cf466667f8bdff1f6e`: Reviewed exact s
 Interface review at `e077e69809b063122cb1594d9fe5fbb00f4b9859`: Reviewed the owned and shared compact.len operands, the checked unread count and native bounds, and the consuming iterator and drain on the joined six-byte-field source.
 
 Interface review at `aa6021b9c99acabad89a5cb732ed0d0f6b22077e`: Reviewed the direct slice checker, windows, host export exclusions and local C packaging on the published address-width and modular-fill compiler. The incoming Surface private-instance projection preserves borrowed-position exclusions.
+
+Interface review at `9d34bbe4d2cc7e374c549c639e34e00d26806089`: Reviewed checked buffer contraction, resident-loan exclusion, the two ordinary exits, native and owning-host allocator behavior, and the vector adapter. Earlier rules retain their separately recorded evidence.

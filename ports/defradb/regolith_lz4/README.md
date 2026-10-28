@@ -12,6 +12,21 @@ The decoder handles single-byte fills separately. Its safe Rust code calls a
 bridge that borrows the output slice for one synchronous native call.
 [Adapter patch](upstream.patch), [Rust bridge](bridge/lib.rs).
 
+For the owned size-prefixed decode used by Regolith, the safe sink reserves
+the declared capacity and keeps the vector length at the initialized prefix.
+It appends literal bytes and disjoint matches directly. Before the checked
+overlapping copy, it initializes just that match's destination. The slice
+adapter therefore receives initialized Rust bytes throughout. This path
+uses the original safe-encode and safe-decode feature pair.
+
+On 30 captured SSTable blocks containing 240,085 decoded bytes, the marked
+decoder loop used 432,818 guest instructions in stock Rust and 258,605 with
+this sink and the checked Clang provider from Vive `f13ca28b`. The same
+prefix policy with a scalar Rust match used 260,792. Tuned safe Rust using
+`extend_from_within` used 249,546. Most of the improvement comes from
+avoiding initialization of the entire output at allocation. Input loading
+and output verification are outside these counts.
+
 Copy `bridge/` into the vendored `lz4_flex` crate as `vive-regolith-lz4/` and
 apply the adapter patch there. Emit the native provider from the Vive checkout
 and link its object with the Rust executable.

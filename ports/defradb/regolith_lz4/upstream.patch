@@ -17,6 +17,22 @@
 +[dependencies.vive-regolith-lz4]
 +path = "vive-regolith-lz4"
 +optional = true
+--- a/src/block/decompress_safe.rs
++++ b/src/block/decompress_safe.rs
+@@ -341,6 +341,13 @@
+ #[inline]
+ pub fn decompress_size_prepended(input: &[u8]) -> Result<Vec<u8>, DecompressError> {
+     let (uncompressed_size, input) = super::uncompressed_size(input)?;
++    #[cfg(feature = "safe-encode")]
++    {
++        let mut output = crate::sink::PrefixSink::new(uncompressed_size);
++        decompress_internal::<false, _>(input, &mut output, b"")?;
++        Ok(output.finish())
++    }
++    #[cfg(not(feature = "safe-encode"))]
+     decompress(input, uncompressed_size)
+ }
+ 
 --- a/src/sink.rs
 +++ b/src/sink.rs
 @@ -189,11 +189,8 @@
@@ -33,3 +49,58 @@
      }
  }
  
+@@ -333,3 +330,54 @@
+         assert_eq!(sink.capacity(), 5);
+     }
+ }
++
++#[cfg(all(feature = "safe-encode", feature = "safe-decode"))]
++pub(crate) struct PrefixSink {
++    bytes: Vec<u8>,
++    limit: usize,
++}
++
++#[cfg(all(feature = "safe-encode", feature = "safe-decode"))]
++impl PrefixSink {
++    pub(crate) fn new(limit: usize) -> Self {
++        Self { bytes: Vec::with_capacity(limit), limit }
++    }
++
++    pub(crate) fn finish(self) -> Vec<u8> {
++        self.bytes
++    }
++}
++
++#[cfg(all(feature = "safe-encode", feature = "safe-decode"))]
++impl Sink for PrefixSink {
++    #[inline]
++    fn byte_at(&mut self, pos: usize) -> u8 { self.bytes[pos] }
++    #[inline]
++    fn push(&mut self, byte: u8) { self.bytes.push(byte); }
++    #[inline]
++    fn pos(&self) -> usize { self.bytes.len() }
++    #[inline]
++    fn capacity(&self) -> usize { self.limit }
++    #[inline]
++    fn extend_with_fill(&mut self, byte: u8, len: usize) {
++        self.bytes.resize(self.bytes.len() + len, byte);
++    }
++    #[inline]
++    fn extend_from_slice(&mut self, data: &[u8]) { self.bytes.extend_from_slice(data); }
++    #[inline]
++    fn extend_from_slice_wild(&mut self, data: &[u8], copy_len: usize) {
++        self.bytes.extend_from_slice(&data[..copy_len]);
++    }
++    #[inline]
++    fn extend_from_within(&mut self, start: usize, _wild_len: usize, copy_len: usize) {
++        self.bytes.extend_from_within(start..start + copy_len);
++    }
++    #[inline]
++    fn extend_from_within_overlapping(&mut self, start: usize, num_bytes: usize) {
++        let dest = self.bytes.len();
++        self.bytes.resize(dest + num_bytes, 0);
++        let next = vive_regolith_lz4::expand_match(&mut self.bytes, start, start + num_bytes, dest)
++            .expect("checked LZ4 match extent");
++        self.bytes.truncate(next);
++    }
++}

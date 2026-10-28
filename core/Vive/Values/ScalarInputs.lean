@@ -7,6 +7,8 @@ namespace Vive.Values.ScalarInputs
 
 private def literalSlot (value : UInt64) := s!"(call word {value})"
 
+private def isLiteralSlot (name : String) := name.startsWith "(call word "
+
 /-- Materialize each distinct literal in an unspellable local at entry. Branches
     to the original first line skip that prelude, and the caller's instructions
     keep their original source locations. Checked calls cannot write this local. -/
@@ -32,8 +34,7 @@ def expandLiterals (d : Proc) : Result Proc := do
   if values.isEmpty then return d
   let slots : List Slot := values.toList.map fun value =>
     { name := literalSlot value, ty := .word, location := some d.location }
-  let reserved := fun (s : String) => s.startsWith "(call word "
-  if d.slots.any (fun slot => reserved slot.name) || d.body.any (fun line => line.words.any reserved) then
+  if d.slots.any (fun slot => isLiteralSlot slot.name) || d.body.any (fun line => line.words.any isLiteralSlot) then
     throw "reserved call literal name in procedure"
   let initializers : Array Line := values.map fun value =>
     { location := d.location, words := ["set", literalSlot value, toString value] }
