@@ -54,7 +54,12 @@ def main():
     make_position = by_name(positions["procedures"])["host_position"]
     output = by_name(make_position["formals"])["pos"]
     assert output["loanFrom"] == "view" and occupancy(output) == (False, True, False)
-    from_client = by_name(query(surface / "pair.vive", within=True)["procedures"])
+    pair_args = ["--within", surface / "pair.vive"]
+    compiled = subprocess.check_output([CORE / ".lake/build/bin/declarations", *pair_args], cwd=CORE)
+    interpreted = subprocess.check_output(
+        ["lake", "env", "lean", "--run", "tools/declarations.lean", "--", *pair_args], cwd=CORE)
+    assert compiled == interpreted
+    from_client = by_name(json.loads(compiled)["procedures"])
     assert all(from_client[name] == proc for name, proc in procedures.items())
     assert all(name not in from_client for name in facts["excluded_procedures"])
 
