@@ -315,7 +315,7 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
   let methodJson ← plans.mapM fun (root,args,stem) => do
     let allocationFree := root.program.procs.all fun proc => proc.code.all fun
       | .step (.alloc ..) .. | .step (.fromWords ..) .. | .step (.init ..) .. |
-        .step (.reserve ..) .. | .step (.sinit ..) .. => false
+        .step (.reserve ..) .. | .step (.shrinkTo ..) .. | .step (.sinit ..) .. => false
       | _ => true
     return JsonOutput.object [("owner", encode root.method.owner), ("name", encode root.method.name),
       ("procedure", encode root.method.proc), ("symbol", encode (symbol stem)),
