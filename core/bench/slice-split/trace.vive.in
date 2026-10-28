@@ -73,7 +73,7 @@ end
 @VISITORS@
 
 proc split_trace in n:word first:word amount:word kind:word limit:word walk:word pred:word stop:word h?:word ok = h err =
-  locals vec:Vector<owner> data:slice<owner> box:owner i:word tail:word all:SliceSplit<owner,SplitBothEnds>@data bounded:SliceSplit<owner,SplitAtMost>@data
+  locals vec:buffer<owner> data:slice<owner> box:owner i:word tail:word all:SliceSplit<owner,SplitBothEnds>@data bounded:SliceSplit<owner,SplitAtMost>@data
   buffer.init vec n else refused
   set i 0
 fill:

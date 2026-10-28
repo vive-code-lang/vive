@@ -30,7 +30,7 @@ proc bad in data:slice<word> bounds:SplitBounds i:word b:word probe?:SplitProbe<
   return ok
 end"""),
         "live_chunk":("live read span or reference", """
-proc bad in vec:Vector<word> n:word ok = err =
+proc bad in vec:buffer<word> n:word ok = err =
   locals data:slice<word> it:SliceSplit<word,SplitBothEnds>@data scan:SplitScan<word,SplitBothEnds>@data part:slice<word>@data
   slice.open data vec 0 n else stop
   call slice_split<word> data it else stop
