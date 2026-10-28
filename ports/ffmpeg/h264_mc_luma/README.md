@@ -17,7 +17,7 @@ For a full replay, set `STOCK` to a matching pinned H.264 stock build, `WORK` to
 ```sh
 PORT=ports/ffmpeg/h264_mc_luma
 python3 "$PORT/native_build.py" --out "$WORK" --archive "$FFMPEG_ARCHIVE" \
-  --native-c "$CORE/.lake/build/bin/nativeC" --cc clang
+  --core "$CORE" --cc clang
 python3 "$PORT/check.py" --stock "$STOCK" --vive "$WORK/vive" --extended "$EXTENDED" \
   --native-c "$CORE/.lake/build/bin/nativeC" --runtime "$CORE/runtime" \
   --cc clang --guard-cc gcc --report "$WORK/qualification.json"
