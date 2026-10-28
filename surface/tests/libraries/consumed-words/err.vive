@@ -1,0 +1,24 @@
+import storage
+
+proc rewrite in n:word flag:word out?:word ok n flag out err flag out
+  shl n n 1
+  add out n 1
+  eq flag 0 -> good failed
+good:
+  return ok
+failed:
+  eq flag 2 -> invalid ordinary
+invalid:
+  set out 32
+ordinary:
+  drop n
+  return err
+end
+
+proc pair in left:word right:word out?:word ok right out err left right out
+  add left left 1
+  shl right right 1
+  add out left right
+  drop left
+  return ok
+end
