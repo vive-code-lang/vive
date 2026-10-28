@@ -96,11 +96,7 @@
             1,
             3
           ],
-          [
-            2,
-            1,
-            3
-          ]
+          null
         ],
         [
           [
@@ -121,8 +117,43 @@
             1
           ],
           null
+        ],
+        [
+          [
+            2,
+            1,
+            0
+          ],
+          [
+            2,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            7,
+            0
+          ],
+          [
+            0,
+            7,
+            0
+          ]
         ]
-      ]
+      ],
+      "independent_domain_fact": {
+        "outcomes.Code": [
+          0,
+          1
+        ],
+        "outcomes.N": [
+          0,
+          7
+        ]
+      }
     }
-  ]
+  ],
+  "correction": "The original module-promotion input [2,1,3] violates the unchanged outcomes.Code=0..1 declaration. Its independently specified expectation is corrected to trap; the input is retained. Two valid boundary cases are added after initial implementation and before the corrected replay. Original Clang/GCC qualification attempts remain failed. The original 79-case corpus is unchanged."
 }

@@ -7,6 +7,14 @@ cases, eleven refusal witnesses and four historical promotions were frozen at
 `7ab539a4`, before compiler edits. `34ccf770` corrects only the filename expectation
 for two legacy import-free diagnostics; codes and behavior remain unchanged.
 
+The first Clang/GCC replay attempts remain failed at the fourth promotion:
+its original `[2,1,3]` input contains error code 3, outside the preexisting
+`outcomes.Code = 0..1` declaration. The compiler's trap agrees with that contract;
+the fixture had incorrectly expected a returned pair. Keep that input as a
+trap, and add valid Pair(1,0) and Value(7) boundaries as later holdouts. This
+corrects the oracle from the unchanged source contract, not from a desired
+implementation result. The original 79-case cohort remains unchanged.
+
 Public functions use existing Result and named-sum annotations. Imported policies
 can accept the complete typed value, preserving nominal domains, copy semantics
 and closed API retrieval. No policy keyword, match expression, runtime outcome

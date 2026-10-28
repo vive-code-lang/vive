@@ -38,6 +38,8 @@ class PublicOutcomes(unittest.TestCase):
         for case in json.loads((HERE/'promotions.json').read_text())['cases']:
             with self.subTest(case=case['id'], file=case['file']), tempfile.TemporaryDirectory() as directory:
                 checked = load(promoted(directory, case))
+                for name, bounds in case.get('independent_domain_fact', {}).items():
+                    self.assertEqual(list(checked.domains[name]), bounds)
                 Emitter(checked).program_export('run'); emit_shared(checked, 'run')
 
     def test_selected_api_closes_parameter_only_types(self):
