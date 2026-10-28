@@ -231,6 +231,18 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
         no := mark no actual (callee.liveOnExit false formal)
     return (yes, no)
 
+/-- While a scoped value keeps a view slot live, the checker admits no edge
+    that drops the slot, moves it in either direction, or opens a new slice into it. -/
+theorem Check.held_view_excludes_transfer (p : Program) (d : Proc) (s : Array SlotState)
+    (cursor root other : Nat) (start count : Arg)
+    (held : s[cursor]? = some (ScopedRecords.onExit root true)) (next : Live × Live) :
+    effect p d s (.drop root) ≠ .ok next ∧ effect p d s (.move root other) ≠ .ok next ∧
+    effect p d s (.move other root) ≠ .ok next ∧ effect p d s (.openSlice root other start count) ≠ .ok next := by
+  have retained := ScopedRecords.live_protects held
+  cases hr : requireState d s root true <;> cases ho : requireState d s other true <;>
+    cases lo : SlotState.hasLoan s other <;>
+    simp [effect, hr, ho, retained, lo, bind, Except.bind, pure, Except.pure, throw]
+
 private def checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
   let mut i := 0
   for arg in d.args do
