@@ -1,0 +1,68 @@
+import @MODULE@
+
+private proc apply_resize in vec:Vector<@T@> target:word seed:word calls?:word ok = calls err =
+  locals edit:VectorResize<@T@> left:word next:word pos:word tail:word item:@T@
+  call vector_resize_with<@T@> vec target edit left else refused
+  set calls 0
+  set pos seed
+next_item:
+  eq left 0 -> finish produce
+produce:
+  add calls calls 1
+  @MAKE@
+  call vector_resize_put<@T@> edit item next else broken
+  set left next
+  drop next
+  add pos pos 1
+  jump next_item
+finish:
+  call vector_resize_finish<@T@> edit vec -> done done
+done:
+  return ok
+interrupted:
+  call vector_resize_finish<@T@> edit vec -> stop stop
+stop:
+  drop calls
+refused:
+  return err
+broken:
+  fault
+end
+
+proc resize_cost in n:word cap:word target:word seed:word result?:word ok = result err =
+  locals vec:Vector<@T@> item:@T@ pos:word tail:word calls:word i:word h:word
+  buffer.init vec cap else refused
+  set i 0
+  set pos seed
+fill:
+  lt i n else resize
+  @INITIAL@
+  buffer.put vec item else bad_put
+  add i i 1
+  add pos pos 1
+  jump fill
+resize:
+  call apply_resize vec target pos calls else cleanup
+  add h 231 calls
+drain:
+  buffer.take vec item else release
+  @READ@
+  mul h h 33
+  add h h pos
+  drop item
+  jump drain
+release:
+  buffer.release_empty vec else bad_release
+  set result h
+  return ok
+cleanup:
+  drop vec
+refused:
+  return err
+bad_put:
+  fault
+bad_release:
+  fault
+bad_key:
+  fault
+end
