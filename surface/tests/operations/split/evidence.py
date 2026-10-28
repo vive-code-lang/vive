@@ -8,11 +8,12 @@ from surface.tests.operations.retire.evidence import commands, passed
 HERE = Path(__file__).resolve().parent
 
 
-def validate(run):
+def validate(run, *, planned=False):
     assert run['status'] == 'passed' and not run['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
     assert run['source_revision'] == run['core_tools_built_from']
-    assert run['source_kind'] == 'hand-Core split-result control; Surface candidate not compiled'
+    assert run['source_kind'] == ('generated internal literal plan; no Surface source admission' if planned
+                                 else 'hand-Core split-result control; Surface candidate not compiled')
     assert (run['reference_observations'], run['native_observations']) == (6, 48)
     assert (run['mutant_reference_observations'], run['mutant_native_observations']) == (18, 18)
     corpus = json.loads((HERE/'cases.json').read_text())
@@ -20,6 +21,16 @@ def validate(run):
     receipts = commands(run, 'label')
     expected_receipts = {'clang-version', 'gcc-version'}
     for name in expected_receipts: passed(receipts[name])
+    if planned:
+        expected_receipts.add('provider-query')
+        query = receipts['provider-query']; passed(query)
+        assert 'core-api' in query['argv'] and '--within' not in query['argv']
+        interface = json.loads(query['stdout'])
+        procedures = {proc['name']: proc for proc in interface['procedures']}
+        assert 'fixture_ready' not in procedures and 'decode_target' not in procedures
+        roles = json.loads((HERE.parent/'source/roles.json').read_text())['procedures']['target_first']
+        assert {edge: [f['name'] for f in procedures['target_first']['formals'] if f[edge]]
+                for edge in roles} == roles
     groups = set()
     for label in ('baseline', *corpus['mutants']):
         wanted_disagreements = [] if label == 'baseline' else corpus['mutants'][label]

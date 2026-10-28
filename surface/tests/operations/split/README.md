@@ -124,3 +124,10 @@ each branch. It runs the same literal oracle, real allocation observer and
 admitted policy mutations as the hand-Core control. This internal emitter does
 not parse either Surface candidate or establish a source-level connector. Keep
 its report's source kind distinct from the original hand-Core qualification.
+
+Frozen source/tools `80cb62d3` pass the generated-plan route: six Reference/48
+native and all three admitted policies (18/18). Its
+[separate record](../../../../docs/spec/results/surface-operation-split-planned.json)
+includes the actual public query; the validator compares both exit sets with the
+earlier independent role table and rejects confusing this with hand-Core or
+Surface-source evidence. The original `16a35997` record remains unchanged.

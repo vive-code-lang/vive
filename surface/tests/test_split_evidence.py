@@ -17,6 +17,23 @@ class SplitEvidence(unittest.TestCase):
     def test_literal_outputs_and_mutant_disagreement_sets(self):
         validate(self.record)
 
+    def test_generated_plan_is_distinct_and_preserves_public_query_exits(self):
+        record = json.loads((ROOT/'docs/spec/results/surface-operation-split-planned.json').read_text())
+        validate(record, planned=True)
+        with self.assertRaises(AssertionError): validate(record)
+        for mutation in ('missing-query', 'changed-refusal', 'private-query'):
+            changed = deepcopy(record)
+            query = next(r for r in changed['commands'] if r['label'] == 'provider-query')
+            if mutation == 'missing-query': changed['commands'].remove(query)
+            elif mutation == 'private-query': query['argv'].append('--within')
+            else:
+                interface = json.loads(query['stdout'])
+                proc = next(p for p in interface['procedures'] if p['name'] == 'target_first')
+                next(f for f in proc['formals'] if f['name'] == 'both')['err'] = False
+                query['stdout'] = json.dumps(interface)
+            with self.subTest(mutation=mutation), self.assertRaises((AssertionError, KeyError)):
+                validate(changed, planned=True)
+
     def test_refusal_custody_and_wrong_policy_evidence_cannot_disappear(self):
         for mutation in ('missing-denial', 'false-reference', 'mutant-rejected', 'weak-sanitizer', 'dirty-source'):
             record = deepcopy(self.record)
