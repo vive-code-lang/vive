@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-operation-branch-plan-freeze",
-    "summary": "Internal branch plan passes the frozen twenty refusal neighbors, real Core admission and full reference/native preflight; 399 tests pass. Freeze and qualify committed source before comparing owning Surface body forms. S-OWNER-008 source admission and both paired specs remain unchanged.",
+    "status": "operation-branch-source-comparison",
+    "summary": "Frozen internal branch source/tools b491b6cd pass actual public query and 6/48 plus 18/18 receiver observations. No owning Surface body is admitted. Compare source forms without erasing raw-word, exact-view or separate refusal duties.",
     "paths": [
       "surface/compiler/operation_branches.py",
       "surface/tests/operations/composition",
@@ -305,13 +305,12 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Qualify the frozen internal branch plan through actual public provider query and the unchanged receiver",
       "Compare source forms against the complete derived contract and strongest hand-Core control",
       "Do not add a fallible Surface numeric guard while a duty remains live; source semantics and next paired edition require explicit review"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "6f11b5044fb72e091fe9283dc300b94ae554dac9"
+    "published_checkpoint": "1674103f1774eac1a9fca322a53ea042f57e40ff"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1739,13 +1738,19 @@
       "mutant_native_observations": 18
     },
     "internal_branch_plan": {
-      "status": "local-freeze; native preflight passed, committed-source qualification next",
+      "status": "frozen-internal-plan-qualified",
       "implementation": "surface/compiler/operation_branches.py",
       "corpus": "surface/tests/operations/composition/plan-cases.json",
       "negative_neighbors": 20,
       "surface_body_admitted": false,
       "public_host_grant": false,
-      "semantic_scope": "Private post-call word initialization, explicit exchange-refusal continuation and word/buffer disposal; complete ordinary returns with exact-root duties; no stored product or inferred domain guard"
+      "semantic_scope": "Private post-call word initialization, explicit exchange-refusal continuation and word/buffer disposal; complete ordinary returns with exact-root duties; no stored product or inferred domain guard",
+      "source_and_tools": "b491b6cdd0b7c8dc5bfaa8d44712711b91d07000",
+      "runtime_evidence": "docs/spec/results/surface-operation-branch-plan.json",
+      "reference_observations": 6,
+      "native_observations": 48,
+      "mutant_reference_observations": 18,
+      "mutant_native_observations": 18
     }
   }
 }

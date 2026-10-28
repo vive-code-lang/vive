@@ -68,6 +68,13 @@ This internal route neither parses an owning Surface body nor establishes a new
 public result representation. Clean-source qualification is recorded separately
 from development preflights.
 
+Frozen internal source/tools `b491b6cd` pass the public query and the same
+six Reference/48 native observations with three admitted policy controls (18/18).
+The [generated-plan record](../../../../docs/spec/results/surface-operation-branch-plan.json)
+is separate from the hand-Core control. Its validator requires the public query,
+complete provider refusal roles and the explicit internal-plan profile. A passing
+plan run does not establish owning Surface source admission.
+
 Compare S0's named-product match with inferred role bindings against this same
 boundary. The result can flatten to private slots without creating a storable
 anchored product. Preserve every branch role in authoring context and source maps.

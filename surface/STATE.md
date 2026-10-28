@@ -31,9 +31,10 @@ uses and releases returned backing inside the client while retaining LateAck.
 Target refusal returns the original read. Frozen source/tools `6f00d9be` pass eleven positive/misuse pairs and the
 unchanged six Reference/48 native observations plus three admitted policy
 controls (18/18). The new source and runtime records are linked from the guide.
-The internal branch plan now passes its twenty frozen rejection neighbors and
-the same native preflight; all 399 tests pass. Freeze its implementation and run
-committed-source qualification before comparing source forms. This adds no
+The internal branch plan at `b491b6cd` now passes its twenty frozen rejection
+neighbors and clean-source public query/reference/native qualification with the
+same 6/48 plus 18/18 observations. The last full suite passes 399 tests; the added
+record-validation test passes separately. Compare source forms next. This adds no
 Surface body admission or paired-spec semantics. Its source
 is not yet accepted Surface syntax, and the complete lifecycle is still partly
 in the scripted driver. Preserve the existing split oracle and allocation observer.

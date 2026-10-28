@@ -46,6 +46,23 @@ class OperationComposition(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(AssertionError):
                 validate(changed, composition=True)
 
+    def test_generated_plan_uses_public_metadata_without_claiming_source_admission(self):
+        record = json.loads((RESULTS/'surface-operation-branch-plan.json').read_text())
+        validate(record, composition_plan=True)
+        with self.assertRaises(AssertionError): validate(record, surface=True)
+        for mutation in ('missing-query', 'private-query', 'lost-refusal-role'):
+            changed = deepcopy(record)
+            query = next(c for c in changed['commands'] if c['label'] == 'provider-query')
+            if mutation == 'missing-query': changed['commands'].remove(query)
+            elif mutation == 'private-query': query['argv'].append('--within')
+            else:
+                interface = json.loads(query['stdout'])
+                operation = next(p for p in interface['procedures'] if p['name'] == 'target_first')
+                next(f for f in operation['formals'] if f['name'] == 'both')['err'] = False
+                query['stdout'] = json.dumps(interface)
+            with self.subTest(mutation=mutation), self.assertRaises((AssertionError, KeyError)):
+                validate(changed, composition_plan=True)
+
 
 if __name__ == '__main__':
     unittest.main()
