@@ -76,6 +76,17 @@ int main(void) {
         assert 'vv_local_6_vive_a_p_0' not in symbols
         assert 'vv_local_10_vive_a_p_0_p_0' in symbols
         refused(generate('--inline-root', 'vive_unknown', *first), 'unknown local export symbol')
+        selected = ['--inline-root', 'vive_a', '--inline-root', 'vive_a_p_0']
+        leading = generate('--host-prototypes', *selected, *first, '--from', *second)
+        mixed = generate(*selected[:2], '--host-prototypes', *selected[2:], *first, '--from', *second)
+        trailing = generate(*selected, '--host-prototypes', *first, '--from', *second)
+        assert leading.returncode == mixed.returncode == trailing.returncode == 0, (leading.stderr, mixed.stderr, trailing.stderr)
+        assert leading.stdout == mixed.stdout == trailing.stdout
+        (work / 'generated.h').write_bytes(leading.stdout)
+        subprocess.run([*cc, '-fno-inline', '-Werror=missing-prototypes', host, '-o', exe], check=True)
+        subprocess.run([exe], check=True)
+        symbols = subprocess.check_output(['nm', exe], text=True)
+        assert 'vv_local_6_vive_a_p_0' not in symbols and 'vv_local_10_vive_a_p_0_p_0' not in symbols
         probe = work / 'probe.c'
         probe.write_text('#include "providers.h"\n#include "generated.h"\n')
         wrong = 'bool host_adjust(int64_t, uint64_t *);'
