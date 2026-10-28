@@ -1,5 +1,32 @@
 # Specification changes
 
+## 0.1-draft.54 - contract revision 53
+
+Surface [S-OWNER-009](../../surface/spec/SPEC.md#s-owner-009) adds one private
+operation declaration with direct success/refusal continuations. It derives the
+complete private contract from fresh checked Core metadata, retains the exact
+view and all duties, and forwards unwritten exits by identity. Explicit bodies
+initialize raw words, exchange/release backing and return complete live roles.
+Written empty bodies reject. All context formats preserve the declaration and
+both exit contracts; source maps retain action locations.
+
+Both references review VC-004/005/011/012/013. Core semantics and host admission
+are unchanged, including D53 buffer contraction. The reviewed D53 source inventory
+remains at `9d34bbe4`; this Surface adapter is not a new Core interface review.
+The explicit `ok`/`err` syntax remains a historical experimental control. Existing
+valid source needs no migration; private owning export, stored products, raw-word
+arithmetic, imported body units and general async adapters remain unsupported.
+
+The [frozen public-loader controls](../../surface/tests/operations/composition/public-source.json)
+extend the original five positive and 26 refusal cases. Actual public-tool and
+independent behavior receipts are recorded separately from the older probe runs:
+source/tools `54450d13` pass [85 public-tool receipts](results/surface-operation-body-source.json)
+and [six Reference/48 native observations](results/surface-operation-body-runtime.json),
+including allocation refusal and three detected policy controls (18/18).
+The [context-cost study](../../surface/authoring/operations/CONTEXT.md) retains the
+small whole-context saving and custody-equal behavior mutations; no whole-agent
+token gate or native-refinement proof follows from this admission.
+
 ## 0.1-draft.53 - contract revision 52
 
 Core typed storage adds `buffer.shrink_to buf floor`. It can release unused capacity while preserving the initialized prefix and all nested element owners. A positive contraction can refuse. On that exit the caller keeps the original backing, capacity and elements. Admission excludes an outstanding resident loan because a successful allocator may move the backing. The ordinary `vector_shrink_to` library operation uses the same checked instruction. [Core rule and host boundary](../../core/spec/SPEC.md#buffer-contraction)

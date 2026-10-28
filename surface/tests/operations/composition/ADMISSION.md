@@ -1,13 +1,13 @@
-# Proposed private operation-body admission
+# Private operation continuations
 
-Proposal for the next paired-spec handoff. Neither source form is admitted by
-the public loader yet; Core still owns the shared specification paths. The
-qualified implementation and controls remain independently usable as probes.
+D54/C53 admits this bounded profile through the public Surface loader. The
+source and runtime qualification use committed source and matching Core tools at
+`54450d13`. The earlier probes retain their original evidence and limitations.
 
 ## Source choice
 
-Admit the **direct-continuation** form only. Keep the explicit `ok`/`err` form as
-an experimental control, rather than add two equivalent surface spellings.
+The **direct-continuation** form is admitted. The explicit `ok`/`err` form remains
+an experimental control, without a second equivalent public spelling.
 
 ```vive
 module completion;
@@ -27,17 +27,17 @@ implicitly. The closing brace terminates the declaration, as for ordinary
 function bodies. This is a private caller with derived slots, not a stored
 callback, product, exception handler or new outcome transport.
 
-## Proposed contract addition
+## Checked contract
 
-Add S-OWNER-009 as a bounded extension of S-OWNER-008. Preserve the latter's
+[S-OWNER-009](../../../spec/SPEC.md#s-owner-009) extends S-OWNER-008, preserving its
 actual provider query, exact retained root, closed opaque nominal arguments,
 private-only transport, literal binding restrictions and reserved-name checks.
-Initially admit one private body declaration in a standalone module: no imports,
+The profile admits one private body declaration in a standalone module: no imports,
 local types, ordinary functions, mixed declarations or public body export.
 An explicit Surface import named `core` must retain its existing resolution;
 it must not activate this provider-body profile or silently discard a body.
 
-The actions are local raw-word initialization with `:=`, word-buffer exchange
+Actions are local raw-word initialization with `:=`, word-buffer exchange
 with an explicit empty refusal block, explicit disposal of a live word/buffer,
 and return of named live roles. All authored word positions remain literals in
 0..4294967295, including indices. An observed word can contain all 64 bits, but
@@ -52,36 +52,63 @@ provider outputs. Preserve exact anchor identity, ordinary refusal, explicit
 exchange-refusal policy and all non-disposable obligations. Synthesize no trap,
 pending finalizer, cancellation, wait, host grant or runtime allocation.
 
-Source/token/generated-work budgets still apply. The probe now checks the
+Source/token/generated-work budgets still apply. The public path checks the
 256-slot bound on the entire emitted frame, including hidden literal slots and
-locals, rather than only counting visible result roles. Preserve that check in
-the public path; the separate action-count bound is not a substitute.
+locals, rather than only counting visible result roles. The separate 256-action
+bound includes synthesized identity returns; it is not a substitute for this check.
 
 ## Public-tool integration
 
-- The probe now separates `parse_branches` from checked-provider `elaborate`.
+- The parser separates `parse_branches` from checked-provider `elaborate`.
   Parsing needs no provider and stops at the declaration boundary; elaboration
   builds fresh lexical views and adds omitted exits without mutating the syntax.
-  Integrate this split into the ordinary parser without enabling unreviewed bodies.
+  The ordinary parser uses this split before applying the bounded admission rules.
   Re-elaboration tests cover new duties on both exits and provider/local name
   collisions; parsed syntax is never authority to reuse an earlier contract.
-- Extend the module checker and private-unit dispatcher while retaining stale
+- The module checker and private-unit dispatcher retain stale
   source checks, import precedence and all old forwarding-only behavior.
-- Make `check`, `emit-core-unit` and private authoring context describe the
-  admitted profile truthfully. Keep public `api`, standalone execution and native
-  owning export closed. Do not accidentally relabel these bodies as static aliases.
-- Return complete ordered roles, types, anchors and both exit sets in every
-  context format, plus the distinction between written and identity-forwarded
-  exits. Preserve action maps and declaration maps for generated forwarding.
-- Keep the provider-query freshness boundary explicit: a source revision alone
+- `check`, `emit-core-unit` and private authoring context identify this profile.
+  `api` exposes no private entry; requesting that entry, standalone execution and
+  native owning export reject. Bodies are not reported as static aliases.
+- Every context format returns complete ordered roles, types, anchors and both
+  exit sets, distinguishing written and identity-forwarded exits. Source maps
+  retain explicit action locations and the declaration for generated forwarding.
+- The provider-query freshness boundary remains explicit: a source revision alone
   does not bind an independently changed provider or compiler.
 
 These changes affect the Surface loader/context, not Core semantics or ownership
-rules. Review both specs, grammar and VC-004/005/011/012/013 mappings together,
-with an explicit unchanged-Core compatibility statement. Preserve the existing
-source review lock unless an actual Core interface review warrants its refresh.
+rules. Both specs, grammar and VC-004/005/011/012/013 mappings record this boundary.
+The reviewed Core source inventory stays at `9d34bbe4`; D53 contraction is preserved.
 
-## Evidence required before publication
+## Reproduce the public checks
+
+Use a clean committed checkout and matching Core tools. Artifact directories must
+be fresh. The provider is `core/bench/resource/owned-read/protocol.vive`.
+
+```sh
+.venv/bin/python surface/tests/operations/composition/public_check.py \
+  --lake /path/to/pinned/lake --artifacts /tmp/vive-body-source
+.venv/bin/python surface/tests/operations/split/control.py --body-surface \
+  --lake /path/to/pinned/lake --core-tools-built-from FULL_REVISION \
+  --artifacts /tmp/vive-body-runtime
+```
+
+The [public source record](../../../../docs/spec/results/surface-operation-body-source.json)
+contains 85 actual command receipts: five positives through Surface checking,
+private API inspection, emission, Core admission and all three context formats;
+26 original source refusals; 18 additional module/source refusals; and six closed
+tool boundaries. Provider changes, source drift, contextual names and the full
+frame budget have additional unit controls.
+
+The [public runtime record](../../../../docs/spec/results/surface-operation-body-runtime.json)
+contains six Reference and 48 native observations, including allocation refusal
+and fatal sanitizer runs. Three admitted wrong-policy variants are detected in
+18 Reference and 18 native observations. Every variant is emitted through the
+actual public Surface CLI. The independently authored receiver and allocation
+observer remain unchanged. Strict validators reject substituted probe commands,
+lost duties, wrong anchors, hidden bodies and missing refusal observations.
+
+## Earlier experiments and remaining limits
 
 The probes already retain five actual Core-admitted sources, 26 source-located
 refusals, all six Reference/48 native observations and 18/18 admitted policy
@@ -89,18 +116,13 @@ observations at `b2a8c640`. The shorter Core control is qualified at `779c7fc3`.
 These records remain historical probe evidence; they cannot certify the new
 public loader by changing a status flag.
 
-The public path must recompile these sources through real CLI calls, preserve
-their expected contexts/maps and repeat the independent receiver. Add entry,
-import, mixed-module, host/export, frame-budget and source-drift controls. Preserve
-the existing forwarding and all older source rejection fixtures. Record where
-custody-valid intent drift and a new provider duty affect the derived contract;
-neither must be misreported as an ownership error.
-
-Rebuild both specification editions, run affected conformance and reader checks,
-and retain the actual source/tool pins before publishing with a verified board
-handoff. No general Surface/Core proof, full lifecycle implementation or OS
-adapter follows from this bounded admission.
+The public qualification preserves the original diagnostics and receiver. The
+driver still issues receipts and settles/recycles after the client returns.
+Custody-valid intent drift remains observable; a newly added provider duty must
+appear in a complete contract. Neither is silently converted into a type proof
+of application behavior. No general Surface/Core proof, full lifecycle
+implementation or OS adapter follows from this bounded admission.
 
 The 43/94-token fragment is about 2.19× smaller; provider-inclusive savings are
 only about 3.6%. Required-context, repair and broader-client costs remain open.
-The stopped paid authoring cohort is not restarted by this proposal.
+The stopped paid authoring cohort remains stopped.

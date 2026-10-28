@@ -167,7 +167,7 @@ The qualified experimental body uses 48 tokens versus 94 for a shorter admitted
 Core control on both pinned tokenizers: about 1.96× smaller for this fragment.
 Charging the provider leaves roughly 3.2% fewer tokens; receiver helpers reduce
 that further. Neither the isolated fragment nor whole-agent acceptance meets the
-minimum gate, and public Surface body syntax is not yet admitted. Keep improving
+minimum gate. This explicit-body spelling remains experimental. Keep improving
 the source and required context without hiding provider, helper or repair costs.
 See [the complete accounting](authoring/operations/README.md#explicit-body-experiment).
 
@@ -175,7 +175,9 @@ The separately qualified direct-continuation variant reduces that fragment to
 43/94 tokens (about 2.19×) on both encodings with identical generated Core and
 matched finite observations. Provider-inclusive savings remain about 3.6%.
 The aggregate and whole-agent gates are still open, and work continues beyond
-this local ratio. Both experimental forms remain outside the public loader.
+this local ratio. D54 subsequently qualifies the direct-continuation spelling
+through the [public loader](tests/operations/composition/ADMISSION.md); the token
+record retains its original experimental pin and is not a new agent study.
 
 The [operation-context comparison](authoring/operations/CONTEXT.md) adds the same
 complete selected contract to both clients. Source plus JSON retrieval totals

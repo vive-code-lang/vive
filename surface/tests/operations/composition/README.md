@@ -1,7 +1,15 @@
 # Use the backing while the late duty remains live
 
-This is an independent Core control for the next Surface composition experiment.
-No owning Surface body or new source syntax is admitted by this corpus.
+This directory preserves the independent Core controls and experiments that led
+to D54's bounded [public operation continuations](ADMISSION.md). The public path
+is qualified at `54450d13`: 85 source/tool receipts, six Reference/48 native
+observations and three admitted wrong-policy controls (18/18). Earlier records
+below retain their original admission scope and source/tool pins.
+
+## Independent Core control
+
+This original control is hand-authored Core; running it alone does not exercise
+the public Surface body path. Use `public_check.py` and `--body-surface` for that.
 
 The client calls `target_first`. Success consumes the pending read and receipt,
 then exchanges the backing word with 777, releases the backing, and returns the
@@ -209,8 +217,9 @@ The same 26 source refusals retain their own frozen locations.
 
 Run `../split/control.py --body-probe --body-syntax continuation` for the separate
 public-query/Core/reference/native receiver. Its metadata identifies the source
-form, and source maps follow the shorter source's actual lines. Both source forms
-remain outside the public loader pending paired specification review.
+form, and source maps follow the shorter source's actual lines. At this historical
+pin both forms remained outside the public loader. D54 later admits direct
+continuations through a separately qualified public path.
 
 Frozen source/tools `b2a8c640` pass all five Core admissions, 26 source refusals,
 6 Reference/48 native observations and the three admitted policies (18/18).

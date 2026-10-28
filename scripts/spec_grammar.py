@@ -45,6 +45,9 @@ class Grammar:
         if 'program' not in self.rules:
             raise ValueError('grammar needs a program production')
         self.keywords = {symbol[1] for alternatives in self.rules.values() for rhs in alternatives for symbol in rhs if isinstance(symbol, tuple) and re.fullmatch('[A-Za-z_]+', symbol[1])}
+        # Operation qualifiers/actions are contextual, not newly reserved names
+        # in ordinary declarations, imports or scalar bodies.
+        self.keywords -= {'core', 'drop', 'exchange'}
         self.nullable = set()
         changed = True
         while changed:

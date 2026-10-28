@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.53",
+  "edition": "0.1-draft.54",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 52,
+  "contract_revision": 53,
   "core_reviewed_commit": "9d34bbe4d2cc7e374c549c639e34e00d26806089",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -79,12 +79,20 @@
       "operation_forwarding_receiver": "surface/tests/operations/split/control.py",
       "operation_forwarding_source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
       "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json",
-      "buffer_contraction_evidence": "docs/spec/results/core-buffer-contraction.json"
+      "buffer_contraction_evidence": "docs/spec/results/core-buffer-contraction.json",
+      "operation_body_scope": "S-OWNER-009: one standalone private operation with direct success/refusal bodies; fresh complete provider contract, retained exact root and all duties; raw-word literal initialization, explicit exchange refusal, word/buffer disposal and complete role returns; identity forwarding on omitted exits; no stored product, raw arithmetic, imports, owning host transport or async adapter",
+      "operation_body_guide": "surface/tests/operations/composition/ADMISSION.md",
+      "operation_body_corpus": "surface/tests/operations/composition/continuation-source.json",
+      "operation_body_boundaries": "surface/tests/operations/composition/public-source.json",
+      "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
+      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
+      "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
     },
     {
       "id": "VC-005",
       "title": "Loans refer to actual backing",
-      "surface_status": "private-incoming-view-duty-and-whole-operation-forwarding",
+      "surface_status": "private-incoming-view-duty-and-operation-continuations",
       "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate.",
       "connector_status": "private-typed-unit-only",
       "profiles": [
@@ -103,7 +111,15 @@
       "operation_forwarding_receiver": "surface/tests/operations/split/control.py",
       "operation_forwarding_source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
       "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json",
-      "buffer_contraction_evidence": "docs/spec/results/core-buffer-contraction.json"
+      "buffer_contraction_evidence": "docs/spec/results/core-buffer-contraction.json",
+      "operation_body_scope": "S-OWNER-009: one standalone private operation with direct success/refusal bodies; fresh complete provider contract, retained exact root and all duties; raw-word literal initialization, explicit exchange refusal, word/buffer disposal and complete role returns; identity forwarding on omitted exits; no stored product, raw arithmetic, imports, owning host transport or async adapter",
+      "operation_body_guide": "surface/tests/operations/composition/ADMISSION.md",
+      "operation_body_corpus": "surface/tests/operations/composition/continuation-source.json",
+      "operation_body_boundaries": "surface/tests/operations/composition/public-source.json",
+      "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
+      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
+      "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
     },
     {
       "id": "VC-006",
@@ -190,7 +206,15 @@
       "operation_forwarding_corpus": "surface/tests/operations/split/forwarding-source.json",
       "operation_forwarding_receiver": "surface/tests/operations/split/control.py",
       "operation_forwarding_source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
-      "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json"
+      "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json",
+      "operation_body_scope": "S-OWNER-009: one standalone private operation with direct success/refusal bodies; fresh complete provider contract, retained exact root and all duties; raw-word literal initialization, explicit exchange refusal, word/buffer disposal and complete role returns; identity forwarding on omitted exits; no stored product, raw arithmetic, imports, owning host transport or async adapter",
+      "operation_body_guide": "surface/tests/operations/composition/ADMISSION.md",
+      "operation_body_corpus": "surface/tests/operations/composition/continuation-source.json",
+      "operation_body_boundaries": "surface/tests/operations/composition/public-source.json",
+      "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
+      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
+      "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
     },
     {
       "id": "VC-012",
@@ -214,7 +238,15 @@
       "operation_forwarding_corpus": "surface/tests/operations/split/forwarding-source.json",
       "operation_forwarding_receiver": "surface/tests/operations/split/control.py",
       "operation_forwarding_source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
-      "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json"
+      "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json",
+      "operation_body_scope": "S-OWNER-009: one standalone private operation with direct success/refusal bodies; fresh complete provider contract, retained exact root and all duties; raw-word literal initialization, explicit exchange refusal, word/buffer disposal and complete role returns; identity forwarding on omitted exits; no stored product, raw arithmetic, imports, owning host transport or async adapter",
+      "operation_body_guide": "surface/tests/operations/composition/ADMISSION.md",
+      "operation_body_corpus": "surface/tests/operations/composition/continuation-source.json",
+      "operation_body_boundaries": "surface/tests/operations/composition/public-source.json",
+      "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
+      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
+      "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
     },
     {
       "id": "VC-013",
@@ -241,7 +273,15 @@
       "operation_forwarding_corpus": "surface/tests/operations/split/forwarding-source.json",
       "operation_forwarding_receiver": "surface/tests/operations/split/control.py",
       "operation_forwarding_source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
-      "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json"
+      "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json",
+      "operation_body_scope": "S-OWNER-009: one standalone private operation with direct success/refusal bodies; fresh complete provider contract, retained exact root and all duties; raw-word literal initialization, explicit exchange refusal, word/buffer disposal and complete role returns; identity forwarding on omitted exits; no stored product, raw arithmetic, imports, owning host transport or async adapter",
+      "operation_body_guide": "surface/tests/operations/composition/ADMISSION.md",
+      "operation_body_corpus": "surface/tests/operations/composition/continuation-source.json",
+      "operation_body_boundaries": "surface/tests/operations/composition/public-source.json",
+      "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
+      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
+      "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
     },
     {
       "id": "VC-014",
@@ -1982,6 +2022,14 @@
     "operation_forwarding_corpus": "surface/tests/operations/split/forwarding-source.json",
     "operation_forwarding_receiver": "surface/tests/operations/split/control.py",
     "operation_forwarding_source_evidence": "docs/spec/results/surface-operation-forwarding-source.json",
-    "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json"
+    "operation_forwarding_runtime_evidence": "docs/spec/results/surface-operation-forwarding-runtime.json",
+    "operation_body_scope": "S-OWNER-009: one standalone private operation with direct success/refusal bodies; fresh complete provider contract, retained exact root and all duties; raw-word literal initialization, explicit exchange refusal, word/buffer disposal and complete role returns; identity forwarding on omitted exits; no stored product, raw arithmetic, imports, owning host transport or async adapter",
+    "operation_body_guide": "surface/tests/operations/composition/ADMISSION.md",
+    "operation_body_corpus": "surface/tests/operations/composition/continuation-source.json",
+    "operation_body_boundaries": "surface/tests/operations/composition/public-source.json",
+    "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
+    "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
+    "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
+    "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
   }
 }

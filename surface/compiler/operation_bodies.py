@@ -1,4 +1,4 @@
-"""Experimental explicit operation-body probe, outside the public module loader."""
+"""Parsed operation continuations and standalone experimental body probes."""
 from dataclasses import dataclass
 
 from .frontend import MAX_DOMAIN, Parser, RESERVED, Diagnostic, fail
@@ -81,10 +81,12 @@ def parse_branches(p, name, *, syntax='continuation'):
                             fail('S_BODY_SCOPE', 'return role names, not expressions or stored products', p.token)
                         if not p.accept(','): break
                 p.take(')'); p.take(';'); action = {'return': names}
-            elif p.accept('drop'):
+            elif p.token.text == 'drop' and p.tokens[p.pos+1].text == '(':
+                p.take('drop')
                 p.take('('); role = p.name().text; p.take(')'); p.take(';')
                 action = {'drop': role}
-            elif p.accept('exchange'):
+            elif p.token.text == 'exchange' and p.tokens[p.pos+1].text == '(':
+                p.take('exchange')
                 p.take('('); role = p.name().text; p.take(','); index = raw_word(p)
                 if p.token.text != ',': fail('S_BODY_WORD', 'exchange index must be a literal', p.token)
                 p.take(','); word = p.name().text; p.take(')')

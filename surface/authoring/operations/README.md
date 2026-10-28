@@ -90,3 +90,9 @@ equally to both clients. Selection removes about 78% of the full JSON query for
 one operation, but client-plus-selected-context savings are only about 8%.
 Identical checked declarations also survive two behavior-breaking stale-event
 mutations. Preserve separate behavior evidence and continue larger client work.
+
+D54 subsequently admits direct continuations through the
+[public Surface loader](../../tests/operations/composition/ADMISSION.md), with
+fresh source/runtime qualification at `54450d13`. The counts above retain their
+original experimental revisions; public admission does not turn them into
+whole-agent or held-out measurements.

@@ -160,6 +160,7 @@ class Forwarding:
     bindings: list
     start: Token
     end: Token
+    branches: object | None = None
 
 
 @dataclass
@@ -386,6 +387,15 @@ class Parser:
         target = self.reference()
         if '.' not in target.text:
             fail('S_FORWARD', 'forwarding requires a direct imported public function', target)
+        # A local parenthesis scan selects the literal grammar before parsing
+        # bindings. Ordinary forwarding keeps its existing scalar diagnostics;
+        # operation bodies keep the probe's stricter raw-word grammar.
+        depth, has_body = 0, False
+        for index in range(self.pos, len(self.tokens)-1):
+            depth += (self.tokens[index].text == '(') - (self.tokens[index].text == ')')
+            if depth == 0:
+                has_body = self.tokens[index+1].text in ('{', 'else')
+                break
         self.take('('); bindings, names = [], set()
         if self.token.text != ')':
             while True:
@@ -393,17 +403,30 @@ class Parser:
                 if formal.text in names:
                     fail('S_DUPLICATE', 'duplicate forwarding binding', formal)
                 names.add(formal.text)
-                if self.token.text == '-':
-                    fail('S_FORWARD', 'forwarding bindings require unsigned scalar literals', self.token)
-                value = self.expression()
-                if value.kind not in ('int', 'bool'):
-                    fail('S_FORWARD', 'forwarding bindings require scalar literals', value.token)
+                if has_body:
+                    from .operation_bodies import raw_word
+                    token = self.token
+                    value = Node('int', token, value=raw_word(self))
+                    if self.token.text not in (',', ')'):
+                        fail('S_BODY_WORD', 'provider bindings are literals, not scalar expressions', self.token)
+                else:
+                    if self.token.text == '-':
+                        fail('S_FORWARD', 'forwarding bindings require unsigned scalar literals', self.token)
+                    value = self.expression()
+                    if value.kind not in ('int', 'bool'):
+                        fail('S_FORWARD', 'forwarding bindings require scalar literals', value.token)
                 bindings.append((formal, value))
                 if not self.accept(','):
                     break
-        self.take(')'); end = self.take(';')
+        self.take(')'); branches = None
+        if has_body:
+            from .operation_bodies import parse_branches
+            branches = parse_branches(self, name)
+            end = branches.end
+        else:
+            end = self.take(';')
         return Function(name.text, name, public, [], None, None,
-                        forwarding=Forwarding(target, bindings, start, end))
+                        forwarding=Forwarding(target, bindings, start, end, branches))
 
     def block(self):
         self.depth += 1
