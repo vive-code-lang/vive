@@ -16,11 +16,11 @@ The [18 recorded histories](results/denial-sites.tsv) include all three traces a
 | First refill backing in an empty heap | 1 | 2 |
 | Refill payload after clearing a one-element heap | 2 | 3 |
 
-Every Reference report settles every created owner and finishes with zero held units. The native audit identifies each original payload through the value stored in its allocation. Reference release columns are its own creation IDs. The executed probe is `2bee590e` on the `34fa` library base, with the b69 native compiler and D38 Reference proof artifacts.
+Every Reference report settles every created owner and finishes with zero held units. The native audit identifies each original payload through the value stored in its allocation. Reference release columns are its own creation IDs. The probe at `2bee590e` extends the `34fad31b` library base. The native checks used the b69 compiler. The 18 full Reference reports and storage proof used the D38 Lean artifacts.
 
 ## Performance against Rust 1.88
 
-The benchmark builds a heap with increasing keys. It applies the selected operation and then pops the remaining elements. Word payloads are unsigned 64-bit values. Owner payloads hold two words each, with a 16-byte resident descriptor in both languages. The 4,096- and 65,536-element controls compare both native implementations with the Reference digest and separately track allocations.
+The benchmark builds a heap with increasing keys. It applies the selected operation and then pops the remaining elements. Word payloads are unsigned 64-bit values. Owner payloads hold two words each, with a 16-byte resident descriptor in both languages. At sizes 0, 1, 4 and 17 the Reference interpreter checks the same independent digest model used by both native implementations. At 4,096 and 65,536 elements both native implementations check the digest and record allocations.
 
 At 65,536 elements, the entries below are Vive time divided by Rust time. Each cell shows the clock-first and kernel-first link orders. These are whole-lifecycle measurements.
 
