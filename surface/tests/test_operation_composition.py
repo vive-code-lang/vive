@@ -81,6 +81,15 @@ class OperationComposition(unittest.TestCase):
             with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
                 validate_words(changed)
 
+    def test_return_order_regression_keeps_both_failed_and_repaired_behavior(self):
+        record = json.loads((RESULTS/'surface-operation-branch-ordering.json').read_text())
+        validate_words(record, ordering=True)
+        changed = deepcopy(record)
+        key = 'reversed-words-O2-0'
+        changed['observations'][key]['words'][1] = 2010
+        next(c for c in changed['commands'] if c['label'] == key)['stdout'] = json.dumps(changed['observations'][key])+'\n'
+        with self.assertRaises(AssertionError): validate_words(changed, ordering=True)
+
 
 if __name__ == '__main__':
     unittest.main()

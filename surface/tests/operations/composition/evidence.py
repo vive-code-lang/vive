@@ -40,13 +40,14 @@ def validate_source(record):
                 assert path+':'+str(lines.index(case['at'])+1)+':' in receipt['stderr']
 
 
-def validate_words(record):
+def validate_words(record, *, ordering=False):
     from surface.tests.operations.retire.evidence import commands, passed
-    assert record['status'] == 'passed' and record['kind'] == 'internal branch-plan raw Core words'
+    assert record['status'] == 'passed' and record['kind'] == (
+        'internal branch-plan positional result order' if ordering else 'internal branch-plan raw Core words')
     assert not record['source']['changes'] and record['source_after'] == record['source']
     assert re.fullmatch(r'[0-9a-f]{40}', record['source']['revision'])
     assert record['core_tools_built_from'] == record['source']['revision']
-    assert (record['reference_observations'], record['native_observations']) == (4, 24)
+    assert (record['reference_observations'], record['native_observations']) == ((3, 18) if ordering else (4, 24))
     receipts = commands(record, 'label'); expected = {'provider-query', 'clang-version'}
     for receipt in receipts.values(): passed(receipt)
     query = receipts['provider-query']
@@ -58,7 +59,7 @@ def validate_words(record):
             for edge in roles} == roles
     allocation = json.loads((HERE.parent/'split/cases.json').read_text())
     observations = {}
-    for case in json.loads((HERE/'words.json').read_text())['cases']:
+    for case in json.loads((HERE/('ordering.json' if ordering else 'words.json')).read_text())['cases']:
         name = case['id']; path = '$RUNS/'+name+'/protocol.vive'
         expected.update(name+suffix for suffix in ('-check', '-reference', '-export'))
         assert receipts[name+'-check']['argv'] == ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', path]
@@ -78,3 +79,13 @@ def validate_words(record):
                     ok=True, words=case['words'], **allocation['allocation_allowed'])
                 assert json.loads(receipts[key]['stdout']) == observations[key]
     assert set(receipts) == expected and record['observations'] == observations
+    if ordering:
+        before = record['regression_before']
+        assert not before['source']['changes']
+        assert re.fullmatch(r'[0-9a-f]{40}', before['source']['revision'])
+        assert re.fullmatch(r'[0-9a-f]{40}', before['core_tools_built_from'])
+        assert before['source']['revision'] != record['source']['revision']
+        for receipt in before['commands']: passed(receipt)
+        assert [c['label'] for c in before['commands']] == ['reversed-words-check', 'reversed-words-reference']
+        observed = json.loads(before['commands'][1]['stdout'])
+        assert observed == dict(inputs=[7, 1], ok=True, fault=None, words=[1, 2010, 1, 1, 8])

@@ -137,3 +137,20 @@ stores the source/profile delta because every actual command receipt and
 observation equals the earlier explicit-plan run after path normalization.
 This finite case has one returned word and one duty; it does not qualify the
 multi-word return-order boundary raised by the subsequent design review.
+
+## Positional return-order regression
+
+`ordering.json` and `ordering-forward.vive.inc` fix a positional receiver that
+expects two words to encode as 1020. The pre-fix reversed return list passed Core
+admission but produced 2010 in Reference execution. The repair at `eeec0f6f`
+makes all three return-list permutations emit the same unit and pass three
+Reference/18 native observations with unchanged allocation expectations. Run
+`word_holdouts.py --ordering` to exercise this separate profile. The
+[ordering record](../../../../docs/spec/results/surface-operation-branch-ordering.json)
+retains the actual pre-fix admission/observation and every repaired receipt.
+
+Return lists express live-role membership. Formal order is incoming provider
+order, body-local outputs by first initialization, then remaining provider outputs
+in provider order. This preserves the earlier single-word layout and does not
+freeze a public owning ABI. Wrong-order value mutations remain rejected even if
+the report and command output are altered together.
