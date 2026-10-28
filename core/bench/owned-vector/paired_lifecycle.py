@@ -80,7 +80,7 @@ def check(out, here, kinds, modes, model, name, storage_counts=None, *, arms=ARM
                     counts = list(map(int, result.stderr.split()))
                     payloads = created if kinds[kind] else 0
                     assert int(result.stdout.split()[0]) == expected
-                    backings, resizes = storage_counts(n, mode) if storage_counts else (1, 0)
+                    backings, resizes = storage_counts(n, mode, arm) if storage_counts else (1, 0)
                     assert sum(counts[:3]) == counts[3] == payloads + backings
                     assert counts[4:] == [resizes, payloads], (kind, n, mode, arm, counts)
                     table.writerow((kind, n, mode, arm, *counts, payloads, expected))

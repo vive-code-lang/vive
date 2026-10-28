@@ -35,7 +35,7 @@ def model(n, mode):
     return h,n
 
 
-def storage_counts(n, mode):
+def storage_counts(n, mode, _arm):
     if mode in (1,2,3,4):
         return 2, int(mode in (3,4))
     if mode in (5,6):
