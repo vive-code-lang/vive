@@ -26,6 +26,68 @@ proc heap_drop<T> in heap:BinaryHeap<T> ok - err -
   return ok
 end
 
+proc heap_len_ref<T> in heap:ref<BinaryHeap<T>> n?:word ok = n err =
+  locals cells:ref<Vector<T>>
+  ref.field cells heap cells
+  buffer.len n cells
+  drop cells
+  return ok
+end
+
+proc heap_capacity_ref<T> in heap:ref<BinaryHeap<T>> count?:word ok = count err =
+  locals cells:ref<Vector<T>>
+  ref.field cells heap cells
+  buffer.capacity count cells
+  drop cells
+  return ok
+end
+
+# Heap order is the initialized vector order. The shared slice is anchored
+# to the heap, including when the range is empty.
+proc heap_as_slice<T> in heap:ref<BinaryHeap<T>> view?:slice<T>@heap ok = view err =
+  locals cells:ref<Vector<T>> zero:word len:word
+  ref.field cells heap cells
+  buffer.len len cells
+  set zero 0
+  slice.open view cells zero len else refused
+  drop cells
+  return ok
+refused:
+  drop cells
+  return err
+end
+
+proc heap_reserve<T> in heap:BinaryHeap<T> additional:word ok = err =
+  locals cells:Vector<T>
+  unpack heap cells
+  call vector_reserve<T> cells additional else refused
+  pack heap cells
+  return ok
+refused:
+  pack heap cells
+  return err
+end
+
+proc heap_reserve_exact<T> in heap:BinaryHeap<T> additional:word ok = err =
+  locals cells:Vector<T>
+  unpack heap cells
+  call vector_reserve_exact<T> cells additional else refused
+  pack heap cells
+  return ok
+refused:
+  pack heap cells
+  return err
+end
+
+proc heap_clear<T> in heap:BinaryHeap<T> ok = err =
+  locals cells:Vector<T>
+  unpack heap cells
+  call vector_clear<T> cells -> done done
+done:
+  pack heap cells
+  return ok
+end
+
 private proc heap_sift_up<T:ord> in cells:buffer<T> pos:word ok = err =
   locals parent:word order:word
   set order 0

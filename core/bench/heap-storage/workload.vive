@@ -1,0 +1,234 @@
+import ../../std/binary_heap.vive
+
+private proc dimensions in n:word mode:word cap?:word first?:word ok = cap first err =
+  set cap n
+  set first n
+  eq mode 4 -> half exact
+exact:
+  eq mode 5 -> half empty_scan
+half:
+  shr first n 1
+  set cap first
+  return ok
+empty_scan:
+  eq mode 7 -> empty done
+empty:
+  set first 0
+done:
+  return ok
+end
+
+private proc change<T> in heap:BinaryHeap<T> n:word first:word mode:word extra?:word ok = extra err =
+  locals amount:word
+  set extra 0
+  eq mode 2 -> clear refill
+refill:
+  eq mode 3 -> all reserve
+all:
+  set extra n
+clear:
+  call heap_clear<T> heap -> done refused
+reserve:
+  eq mode 4 -> grow exact
+exact:
+  eq mode 5 -> grow_exact spare
+spare:
+  eq mode 6 -> no_growth empty_scan
+empty_scan:
+  eq mode 7 -> fill done
+fill:
+  set extra n
+  return ok
+no_growth:
+  set amount 0
+  call heap_reserve<T> heap amount -> done refused
+grow:
+  sub extra n first
+  call heap_reserve<T> heap extra -> done refused
+grow_exact:
+  sub extra n first
+  call heap_reserve_exact<T> heap extra -> done refused
+done:
+  return ok
+refused:
+  drop extra
+  return err
+end
+
+private proc fill_word in heap:BinaryHeap<word> base:word count:word ok = err =
+  locals i:word tag:word item:word
+  set i 0
+next:
+  lt i count else done
+  add tag base i
+  mul tag tag 2654435761
+  add tag tag 97
+  set item tag
+  call heap_push<word> heap item else held
+  add i i 1
+  jump next
+held:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc scan_word in heap:ref<BinaryHeap<word>> h:word ok = err =
+  locals s:slice<word> item:ref<word> len:word i:word sum:word value:word
+  call heap_as_slice<word> heap s ?
+  slice.len len s
+  set i 0
+  set sum 0
+next:
+  lt i len else done
+  slice.get item s i else bad_slice
+  ref.word value item
+  add sum sum value
+  drop item
+  add i i 1
+  jump next
+done:
+  drop s
+  mul h h 33
+  add h h sum
+  return ok
+bad_slice:
+  drop s
+  return err
+end
+
+proc heap_word in n:word mode:word result?:word ok = result err =
+  locals heap:BinaryHeap<word> root:ref<BinaryHeap<word>> item:word cap:word first:word extra:word base:word held_len:word value:word h:word
+  call dimensions n mode cap first ?
+  call heap_init<word> heap cap ?
+  set base 0
+  call fill_word heap base first else bad_heap
+  set h 7
+  eq mode 1 -> scan empty_scan
+empty_scan:
+  eq mode 7 else apply
+scan:
+  ref.local root heap
+  call scan_word root h else bad_root
+  drop root
+apply:
+  call change<word> heap n first mode extra else bad_heap
+  ref.local root heap
+  call heap_len_ref<word> root held_len else bad_root
+  drop root
+  mul h h 33
+  add h h held_len
+  call fill_word heap first extra else bad_heap
+drain:
+  call heap_pop<word> heap item else done
+  set value item
+  mul h h 33
+  add h h value
+  drop item
+  jump drain
+done:
+  call heap_drop<word> heap else refused
+  set result h
+  return ok
+bad_root:
+  drop root
+bad_heap:
+  call heap_drop<word> heap -> refused refused
+refused:
+  return err
+end
+
+private proc fill_owner in heap:BinaryHeap<owner> base:word count:word ok = err =
+  locals i:word tag:word item:owner tail:word
+  set i 0
+next:
+  lt i count else done
+  add tag base i
+  mul tag tag 2654435761
+  add tag tag 97
+  xor tail tag 90
+  owner.from item tag tail else refused
+  call heap_push<owner> heap item else held
+  add i i 1
+  jump next
+held:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc scan_owner in heap:ref<BinaryHeap<owner>> h:word ok = err =
+  locals s:slice<owner> item:ref<owner> len:word i:word sum:word value:word
+  call heap_as_slice<owner> heap s ?
+  slice.len len s
+  set i 0
+  set sum 0
+next:
+  lt i len else done
+  slice.get item s i else bad_slice
+  ref.load value item 0 else bad_item
+  add sum sum value
+  drop item
+  add i i 1
+  jump next
+done:
+  drop s
+  mul h h 33
+  add h h sum
+  return ok
+bad_item:
+  drop item
+  jump bad_slice
+bad_slice:
+  drop s
+  return err
+end
+
+proc heap_owner in n:word mode:word result?:word ok = result err =
+  locals heap:BinaryHeap<owner> root:ref<BinaryHeap<owner>> item:owner cap:word first:word extra:word base:word held_len:word value:word h:word
+  call dimensions n mode cap first ?
+  call heap_init<owner> heap cap ?
+  set base 0
+  call fill_owner heap base first else bad_heap
+  set h 7
+  eq mode 1 -> scan empty_scan
+empty_scan:
+  eq mode 7 else apply
+scan:
+  ref.local root heap
+  call scan_owner root h else bad_root
+  drop root
+apply:
+  call change<owner> heap n first mode extra else bad_heap
+  ref.local root heap
+  call heap_len_ref<owner> root held_len else bad_root
+  drop root
+  mul h h 33
+  add h h held_len
+  call fill_owner heap first extra else bad_heap
+drain:
+  call heap_pop<owner> heap item else done
+  owner.load value item 0 else held
+  mul h h 33
+  add h h value
+  drop item
+  jump drain
+done:
+  call heap_drop<owner> heap else refused
+  set result h
+  return ok
+held:
+  drop item
+  jump bad_heap
+bad_root:
+  drop root
+bad_heap:
+  call heap_drop<owner> heap -> refused refused
+refused:
+  return err
+end
+

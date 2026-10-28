@@ -1,0 +1,9 @@
+Rust method	Vive procedure	behavior	Rust 1.88 source
+len	heap_len_ref	Read the initialized count through a shared heap.	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/binary_heap/mod.rs#L1349
+capacity	heap_capacity_ref	Read the actual element capacity through a shared heap.	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/binary_heap/mod.rs#L1102
+as_slice	heap_as_slice	Return a shared heap-order view tied to the original heap.	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/binary_heap/mod.rs#L1300
+reserve	heap_reserve	Interpret the count relative to length; a failed allocation takes the ordinary error continuation.	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/binary_heap/mod.rs#L1159
+reserve_exact	heap_reserve_exact	Use exact requested growth rather than the geometric policy; ordinary refusal retains the heap.	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/binary_heap/mod.rs#L1133
+try_reserve	heap_reserve	Return ordinary refusal without Rust’s structured reserve error.	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/binary_heap/mod.rs#L1237
+try_reserve_exact	heap_reserve_exact	Return ordinary refusal without Rust’s structured reserve error.	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/binary_heap/mod.rs#L1201
+clear	heap_clear	Dispose of live values and retain capacity; the element must allow implicit disposal.	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/binary_heap/mod.rs#L1423
