@@ -1,6 +1,7 @@
 import Vive.Values.Optimize.RepeatedStores
 import Vive.Values.CopyBytes
 import Vive.Values.Reference.Machine
+import Vive.Values.WordUpdateBounds
 
 namespace Vive.Values.RepeatedStores
 open Reference
@@ -191,16 +192,16 @@ private theorem Loop.lap (loop : Loop proc head) (program : Checked) (stack : Li
   let slots := s.set! loop.index (some (.word (first.toUInt64 + loop.layout.bytes.toUInt64)))
   let next := slots.set! loop.count (some (.word (left-1)))
   let mem := writeField view m first value loop.layout
-  have cOk : runOp policy slots mem (.bin .sub loop.count (.reg loop.count) (.lit 1)) =
-      .ok ⟨true,next,mem⟩ := decOk
+  have cOk : runOp policy slots mem (.bin .add loop.count (.reg loop.count) (.lit (-1))) =
+      .ok ⟨true,next,mem⟩ := (WordUpdate.Matches.runOp_eq (.sub loop.count 1)).symm.trans decOk
   have dOk : runOp policy next mem (.cmp .eq (.reg loop.count) (.lit 0)) =
       .ok ⟨left-1 == 0,next,mem⟩ := testOk
   have a : advance program policy ⟨proc,head,s⟩ stack m = .ok (.next ⟨proc,inc,s⟩ stack mem) := by
     simp [advance,store,write,mem,bind,pure,Except.bind,Except.pure]
-  have b : advance program policy ⟨proc,inc,s⟩ stack mem = .ok (.next ⟨proc,dec,slots⟩ stack mem) := by
-    simp [advance,bump,incOk,slots,mem,bind,pure,Except.bind,Except.pure]
-  have c : advance program policy ⟨proc,dec,slots⟩ stack mem = .ok (.next ⟨proc,latch,next⟩ stack mem) := by
-    simp [advance,down,cOk,bind,pure,Except.bind,Except.pure]
+  have b : advance program policy ⟨proc,inc,s⟩ stack mem = .ok (.next ⟨proc,dec,slots⟩ stack mem) :=
+    bump.advance_eq incOk
+  have c : advance program policy ⟨proc,dec,slots⟩ stack mem = .ok (.next ⟨proc,latch,next⟩ stack mem) :=
+    down.advance_eq cOk
   have d : advance program policy ⟨proc,latch,next⟩ stack mem =
       .ok (.next ⟨proc,if left-1 == 0 then loop.finish else head,next⟩ stack mem) := by
     simp [advance,test,dOk,bind,pure,Except.bind,Except.pure]
