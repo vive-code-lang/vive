@@ -16,5 +16,9 @@ bool vive_sws_row_bytes(uint64_t format, uint64_t width, uint64_t *bytes);
 bool vive_sws_image(const uint8_t *src, size_t src_size, uint8_t *dst, size_t dst_size,
                     uint64_t from, uint64_t to, uint64_t width, uint64_t height,
                     uint64_t src_stride, uint64_t dst_stride, uint64_t *written);
+/* Use 1 for scalar horizontal scaling or 4 for the x86 four-sample filter. */
+bool vive_sws_image_lanes(const uint8_t *src, size_t src_size, uint8_t *dst, size_t dst_size,
+                          uint64_t from, uint64_t to, uint64_t width, uint64_t height,
+                          uint64_t src_stride, uint64_t dst_stride, uint64_t lanes, uint64_t *written);
 
 #endif

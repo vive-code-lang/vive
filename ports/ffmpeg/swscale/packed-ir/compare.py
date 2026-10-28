@@ -76,7 +76,7 @@ def run(a):
     with TemporaryDirectory(prefix='vive-packed-ir-') as tmp:
         work = Path(tmp)
         original, packed = source(work)
-        exports = compile_exports(compiler, work, packed)
+        exports = compile_exports(compiler, work, packed, image_entry='sws_image')
         control = work / 'control.c'
         with control.open('wb') as out:
             subprocess.run([compiler,'export',original,'sws_image','vive_sws_generic'],stdout=out,check=True)
