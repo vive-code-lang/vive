@@ -34,6 +34,12 @@ private def checkPng (source : String) : IO Unit := do
   IO.println "PNG: all five actual unfilter modes matched on nonzero-offset row windows; truncated output was untouched"
 
 def main (args : List String) : IO Unit := do
+  let windows ← IO.ofExcept (check (← readProgram "bench/byte-windows/native.vive"))
+  let original := [10,20,30,40,50]
+  for i in [0,2,5] do
+    expect windows "empty_whole" [.mutbytes (bytes original), .word i] (some 85) [original]
+  for i in [6,0xffffffffffffffff] do
+    expect windows "empty_whole" [.mutbytes (bytes original), .word i] none [original]
   let split ← IO.ofExcept (check (← readProgram "bench/byte-windows/split-at.vive"))
   let data := HostInput.mutbytes (bytes [10,20,30,40,50])
   expect split "swap_adjacent" [data, .word 2] (some 2) [[30,40,10,20,50]]
