@@ -327,10 +327,10 @@
       "Reviewed Nuclei source and independent Opus5.5 xhigh critique retained in docs/research/async-operation-contracts.md",
       "Documentation organization: 30 Chromium page/theme/viewport checks and mobile navigation pass; optional dependency includes resolve; original brief/design content preserved",
       "Core D41/C40 published b7885dd5 merged f6090a75; paired status/source review preserved; no local runtime conformance rerun",
-      "Development explicit-instance grammar/lowering:291 unit groups pass; Core admits initial vector/shared and deque/inline exports; full replay pending"
+      "Development explicit-instance grammar/lowering:291 unit groups pass; Core admits initial vector/shared and deque/inline exports; full replay pending",
+      "Explicit instances at50d3a459 / Core08ebe9d5: per Clang/GCC104 Reference/312 native,10 source refusals,6 admitted wrong-code controls,10 empty sanitizer logs; original32 vector cases unchanged"
     ],
     "remaining": [
-      "Qualify unchanged32 vector cases and FIFO/module/identity holdouts under Reference, Clang/GCC and sanitizers",
       "Compose reserved D43/C42 Surface binding rule after Core D42/C41, preserving old implicit profiles",
       "Measure full source closure and agent task costs; continue beyond the unmet minimum gate"
     ],
@@ -1308,5 +1308,14 @@
       "S6 optional executor/size trials; S3 task accounting"
     ],
     "limits": "No general async connector, mandatory runtime, source syntax freeze or measured efficiency win"
+  },
+  "collection_instance_qualification": {
+    "status": "passed-finite-fixtures",
+    "implementation": "922dd85b",
+    "execution_source": "50d3a459cd11cf65a49d6e76bdda22db9c6a9303",
+    "core_tools": "08ebe9d5806f335ece8bb859f99acf992c07a18c",
+    "evidence": "docs/spec/results/surface-collection-instances.json",
+    "paired_update": "reserved D43/C42 after Core D42/C41",
+    "token_gate": "unmeasured"
   }
 }

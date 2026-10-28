@@ -1,6 +1,8 @@
 # Checked collection instances
 
-This is the next boundary investigation, not an implemented Surface connector.
+This protocol was frozen before the connector. The bounded implementation now
+has [separate execution evidence](README.md#surface-qualification); the original
+expectations and accounting boundaries below remain unchanged.
 The existing vector comparison includes 270 authored adapter tokens. Removing
 them alone does not pass the gate: its 432-token Surface client still exceeds
 the strongest direct Core control at 377/376 tokens. Preserve that comparison

@@ -1,9 +1,9 @@
 # Explicit private Core instances
 
 This spelling was frozen before implementation and was rejected by D40.
-The development compiler now connects it to the checked provider query; full
-Reference/native qualification is pending. The paired edition remains D41/C40
-until that gate and the coordinated D43/C42 update. The
+The development compiler now connects it to the checked provider query.
+Reference/native qualification passed at `50d3a459`; see [the evidence](README.md#surface-qualification).
+The paired edition remains D41/C40 pending Core D42 and the coordinated D43/C42 update. The
 [candidate vector client](candidate.surface.vive) keeps the
 existing vector body and all 32 independent cases; only four private binding
 declarations and their scalar formal names change.

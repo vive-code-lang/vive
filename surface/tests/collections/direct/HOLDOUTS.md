@@ -1,8 +1,9 @@
 # Independent instance holdouts
 
 These programs and expected values are frozen before the explicit-instance
-implementation. The current D40 grammar rejects the new declarations; this is
-an acceptance contract, not a passing test report.
+implementation. The D40 grammar rejected the new declarations. These remain
+independent acceptance requirements; [execution evidence](README.md#surface-qualification)
+is recorded separately.
 
 `identities.surface.vive` assigns two different Surface resource identities to
 the same `buffer<word>` representation. Initial zero-capacity vectors need no

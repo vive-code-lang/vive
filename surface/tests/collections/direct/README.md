@@ -27,7 +27,7 @@ diagnostic matcher expecting the word `type`, and a provenance preflight stopped
 by the changed Core spec. The final controls preserve relative imports and require
 the actual expected/found types. No positive value oracle changed.
 
-This establishes a usable Core boundary, **not an implemented Surface mapping**.
+Those initial probes establish a usable Core boundary, **not Surface mapping evidence**.
 Allocation denial, relocation/drop history, distinct Surface resource identities
 and full client behavior remain the next connector's independent gates. The
 [protocol](PROTOCOL.md) retains them and the existing vector token loss. The
@@ -37,4 +37,38 @@ current 432-token client still exceeds direct Core even without its adapter.
 python3 surface/tests/collections/direct/inspect.py \
   --lake /path/to/pinned/lake --core-tools-built-from BUILD_COMMIT \
   --artifacts /tmp/vive-direct-collections
+```
+
+## Surface qualification
+
+Implementation `922dd85b` connects the [explicit private spelling](CANDIDATE.md)
+to checked Core instances. At source `50d3a459`, using coherent Core tools built
+from `08ebe9d5`, Clang and GCC each pass:
+
+- 104 Reference and 312 native observations across inline/shared calls.
+- All 32 original vector cases, including allocation refusal, forced relocation,
+  exact requested bytes, values and disposal counts.
+- FIFO deque, distinct same-storage resources and two private module holdouts.
+- Ten located source refusals, six admitted wrong-code controls, and ten empty
+  ASan/UBSan execution logs.
+
+[Retained observations and command receipts](../../../../docs/spec/results/surface-collection-instances.json)
+keep exact execution pins. `evidence.py` checks them against the frozen inputs,
+including native output sentinels, with tests that reject changed observations,
+lost allocation histories, false controls and missing sanitizer evidence.
+Generated Core/C and binaries remain build artifacts.
+
+This is a bounded private word-instance connector, not general Surface generics,
+public owner transport, borrowing or a native-refinement proof. Deque holdouts
+check values and final custody without fixing its allocation counts or exhausting
+refusal paths. Core Fault and external-provider obligations retain their existing
+limits. No source-token, whole-agent or deployment advantage is established.
+The paired specification update is coordinated as D43/C42 after Core D42/C41.
+
+```sh
+python3 surface/tests/collections/direct/replay.py \
+  --lake /path/to/pinned/lake --cc clang --core-tools-built-from BUILD_COMMIT \
+  --artifacts /tmp/vive-instances-clang --report /tmp/vive-instances-clang.json
+python3 surface/tests/collections/direct/evidence.py \
+  --check docs/spec/results/surface-collection-instances.json
 ```

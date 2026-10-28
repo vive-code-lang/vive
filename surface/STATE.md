@@ -25,7 +25,7 @@ recovery point, not an instruction to stop autonomous development.
 Core's public D41/C40 (`b7885dd5`, reviewed source `aa12c7de`) is merged with
 this work. It adds checked Rust storage exports and preserves the Surface
 consumed-word rules. The new Surface collection connector is in development and
-not qualified. Core has reserved D42/C41 for its pending edition and D43/C42 for
+qualified at the bounded fixture level. Core has reserved D42/C41 for its pending edition and D43/C42 for
 this bounded Surface binding change after execution passes; preserve that order.
 
 The cross-layer [Nuclei study](../docs/research/async-operation-contracts.md) is
@@ -40,9 +40,13 @@ resource identity and module holdouts; `90651628` adds checked word-instance
 projection with five passing unit groups. The source grammar and lowering now
 connect the frozen spelling to finalizer-derived physical types. All 291 unit
 groups pass, and Core admits the initial vector/shared and deque/inline exports
-using coherent tools built from `08ebe9d5`. The full frozen vector corpus and
-new holdouts still require real Reference/native replay. Nominal identities and
-old implicit owner/transition gates remain; no token win is claimed.
+using coherent tools built from `08ebe9d5`. Full replay at `50d3a459` passes
+under Clang/GCC: each 104 Reference/312 native observations, ten refusals, six
+admitted wrong-code controls and ten empty sanitizer logs. The frozen 32-case
+vector oracle is unchanged. Evidence is in `docs/spec/results/surface-collection-instances.json`.
+Next integrate incoming Core, compose reserved D43/C42 after D42, and measure
+complete authored source against freshly qualified Core controls. Nominal
+identities and old implicit owner/transition gates remain; no token win is claimed.
 
 The repair cohort is complete at `136227bb` / Core tools `c11bc1a9`.
 All twelve first repairs pass; each language repeats 227 Reference / 908 native
