@@ -1,0 +1,109 @@
+import ../../std/owned_hash_set.vive
+
+private proc make_key in id:word key?:owner ok id key err id
+  locals tail:word
+  xor tail id 90
+  owner.from key id tail else refused
+  return ok
+refused:
+  return err
+end
+
+# A returned equal key must still be present, whereas a refused insertion
+# returns the candidate and leaves its key absent.
+private proc replace_one in set:HashSet<owner> id:word h:word ok = err =
+  locals key:owner returned:HashSetReturned<owner> recovered:owner present:word tag:word expected:word kind:word
+  call make_key id key else refused
+  call set_replace<owner> set key returned -> inserted returned_key
+inserted:
+  set kind 1
+  jump record
+returned_key:
+  call set_replace_result<owner> returned recovered -> replaced denied
+replaced:
+  set kind 2
+  set expected 1
+  jump inspect
+denied:
+  set kind 3
+  set expected 0
+inspect:
+  owner.load tag recovered 0 else bad_key
+  eq tag id else bad_key
+  call set_contains<owner> set recovered present else bad_key
+  eq present expected else bad_key
+  drop recovered
+record:
+  mul h h 33
+  add h h kind
+  mul h h 33
+  add h h id
+  return ok
+bad_key:
+  fault
+refused:
+  return err
+end
+
+proc set_replace_trace in n:word reserve:word hole:word base:word stride:word rounds:word h?:word ok = h err =
+  locals set:HashSet<owner> iter:HashSetIntoIter<owner> key:owner old:owner i:word id:word inserted:word size:word total:word
+  call set_init<owner> set reserve else empty
+  set i 0
+fill:
+  lt i n else cut
+  mul id i 2
+  call make_key id key else discard
+  call set_insert<owner> set key inserted else discard_key
+  drop inserted
+  add i i 1
+  jump fill
+cut:
+  lt hole n else initial
+  mul id hole 2
+  call make_key id key else discard
+  call set_take<owner> set key old else bad_hole
+  drop key
+  drop old
+initial:
+  set h 7
+  set id base
+  set i 0
+replace:
+  lt i rounds else finish
+  call replace_one set id h else discard_result
+  add id id stride
+  add i i 1
+  jump replace
+finish:
+  call set_len<owner> set size else discard_result
+  mul h h 33
+  add h h size
+  call set_into_iter<owner> set iter else discard_result
+  set total 0
+drain:
+  call set_into_next<owner> iter key else completed
+  owner.load id key 0 else bad_drain
+  add total total id
+  drop key
+  jump drain
+completed:
+  call set_into_release_empty<owner> iter else bad_iter
+  mul h h 33
+  add h h total
+  return ok
+discard_result:
+  drop h
+discard:
+  drop set
+empty:
+  return err
+discard_key:
+  drop key
+  jump discard
+bad_hole:
+  fault
+bad_drain:
+  fault
+bad_iter:
+  fault
+end
