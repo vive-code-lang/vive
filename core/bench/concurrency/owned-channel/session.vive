@@ -1,0 +1,96 @@
+import ../../../std/buffer_session.vive
+
+record Header
+record Body
+type Tail = SessionNext<Body,word,SessionEnd>
+type Wire = SessionNext<Header,word,Tail>
+
+private proc word_message<Tag> in value:word msg?:SessionMessage<Tag,word> ok = msg err =
+  locals data:buffer<word> x:word
+  buffer.init data 1 ?
+  set x value
+  buffer.put data x else failed
+  call session_message<Tag,word> data msg else failed
+  return ok
+failed:
+  drop data
+  return err
+end
+
+private proc take_word<Tag> in msg:SessionMessage<Tag,word> value?:word ok value err value
+  locals data:buffer<word>
+open:
+  call session_payload<Tag,word> msg data else open
+  buffer.take data value else empty
+  drop data
+  return ok
+empty:
+  drop data
+  set value 0
+  return err
+end
+
+private proc write_session in tx:SessionSender<Wire> first:word second:word ok first second err first second
+  locals mid:SessionSender<Tail> last:SessionSender<SessionEnd> h:SessionMessage<Header,word> b:SessionMessage<Body,word> wait:word unused:word
+  set wait 1
+  call word_message<Header> first h else abort_first
+  call session_send<Header,word,Tail> tx h wait mid else kept_header
+  call word_message<Body> second b else abort_second
+  set wait 0
+  call session_send<Body,word,SessionEnd> mid b wait last -> finish retry_body
+retry_body:
+  set wait 1
+  call session_send<Body,word,SessionEnd> mid b wait last else kept_body
+finish:
+  call session_finish_sender last else finish
+  return ok
+kept_header:
+  call take_word<Header> h unused -> abort_first abort_first
+abort_first:
+  call session_abort_sender<Wire> tx else abort_first
+  return err
+kept_body:
+  call take_word<Body> b unused -> abort_second abort_second
+abort_second:
+  call session_abort_sender<Tail> mid else abort_second
+  return err
+end
+
+private proc read_session in rx:SessionReceiver<Wire> first?:word second?:word ok first second err -
+  locals mid:SessionReceiver<Tail> last:SessionReceiver<SessionEnd> h:SessionMessage<Header,word> b:SessionMessage<Body,word> wait:word x:word y:word
+  set wait 1
+  call session_receive<Header,word,Tail> rx wait mid h else abort_first
+  call take_word<Header> h x -> read_body read_body
+read_body:
+  call session_receive<Body,word,SessionEnd> mid wait last b else abort_second
+  call take_word<Body> b y -> finish finish
+finish:
+  call session_finish_receiver last else finish
+  set first x
+  set second y
+  return ok
+abort_first:
+  call session_abort_receiver<Wire> rx else abort_first
+  return err
+abort_second:
+  call session_abort_receiver<Tail> mid else abort_second
+  return err
+end
+
+proc protocol in first:word second:word a?:word b?:word ok = a b err =
+  locals tx:SessionSender<Wire> rx:SessionReceiver<Wire> x:word y:word
+  call session_open<Wire> tx rx ?
+  parallel write_session tx first second | read_session rx x y -> both failed received failed unstarted
+both:
+  set a x
+  set b y
+  return ok
+received:
+  return err
+unstarted:
+  call session_abort_sender<Wire> tx else unstarted
+end_receiver:
+  call session_abort_receiver<Wire> rx else end_receiver
+failed:
+  return err
+end

@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import owned_channel.vive
+
+type SessionEnd = WireEnd
+type SessionNext<Tag,Element,Tail> = WireStep<Tag,Element,Tail>
+type SessionSender<P> = WireSender<P>
+type SessionReceiver<P> = WireReceiver<P>
+mobile resource SessionMessage<Tag,Element> data:buffer<Element>
+
+proc session_open<P> in tx?:SessionSender<P> rx?:SessionReceiver<P> ok tx rx err -
+  call wire_open<P> tx rx ?
+  return ok
+end
+
+proc session_message<Tag,Element> in data:buffer<Element> message?:SessionMessage<Tag,Element> ok message err data
+  pack message data
+  return ok
+end
+
+proc session_payload<Tag,Element> in message:SessionMessage<Tag,Element> data?:buffer<Element> ok data err message
+  unpack message data
+  return ok
+end
+
+proc session_send<Tag,Element,Tail> in tx:SessionSender<SessionNext<Tag,Element,Tail>> message:SessionMessage<Tag,Element> wait:word next?:SessionSender<Tail> ok wait next err =
+  locals data:buffer<Element>
+  unpack message data
+  call wire_send<Tag,Element,Tail> tx data wait next else refused
+  return ok
+refused:
+  pack message data
+  return err
+end
+
+proc session_receive<Tag,Element,Tail> in rx:SessionReceiver<SessionNext<Tag,Element,Tail>> wait:word next?:SessionReceiver<Tail> message?:SessionMessage<Tag,Element> ok wait next message err =
+  locals data:buffer<Element>
+  call wire_receive<Tag,Element,Tail> rx wait next data ?
+  pack message data
+  return ok
+end
+
+proc session_abort_sender<P> in tx:SessionSender<P> ok - err tx
+  call wire_abort_sender<P> tx ?
+  return ok
+end
+
+proc session_abort_receiver<P> in rx:SessionReceiver<P> ok - err rx
+  call wire_abort_receiver<P> rx ?
+  return ok
+end
+
+proc session_finish_sender in tx:SessionSender<SessionEnd> ok - err tx
+  call wire_abort_sender<SessionEnd> tx ?
+  return ok
+end
+
+proc session_finish_receiver in rx:SessionReceiver<SessionEnd> ok - err rx
+  call wire_abort_receiver<SessionEnd> rx ?
+  return ok
+end

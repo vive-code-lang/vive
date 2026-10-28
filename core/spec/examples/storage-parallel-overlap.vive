@@ -1,0 +1,11 @@
+import storage
+
+private proc keep in x:word ok = err =
+  return ok
+end
+
+proc bad in shared:word ok = err =
+  parallel keep shared | keep shared -> done done done done done
+done:
+  return ok
+end

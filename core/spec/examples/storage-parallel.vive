@@ -1,0 +1,21 @@
+import storage
+
+private proc worker in input:word out?:word ok = out err =
+  add out input 1
+  return ok
+end
+
+proc main in out?:word ok out err -
+  locals first:word second:word a:word b:word
+  set first 7
+  set second 11
+  parallel worker first a | worker second b -> both refused refused refused unstarted
+both:
+  add out a b
+  return ok
+unstarted:
+  add out first second
+  return ok
+refused:
+  return err
+end

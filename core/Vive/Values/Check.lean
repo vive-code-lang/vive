@@ -2,7 +2,7 @@ import Vive.Values.ByteMap
 import Vive.Values.Check.Resolve
 import Vive.Values.ExclusiveSlices
 import Vive.Values.ScalarInputs
-import Vive.Values.Disposal
+import Vive.Values.Parallel
 import Vive.Values.TableCheck
 import Vive.Values.VacantSuffix
 
@@ -97,6 +97,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   -- A failed primitive leaves every slot untouched; calls use the declared error exit.
   let unchanged := fun (success : Result Live) => do return (← success, s)
   match op with
+  | .joinStart => pure (s, s)
   | .scalar dst op => unchanged do fresh dst; op.inputs.forM need; pure (mark s dst true)
   | .set dst a | .countZeros _ dst a => unchanged do fresh dst; word a; pure (mark s dst true)
   | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)
@@ -363,6 +364,7 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
   ScalarInputs.checkCalls checked p.procs
   finiteNativeInstantiations checked
   checkDisposal checked
+  Parallel.check checked
   checkTables checked
   return finish (authored.getD scope) checked
 

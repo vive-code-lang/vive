@@ -1,3 +1,4 @@
+import Vive.Values.Parallel
 import Vive.Values.CLayout
 import Vive.Values.ReferenceHistory
 import Vive.Values.RemainingPlan
@@ -50,7 +51,8 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
     let cursors := CursorBounds.select w.proc
     let groups := FixedGroups.Preflight.analyze w.proc
     let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity p w.proc
-    let low := LowWord.select w.proc
+    let joined := Parallel.hasGate w.proc
+    let low := if joined then [] else LowWord.select w.proc
     ({ layout, names, faulty, fpEnvironment, inputsByName, proc := w.proc,
        valueInputs := inputsByName[w.proc.decl.name]?.getD [], remaining := Remaining.analyze w.proc,
        fixedBytes := FixedBytes.analyze w.proc, fixedGroups := if arity then groups else [],
@@ -58,7 +60,7 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
        signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
        narrowWords := if arity then narrow else [],
-       lowWords := low, recordFields := RecordFields.plans p w.proc low,
+       lowWords := low, recordFields := if joined then [] else RecordFields.plans p w.proc low,
        strips := StripLoop.select w.proc low,
        cursors := if arity then cursors else [],
        vacancies := CursorVacancy.select w.proc } : Emitter)

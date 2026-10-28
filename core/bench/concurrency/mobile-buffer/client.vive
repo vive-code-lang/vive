@@ -1,0 +1,143 @@
+import ../../../std/owned_channel.vive
+import files.vive
+
+record FileEntry file:OpenFile kind:word
+
+private proc make_batch in kind:word n:word batch?:buffer<FileEntry> ok = batch err =
+  locals file:OpenFile item:FileEntry k:word fd_result:word
+  buffer.init batch 1 ?
+  call new_file kind n file else empty
+  set k kind
+  pack item file k
+  buffer.put batch item else retained
+  return ok
+retained:
+  unpack item file k
+  call read_close file fd_result -> empty empty
+empty:
+  buffer.release_empty batch else empty
+  return err
+end
+
+# Arbitrary resident prefixes are drained, including a reported read error after real close.
+private proc finish_batch in batch:buffer<FileEntry> result?:word ok result err result
+  locals item:FileEntry file:OpenFile kind:word word:word total:word good:word
+  set total 0
+  set good 1
+next:
+  buffer.take batch item -> take empty
+take:
+  unpack item file kind
+  call read_close file word -> accumulate error
+error:
+  set good 0
+accumulate:
+  xor total total word
+  xor total total kind
+  drop word
+  drop kind
+  jump next
+empty:
+  buffer.release_empty batch else next
+  set result total
+  eq good 1 -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+private proc produce in tx:BufferSender<FileEntry> first:word second:word ok first second err first second
+  locals batch:buffer<FileEntry> kind:word wait:word result:word
+  set kind 0
+  set wait 1
+  call make_batch kind first batch else failed
+  call buffer_send<FileEntry> tx batch wait else retained
+  set kind 1
+  call make_batch kind second batch else failed
+  set wait 0
+  call buffer_send<FileEntry> tx batch wait -> finish retry
+retry:
+  set wait 1
+  call buffer_send<FileEntry> tx batch wait else retained
+finish:
+  call buffer_sender_close<FileEntry> tx else finish
+  return ok
+retained:
+  call finish_batch batch result -> failed failed
+failed:
+  call buffer_sender_close<FileEntry> tx else failed
+  return err
+end
+
+private proc consume in rx:BufferReceiver<FileEntry> first?:word second?:word ok first second err -
+  locals batch:buffer<FileEntry> wait:word a:word b:word ok1:word ok2:word
+  set wait 1
+  call buffer_receive<FileEntry> rx batch wait else stop
+  call finish_batch batch a -> first_ok first_bad
+first_ok:
+  set ok1 1
+  jump next
+first_bad:
+  set ok1 0
+next:
+  call buffer_receive<FileEntry> rx batch wait else stop
+  call finish_batch batch b -> second_ok second_bad
+second_ok:
+  set ok2 1
+  jump finish
+second_bad:
+  set ok2 0
+finish:
+  call buffer_receiver_close<FileEntry> rx else finish
+  eq ok1 1 else refused
+  eq ok2 1 else refused
+  set first a
+  set second b
+  return ok
+stop:
+  call buffer_receiver_close<FileEntry> rx else stop
+refused:
+  return err
+end
+
+proc files in first:word second:word a?:word b?:word ok = a b err =
+  locals tx:BufferSender<FileEntry> rx:BufferReceiver<FileEntry> x:word y:word
+  call buffer_channel<FileEntry> tx rx ?
+  parallel produce tx first second | consume rx x y -> both failed received failed unstarted
+both:
+  set a x
+  set b y
+  return ok
+received:
+  return err
+unstarted:
+  call buffer_sender_close<FileEntry> tx else unstarted
+end_receiver:
+  call buffer_receiver_close<FileEntry> rx else end_receiver
+failed:
+  return err
+end
+
+proc closed_peer in seed:word out?:word ok = out err =
+  locals tx:BufferSender<FileEntry> rx:BufferReceiver<FileEntry> batch:buffer<FileEntry> kind:word wait:word sum:word
+  set kind 1
+  call make_batch kind seed batch ?
+  call buffer_channel<FileEntry> tx rx else local
+stop:
+  call buffer_receiver_close<FileEntry> rx else stop
+  set wait 1
+  call buffer_send<FileEntry> tx batch wait -> unexpected retained
+retained:
+  call buffer_sender_close<FileEntry> tx else retained
+  call finish_batch batch sum else failed
+  set out sum
+  return ok
+unexpected:
+  call buffer_sender_close<FileEntry> tx else unexpected
+  return err
+local:
+  call finish_batch batch sum -> failed failed
+failed:
+  return err
+end

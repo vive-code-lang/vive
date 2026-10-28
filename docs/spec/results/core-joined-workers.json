@@ -1,0 +1,170 @@
+{
+  "reviewed_implementation": "b728584090b75bf14b57a75e95706a3f4c767c56",
+  "platform": "x86_64 Linux, Clang 18, Lean 4.19.0, Rust 1.95.0 fixture",
+  "build": {
+    "requested": [
+      "Vive",
+      "nativeC",
+      "nativeOwn",
+      "vive",
+      "nativeRust"
+    ],
+    "normal_targets": 510,
+    "default_build": "passed",
+    "theorem_declarations": 7119
+  },
+  "worker_cases": {
+    "source": "core/spec/examples/storage-parallel.vive",
+    "reference_result": 20,
+    "additional_labels": [
+      "left only",
+      "right only",
+      "neither",
+      "unstarted"
+    ],
+    "admission": "6 positive, 13 rejected at intended sites"
+  },
+  "theorems": {
+    "source": "core/bench/concurrency/owned-channel/Queue.lean",
+    "axiom_output": [
+      "'OwnedChannel.map_step' does not depend on any axioms",
+      "'OwnedChannel.Session.aligned_advance' depends on axioms: [propext, Quot.sound]",
+      "'OwnedChannel.Session.receive_expected' depends on axioms: [propext, Quot.sound]",
+      "'OwnedChannel.Session.aligned_history' depends on axioms: [propext, Quot.sound]"
+    ],
+    "assumptions": "The sent payload matches the typed sender phase and the capacity-one provider serializes steps. Native FFI and pthread refinement are separate."
+  },
+  "native_profiles": {
+    "optimized": {
+      "mixed_layout": [
+        "9 roots, 6 queue refusals, 6 Rust cursor closes, 3 cross-worker, 6 reads, 6 EOF, 0 live"
+      ],
+      "word_sessions": [
+        "114 checked calls, no live backing allocations or unjoined workers"
+      ],
+      "queue_instances": [
+        "two distinct channels simultaneously resident; four FIFO backings returned to their original instance"
+      ],
+      "fd_and_worker_scalars": [
+        "18 scalar worker calls, both arm orders, immutable and mutable arguments",
+        "27 cases, 27 actual pipes/sockets closed once, 24 settled on a different worker"
+      ],
+      "rust_cursors": [
+        "12 roots, 15 Rust Box owners closed once, 6 on the receiving worker, 42 words, 30 EOF sentinel checks, 0 live"
+      ]
+    },
+    "sanitized": {
+      "mixed_layout": [
+        "9 roots, 6 queue refusals, 6 Rust cursor closes, 3 cross-worker, 6 reads, 6 EOF, 0 live"
+      ],
+      "word_sessions": [
+        "114 checked calls, no live backing allocations or unjoined workers"
+      ],
+      "queue_instances": [
+        "two distinct channels simultaneously resident; four FIFO backings returned to their original instance"
+      ],
+      "fd_and_worker_scalars": [
+        "18 scalar worker calls, both arm orders, immutable and mutable arguments",
+        "27 cases, 27 actual pipes/sockets closed once, 24 settled on a different worker"
+      ],
+      "rust_cursors": [
+        "12 roots, 15 Rust Box owners closed once, 6 on the receiving worker, 42 words, 30 EOF sentinel checks, 0 live"
+      ]
+    }
+  },
+  "cancellation": [
+    "normal parent: original backing released once, child joined, output 713",
+    "normal child: original backing released once, child joined, output 713",
+    "normal disabled: original backing released once, child joined, output 713",
+    "sanitized parent: original backing released once, child joined, output 713",
+    "sanitized child: original backing released once, child joined, output 713",
+    "sanitized disabled: original backing released once, child joined, output 713"
+  ],
+  "admission": {
+    "storage-parallel-overlap": {
+      "exit": 1,
+      "diagnostic": "8: parallel workers require disjoint actual slots"
+    },
+    "storage-affine-transfer": {
+      "exit": 1,
+      "diagnostic": "5: 'buffer_send' requires mobile type argument 'LocalTicket' is not mobile"
+    },
+    "storage-protocol-payload": {
+      "exit": 1,
+      "diagnostic": "8: 'msg': expected SessionMessage<Header,word>, found SessionMessage<Header,Packet>"
+    }
+  },
+  "word_footprint": {
+    "source": "core/bench/concurrency/typed-wire/word-footprint.tsv",
+    "reproducer": "core/bench/concurrency/owned-channel/footprint.py",
+    "workload": "Both arms execute the same word-only session; the erased arm also admits premature finish.",
+    "same_bytes_at_O3": [
+      "object",
+      "stripped executable"
+    ],
+    "rows": [
+      {
+        "library": "typed",
+        "opt": "O3",
+        "product": "O3.o",
+        "text_bytes": 829,
+        "file_bytes": 3728
+      },
+      {
+        "library": "typed",
+        "opt": "O3",
+        "product": "O3.exe",
+        "text_bytes": 1792,
+        "file_bytes": 14632
+      },
+      {
+        "library": "typed",
+        "opt": "Oz",
+        "product": "Oz.o",
+        "text_bytes": 1223,
+        "file_bytes": 5848
+      },
+      {
+        "library": "typed",
+        "opt": "Oz",
+        "product": "Oz.exe",
+        "text_bytes": 2070,
+        "file_bytes": 14632
+      },
+      {
+        "library": "erased",
+        "opt": "O3",
+        "product": "O3.o",
+        "text_bytes": 829,
+        "file_bytes": 3728
+      },
+      {
+        "library": "erased",
+        "opt": "O3",
+        "product": "O3.exe",
+        "text_bytes": 1792,
+        "file_bytes": 14632
+      },
+      {
+        "library": "erased",
+        "opt": "Oz",
+        "product": "Oz.o",
+        "text_bytes": 1197,
+        "file_bytes": 6384
+      },
+      {
+        "library": "erased",
+        "opt": "Oz",
+        "product": "Oz.exe",
+        "text_bytes": 2044,
+        "file_bytes": 14632
+      }
+    ]
+  },
+  "limits": [
+    "Foreign module authorization and correct native provider behavior are required.",
+    "Joined workers exclude borrowed captures and transitive modeled faults.",
+    "The full language, OS cancellation and network liveness have no end-to-end refinement theorem here.",
+    "The footprint comparison is one word-only program. Elapsed performance and general Rust/C++ parity were not measured."
+  ]
+}

@@ -107,19 +107,21 @@ private structure RecordSource where
   isPrivate : Bool
   isResource : Bool
   isHostOwned : Bool
+  mobile : Bool
 
 private def recordHeader (origin : String) (ln : Line) : Result RecordSource := do
   let (isPrivate, words) := match ln.words with
     | "private" :: ws => (true, ws)
     | ws => (false, ws)
-  let kind :: raw :: fields := words | throw "expected a record or resource declaration"
+  let mobile := words.head? == some "mobile"
+  let kind :: raw :: fields := (if mobile then words.drop 1 else words) | throw "expected a record or resource declaration"
   let isResource := kind == "resource"
   let isHostOwned := kind == "opaque"
   let (name, params) ← declaredName raw
   discard <| typeName name
   if isHostOwned && (!params.isEmpty || !fields.isEmpty) then
     throw "an opaque host type is concrete and has no source fields"
-  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned⟩
+  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, mobile⟩
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
   let (anchor, anchorField, pairedFields, tokens) ← match r.fields with
@@ -147,7 +149,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
   distinct "record field" (fields.toList.map (·.name))
   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
            isPrivate := r.isPrivate, isResource := r.isResource, isHostOwned := r.isHostOwned,
-           readableFields := readable.toList, anchor, anchorField, pairedFields }
+           readableFields := readable.toList, anchor, anchorField, pairedFields, mobile := r.mobile }
 
 private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
   if let command :: target :: _ := ln.words then
@@ -156,8 +158,26 @@ private def instruction (resolve : Resolve) (params : List String) (ln : Line) :
     return { ln with resolvedCall := some (← spellings.mapM (resolve params)) }
   return ln
 
+/-- The ordinary call checker sees all four pairs of worker exits and untouched dispatch refusal.
+    Internal labels contain a space and cannot be targeted by source. -/
+private def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : List String) : Result Proc := do
+  let (left, tail) ← clause "|" words
+  let (right, exits) ← clause "->" tail
+  let [both, leftOnly, rightOnly, neither, unstarted] := exits
+    | throw "parallel requires both, left-only, right-only, neither and unstarted labels"
+  if left.isEmpty || right.isEmpty then throw "parallel requires two named workers"
+  let start := p.body.size
+  let hidden := fun (suffix : String) => s!"parallel {start} {suffix}"
+  let labels := [(hidden "left", start+1), (hidden "left yes", start+2), (hidden "left no", start+3)]
+  let calls := [["parallel dispatch", "->", hidden "left", unstarted],
+    ["call"] ++ left ++ ["->", hidden "left yes", hidden "left no"],
+    ["call"] ++ right ++ ["->", both, leftOnly], ["call"] ++ right ++ ["->", rightOnly, neither]]
+  let lines ← calls.mapM fun ws => instruction resolve p.params {ln with words := ws}
+  return {p with body := p.body ++ lines.toArray, labels := p.labels ++ labels}
+
 private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
   match ln.words with
+  | "parallel" :: rest => appendParallel resolve p ln rest
   | "tabulate" :: config =>
     if p.tabulate.isSome then throw s!"duplicate tabulate directive in '{p.name}'"
     unless p.body.isEmpty && p.labels.isEmpty do throw "tabulate must precede instructions and labels"
@@ -178,6 +198,7 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc 
       if p.labels.any (fun l => l.1 == label) then throw s!"duplicate label '{label}' in {p.name}"
       let p := { p with labels := p.labels ++ [(label, p.body.size)] }
       if rest.isEmpty then return p
+      if let "parallel" :: ws := rest then return ← appendParallel resolve p ln ws
       return { p with body := p.body.push (← instruction resolve p.params { ln with words := rest }) }
     if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
     return { p with body := p.body.push (← instruction resolve p.params ln) }
@@ -193,6 +214,7 @@ private structure RawProc where
   mapArgs : Option (List String) := none
   tableWidth : Option WordWidth := none
   foreignSymbol : Option String := none
+  foreignMode : ForeignMode := .localCall
   deriving Inhabited
 
 private def rawMaps (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
@@ -247,13 +269,20 @@ private def parseFile (path : String) (source : String) : Result Source := do
         unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
           throw s!"{loc}: expected 'storage' or a relative .vive import, got '{dep}'"
       | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records ++ [ln] }
-      | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
+      | "mobile" :: "resource" :: _ | "mobile" :: "record" :: _
+      | "private" :: "mobile" :: "record" :: _ | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
       | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
       | "layouts" :: _ => doc := { doc with layouts := doc.layouts ++ [ln] }
       | "map" :: args => doc := { doc with procs := doc.procs ++ [pendingMap ln false args] }
       | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [pendingMap ln true args] }
       | "table" :: args => current := some (← problemAt loc (rawTable ln false args))
       | "private" :: "table" :: args => current := some (← problemAt loc (rawTable ln true args))
+      | "private" :: "foreign" :: "trusted" :: mode :: "nounwind" :: "proc" :: name :: "c" :: symbol :: sig =>
+        let mode ← match mode with
+          | "threadsafe" => pure ForeignMode.threadSafe
+          | "transfer" => pure ForeignMode.transport
+          | _ => throw s!"{loc}: expected threadsafe or transfer foreign contract"
+        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol, foreignMode := mode }] }
       | "private" :: "foreign" :: "trusted" :: "nounwind" :: "proc" :: name :: "c" :: symbol :: sig =>
         doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol }] }
       | "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := false }
@@ -302,7 +331,7 @@ private def procedure (mapProcedure : MapProcedure) (resolve : Resolve) (file : 
   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
   let mut p ← problemAt loc (header resolve loc file raw.name raw.isPrivate raw.sig)
   if let some symbol := raw.foreignSymbol then
-    return { p with foreignSymbol := some symbol }
+    return { p with foreignSymbol := some symbol, foreignMode := raw.foreignMode }
   for ln in raw.body do p ← problemAt ln.location (appendLine resolve p ln)
   if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
   if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"

@@ -1,0 +1,108 @@
+import cursor.vive
+import ../../../std/owned_channel.vive
+
+private proc add_cursor in batch:buffer<DbCursor> start:word count:word ok = err =
+  locals cursor:DbCursor
+  call new_cursor start count cursor ?
+  buffer.put batch cursor else close
+  return ok
+close:
+  call close_cursor cursor else close
+  return err
+end
+
+private proc drain in batch:buffer<DbCursor> sum?:word ok sum err sum
+  locals cursor:DbCursor value:word
+  set sum 0
+take:
+  buffer.take batch cursor else empty
+next:
+  call next_cursor cursor value else eof
+  xor sum sum value
+  drop value
+  jump next
+eof:
+  call next_cursor cursor value else close
+  xor sum sum value
+  drop value
+  jump next
+close:
+  call close_cursor cursor else close
+  jump take
+empty:
+  buffer.release_empty batch else take
+  return ok
+end
+
+private proc producer in tx:BufferSender<DbCursor> batch:buffer<DbCursor> ok - err -
+  locals wait:word sum:word
+  set wait 1
+  call buffer_send<DbCursor> tx batch wait else retained
+finish:
+  call buffer_sender_close<DbCursor> tx else finish
+  return ok
+retained:
+  call drain batch sum -> failed failed
+failed:
+  call buffer_sender_close<DbCursor> tx else failed
+  return err
+end
+
+private proc consumer in rx:BufferReceiver<DbCursor> sum?:word ok sum err -
+  locals batch:buffer<DbCursor> wait:word
+  set wait 1
+  call buffer_receive<DbCursor> rx batch wait else failed
+  call drain batch sum -> finish finish
+finish:
+  call buffer_receiver_close<DbCursor> rx else finish
+  return ok
+failed:
+  call buffer_receiver_close<DbCursor> rx else failed
+  return err
+end
+
+proc cursors in start:word next:word result?:word ok = result err =
+  locals batch:buffer<DbCursor> count:word sum:word tx:BufferSender<DbCursor> rx:BufferReceiver<DbCursor>
+  buffer.init batch 2 ?
+  set count 4
+  call add_cursor batch start count else local
+  set count 3
+  call add_cursor batch next count else local
+  call buffer_channel<DbCursor> tx rx else local
+  parallel consumer rx sum | producer tx batch -> done failed failed failed unstarted
+done:
+  set result sum
+  return ok
+unstarted:
+  call buffer_sender_close<DbCursor> tx else unstarted
+close_rx:
+  call buffer_receiver_close<DbCursor> rx else close_rx
+local:
+  call drain batch sum -> failed failed
+failed:
+  return err
+end
+
+proc closed_cursor in start:word result?:word ok = result err =
+  locals batch:buffer<DbCursor> count:word sum:word tx:BufferSender<DbCursor> rx:BufferReceiver<DbCursor> wait:word
+  buffer.init batch 1 ?
+  set count 0
+  call add_cursor batch start count else local
+  call buffer_channel<DbCursor> tx rx else local
+close_rx:
+  call buffer_receiver_close<DbCursor> rx else close_rx
+  set wait 0
+  call buffer_send<DbCursor> tx batch wait -> unexpected retained
+retained:
+  call buffer_sender_close<DbCursor> tx else retained
+  call drain batch sum else failed
+  set result sum
+  return ok
+unexpected:
+  call buffer_sender_close<DbCursor> tx else unexpected
+  return err
+local:
+  call drain batch sum -> failed failed
+failed:
+  return err
+end

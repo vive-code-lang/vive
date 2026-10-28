@@ -1,0 +1,24 @@
+import storage
+
+# The declaring module owns the representation of the process-wide descriptor.
+mobile resource OpenFile descriptor:word
+private foreign trusted threadsafe nounwind proc open_raw c mobile_test_open in kind:word word:word fd?:word ok = fd err =
+private foreign trusted threadsafe nounwind proc finish_raw c mobile_test_read_close in fd:word value?:word ok = value err = value
+
+proc new_file in kind:word word:word file?:OpenFile ok = file err =
+  locals fd:word
+  call open_raw kind word fd ?
+  pack file fd
+  return ok
+end
+
+# Both reported exits settle the OS descriptor. A read failure can still return a status word.
+proc read_close in file:OpenFile value?:word ok value err value
+  locals fd:word
+  unpack file fd
+  call finish_raw fd value -> done refused
+done:
+  return ok
+refused:
+  return err
+end

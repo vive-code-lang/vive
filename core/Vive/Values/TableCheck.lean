@@ -1,4 +1,4 @@
-import Vive.Values.Instantiation
+import Vive.Values.Parallel
 
 namespace Vive.Values
 
@@ -21,6 +21,9 @@ def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Nat) : Res
       let ty := slot.ty.subst bindings
       unless ty == .word do
         throw s!"tabulate reaches '{name}' with non-word slot '{slot.name}': {ty.spelling}"
+    if Parallel.hasGate proc then
+      if (← proc.reachable).any (fun | (.step .joinStart .., _) => true | _ => false) then
+        throw s!"tabulate cannot evaluate runtime parallel dispatch in '{name}'"
     -- Later source calls have diagnostic priority when multiple helpers are impure.
     return (← proc.calleesAt bindings).reverse
 
