@@ -46,7 +46,7 @@ def main():
     build.mkdir(parents=True, exist_ok=True)
     # FFmpeg's version.sh consults the nearest Git checkout when VERSION is absent.
     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
-    subprocess.run([source / "configure", *configure_args()], cwd=build, env=env, check=True)
+    subprocess.run([source / "configure", *configure_args(), "--cc=" + os.environ.get("CC", "clang")], cwd=build, env=env, check=True)
     subprocess.run(["make", f"-j{args.j}", "ffmpeg", "ffprobe"], cwd=build, env=env, check=True)
     version = subprocess.check_output([build / "ffmpeg", "-version"], text=True).splitlines()[0]
     if not version.startswith(f"ffmpeg version {RELEASE} "):

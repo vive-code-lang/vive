@@ -1,0 +1,128 @@
+import ../../std/vector_pop_if.vive
+
+private proc mutate in tail:owner tag?:word ok = tag err =
+  locals second:word
+  owner.load tag tail 0 else refused
+  xor tag tag 256
+  xor second tag 90
+  owner.store tail 0 tag else damaged
+  owner.store tail 1 second else damaged
+  return ok
+damaged:
+  drop tag
+refused:
+  return err
+end
+
+proc pop_trace in n:word mode:word steps:word shape:word result?:word ok = result err =
+  locals vec:Vector<owner> decision:VectorPopIf<owner> item:owner fresh:owner borrowed:ref<Vector<owner>> view:slice<owner> cap:word i:word tag:word second:word calls:word removed:word phase:word test:word size:word h:word
+  add cap n 2
+  buffer.init vec cap else refused
+  set i 0
+fill:
+  lt i n else open
+  and tag i 3
+  select.eq tag shape 0 i tag
+  xor second tag 90
+  owner.from item tag second else clean
+  buffer.put vec item else failed_item
+  drop tag
+  add i i 1
+  jump fill
+open:
+  ref.local borrowed vec
+  slice.open view borrowed 0 n else bad_open
+  drop view
+  drop borrowed
+  set calls 0
+  set removed 7
+  set phase 1
+next:
+  lt calls steps else finish
+  call vector_pop_if<owner> vec decision item else finish
+  call mutate item tag else restore
+  add calls calls 1
+  eq mode 3 -> interrupt choose
+choose:
+  eq mode 0 -> keep partial
+partial:
+  eq mode 2 -> parity pop
+parity:
+  and test tag 1
+  eq test 0 -> pop keep
+keep:
+  drop tag
+  call vector_pop_if_keep<owner> decision item vec -> next next
+interrupt:
+  drop tag
+  set phase 2
+  call vector_pop_if_keep<owner> decision item vec -> finish finish
+pop:
+  call vector_pop_if_remove<owner> decision vec -> removed_item removed_item
+removed_item:
+  mul removed removed 33
+  add removed removed tag
+  eq mode 4 -> replenish release
+replenish:
+  add tag tag 1024
+  xor second tag 90
+  owner.from fresh tag second else denied_refill
+  buffer.put vec fresh else bad_fresh
+release:
+  drop tag
+  drop item
+  jump next
+denied_refill:
+  drop tag
+  drop item
+  set phase 4
+  jump finish
+finish:
+  buffer.len size vec
+  ref.local borrowed vec
+  slice.open view borrowed 0 size else bad_final
+  drop view
+  drop borrowed
+  add h 231 phase
+  mul h h 33
+  add h h calls
+  mul h h 33
+  add h h removed
+  mul h h 33
+  add h h size
+  buffer.capacity size vec
+  mul h h 33
+  add h h size
+drain:
+  buffer.take vec item else done
+  owner.load tag item 0 else failed_item
+  mul h h 33
+  add h h tag
+  drop tag
+  drop item
+  jump drain
+done:
+  buffer.release_empty vec else bad_vec
+  set result h
+  return ok
+restore:
+  call vector_pop_if_keep<owner> decision item vec -> clean clean
+bad_fresh:
+  drop fresh
+failed_item:
+  drop item
+clean:
+  buffer.take vec item else empty
+  drop item
+  jump clean
+empty:
+  buffer.release_empty vec else bad_vec
+refused:
+  return err
+bad_open:
+  fault
+bad_final:
+  fault
+bad_vec:
+  fault
+end

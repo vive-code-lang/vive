@@ -9,4 +9,4 @@ export VIVE_STDLIB="$src/../../../core/std"
 for entry in natural_collection_duplicate natural_collection_invalid natural_collection_list_start natural_collection_list_append; do
     "$core/.lake/build/bin/nativeC" export "$src/schema_reply.vive" "$entry" "vive_$entry" > "$out/$entry.c"
 done
-"${CC:-cc}" -std=c11 -O2 -fPIC -shared -I"$src/../../../core/runtime" "$out"/*.c -o "$out/libcollection_metadata.so"
+"${CC:-clang}" -std=c11 -O2 -fPIC -shared -I"$src/../../../core/runtime" "$out"/*.c -o "$out/libcollection_metadata.so"

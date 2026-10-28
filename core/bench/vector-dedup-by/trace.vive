@@ -1,0 +1,133 @@
+import ../../std/vector_dedup_by.vive
+
+private proc touch in item:owner step:word rule:word key?:word ok = key err =
+  locals tag:word second:word changing:word
+  owner.load tag item 0 else refused
+  xor changing tag step
+  and changing changing 3
+  and key tag 3
+  select.eq key rule 3 changing key
+  select.eq key rule 0 step key
+  select.eq key rule 1 0 key
+  add tag tag 256
+  xor second tag 90
+  owner.store item 0 tag else damaged
+  owner.store item 1 second else damaged
+  return ok
+damaged:
+  drop key
+refused:
+  return err
+end
+
+proc dedup_trace in n:word shape:word method:word rule:word stop:word result?:word ok = result err =
+  locals vec:Vector<owner> scan:VectorDedupBy<owner> pair:VectorDedupPair<owner> later:owner earlier:owner r:ref<Vector<owner>> view:slice<owner> cap:word i:word tag:word alt:word second:word calls:word steps:word phase:word a:word b:word size:word h:word
+  add cap n 2
+  buffer.init vec cap else refused
+  set i 0
+fill:
+  lt i n else open
+  and alt i 1
+  shr tag i 1
+  and tag tag 3
+  select.eq tag shape 3 alt tag
+  select.eq tag shape 1 0 tag
+  select.eq tag shape 0 i tag
+  xor second tag 90
+  owner.from later tag second else clean
+  buffer.put vec later else failed_item
+  add i i 1
+  jump fill
+open:
+  ref.local r vec
+  slice.open view r 0 n else initial_snapshot_failed
+  drop view
+  drop r
+  set calls 0
+  set steps 0
+  set phase 1
+  call vector_dedup_by<owner> vec scan else digest
+next:
+  call vector_dedup_pair<owner> scan pair later earlier else finish
+  add calls calls 1
+  add steps steps 1
+  call touch later steps rule a else broken_pair
+  eq steps stop -> interrupted_later earlier_key
+earlier_key:
+  add calls calls method
+  add steps steps 1
+  call touch earlier steps rule b else broken_after_later
+  eq steps stop -> interrupted_both decide
+decide:
+  eq a b -> same distinct
+same:
+  drop a
+  drop b
+  call vector_dedup_same<owner> pair earlier scan -> release release
+release:
+  drop later
+  jump next
+distinct:
+  drop a
+  drop b
+  call vector_dedup_distinct<owner> pair later earlier scan -> next next
+interrupted_both:
+  drop b
+interrupted_later:
+  drop a
+  set phase 2
+  call vector_dedup_distinct<owner> pair later earlier scan -> finish finish
+finish:
+  call vector_dedup_finish<owner> scan vec -> digest digest
+digest:
+  buffer.len size vec
+  ref.local r vec
+  slice.open view r 0 size else final_snapshot_failed
+  drop view
+  drop r
+  set h 7
+  mul h h 33
+  add h h phase
+  mul h h 33
+  add h h calls
+  mul h h 33
+  add h h steps
+  mul h h 33
+  add h h size
+  buffer.capacity cap vec
+  mul h h 33
+  add h h cap
+drain:
+  buffer.take vec later else done
+  owner.load tag later 0 else failed_item
+  mul h h 33
+  add h h tag
+  drop later
+  jump drain
+done:
+  buffer.release_empty vec else invalid
+  set result h
+  return ok
+failed_item:
+  drop later
+clean:
+  buffer.take vec later else empty
+  drop later
+  jump clean
+empty:
+  buffer.release_empty vec else invalid
+refused:
+  return err
+broken_after_later:
+  drop a
+broken_pair:
+  call vector_dedup_distinct<owner> pair later earlier scan -> broken_finish broken_finish
+broken_finish:
+  call vector_dedup_finish<owner> scan vec -> clean clean
+invalid:
+  fault
+initial_snapshot_failed:
+  fault
+final_snapshot_failed:
+  fault
+end

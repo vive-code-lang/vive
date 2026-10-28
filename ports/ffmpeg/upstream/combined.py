@@ -75,7 +75,7 @@ def main():
     p.add_argument("--archive", type=Path, default=CACHE / "n8.1.1.tar.gz")
     p.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
     p.add_argument("--g711-lib", type=Path, help="Use an already-built G.711 archive instead of exporting it anew.")
-    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
+    p.add_argument("--cc", default=os.environ.get("CC", "clang"))
     p.add_argument("-j", "--jobs", type=int, default=min(os.cpu_count() or 1, 8))
     p.add_argument("--report", type=Path, help="Write the portable test receipt.")
     p.add_argument("--codec-revision", help="Record the revision of the supplied Vive codec sources.")

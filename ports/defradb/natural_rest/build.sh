@@ -10,5 +10,5 @@ for entry in rest_mutation_reply rest_reject; do
     "$core/.lake/build/bin/nativeC" export "$src/reply.vive" "$entry" "vive_$entry" > "$out/$entry.c"
 done
 "$core/.lake/build/bin/nativeC" export "$src/scalar_error.vive" rest_scalar_error vive_rest_scalar_error > "$out/rest_scalar_error.c"
-"${CC:-cc}" -std=c11 -O2 -fPIC -shared -I"$src/../../../core/runtime" \
+"${CC:-clang}" -std=c11 -O2 -fPIC -shared -I"$src/../../../core/runtime" \
     "$out/rest_mutation_reply.c" "$out/rest_reject.c" "$out/rest_scalar_error.c" -o "$out/librest_reply.so"

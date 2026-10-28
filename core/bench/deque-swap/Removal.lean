@@ -53,6 +53,35 @@ theorem move_same {cells : Array (Option Value)} {i : UInt64} (removed : cells[i
   have absent : (cells.setIfInBounds i.toNat none)[i.toNat]?.bind id = none := by rw [vacant]; rfl
   simp [runOp, table, sourceRead, dest, vacant, absent, bind, Except.bind, pure, Except.pure]
 
+/-- After moving the second resident into the first vacancy, its old cell is vacant. -/
+theorem swap_refill_vacancy {cells : Array (Option α)} (right : j < cells.size) (different : i ≠ j) :
+    (((cells.set! i none).set! j none).set! i (some resident))[j]? = some none := by
+  simp [Array.getElem?_setIfInBounds, right, different]
+
+/-- A put into either proved vacancy consumes the held original and keeps allocation history. -/
+theorem put_original (table : readIndexed slots arr = .ok (n, cells))
+    (index : readArg slots atIndex = .ok i) (vacant : cells[i.toNat]? = some none)
+    (original : liveAt slots held = .ok value) :
+    runOp policy slots mem (.sput arr atIndex held) = .ok ⟨true,
+      (slots.set! held none).set! arr (some (.indexed (n+1) (cells.set! i.toNat (some value)))), mem⟩ := by
+  simp [runOp, table, index, vacant, original, bind, Except.bind, pure, Except.pure]
+
+/-- The four cell updates of take, move and refill exchange only the two original residents. -/
+theorem swapped_cells {cells : Array (Option α)} (left : i < cells.size) (right : j < cells.size)
+    (different : i ≠ j) (a b : α) :
+    let result := (((cells.set! i none).set! j none).set! i (some b)).set! j (some a)
+    result[i]? = some (some b) ∧ result[j]? = some (some a) ∧
+      ∀ k, k ≠ i → k ≠ j → result[k]? = cells[k]? := by
+  dsimp only
+  refine ⟨?_, ?_, ?_⟩
+  · simp [Array.getElem?_setIfInBounds, left, Ne.symm different]
+  · simp [Array.getElem?_setIfInBounds, right]
+  · intro k ki kj
+    simp [Array.getElem?_setIfInBounds, Ne.symm ki, Ne.symm kj]
+
+#print axioms swap_refill_vacancy
+#print axioms put_original
+#print axioms swapped_cells
 #print axioms preflight
 #print axioms take_missing
 #print axioms take_present

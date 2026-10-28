@@ -14,7 +14,7 @@ def check(source, tmp):
     sp.run([BIN/"vive","check",source],check=True)
     (tmp/"unit.c").write_bytes(sp.check_output([BIN/"nativeC","export",source,"held_split","vive_held"]))
     exe=tmp/"held"
-    sp.run([os.getenv("CC","cc"),"-O2","-std=c11","-fsanitize=address,undefined","-fno-sanitize-recover=all",
+    sp.run([os.getenv("CC","clang"),"-O2","-std=c11","-fsanitize=address,undefined","-fno-sanitize-recover=all",
             "-I",CORE/"runtime","-I",tmp,HERE/"held.c","-o",exe],check=True)
     choices=(0,1,(1<<64)-1);rows=list(product(choices,choices,choices,(-1,0,1,2,3,4)))
     lines=sp.check_output([exe],text=True,input="".join(" ".join(map(str,row))+"\n" for row in rows)).splitlines()

@@ -1,0 +1,60 @@
+import owned_vector.vive
+import compaction.vive
+
+# The last kept element stays in the scan until the next adjacent comparison.
+resource VectorDedupBy<T> cursor:compact<T> earlier:T
+resource VectorDedupPair<T> cursor:compact<T>
+
+proc vector_dedup_by<T> in vec:Vector<T> scan?:VectorDedupBy<T> ok scan err vec
+  locals cursor:compact<T> earlier:T
+  compact.open cursor vec
+  compact.next cursor earlier else empty
+  pack scan cursor earlier
+  return ok
+empty:
+  call compact_finish<T> cursor vec -> refused refused
+refused:
+  return err
+end
+
+# Rust supplies the later element first and the last kept element second.
+proc vector_dedup_pair<T> in scan:VectorDedupBy<T> pair?:VectorDedupPair<T> later?:T earlier?:T ok pair later earlier err scan
+  locals cursor:compact<T>
+  unpack scan cursor earlier
+  compact.next cursor later else exhausted
+  pack pair cursor
+  return ok
+exhausted:
+  pack scan cursor earlier
+  return err
+end
+
+# The caller keeps the later duplicate and can settle it explicitly.
+proc vector_dedup_same<T> in pair:VectorDedupPair<T> earlier:T scan?:VectorDedupBy<T> ok scan err scan
+  locals cursor:compact<T>
+  unpack pair cursor
+  pack scan cursor earlier
+  return ok
+end
+
+# A comparison owns two original vacancies. Refill the earlier one and carry later.
+proc vector_dedup_distinct<T> in pair:VectorDedupPair<T> later:T earlier:T scan?:VectorDedupBy<T> ok scan err scan
+  locals cursor:compact<T>
+  unpack pair cursor
+keep:
+  compact.keep cursor earlier -> advance keep
+advance:
+  pack scan cursor later
+  return ok
+end
+
+proc vector_dedup_finish<T> in scan:VectorDedupBy<T> vec?:Vector<T> ok vec err vec
+  locals cursor:compact<T> earlier:T
+  unpack scan cursor earlier
+keep:
+  compact.keep cursor earlier -> close keep
+close:
+  call compact_finish<T> cursor vec -> done done
+done:
+  return ok
+end
