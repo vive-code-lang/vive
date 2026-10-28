@@ -21,8 +21,11 @@ real allocation refusal and wrong-policy controls remain independent of emitted
 code. Existing split/body receivers and their stronger generation observations
 remain unchanged and separately qualified.
 
-The hand-Core preflight now passes six Reference/36 native observations and two
-admitted wrong-policy controls (12/12). `rejections.json` adds seven positive/misuse
+Clean source/tools `656352be` pass six Reference/36 native observations and two
+admitted wrong-policy controls (12/12). The retained
+[source record](../../../../docs/spec/results/surface-settlement-source.json) and
+[runtime record](../../../../docs/spec/results/surface-settlement-runtime.json)
+remain separate from later holdouts. `rejections.json` adds seven positive/misuse
 pairs: lost duties, receipt reuse, wrong phases, an unclosed ready identity and
 faulting with that identity live. The later `siblings.vive.inc` holdout uses two
 equal empty views and generation seven; the matching receipt admits, while a
@@ -45,6 +48,25 @@ profiles distinct: `resource/owned-read/protocol.vive` has a public `close_ready
 without a word result, while `foreign/owned-buffer/read.vive` has a private
 generation-returning close and native `raw_ack`. This scripted receiver does not
 measure that native call count or grant access to its private procedures.
+
+## Observe the actual generation
+
+The independently frozen `generation/cases.json` adds MAX-1 and observes the
+actual stored next generation: 0→1, 7→8 and MAX-1→MAX. Retirement reports zero
+with reused=0. A constant-generation provider must fail even while the reuse
+flag and ownership types remain valid. Fresh and stale-to-fresh cases share
+the same live slot and duty; allocation refusal remains a separate setup path.
+
+`generation/provider.vive.inc` is a test-only observer appended inside a copied
+provider. It unpacks and restores the Ready duty while copying its stored word.
+The instrumented client then calls the original `close_ready`. This extra
+observation authority is not part of the production provider or public Surface
+API, and is not free context for a future token comparison. It does not replace
+the unchanged baseline receiver or claim physical acknowledgement counts.
+
+Use the runtime command above with `--generation`. Its initial preflight passes
+eight Reference/48 native observations and three admitted wrong-policy controls
+(24/24); committed-source qualification is retained separately when complete.
 
 No new Surface spelling or nested-call admission follows from this corpus.
 First qualify the hand-Core client, its source refusals and independent runtime

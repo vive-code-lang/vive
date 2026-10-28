@@ -18,17 +18,20 @@ def main():
     parser.add_argument('--artifacts',type=Path,required=True)
     parser.add_argument('--lake',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
+    parser.add_argument('--generation',action='store_true',help='separate observed-generation holdout; baseline remains unchanged')
     args=parser.parse_args()
     out=args.artifacts.resolve(); out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     subprocess.run(['git','diff','--exit-code',tools,'--','core'],cwd=ROOT,check=True,capture_output=True)
     status=['git','status','--porcelain','--','surface/tests/operations/settlement','surface/tests/results/Reference.lean','core']
-    report=dict(status='running',source_kind='hand-Core settlement; no Surface nested-call admission',
+    fixtures=HERE/'generation' if args.generation else HERE
+    report=dict(status='running',source_kind=('instrumented hand-Core generation holdout' if args.generation
+        else 'hand-Core settlement; no Surface nested-call admission'),
         source_revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
         core_tools_built_from=tools,working_changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines(),
         commands=[],observations={})
-    cases=json.loads((HERE/'cases.json').read_text())
+    cases=json.loads((fixtures/'cases.json').read_text())
 
     def save():
         temp=out/'report.tmp'; temp.write_text(json.dumps(report,indent=2)+'\n'); temp.replace(out/'report.json')
@@ -49,7 +52,8 @@ def main():
         cc=shutil.which('clang'); assert cc,'Clang required; no skipped native stage'
         run('clang-version',[cc,'--version'])
         provider=(CORE/'bench/resource/owned-read/protocol.vive').read_text()
-        client=(HERE/'direct.vive').read_text()
+        if args.generation: provider+='\n'+(fixtures/'provider.vive.inc').read_text()
+        client=(fixtures/'direct.vive').read_text()
         start=provider.index('proc late_ack in'); end=provider.index('\nend',start)
         body=provider[start:end]; guard='  call matches p n else wrong\n'; assert body.count(guard)==1
         stale_provider=provider[:start]+body.replace(guard,'')+provider[end:]
@@ -57,12 +61,15 @@ def main():
         variants={'baseline':(provider,client),
             'claim-retired-after-reuse':(provider,client.replace('  set reused 1','  set reused 0')),
             'accept-stale-ack':(stale_provider,client)}
+        if args.generation:
+            assert provider.count('  add n n 1')==1
+            variants['constant-generation']=(provider.replace('  add n n 1','  set n 1'),client)
         profiles={'clang_O0':['-O0'],'clang_O2':['-O2'],
             'sanitized':['-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer']}
         for label,(library,source) in variants.items():
             directory=out/label; directory.mkdir()
-            path=directory/'protocol.vive'; path.write_text(library+'\n'+(HERE/'driver.vive.inc').read_text())
-            (directory/'client.vive').write_text(source+'\n'+(HERE/'forward.vive.inc').read_text())
+            path=directory/'protocol.vive'; path.write_text(library+'\n'+(fixtures/'driver.vive.inc').read_text())
+            (directory/'client.vive').write_text(source+'\n'+(fixtures/'forward.vive.inc').read_text())
             run(label+'-check',[CORE/'.lake/build/bin/vive','check',path])
             raw=run(label+'-reference',[lake,'env','lean','--run',ROOT/'surface/tests/results/Reference.lean',
                 path,'fixture_observe',*[f"{c['generation']},{c['stale']}" for c in cases['cases']]])
@@ -80,7 +87,7 @@ def main():
             for profile in profiles if label=='baseline' else ('clang_O2',):
                 binary=directory/(profile+'.bin')
                 run(label+'-'+profile+'-cc',[cc,'-std=c11',*profiles[profile],'-I',CORE/'runtime',
-                    '-I',directory,HERE/'observer.c','-o',binary])
+                    '-I',directory,fixtures/'observer.c','-o',binary])
                 rows=[]; different=[]
                 for denied in (0,1) if label=='baseline' else (0,):
                     for case in cases['cases']:
@@ -95,10 +102,11 @@ def main():
                 if label!='baseline': assert different==cases['admitted_policy_mutants'][label]
                 report['observations'][label+'-'+profile]=rows; save()
         assert report['working_changes']==subprocess.check_output(status,cwd=ROOT,text=True).splitlines()
-        report.update(status='passed',reference_observations=6,native_observations=36,
-            mutant_reference_observations=12,mutant_native_observations=12,
+        count=len(cases['cases']); mutants=(len(variants)-1)*count
+        report.update(status='passed',reference_observations=count,native_observations=count*6,
+            mutant_reference_observations=mutants,mutant_native_observations=mutants,
             limits=cases['limits'])
-        save(); print('PASS: hand-Core settlement; 6 Reference/36 native and two policy mutants (12/12)')
+        save(); print(f'PASS: {report["source_kind"]}; {count} Reference/{count*6} native and policy mutants ({mutants}/{mutants})')
     except BaseException:
         report['status']='failed'; save(); raise
 
