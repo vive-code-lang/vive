@@ -96,6 +96,10 @@ take:
   @TAKEN_KEY@
   shr read read 6
   eq read tag else abort_taken
+  select.eq head change 0 256 512
+  xor head tag head
+  @TAKEN_VALUE@
+  eq read head else abort_taken
   or removed removed bit
   drop key
   drop value
