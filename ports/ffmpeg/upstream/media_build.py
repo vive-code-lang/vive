@@ -28,6 +28,7 @@ from qtrle_encode_build import library as qtrle_library
 from volume_build import library as volume_library
 from y4m_build import library as y4m_library
 sys.path.insert(0, str(PORT))
+from avfilter.settb.build import library as settb_library
 from reference import CACHE, REVISION, configure_args
 from pcm.build import MAPS as PCM_MAPS, PACKED, PLANAR, library as linear_pcm_library
 from pcm.codec.build import NAMES as PCM_CODEC_NAMES, library as pcm_codec_library
@@ -54,7 +55,7 @@ PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac"
            "transpose": "../transpose/transpose", "mpaudio": "../mpaudio/registered",
            "disc-framing": "../pcm/disc/framing/disc-framing", "s302m": "../pcm/s302m/s302m", "ffv1-rice": "../ffv1/ffv1_rice",
            "ffv1-rows": "../ffv1/rows/ffv1_rows", "fftools": "../fftools/ffmpeg",
-           "h264-mc-chroma": "../h264_mc_chroma/register"}
+           "h264-mc-chroma": "../h264_mc_chroma/register", "settb": "../avfilter/settb/ffmpeg"}
 PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
 CODEC_PATCHES = ("qtrle_encode",)
 UPSTREAM_FIXES = ("img2dec-local-close",)
@@ -90,7 +91,8 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libswresample/resample": ("swr_fir_integer", "swr_point"), "libavfilter/vf_transpose": ("transpose_slice",),
            "libavformat/yuv4mpegdec": ("y4m_select", "y4m_size", "y4m_packet", "y4m_seek"),
            "libavformat/yuv4mpegenc": ("y4m_size", "y4m_write_header", "y4m_write_frame", "y4m_plane", "y4m_range"),
-           "libavfilter/af_volume": ("volume_s16le",)}
+           "libavfilter/af_volume": ("volume_s16le",),
+           "libavfilter/settb": ("settb_config", "settb_activate")}
 
 
 def run(*args, **kw):
@@ -150,6 +152,7 @@ def libraries(out, compiler, cc):
     ffv1_library(link, compiler, cc, ROOT / "core/runtime")
     ffv1_rows_library(link, compiler, cc, ROOT / "core/runtime")
     fftools_library(link, compiler, cc, ROOT / "core/runtime")
+    settb_library(link, compiler, cc, ROOT / "core/runtime")
     swr_library(link, compiler, ROOT / "core/runtime", cc)
     transpose_library(link, compiler, ROOT / "core/runtime", cc, PORT / "transpose/transpose.vive")
     cavlc_archive(compiler, ROOT / "core/runtime", cc, link)
@@ -216,7 +219,7 @@ def build(args):
                      "--enable-decoder=" + pcm_decoders, "--enable-encoder=" + pcm_encoders,
                      "--enable-demuxer=" + pcm_wire, "--enable-muxer=" + pcm_wire,
                      "--enable-decoder=h264,hevc,png,apng,qtrle", "--enable-encoder=png,apng,qtrle", "--enable-parser=h264,hevc,png",
-                     "--enable-filter=asetnsamples,asplit,aperms,transpose,atrim",
+                     "--enable-filter=asetnsamples,asplit,aperms,transpose,atrim,settb,asettb",
                      "--enable-protocol=md5", "--enable-bsf=chomp,dump_extradata,mov2textsub,text2movsub",
                      "--enable-demuxer=data,mp3,mpegts,matroska,srt", "--enable-muxer=data,mpegts,matroska",
                      "--enable-decoder=mp3,mp3float,s302m,ffv1,movtext,srt,subrip",
