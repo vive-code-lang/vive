@@ -10,6 +10,7 @@ import Vive.Values.RemainingBounds
 import Vive.Values.ReadWindowBounds
 import Vive.Values.FixedByteBounds
 import Vive.Values.FixedGroups.PreflightBounds
+import Vive.Values.CountedAccessBounds
 import Vive.Values.FieldSlice
 import Vive.Values.EqualFieldBounds
 import Vive.Values.TableScanBounds
