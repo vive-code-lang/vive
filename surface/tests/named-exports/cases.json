@@ -1,0 +1,17 @@
+{
+  "status": "frozen-before-named-export-implementation",
+  "scope": "Handwritten combined left/right behavior; public and helper guards retain ordinary native output sentinels.",
+  "cases": [
+    {"inputs": [0], "expected": {"status": "returned", "words": [1, 0]}},
+    {"inputs": [1], "expected": {"status": "returned", "words": [2, 2]}},
+    {"inputs": [2], "expected": {"status": "returned", "words": [3, 4]}},
+    {"inputs": [3], "expected": {"status": "returned", "words": [4, 6]}},
+    {"inputs": [4], "expected": {"status": "trap", "words": []}},
+    {"inputs": [7], "expected": {"status": "trap", "words": []}},
+    {"inputs": [8], "expected": {"status": "trap", "words": []}},
+    {"inputs": [18446744073709551615], "expected": {"status": "trap", "words": []}}
+  ],
+  "modes": [["inline", "inline"], ["shared", "shared"], ["inline", "shared"], ["shared", "inline"]],
+  "invalid_names": ["", "has space", "with.dot", "two\nlines", "9start", "../path", "μ"],
+  "wrong_result_control": {"input": 1, "wrong_words": [2, 3]}
+}

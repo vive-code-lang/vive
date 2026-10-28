@@ -1,0 +1,4 @@
+module named.left;
+domain Small = 0..7;
+step(n:Small) -> Small { return n + 1; }
+pub left(n:Small) -> Small { return step(n); }
