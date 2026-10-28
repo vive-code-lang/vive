@@ -26,6 +26,18 @@ def load_runner():
 
 
 class AgentPilotAccounting(unittest.TestCase):
+    def test_repair_seed_and_feedback_are_actual_counted_context(self):
+        run = load_runner()
+        seed = dict(source='broken initial source',model_feedback='independent mismatch')
+        text = run.prompt('primer',dict(id='test',contract='original contract'),[],seed)
+        self.assertIn(seed['source'],text)
+        self.assertIn(seed['model_feedback'],text)
+        self.assertIn('original contract',text)
+        feedback,truncated = run.feedback_text(str(run.ROOT/'scratch')+' '+('x'*4000),run.ROOT/'scratch')
+        self.assertTrue(truncated)
+        self.assertTrue(feedback.startswith('$WORK '))
+        self.assertNotIn(str(run.ROOT),feedback)
+
     def test_cache_and_thinking_are_neither_omitted_nor_double_counted(self):
         run = load_runner()
         result = dict(usage=dict(input_tokens=2,cache_creation_input_tokens=100,
