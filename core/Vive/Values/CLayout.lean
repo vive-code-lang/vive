@@ -143,7 +143,7 @@ private def emitDrop (p : Checked) (l : Layout) (t : Ty) : Result String := do
          "for (size_t i = p->kept; i-- > 0;) { " ++ d ++ " }"]) ++ [l.storeFree e false "&p->storage"]
     | .slots e =>
       let d := l.drop e (l.typedCell e "(*p)" "i")
-      pure <| (if d.isEmpty then [] else ["for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { " ++ d ++ " }"]) ++
+      pure <| (if d.isEmpty then [] else ["if (p->len) { for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { " ++ d ++ " } }"]) ++
         [l.storeFree e true "p"]
     | _ => throw "unexpected native drop type"
   return head ++ " {\n" ++ String.intercalate "\n" (body.map ("  " ++ ·)) ++ "\n}"
