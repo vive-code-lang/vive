@@ -35,6 +35,11 @@ private def decoded (layout : ByteLayout) : String :=
     let order := if layout.bigEndian then "be" else "le"
     s!"u64::from(u{layout.bytes*8}::from_{order}_bytes(*b))"
 
+private def lookup (table : WordTable) (index : String) (hit miss : String) : String :=
+  let rows := String.intercalate ", " (table.words.toList.map toString)
+  "{\n" ++ s!"static TABLE: [u{table.width.bits}; {table.words.size}] = [{rows}];\n" ++
+    s!"if let Some(&value) = TABLE.get({index} as usize)" ++ " { " ++ hit ++ " } " ++ miss ++ "\n}"
+
 private def opCode (edge : Nat → Nat → String) (op : Op) (pc yes no : Nat) : Result String := do
   let next := fun msg => msg ++ " " ++ edge pc yes
   let branch := fun cond => "if " ++ cond ++ " { " ++ edge pc yes ++ " } " ++ edge pc no
@@ -44,6 +49,8 @@ private def opCode (edge : Nat → Nat → String) (op : Op) (pc yes no : Nat) :
   | .cmp f a b => return branch (pred f a b)
   | .select f dst a b x y =>
     return next (s!"v{dst} = if {pred f a b}" ++ " { " ++ arg x ++ " } else { " ++ arg y ++ " };")
+  | .lookup i table =>
+    return lookup table s!"v{i}" (next s!"v{i} = u64::from(value);") (edge pc no)
   | .countZeros side dst a =>
     let count := match side with | .high => "leading_zeros" | .low => "trailing_zeros"
     return next s!"v{dst} = u64::from({arg a}.{count}());"
