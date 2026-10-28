@@ -323,15 +323,17 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α := do
-  let p ← ExclusiveSlices.lower p
   -- A map's definition is its canonical loop, even for programmatic clients.
   let sources ← p.procs.mapM fun d => match d.byteMap with
     | some spec =>
       if d.floatFamily then pure d
       else pure (spec.elaborate d.name d.origin d.location d.isPrivate)
     | none => atSource d.location (ValueInputs.expand d)
-  let p : Program := { p with procs := sources }
+  let (p, workers, authored) ← ExclusiveSlices.lower {p with procs := sources}
   let scope ← ProcedureScope.bind p.procs
+  -- Generated names are fresh across every input declaration and call token.
+  -- Expose only these private workers while resolving the synthesized bodies.
+  let bodyCalls := {scope with publics := workers.foldl (fun names d => names.insert d.name d) scope.publics}
   let mut bodies := []
   for d in scope.procs do
     if d.floatFamily then
@@ -353,7 +355,7 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
     let mut code := #[]
     for h : pc in [:d.body.size] do
       let line := d.body[pc]
-      code := code.push (← atSource line.location (resolveLine p scope body sourceSize pc line))
+      code := code.push (← atSource line.location (resolveLine p bodyCalls body sourceSize pc line))
     let unwind ← checkFlow p body code
     pure { decl := d, code := code, unwind : CheckedProc }
   let checked : Checked := { records, procs }
@@ -362,7 +364,7 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
   finiteNativeInstantiations checked
   checkDisposal checked
   checkTables checked
-  return finish scope checked
+  return finish (authored.getD scope) checked
 
 /-- Check source programs before native specialization. Primitive move/failure
     semantics and explicitly declared foreign ABI/exit/no-unwind summaries

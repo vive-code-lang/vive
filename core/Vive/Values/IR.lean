@@ -210,8 +210,6 @@ structure Line where
       record and a procedure parameter can collapse to the same spelling. -/
   resolvedCall : Option (List Ty) := none
   literalTable : Option WordTable := none
-  /-- A synthesized call can retain the source module of its checked private callee. -/
-  callOrigin : Option String := none
   deriving Repr, Inhabited
 
 /-- Native code may cache the ordinary result for inputs `0 .. count - 1`.

@@ -159,7 +159,14 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
   let keyName := fun kind t => stem ++ kindName kind ++ "_" ++ toString (types.idxOf t)
   let procs ← named.mapM fun (inst, symbol) => clone p named nameAt inst symbol keyName
   let derived ← Keys.generate p.records requests keyName (fun n => stem ++ "lib_" ++ n)
-  let checked ← check { records := p.records, procs := procs ++ derived }
+  -- Each cloned call already names its checked target. Its fresh concrete
+  -- symbol must link even when its private implementation came from another
+  -- module. Keep lexical origins for field access and private foreign grants.
+  let privateNames : _root_.Std.HashSet String := procs.foldl (fun names d =>
+    if d.isPrivate && d.foreignSymbol.isNone then names.insert d.name else names) {}
+  let linked := procs.map fun d =>
+    if d.isPrivate && d.foreignSymbol.isNone then {d with isPrivate := false} else d
+  let checked ← check { records := p.records, procs := linked ++ derived }
   -- Borrowed key operations can run while an unrelated resource is unsettled.
   -- Each checked expansion must preserve that non-faulting effect.
   let readOps := requests.filterMap fun (kind,t) => match kind with
@@ -171,6 +178,8 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
       if faulty.contains op then throw "borrowed key operation can fault"
   let used ← instances checked entry
   let procs ← used.mapM (procedure checked ·.name)
+  let procs := if privateNames.isEmpty then procs else procs.map fun proc =>
+    if privateNames.contains proc.decl.name then {proc with decl := {proc.decl with isPrivate := true}} else proc
   let values := p.procs.filter fun proc => !proc.decl.valueInputs.isEmpty
   if values.isEmpty then return { checked with procs }
   let sources := named.filterMap fun (inst, symbol) =>

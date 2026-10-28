@@ -62,7 +62,7 @@ private def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (
   | "slice.exchange" :: name :: i :: item :: edge =>
     let c ← get name
     return {line with words := ["call",n.worker++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,item] ++ edge,
-                       resolvedCall := some [c.elem],callOrigin := some "<mutslice>"}
+                       resolvedCall := some [c.elem]}
   | "slice.len" :: dst :: name :: edge =>
     if let some c := spans.find? (·.name == name) then
       return {line with words := ["set",dst,c.count] ++ edge}
@@ -77,17 +77,14 @@ private def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (
     match command, children callee, args with
     | "call", [_], actual :: tail =>
       let c ← get actual
-      return {line with words := ["call",calleeName target internal,n.root,c.first,c.count] ++ tail,
-                        callOrigin := some callee.origin}
+      return {line with words := ["call",calleeName target internal,n.root,c.first,c.count] ++ tail}
     | "call", [_,_], left :: right :: tail =>
       let a ← get left
       let b ← get right
       if a.name == b.name then throw s!"cannot lend the same exclusive child '{left}' twice"
-      return {line with words := ["call",calleeName target internal,n.root,a.first,a.count,b.first,b.count] ++ tail,
-                        callOrigin := some callee.origin}
+      return {line with words := ["call",calleeName target internal,n.root,a.first,a.count,b.first,b.count] ++ tail}
     | "split.call", [_,_], root :: cut :: tail =>
-      return {line with words := ["call",calleeName target (internal++"_split"),root,cut] ++ tail,
-                        callOrigin := some callee.origin}
+      return {line with words := ["call",calleeName target (internal++"_split"),root,cut] ++ tail}
     | _, _, _ => throw s!"exclusive children of '{name}' must come from one split or a live child parameter"
   | _ => return line
 
@@ -122,7 +119,7 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
   if cs.length == 1 then return [worker]
   let splitHead := [root,slot n.cut .word]
   let call := {loc d (["call",name,n.root,"0",n.cut,n.cut,n.right] ++ ordinary.map (·.name) ++ ["else",n.refusal]) with
-    resolvedCall := some (d.params.map Ty.var), callOrigin := some d.origin}
+    resolvedCall := some (d.params.map Ty.var)}
   let wrapper := {d with
     name := name++"_split", isPrivate := true, args := splitHead++ordinary
     locals := [{name := n.size, ty := .word},{name := n.right, ty := .word}]
@@ -132,8 +129,10 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
       loc d ["sub",n.right,n.size,n.cut],call,loc d ["return","ok"],loc d ["return","err"]]}
   return [worker,wrapper]
 
-def lower (p : Program) : Result Program := do
-  unless p.procs.any (fun d => d.args.any (fun a => (element? a.ty).isSome)) do return p
+/-- Only freshly generated workers may link across their source modules.
+    The caller receives the ordinary source scope separately. -/
+def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope) := do
+  unless p.procs.any (fun d => d.args.any (fun a => (element? a.ty).isSome)) do return (p,[],none)
   let scope ← ProcedureScope.bind p.procs
   let words := p.procs.flatMap fun d => [d.name] ++ d.slots.map (·.name) ++ d.labels.map Prod.fst ++ d.body.toList.flatMap (·.words)
   let stem := freshPrefix words
@@ -141,6 +140,9 @@ def lower (p : Program) : Result Program := do
   let ids := scope.procs.zipIdx.filterMap fun (d,i) =>
     if (children d).isEmpty then none else some (d.name,stem++"callee_"++toString i)
   let ps ← p.procs.mapM fun d => (lowerProc scope ids n d).mapError fun e => s!"{d.location}: {e}"
-  return {p with procs := exchange n.worker :: ps.flatten}
+  let workers := (p.procs.zip ps).flatMap fun (source, group) =>
+    if (children source).isEmpty then [] else group
+  let swap := exchange n.worker
+  return ({p with procs := swap :: ps.flatten}, swap :: workers, some scope)
 
 end Vive.Values.ExclusiveSlices
