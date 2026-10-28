@@ -97,8 +97,15 @@ natural:
   return ok
 maybe_store:
   le 3 mode else ordinary
-  le op 30 else unavailable
+  le op 30 -> query maybe_page
+maybe_page:
+  eq op 36 else unavailable
+  eq mode 4 else unavailable
+  call canonical_scan_ids body scratch[4224,1208] out size ?
+  jump store_reply
+query:
   call canonical_query op body scratch[4224,1208] out size ?
+store_reply:
   set effective op
   return ok
 other:
