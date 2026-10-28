@@ -4,6 +4,7 @@ import Vive.Values.Optimize.LoadRunPlan
 import Vive.Values.Optimize.EqualFields
 import Vive.Values.Optimize.ReadWindows
 import Vive.Values.Optimize.TableScans
+import Vive.Values.Optimize.CounterCycles
 
 /-! Safe Rust exports of checked, read-only word and byte procedures. -/
 namespace Vive.Values.Rust
@@ -178,6 +179,7 @@ private structure Block where
   uses : List Reference := []
 
 private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : Workers)
+    (cycles : CounterCycles.Analysis p)
     (windows : Array (Option ReadWindows.Plan)) (scans : Array (Option (TableScans.Plan × String)))
     (shared : Option String) (observed : List Nat) (result : Bool → String) (pc : Nat) :
     Instr → Result Block
@@ -188,6 +190,12 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : W
     return ⟨(← call workers name args windows (edge pc no)) ++ " if ok { " ++ edge pc yes ++ " } " ++ edge pc no,
       [yes,no],[.worker name]⟩
   | .step op yes no => do
+    if let .cmp .. := op then
+      if let some cycle := cycles.at? pc then
+        return ⟨s!"v{cycle.index} = v{cycle.index}.max({arg cycle.limit}); " ++ edge pc cycle.finish,
+          [cycle.finish],[]⟩
+      if yes == no || cycles.sameEntry yes no then
+        return ⟨edge pc yes,[yes],[]⟩
     let scalar ← opCode op (edge pc yes) (edge pc no) shared
     if let some (scan,table) := scans[pc]! then
       let terminal := scan.terminal p observed
@@ -248,8 +256,9 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
     let table ← callee.octets
     return (plan,table)
   let windows := ReadWindows.select proc observed
+  let cycles := CounterCycles.analyze proc
   let blocks plans ranges edge := proc.code.toList.zipIdx.mapM fun (ins,i) =>
-    block edge proc workers plans ranges shared observed result i ins
+    block edge proc workers cycles plans ranges shared observed result i ins
   let structured plans ranges : Result (Option Source) := do
     let labelled ← blocks plans ranges RustControl.edge
     let targets := labelled.map (·.targets)

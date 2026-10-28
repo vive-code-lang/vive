@@ -29,7 +29,8 @@ def cases():
 
 def run(dest):
     source = HERE/'cases.vive'
-    names = ('text_equal','prefix_exit','observed','read_fields','read_six','alternate')
+    names = ('text_equal','prefix_exit','observed','read_fields','read_six','alternate',
+             'alternate_observed','counter_exits')
     for name in names:
         with (dest/(name+'.rs')).open('wb') as out:
             subprocess.run([CORE/'.lake/build/bin/nativeRust','export',source,name],cwd=CORE,stdout=out,check=True)
@@ -41,6 +42,8 @@ def run(dest):
         rows.append(('read_fields',a,b,i,n,expected))
     for i,n in ((0,0),(0,5),(1,6),(9,3)):
         rows.append(('alternate',b'',b'',i,n,max(i,n)))
+        rows.append(('alternate_observed',b'',b'',i,n,9+max(n-i,0)//2))
+        rows.append(('counter_exits',b'',b'',i,n,max(i,n) if i==0 else max(i,n)^255))
     def enc(value):return ','.join(map(str,value)) if value else '-'
     frames=dest/'frames.txt'
     with frames.open('w') as out:
@@ -63,6 +66,8 @@ fn main() {
             "read_fields" => read_fields::evaluate(&a,&b,i,n),
             "read_six" => read_six::evaluate(&a,&b,i,n),
             "alternate" => alternate::evaluate(&a,&b,i,n),
+            "alternate_observed" => alternate_observed::evaluate(&a,&b,i,n),
+            "counter_exits" => counter_exits::evaluate(&a,&b,i,n),
             _ => unreachable!(),
         };
         let expected = if fields[5] == "err" { None } else { Some(fields[5].parse().unwrap()) };
@@ -75,6 +80,10 @@ fn main() {
     subprocess.run([dest/'run',frames],check=True)
     print(len(rows),'borrowed Rust frames',flush=True)
     subprocess.run(['lake','env','lean','--run',HERE/'Reference.lean',source,frames],cwd=CORE,check=True)
+    large = dest/'large-counter-frames.txt'
+    large.write_text(f'alternate - - 31 4294967295 4294967295\nalternate - - 4294967295 {MAX} {MAX}\n')
+    subprocess.run([dest/'run',large],check=True,timeout=5)
+    print('2 full-width native counter frames',flush=True)
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:run(Path(tmp))
