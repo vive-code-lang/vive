@@ -1,0 +1,31 @@
+import ../../std/signed_arithmetic.vive
+import ../../std/bit_reader.vive
+
+proc four_bits in value:word out?:word ok = out err =
+  call word_sign_extend value 4 out ?
+  return ok
+end
+
+# A codec has already masked its wire nibble at this boundary.
+proc masked_nibble in value:word out?:word ok = out err =
+  locals nibble:word
+  and nibble value 15
+  xor out nibble 8
+  sub out out 8
+  return ok
+end
+
+proc original_reader in src:bytes pos:word width:word next?:word value?:word ok = next value err =
+  call bits_signed src pos width value ?
+  set next pos
+  return ok
+end
+
+proc shared_reader in src:bytes pos:word width:word next?:word value?:word ok = next value err =
+  locals raw:word cursor:word
+  set cursor pos
+  call bits_read src cursor width raw ?
+  call word_sign_extend raw width value ?
+  set next cursor
+  return ok
+end

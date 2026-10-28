@@ -26,3 +26,18 @@ clamp:
 done:
   return ok
 end
+
+# Sign-extend the low width bits of any word. A zero-width field is zero.
+proc word_sign_extend in value:word width:word out?:word ok = out err =
+  locals shift:word shifted:word
+  le width 64 ?
+  eq width 0 -> zero extend
+extend:
+  sub shift 64 width
+  shl shifted value shift
+  sar out shifted shift 64
+  return ok
+zero:
+  set out 0
+  return ok
+end
