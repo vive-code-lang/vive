@@ -5,7 +5,7 @@ open Vive.Values Vive.Values.Reference
 
 /-- Visiting the current bucket transfers the original hash, key and value together.
     The other register holds the sparse backing with exactly that vacancy. -/
-theorem visit_original (cells : Array (Option Value)) (pos : UInt64)
+theorem visit_original (cells : Array (Option Value)) (pos hash : UInt64)
     (present : cells[pos.toNat]? = some (some (.record [.word hash, key, value]))) :
     runOp policy #[some (.indexed live cells), none] mem (.stake 0 (.lit pos) 1) =
       .ok ⟨true, #[some (.indexed (live-1) (cells.set! pos.toNat none)),
@@ -14,7 +14,7 @@ theorem visit_original (cells : Array (Option Value)) (pos : UInt64)
 
 /-- Refilling consumes the value supplied by the caller and returns the original key
     and cached hash to the same slot, leaving allocation memory unchanged. -/
-theorem refill_value (cells : Array (Option Value)) (pos : UInt64)
+theorem refill_value (cells : Array (Option Value)) (pos hash : UInt64)
     (vacant : cells[pos.toNat]? = some none) :
     let bucket := Value.record [.word hash, key, replacement]
     runOp policy #[some (.indexed live cells), some bucket] mem (.sput 0 (.lit pos) 1) =
