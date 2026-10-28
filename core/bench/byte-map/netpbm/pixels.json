@@ -1,0 +1,422 @@
+{
+  "public_core": "635a2d493d8c304daabc3b3414931e4330b4c561",
+  "decoder_source": "f4f5a67e04f47c6121152881823fb14fd1de1f39",
+  "rows": [
+    {
+      "arm": "baseline",
+      "case": "64x48-p1-monow",
+      "frames": 256,
+      "bytes": 98304
+    },
+    {
+      "arm": "candidate",
+      "case": "64x48-p1-monow",
+      "frames": 256,
+      "bytes": 98304
+    },
+    {
+      "arm": "stock",
+      "case": "64x48-p1-monow",
+      "frames": 256,
+      "bytes": 98304
+    },
+    {
+      "arm": "held",
+      "case": "64x48-p1-monow",
+      "frames": 256,
+      "bytes": 98304
+    },
+    {
+      "arm": "baseline",
+      "case": "64x48-p2-gray",
+      "frames": 256,
+      "bytes": 786432
+    },
+    {
+      "arm": "candidate",
+      "case": "64x48-p2-gray",
+      "frames": 256,
+      "bytes": 786432
+    },
+    {
+      "arm": "stock",
+      "case": "64x48-p2-gray",
+      "frames": 256,
+      "bytes": 786432
+    },
+    {
+      "arm": "held",
+      "case": "64x48-p2-gray",
+      "frames": 256,
+      "bytes": 786432
+    },
+    {
+      "arm": "baseline",
+      "case": "64x48-p3-rgb24",
+      "frames": 125,
+      "bytes": 1152000
+    },
+    {
+      "arm": "candidate",
+      "case": "64x48-p3-rgb24",
+      "frames": 125,
+      "bytes": 1152000
+    },
+    {
+      "arm": "stock",
+      "case": "64x48-p3-rgb24",
+      "frames": 125,
+      "bytes": 1152000
+    },
+    {
+      "arm": "held",
+      "case": "64x48-p3-rgb24",
+      "frames": 125,
+      "bytes": 1152000
+    },
+    {
+      "arm": "baseline",
+      "case": "64x48-p4-monow",
+      "frames": 256,
+      "bytes": 98304
+    },
+    {
+      "arm": "candidate",
+      "case": "64x48-p4-monow",
+      "frames": 256,
+      "bytes": 98304
+    },
+    {
+      "arm": "stock",
+      "case": "64x48-p4-monow",
+      "frames": 256,
+      "bytes": 98304
+    },
+    {
+      "arm": "held",
+      "case": "64x48-p4-monow",
+      "frames": 256,
+      "bytes": 98304
+    },
+    {
+      "arm": "baseline",
+      "case": "64x48-p5-gray",
+      "frames": 256,
+      "bytes": 786432
+    },
+    {
+      "arm": "candidate",
+      "case": "64x48-p5-gray",
+      "frames": 256,
+      "bytes": 786432
+    },
+    {
+      "arm": "observe",
+      "case": "64x48-p5-gray",
+      "frames": 256,
+      "bytes": 786432,
+      "calls": 0,
+      "swap_input_bytes": 0
+    },
+    {
+      "arm": "stock",
+      "case": "64x48-p5-gray",
+      "frames": 256,
+      "bytes": 786432
+    },
+    {
+      "arm": "held",
+      "case": "64x48-p5-gray",
+      "frames": 256,
+      "bytes": 786432
+    },
+    {
+      "arm": "baseline",
+      "case": "64x48-p5-gray16be",
+      "frames": 256,
+      "bytes": 1572864
+    },
+    {
+      "arm": "candidate",
+      "case": "64x48-p5-gray16be",
+      "frames": 256,
+      "bytes": 1572864
+    },
+    {
+      "arm": "observe",
+      "case": "64x48-p5-gray16be",
+      "frames": 256,
+      "bytes": 1572864,
+      "calls": 256,
+      "swap_input_bytes": 1572864
+    },
+    {
+      "arm": "stock",
+      "case": "64x48-p5-gray16be",
+      "frames": 256,
+      "bytes": 1572864
+    },
+    {
+      "arm": "held",
+      "case": "64x48-p5-gray16be",
+      "frames": 256,
+      "bytes": 1572864
+    },
+    {
+      "arm": "baseline",
+      "case": "64x48-p6-rgb24",
+      "frames": 256,
+      "bytes": 2359296
+    },
+    {
+      "arm": "candidate",
+      "case": "64x48-p6-rgb24",
+      "frames": 256,
+      "bytes": 2359296
+    },
+    {
+      "arm": "observe",
+      "case": "64x48-p6-rgb24",
+      "frames": 256,
+      "bytes": 2359296,
+      "calls": 0,
+      "swap_input_bytes": 0
+    },
+    {
+      "arm": "stock",
+      "case": "64x48-p6-rgb24",
+      "frames": 256,
+      "bytes": 2359296
+    },
+    {
+      "arm": "held",
+      "case": "64x48-p6-rgb24",
+      "frames": 256,
+      "bytes": 2359296
+    },
+    {
+      "arm": "baseline",
+      "case": "64x48-p6-rgb48be",
+      "frames": 227,
+      "bytes": 4184064
+    },
+    {
+      "arm": "candidate",
+      "case": "64x48-p6-rgb48be",
+      "frames": 227,
+      "bytes": 4184064
+    },
+    {
+      "arm": "observe",
+      "case": "64x48-p6-rgb48be",
+      "frames": 227,
+      "bytes": 4184064,
+      "calls": 227,
+      "swap_input_bytes": 4184064
+    },
+    {
+      "arm": "stock",
+      "case": "64x48-p6-rgb48be",
+      "frames": 227,
+      "bytes": 4184064
+    },
+    {
+      "arm": "held",
+      "case": "64x48-p6-rgb48be",
+      "frames": 227,
+      "bytes": 4184064
+    },
+    {
+      "arm": "baseline",
+      "case": "960x540-p1-monow",
+      "frames": 8,
+      "bytes": 518400
+    },
+    {
+      "arm": "candidate",
+      "case": "960x540-p1-monow",
+      "frames": 8,
+      "bytes": 518400
+    },
+    {
+      "arm": "stock",
+      "case": "960x540-p1-monow",
+      "frames": 8,
+      "bytes": 518400
+    },
+    {
+      "arm": "held",
+      "case": "960x540-p1-monow",
+      "frames": 8,
+      "bytes": 518400
+    },
+    {
+      "arm": "baseline",
+      "case": "960x540-p2-gray",
+      "frames": 2,
+      "bytes": 1036800
+    },
+    {
+      "arm": "candidate",
+      "case": "960x540-p2-gray",
+      "frames": 2,
+      "bytes": 1036800
+    },
+    {
+      "arm": "stock",
+      "case": "960x540-p2-gray",
+      "frames": 2,
+      "bytes": 1036800
+    },
+    {
+      "arm": "held",
+      "case": "960x540-p2-gray",
+      "frames": 2,
+      "bytes": 1036800
+    },
+    {
+      "arm": "baseline",
+      "case": "960x540-p3-rgb24",
+      "frames": 2,
+      "bytes": 3110400
+    },
+    {
+      "arm": "candidate",
+      "case": "960x540-p3-rgb24",
+      "frames": 2,
+      "bytes": 3110400
+    },
+    {
+      "arm": "stock",
+      "case": "960x540-p3-rgb24",
+      "frames": 2,
+      "bytes": 3110400
+    },
+    {
+      "arm": "held",
+      "case": "960x540-p3-rgb24",
+      "frames": 2,
+      "bytes": 3110400
+    },
+    {
+      "arm": "baseline",
+      "case": "960x540-p4-monow",
+      "frames": 64,
+      "bytes": 4147200
+    },
+    {
+      "arm": "candidate",
+      "case": "960x540-p4-monow",
+      "frames": 64,
+      "bytes": 4147200
+    },
+    {
+      "arm": "stock",
+      "case": "960x540-p4-monow",
+      "frames": 64,
+      "bytes": 4147200
+    },
+    {
+      "arm": "held",
+      "case": "960x540-p4-monow",
+      "frames": 64,
+      "bytes": 4147200
+    },
+    {
+      "arm": "baseline",
+      "case": "960x540-p5-gray",
+      "frames": 8,
+      "bytes": 4147200
+    },
+    {
+      "arm": "candidate",
+      "case": "960x540-p5-gray",
+      "frames": 8,
+      "bytes": 4147200
+    },
+    {
+      "arm": "stock",
+      "case": "960x540-p5-gray",
+      "frames": 8,
+      "bytes": 4147200
+    },
+    {
+      "arm": "held",
+      "case": "960x540-p5-gray",
+      "frames": 8,
+      "bytes": 4147200
+    },
+    {
+      "arm": "baseline",
+      "case": "960x540-p5-gray16be",
+      "frames": 4,
+      "bytes": 4147200
+    },
+    {
+      "arm": "candidate",
+      "case": "960x540-p5-gray16be",
+      "frames": 4,
+      "bytes": 4147200
+    },
+    {
+      "arm": "stock",
+      "case": "960x540-p5-gray16be",
+      "frames": 4,
+      "bytes": 4147200
+    },
+    {
+      "arm": "held",
+      "case": "960x540-p5-gray16be",
+      "frames": 4,
+      "bytes": 4147200
+    },
+    {
+      "arm": "baseline",
+      "case": "960x540-p6-rgb24",
+      "frames": 2,
+      "bytes": 3110400
+    },
+    {
+      "arm": "candidate",
+      "case": "960x540-p6-rgb24",
+      "frames": 2,
+      "bytes": 3110400
+    },
+    {
+      "arm": "stock",
+      "case": "960x540-p6-rgb24",
+      "frames": 2,
+      "bytes": 3110400
+    },
+    {
+      "arm": "held",
+      "case": "960x540-p6-rgb24",
+      "frames": 2,
+      "bytes": 3110400
+    },
+    {
+      "arm": "baseline",
+      "case": "960x540-p6-rgb48be",
+      "frames": 2,
+      "bytes": 6220800
+    },
+    {
+      "arm": "candidate",
+      "case": "960x540-p6-rgb48be",
+      "frames": 2,
+      "bytes": 6220800
+    },
+    {
+      "arm": "stock",
+      "case": "960x540-p6-rgb48be",
+      "frames": 2,
+      "bytes": 6220800
+    },
+    {
+      "arm": "held",
+      "case": "960x540-p6-rgb48be",
+      "frames": 2,
+      "bytes": 6220800
+    }
+  ]
+}

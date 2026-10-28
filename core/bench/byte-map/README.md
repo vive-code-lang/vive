@@ -32,3 +32,5 @@ lake env lean --run bench/byte-map/Reference.lean
 python3 bench/byte-map/native.py --sanitize
 python3 bench/byte-map/reverse.py
 ```
+
+The registered FFmpeg Netpbm experiment measures the 16-bit path in the resident decoder and in the complete CLI. [Measurements and raw groups](NETPBM-RESULTS.md)
