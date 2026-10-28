@@ -304,6 +304,14 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let (allowed, mem) := request policy mem (n - old)
     if !allowed then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (grow n)), mem⟩
+  | .shrinkTo buf floor => do
+    let (old, live) ← readBuffer slots buf
+    let target := max live.size (← readArg slots floor).toNat
+    if old ≤ target then return ⟨true, slots, mem⟩
+    -- A relocating allocator may need the new prefix before releasing the old block.
+    let (allowed, mem) := request policy mem target
+    if !allowed then return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (.some (.buffer target live)), { mem with held := mem.held - old }⟩
   | .len dst buf => do
     let size ← readLength slots mem buf
     return ⟨true, slots.set! dst (.some (.word size.toUInt64)), mem⟩

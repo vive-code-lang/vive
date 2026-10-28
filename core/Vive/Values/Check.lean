@@ -171,7 +171,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
     fresh dst; read src; word idx; pure (s.set! dst (← borrowState d s dst src))
   | .readRef dst src => unchanged do fresh dst; read src; pure (mark s dst true)
   | .relateRefs _ dst a b => unchanged do fresh dst; read a; read b; pure (mark s dst true)
-  | .reserve buf n => unchanged do need buf; word n; pure s
+  | .reserve buf n | .shrinkTo buf n => unchanged do need buf; word n; pure s
   | .smask dst buf start => unchanged do
     fresh dst; read buf; word start; pure (mark s dst true)
   | .sfind dst buf start limit => unchanged do

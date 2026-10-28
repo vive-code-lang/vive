@@ -574,6 +574,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c) (← ByteLayout.parse layout)
   | ["buffer.init", a, b] => return .init (← buffer a) (← w b)
   | ["buffer.reserve", a, b] => return .reserve (← buffer a) (← w b)
+  | ["buffer.shrink_to", a, b] => return .shrinkTo (← buffer a) (← w b)
   | ["buffer.len", a, b] => return .len (← dst a) (← readableBuffer b).1
   | ["buffer.capacity", a, b] => return .capacity (← dst a) (← readableBuffer b).1
   | ["slice.open", a, b, start, count] =>

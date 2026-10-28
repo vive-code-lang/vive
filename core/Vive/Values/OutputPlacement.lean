@@ -91,7 +91,7 @@ private def disposalObserves (d : Proc) (i : Nat) : Bool :=
 /-- This deliberately excludes even a possibly-empty owning disposal/release.
     The certificate does not infer that allocator/drop observers are harmless. -/
 private def observes (d : Proc) : Op → Bool
-  | .alloc .. | .fromWords .. | .init .. | .reserve .. | .put ..
+  | .alloc .. | .fromWords .. | .init .. | .reserve .. | .shrinkTo .. | .put ..
   | .releaseEmpty .. | .sinit .. | .byteStore .. => true
   | .drop i => disposalObserves d i
   | _ => false
