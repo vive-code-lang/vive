@@ -79,6 +79,14 @@ def check(encode, decode):
                     decode_case(decode, text, table, data, size)
                     cases += 1
 
+        blocks = bytes((i * 73 + 255) % 256 for i in range(36))
+        encoded = base64.b64encode(blocks, altchars=last_two)
+        for stop in range(32):
+            damaged = encoded[:stop] + b"!" + encoded[stop + 1:]
+            prefix = blocks[:stop * 6 // 8]
+            for size in (11, 12, 13, 23, 24):
+                decode_case(decode, damaged, table, prefix, size)
+                cases += 1
         for size in (0, 63):
             dst, count = view(b"????"), WORD(91)
             assert not encode(view(b"abc"), 3, dst, 4, view(alphabet), size, C.byref(count))
