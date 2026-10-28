@@ -1,0 +1,19 @@
+import storage
+
+proc replace_child<T> in child:mutslice<T> index:word replacement:T ok = err =
+  slice.exchange child index replacement ?
+  return ok
+end
+
+proc edit_pair<T> in a:mutslice<T> b:mutslice<T> ai:word bi:word first:T second:T a_failure:word b_failure:word outcome?:word ok = outcome err =
+  call replace_child<T> a ai first else first_failed
+  call replace_child<T> b bi second else second_failed
+  set outcome 0
+  return ok
+first_failed:
+  set outcome a_failure
+  return ok
+second_failed:
+  set outcome b_failure
+  return ok
+end

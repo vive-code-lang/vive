@@ -1,0 +1,34 @@
+import storage
+
+private proc exchange_next<T> in left:mutslice<T> right:mutslice<T> val index:word replacement:T ok = err =
+  add index index 1
+  slice.exchange right index replacement ?
+  return ok
+end
+
+proc observe_value_input in cut:word index:word replacement:word out?:word ok = out err =
+  locals root:buffer<word> cell:word
+  buffer.init root 3 ?
+  set cell 10
+  buffer.put root cell else failed
+  set cell 20
+  buffer.put root cell else failed
+  set cell 30
+  buffer.put root cell else failed
+  split.call exchange_next<word> root cut index replacement -> edited refused
+edited:
+  set out 1
+  jump fold
+refused:
+  set out 0
+fold:
+  mul out out 257
+  add out out index
+  mul out out 257
+  add out out replacement
+  drop root
+  return ok
+failed:
+  drop root
+  return err
+end

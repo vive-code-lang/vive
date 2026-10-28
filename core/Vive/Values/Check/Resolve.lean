@@ -426,6 +426,22 @@ private def callActual (d : Proc) (token : String) (position : Nat) : Result (Na
   unless (slotAt d i).ty.isByteView do throw s!"'{base}' is not a byte view"
   return (i, some { position, start := ← wordArg d start, count := ← wordArg d count })
 
+/-- Collect parameter evidence from matching constructors in the checked slot types. -/
+private partial def inferCallBinding (name : String) (bindings : List (String × Ty)) (formal actual : Ty) :
+    Result (List (String × Ty)) := do
+  match formal, actual with
+  | .var param, ty =>
+    let some previous := bindings.lookup param | return (param, ty) :: bindings
+    unless previous == ty do
+      throw s!"spell the type arguments for '{name}' ('{param}' matches both '{previous.spelling}' and '{ty.spelling}')"
+    return bindings
+  | .named f fs, .named a ts =>
+    if f != a || fs.length != ts.length then return bindings
+    (fs.zip ts).foldlM (fun bs (x,y) => inferCallBinding name bs x y) bindings
+  | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
+  | .ref f, .ref a | .slice f, .slice a => inferCallBinding name bindings f a
+  | _, _ => return bindings
+
 private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec : String) (names : List String)
     (resolved : Option (List Ty)) : Result Op := do
   let (name, spellings) ← nameArg spec
@@ -435,14 +451,28 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec 
   let types ← match resolved with
     | some ts => pure ts
     | none => spellings.mapM (parseTy d.params)
+  let readActuals := fun () => do
+    unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
+    names.zipIdx.mapM fun (token, i) => callActual d token i
+  let inferredActuals ← if !callee.params.isEmpty && types.isEmpty && spellings.isEmpty then
+    some <$> readActuals () else pure none
+  let types ← match inferredActuals with
+    | none => pure types
+    | some actuals => do
+      let bindings ← (callee.args.zip actuals).foldlM (fun bs (formal, actual) =>
+        inferCallBinding name bs formal.ty (slotAt d actual.1).ty) []
+      callee.params.mapM fun param => match bindings.lookup param with
+        | some ty => pure ty
+        | none => throw s!"spell the type arguments for '{name}' (no slot determines '{param}')"
   unless callee.params.length == types.length do throw s!"'{name}' expects {callee.params.length} type arguments"
   let bindings := callee.params.zip types
   for (param, t) in bindings do
     validTy p d.params false t
     if callee.keyParams.contains param then requireKey p d t
     if callee.orderParams.contains param then requireOrder p d t
-  unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
-  let actuals ← names.zipIdx.mapM fun (token, i) => callActual d token i
+  let actuals ← match inferredActuals with
+    | some actuals => pure actuals
+    | none => readActuals ()
   let indices := actuals.map Prod.fst
   let windows := actuals.filterMap Prod.snd
   if windows.isEmpty then
