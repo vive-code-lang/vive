@@ -1,5 +1,5 @@
 import Vive.RustControl
-import Vive.Values.KeyLower
+import Vive.Values.Tabulate
 import Vive.Values.Optimize.LoadRunPlan
 import Vive.Values.Optimize.EqualFields
 
@@ -136,7 +136,7 @@ private inductive Function where
   | entry (outputs : List (Slot × Nat))
   | worker (callee : Worker)
 
-private def definition (workers : Workers) (fn : Function) (proc : CheckedProc) : Result String := do
+private def definition (program : Checked) (workers : Workers) (fn : Function) (proc : CheckedProc) : Result String := do
   let decl := proc.decl
   if decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
   let types ← argumentTypes decl
@@ -165,15 +165,18 @@ private def definition (workers : Workers) (fn : Function) (proc : CheckedProc) 
   let minimum := match fn with | .entry _ => LoadRuns.entryMinimum? proc | .worker _ => none
   let guard := minimum.toList.map fun m =>
     s!"if v{m.source}.len() <= {LoadRuns.maximum m.group.reads}usize" ++ " { return None; }"
+  let cached ← decl.tabulate.toList.mapM fun spec => do
+    let rows ← tabulateWords program decl.name spec.count spec.width.bits
+    return lookup ⟨spec.width,rows⟩ "v0" ("v0 = u64::from(value); return " ++ result true ++ ";") ""
   return String.intercalate "\n" (["#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
-    name ++ "<'call>(" ++ String.intercalate ", " formals ++ ") -> " ++ ty ++ " {"] ++ locals ++ guard ++ [body,"}"])
+    name ++ "<'call>(" ++ String.intercalate ", " formals ++ ") -> " ++ ty ++ " {"] ++ locals ++ guard ++ cached ++ [body,"}"])
 
 def emit (program : Checked) (name : String) : Result String := do
   let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"
   let outputs ← root.decl.hostEntryResults
   let header := "#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");"
   unless root.code.any (fun | .step (.call ..) .. => true | _ => false) do
-    return header ++ "\n" ++ (← definition [] (.entry outputs) root)
+    return header ++ "\n" ++ (← definition program [] (.entry outputs) root)
   let _ ← argumentTypes root.decl
   let program ← lowerKeys program name
   let mut pending := program.procs
@@ -186,12 +189,12 @@ def emit (program : Checked) (name : String) : Result String := do
     if ready.isEmpty then throw "borrowed Rust export needs acyclic procedure calls"
     for proc in ready do
       if proc.decl.name == name then
-        sections := sections.push (← definition workers (.entry outputs) proc)
+        sections := sections.push (← definition program workers (.entry outputs) proc)
       else
         let writebacks := proc.decl.args.zipIdx.filterMap fun (_,i) =>
           if ScalarInputs.retainsFormal program proc i then none else some i
         let worker := { decl := proc.decl, symbol := s!"vive_worker_{workers.length}", writebacks : Worker }
-        sections := sections.push (← definition workers (.worker worker) proc)
+        sections := sections.push (← definition program workers (.worker worker) proc)
         workers := worker :: workers
     pending := rest
   return String.intercalate "\n" sections.toList
