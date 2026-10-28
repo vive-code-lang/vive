@@ -1,5 +1,6 @@
 import storage
 import packed_bytes.vive
+import sparse_clear.vive
 
 # Metadata holds twice as many bucket heads as dense slots, followed by
 # one next link per dense slot. Links store index + 1; zero ends a chain.
@@ -48,6 +49,39 @@ proc set_len<K> in set:HashSet<K> n?:word ok set n err set
   slots.len n cells
   pack set cells meta mask top free
   return ok
+end
+
+proc set_capacity_ref<K> in set:ref<HashSet<K>> count?:word ok = count err =
+  locals cells:ref<slots<K>>
+  ref.field cells set cells
+  slots.capacity count cells
+  drop cells
+  return ok
+end
+
+proc set_clear<K> in set:HashSet<K> ok = err =
+  locals cells:slots<K> meta:owner mask:word top:word free:word live:word dirs:word i:word
+  unpack set cells meta mask top free
+  slots.len live cells
+  eq live 0 -> reset clear
+clear:
+  call sparse_clear<K> cells -> heads heads
+heads:
+  add dirs mask 1
+  set i 0
+zero:
+  lt i dirs else reset
+  owner.store meta i 0 else broken
+  add i i 1
+  jump zero
+reset:
+  # All bucket heads are empty. Insertion overwrites each old per-slot link.
+  set top 0
+  set free 0
+  pack set cells meta mask top free
+  return ok
+broken:
+  fault
 end
 
 proc set_drop<K> in set:HashSet<K> ok - err -
