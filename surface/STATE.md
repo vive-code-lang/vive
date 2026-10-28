@@ -50,10 +50,10 @@ domain conversion, nested owning calls or stored outcome is silently admitted.
 | Return-order repair: 3 Reference/18 native observations | `eeec0f6f` | `docs/spec/results/surface-operation-branch-ordering.json` |
 | Full-width internal word transport: 4 Reference/24 native observations | `7b13253c` | `docs/spec/results/surface-operation-branch-words.json` |
 
-The last full project-environment suite passes **417 tests**; the added
-continuation-evidence test passes separately. Latest paired static checks pass
+The latest full project-environment suite passes **419 tests**, including the
+continuation evidence and complete-frame budget cases. Latest paired static checks pass
 20 contracts, 42 retained features, 24 resource profiles and 311 reviewed sources.
-The last atlas check covered 292 pages/51,248 local links. These records are not
+The last atlas check covered 293 pages/51,432 local links. These records are not
 claims about unrun future revisions or general native correctness.
 
 The optional read-only Opus 5.5 max review is complete. It helped expose the
@@ -76,7 +76,7 @@ continuation. The aggregate source and whole-agent gates remain open. The paid
 authoring cohort stays stopped. Continue operation-scoped context cards and broader
 composition without hiding provider, helper, failure or repair costs.
 
-Next: prepare the concrete [admission contract](tests/operations/composition/SOURCE.md)
+Next: prepare the concrete [admission proposal](tests/operations/composition/ADMISSION.md)
 and public-loader integration for the next paired-spec handoff. Preserve all
 independent controls and actual public-CLI refusal until admission is reviewed.
 The driver still supplies receipts and settles/recycles the late duty; complete

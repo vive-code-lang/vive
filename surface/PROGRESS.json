@@ -310,7 +310,8 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "c5ee301d290c12a39b477d393d7f16d61b8758b1"
+    "published_checkpoint": "c5ee301d290c12a39b477d393d7f16d61b8758b1",
+    "admission_proposal": "surface/tests/operations/composition/ADMISSION.md"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1828,10 +1829,10 @@
         "body_probe": 43,
         "core": 94
       },
-      "last_full_unit_suite": 417,
-      "added_evidence_test": "passes separately",
+      "last_full_unit_suite": 419,
       "public_cli_admitted": false,
-      "minimum_gate_established": false
+      "minimum_gate_established": false,
+      "frame_budget": "256 total emitted slots, including hidden operands; boundary case tested"
     }
   }
 }
