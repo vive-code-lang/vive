@@ -1,0 +1,1626 @@
+{
+  "schema_version": 1,
+  "profile": "owned-read-correlated-1",
+  "status": "frozen-before-new-model-and-surface-adapter",
+  "provenance": "Literal prospective contract expectations authored after inspecting existing Core owned-read research; not blinded holdouts or derived execution results.",
+  "origin": "adapter-A",
+  "slot": 0,
+  "maximum_generation": 9223372036854775807,
+  "authorized_receiver": "supervisor-A",
+  "shapes": {
+    "ready": {
+      "queued": false,
+      "target_due": false,
+      "ack_due": false,
+      "cancellation": "none",
+      "identity": "ready",
+      "buffer_at": "caller",
+      "device_access": false,
+      "observer": true,
+      "responsible": "caller"
+    },
+    "queued": {
+      "queued": true,
+      "target_due": false,
+      "ack_due": false,
+      "cancellation": "none",
+      "identity": "held",
+      "buffer_at": "operation",
+      "device_access": false,
+      "observer": true,
+      "responsible": "caller"
+    },
+    "active": {
+      "queued": false,
+      "target_due": true,
+      "ack_due": false,
+      "cancellation": "none",
+      "identity": "held",
+      "buffer_at": "operation",
+      "device_access": true,
+      "observer": true,
+      "responsible": "caller"
+    },
+    "both": {
+      "queued": false,
+      "target_due": true,
+      "ack_due": true,
+      "cancellation": "requested",
+      "identity": "held",
+      "buffer_at": "operation",
+      "device_access": true,
+      "observer": true,
+      "responsible": "caller"
+    },
+    "acknowledged": {
+      "queued": false,
+      "target_due": true,
+      "ack_due": false,
+      "cancellation": "acknowledged",
+      "identity": "held",
+      "buffer_at": "operation",
+      "device_access": true,
+      "observer": true,
+      "responsible": "caller"
+    },
+    "late_ack": {
+      "queued": false,
+      "target_due": false,
+      "ack_due": true,
+      "cancellation": "requested",
+      "identity": "held",
+      "buffer_at": "caller",
+      "device_access": false,
+      "observer": true,
+      "responsible": "caller"
+    },
+    "settled": {
+      "queued": false,
+      "target_due": false,
+      "ack_due": false,
+      "cancellation": "settled",
+      "identity": "settled",
+      "buffer_at": "caller",
+      "device_access": false,
+      "observer": true,
+      "responsible": "caller"
+    },
+    "retired": {
+      "queued": false,
+      "target_due": false,
+      "ack_due": false,
+      "cancellation": "settled",
+      "identity": "retired",
+      "buffer_at": "caller",
+      "device_access": false,
+      "observer": true,
+      "responsible": "caller"
+    },
+    "unobserved_active": {
+      "queued": false,
+      "target_due": true,
+      "ack_due": false,
+      "cancellation": "none",
+      "identity": "held",
+      "buffer_at": "operation",
+      "device_access": true,
+      "observer": false,
+      "responsible": "caller"
+    },
+    "unobserved_both": {
+      "queued": false,
+      "target_due": true,
+      "ack_due": true,
+      "cancellation": "requested",
+      "identity": "held",
+      "buffer_at": "operation",
+      "device_access": true,
+      "observer": false,
+      "responsible": "caller"
+    },
+    "unobserved_acknowledged": {
+      "queued": false,
+      "target_due": true,
+      "ack_due": false,
+      "cancellation": "acknowledged",
+      "identity": "held",
+      "buffer_at": "operation",
+      "device_access": true,
+      "observer": false,
+      "responsible": "caller"
+    },
+    "supervised_pending": {
+      "queued": false,
+      "target_due": true,
+      "ack_due": false,
+      "cancellation": "acknowledged",
+      "identity": "held",
+      "buffer_at": "operation",
+      "device_access": true,
+      "observer": false,
+      "responsible": "supervisor-A"
+    },
+    "supervised_settled": {
+      "queued": false,
+      "target_due": false,
+      "ack_due": false,
+      "cancellation": "settled",
+      "identity": "settled",
+      "buffer_at": "supervisor-A",
+      "device_access": false,
+      "observer": false,
+      "responsible": "supervisor-A"
+    }
+  },
+  "histories": [
+    {
+      "id": "submission-refused",
+      "initial": {
+        "shape": "ready",
+        "generation": 1,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "tape",
+      "steps": [
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "submit_refuse",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "ready",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "queued-withdrawal",
+      "initial": {
+        "shape": "ready",
+        "generation": 1,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "tape",
+      "steps": [
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_caller",
+          "args": {
+            "value_to_write": 77
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "withdraw",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "ready",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "ready",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "ordinary-completion",
+      "initial": {
+        "shape": "ready",
+        "generation": 1,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "tape",
+      "steps": [
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "submit",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "withdraw",
+          "args": {},
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 23
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 23,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "settled",
+            "generation": 1,
+            "value": 23,
+            "returns": 1
+          }
+        },
+        {
+          "event": "recycle",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "ready",
+            "generation": 2,
+            "value": 23,
+            "returns": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ack-first-retains-backing",
+      "initial": {
+        "shape": "ready",
+        "generation": 1,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "tape",
+      "steps": [
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "submit",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "cancel",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "both",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "ack",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "ack"
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "acknowledged",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_caller",
+          "args": {
+            "value_to_write": 77
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "acknowledged",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 23
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "acknowledged",
+            "generation": 1,
+            "value": 23,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "settled",
+            "generation": 1,
+            "value": 23,
+            "returns": 1
+          }
+        },
+        {
+          "event": "recycle",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "ready",
+            "generation": 2,
+            "value": 23,
+            "returns": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "target-first-retains-identity",
+      "initial": {
+        "shape": "ready",
+        "generation": 1,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "tape",
+      "steps": [
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "submit",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "cancel",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "both",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 23
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "both",
+            "generation": 1,
+            "value": 23,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "late_ack",
+            "generation": 1,
+            "value": 23,
+            "returns": 1
+          }
+        },
+        {
+          "event": "write_caller",
+          "args": {
+            "value_to_write": 77
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "late_ack",
+            "generation": 1,
+            "value": 77,
+            "returns": 1
+          }
+        },
+        {
+          "event": "recycle",
+          "args": {},
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "late_ack",
+            "generation": 1,
+            "value": 77,
+            "returns": 1
+          }
+        },
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "late_ack",
+            "generation": 1,
+            "value": 77,
+            "returns": 1
+          }
+        },
+        {
+          "event": "ack",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "ack"
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "settled",
+            "generation": 1,
+            "value": 77,
+            "returns": 1
+          }
+        },
+        {
+          "event": "recycle",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "ready",
+            "generation": 2,
+            "value": 77,
+            "returns": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "correlation-and-terminal-evidence",
+      "initial": {
+        "shape": "ready",
+        "generation": 1,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "tape",
+      "steps": [
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "submit",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-B",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 1,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 0,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "ack",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": false
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 23
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 23,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "settled",
+            "generation": 1,
+            "value": 23,
+            "returns": 1
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "settled",
+            "generation": 1,
+            "value": 23,
+            "returns": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "unsolicited-and-duplicate-ack",
+      "initial": {
+        "shape": "ready",
+        "generation": 1,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "tape",
+      "steps": [
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "submit",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "ack",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "ack"
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "cancel",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "both",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "ack",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "ack"
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "acknowledged",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "ack",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "ack"
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "acknowledged",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 23
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "acknowledged",
+            "generation": 1,
+            "value": 23,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "settled",
+            "generation": 1,
+            "value": 23,
+            "returns": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "shutdown-unresolved-prefix",
+      "initial": {
+        "shape": "ready",
+        "generation": 1,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "tape",
+      "steps": [
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "submit",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "drop_observer",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "unobserved_active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "cancel",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "unobserved_both",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "ack",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "ack"
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "unobserved_acknowledged",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "deadline",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": "unresolved",
+            "shape": "unobserved_acknowledged",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "exit_pending_scope",
+          "args": {},
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "unobserved_acknowledged",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "explicit-supervisor-drain",
+      "initial": {
+        "shape": "ready",
+        "generation": 1,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "prefix-then-explicit-drain",
+      "steps": [
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "submit",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "drop_observer",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "unobserved_active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "cancel",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "unobserved_both",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "ack",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "ack"
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "unobserved_acknowledged",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "deadline",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": "unresolved",
+            "shape": "unobserved_acknowledged",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "exit_pending_scope",
+          "args": {},
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "unobserved_acknowledged",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "transfer",
+          "args": {
+            "receiver": "unregistered"
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "unobserved_acknowledged",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "transfer",
+          "args": {
+            "receiver": "supervisor-A"
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "supervised_pending",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "exit_pending_scope",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "supervised_pending",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 23
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "supervised_pending",
+            "generation": 1,
+            "value": 23,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "supervised_settled",
+            "generation": 1,
+            "value": 23,
+            "returns": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "generation-exhaustion",
+      "initial": {
+        "shape": "ready",
+        "generation": 9223372036854775807,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "tape",
+      "steps": [
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 9223372036854775807,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "submit",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 9223372036854775807,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "cancel",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "both",
+            "generation": 9223372036854775807,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 23
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "both",
+            "generation": 9223372036854775807,
+            "value": 23,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 9223372036854775807,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "late_ack",
+            "generation": 9223372036854775807,
+            "value": 23,
+            "returns": 1
+          }
+        },
+        {
+          "event": "ack",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 9223372036854775807,
+            "kind": "ack"
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "settled",
+            "generation": 9223372036854775807,
+            "value": 23,
+            "returns": 1
+          }
+        },
+        {
+          "event": "recycle",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "retired",
+            "generation": 9223372036854775807,
+            "value": 23,
+            "returns": 1
+          }
+        },
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "retired",
+            "generation": 9223372036854775807,
+            "value": 23,
+            "returns": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cancellation-refused-no-ack",
+      "initial": {
+        "shape": "ready",
+        "generation": 1,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "tape",
+      "steps": [
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "submit",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "cancel_refuse",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "ack",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "ack"
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 23
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 23,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "settled",
+            "generation": 1,
+            "value": 23,
+            "returns": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "external-access-window",
+      "initial": {
+        "shape": "ready",
+        "generation": 1,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "tape",
+      "steps": [
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 23
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "ready",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 23
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "submit",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 23
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 23,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "settled",
+            "generation": 1,
+            "value": 23,
+            "returns": 1
+          }
+        },
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 77
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "settled",
+            "generation": 1,
+            "value": 23,
+            "returns": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "admission-budget-refusal",
+      "initial": {
+        "shape": "ready",
+        "generation": 1,
+        "value": 11,
+        "returns": 0
+      },
+      "scope": "tape",
+      "steps": [
+        {
+          "event": "queue",
+          "args": {
+            "budget_available": false
+          },
+          "expected": {
+            "accepted": false,
+            "notice": null,
+            "shape": "ready",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "queue",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "queued",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "submit",
+          "args": {},
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        },
+        {
+          "event": "write_device",
+          "args": {
+            "value_to_write": 23
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "active",
+            "generation": 1,
+            "value": 23,
+            "returns": 0
+          }
+        },
+        {
+          "event": "target",
+          "args": {
+            "origin": "adapter-A",
+            "slot": 0,
+            "generation": 1,
+            "kind": "target",
+            "quiescent": true
+          },
+          "expected": {
+            "accepted": true,
+            "notice": null,
+            "shape": "settled",
+            "generation": 1,
+            "value": 23,
+            "returns": 1
+          }
+        }
+      ]
+    }
+  ],
+  "mutation_requirements": [
+    "ack-releases-backing",
+    "target-recycles-identity",
+    "ignore-origin",
+    "ignore-slot",
+    "ignore-generation",
+    "ignore-kind",
+    "accept-unverified-terminal",
+    "wrap-generation",
+    "drop-observation-releases-duty",
+    "device-write-without-grant"
+  ]
+}

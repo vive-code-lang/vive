@@ -11,8 +11,9 @@ research direction, not an implemented Surface async feature or a runtime choice
 The study inspects Nuclei at
 [`690c9376`](https://github.com/vertexclique/nuclei/tree/690c937610d2ae17e14fc1bf34007dbc14ba83f3),
 whose manifest says 0.5.0 and whose changelog marks it unreleased. Older 0.4
-documentation describes a different architecture. Current collection bindings
-remain the implementation priority; this study feeds the existing milestones.
+documentation describes a different architecture. Collection bindings and named callable composition now have finite qualification.
+The [first independent operation corpus](operation-contracts.md) turns this study
+into prospective S1 obligations; Surface and real OS adapters remain future work.
 
 ## The useful distinction
 
@@ -142,7 +143,7 @@ SSH remains an intact application of the general resource model.
 | Milestone | Work | Required exit evidence |
 | --- | --- | --- |
 | S1: contract corpus | Version operation contracts; freeze test histories, observation policies and adapter assumptions before implementation | Independent success/refusal/pending outcomes, misuse neighbors and reachable positive schedules |
-| S2: current connectors | Explicit collection instances now have finite qualification; complete named-library composition next | Preserve vector allocator, FIFO and nominal/module holdouts; neither the token gate nor an async connector is established |
+| S2: current connectors | Explicit collection instances and opt-in named-library composition now have finite qualification | Preserve vector allocator, FIFO and nominal/module holdouts; neither the token gate nor an async connector is established |
 | S5: first operation slice | Reuse the published Core scripted owned read; add a separately reviewed Surface contract with explicit pending custody | Surface → checked Core → Reference/native scripted adapter; custody/correlation mutations detected; no OS claim |
 | S5: real adapter | Connect the qualified contract to one backend, then scoped task/observation handling with one worker | Actual OS completion, timeout and refusal cases with native backing observers; model and host evidence remain distinct |
 | S5: expansion | Partial writes, multiple operation identities, callback drain, bounded channels/permits; later multishot and cross-shard transfer | Separate profile admission, native faults and stated progress assumptions |
