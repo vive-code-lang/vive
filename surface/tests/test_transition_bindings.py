@@ -22,6 +22,12 @@ def bind(data,mode='take',params=('ticket','mode'),scalar_kinds=(None,'Code'),si
     return CoreLibrary(LIBRARY,data).bind_transition('close',params,'Live',mode,'ticket','Held',scalar_kinds,singletons)
 
 class TransitionBindings(unittest.TestCase):
+    def test_word_copy_extension_cannot_widen_transition_input_admission(self):
+        for ok,err in ((False,True),(True,False),(False,False)):
+            data=interface();data['procedures'][0]['formals'][1].update(ok=ok,err=err)
+            with self.subTest(ok=ok,err=err),self.assertRaisesRegex(ValueError,'input word must remain present'):
+                bind(data)
+
     def test_exact_roles_and_source_order(self):
         plan=bind(interface())
         self.assertEqual((plan.owner,plan.output_owner,plan.nominal,plan.output_nominal),('before','after','Live','Held'))

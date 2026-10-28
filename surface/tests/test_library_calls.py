@@ -30,11 +30,17 @@ class LibraryCalls(unittest.TestCase):
             with self.subTest(field=field, value=value), self.assertRaises(ValueError):
                 CoreLibrary(LIBRARY, data).bind('read', ['n'])
 
-    def test_unaccounted_formals_and_consumed_inputs_reject(self):
+    def test_copied_word_inputs_can_be_consumed_independently_on_each_exit(self):
+        for ok, err in ((True,True),(True,False),(False,True),(False,False)):
+            data = interface(); data['procedures'][0]['formals'][1].update(ok=ok,err=err)
+            bound = CoreLibrary(LIBRARY,data).bind('read',['n'])
+            self.assertEqual(bound.occupancy,((False,True,True),(True,ok,err)))
+            self.assertEqual((bound.inputs,bound.success,bound.error),(('n',),'out','out'))
+
+    def test_unaccounted_formals_and_missing_payloads_reject(self):
         variants = []
-        for field in ('ok', 'err'):
-            data = interface(); data['procedures'][0]['formals'][1][field] = False
-            variants.append(data)
+        data = interface(); data['procedures'][0]['formals'].pop(0)
+        variants.append(data)
         data = interface(); extra = deepcopy(data['procedures'][0]['formals'][0])
         extra.update(name='unused', ok=False, err=False)
         data['procedures'][0]['formals'].append(extra); variants.append(data)

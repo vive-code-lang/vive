@@ -51,7 +51,7 @@ class CoreLibrary:
         if any(c.isspace() or c in '#"' for c in self.import_path):
             raise ValueError('output location cannot produce a single-token Core library import')
 
-    def bind(self, name, parameters, singletons=(None, None)):
+    def bind(self, name, parameters, singletons=(None, None), *, _require_retained_inputs=False):
         proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
         if proc is None:
             raise ValueError(f'{name}: no public Core procedure with this name')
@@ -65,7 +65,10 @@ class CoreLibrary:
         live = [f for f in formals if f['entry']]
         if set(parameters) != {f['name'] for f in live} or len(parameters) != len(live):
             raise ValueError(f'{name}: input names must match the live Core formals exactly')
-        if any(not f['ok'] or not f['err'] for f in live):
+        # Direct word calls receive distinct value snapshots. The existing
+        # emitter restores any vacant temporary before payload guards. Owner
+        # projections deliberately keep their separate, narrower admission.
+        if _require_retained_inputs and any(not f['ok'] or not f['err'] for f in live):
             raise ValueError(f'{name}: each input word must remain present on both exits')
         vacant = [f for f in formals if not f['entry']]
         good = [f for f in vacant if f['ok']]
@@ -101,7 +104,8 @@ class CoreLibrary:
         # Reuse the word-only admission for the remaining scalar formals.
         scalar = {**proc, 'formals': [f for f in proc['formals'] if f is not owner]}
         view = CoreLibrary(self.path, {**self.interface, 'procedures': [scalar]})
-        words = view.bind(name, [p for p in parameters if p != owner_input], singletons)
+        words = view.bind(name, [p for p in parameters if p != owner_input], singletons,
+                          _require_retained_inputs=True)
         # There is exactly one owner formal, already checked by nominal/mode.
         # Its Surface spelling need not repeat a Core keyword such as resource.
         mapped = tuple(owner['name'] if p == owner_input else p for p in parameters)
@@ -140,7 +144,8 @@ class CoreLibrary:
             raise ValueError(f'{name}: declare the owner input exactly once')
         scalar = {**proc, 'formals': [f for f in proc['formals'] if f not in owners]}
         view = CoreLibrary(self.path, {**self.interface, 'procedures': [scalar]})
-        words = view.bind(name, [p for p in parameters if p != owner_input], singletons)
+        words = view.bind(name, [p for p in parameters if p != owner_input], singletons,
+                          _require_retained_inputs=True)
         if any(kind is None and field is not None for kind, field in
                zip(scalar_kinds, (words.success, words.error))):
             raise ValueError(f'{name}: returned scalar words require explicit outcome payloads')

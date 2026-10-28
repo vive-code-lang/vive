@@ -19,6 +19,14 @@ def bind(data):
     return CoreLibrary(LIBRARY,data).bind_owner('finish',['h'],'H','take','h',(0,None))
 
 class OwnerBindings(unittest.TestCase):
+    def test_word_copy_extension_cannot_widen_owner_input_admission(self):
+        for ok,err in ((False,True),(True,False),(False,False)):
+            data=interface()
+            data['procedures'][0]['formals'].append(dict(name='mode',ty={'kind':'word'},
+                loanFrom=None,entry=True,ok=ok,err=err))
+            with self.subTest(ok=ok,err=err),self.assertRaisesRegex(ValueError,'input word must remain present'):
+                CoreLibrary(LIBRARY,data).bind_owner('finish',['h','mode'],'H','take','h',(0,None))
+
     def test_singleton_success_and_ordinary_wrapper(self):
         p=bind(interface())
         self.assertEqual((p.mode,p.nominal,p.owner,p.constants),('take','H','h',(0,None)))
