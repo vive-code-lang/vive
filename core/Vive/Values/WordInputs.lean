@@ -26,7 +26,7 @@ theorem untouched_on_edge {op : Op} {i : Nat} (kept : untouched i op = true) (ok
 /-- A selected input retains its actual slot value and occupancy on every
     reachable reference-machine visit. A returning call may replace all
     passed slots on either edge. A selected input is outside that list. -/
-private theorem reference_kept (all : proc.code.all (keeps i) = true)
+theorem reference_kept (all : proc.code.all (keeps i) = true)
     (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? := by
   induction trace with
   | entry => rfl

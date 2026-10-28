@@ -51,12 +51,22 @@ For direct Rust ports, `lake exe nativeRust export FILE PROCEDURE` emits an inli
 
 `lake exe nativeRust export-many FILE PROCEDURE OUTPUT ...` writes each Rust module to its own file. Keep entries from the same source together to parse and check that source once. All entries must compile before the command writes any modules.
 
-For a program that imports `storage`, the same Rust command checks the Values
-source and emits `evaluate` over borrowed `&[u8]` inputs and word scalars.
-Success returns `Some` with the declared result words. Refusal returns `None`.
-This target supports read-only byte and word leaves. A checked comparison loop
-can use Rust slice equality when both views cover the span. Partial views take
-the original scalar branches. [Borrowed byte examples](bench/optimizer/byte-equality/cases.vive)
+For a Values program that imports `storage`, the same command emits safe Rust
+over borrowed `&[u8]`, `&[u64]` and word scalars. The public function returns
+its declared words in `Some` on success or `None` on refusal. Acyclic calls
+specialize to Rust helpers. A checked byte window passes a borrowed subslice.
+Both return edges restore the caller's parent view and changed word arguments.
+[Borrowed call examples](bench/read-span/host/calls.vive)
+
+Checked comparisons use slice equality when both views cover the span.
+Reads at fixed indices or constant cursor advances can share one bounds
+check. Field comparisons still take their original exit when they fail.
+A short view executes intervening calls and preserves observable partial
+results. Call-free reads at fixed indices or contiguous cursor positions
+can share a failure branch when every refusal has the same observable state.
+Literal tables use their declared element width.
+A `tabulate` helper caches its checked prefix at compile time and executes its
+ordinary body for other inputs. [Byte comparisons](bench/optimizer/byte-equality/cases.vive) · [Checked tables](bench/tabulate/rust.py)
 
 The opt-in `nativeOwn` target exports the separate experimental owning-host
 profile for admitted non-Copy Rust values inside ordinary Vive owners. Its

@@ -51,6 +51,16 @@ private theorem parents_plain (parents : List (Nat × ByteView)) (s : Slots)
     rw [ih _ (fun p h => outside p (List.mem_cons_of_mem _ h))]
     simp [Array.set!_eq_setIfInBounds,different]
 
+/-- The caller's saved byte descriptor replaces the narrowed child on
+    either return edge, independently of the callee's final formal. -/
+theorem restored_parent (returned : Slots) (others : List (Nat × ByteView)) (position : Nat)
+    (parent : ByteView) (inside : position < returned.size)
+    (last : ∀ pair ∈ others, pair.1 ≠ position) :
+    (restoreParents ((position,parent) :: others) returned)[position]? = some (some (.byteView parent)) := by
+  change (restoreParents others (returned.set! position (some (.byteView parent))))[position]? = _
+  rw [parents_plain _ _ last]
+  simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside]
+
 private theorem entry_plain (done : prepareCall s args windows = .ok (some (actual,parents)))
     (plain : ∀ w ∈ windows, w.position ≠ j) (pair : (i,j) ∈ args.zipIdx) :
     (entrySlots proc actual)[j]? = some s[i]! ∧ ∀ p ∈ parents, p.1 ≠ j := by
@@ -163,5 +173,13 @@ theorem preserves_slot (found : p.procs.find? (·.decl.name == name) = some proc
     have row : eligible proc i = true ∧ proc.code.all (permits formals i) = true := by
       simpa [validates,found] using allowed
     exact plan_slot closed path i row.2
+
+/-- Omitting a certified formal's writeback preserves its value and occupancy on either ordinary exit. -/
+theorem retainsFormal_slot (found : p.procs.find? (·.decl.name == name) = some proc)
+    (retained : retainsFormal p proc i = true) (path : History p policy proc start pc s) :
+    s[i]? = start[i]? := by
+  rcases Bool.or_eq_true_iff.mp retained with localKept | forwarded
+  · exact WordInputs.reference_kept localKept path.toRaw
+  · exact preserves_slot found (Bool.and_eq_true_iff.mp forwarded).2 path
 
 end Vive.Values.ScalarInputs

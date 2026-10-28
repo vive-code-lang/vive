@@ -1,7 +1,7 @@
-import Std
+import Vive.IEEE.Sqrt
 
 /-! Executable scalar IEEE reference. Finite intermediates use unbounded integers.
-    Only pack rounds. A finite input represents significand × 2^scale. -/
+    A finite input represents significand × 2^scale. -/
 namespace Vive.IEEE
 
 inductive Precision where | binary32 | binary64
@@ -114,6 +114,19 @@ def div (p : Precision) (a b : Raw p) : Raw p :=
 /-- There is one rounding after the exact product and exact addition. -/
 def fma (p : Precision) (a b c : Raw p) :=
   finish p (sum (product (decode p a) (decode p b)) (decode p c))
+
+/-- Scale the exact square to the output significand's grid before rounding.
+    Every positive finite binary32/64 operand has a normal square root. -/
+def sqrt (p : Precision) (a : Raw p) : Raw p :=
+  match decode p a with
+  | .finite sign 0 _ => zero p sign
+  | .infinity false => infinity p false
+  | .finite false n scale =>
+    let exponent := (Int.ofNat n.log2 + scale) / 2
+    let unitScale := exponent - p.fractionBits
+    let radicand := n <<< (scale - 2 * unitScale).toNat
+    pack p false (IntegerSqrt.nearest radicand) 1 unitScale
+  | _ => quietNaN p
 
 def convert (src dst : Precision) (a : Raw src) := finish dst (decode src a)
 def ofWord (p : Precision) (a : UInt64) := pack p false a.toNat 1 0
