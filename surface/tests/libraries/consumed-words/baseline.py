@@ -39,7 +39,7 @@ def main():
             assert (n['entry'],n['ok'],n['err'])==(True,mode=='err',mode=='ok')
             refusal=run(mode+'-refuse',[ROOT/'surface/vive','emit-core-export',HERE.parent/'writeback/program.vive',
                 '--core-library',provider,'--lake',args.lake,'--core-query','compiled','--entry','exits',
-                '--output',out/(mode+'.vive')],1)
+                '--output',out/(mode+'.vive')],2)
             assert 'each input word must remain present on both exits' in refusal.stderr
             report['providers'][mode]=dict(interface=interface,refusal=refusal.stderr)
         report['status']='passed'
