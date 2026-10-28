@@ -66,7 +66,7 @@ private def builtinAtom : String → Option Ty
 
 def reservedTypeName (name : String) := (builtinAtom name).isSome || ["buffer", "slots", "compact", "ref", "slice"].contains name
 
-/-- A procedure can require structural keys or ordering alone. -/
+/-- The source name, type parameters and procedure-only bounds from a header. -/
 structure ProcedureName where
   name : String
   params : List String
