@@ -153,6 +153,7 @@ def build():
     sources += sorted((SURFACE / 'tests/public-outcomes/nullary').glob('*.md'))
     sources += sorted((SURFACE / 'tests/libraries/consumed-words').glob('*.md'))
     sources += sorted((SURFACE / 'tests/collections/direct').glob('*.md'))
+    sources += sorted((SURFACE / 'tests/collections/opaque').rglob('*.md'))
     sources += sorted((SURFACE / 'tests/named-exports').glob('*.md'))
     sources += [ROOT / 'tests/operation_contracts/README.md']
     sources += [ROOT / 'docs/README.md']
