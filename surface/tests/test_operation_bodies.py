@@ -126,6 +126,20 @@ class OperationBodies(unittest.TestCase):
         changed['source_maps']['baseline'][0]['source'] = 'unrelated.vive'
         with self.assertRaises(AssertionError): validate(changed, body_probe=True, continuation=True)
 
+    def test_frame_budget_counts_hidden_and_branch_local_slots(self):
+        def source(count):
+            words = ['n'+str(i) for i in range(count)]
+            return ('module completion; finish = core.target_first(value:0) { '+
+                    ' '.join(name+' := 0;' for name in words)+
+                    ' drop(data); return ('+', '.join(words+['late'])+'); }')
+        # Six provider slots, including the hidden literal and consumed backing.
+        accepted = probe(source(250), self.library, syntax='continuation')
+        self.assertEqual(len(accepted.plan.boundary.roles('ok')), 252)
+        with self.assertRaises(Diagnostic) as caught:
+            probe(source(251), self.library, syntax='continuation')
+        self.assertEqual(caught.exception.code, 'S_LIMIT')
+        self.assertIn('hidden operands', caught.exception.message)
+
 
 if __name__ == '__main__':
     unittest.main()

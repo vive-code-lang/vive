@@ -52,10 +52,10 @@ provider outputs. Preserve exact anchor identity, ordinary refusal, explicit
 exchange-refusal policy and all non-disposable obligations. Synthesize no trap,
 pending finalizer, cancellation, wait, host grant or runtime allocation.
 
-Source/token/generated-work budgets still apply. Before enabling the public
-path, enforce its 256-slot bound on the entire emitted frame, including hidden
-literal slots and locals, rather than only counting visible result roles.
-The current action-count bound alone is not that check.
+Source/token/generated-work budgets still apply. The probe now checks the
+256-slot bound on the entire emitted frame, including hidden literal slots and
+locals, rather than only counting visible result roles. Preserve that check in
+the public path; the separate action-count bound is not a substitute.
 
 ## Public-tool integration
 

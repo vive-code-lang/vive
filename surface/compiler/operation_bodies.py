@@ -150,4 +150,7 @@ def probe(source, library, *, source_name=None, syntax='explicit'):
     except BranchPlanError as error:
         token = positions.get((error.edge, error.action_index), arm_tokens.get(error.edge, name))
         fail('S_BODY_PLAN', str(error), token)
+    frame = {f.name for f in selected.operation.formals} | {slot.name for slot in plan.slots}
+    if len(frame) > 256:
+        fail('S_LIMIT', 'operation body exceeds 256 total Core frame slots, including hidden operands', name)
     return BodyProbe(module, name, library, plan, positions, identity, syntax)
