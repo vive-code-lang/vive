@@ -1,0 +1,70 @@
+import ../../std/@MODULE@.vive
+
+private proc read_cap in q:@TYPE@ cap?:word ok q cap err q
+  @CAP@
+end
+
+proc shrink_trace in initial:word n:word front:word minimum:word fit:word report:word result?:word ok = result err =
+  locals q:@TYPE@ i:word @ITEM_LOCALS@ before:word after:word h:word ok_:word valid:word required:word tag:word
+  call @INIT@ q initial else refused
+  set i 0
+fill:
+  lt i n else shrink
+  @NEW_ITEM@
+  @PUSH@
+pushed:
+  add i i 1
+  jump fill
+shrink:
+  call read_cap q before else discard
+  eq fit 1 -> tight floor
+tight:
+  call @FIT@ q -> accepted rejected
+floor:
+  call @SHRINK@ q minimum -> accepted rejected
+accepted:
+  set ok_ 1
+  jump observe
+rejected:
+  set ok_ 0
+observe:
+  call read_cap q after else discard
+  eq ok_ 0 -> unchanged lower
+lower:
+  eq fit 1 -> length minimum_check
+minimum_check:
+  lt before minimum -> unchanged bound
+bound:
+  select.lt required n minimum minimum n
+  jump check
+length:
+  set required n
+check:
+  select.lt valid after required 0 1
+  jump order
+unchanged:
+  select.eq valid before after 1 0
+order:
+  set h 7
+  mul h h 33
+  add h h ok_
+  mul h h 33
+  add h h valid
+drain:
+  call @POP@ q item else end
+  @READ_TAG@
+  mul h h 33
+  add h h tag
+  drop item
+  jump drain
+end:
+  select.eq result report 0 h after
+  drop q
+  return ok
+@BAD_ITEM@retained:
+  drop item
+discard:
+  drop q
+refused:
+  return err
+end

@@ -1,0 +1,385 @@
+{
+  "source": "2f9f94a334d7fcbdbbbf2e40ac60b6853b5ec962",
+  "tree": "8905521ccf25250e6ad52bfbb70ea0709a738b8f",
+  "issuer": "82462b6e921cd3d66de9e89eb5fb78d457423869",
+  "ordinary": {
+    "previous": "/tmp/xatu-region-guard-default-products",
+    "current": "/tmp/xatu-region-resize-w33-normal-products",
+    "source": [
+      "2f9f94a334d7fcbdbbbf2e40ac60b6853b5ec962"
+    ],
+    "raw": {
+      "map_word/audit.o": true,
+      "map_word/map_word-allocations.tsv": true,
+      "map_word/map_word-rust-audit": true,
+      "map_word/map_word-rust-audit-driver.o": true,
+      "map_word/map_word-rust-clock-first": true,
+      "map_word/map_word-rust-driver.o": true,
+      "map_word/map_word-rust-kernel-first": true,
+      "map_word/map_word-vive-audit": false,
+      "map_word/map_word-vive-audit-driver.o": true,
+      "map_word/map_word-vive-clock-first": false,
+      "map_word/map_word-vive-driver.o": true,
+      "map_word/map_word-vive-kernel-first": false,
+      "map_word/map_word.c": false,
+      "map_word/map_word.o": false,
+      "map_word/rust.a": true,
+      "map_owner/audit.o": true,
+      "map_owner/map_owner-allocations.tsv": true,
+      "map_owner/map_owner-rust-audit": true,
+      "map_owner/map_owner-rust-audit-driver.o": true,
+      "map_owner/map_owner-rust-clock-first": true,
+      "map_owner/map_owner-rust-driver.o": true,
+      "map_owner/map_owner-rust-kernel-first": true,
+      "map_owner/map_owner-vive-audit": false,
+      "map_owner/map_owner-vive-audit-driver.o": true,
+      "map_owner/map_owner-vive-clock-first": false,
+      "map_owner/map_owner-vive-driver.o": true,
+      "map_owner/map_owner-vive-kernel-first": false,
+      "map_owner/map_owner.c": false,
+      "map_owner/map_owner.o": false,
+      "map_owner/rust.a": true,
+      "set_word/audit.o": true,
+      "set_word/rust.a": true,
+      "set_word/set_word-allocations.tsv": true,
+      "set_word/set_word-rust-audit": true,
+      "set_word/set_word-rust-audit-driver.o": true,
+      "set_word/set_word-rust-clock-first": true,
+      "set_word/set_word-rust-driver.o": true,
+      "set_word/set_word-rust-kernel-first": true,
+      "set_word/set_word-vive-audit": false,
+      "set_word/set_word-vive-audit-driver.o": true,
+      "set_word/set_word-vive-clock-first": false,
+      "set_word/set_word-vive-driver.o": true,
+      "set_word/set_word-vive-kernel-first": false,
+      "set_word/set_word.c": false,
+      "set_word/set_word.o": false,
+      "set_owner/audit.o": true,
+      "set_owner/rust.a": true,
+      "set_owner/set_owner-allocations.tsv": true,
+      "set_owner/set_owner-rust-audit": true,
+      "set_owner/set_owner-rust-audit-driver.o": true,
+      "set_owner/set_owner-rust-clock-first": true,
+      "set_owner/set_owner-rust-driver.o": true,
+      "set_owner/set_owner-rust-kernel-first": true,
+      "set_owner/set_owner-vive-audit": false,
+      "set_owner/set_owner-vive-audit-driver.o": true,
+      "set_owner/set_owner-vive-clock-first": false,
+      "set_owner/set_owner-vive-driver.o": true,
+      "set_owner/set_owner-vive-kernel-first": false,
+      "set_owner/set_owner.c": false,
+      "set_owner/set_owner.o": false
+    },
+    "scored": {
+      "map_word-vive-clock-first": false,
+      "map_word-vive-kernel-first": false,
+      "map_word-rust-clock-first": true,
+      "map_word-rust-kernel-first": true,
+      "map_owner-vive-clock-first": false,
+      "map_owner-vive-kernel-first": false,
+      "map_owner-rust-clock-first": true,
+      "map_owner-rust-kernel-first": true,
+      "set_word-vive-clock-first": false,
+      "set_word-vive-kernel-first": false,
+      "set_word-rust-clock-first": true,
+      "set_word-rust-kernel-first": true,
+      "set_owner-vive-clock-first": false,
+      "set_owner-vive-kernel-first": false,
+      "set_owner-rust-clock-first": true,
+      "set_owner-rust-kernel-first": true
+    }
+  },
+  "bracketed": {
+    "previous": "/tmp/xatu-hash-region-products",
+    "current": "/tmp/xatu-region-resize-w33-clock-products",
+    "source": "2f9f94a334d7fcbdbbbf2e40ac60b6853b5ec962",
+    "raw": {
+      "map_word.c": false,
+      "map_word.o": false,
+      "map_word-rust.a": false,
+      "map_word-vive-driver.o": true,
+      "map_word-rust-driver.o": true,
+      "map_owner.c": false,
+      "map_owner.o": false,
+      "map_owner-rust.a": false,
+      "map_owner-vive-driver.o": true,
+      "map_owner-rust-driver.o": true,
+      "set_word.c": false,
+      "set_word.o": false,
+      "set_word-rust.a": false,
+      "set_word-vive-driver.o": true,
+      "set_word-rust-driver.o": true,
+      "set_owner.c": false,
+      "set_owner.o": false,
+      "set_owner-rust.a": false,
+      "set_owner-vive-driver.o": true,
+      "set_owner-rust-driver.o": true,
+      "clock.o": false
+    },
+    "scored": {
+      "map_word-vive-clock-first": false,
+      "map_word-vive-kernel-first": false,
+      "map_word-rust-clock-first": false,
+      "map_word-rust-kernel-first": false,
+      "map_owner-vive-clock-first": false,
+      "map_owner-vive-kernel-first": false,
+      "map_owner-rust-clock-first": false,
+      "map_owner-rust-kernel-first": false,
+      "set_word-vive-clock-first": false,
+      "set_word-vive-kernel-first": false,
+      "set_word-rust-clock-first": false,
+      "set_word-rust-kernel-first": false,
+      "set_owner-vive-clock-first": false,
+      "set_owner-vive-kernel-first": false,
+      "set_owner-rust-clock-first": false,
+      "set_owner-rust-kernel-first": false
+    }
+  },
+  "mapped": {
+    "old": "/tmp/xatu-hash-region-products",
+    "src": "/tmp/xatu-region-resize-w33-clock-products",
+    "source": "2f9f94a334d7fcbdbbbf2e40ac60b6853b5ec962",
+    "cc_from": "/tmp/xatu-region-on-resize",
+    "cc_to": "/tmp/xatu-hash-clear-region",
+    "mapped": "/tmp/xatu-region-on-resize-mapped-products",
+    "clock_and_stock": {
+      "clock.o": true,
+      "map_word-rust.a": true,
+      "set_word-rust.a": true,
+      "map_owner-rust.a": true,
+      "set_owner-rust.a": true
+    },
+    "linked": {
+      "map_word-rust-clock-first": true,
+      "map_word-rust-kernel-first": true,
+      "map_word-vive-clock-first": false,
+      "map_word-vive-kernel-first": false,
+      "set_word-rust-clock-first": true,
+      "set_word-rust-kernel-first": true,
+      "set_word-vive-clock-first": false,
+      "set_word-vive-kernel-first": false,
+      "map_owner-rust-clock-first": true,
+      "map_owner-rust-kernel-first": true,
+      "map_owner-vive-clock-first": false,
+      "map_owner-vive-kernel-first": false,
+      "set_owner-rust-clock-first": true,
+      "set_owner-rust-kernel-first": true,
+      "set_owner-vive-clock-first": false,
+      "set_owner-vive-kernel-first": false
+    }
+  },
+  "sites": {
+    "product_dir": "/tmp/xatu-region-on-resize-mapped-products",
+    "source": "2f9f94a334d7fcbdbbbf2e40ac60b6853b5ec962",
+    "sites": {
+      "map_word-vive-clock-first": {
+        "entry": "vive_map_word",
+        "marker_hex": "0x1340",
+        "relocation_offsets": [],
+        "calls": [
+          "1671:\te8 ca fc ff ff       \tcall   1340 <hash_bench_mark>",
+          "174c:\te8 ef fb ff ff       \tcall   1340 <hash_bench_mark>"
+        ]
+      },
+      "map_word-vive-kernel-first": {
+        "entry": "vive_map_word",
+        "marker_hex": "0x1900",
+        "relocation_offsets": [],
+        "calls": [
+          "1381:\te8 7a 05 00 00       \tcall   1900 <hash_bench_mark>",
+          "145c:\te8 9f 04 00 00       \tcall   1900 <hash_bench_mark>"
+        ]
+      },
+      "map_word-rust-clock-first": {
+        "entry": "run_map_word",
+        "marker_hex": "0x154b0",
+        "relocation_offsets": [
+          "0xf85a0"
+        ],
+        "calls": [
+          "15de4:\tff 15 b6 27 0e 00    \tcall   *0xe27b6(%rip)        # f85a0 <_DYNAMIC+0x828>",
+          "15e51:\tff 15 49 27 0e 00    \tcall   *0xe2749(%rip)        # f85a0 <_DYNAMIC+0x828>"
+        ]
+      },
+      "map_word-rust-kernel-first": {
+        "entry": "run_map_word",
+        "marker_hex": "0xb3680",
+        "relocation_offsets": [
+          "0xf85a0"
+        ],
+        "calls": [
+          "15af4:\tff 15 a6 2a 0e 00    \tcall   *0xe2aa6(%rip)        # f85a0 <_DYNAMIC+0x828>",
+          "15b61:\tff 15 39 2a 0e 00    \tcall   *0xe2a39(%rip)        # f85a0 <_DYNAMIC+0x828>"
+        ]
+      },
+      "set_word-vive-clock-first": {
+        "entry": "vive_set_word",
+        "marker_hex": "0x1350",
+        "relocation_offsets": [],
+        "calls": [
+          "16d0:\te8 7b fc ff ff       \tcall   1350 <hash_bench_mark>",
+          "1835:\te8 16 fb ff ff       \tcall   1350 <hash_bench_mark>"
+        ]
+      },
+      "set_word-vive-kernel-first": {
+        "entry": "vive_set_word",
+        "marker_hex": "0x1b60",
+        "relocation_offsets": [],
+        "calls": [
+          "13e0:\te8 7b 07 00 00       \tcall   1b60 <hash_bench_mark>",
+          "1545:\te8 16 06 00 00       \tcall   1b60 <hash_bench_mark>"
+        ]
+      },
+      "set_word-rust-clock-first": {
+        "entry": "run_set_word",
+        "marker_hex": "0x154b0",
+        "relocation_offsets": [
+          "0xf85a0"
+        ],
+        "calls": [
+          "1607d:\tff 15 1d 25 0e 00    \tcall   *0xe251d(%rip)        # f85a0 <_DYNAMIC+0x828>",
+          "160ea:\tff 15 b0 24 0e 00    \tcall   *0xe24b0(%rip)        # f85a0 <_DYNAMIC+0x828>"
+        ]
+      },
+      "set_word-rust-kernel-first": {
+        "entry": "run_set_word",
+        "marker_hex": "0xb3680",
+        "relocation_offsets": [
+          "0xf85a0"
+        ],
+        "calls": [
+          "15d8d:\tff 15 0d 28 0e 00    \tcall   *0xe280d(%rip)        # f85a0 <_DYNAMIC+0x828>",
+          "15dfa:\tff 15 a0 27 0e 00    \tcall   *0xe27a0(%rip)        # f85a0 <_DYNAMIC+0x828>"
+        ]
+      },
+      "map_owner-vive-clock-first": {
+        "entry": "vive_map_owner",
+        "marker_hex": "0x1340",
+        "relocation_offsets": [],
+        "calls": [
+          "1667:\te8 d4 fc ff ff       \tcall   1340 <hash_bench_mark>",
+          "17fe:\te8 3d fb ff ff       \tcall   1340 <hash_bench_mark>"
+        ]
+      },
+      "map_owner-vive-kernel-first": {
+        "entry": "vive_map_owner",
+        "marker_hex": "0x1a20",
+        "relocation_offsets": [],
+        "calls": [
+          "1377:\te8 a4 06 00 00       \tcall   1a20 <hash_bench_mark>",
+          "150e:\te8 0d 05 00 00       \tcall   1a20 <hash_bench_mark>"
+        ]
+      },
+      "map_owner-rust-clock-first": {
+        "entry": "run_map_owner",
+        "marker_hex": "0x154b0",
+        "relocation_offsets": [
+          "0xf85a0"
+        ],
+        "calls": [
+          "16377:\tff 15 23 22 0e 00    \tcall   *0xe2223(%rip)        # f85a0 <_DYNAMIC+0x828>",
+          "16484:\tff 15 16 21 0e 00    \tcall   *0xe2116(%rip)        # f85a0 <_DYNAMIC+0x828>"
+        ]
+      },
+      "map_owner-rust-kernel-first": {
+        "entry": "run_map_owner",
+        "marker_hex": "0xb3680",
+        "relocation_offsets": [
+          "0xf85a0"
+        ],
+        "calls": [
+          "16087:\tff 15 13 25 0e 00    \tcall   *0xe2513(%rip)        # f85a0 <_DYNAMIC+0x828>",
+          "16194:\tff 15 06 24 0e 00    \tcall   *0xe2406(%rip)        # f85a0 <_DYNAMIC+0x828>"
+        ]
+      },
+      "set_owner-vive-clock-first": {
+        "entry": "vive_set_owner",
+        "marker_hex": "0x1350",
+        "relocation_offsets": [],
+        "calls": [
+          "16e8:\te8 63 fc ff ff       \tcall   1350 <hash_bench_mark>",
+          "189f:\te8 ac fa ff ff       \tcall   1350 <hash_bench_mark>"
+        ]
+      },
+      "set_owner-vive-kernel-first": {
+        "entry": "vive_set_owner",
+        "marker_hex": "0x2090",
+        "relocation_offsets": [],
+        "calls": [
+          "13f8:\te8 93 0c 00 00       \tcall   2090 <hash_bench_mark>",
+          "15af:\te8 dc 0a 00 00       \tcall   2090 <hash_bench_mark>"
+        ]
+      },
+      "set_owner-rust-clock-first": {
+        "entry": "run_set_owner",
+        "marker_hex": "0x154b0",
+        "relocation_offsets": [
+          "0xf85a0"
+        ],
+        "calls": [
+          "16830:\tff 15 6a 1d 0e 00    \tcall   *0xe1d6a(%rip)        # f85a0 <_DYNAMIC+0x828>",
+          "16933:\tff 15 67 1c 0e 00    \tcall   *0xe1c67(%rip)        # f85a0 <_DYNAMIC+0x828>"
+        ]
+      },
+      "set_owner-rust-kernel-first": {
+        "entry": "run_set_owner",
+        "marker_hex": "0xb3680",
+        "relocation_offsets": [
+          "0xf85a0"
+        ],
+        "calls": [
+          "16540:\tff 15 5a 20 0e 00    \tcall   *0xe205a(%rip)        # f85a0 <_DYNAMIC+0x828>",
+          "16643:\tff 15 57 1f 0e 00    \tcall   *0xe1f57(%rip)        # f85a0 <_DYNAMIC+0x828>"
+        ]
+      }
+    }
+  },
+  "stages": [
+    {
+      "stage": "region-resize-w33-issuer",
+      "head": "2f9f94a334d7fcbdbbbf2e40ac60b6853b5ec962",
+      "status": 0,
+      "watched": {
+        "0": 14
+      },
+      "summary": "/tmp/xatu-region-w33-receiver/core/.lake/build/bin/nativeC 80821469 35647112\n/tmp/xatu-region-w33-receiver/core/.lake/build/bin/vive 80822106 31829560",
+      "affinity": [
+        44
+      ]
+    },
+    {
+      "stage": "region-resize-w33-normal",
+      "head": "2f9f94a334d7fcbdbbbf2e40ac60b6853b5ec962",
+      "status": 0,
+      "watched": {
+        "0": 708
+      },
+      "summary": "120 native/stock lifecycles, 20 Reference, 20 allocation histories\n120 native/stock lifecycles, 20 Reference, 20 allocation histories\n120 native/stock lifecycles, 20 Reference, 20 allocation histories\n120 native/stock lifecycles, 20 Reference, 20 allocation histories",
+      "affinity": [
+        44
+      ]
+    },
+    {
+      "stage": "region-resize-w33-controls",
+      "head": "2f9f94a334d7fcbdbbbf2e40ac60b6853b5ec962",
+      "status": 0,
+      "watched": {
+        "0": 424
+      },
+      "summary": "384 native/stock controls with three matched clear brackets each",
+      "affinity": [
+        44
+      ]
+    },
+    {
+      "stage": "region-resize-w33-replay",
+      "head": "2f9f94a334d7fcbdbbbf2e40ac60b6853b5ec962",
+      "status": 0,
+      "watched": {},
+      "summary": "{\n  \"lifetime_rows\": 64,\n  \"clear_rows\": 64,\n  \"calibrations\": 128,\n  \"attempts\": 778,\n  \"admitted\": 512,\n  \"samples\": 1812,\n  \"intervals\": 159996157,\n  \"min_admitted_cpu_wall\": 0.9807643069915823,\n  \"max_admitted_sibling_ticks\": 0\n}",
+      "affinity": [
+        44
+      ]
+    }
+  ]
+}

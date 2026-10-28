@@ -1,0 +1,17 @@
+{
+  "lifetime_rows": 64,
+  "clear_rows": 64,
+  "calibrations": 128,
+  "attempts": 778,
+  "admitted": 512,
+  "samples": 1812,
+  "intervals": 159996157,
+  "min_admitted_cpu_wall": 0.9807643069915823,
+  "max_admitted_sibling_ticks": 0,
+  "source": "afdb750d6f86830e63c568fb01b3c36fab70a1cd",
+  "replay_source": "95b6b34cc0e24a3bba377c130044bfd7fffaebe6",
+  "products": 16,
+  "observed_ids": 1814,
+  "remaining": [],
+  "point_ns": 1793188005622393452
+}
