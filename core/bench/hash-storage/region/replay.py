@@ -2,7 +2,7 @@
 import argparse
 import csv
 import gzip
-from itertools import product
+from itertools import permutations, product
 import json
 from math import ceil
 from pathlib import Path
@@ -20,7 +20,7 @@ def records(path):
         return [json.loads(row) for row in stream]
 
 
-def compare_table(path, blocks, field):
+def compare_table(path, blocks, field, orders, baseline):
     with path.open() as f:
         rows = list(csv.DictReader(f, delimiter="\t"))
     seen = set()
@@ -29,21 +29,25 @@ def compare_table(path, blocks, field):
         assert case not in seen
         seen.add(case)
         values = [{arm: member[field] / member["repeats"] for arm, member in blocks[case, i].items()}
-                  for i in range(8)]
-        q = quantiles([p["vive"] / p["rust"] for p in values], n=4, method="inclusive")
+                  for i in range(len(orders))]
+        q = quantiles([p["vive"] / p[baseline] for p in values], n=4, method="inclusive")
         assert int(row["pairs"]) == len(values)
         assert [row[k] for k in ("q25", "median", "q75")] == [f"{v:.5f}" for v in q]
-        for arm in ARMS:
+        for arm in ("vive", baseline):
             assert int(row[arm + "_ns"]) == round(median(p[arm] for p in values))
     assert seen == {case for case, _block in blocks}
     return len(seen)
 
 
-def replay(path):
+def replay(path, sizes=SIZES, modes=(0, 1, 3, 4)):
     protocol = json.loads((path / "lifetime-protocol.json").read_text())
-    cases = set(product(KINDS, SIZES, (0, 1, 3, 4), LAYOUTS))
+    cpp_words = "cpp" in protocol["modes"]
+    arms = [*ARMS, "cpp"] if cpp_words else list(ARMS)
+    assert list(protocol["modes"]) == arms
+    kinds = ("map_word", "set_word") if cpp_words else KINDS
+    cases = set(product(kinds, sizes, modes, LAYOUTS))
     assert set(map(tuple, protocol["cases"])) == cases
-    orders = [["vive", "rust"], ["rust", "vive"]] * 4
+    orders = [list(order) for order in permutations(arms)] if cpp_words else [["vive", "rust"], ["rust", "vive"]] * 4
     assert protocol["orders"] == orders and protocol["seed"] == 809327
     assert protocol["target_ms"] == 175 and protocol["calibration"] == "equal target time per arm"
     rows = records(path / "lifetime-samples.jsonl")
@@ -75,7 +79,7 @@ def replay(path):
             pilots.setdefault((case, r["arm"]), []).append(r)
         r["region_ns"] = ns
         intervals += count
-    assert pilots.keys() == set(product(cases, ARMS))
+    assert pilots.keys() == set(product(cases, arms))
     repeats = {}
     for key, (first, second) in pilots.items():
         count = max(1, ceil(45_000_000 / first["elapsed_ns"]))
@@ -95,12 +99,16 @@ def replay(path):
             assert (case, i) not in blocks
             blocks[case, i] = {r["arm"]: r for r in members}
     assert len(set(full)) == len(full) and set(full) == {r["pid"] for r in rows if r["phase"] == "full"}
-    assert blocks.keys() == set(product(cases, range(8)))
-    return dict(lifetime_rows=compare_table(path / "lifetime-ratios.tsv", blocks, "elapsed_ns"),
-                clear_rows=compare_table(path / "region-ratios.tsv", blocks, "region_ns"),
-                calibrations=len(repeats), attempts=len(groups), admitted=len(blocks), samples=len(rows),
+    assert blocks.keys() == set(product(cases, range(len(orders))))
+    result = dict(calibrations=len(repeats), attempts=len(groups), admitted=len(blocks), samples=len(rows),
                 intervals=intervals, min_admitted_cpu_wall=min(r["cpu_wall"] for p in blocks.values() for r in p.values()),
                 max_admitted_sibling_ticks=max(r["sibling_ticks"] for p in blocks.values() for r in p.values()))
+    for arm in arms[1:]:
+        suffix = "" if arm == "rust" else "-" + arm
+        prefix = "" if arm == "rust" else arm + "_"
+        result[prefix + "lifetime_rows"] = compare_table(path / f"lifetime{suffix}-ratios.tsv", blocks, "elapsed_ns", orders, arm)
+        result[prefix + "clear_rows"] = compare_table(path / f"region{suffix}-ratios.tsv", blocks, "region_ns", orders, arm)
+    return result
 
 
 if __name__ == "__main__":
