@@ -564,8 +564,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["slice.open", a, b, start, count] =>
     let src ← i b
     let elem ← match (slotAt d src).ty with
-      | .buf t | .ref (.buf t) | .slice t => pure t
-      | _ => throw "slice.open requires a buffer, borrowed buffer or slice"
+      | .buf t | .ref (.buf t) | .compact t | .ref (.compact t) | .slice t => pure t
+      | _ => throw "slice.open requires a buffer, compaction cursor, borrowed buffer or cursor, or slice"
     return .openSlice (← loanTarget d a (.slice elem)) src (← w start) (← w count)
   | ["slice.len", a, b] =>
     let src ← i b

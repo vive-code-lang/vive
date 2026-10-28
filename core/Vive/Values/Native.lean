@@ -285,8 +285,10 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .openSlice dst src start count =>
     let store ← e.contents src
     let elem := e.layout.ctype (← elemType e dst)
-    return cond ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ store ++ ".len, " ++
-      a start ++ ", " ++ a count ++ ", sizeof(" ++ elem ++ "))") yes no
+    let source ← match ← e.typeAt src with
+      | .compact _ | .ref (.compact _) => pure ("vv_compact_slice_open(&" ++ r dst ++ ", &" ++ store)
+      | _ => pure ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ store ++ ".len")
+    return cond (source ++ ", " ++ a start ++ ", " ++ a count ++ ", sizeof(" ++ elem ++ "))") yes no
   | .borrowLocal dst src => return success (r dst ++ " = &" ++ r src ++ ";")
   | .borrowField dst src f => return success (r dst ++ " = &" ++ r src ++ "->f" ++ toString f ++ ";")
   | .readRef dst src => return success (r dst ++ " = *" ++ r src ++ ";")
