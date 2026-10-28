@@ -1,7 +1,7 @@
 # Both logical indices must identify residents. Physical occupancy is checked
 # before either resident changes, including for a swap with itself.
 # This take/move/put control has an internal fault edge that needs a disposer.
-proc deque_swap<T> in deq:Deque<T> first:word second:word ok = err =
+proc deque_swap_control<T> in deq:Deque<T> first:word second:word ok = err =
   locals cells:slots<T> head:word len:word mask:word left:word right:word held:T
   unpack deq cells head
   slots.len len cells
