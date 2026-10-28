@@ -57,6 +57,17 @@ refusal policy and invalid words. This is internal plan notation, not Surface
 grammar. An observed Core word has no inferred bounded Surface domain; applying
 a fallible domain guard while LateAck remains live still needs a custody rule.
 
+The internal `operation_branches` implementation derives a private contract from
+the checked provider and these action lists. It retains the root, requires every
+remaining role on return, and emits explicit Core continuations for both exchange
+outcomes. Only local word initialization, word-buffer exchange and word/buffer
+disposal are admitted; opaque duties cannot use that disposal path. The caller
+must still run ordinary Core admission. `control.py --composition-plan` queries
+the real public provider and runs the generated plan through the same receiver.
+This internal route neither parses an owning Surface body nor establishes a new
+public result representation. Clean-source qualification is recorded separately
+from development preflights.
+
 Compare S0's named-product match with inferred role bindings against this same
 boundary. The result can flatten to private slots without creating a storable
 anchored product. Preserve every branch role in authoring context and source maps.

@@ -1,0 +1,71 @@
+"""Preimplementation branch cases preserve duties and exact typed exits."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import unittest
+
+from surface.compiler.core_calls import CoreLibrary
+from surface.compiler.operation_calls import project
+from surface.compiler.operation_literals import specialize
+from surface.compiler.operation_branches import derive, emit_private
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = ROOT/'surface/tests/operations/composition'
+
+
+class OperationBranches(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.corpus = json.loads((HERE/'plan-cases.json').read_text())
+        report = json.loads((ROOT/'docs/spec/results/surface-operation-split-planned.json').read_text())
+        query = json.loads(next(c for c in report['commands'] if c['label'] == 'provider-query')['stdout'])
+        library = CoreLibrary(ROOT/'core/bench/resource/owned-read/protocol.vive', query)
+        positive = cls.corpus['positive']
+        cls.selected = specialize(project(library, positive['operation']), positive['literals'])
+
+    def test_complete_private_boundary_and_exact_anchor(self):
+        plan = derive(self.selected, self.corpus['positive']['arms'])
+        expected = self.corpus['expected_contract']
+        for edge in ('entry', 'ok', 'err'):
+            self.assertEqual(list(plan.boundary.roles(edge)), expected[edge])
+        fields = {f.name: f for f in plan.boundary.formals}
+        self.assertEqual(fields['late'].core_type, expected['late_type'])
+        self.assertEqual(fields['late'].anchor, expected['late_anchor'])
+        self.assertEqual(fields['observed'].core_type, expected['observed_type'])
+        self.assertNotIn('data', fields)
+        self.assertNotIn('value', fields)
+
+    def test_twenty_frozen_bad_neighbors_reject(self):
+        for case in self.corpus['negative']:
+            arms = deepcopy(self.corpus['positive']['arms'])
+            change = case['mutation']
+            if 'remove_arm' in change: del arms[change['remove_arm']]
+            elif 'add_arm' in change: arms[change['add_arm']] = change['actions']
+            else:
+                arm = arms[change['arm']]
+                if 'insert_before_return' in change: arm.insert(-1, change['insert_before_return'])
+                elif 'replace_return' in change: arm[-1] = {'return':change['replace_return']}
+                elif 'prepend' in change: arm.insert(0, change['prepend'])
+                elif 'append' in change: arm.append(change['append'])
+                elif 'remove_action' in change: del arm[change['remove_action']]
+                else:
+                    edit = change['replace_action']; arm[edit['index']] = edit['with']
+            with self.subTest(case=case['id']), self.assertRaises(ValueError):
+                derive(self.selected, arms)
+
+    def test_refusal_arm_cannot_read_a_success_only_word(self):
+        arms = deepcopy(self.corpus['positive']['arms'])
+        arms['err'] = [{'return':['both','observed']}]
+        with self.assertRaises(ValueError): derive(self.selected, arms)
+
+    def test_names_and_budget_cannot_escape_the_generated_unit(self):
+        plan = derive(self.selected, self.corpus['positive']['arms'])
+        for name in ('export', 'finish\nend', '', None):
+            with self.subTest(name=name), self.assertRaises(ValueError): emit_private(plan, name)
+        arms = deepcopy(self.corpus['positive']['arms'])
+        arms['ok'][0:0] = [{'set':'scratch','value':0}]*257
+        with self.assertRaises(ValueError): derive(self.selected, arms)
+
+
+if __name__ == '__main__':
+    unittest.main()

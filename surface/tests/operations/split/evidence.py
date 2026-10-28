@@ -25,12 +25,13 @@ def expand_literal(baseline, record):
     return result
 
 
-def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False):
-    assert sum((planned, surface, compact, literal, composition)) <= 1
+def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False):
+    assert sum((planned, surface, compact, literal, composition, composition_plan)) <= 1
     assert run['status'] == 'passed' and not run['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
     assert run['source_revision'] == run['core_tools_built_from']
     assert run['source_kind'] == ('generated Surface private operation forwarding' if surface else
+                                 'generated internal branch plan; no Surface body admission' if composition_plan else
                                  'hand-Core branch composition; Surface body not implemented' if composition else
                                  'literal hand-Core split-result control; Surface candidate not compiled' if literal else
                                  'concise hand-Core split-result control; Surface candidate not compiled' if compact else
@@ -43,7 +44,7 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
     receipts = commands(run, 'label')
     expected_receipts = {'clang-version', 'gcc-version'}
     for name in expected_receipts: passed(receipts[name])
-    if planned:
+    if planned or composition_plan:
         expected_receipts.add('provider-query')
         query = receipts['provider-query']; passed(query)
         assert 'core-api' in query['argv'] and '--within' not in query['argv']
