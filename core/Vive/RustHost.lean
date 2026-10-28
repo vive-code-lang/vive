@@ -1,4 +1,5 @@
 import Vive.Frontend
+import Vive.RustControl
 
 /-! Read-only Rust host leaves. One call-scoped region, scalar-only
 exports, checked with Core's shared elaborator. Safe Rust enforces lifetimes;
@@ -127,11 +128,10 @@ private def rustTy : Ty → String
   | .word => "u64" | .boolean => "bool" | .text => "&'call str"
   | .view n => s!"&'call H::{rustName n}" | .slice (.view n) => s!"&'call [H::{rustName n}]"
   | .slice .text => "&'call [String]" | _ => "()"
-private def edge (pc target : Nat) := if target <= pc then s!"continue 'loop{target};" else s!"break 'b{target};"
 private def assign (d : Nat) (t : Ty) (x : String) := s!"v{d} = " ++ (if borrowed t then s!"Some({x})" else x) ++ ";"
 private def expression (ctx : Ctx) (s : Schema) (pc yes no : Nat) (op : Op) : Result String := do
-  let branch := fun x => s!"if {x} " ++ "{ " ++ edge pc yes ++ " } else { " ++ edge pc no ++ " }"
-  let next := fun x => x ++ " " ++ edge pc yes
+  let branch := fun x => s!"if {x} " ++ "{ " ++ RustControl.edge pc yes ++ " } else { " ++ RustControl.edge pc no ++ " }"
+  let next := fun x => x ++ " " ++ RustControl.edge pc yes
   let readVal := fun i => value i (ctx[i]?.getD .vacant)
   match op with
   | .field d src r m =>
@@ -141,7 +141,7 @@ private def expression (ctx : Ctx) (s : Schema) (pc yes no : Nat) (op : Op) : Re
   | .get d src i =>
     let some (.slice t) := ctx[src]? | throw "get requires a slice"
     let x := if t == .text then "item.as_str()" else "item"
-    return s!"if let Some(item) = {readVal src}.get({word i} as usize) " ++ "{ " ++ assign d t x ++ " " ++ edge pc yes ++ " } else { " ++ edge pc no ++ " }"
+    return s!"if let Some(item) = {readVal src}.get({word i} as usize) " ++ "{ " ++ assign d t x ++ " " ++ RustControl.edge pc yes ++ " } else { " ++ RustControl.edge pc no ++ " }"
   | .textEq a b | .boolEq a b => return branch s!"{readVal a} == {readVal b}"
   | .boolXor d a b => return next (assign d .boolean s!"{readVal a} ^ {readVal b}")
   | .boolSet d v => return next (assign d .boolean (if v then "true" else "false"))
@@ -161,16 +161,6 @@ private def expression (ctx : Ctx) (s : Schema) (pc yes no : Nat) (op : Op) : Re
   | _ => throw "unsupported host operation"
 private def successors : Instr Op Unit → List Nat
   | .prim _ a b => [a,b] | .jump a => [a] | _ => []
-private partial def region (code : Array String) (loops : Array Nat) (start stop : Nat) (inside : Option Nat := none) : String := Id.run do
-  let mut out := ""; let mut pc := start
-  while pc < stop do
-    let stopLoop := loops[pc]!
-    let (body,next) := if stopLoop > pc && inside != some pc then
-      (s!"'loop{pc}: loop " ++ "{\n" ++ region code loops pc stopLoop (some pc) ++ "\n}",stopLoop)
-      else (code[pc]!,pc+1)
-    out := s!"'b{pc}: " ++ "{\n" ++ out ++ "\n}\n" ++ body
-    pc := next
-  return out
 private def emit (s : Schema) (p : Compiled (rules s)) (name : String) : Result String := do
   let id ← nameIndex "procedure" name p.names
   let some f := p.core[id]? | throw "missing procedure"
@@ -199,24 +189,14 @@ private def emit (s : Schema) (p : Compiled (rules s)) (name : String) : Result 
     let init := if present && borrowed t then s!"Some({init})" else init
     let storage := if borrowed t then s!"Option<{rustTy t}>" else rustTy t
     lines := lines ++ [s!"let mut v{i}: {storage} = {init};"]
-  let mut loops := Array.replicate f.blocks.length 0
-  for ((_,ins),pc) in f.blocks.zipIdx do
-    for target in successors ins do
-      if target <= pc then loops := loops.set! target (max loops[target]! (pc+1))
-  for (endA,a) in loops.toList.zipIdx do
-    if endA > a then
-      for (endB,b) in loops.toList.zipIdx do
-        if a < b && b < endA && endA < endB then throw "host loops require noncrossing source-layout intervals"
-      for ((_,ins),pc) in f.blocks.zipIdx do
-        for target in successors ins do
-          if a < target && target < endA && (pc < a || endA <= pc) then throw "entry into loop body"
   let code ← f.blocks.zipIdx.mapM fun ((ctx,ins),pc) => do
     match ins with
     | .prim op yes no => expression ctx s pc yes no op
-    | .jump dest => pure (edge pc dest)
+    | .jump dest => pure (RustControl.edge pc dest)
     | .ret ok => pure ("return (" ++ String.intercalate ", " ((if ok then "true" else "false") :: outs.map (fun (_,i) => s!"v{i}")) ++ ");")
     | _ => throw "host leaves cannot call, fork or observe external branch state"
-  return String.intercalate "\n" (lines ++ [region code.toArray loops 0 code.length,"}"])
+  let body ← RustControl.emit (f.blocks.map fun (_,ins) => successors ins) code
+  return String.intercalate "\n" (lines ++ [body,"}"])
 def compile (source name : String) : Result String := do
   let (s,doc) ← parse source
   let p ← Frontend.elaborate (rules s) (fun _ => resolver) doc

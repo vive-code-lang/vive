@@ -198,12 +198,15 @@ def check_rejections(backend, work):
     return len(sources)
 
 
-def compile_native(backend, compiler, source, exe, *link_args, observe=True):
+def native_flags(observe):
+    flags = ["-DVIVE_OBSERVE=1"] if observe else []
+    return ["-O2", "-std=c11", "-pthread", *flags, f"-I{RUNTIME}"]
+
+
+def compile_native(backend, compiler, source, exe, *link_args, observe=True, runtime=RUNTIME / "runtime.c"):
     c_file = exe.with_suffix(".c")
     c_file.write_text(run([backend, source]))
-    flags = ["-DVIVE_OBSERVE=1"] if observe else []
-    run([compiler, "-O2", "-std=c11", "-pthread", *flags, f"-I{RUNTIME}", c_file,
-         RUNTIME / "runtime.c", *link_args, "-o", exe])
+    run([compiler, *native_flags(observe), c_file, runtime, *link_args, "-o", exe])
 
 
 def check_thread_creation_failure(backend, compiler, work):
@@ -332,10 +335,12 @@ def main():
         work = Path(tmp)
         check_replaced_import(backend, work)
         rejected = check_rejections(backend, work)
+        runtime_object = work / "observed-runtime.o"
+        run([compiler, *native_flags(True), "-c", RUNTIME / "runtime.c", "-o", runtime_object])
         programs = {}
         for index, source in enumerate(sorted({case.source for case in corpus})):
             exe = work / f"{index}-{source.stem}"
-            compile_native(backend, compiler, source, exe)
+            compile_native(backend, compiler, source, exe, runtime=runtime_object)
             programs[source] = exe
         for case in corpus:
             native = json.loads(run([programs[case.source], *case.args], timeout=10))

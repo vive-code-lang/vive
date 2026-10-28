@@ -1,0 +1,80 @@
+"""Compare safe borrowed Rust exports with the independent checked-machine frames."""
+from pathlib import Path
+import subprocess
+import tempfile
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+MAX = 2**64-1
+
+def cases():
+    for n in (*range(18), 31, 32, 33, 127):
+        a = bytes(range(n))
+        positions = range(n) if n <= 17 else (0,n//2,n-1)
+        changed = (a[:i]+bytes([a[i]^0x80])+a[i+1:] for i in positions)
+        for b in (a, a[:-1], a+b'X', *changed):
+            yield 'text_equal', a, b, 0, 0, int(a==b)
+    for a,b,i,end,value in ((b'abc',b'abc',0,3,7),(b'abc',b'abc',1,2,7),
+            (b'ab',b'abx',0,3,11),(b'abc',b'ab',0,3,2),(b'abc',b'axc',0,3,4),
+            (b'abc',b'xbc',0,3,4),(b'',b'',0,0,7),(b'abc',b'abc',2,1,3),
+            (b'ab',b'ab',MAX,2,MAX)):
+        yield 'prefix_exit',a,b,i,end,value
+    for a,b,i,end,value in ((b'',b'',0,0,173),(b'ax',b'ax',0,2,120),
+            (b'ax',b'ay',0,2,300),(b'ax',b'a',0,2,301),(b'ab',b'xb',1,2,98)):
+        yield 'observed',a,b,i,end,value
+    a,b=bytes.fromhex('80010203040506'),bytes.fromhex('ffdecafed00199')
+    for i,n in ((0,0),(1,0),(0,1),(2,1),(1,2),(MAX,0),(0,MAX)):
+        value=(int.from_bytes(a[i:i+6],'little') ^ int.from_bytes(b[n:n+6],'big')
+               if i+6<=len(a) and n+6<=len(b) else 'err')
+        yield 'read_six',a,b,i,n,value
+
+def run(dest):
+    source = HERE/'cases.vive'
+    names = ('text_equal','prefix_exit','observed','read_fields','read_six','alternate')
+    for name in names:
+        with (dest/(name+'.rs')).open('wb') as out:
+            subprocess.run([CORE/'.lake/build/bin/nativeRust','export',source,name],cwd=CORE,stdout=out,check=True)
+    rows = list(cases())
+    a,b=bytes.fromhex('0080ff010203'),bytes.fromhex('00223344ff')
+    for i,n in ((0,0),(1,1),(3,0),(4,0),(0,2),(2**64-1,0),(0,2**64-1)):
+        expected = (int.from_bytes(a[i:i+3],'big') ^ int.from_bytes(b[n:n+4],'little')
+                    if i+3<=len(a) and n+4<=len(b) else 'err')
+        rows.append(('read_fields',a,b,i,n,expected))
+    for i,n in ((0,0),(0,5),(1,6),(9,3)):
+        rows.append(('alternate',b'',b'',i,n,max(i,n)))
+    def enc(value):return ','.join(map(str,value)) if value else '-'
+    frames=dest/'frames.txt'
+    with frames.open('w') as out:
+        for name,a,b,i,n,y in rows:print(name,enc(a),enc(b),i,n,y,file=out)
+
+    driver='\n'.join('mod '+name+';' for name in names)+'''
+fn bytes(s: &str) -> Vec<u8> {
+    if s == "-" { vec![] } else { s.split(',').map(|x| x.parse().unwrap()).collect() }
+}
+fn main() {
+    let path = std::env::args().nth(1).unwrap();
+    for row in std::fs::read_to_string(path).unwrap().lines() {
+        let fields: Vec<_> = row.split_whitespace().collect();
+        let (a,b) = (bytes(fields[1]),bytes(fields[2]));
+        let (i,n) = (fields[3].parse().unwrap(),fields[4].parse().unwrap());
+        let actual = match fields[0] {
+            "text_equal" => text_equal::evaluate(&a,&b),
+            "prefix_exit" => prefix_exit::evaluate(&a,&b,i,n),
+            "observed" => observed::evaluate(&a,&b,i,n),
+            "read_fields" => read_fields::evaluate(&a,&b,i,n),
+            "read_six" => read_six::evaluate(&a,&b,i,n),
+            "alternate" => alternate::evaluate(&a,&b,i,n),
+            _ => unreachable!(),
+        };
+        let expected = if fields[5] == "err" { None } else { Some(fields[5].parse().unwrap()) };
+        assert_eq!(actual,expected,"{row}");
+    }
+}
+'''
+    (dest/'main.rs').write_text(driver)
+    subprocess.run(['rustc','--edition=2021','-Copt-level=3',dest/'main.rs','-o',dest/'run'],check=True)
+    subprocess.run([dest/'run',frames],check=True)
+    print(len(rows),'borrowed Rust frames',flush=True)
+    subprocess.run(['lake','env','lean','--run',HERE/'Reference.lean',source,frames],cwd=CORE,check=True)
+
+if __name__=='__main__':
+    with tempfile.TemporaryDirectory() as tmp:run(Path(tmp))

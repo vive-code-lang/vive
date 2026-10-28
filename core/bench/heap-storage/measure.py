@@ -25,6 +25,12 @@ def model(n, mode):
     return h,first+extra
 
 
+def storage_counts(_n, mode, arm):
+    if mode in (4, 5):
+        return (2, 0) if arm == "cpp" else (1, 1)
+    return 1, 0
+
+
 if __name__=="__main__":
     compare(HERE,{"heap_word":False,"heap_owner":True},range(8),model,"heap",807611,__doc__,
-            storage_counts=lambda n,m:(1,int(m in (4,5))))
+            storage_counts=storage_counts, cpp=HERE/"clock.cpp")

@@ -32,4 +32,4 @@ def model(n, mode):
 
 if __name__ == "__main__":
     compare(HERE, {"search_word": False, "search_owner": True}, range(8), model,
-            "search", 807113, __doc__, storage_counts=lambda n, mode: (1 + (2 <= mode < 6), 0))
+            "search", 807113, __doc__, storage_counts=lambda n, mode, _arm: (1 + (2 <= mode < 6), 0))

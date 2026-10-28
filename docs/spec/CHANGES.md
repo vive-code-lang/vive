@@ -1,5 +1,13 @@
 # Specification changes
 
+## 0.1-draft.41 - contract revision 40
+
+Core can export a checked, read-only storage procedure directly to safe Rust on 64-bit targets. Live words and shared byte slices become Rust arguments. A successful call returns the declared word outputs in order. Ordinary refusal returns `None`. Checked packed reads cover both six-byte orders. A complete byte-equality loop can use slice equality when its bounds and exit conditions qualify. Partial spans follow the original checked control flow. [Rust admission](../../core/spec/SPEC.md#vc-013) · [Execution and proof](../../core/spec/SPEC.md#vc-016)
+
+This extends the Core host profile under VC-007, VC-013 and VC-016. Existing RustHost schemas keep their calling convention. Surface’s consumed-word lowering from D40 keeps its own admission rules, and a Surface connector for borrowed byte views remains pending. Existing callers need no migration.
+
+The ordinary shared-slice library also gains six catalogue entries under the existing key, order and loan rules. Prefix and suffix stripping return a remainder borrowed from the data slice. [Typed storage](../../core/spec/SPEC.md#vc-007)
+
 ## 0.1-draft.40 - contract revision 39
 
 Surface S-LIBRARY-001 admits ordinary word-only callees that consume private

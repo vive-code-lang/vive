@@ -49,6 +49,13 @@ The ordinary C backend produces standalone executables and can export a checked 
 
 For direct Rust ports, `lake exe nativeRust export FILE PROCEDURE` emits an inline Rust module over the caller's existing records, slices and strings. Host bindings expose borrowed fields; scalar results return without packing or allocation. This route uses a host-specific type table in the shared elaborator and safe Rust lifetime checking. It is separate from the System value universe and has no native correspondence theorem. [Rust host interface and example](bench/defradb-ordering/INTEROP.md#direct-rust-host-data)
 
+For a program that imports `storage`, the same Rust command checks the Values
+source and emits `evaluate` over borrowed `&[u8]` inputs and word scalars.
+Success returns `Some` with the declared result words. Refusal returns `None`.
+This target supports read-only byte and word leaves. A checked comparison loop
+can use Rust slice equality when both views cover the span. Partial views take
+the original scalar branches. [Borrowed byte examples](bench/optimizer/byte-equality/cases.vive)
+
 The opt-in `nativeOwn` target exports the separate experimental owning-host
 profile for admitted non-Copy Rust values inside ordinary Vive owners. Its
 [build/export guide](tools/host_owned/README.md) includes the renderer, target
