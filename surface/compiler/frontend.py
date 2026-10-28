@@ -393,6 +393,8 @@ class Parser:
                 if formal.text in names:
                     fail('S_DUPLICATE', 'duplicate forwarding binding', formal)
                 names.add(formal.text)
+                if self.token.text == '-':
+                    fail('S_FORWARD', 'forwarding bindings require unsigned scalar literals', self.token)
                 value = self.expression()
                 if value.kind not in ('int', 'bool'):
                     fail('S_FORWARD', 'forwarding bindings require scalar literals', value.token)

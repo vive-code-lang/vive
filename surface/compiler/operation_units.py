@@ -108,6 +108,9 @@ def check_call(checked, node, fn):
 
 def emit_unit(checked, entry):
     """Emit one private typed procedure; this is deliberately not a host export."""
+    if hasattr(checked, 'operation_literal_units'):
+        from .operation_forwarding import emit_unit as emit_forwarded
+        return emit_forwarded(checked, entry)
     from .frontend import Emitter, OutcomeType, Token
     fn = checked.functions.get(entry)
     if fn is None or fn.public or entry not in checked.operation_functions:

@@ -37,7 +37,8 @@
     "explicit public copyable Result/named-sum inputs with closed APIs and tag/active-domain/zero-padding guards before exported entry bodies",
     "ordinary word-only Core calls may consume distinct scalar snapshots on either exit; existing owner/transition scalar retention gates remain",
     "private explicit checked Core word instances with finalizer-derived buffer/opaque owner types and nominal Surface/module identities",
-    "Experimental private typed units: one retained exact word-slice view plus a both-exit consumed incoming duty; pending trap rejection and no automatic finalizer (S-OWNER-007)"
+    "Experimental private typed units: one retained exact word-slice view plus a both-exit consumed incoming duty; pending trap rejection and no automatic finalizer (S-OWNER-007)",
+    "Experimental private whole-operation forwarding: literal-bound retained words, complete exact-view ordinary exits, no public/host grant; paired D52 publication pending"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -293,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "private-forwarding-source-gates-prepared",
-    "summary": "Private whole-operation forwarding has frozen source/refusal and CLI boundary gates. The concise direct-Core control passes the unchanged runtime oracle; source implementation publication awaits the reserved D52/C51 slot after Core handback.",
+    "status": "private-forwarding-local-freeze",
+    "summary": "Local implementation and immediate contract guide are frozen for committed-source qualification. Do not publish the source-admission commits until Core explicitly hands back D51 and the paired D52/C51 files are updated.",
     "paths": [
       "surface/compiler",
       "surface/tests/operations",
@@ -303,15 +304,14 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Receive and review Core D51 handback without changing its claimed shared files",
-      "Publish the bounded private forwarding implementation with complete private context and paired D52/C51 contracts",
-      "Replay committed Surface source through CLI/Core/reference/native and retain evidence separately from Core controls",
-      "Compare the concise Core control and required provider/context costs; keep the minimum whole-agent gate open",
-      "Freeze branch-local custody and complete lifecycle behavior before admitting operation-result composition"
+      "Rebuild Core tools at the frozen source revision and run forwarding.py plus control.py --surface into fresh directories",
+      "Retain the committed-source reports and run pinned source accounting; keep whole-agent and held-out gates open",
+      "Wait for explicit Core D51 handback, review/preserve the public compiler, then apply D52/C51 to both specs and the manifest",
+      "Publish only after paired documentation and affected conformance checks; notify the board and continue branch-composition controls"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "687831dcfdcc6d6a0d74a77b1b41ee05f330a15d"
+    "published_checkpoint": "cc2f9f06033a2b3882b266f4ff69a210822cc5f7"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1694,6 +1694,16 @@
       "surface_source_compiled": false,
       "origin": "Locally reconstructed from Core reviewer inline body and original private header; separate peer observations remain attributed"
     },
-    "next_composition_plan": "docs/research/operation-source-boundary.md#the-next-gate-is-composition-not-a-shorter-alias-alone"
+    "next_composition_plan": "docs/research/operation-source-boundary.md#the-next-gate-is-composition-not-a-shorter-alias-alone",
+    "private_forwarding": {
+      "status": "local-source-freeze; paired publication pending",
+      "implementation": "surface/compiler/operation_forwarding.py",
+      "guide": "surface/tests/operations/split/README.md#private-source-forwarding",
+      "source_corpus": "surface/tests/operations/split/forwarding-source.json",
+      "admission_receiver": "surface/tests/operations/split/forwarding.py",
+      "runtime_receiver": "surface/tests/operations/split/control.py --surface",
+      "independent_review": "Opus 5.5 max: no confirmed compiler defect in supplied scope; runner/assertion/artifact findings repaired; full-source contract omission resolved",
+      "limits": "No stored owning product, arbitrary body, imported pending unit, host owning transport or async adapter"
+    }
   }
 }

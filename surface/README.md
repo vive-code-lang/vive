@@ -13,6 +13,12 @@ also accepts one incoming view-dependent duty and a checked consuming terminal.
 It rejects paths that abandon that duty, then emits a private Core procedure.
 This adds neither a host owning ABI nor general asynchronous cleanup.
 
+Private [whole-operation forwarding](tests/operations/split/README.md#private-source-forwarding)
+also derives a complete checked provider contract: `finish = core.target_first(value:0);`.
+Both ordinary owning exits and exact view dependencies remain explicit in
+authoring context. It emits a private typed unit; stored products, destructuring,
+general operation bodies and host exports remain outside this profile.
+
 ## Start here
 
 ```sh

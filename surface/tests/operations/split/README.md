@@ -110,11 +110,11 @@ mutations. The [runtime record](../../../../docs/spec/results/surface-operation-
 retains every command and observation. The earlier draft path mistake when
 invoking Lean is a failed local preflight, not part of this successful cohort.
 
-`forwarding-candidate.vive` preserves a shorter, also unimplemented alternative.
-It proposes deriving the full contract from the provider while binding only the
-local scalar, using a future extension of static forwarding. The
+`forwarding-candidate.vive` preserves the shorter whole-contract alternative,
+now admitted by the bounded private profile described below. It derives the
+full contract from the provider while binding only local scalar inputs. The
 [comparison plan](../../../../docs/research/operation-source-boundary.md#compare-whole-contract-forwarding-before-adding-product-machinery)
-keeps namespace resolution, API visibility and complete token accounting open.
+retains the earlier design comparison and complete token-accounting requirements.
 
 The optional `--planned` receiver route now queries the real public provider,
 projects the complete operation contract, specializes `value:0`, and generates
@@ -166,3 +166,49 @@ alone is weaker: a provider may change its retained word before returning.
 rejected literal Core call. Surface specialization keeps a private local for
 such providers, then discards that local on both ordinary exits. Do not replace
 it universally with a direct literal merely to shorten generated code.
+
+## Private source forwarding
+
+```vive
+module completion;
+finish = core.target_first(value:0);
+```
+
+```sh
+./surface/vive emit-core-unit \
+  surface/tests/operations/split/forwarding-candidate.vive --entry finish \
+  --core-library core/bench/resource/owned-read/protocol.vive \
+  --output /tmp/completion.vive
+core/.lake/build/bin/vive check /tmp/completion.vive
+```
+
+Core's pinned Lake must be available; use `--lake /path/to/pinned/lake` when it is
+not on PATH. `--core-query compiled` selects its compiled declaration engine.
+Source checking alone reports `core_admission: not-run`; the second command
+admits the generated private unit. It is not a native or public Surface entry.
+
+The module contains private provider forwardings only: no local types, ordinary
+bodies, imports, resource capture or public declarations. An explicit ordinary
+Surface import named `core` retains its existing resolution and does not select
+this profile. Bind every word input by name to a literal within the existing
+Surface bound; the provider must retain it on both exits. Exact closed types,
+view anchors, all unbound roles and ordinary exit sets come from the checked
+public declaration. No private issuer or constructor becomes accessible.
+
+For this operation, success returns backing and a live LateAck; refusal returns
+the original read. Both consume the receipt. The one exact root remains live.
+There is no scalar Result encoding, stored product, synthesized finalizer or
+extra failure edge. The explicit `candidate.vive` product remains unimplemented.
+
+`surface/tools/context.py` exposes the selected private contract; `--format
+source` includes every alias's complete contract alongside the source file.
+Public `api`, standalone execution and both host export strategies reject these
+units. Function-body edits reject forwarding declarations because no body exists.
+
+`forwarding.py` runs the frozen five positive and sixteen negative sources,
+actual Core admission, private/host/exact-view boundaries and retained-word
+writeback. Each Core case has a separate retained input. `control.py --surface`
+then compiles the real source before running the unchanged reference/native
+receiver and three admitted policy mutants. Keep its report separate from the
+hand-Core and internal-plan records. Optimized Python is rejected rather than
+silently disabling the evidence checks.

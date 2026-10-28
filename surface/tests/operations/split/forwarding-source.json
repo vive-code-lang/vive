@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "prospective source admission; currently unimplemented",
+  "status": "Frozen requirements, admitted by the private whole-operation forwarding development profile",
   "origin": "Frozen requirements before source admission; expected diagnostics belong to the proposed profile, not current unsupported-syntax errors. Literal bounds, privacy and complete custody remain mandatory.",
   "positive": [
     {

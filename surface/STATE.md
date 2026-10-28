@@ -22,6 +22,21 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+**Local source freeze; publication is held for the paired D52/C51 update.**
+The private forwarding implementation, source/context tests and immediate
+[contract guide](CORE_INTERFACE.md#private-whole-operation-forwarding) are ready
+for committed-source qualification. Rebuild tools at this source revision, run
+`forwarding.py` and `control.py --surface` into fresh ignored directories, and
+retain their reports separately. The counting tool requires those clean records.
+Core still owns the shared D51 files; do not publish this local feature until
+its explicit handback and the reserved paired D52 update are complete.
+
+The independent read-only Opus review found no confirmed compiler defect in its
+supplied scope. Its evidence-runner findings are fixed: optimized Python rejects,
+each Core input remains separately replayable, and full-source replies retain
+every displayed operation contract. The older uncommitted preflights remain
+preflights. The last public checkpoint is `cc2f9f06`.
+
 Core review supplied the stronger `direct-literal.vive` control. Its separate
 local replay at `a0c82ac8` passes 6/48 and three mutants (18/18), with the same
 receipts and byte-identical C as the initialized-local control. The compact

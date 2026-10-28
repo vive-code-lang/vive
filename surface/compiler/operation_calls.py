@@ -1,4 +1,4 @@
-"""Bounded exact-view plans; only consuming terminals have a Surface connector.
+"""Bounded exact-view plans for private terminal units and whole-call forwarding.
 
 Preserve complete checked Core exits and root identities. This projection grants
 no construction, disposal, fault-freedom or host authority; emitted source must

@@ -369,9 +369,10 @@ source/transport profile. D47/C46 and the admitted word-only contract are unchan
 The internal `operation_calls` projection preserves one exact retained word-slice
 root, closed opaque phase types, ordered formal roles and both whole exits. Its
 slot identities distinguish equal-looking views. The bounded private typed-unit
-route below uses only its one-view, one-duty, both-exit consuming terminal shape.
-Other split-return plans remain internal projections and grant no disposal,
-private construction, fault or host authority. The [source neighbors and query
+terminal route below uses its one-view, one-duty, both-exit consuming shape.
+Whole-operation forwarding additionally preserves complete split-return plans;
+neither route grants disposal, private construction, fault or host authority.
+The [source neighbors and query
 checks](tests/operations/source/README.md) preserve the broader pending boundary.
 
 ### Private incoming-duty units
@@ -396,3 +397,33 @@ host transport. No source constructor, imported pending resource, split owning
 return, cancel/wait policy or asynchronous adapter is added. The [frozen receiver
 and independent peer control](tests/operations/retire/README.md) keep their source,
 reference, native and provider-refusal evidence separate.
+
+### Private whole-operation forwarding
+
+A standalone module may declare `finish = core.target_first(value:0);` using an
+explicit checked `--core-library`. An existing Surface import named `core` keeps
+its ordinary meaning. Otherwise this qualifier selects the provider, and the
+module admits only private forwarding declarations with no imports or local
+types. General bodies, public entries and imported operation units reject.
+
+Every word role must be an incoming value retained on both ordinary exits and
+bound by name to a literal in `0..4294967295`. Remaining roles have their complete
+closed types, order, entry/exit occupancy and exact root dependencies. The one
+`slice<word>` root remains live on both exits. Opaque ordinary nominal roles may
+be phase-indexed; alternate/paired/projected dependencies, constructible or
+host-owned nominals, generic procedures and finite families remain unsupported.
+
+The emitter uses private local words because retention does not imply read-only
+access. The provider may update them; the wrapper drops them on both exits.
+Success and refusal flatten directly to separate typed Core slots. For
+`target_first`, success returns backing plus LateAck; refusal returns the
+original Read<Both>. Both spend the target receipt and retain the exact view.
+No scalar Result tag, stored product, runtime allocation or third trap edge is
+introduced. Ordinary Core admission remains mandatory.
+
+Selected structured context lists complete roles and an omission count.
+Full-source context includes a contract for every alias it displays. Neither
+format treats its source revision as a provider/compiler pin. Ordinary public
+`api`, standalone execution and host exports stay closed to these private units.
+The [source and receiver guide](tests/operations/split/README.md#private-source-forwarding)
+keeps source admission, native behavior and external-completion guarantees distinct.

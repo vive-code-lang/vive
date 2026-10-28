@@ -26,6 +26,17 @@ def nodes(value):
 def describe(checked, entry, expand=(), dependencies=False):
     """Close types/signatures, not behavior or flow-sensitive resource duties."""
     bodies = {entry, *expand}
+    if hasattr(checked, 'operation_literal_units'):
+        records = {}
+        for name in sorted(bodies):
+            if name not in checked.operation_literal_units:
+                raise EditError('E_ENTRY', f'operation forwarding does not exist: {name}')
+            records[name] = dict(checked.operation_contract(name), body='static private Core forwarding')
+        return dict(module=checked.module, entry=entry, functions=records, callers=[],
+            omitted_functions=len(checked.functions)-len(records),
+            boundaries=dict(signatures='complete ordinary exit roles, not behavior summaries',
+                custody='exact declared anchors and branch roles; no runtime event authentication',
+                core_admission='not-run', revision='source bytes only; compiler and libraries unbound'))
     for name in sorted(bodies):
         fn = checked.functions.get(name)
         if fn is None:
@@ -146,6 +157,11 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     # when returning every source file; a size fallback cannot conceal an error.
     source = {key: result[key] for key in ('profile', 'revision', 'validation', 'module', 'entry', 'boundaries')}
     source.update(format='source', files=graph.source_files(), **revision_scope(root))
+    if hasattr(checked, 'operation_literal_units'):
+        # Every alias visible in a full-source reply needs its owning contract,
+        # even when the selected structured reply would omit that declaration.
+        source['operation_contracts'] = describe(checked, entry, checked.operation_literal_units)['functions']
+        source['omitted_functions'] = 0
     if output_format == 'source':
         return source
     # No tokenizer dependency in the tool. UTF-8 length is only a transport-size

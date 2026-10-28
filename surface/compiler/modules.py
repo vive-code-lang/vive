@@ -129,6 +129,15 @@ class Graph:
             return depths[module.path]
         if depth(entry) > MAX_DEPTH:
             fail('S_LIMIT', 'module graph depth budget exceeded', entry.parser.token)
+        from .operation_forwarding import OperationForwardings, selects_provider
+        for module in self.modules.values():
+            if module is not entry and selects_provider(module):
+                fail('S_OPERATION', 'private Core operation units cannot be imported', module.parser.token)
+        if selects_provider(entry):
+            checked = OperationForwardings(entry, library)
+            if not self.unchanged():
+                fail('S_STALE', 'source changed during checking', entry.parser.token)
+            return checked
         if not entry.parser.imports and entry.parser.public.isdisjoint(entry.parser.resources):
             for fn in entry.functions.values():
                 if fn.forwarding is not None:
