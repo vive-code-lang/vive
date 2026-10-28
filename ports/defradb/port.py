@@ -70,7 +70,12 @@ def install_native_db(checkout: Path, core: Path, surface: Path | None) -> None:
 def install_native_storage(checkout: Path, core: Path) -> None:
     storage = checkout / "crates/storage"
     (storage / "vive-native").mkdir()
-    install_native_archive(storage, core, [("unique_owner_equal", HERE.parents[1] / "core/std/byte_order.vive", "byte_equal")])
+    shutil.copyfile(HERE / "doc_index_key/binding.rs", storage / "src/keys/vive_doc_index_key.rs")
+    subprocess.run(["git", "apply", HERE / "doc_index_key/upstream.patch"], cwd=checkout, check=True)
+    install_native_archive(storage, core, [
+        ("unique_owner_equal", HERE.parents[1] / "core/std/byte_order.vive", "byte_equal"),
+        ("doc_index_key", HERE / "doc_index_key/key.vive", "doc_index_key"),
+    ])
 
 
 def install_native_archive(crate: Path, core: Path, exports: list[tuple[str, Path, str]]) -> None:
