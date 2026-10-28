@@ -1,0 +1,92 @@
+import ../../std/owned_deque.vive
+
+resource Duty payload:owner
+
+private proc push in q:Deque<Duty> id:word front:word ok = err =
+  locals item:Duty box:owner tail:word
+  xor tail id 90
+  owner.from box id tail ?
+  pack item box
+  eq front 0 -> back first
+first:
+  call deque_push_front<Duty> q item -> done retained
+back:
+  call deque_push_back<Duty> q item -> done retained
+done:
+  return ok
+retained:
+  unpack item box
+  drop box
+  return err
+end
+
+# The mandatory item stays in the ring while its reference outlives the cursor.
+private proc pick in root:ref<Deque<Duty>> start:word stop:word back:word id?:word ok = id err =
+  locals it:DequeIter<Duty>@root held:ref<Duty> box:ref<owner>
+  call deque_range<Duty> root start stop it else invalid
+  eq back 0 -> first last
+first:
+  call deque_iter_next<Duty> root it held -> read empty
+last:
+  call deque_iter_next_back<Duty> root it held -> read empty
+read:
+  drop it
+  ref.field box held payload
+  ref.load id box 0 else bad
+  drop box
+  drop held
+  return ok
+bad:
+  drop box
+  drop held
+  return err
+empty:
+  drop it
+  set id 17
+  return ok
+invalid:
+  set id 19
+  return ok
+end
+
+proc held_range in a:word b:word plan:word back:word result?:word ok = result err =
+  locals q:Deque<Duty> root:ref<Deque<Duty>> item:Duty box:owner start:word stop:word cap:word done:word id:word h:word
+  set cap 2
+  set done 0
+  set h 7
+  call deque_init<Duty> q cap else refused
+  call push q a 1 else clean
+  call push q b 0 else clean
+  select.eq start plan 0 0 1
+  select.eq stop plan 2 1 2
+  eq plan 3 -> outside inverted
+outside:
+  set stop 3
+  jump view
+inverted:
+  eq plan 4 else view
+  set stop 0
+view:
+  ref.local root q
+  call pick root start stop back id else bad_root
+  drop root
+  mul h h 33
+  add h h id
+  set done 1
+  jump clean
+bad_root:
+  drop root
+clean:
+  call deque_pop_back<Duty> q item else empty
+  unpack item box
+  drop box
+  jump clean
+empty:
+  call deque_release_empty<Duty> q -> released clean
+released:
+  eq done 1 else refused
+  set result h
+  return ok
+refused:
+  return err
+end

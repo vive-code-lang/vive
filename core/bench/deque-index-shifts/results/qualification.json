@@ -1,0 +1,14 @@
+{
+  "source": "57dc27389a461b96bcb31cb892bb0b78ee6e00f8",
+  "cells": 48,
+  "attempted_pairs": 500,
+  "accepted_pairs": 384,
+  "accepted_children": 768,
+  "min_cpu_wall": 0.9901195120538426,
+  "max_sibling_ticks": 0,
+  "sample_children": 1192,
+  "observed_ids": 1194,
+  "remaining": [],
+  "exact_matched_inputs": 8,
+  "point_ns": 1793179445527234212
+}

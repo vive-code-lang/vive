@@ -1,0 +1,18 @@
+{
+  "base": "7a0b709c4e0544748d1dbf387b11cac78178f560",
+  "production": "dc5ee6e9205c81d249fae36ac692d29cf0f3cc9c",
+  "selected_functional": "97c7ef419749c5a731fc669c3a015318c3ab8d07",
+  "compiler": "766d4f4370b21951e6c5120e17d459397a77e362",
+  "actual_measured_scalar": "d6a843a82dc85edd5e195fa00ca99fe686963e91",
+  "experimental_bulk": "b40ae4215f016a44d5e4b81efa82dd61189548f5",
+  "measured_rust": "1.88.0",
+  "rows": 49,
+  "refs": 47,
+  "unique_declarations": 34,
+  "missing": 15,
+  "current_raw_equal": 19,
+  "current_products": 26,
+  "current_path_normalized_rust": 7,
+  "original_scored_scalar_rust": 8,
+  "retimed": 0
+}
