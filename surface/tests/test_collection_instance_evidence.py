@@ -20,6 +20,20 @@ class CollectionInstanceEvidence(unittest.TestCase):
         self.assertEqual(set(records), {'clang', 'gcc'})
         for record in records.values(): evidence.validate(record)
 
+    def test_current_core_replay_preserves_observations(self):
+        current = evidence.expand(json.loads(REPORT.with_name(
+            'surface-collection-instances-current.json').read_text()))['qualified']
+        self.assertEqual(set(current), {'clang', 'gcc'})
+        for cc, record in current.items():
+            evidence.validate(record)
+            for field in ('reference', 'native', 'controls'):
+                self.assertEqual(record[field], self.records()[cc][field])
+        core_spec = importlib.util.spec_from_file_location('vector_evidence', HERE/'collections/vector/evidence.py')
+        core_evidence = importlib.util.module_from_spec(core_spec); core_spec.loader.exec_module(core_evidence)
+        core = json.loads(REPORT.with_name('surface-collection-core-current.json').read_text())
+        pin = 'da457d385908ce08b4ebfb28fe5a190e246f3007'
+        core_evidence.validate_core(core, source=pin, tools=pin)
+
     def test_missing_or_changed_observations_reject(self):
         for kind in ('value', 'allocation', 'leak', 'module', 'total'):
             with self.subTest(kind=kind), self.assertRaises((AssertionError, KeyError)):
