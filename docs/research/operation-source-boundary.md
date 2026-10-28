@@ -131,3 +131,41 @@ The first [source neighbors](../../surface/tests/operations/source/README.md) ex
 thirteen actual Core positive/misuse pairs before Surface admission changes.
 They include Core-authored disposal examples and the equal-empty-view control.
 This source gate is separate from S1 histories and native behavior qualification.
+
+## Incoming validation is a custody edge
+
+A private procedure that receives a pending duty cannot apply an ordinary
+scalar entry guard and then abandon that duty on guard failure. This matters
+before an operation as well as after one. A domain annotation does not authorize
+an exceptional exit, even if the eventual operation would consume the duty.
+
+The first incoming-duty proposal therefore accepts no scalar input beside its
+one view and duty. Checked local literals can supply a later operation's scalar
+arguments without creating an unhandled entry failure. This is a bounded
+bring-up choice, not a permanent ban on values next to resources.
+
+A richer connector needs a complete contract for each boundary:
+
+| Boundary | What must remain accounted for |
+| --- | --- |
+| Input validation before a call | Every incoming duty and receipt; validation has not executed the provider |
+| `target_first` success | Returned backing and a separate live late-ack duty; the input read and receipt are consumed |
+| `target_first` refusal | The original read duty; the receipt is already consumed |
+| Failure after success | Both returned backing and the late-ack duty, unless an admitted action has already transferred or consumed each |
+
+Three mechanisms merit comparison: an explicit validation outcome returning all
+incoming values; validation before an issuer mints or transfers the duties; or a
+separately checked refined-input boundary that makes the failing edge impossible.
+The first changes the result shape, the second requires a callable staging
+interface, and the third requires a real refinement contract across Core calls.
+None is supplied by merely assuming that an agent will pass a valid integer.
+
+For the next split-result source fixture, keep the operation value a checked
+local literal and freeze the distinct success/refusal live sets first. Its
+linear success contains the returned backing and LateAck; its refusal contains
+the original Read<Both>. A whole-result forwarding or immediate match must
+preserve those roles. Returning the buffer never implies that the identity may
+be reused. Tests must also reject a scalar failure before transfer, a failure
+that drops LateAck after returning backing, and a refusal that resurrects the
+consumed receipt. These are source-contract requirements, not a newly admitted
+Surface outcome or a proof of external quiescence.
