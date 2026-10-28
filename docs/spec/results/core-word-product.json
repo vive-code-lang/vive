@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "contract": "VC-001",
+  "profile": "typed storage",
+  "source": {
+    "paired_parent": "ea93383d12bee53c463530370f1081f6deb45c24",
+    "preceding_compiler": "e35c172bb7dc4cc33f57050fd8b791bc5146ebe5",
+    "compiler": "1835aeecac38a9bef08628b54c3ee305bb728c30",
+    "library": "a90a4aa9cf158dec15896aa69a92a833a7e431c3",
+    "qualified_compiler_prototype": "04037787e60c877d87339f75ac8bd2a011ce874c",
+    "qualified_d48_code": "5b143ba65f921bb4189753cfbecc83f368f8efdb",
+    "reference": "core/Vive/Values/IR.lean",
+    "proof": "core/Vive/Values/WordProductBounds.lean",
+    "example": "core/spec/examples/storage-word-product.vive"
+  },
+  "reconstruction": "high * 2^64 + low = unsigned(a) * unsigned(b)",
+  "independent_compiler_qualification": {
+    "pairs_per_implementation": 49892,
+    "same_slot_squares_per_implementation": 214,
+    "implementations": [
+      "checked Reference",
+      "safe generated Rust",
+      "Rust 1.88 u128",
+      "GCC 13 wide",
+      "GCC 13 portable",
+      "Clang 18 wide",
+      "Clang 18 portable"
+    ],
+    "largest_word_square": {
+      "high": "18446744073709551614",
+      "low": "1"
+    },
+    "rejected_sources": [
+      "nonword operand",
+      "duplicate output slot"
+    ]
+  },
+  "publication_issuer": {
+    "source": "a90a4aa9cf158dec15896aa69a92a833a7e431c3",
+    "builds": [
+      "nativeC, nativeRust, vive and the reconstruction proof",
+      "default Lake build",
+      "nativeOwn and declarations"
+    ],
+    "public_theorem_audit": "6963 public theorem declarations checked; axioms: [propext, Quot.sound, Classical.choice]",
+    "client_C_products_equal_to_qualified_prototype": 10,
+    "safe_Rust_rescale_product_equal": true,
+    "finite_float_family_checked": true
+  },
+  "paired_acceptance": {
+    "paired_doc_input": "987f49dac9b555f451ab12e6d682c5c724df5ba6",
+    "source_case": {
+      "status": "ok",
+      "result": 1
+    },
+    "fixture_count": 97,
+    "bounded_sum_inputs": 23,
+    "native_storage": 8,
+    "rust_host": 4,
+    "atlas_pages": 287,
+    "atlas_links": 50272,
+    "chromium_views": 16,
+    "cold_c_and_rust_equal": true
+  }
+}

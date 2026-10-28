@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.48 / contract 47.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c543ed8c44c605cdf425e3caca3e79a222aced`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.49 / contract 48.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c543ed8c44c605cdf425e3caca3e79a222aced`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -112,6 +112,8 @@ Ordinary System slots have kind `vacant`, `word` or `owner`. A bare slot name in
 Typed storage also uses wrapping words. Rust-host words render as `u64` with wrapping operations. This does not settle Surface's numeric defaults or expose host layout as a wire codec. The source and native ABI of each profile remain distinct contracts.
 
 In typed storage, `private proc name<T:float>` declares an ordinary private procedure with one type parameter ranging over exactly `f32` and `f64`. Core substitutes each precision into its formals, locals and call type arguments, including nested storage types. Both concrete bodies must pass the ordinary instruction, exit and ownership checks even when neither is called. Within its defining module, a call selects one precision directly or forwards the parameter of another such family. Each native export lowers the bodies reachable from its concrete entry. [Finite float example](../bench/declarations/finite-float.vive)
+
+In typed storage, `mulhi dst a b` reads both unsigned 64-bit word operands and writes the upper word of their mathematical product to `dst`. The result is `floor((a * b) / 2^64)` and is defined for every pair of words. The ordinary `mul` instruction supplies the lower word. The standard library's `product` procedure returns both. For example, squaring `0xffffffffffffffff` gives `0xfffffffffffffffe` in the high word and `1` in the low word. [Word product library](../std/word_product.vive) · [Executable example](examples/storage-word-product.vive)
 
 ## Procedures, contexts and control
 
@@ -1027,7 +1029,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
-| [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. | scalar-0-only |
+| [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi. | scalar-0-only |
 | [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering; a checked storage word can initialize a private binding once on entry across ordinary control flow | scalar-0-only |
 | [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | scalar-and-copyable-outcome-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets | copyable-outcome-word-boundary |
 | [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | two-owner-explicit-word-instances | System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy | bounded-synchronous-module-owners |

@@ -22,6 +22,7 @@ private def binary (f : Bin) (a b : Arg) : String :=
   match f with
   | .add => s!"{x}.wrapping_add({y})" | .sub => s!"{x}.wrapping_sub({y})"
   | .mul => s!"{x}.wrapping_mul({y})" | .xor => s!"{x} ^ {y}"
+  | .mulHi => s!"((u128::from({x}) * u128::from({y})) >> 64) as u64"
   | .band => s!"{x} & {y}" | .bor => s!"{x} | {y}"
   | .shl => s!"{x}.wrapping_shl({y} as u32)" | .shr => s!"{x}.wrapping_shr({y} as u32)"
   | .order => s!"u64::from({x} >= {y}) + u64::from({x} > {y})"

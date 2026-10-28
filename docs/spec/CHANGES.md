@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.49 - contract revision 48
+
+Typed storage can read the upper word of an unsigned 64-bit multiplication with `mulhi`. An ordinary Vive library combines it with the existing low-word multiply. Surface multiplication retains its declared-domain checks. [Core rule](../../core/spec/SPEC.md#vc-001) · [Executable square of the largest word](../../core/spec/examples/storage-word-product.vive) · [Compiler and library qualification](results/core-word-product.json)
+
 ## 0.1-draft.48 - contract revision 47
 
 A private Core procedure can declare one parameter `T:float`. Core checks its body at both `f32` and `f64`, including each ordinary exit and the handling of live resources on fault. A concrete call reaches the body for its own precision. The defining module's declaration query reports the authored family once, with its finite domain. Public queries omit that family. [Core rules](../../core/spec/SPEC.md#vc-001) · [Defining-module example](../../core/bench/declarations/finite-float.vive)

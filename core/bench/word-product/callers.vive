@@ -1,0 +1,15 @@
+import ../../std/word_product.vive
+
+proc product_high in a:word b:word hi?:word ok = hi err =
+  locals lo:word
+  call product a b hi lo ?
+  drop lo
+  return ok
+end
+
+proc product_low in a:word b:word lo?:word ok = lo err =
+  locals hi:word
+  call product a b hi lo ?
+  drop hi
+  return ok
+end

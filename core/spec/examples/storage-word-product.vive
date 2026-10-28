@@ -1,0 +1,12 @@
+import ../../std/word_product.vive
+
+proc main in out?:word ok = out err =
+  locals input:word high:word
+  set input 0xffffffffffffffff
+  call product input input high out ?
+  eq high 0xfffffffffffffffe -> done mismatch
+done:
+  return ok
+mismatch:
+  fault
+end
