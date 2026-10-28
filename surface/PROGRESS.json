@@ -293,7 +293,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "corrected-resource-pilot-qualified-ready",
-    "summary": "The original resource diagnostic is retained with all six behavior passes and mixed model/usage limitations. Corrected v2 qualification passes seven controls and eight policy mutants at coherent D47 tools8ddef579; the full343 Surface suite passes. Publish and start a separately frozen corrected cohort, then continue reviewed operation-boundary source neighbors.",
+    "summary": "Original resource diagnostic retained with six behavior passes and mixed model/usage limitations. Corrected v2 qualification repeats all seven controls and eight mutants at coherent joined source/tools9b94ea41, preserving D47 and deque4c931864. All343 Surface tests pass. Publish and start a separately frozen corrected cohort; then continue reviewed operation-boundary source neighbors.",
     "paths": [
       "surface/authoring/resource-pilot",
       "surface/tests/test_resource_pilot_accounting.py",
@@ -1470,7 +1470,17 @@
       "wrapper_only_release_controls": 1,
       "reference_observations": 1044,
       "native_observations": 4176,
-      "admitted_policy_mutants": 8
+      "admitted_policy_mutants": 8,
+      "reconciled": {
+        "source": "9b94ea4152327f46072df3c31ed0d59d20993ccc",
+        "tools": "9b94ea4152327f46072df3c31ed0d59d20993ccc",
+        "report": "docs/spec/results/surface-resource-agent-qualification-v2-reconciled.json",
+        "reference_observations": 1044,
+        "native_observations": 4176,
+        "controls": 7,
+        "admitted_policy_mutants": 8,
+        "reason": "Preserve upstream checked deque4c931864 and rerun against the joined full-Core source pin; compiler/vector/compaction sources unchanged"
+      }
     },
     "latest_unit_groups": 343
   },

@@ -37,7 +37,11 @@ D47 and the benchmark-only carry are merged normally; coherent source/tools
 Reference / 4,176 native observations and eight admitted policy mutations.
 All 343 Surface tests pass; four affected byte-map source cases pass, and the
 public owned-read query is byte-identical to the original tools. No corrected
-model request has run yet. Publish and run a separate frozen v2 cohort.
+model request has run yet. The same qualification repeats after the deque carry
+at coherent source/tools `9b94ea41`; its separate record preserves the original
+`8ddef579` run. Compiler, vector and compaction source files are unchanged by
+the carry, and the complete deque library passes Core checking. Publish and run
+a separate frozen v2 cohort.
 Do not overwrite the original diagnostic or relabel its native execution.
 
 The [operation source boundary](../docs/research/operation-source-boundary.md)

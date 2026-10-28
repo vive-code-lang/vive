@@ -18,6 +18,11 @@ control pass **1,044 Reference / 4,176 native observations**. The same eight
 admitted wrong-policy controls are detected. The [separate v2 record](../../../docs/spec/results/surface-resource-agent-qualification-v2.json)
 preserves that run; it is not another model cohort. No corrected model request
 has run at this checkpoint.
+The same seven controls and eight mutants repeat after the deque carry at
+source/tools `9b94ea41`, with identical expected observations. Its [reconciled
+record](../../../docs/spec/results/surface-resource-agent-qualification-v2-reconciled.json)
+keeps that execution separate from `8ddef579`; the compiler, vector and compaction
+source files were unchanged by the carry.
 
 The original qualification at source/tools `1431e7cc` has six client controls passing **852 Reference /
 3,408 native observations**. Eight admitted wrong-value or wrong-allocation
