@@ -673,12 +673,17 @@ Seven source pairs and 6 Reference/36 native observations qualify that boundary;
 a separate 8/48 holdout observes the actual next generation through MAX and
 detects a constant-generation provider. The physical adapter remains separate.
 
-Next derive a bounded internal nested-call plan from fresh checked declarations.
-Every call must bind all formals to exact lexical slots, preserve unrelated live
-duties, and carry both ordinary exits. Nested leaves returning through the same
-outer exit must agree on the complete live set and positional result contract.
-Keep disposal explicit and raw-word arithmetic unavailable; preserve finite
-frame/action budgets. Compare the generated unit with the independent client
-and both observers before choosing a public spelling or requesting paired-spec
-admission. Core's forthcoming five-exit parallel construct is a separate target,
-not automatically part of this two-exit operation profile.
+The [bounded internal tree](tests/operations/settlement/nested/README.md) now
+derives from fresh checked declarations and matches both independent receivers
+at `6ea6e1ee`. Every call binds complete formals to exact frame slots, preserves
+ambient duties and carries both ordinary exits. Leaves of an outer exit agree
+on complete live membership; return-list permutations preserve result order.
+Explicit disposal and finite budgets remain, with no raw-word arithmetic.
+
+Before public spelling, qualify forced callee-refusal continuations, an unrelated
+anchored-duty differential case and fresh provider signature edits. Compare
+explicit declared results with the current private-frame representation without
+inventing extra resource-instance equality. Core's now-published five-exit
+parallel construct is a separate integration target. The paired D55 references
+have been handed back for a later Surface edition; internal experiments alone
+do not change their public grammar or admission.

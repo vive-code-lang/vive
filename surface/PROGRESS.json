@@ -294,21 +294,24 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "settlement-controls-qualified",
-    "summary": "Selected-query published349eae40. Hand-Core settlement and actual-generation holdouts are qualified, including stale/fresh retry, exact-view rejection, real allocation refusal and detected constant generations. Incoming111a0287/ac4b4e3b preserved and affected receivers repeated unchanged. All450 Surface unit tests and paired static checks pass. No Surface nested calls admitted.",
+    "status": "internal-nested-operations-qualified",
+    "summary": "Internal trees match independent hand-Core receivers at6ea6e1ee: settlement6/36 and12/12 controls; generation8/48 and24/24. Fresh checked queries, exact frame duties and 28 malformed neighbors retained. Public nesting is pending. D55 handback accepted; Core worker/session work and later54498ae9 preserved.",
     "paths": [
+      "surface/compiler/operation_trees.py",
       "surface/tests/operations/settlement",
+      "surface/tests/test_operation_trees.py",
+      "surface/tests/test_operation_tree_evidence.py",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish focused settlement controls and verified board receipt",
-      "Freeze a bounded internal nested-call plan before implementation; qualify against both independent receivers",
-      "Keep Core D55 paired/atlas ownership and separate parallel/foreign-adapter admission; paid cohort stays stopped"
+      "Publish the focused internal-tree checkpoint and confirm board receipt",
+      "Freeze forced callee-refusal exits, anchored ambient-duty differential and actual provider signature edits",
+      "Compare explicit result declarations and private-frame design before public syntax; preserve D55, separate parallel contracts and stopped paid cohort"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "349eae40",
+    "published_checkpoint": "0504ba7c",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -353,6 +356,20 @@
       "reconciled_source_and_tools": "1f8e5a510e561b7cac64804dde781b42e69667ea",
       "reconciliation": "docs/spec/results/surface-toolset-reconciliation.json",
       "full_unit_tests": 450
+    },
+    "nested_operation_plan": {
+      "source_and_tools": "6ea6e1eea710633154372c53ee34fcb91321ab82",
+      "corpus_commit": "dfa8394a",
+      "implementation_commit": "21c22462",
+      "guide": "surface/tests/operations/settlement/nested/README.md",
+      "reports": [
+        "docs/spec/results/surface-nested-operation-runtime.json",
+        "docs/spec/results/surface-nested-operation-generation.json",
+        "docs/spec/results/surface-nested-operation-controls.json"
+      ],
+      "public_source_admitted": false,
+      "review": "Read-only Claude Opus5.5 max; recommendations evaluated in the guide, no proof or blanket adoption",
+      "paired_paths": "Surface owns next edition after acknowledged D55 handback"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

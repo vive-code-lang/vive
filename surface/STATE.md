@@ -22,37 +22,35 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**Active slice: settlement controls qualified; next internal call composition.**
-Selected-query tooling is published at `349eae40`. The hand-Core settlement at
-`656352be` passes seven source pairs, six Reference/36 native cases and two
-admitted policy controls (12/12). Its separately frozen generation holdout at
-`b09acf8e` passes eight Reference/48 native cases and three controls (24/24),
-including MAX-1→MAX and a constant-generation mutation. Reports and strict
-validators are linked from `surface/tests/operations/settlement/README.md`.
-No Surface nested call or new production provider authority is admitted.
+**Active slice: internal nested-operation trees qualified; source nesting pending.**
+The [frozen corpus and guide](tests/operations/settlement/nested/README.md) record
+the complete frame rules and review decisions. Source/tools `6ea6e1ee` pass
+six Reference/36 native settlement observations and eight/48 actual-generation
+observations. Both match freshly rerun hand controls exactly, including stale
+retry, allocation refusal and all 12/12 and 24/24 policy observations. Strict
+validators retain actual fresh declaration queries and reject forged evidence.
+Twenty-eight malformed trees and metadata/order/occupancy/budget holdouts pass.
+No public Surface nesting or new production provider authority is admitted.
 
-Incoming `111a0287` and `ac4b4e3b`/stdlib changes are preserved. Matching tools at
-`1f8e5a51` repeat the generation and public-body receivers with identical
-receipts apart from pins. The selected-query receiver also passed after the
-compiler refactor. `surface-toolset-reconciliation.json` retains the actual
-replays losslessly; original evidence stays pinned. All 450 unit tests and paired
-static checks pass. Core owns shared paired/atlas paths for D55. No compiler
-build is still pending.
+Incoming Core worker/session work through `2047f165` was rebuilt before those
+runs. Later D55 clarifications and grouped Base64 are preserved through
+`54498ae9`; their independent peer measurements are not Surface admission.
+The prior public-body/selected-query evidence retains its actual earlier pins.
+The next runtime slices must name the newly matched source/tool revision.
 
-Next publish this checkpoint, then freeze and implement a bounded internal
-nested-call plan. Preserve both ordinary exits, unrelated duties, exact lexical
-roots, complete result ordering and frame/action budgets. Compare generated
-units with both independent receivers before any new Surface spelling. The
-scripted provider's public close has no word result or raw_ack; the generation
-holdout uses an explicit test-only observation. Foreign adapter acknowledgement
-counts and private generation-returning close remain a separate profile.
+Next qualify forced callee-refusal exits, an unrelated live anchored-duty case
+and actual provider signature edits. Compare function-wide frame slots with
+explicit result declarations before selecting public syntax. Keep all duties,
+word result order, finite budgets and independent observations. The scripted
+provider and its test-only generation observer remain distinct from the foreign
+adapter's private close and physical raw_ack behavior. Paid authoring stays stopped.
 
 **D54/C53 admits bounded private operation continuations through the public
-Surface loader.** The checkpoint is published at `e202ada3`. Both references, generated HTML,
-compatibility/changelog and atlas paths were explicitly returned to Core.
-Jeff is preparing the parallel-worker contract; do not edit those shared paths.
-Core implementation remains with Jeff. D53 contraction and the reviewed source
-inventory at `9d34bbe4` (312 paths) are preserved.
+Surface loader.** That checkpoint is published at `e202ada3` and preserved by
+D55/C54. Jeff has published and returned both references, generated HTML,
+compatibility/changelog and atlas paths for the next Surface edition; the
+handback is acknowledged. Core implementation remains with Jeff. Preserve the
+D55 reviewed source inventory (325 paths) and separate Core concurrency contracts.
 
 The [public guide](tests/operations/composition/ADMISSION.md) describes one private
 standalone operation declaration with direct success/refusal bodies. Every live
