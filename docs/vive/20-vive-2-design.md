@@ -35,9 +35,10 @@ semantic-contract corpus at S1, followed by one runnable connector at S2.
 Its [Core interface](../../surface/CORE_INTERFACE.md) specifies how to check
 emitted source and what the typed host prototype can accept. The root
 numeric-domain prototype and Core frontend are independent implementations.
-Core accepts
-`.vive` procedures or a resolved named procedure table through
-`LowLevel.compileSource`. Both routes infer block contexts and check the graph.
+For `.vive` text, `LowLevel.compile` parses the input and passes the document
+to `LowLevel.compileDocument`. A frontend that has resolved procedure and
+block numbers can pass a named procedure table to `LowLevel.compileSource`.
+Both routes infer block contexts and check the graph.
 The standalone `checkExecutable` entry additionally checks that both exits
 discharge the executable's owners and granted obligations.
 [Current interface](../../core/Vive/LowLevel.lean),
@@ -102,6 +103,15 @@ and checked, wrapping or approximate policies remain separate decisions.
 [Numeric direction](17-first-principles.md).
 
 ## Concurrency and cleanup
+
+The D50 connector compiles a private Surface unit with one retained view and
+one incoming duty that depends on that view. The checked provider supplies
+their physical types and identifies the view the duty depends on. Both ordinary
+exits consume the duty and retain the original view. The unit reconstructs a distinct singleton `Result`
+payload for each exit even though the provider returns no output slots.
+The proposed split completion would return the backing and a late-ack duty on
+success, or the original read on refusal. [Surface/Core interface](../../surface/CORE_INTERFACE.md),
+[D50 receiver](../../surface/tests/operations/retire/README.md).
 
 A child belongs to a lexical scope or an explicitly owned root. Its captured
 storage remains live through completion. Immutable footprints may overlap.
@@ -238,7 +248,8 @@ results show workload-dependent gaps that further lowering must earn back.
 The baseline study uses Rust DefraDB
 `76e33a06a85d4e5108a59f2aac92070df70e51de`. Preserve its selected policy before
 changing algorithms. Keep parsing, snapshots, storage, authorization and async
-I/O in the host while introducing useful components.
+I/O in the host while introducing useful components. The phases below describe
+the initial acceptance plan.
 
 | Phase | Component and acceptance |
 | --- | --- |
