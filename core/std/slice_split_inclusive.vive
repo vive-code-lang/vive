@@ -1,0 +1,102 @@
+import storage
+
+private record InclusiveSplit<T> anchored slice<T> first:word end:word
+private record InclusiveScan<T> anchored slice<T> first:word end:word cut:word back:word stopped:word
+private record InclusiveProbe<T> anchored slice<T> first:word end:word cut:word back:word
+
+proc slice_split_inclusive<T> in data:slice<T> it?:InclusiveSplit<T>@data ok = it err =
+  locals first:word end:word
+  set first 0
+  slice.len end data
+  pack it first end
+  return ok
+end
+
+proc slice_split_inclusive_size_hint<T> in data:slice<T> it:InclusiveSplit<T>@data low?:word high?:word ok = low high err =
+  locals first:word end:word
+  unpack it first end
+  sub high end first
+  select.eq low high 0 0 1
+  pack it first end
+  return ok
+end
+
+private proc inclusive_start<T> in data:slice<T> it:InclusiveSplit<T>@data back:word scan?:InclusiveScan<T>@data ok data scan err =
+  locals first:word end:word cut:word last:word stopped:word
+  unpack it first end
+  eq first end -> exhausted start
+start:
+  sub last end 1
+  select.eq cut back 0 first last
+  set stopped 0
+  pack scan first end cut back stopped
+  return ok
+exhausted:
+  pack it first end
+  return err
+end
+
+proc slice_split_inclusive_next<T> in data:slice<T> it:InclusiveSplit<T>@data scan?:InclusiveScan<T>@data ok data scan err =
+  locals back:word
+  set back 0
+  call inclusive_start<T> data it back scan ?
+  return ok
+end
+
+proc slice_split_inclusive_next_back<T> in data:slice<T> it:InclusiveSplit<T>@data scan?:InclusiveScan<T>@data ok data scan err =
+  locals back:word
+  set back 1
+  call inclusive_start<T> data it back scan ?
+  return ok
+end
+
+# A backwards search skips the final element. It already belongs to the
+# returned suffix regardless of whether the caller would mark it a separator.
+proc slice_split_inclusive_probe<T> in data:slice<T> scan:InclusiveScan<T>@data probe?:InclusiveProbe<T>@data item?:ref<T>@data ok data probe item err data scan
+  locals first:word end:word cut:word back:word stopped:word limit:word prev:word index:word
+  unpack scan first end cut back stopped
+  eq stopped 0 else finished
+  select.eq limit back 0 end first
+  eq cut limit -> finished read
+read:
+  sub prev cut 1
+  select.eq index back 0 cut prev
+  slice.get item data index else finished
+  pack probe first end cut back
+  return ok
+finished:
+  pack scan first end cut back stopped
+  return err
+end
+
+proc slice_split_inclusive_answer<T> in data:slice<T> probe:InclusiveProbe<T>@data separator:word scan?:InclusiveScan<T>@data ok data separator scan err =
+  locals first:word end:word cut:word back:word stopped:word next:word prev:word
+  unpack probe first end cut back
+  select.eq stopped separator 0 0 1
+  add next cut 1
+  sub prev cut 1
+  select.eq prev stopped 0 prev cut
+  select.eq cut back 0 next prev
+  pack scan first end cut back stopped
+  return ok
+end
+
+proc slice_split_inclusive_finish<T> in data:slice<T> scan:InclusiveScan<T>@data it?:InclusiveSplit<T>@data part?:slice<T>@data ok data it part err data scan
+  locals first:word end:word cut:word back:word stopped:word limit:word start:word stop:word len:word next_first:word next_end:word
+  unpack scan first end cut back stopped
+  eq stopped 0 else emit
+  select.eq limit back 0 end first
+  eq cut limit else pending
+emit:
+  select.eq start back 0 first cut
+  select.eq stop back 0 cut end
+  sub len stop start
+  slice.open part data start len else pending
+  select.eq next_first back 0 cut first
+  select.eq next_end back 0 end cut
+  pack it next_first next_end
+  return ok
+pending:
+  pack scan first end cut back stopped
+  return err
+end
