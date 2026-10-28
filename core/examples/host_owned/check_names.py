@@ -1,0 +1,41 @@
+"""Link and run owning methods whose preferred C or file names overlap."""
+import ctypes
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+here = Path(__file__).resolve().parent
+core = here.parents[1]
+compiler = Path(sys.argv[1]).resolve() if sys.argv[1:] else core/'.lake/build/bin/nativeOwn'
+with tempfile.TemporaryDirectory() as temp:
+    out = Path(temp)/'bundle'
+    metadata = Path(temp)/'metadata'
+    metadata.write_text('')
+    subprocess.run([compiler, here/'names.vive', here/'names.api', metadata, out], check=True)
+    manifest = json.loads((out/'manifest.json').read_text())
+    library = Path(temp)/'methods.so'
+    units = sorted(p for p in out.glob('*.c') if p.name != 'geometry.c')
+    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-fPIC', '-shared',
+                    '-I', core/'runtime', *units, '-o', library], check=True)
+    native = ctypes.CDLL(str(library))
+    symbols = [method['symbol'] for method in manifest['methods']]
+    if len(set(symbols)) != len(symbols):
+        raise ValueError('multiple methods share an exported symbol')
+    for owner in manifest['owners']:
+        getattr(native, 'vive_host_drop_' + owner['name'])
+    expected = {('own', 'x_read'): 9, ('own_x', 'read'): 10,
+                ('own', 'drop'): 10, ('drop', 'own'): 9}
+    for method in manifest['methods']:
+        x, y = ctypes.c_uint64(9), ctypes.c_uint64()
+        call = getattr(native, method['symbol'])
+        call.argtypes = [ctypes.POINTER(ctypes.c_uint64)] * 2
+        call.restype = ctypes.c_uint32
+        key = method['owner'], method['name']
+        status = call(ctypes.byref(x), ctypes.byref(y))
+        if (status, x.value, y.value) != (2, 9, expected.pop(key)):
+            raise AssertionError(key)
+    if expected:
+        raise AssertionError(f'missing methods: {list(expected)}')

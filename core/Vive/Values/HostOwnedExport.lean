@@ -144,8 +144,8 @@ structure ABIArg where
   writeOk : Bool
   writeErr : Bool
 
-private def symbol (root : Root) := "vive_host_" ++ root.method.owner ++ "_" ++ root.method.name
-private def typedSymbol (root : Root) := "vive_typed_" ++ root.method.owner ++ "_" ++ root.method.name
+private def symbol (stem : String) := "vive_host_" ++ stem
+private def typedSymbol (stem : String) := "vive_typed_" ++ stem
 
 private def planArg (layout : Layout) (owners : List Owner) (root : Root) (s : Slot) (i : Nat) : Result ABIArg := do
   let (kind, apiType) ← if s.ty == .word then pure ("word", "u64") else
@@ -235,7 +235,7 @@ private def stagedReceiver (root : Root) (args : List ABIArg) : Option Nat := do
       | .fault => false
   return receiver.index
 
-private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) : String := Id.run do
+private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) (stem : String) : String := Id.run do
   let pointers := args.map fun a =>
     s!"!vv_byte_range_valid(p{a.index}, sizeof({a.objectType})) || (uintptr_t)p{a.index} % _Alignof({a.objectType}) != 0"
   let overlap := (ByteRanges.guardRows (!·.shared) args).flatMap fun (a, partners) =>
@@ -266,9 +266,9 @@ private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) : Strin
       (if exclusive == some a.index then "restrict " else "") ++ "p" ++ toString a.index
     "uint32_t " ++ name ++ "(" ++ String.intercalate ", " params ++ ") {\n"
   let positive := args.map fun a => s!"_Static_assert(sizeof({a.objectType}) > 0, \"positive argument object\");"
-  return String.intercalate "\n" positive ++ "\n" ++ head (symbol root) none ++
+  return String.intercalate "\n" positive ++ "\n" ++ head (symbol stem) none ++
     (if tests.isEmpty then "" else "  if (" ++ String.intercalate " || " tests ++ ") return 0;\n") ++ byteGuards ++ body ++ "}\n" ++
-    "__attribute__((visibility(\"hidden\"))) " ++ head (typedSymbol root) (stagedReceiver root args) ++ typedBody ++ "}\n"
+    "__attribute__((visibility(\"hidden\"))) " ++ head (typedSymbol stem) (stagedReceiver root args) ++ typedBody ++ "}\n"
 
 def bundle (p : Checked) (config : String) : Result (List (String × String)) := do
   let (owners, methods) ← parseConfig p config
@@ -276,14 +276,20 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
   let types := owners.map (·.ty) ++ roots.flatMap (fun r => r.program.procs.flatMap (·.decl.slots.map (·.ty)))
   let layout ← Layout.make p types
   let header ← layout.emit p
-  let plans ← roots.mapM fun root => do
-    let args ← root.decl.args.zipIdx.mapM fun (s,i) => planArg layout owners root s i
-    return (root, args)
-  let units ← plans.mapM fun (root,args) => do
-    let code ← emitOwningWorker root.program layout (symbol root) (wrapper layout root args)
-    return (root.method.owner ++ "_" ++ root.method.name ++ ".c", code)
   let nativeOwners := owners.filter (!·.isHost)
-  let byteGeometry := if plans.any (fun (_,args) => args.any (·.caller == .sharedBytes)) then
+  let reserved := "own_drop" :: nativeOwners.map fun o => "drop_" ++ o.name
+  let names := methods.map fun m => m.owner ++ "_" ++ m.name
+  let plans ← (roots.zip names).mapM fun (root, name) => do
+    let args ← root.decl.args.zipIdx.mapM fun (s,i) => planArg layout owners root s i
+    -- Ordinary owner names cannot start with a digit. The owner length also
+    -- distinguishes every split of a spelling such as A_B_new.
+    let stem := if names.count name > 1 || reserved.contains name then
+      s!"{root.method.owner.length}_{name}" else name
+    return (root, args, stem)
+  let units ← plans.mapM fun (root,args,stem) => do
+    let code ← emitOwningWorker root.program layout (symbol stem) (wrapper layout root args stem)
+    return (stem ++ ".c", code)
+  let byteGeometry := if plans.any (fun (_,args,_) => args.any (·.caller == .sharedBytes)) then
     "  printf(\"@bytes %zu %zu\\n\", sizeof(vv_bytes), _Alignof(vv_bytes));\n" else ""
   let dropBodies := nativeOwners.map fun owner =>
     "void vive_host_drop_" ++ owner.name ++ "(void *p) {\n  " ++ layout.ctype owner.ty ++
@@ -299,14 +305,14 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
   let hostJson := layout.hosts.map fun (t,b) => JsonOutput.object [("vive_type", encode t.spelling),
     ("rust_type", encode b.typeIdentity), ("size", encode b.size), ("alignment", encode b.alignment),
     ("drop_symbol", encode b.dropSymbol)]
-  let methodJson ← plans.mapM fun (root,args) => do
+  let methodJson ← plans.mapM fun (root,args,stem) => do
     let allocationFree := root.program.procs.all fun proc => proc.code.all fun
       | .step (.alloc ..) .. | .step (.fromWords ..) .. | .step (.init ..) .. |
         .step (.reserve ..) .. | .step (.sinit ..) .. => false
       | _ => true
     return JsonOutput.object [("owner", encode root.method.owner), ("name", encode root.method.name),
-      ("procedure", encode root.method.proc), ("symbol", encode (symbol root)),
-      ("typed_symbol", encode (typedSymbol root)), ("mode", encode root.mode), ("receiver", encode root.receiver),
+      ("procedure", encode root.method.proc), ("symbol", encode (symbol stem)),
+      ("typed_symbol", encode (typedSymbol stem)), ("mode", encode root.mode), ("receiver", encode root.receiver),
       ("allocation_free", encode allocationFree),
       ("slots", encode (args.map (slotJson root.decl)))]
   let manifest := JsonOutput.object [("profile", encode "experimental-nominal-rust-owned-fault-free"),

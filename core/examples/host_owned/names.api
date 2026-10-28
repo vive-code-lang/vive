@@ -1,0 +1,7 @@
+type own owners plain
+type own_x owners buffer
+type drop owners cells
+method own x_read same -
+method own_x read successor -
+method own drop successor -
+method drop own same -
