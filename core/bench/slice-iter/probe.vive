@@ -1,0 +1,134 @@
+import ../../std/slice_iter.vive
+
+private proc read_borrow in item:ref<owner> h:word ok = err =
+  locals tag:word tail:word
+  ref.load tag item 0 ?
+  ref.load tail item 1 ?
+  mul h h 33
+  add h h tag
+  mul h h 33
+  add h h tail
+  return ok
+end
+
+# Hold the first item while advancing and dropping its cloned position.
+# The original position stays at its initial endpoint.
+private proc clone_read in data:slice<owner> iter:SliceIter<owner>@data h:word ok = err =
+  locals copy:SliceIter<owner>@data held:ref<owner> last:ref<owner>
+  call slice_iter_clone<owner> data iter copy ?
+  call slice_iter_next<owner> data copy held else empty
+  call slice_iter_next_back<owner> data copy last else held_only
+  drop last
+held_only:
+  drop copy
+  call read_borrow held h else bad
+  drop held
+  return ok
+empty:
+  drop copy
+  return ok
+bad:
+  drop held
+  return err
+end
+
+private proc walk in data:slice<owner> skip:word mode:word h:word ok = err =
+  locals iter:SliceIter<owner>@data item:ref<owner> view:slice<owner> initial:slice<owner> remaining:word n:word step:word back:word
+  call slice_iter<owner> data iter ?
+  call clone_read data iter h else bad_iter
+  call slice_iter_as_slice<owner> data iter initial else bad_iter
+  set step 0
+again:
+  call slice_iter_len<owner> data iter remaining else bad_initial
+  call slice_iter_as_slice<owner> data iter view else bad_initial
+  slice.len n view
+  drop view
+  eq n remaining else bad_initial
+  mul h h 33
+  add h h remaining
+  drop remaining
+  and back mode 1
+  lt mode 2 -> choose toggle
+toggle:
+  xor back back step
+  and back back 1
+choose:
+  eq step 0 -> jump_nth normal
+jump_nth:
+  eq back 0 -> nth nth_back
+nth:
+  call slice_iter_nth<owner> data iter skip item -> consume done
+nth_back:
+  call slice_iter_nth_back<owner> data iter skip item -> consume done
+normal:
+  eq back 0 -> front tail
+front:
+  call slice_iter_next<owner> data iter item -> consume done
+tail:
+  call slice_iter_next_back<owner> data iter item -> consume done
+consume:
+  call read_borrow item h else bad_item
+  drop item
+  add step step 1
+  jump again
+done:
+  call slice_iter_len<owner> data iter remaining else bad_initial
+  eq remaining 0 else bad_initial
+  call slice_iter_next<owner> data iter item -> bad_item check_back
+check_back:
+  call slice_iter_next_back<owner> data iter item -> bad_item rest
+rest:
+  call slice_iter_as_slice<owner> data iter view else bad_initial
+  drop iter
+  slice.len n view
+  drop view
+  eq n 0 else bad_held
+  slice.len n initial
+  mul h h 33
+  add h h n
+  drop initial
+  return ok
+bad_item:
+  drop item
+bad_initial:
+  drop initial
+bad_iter:
+  drop iter
+  return err
+bad_held:
+  drop initial
+  return err
+end
+
+proc iter_trace in n:word first:word amount:word skip:word mode:word result?:word ok = result err =
+  locals vec:Vector<owner> item:owner data:slice<owner> i:word tail:word h:word
+  buffer.init vec n ?
+  set i 0
+fill:
+  lt i n else open
+  xor tail i 90
+  owner.from item i tail else bad
+  buffer.put vec item else refused
+  add i i 1
+  jump fill
+open:
+  set h 7
+  slice.open data vec first amount else invalid
+  call walk data skip mode h else failed
+  drop data
+  drop vec
+  set result h
+  return ok
+invalid:
+  drop vec
+  set result 23
+  return ok
+failed:
+  drop data
+bad:
+  drop vec
+  return err
+refused:
+  drop item
+  jump bad
+end

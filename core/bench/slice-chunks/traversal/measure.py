@@ -53,22 +53,22 @@ def call(*args):
     return sp.check_output(list(map(str,args)),text=True)
 
 
-def build(out,support):
+def build(out,support,*,workload=HERE,kinds=KINDS):
     cc,rust=os.getenv("CC","clang-18"),os.getenv("RUSTC","rustc")
     cflags=["-O3","-std=c11","-march=x86-64-v3"]
     rflags=["--edition=2021","--crate-type=staticlib","-Copt-level=3","-Ctarget-cpu=x86-64-v3","-Cpanic=abort"]
     call(cc,*cflags,"-c",support/"bridge.c","-o",out/"bridge.o")
     call(cc,*cflags,"-c",CLOCK/"alloc_audit.c","-o",out/"audit.o")
     workers={}
-    for kind in KINDS:
+    for kind in kinds:
         owner=kind.endswith("_owner")
         sub=out/kind;sub.mkdir(exist_ok=True)
-        symbol=call("lean","--run",support/"Worker.lean",HERE/"workload.vive",kind,"traverse").strip()
+        symbol=call("lean","--run",support/"Worker.lean",workload/"workload.vive",kind,"traverse").strip()
         workers[kind]=symbol
-        (sub/"unit.c").write_text(call(CORE/".lake/build/bin/nativeC","export",HERE/"workload.vive",kind,"vive_"+kind))
+        (sub/"unit.c").write_text(call(CORE/".lake/build/bin/nativeC","export",workload/"workload.vive",kind,"vive_"+kind))
         call(cc,*cflags,"-I",CORE/"runtime","-I",sub,f"-DOWNER={int(owner)}",f"-DTRAVERSE={symbol}",
              "-DVIVE_OBSERVE=0","-c",HERE/"fixture.c","-o",sub/"vive.o")
-        call(rust,*rflags,*(["--cfg","owner"] if owner else []),HERE/"stock.rs","-o",sub/"stock.a")
+        call(rust,*rflags,*(["--cfg","owner"] if owner else []),workload/"stock.rs","-o",sub/"stock.a")
         call(cc,*cflags,"-DPREPARE=prepare_query","-DKERNEL=run_query","-c",CLOCK/"driver.c","-o",sub/"driver.o")
         call(cc,*cflags,"-DPREPARE=prepare_query","-DKERNEL=run_query","-DOWNED_ALLOC_AUDIT=1","-c",CLOCK/"driver.c","-o",sub/"audit-driver.o")
         for arm,kernel in (("vive",sub/"vive.o"),("rust",sub/"stock.a")):
@@ -81,12 +81,12 @@ def build(out,support):
     (out/"environment.json").write_text(json.dumps(info,indent=2)+"\n")
 
 
-def check(out):
+def check(out,*,workload=HERE,kinds=KINDS,modes=MODES,oracle=expected):
     controls=refs=0;rows=[]
-    for kind,n,mode in product(KINDS,(0,1,4,17,*SIZES),MODES):
-        digest=expected(n,mode)
+    for kind,n,mode in product(kinds,(0,1,4,17,*SIZES),modes):
+        digest=oracle(n,mode)
         if n<=17:
-            report=json.loads(call(CORE/".lake/build/bin/nativeC","reference",HERE/"workload.vive",kind,n,mode,"--fuel","5000000"))
+            report=json.loads(call(CORE/".lake/build/bin/nativeC","reference",workload/"workload.vive",kind,n,mode,"--fuel","5000000"))
             assert report==dict(status="ok",result=digest),(kind,n,mode,report,digest)
             refs+=1
         for arm in ARMS:
