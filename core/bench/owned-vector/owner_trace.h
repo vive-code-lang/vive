@@ -8,7 +8,10 @@
 
 /* Test allocator. Every successful resize relocates. Trace client owners by their
    original allocation attempt, even when a duplicate has equal contents. */
-enum { trace_capacity = 64 };
+#ifndef VIVE_OWNER_TRACE_CAPACITY
+#define VIVE_OWNER_TRACE_CAPACITY 64
+#endif
+enum { trace_capacity = VIVE_OWNER_TRACE_CAPACITY };
 static struct block { void *ptr; size_t bytes; unsigned attempt; bool client; } live[trace_capacity];
 static unsigned count, attempts, deny;
 static struct event { unsigned attempt; size_t bytes; uint64_t head; } events[trace_capacity];
