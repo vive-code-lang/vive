@@ -3,6 +3,7 @@
 # (2003), Copyright Michael Niedermayer. See ../../upstream/licenses/COPYING.LGPLv2.1.
 import storage
 import ../rational/reduce.vive
+import ../../../../core/std/signed_arithmetic.vive
 
 private proc i32 in x:word out?:word ok = out err =
   shl out x 32
@@ -229,20 +230,6 @@ end
 
 # Check the signed intermediates used by the stateful functions. The two-word
 # rescale above handles its own sentinel as part of the published FFmpeg API.
-private proc signed_add in a:word b:word out?:word ok = out err =
-  locals sum:word ab:word ax:word
-  add sum a b
-  xor ab a b
-  shr ab ab 63
-  eq ab 1 -> valid same_sign
-same_sign:
-  xor ax a sum
-  le ax 9223372036854775807 ?
-valid:
-  set out sum
-  return ok
-end
-
 private proc signed_sub in a:word b:word out?:word ok = out err =
   locals diff:word ab:word ax:word
   sub diff a b
@@ -253,19 +240,6 @@ opposite:
   le ax 9223372036854775807 ?
 valid:
   set out diff
-  return ok
-end
-
-private proc saturated_add in a:word b:word out?:word ok = out err =
-  call signed_add a b out -> done clamp
-clamp:
-  lt a 9223372036854775808 -> high low
-high:
-  set out 9223372036854775807
-  return ok
-low:
-  set out 9223372036854775808
-done:
   return ok
 end
 
@@ -316,7 +290,7 @@ advance:
   add old old 1
   call av_rescale_q_rnd old n d tn td near next ?
   call signed_sub ts oldTs offset ?
-  call saturated_add next offset out ?
+  call i64_saturating_add next offset out ?
   return ok
 unchanged:
   set out ts
@@ -342,7 +316,7 @@ scales:
   eq less 0 -> simple bounds
 simple:
   call av_rescale_q_rnd ts inum iden fn fd near base ?
-  call signed_add base dur next ?
+  call i64_checked_add base dur next ?
   call av_rescale_q_rnd ts inum iden onum oden near published ?
   jump done
 bounds:
@@ -350,22 +324,22 @@ bounds:
   set down 2
   set up 3
   set copy ts
-  call signed_add ts copy twice ?
+  call i64_checked_add ts copy twice ?
   call signed_sub twice one early ?
-  call signed_add twice one late ?
+  call i64_checked_add twice one late ?
   call av_rescale_q_rnd early inum iden fn fd down a ?
   sar a a 1 64
   call av_rescale_q_rnd late inum iden fn fd up rounded ?
-  call signed_add rounded one plus ?
+  call i64_checked_add rounded one plus ?
   sar b plus 1 64
   set copy a
-  call signed_add a copy lowTwice ?
+  call i64_checked_add a copy lowTwice ?
   call signed_sub lowTwice b lo ?
   call signed_less last lo below ?
   eq below 1 -> simple upper
 upper:
   set copy b
-  call signed_add b copy highTwice ?
+  call i64_checked_add b copy highTwice ?
   call signed_sub highTwice a hi ?
   call signed_less hi last above ?
   eq above 1 -> simple clip
@@ -386,7 +360,7 @@ at_b:
 inside:
   set pos last
 clipped:
-  call signed_add pos dur next ?
+  call i64_checked_add pos dur next ?
   call av_rescale_q_rnd pos fn fd onum oden near published ?
 done:
   set out published
