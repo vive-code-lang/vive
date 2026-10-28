@@ -79,8 +79,14 @@ invalid:
   return err
 end
 
-# The exclusive word buffer is validated before the first store.
-proc vector_copy_within_words in vec:Vector<word> first:word end:word dst:word ok = err =
+# Both half-open extents are checked before copying. Only word, f32 and f64
+# can instantiate this operation; owner-bearing and borrowed values cannot.
+proc vector_copy_within<T> in vec:Vector<T> first:word end:word dst:word ok = err =
   buffer.copy_within vec first end dst ?
+  return ok
+end
+
+proc vector_copy_within_words in vec:Vector<word> first:word end:word dst:word ok = err =
+  call vector_copy_within<word> vec first end dst ?
   return ok
 end
