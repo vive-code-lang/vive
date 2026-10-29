@@ -9,6 +9,8 @@ import subprocess
 import tempfile
 from textwrap import dedent
 
+from result_fields import check_results
+
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 SOURCE = HERE / "conformance.vive"
@@ -157,6 +159,7 @@ def check_native(vive, native, tmp, sanitize):
     flags = ["-std=c11", "-O2", "-I", CORE / "runtime"]
     if sanitize:
         flags += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
+    check_results(native, cc, flags, tmp, run)
     units = []
     for name in [*PROBES, "fault_probe"]:
         unit = tmp / f"{name}.c"
