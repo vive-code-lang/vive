@@ -1,0 +1,45 @@
+--- a/configure
++++ b/configure
+@@ -252,6 +252,7 @@
+   --enable-libmodplug      enable ModPlug via libmodplug [no]
+   --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
+   --enable-libmpeghdec     enable MPEG-H 3DA decoding via libmpeghdec [no]
++  --enable-libvive-html-subtitles use checked HTML-to-ASS subtitle conversion [no]
+   --enable-liboapv         enable APV encoding via liboapv [no]
+   --enable-libopencore-amrnb enable AMR-NB de/encoding via libopencore-amrnb [no]
+   --enable-libopencore-amrwb enable AMR-WB decoding via libopencore-amrwb [no]
+@@ -2063,6 +2064,7 @@
+     libmodplug
+     libmp3lame
+     libmysofa
++    libvive_html_subtitles
+     liboapv
+     libopencv
+     libopencolorio
+@@ -7233,6 +7235,8 @@
+ enabled ladspa            && require_headers "ladspa.h dlfcn.h"
+ enabled lcms2             && require_pkg_config lcms2 "lcms2 >= 2.13" lcms2.h cmsCreateContext
+ enabled libaom            && require_pkg_config libaom "aom >= 2.0.0" aom/aom_codec.h aom_codec_version
++enabled libvive_html_subtitles && { require libvive_html_subtitles html_subtitles.h vive_html_restore -lvive_html_subtitles;
++                                   avcodec_extralibs="$avcodec_extralibs libvive_html_subtitles_extralibs"; }
+ enabled liboapv           && require_pkg_config liboapv "oapv >= 0.2.0.0" "oapv/oapv.h" oapve_encode
+ enabled libaribb24        && { check_pkg_config libaribb24 "aribb24 > 1.0.3" "aribb24/aribb24.h" arib_instance_new ||
+                                { enabled gpl && require_pkg_config libaribb24 aribb24 "aribb24/aribb24.h" arib_instance_new; } ||
+--- a/libavcodec/htmlsubtitles.c
++++ b/libavcodec/htmlsubtitles.c
+@@ -26,6 +26,10 @@
+ #include "htmlsubtitles.h"
+ #include <ctype.h>
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_HTML_SUBTITLES
++#include <html_service.h>
++#else
+ static int html_color_parse(void *log_ctx, const char *str)
+ {
+     uint8_t rgba[4];
+@@ -317,3 +321,4 @@
+ 
+     return 0;
+ }
++#endif
