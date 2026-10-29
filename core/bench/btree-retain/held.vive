@@ -28,7 +28,7 @@ private proc read_rank in item:ref<RetainItem> rank?:word ok = rank err =
   return ok
 end
 
-private proc read_tag in item:ref<RetainItem> tag?:word ok = tag err =
+private proc read_tag in item:ref<RetainItem> tag:word ok = err =
   locals data:ref<owner>
   ref.field data item payload
   ref.load tag data 0 else failed
