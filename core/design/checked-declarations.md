@@ -16,7 +16,9 @@ lake build Vive.Values.Declarations
 lake env lean --run tools/declarations.lean examples/resource/cursor.vive
 ```
 
-The command writes the library's public interface as one JSON object to stdout. Pass `--within FILE` to query the names that code inside that file can use, including its local private declarations. Lean callers can import `Vive.Values.Declarations` and use `fromFile path` or `withinFile path`. For parsed sources, `ofProgram program` checks the external interface and `ofProgram program (some origin)` checks the view from that module.
+The command writes the library's public interface as one JSON object to stdout and exits 0. A parser or checker rejection exits 65 with its diagnostic on stderr. File or import I/O errors exit 1, and invalid command usage exits 2. A build failure, a crash or any other exit leaves the declaration query unavailable. Callers can use the query's exit status without interpreting diagnostic text.
+
+Pass `--within FILE` to query the names that code inside that file can use, including its local private declarations. Lean callers can import `Vive.Values.Declarations` and use `fromFile path` or `withinFile path`. For loaded source text, `ofSource sources` returns the parser or checker result. For parsed sources, `ofProgram program` checks the external interface and `ofProgram program (some origin)` checks the view from that module.
 
 The file query lists the entry module first and visits its imports depth first in source order. A shared or cyclically imported file appears once, at its first visit. Procedures and nominals each retain textual order within a module. Each procedure exposes its source name, type parameters and their key or ordering bounds, and its formals in declaration order. A formal has a resolved Core type, three occupancy bits (`entry`, `ok`, `err`), and the optional source formal of a returned loan (`loanFrom`). JSON types distinguish type parameters from nominal names and encode their type arguments recursively. Source aliases resolve to the types they denote.
 
