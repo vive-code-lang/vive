@@ -12,5 +12,5 @@ package = Package(
     caller="libavcodec/cyuv",
     roots=GROUPS["cyuv.vive"],
     library=library,
-    native_options=("--enable-decoder=cyuv,aura",),
+    native_options=("--enable-decoder=cyuv,aura", "--enable-demuxer=avi"),
 )
