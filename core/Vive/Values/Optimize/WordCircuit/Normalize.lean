@@ -8,7 +8,7 @@ namespace Vive.Values.WordCircuit.Normalize
 inductive Decision where
   | leaf (value : Bool)
   | test (atom : Lane) (no yes : Decision)
-  deriving Inhabited
+  deriving DecidableEq, Inhabited
 
 def Decision.eval (value : Lane → Bool) : Decision → Bool
   | .leaf b => b
@@ -21,6 +21,10 @@ def Decision.restrict (tree : Decision) (atom : Lane) (bit : Bool) : Decision :=
   | .test x no yes => if x = atom then (if bit then yes else no) else tree
   | .leaf _ => tree
 
+/-- An atom with identical branches cannot affect a bit of the result. -/
+def Decision.branch (atom : Lane) (no yes : Decision) : Decision :=
+  if no = yes then no else .test atom no yes
+
 /-- Put both decisions in the same variable order. If a variable is missing
     from that order, the remaining decision cannot yield a leaf. -/
 def Decision.combine (op : Bool → Bool → Bool) : List Lane → Decision → Decision → Option Decision
@@ -29,10 +33,7 @@ def Decision.combine (op : Bool → Bool → Bool) : List Lane → Decision → 
   | x :: rest, a, b => do
     let no ← combine op rest (a.restrict x false) (b.restrict x false)
     let yes ← combine op rest (a.restrict x true) (b.restrict x true)
-    return .test x no yes
-
-private def binaryLane (op : Bin) (a b : Lane) : Build Lane := do
-  return (← binary op (.symbolic a true) (.symbolic b true)).low
+    return .branch x no yes
 
 private def Decision.emit : Decision → Build Lane
   | .leaf b => pure (.literal (if b then 0xffffffff else 0))
@@ -40,10 +41,13 @@ private def Decision.emit : Decision → Build Lane
     let low ← no.emit
     let high ← yes.emit
     if low == high then return low
-    if low == .literal 0 && high == .literal 0xffffffff then return x
-    let delta ← binaryLane .xor low high
-    let selected ← binaryLane .band x delta
-    binaryLane .xor low selected
+    if low == .literal 0 then
+      if high == .literal 0xffffffff then return x
+      return ← Gate.band.build x high
+    if high == .literal 0xffffffff then return ← Gate.bor.build x low
+    let delta ← Gate.xor.build low high
+    let selected ← Gate.band.build x delta
+    Gate.xor.build low selected
 
 private structure Cut where
   lane : Lane
@@ -67,16 +71,6 @@ private def bitwise : Gate → Option (Bool → Bool → Bool)
   | .xor => some (· ^^ ·)
   | _ => none
 
-private def rebuild (op : Gate) (x y : Lane) : Build Lane :=
-  match op with
-  | .add => binaryLane .add x y
-  | .xor => binaryLane .xor x y
-  | .band => binaryLane .band x y
-  | .bor => binaryLane .bor x y
-  | .shl | .shr => match x,y with
-    | .literal a, .literal b => pure (.literal (op.eval a b))
-    | _, _ => intern (.gate op x y)
-
 def ordered (terms : List Lane) : List Lane := terms.mergeSort (fun x y => compare x y != .gt)
 
 private def Cut.terms (cut : Cut) : List Lane :=
@@ -84,10 +78,10 @@ private def Cut.terms (cut : Cut) : List Lane :=
 
 private def addChain (a b : Cut) (shared : Bool) : Build Cut := do
   let terms := a.terms ++ b.terms
-  if terms.length > 32 then return opaqueLane (← binaryLane .add a.lane b.lane)
+  if terms.length > 32 then return opaqueLane (← Gate.add.build a.lane b.lane)
   let terms := ordered terms
   let mut lane := Lane.literal 0
-  for term in terms do lane ← binaryLane .add lane term
+  for term in terms do lane ← Gate.add.build lane term
   return { opaqueLane lane with summands := if shared then [] else terms }
 
 private def normalize (nodes : Array Cut) (node : Node) (shared : Bool) : Build Cut := do
@@ -105,7 +99,7 @@ private def normalize (nodes : Array Cut) (node : Node) (shared : Bool) : Build 
         let lane ← tree.emit
         if sorted.contains lane || lane matches .literal _ then return opaqueLane lane
         return ⟨lane,sorted,tree,[]⟩
-    return opaqueLane (← rebuild op a.lane b.lane)
+    return opaqueLane (← op.build a.lane b.lane)
 
 private def uses (graph : Graph) : Array Nat := Id.run do
   let mut counts := Array.replicate graph.nodes.size 0

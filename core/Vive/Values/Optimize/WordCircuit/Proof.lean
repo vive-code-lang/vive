@@ -148,6 +148,12 @@ end Vive.Std.Sha256
 
 namespace Vive.Values.WordCircuit.Normalize
 
+theorem Decision.branch_eval (atom : Lane) (no yes : Decision) (value : Lane → Bool) :
+    (Decision.branch atom no yes).eval value = (if value atom then yes.eval value else no.eval value) := by
+  by_cases equal : no = yes
+  · simp [Decision.branch, equal]
+  · simp [Decision.branch, equal, Decision.eval]
+
 theorem Decision.restrict_eval (tree : Decision) (x : Lane) (value : Lane → Bool) :
     (tree.restrict x (value x)).eval value = tree.eval value := by
   cases tree with
@@ -177,6 +183,7 @@ theorem Decision.combine_eval (op : Bool → Bool → Bool) (atoms : List Lane) 
       | some yes =>
         simp [Decision.combine, noRun, yesRun] at ok
         subst out
+        rw [Decision.branch_eval]
         have ha := a.restrict_eval x value
         have hb := b.restrict_eval x value
         cases bit : value x
@@ -193,6 +200,16 @@ theorem select_bit (selector low high : BitVec 32) (i : Nat) (hi : i < 32) :
       (if selector[i] then high[i] else low[i]) := by
   simp only [BitVec.getElem_xor, BitVec.getElem_and]
   cases selector[i] <;> cases low[i] <;> cases high[i] <;> rfl
+
+theorem select_zero_low (selector high : BitVec 32) :
+    0 ^^^ (selector &&& (high ^^^ 0)) = selector &&& high := by simp
+
+theorem select_all_high (selector low : BitVec 32) :
+    low ^^^ (selector &&& (BitVec.allOnes 32 ^^^ low)) = selector ||| low := by
+  apply BitVec.eq_of_getElem_eq
+  intro i hi
+  simp only [BitVec.getElem_xor, BitVec.getElem_and, BitVec.getElem_or, BitVec.getElem_allOnes]
+  cases selector[i] <;> cases low[i] <;> rfl
 
 def Decision.word (value : Lane → BitVec 32) : Decision → BitVec 32
   | .leaf b => if b then BitVec.allOnes 32 else 0
