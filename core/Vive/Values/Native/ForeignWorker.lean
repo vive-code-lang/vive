@@ -1,4 +1,4 @@
-import Vive.Values.Native.HostABI
+import Vive.Values.Native.CSignatures
 import Vive.Values.Native.Workers
 
 /-! Render trusted foreign providers with the selected native worker calling convention. -/
