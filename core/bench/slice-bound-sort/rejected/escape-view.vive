@@ -1,0 +1,6 @@
+import storage
+
+proc escape_view<T> in child:mutslice<T> leaked?:slice<T>@child ok child leaked err child
+  slice.view leaked child ?
+  return ok
+end

@@ -1,0 +1,104 @@
+import slice_order_by.vive
+
+# The read view ends on both comparator exits, before the caller can swap.
+private proc child_order_at<P,T> in child:mutslice<T> policy:ref<P> val a:word val b:word order?:word ok = order err =
+  locals data:slice<T> left:ref<T> right:ref<T>
+  slice.view data child ?
+  slice.get left data a else release_view
+  slice.get right data b else release_left
+  call compare_by policy left right order else release_right
+  drop right
+  drop left
+  drop data
+  return ok
+release_right:
+  drop right
+release_left:
+  drop left
+release_view:
+  drop data
+  return err
+end
+
+private proc child_sift<P,T> in child:mutslice<T> policy:ref<P> val start:word val stop:word ok = err =
+  locals at:word parents:word best:word other:word order:word
+  set at start
+  shr parents stop 1
+next:
+  lt at parents else done
+  shl best at 1
+  add best best 1
+  add other best 1
+  lt other stop else compare_parent
+  call child_order_at<P,T> child policy best other order ?
+  eq order 0 -> larger chosen
+larger:
+  set best other
+chosen:
+  drop order
+compare_parent:
+  call child_order_at<P,T> child policy at best order ?
+  eq order 0 -> exchange done
+exchange:
+  drop order
+  slice.swap child at best ?
+  set at best
+  jump next
+done:
+  return ok
+end
+
+# Sort in place with no auxiliary allocation. On comparator refusal the
+# child retains every original resident, possibly in a different order.
+proc slice_sort_unstable_by<P,T> in child:mutslice<T> policy:ref<P> ok = err =
+  locals n:word i:word prior:word order:word less:word greater:word stop:word zero:word
+  slice.len n child
+  set less 0
+  set greater 0
+  set i 1
+scan:
+  lt i n else monotone
+  sub prior i 1
+  call child_order_at<P,T> child policy prior i order ?
+  eq order 0 -> ascending test_greater
+ascending:
+  set less 1
+  jump advance
+test_greater:
+  eq order 2 -> descending advance
+descending:
+  set greater 1
+advance:
+  drop order
+  eq less 0 -> step mixed
+mixed:
+  eq greater 0 -> step heap
+step:
+  add i i 1
+  jump scan
+monotone:
+  eq greater 0 -> done reverse
+reverse:
+  slice.reverse child ?
+  return ok
+heap:
+  shr i n 1
+  set zero 0
+build:
+  eq i 0 -> drain parent
+parent:
+  sub i i 1
+  call child_sift<P,T> child policy i n ?
+  jump build
+drain:
+  set stop n
+pop:
+  le stop 1 -> done take
+take:
+  sub stop stop 1
+  slice.swap child zero stop ?
+  call child_sift<P,T> child policy zero stop ?
+  jump pop
+done:
+  return ok
+end
