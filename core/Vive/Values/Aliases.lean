@@ -1,4 +1,4 @@
-import Vive.Values.IR
+import Vive.Values.IR.Declarations
 import Vive.SourceSlots
 
 namespace Vive.Values
