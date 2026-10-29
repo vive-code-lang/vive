@@ -1,0 +1,1794 @@
+{
+  "status": "passed",
+  "source_revision": "4b084b8374b9c8001e8549fba0b7971d93a28eed",
+  "core_tools_built_from": "4b084b8374b9c8001e8549fba0b7971d93a28eed",
+  "working_changes": [],
+  "commands": [
+    {
+      "label": "lean-version",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--version"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-0-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-0-0-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/0-0-0-0/inline.vive",
+        "--map",
+        "$RUNS/0-0-0-0/inline.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-0-inline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-0-0-0/inline.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-0-inline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-0-0-0/inline.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 0 1810 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 2 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:ok\n1 1 0 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 1 1 0 open:1:ok,release:1:7:ok\n1 1 1 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 0 2 0 open:1:ok,open:2:ok,release:2:0:ok,release:1:0:ok\n1 0 11 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:0:ok\n0 18446744073709551615 18446744073709551615 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 -\n",
+      "stderr": "",
+      "stdin": "0 0 7 11 0 none\n0 1 7 11 0 none\n1 0 7 11 0 none\n1 1 7 11 0 none\n0 1 7 11 1 none\n0 1 7 11 3 none\n0 1 7 11 2 none\n0 1 7 11 0 0\n0 1 7 11 0 1\n0 1 0 0 0 none\n0 1 0 11 2 none\n0 1 7 11 4 none\n2 1 7 11 0 none\n0 1 256 11 0 none\n0 1 7 256 0 none\n"
+    },
+    {
+      "label": "0-0-0-0-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-0-0-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/0-0-0-0/shared.vive",
+        "--map",
+        "$RUNS/0-0-0-0/shared.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-0-shared-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-0-0-0/shared.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-0-shared-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-0-0-0/shared.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 0 1810 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 2 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:ok\n1 1 0 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 1 1 0 open:1:ok,release:1:7:ok\n1 1 1 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 0 2 0 open:1:ok,open:2:ok,release:2:0:ok,release:1:0:ok\n1 0 11 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:0:ok\n0 18446744073709551615 18446744073709551615 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 -\n",
+      "stderr": "",
+      "stdin": "0 0 7 11 0 none\n0 1 7 11 0 none\n1 0 7 11 0 none\n1 1 7 11 0 none\n0 1 7 11 1 none\n0 1 7 11 3 none\n0 1 7 11 2 none\n0 1 7 11 0 0\n0 1 7 11 0 1\n0 1 0 0 0 none\n0 1 0 11 2 none\n0 1 7 11 4 none\n2 1 7 11 0 none\n0 1 256 11 0 none\n0 1 7 256 0 none\n"
+    },
+    {
+      "label": "0-0-0-0-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-0-0-0/control.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-0-core-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-0-0-0/control.vive",
+        "observe"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 0 1810 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 2 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:ok\n1 1 0 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 1 1 0 open:1:ok,release:1:7:ok\n1 1 1 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 0 2 0 open:1:ok,open:2:ok,release:2:0:ok,release:1:0:ok\n1 0 11 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:0:ok\n0 18446744073709551615 18446744073709551615 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 -\n",
+      "stderr": "",
+      "stdin": "0 0 7 11 0 none\n0 1 7 11 0 none\n1 0 7 11 0 none\n1 1 7 11 0 none\n0 1 7 11 1 none\n0 1 7 11 3 none\n0 1 7 11 2 none\n0 1 7 11 0 0\n0 1 7 11 0 1\n0 1 0 0 0 none\n0 1 0 11 2 none\n0 1 7 11 4 none\n2 1 7 11 0 none\n0 1 256 11 0 none\n0 1 7 256 0 none\n"
+    },
+    {
+      "label": "0-0-1-0-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-0-1-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/0-0-1-0/inline.vive",
+        "--map",
+        "$RUNS/0-0-1-0/inline.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-1-0-inline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-0-1-0/inline.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-1-0-inline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-0-1-0/inline.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 4 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:ok\n1 1 2 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-0-1-0-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-0-1-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/0-0-1-0/shared.vive",
+        "--map",
+        "$RUNS/0-0-1-0/shared.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-1-0-shared-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-0-1-0/shared.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-1-0-shared-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-0-1-0/shared.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 4 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:ok\n1 1 2 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-0-1-0-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-0-1-0/control.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-1-0-core-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-0-1-0/control.vive",
+        "observe"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 4 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:ok\n1 1 2 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-1-0-0-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-1-0-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/0-1-0-0/inline.vive",
+        "--map",
+        "$RUNS/0-1-0-0/inline.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-0-0-inline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-1-0-0/inline.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-0-0-inline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-1-0-0/inline.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 3 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n1 1 2 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-1-0-0-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-1-0-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/0-1-0-0/shared.vive",
+        "--map",
+        "$RUNS/0-1-0-0/shared.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-0-0-shared-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-1-0-0/shared.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-0-0-shared-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-1-0-0/shared.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 3 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n1 1 2 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-1-0-0-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-1-0-0/control.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-0-0-core-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-1-0-0/control.vive",
+        "observe"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 3 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n1 1 2 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-1-1-0-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-1-1-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/0-1-1-0/inline.vive",
+        "--map",
+        "$RUNS/0-1-1-0/inline.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-1-0-inline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-1-1-0/inline.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-1-0-inline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-1-1-0/inline.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 3 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 3 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 3 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 1 1 0 open:1:ok,release:1:7:refused\n1 1 3 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n0 1 7 11 2 none\n0 1 7 11 0 none\n0 1 7 11 0 0\n0 1 7 11 0 1\n"
+    },
+    {
+      "label": "0-1-1-0-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-1-1-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/0-1-1-0/shared.vive",
+        "--map",
+        "$RUNS/0-1-1-0/shared.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-1-0-shared-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-1-1-0/shared.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-1-0-shared-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-1-1-0/shared.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 3 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 3 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 3 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 1 1 0 open:1:ok,release:1:7:refused\n1 1 3 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n0 1 7 11 2 none\n0 1 7 11 0 none\n0 1 7 11 0 0\n0 1 7 11 0 1\n"
+    },
+    {
+      "label": "0-1-1-0-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-1-1-0/control.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-1-0-core-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-1-1-0/control.vive",
+        "observe"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 3 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 3 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 3 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 1 1 0 open:1:ok,release:1:7:refused\n1 1 3 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n0 1 7 11 2 none\n0 1 7 11 0 none\n0 1 7 11 0 0\n0 1 7 11 0 1\n"
+    },
+    {
+      "label": "1-0-0-0-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/1-0-0-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/1-0-0-0/inline.vive",
+        "--map",
+        "$RUNS/1-0-0-0/inline.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "1-0-0-0-inline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/1-0-0-0/inline.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "1-0-0-0-inline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/1-0-0-0/inline.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 1 0 0 open:1:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "1-0-0-0-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/1-0-0-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/1-0-0-0/shared.vive",
+        "--map",
+        "$RUNS/1-0-0-0/shared.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "1-0-0-0-shared-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/1-0-0-0/shared.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "1-0-0-0-shared-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/1-0-0-0/shared.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 1 0 0 open:1:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "1-0-0-0-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/1-0-0-0/control.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "1-0-0-0-core-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/1-0-0-0/control.vive",
+        "observe"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 1 0 0 open:1:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "2-0-0-0-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/2-0-0-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/2-0-0-0/inline.vive",
+        "--map",
+        "$RUNS/2-0-0-0/inline.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "2-0-0-0-inline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/2-0-0-0/inline.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "2-0-0-0-inline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/2-0-0-0/inline.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 1 1 0 open:1:ok,open:2:refused,release:1:7:ok\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "2-0-0-0-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/2-0-0-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/2-0-0-0/shared.vive",
+        "--map",
+        "$RUNS/2-0-0-0/shared.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "2-0-0-0-shared-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/2-0-0-0/shared.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "2-0-0-0-shared-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/2-0-0-0/shared.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 1 1 0 open:1:ok,open:2:refused,release:1:7:ok\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "2-0-0-0-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/2-0-0-0/control.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "2-0-0-0-core-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/2-0-0-0/control.vive",
+        "observe"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 1 1 0 open:1:ok,open:2:refused,release:1:7:ok\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "2-1-1-0-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/2-1-1-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/2-1-1-0/inline.vive",
+        "--map",
+        "$RUNS/2-1-1-0/inline.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "2-1-1-0-inline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/2-1-1-0/inline.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "2-1-1-0-inline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/2-1-1-0/inline.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 3 1 0 open:1:ok,open:2:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "2-1-1-0-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/2-1-1-0/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/2-1-1-0/shared.vive",
+        "--map",
+        "$RUNS/2-1-1-0/shared.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "2-1-1-0-shared-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/2-1-1-0/shared.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "2-1-1-0-shared-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/2-1-1-0/shared.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 3 1 0 open:1:ok,open:2:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "2-1-1-0-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/2-1-1-0/control.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "2-1-1-0-core-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/2-1-1-0/control.vive",
+        "observe"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 3 1 0 open:1:ok,open:2:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-0-0-1-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-0-0-1/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/0-0-0-1/inline.vive",
+        "--map",
+        "$RUNS/0-0-0-1/inline.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-1-inline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-0-0-1/inline.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-1-inline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-0-0-1/inline.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:ok\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-0-0-1-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-0-0-1/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/0-0-0-1/shared.vive",
+        "--map",
+        "$RUNS/0-0-0-1/shared.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-1-shared-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-0-0-1/shared.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-1-shared-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-0-0-1/shared.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:ok\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-0-0-1-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-0-0-1/control.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-1-core-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-0-0-1/control.vive",
+        "observe"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:ok\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-1-0-1-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-1-0-1/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/0-1-0-1/inline.vive",
+        "--map",
+        "$RUNS/0-1-0-1/inline.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-0-1-inline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-1-0-1/inline.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-0-1-inline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-1-0-1/inline.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-1-0-1-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-1-0-1/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/0-1-0-1/shared.vive",
+        "--map",
+        "$RUNS/0-1-0-1/shared.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-0-1-shared-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-1-0-1/shared.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-0-1-shared-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-1-0-1/shared.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-1-0-1-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-1-0-1/control.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-1-0-1-core-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-1-0-1/control.vive",
+        "observe"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-0-0-2-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-0-0-2/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/0-0-0-2/inline.vive",
+        "--map",
+        "$RUNS/0-0-0-2/inline.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-2-inline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-0-0-2/inline.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-2-inline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-0-0-2/inline.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 2 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-0-0-2-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$RUNS/0-0-0-2/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/0-0-0-2/shared.vive",
+        "--map",
+        "$RUNS/0-0-0-2/shared.json"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-2-shared-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-0-0-2/shared.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-2-shared-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-0-0-2/shared.vive",
+        "surface_export"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 2 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    },
+    {
+      "label": "0-0-0-2-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/0-0-0-2/control.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "0-0-0-2-core-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/0-0-0-2/control.vive",
+        "observe"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "1 1 2 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 0 none\n"
+    }
+  ],
+  "runs": [
+    {
+      "environment": "0-0-0-0",
+      "strategy": "inline",
+      "cases": [
+        "normal-file-file",
+        "normal-file-pair",
+        "normal-pair-file",
+        "normal-pair-pair",
+        "primary-error",
+        "zero-primary-error",
+        "trap-with-two-held",
+        "first-carrier-denied",
+        "second-carrier-denied",
+        "zero-value-is-success",
+        "nontrapping-guard",
+        "invalid-entry-flow",
+        "invalid-entry-arm",
+        "invalid-entry-first-word",
+        "invalid-entry-second-word"
+      ],
+      "receipt": "0-0-0-0-inline-reference"
+    },
+    {
+      "environment": "0-0-0-0",
+      "strategy": "shared",
+      "cases": [
+        "normal-file-file",
+        "normal-file-pair",
+        "normal-pair-file",
+        "normal-pair-pair",
+        "primary-error",
+        "zero-primary-error",
+        "trap-with-two-held",
+        "first-carrier-denied",
+        "second-carrier-denied",
+        "zero-value-is-success",
+        "nontrapping-guard",
+        "invalid-entry-flow",
+        "invalid-entry-arm",
+        "invalid-entry-first-word",
+        "invalid-entry-second-word"
+      ],
+      "receipt": "0-0-0-0-shared-reference"
+    },
+    {
+      "environment": "0-0-0-0",
+      "strategy": "core",
+      "cases": [
+        "normal-file-file",
+        "normal-file-pair",
+        "normal-pair-file",
+        "normal-pair-pair",
+        "primary-error",
+        "zero-primary-error",
+        "trap-with-two-held",
+        "first-carrier-denied",
+        "second-carrier-denied",
+        "zero-value-is-success",
+        "nontrapping-guard",
+        "invalid-entry-flow",
+        "invalid-entry-arm",
+        "invalid-entry-first-word",
+        "invalid-entry-second-word"
+      ],
+      "receipt": "0-0-0-0-core-reference"
+    },
+    {
+      "environment": "0-0-1-0",
+      "strategy": "inline",
+      "cases": [
+        "second-finalizer-refuses",
+        "take-second-refuses"
+      ],
+      "receipt": "0-0-1-0-inline-reference"
+    },
+    {
+      "environment": "0-0-1-0",
+      "strategy": "shared",
+      "cases": [
+        "second-finalizer-refuses",
+        "take-second-refuses"
+      ],
+      "receipt": "0-0-1-0-shared-reference"
+    },
+    {
+      "environment": "0-0-1-0",
+      "strategy": "core",
+      "cases": [
+        "second-finalizer-refuses",
+        "take-second-refuses"
+      ],
+      "receipt": "0-0-1-0-core-reference"
+    },
+    {
+      "environment": "0-1-0-0",
+      "strategy": "inline",
+      "cases": [
+        "first-finalizer-refuses",
+        "take-first-refuses"
+      ],
+      "receipt": "0-1-0-0-inline-reference"
+    },
+    {
+      "environment": "0-1-0-0",
+      "strategy": "shared",
+      "cases": [
+        "first-finalizer-refuses",
+        "take-first-refuses"
+      ],
+      "receipt": "0-1-0-0-shared-reference"
+    },
+    {
+      "environment": "0-1-0-0",
+      "strategy": "core",
+      "cases": [
+        "first-finalizer-refuses",
+        "take-first-refuses"
+      ],
+      "receipt": "0-1-0-0-core-reference"
+    },
+    {
+      "environment": "0-1-1-0",
+      "strategy": "inline",
+      "cases": [
+        "both-finalizers-refuse-last-wins",
+        "zero-primary-cleanup-refuses",
+        "trap-remains-trap-after-cleanup-refusals",
+        "take-second-and-first-cleanup-refuse",
+        "first-carrier-and-payload-settlement-refuse",
+        "second-carrier-and-both-settlements-refuse"
+      ],
+      "receipt": "0-1-1-0-inline-reference"
+    },
+    {
+      "environment": "0-1-1-0",
+      "strategy": "shared",
+      "cases": [
+        "both-finalizers-refuse-last-wins",
+        "zero-primary-cleanup-refuses",
+        "trap-remains-trap-after-cleanup-refusals",
+        "take-second-and-first-cleanup-refuse",
+        "first-carrier-and-payload-settlement-refuse",
+        "second-carrier-and-both-settlements-refuse"
+      ],
+      "receipt": "0-1-1-0-shared-reference"
+    },
+    {
+      "environment": "0-1-1-0",
+      "strategy": "core",
+      "cases": [
+        "both-finalizers-refuse-last-wins",
+        "zero-primary-cleanup-refuses",
+        "trap-remains-trap-after-cleanup-refusals",
+        "take-second-and-first-cleanup-refuse",
+        "first-carrier-and-payload-settlement-refuse",
+        "second-carrier-and-both-settlements-refuse"
+      ],
+      "receipt": "0-1-1-0-core-reference"
+    },
+    {
+      "environment": "1-0-0-0",
+      "strategy": "inline",
+      "cases": [
+        "first-acquisition-refuses"
+      ],
+      "receipt": "1-0-0-0-inline-reference"
+    },
+    {
+      "environment": "1-0-0-0",
+      "strategy": "shared",
+      "cases": [
+        "first-acquisition-refuses"
+      ],
+      "receipt": "1-0-0-0-shared-reference"
+    },
+    {
+      "environment": "1-0-0-0",
+      "strategy": "core",
+      "cases": [
+        "first-acquisition-refuses"
+      ],
+      "receipt": "1-0-0-0-core-reference"
+    },
+    {
+      "environment": "2-0-0-0",
+      "strategy": "inline",
+      "cases": [
+        "second-acquisition-refuses"
+      ],
+      "receipt": "2-0-0-0-inline-reference"
+    },
+    {
+      "environment": "2-0-0-0",
+      "strategy": "shared",
+      "cases": [
+        "second-acquisition-refuses"
+      ],
+      "receipt": "2-0-0-0-shared-reference"
+    },
+    {
+      "environment": "2-0-0-0",
+      "strategy": "core",
+      "cases": [
+        "second-acquisition-refuses"
+      ],
+      "receipt": "2-0-0-0-core-reference"
+    },
+    {
+      "environment": "2-1-1-0",
+      "strategy": "inline",
+      "cases": [
+        "second-acquisition-and-cleanup-refuse"
+      ],
+      "receipt": "2-1-1-0-inline-reference"
+    },
+    {
+      "environment": "2-1-1-0",
+      "strategy": "shared",
+      "cases": [
+        "second-acquisition-and-cleanup-refuse"
+      ],
+      "receipt": "2-1-1-0-shared-reference"
+    },
+    {
+      "environment": "2-1-1-0",
+      "strategy": "core",
+      "cases": [
+        "second-acquisition-and-cleanup-refuse"
+      ],
+      "receipt": "2-1-1-0-core-reference"
+    },
+    {
+      "environment": "0-0-0-1",
+      "strategy": "inline",
+      "cases": [
+        "invalid-consumed-second-value"
+      ],
+      "receipt": "0-0-0-1-inline-reference"
+    },
+    {
+      "environment": "0-0-0-1",
+      "strategy": "shared",
+      "cases": [
+        "invalid-consumed-second-value"
+      ],
+      "receipt": "0-0-0-1-shared-reference"
+    },
+    {
+      "environment": "0-0-0-1",
+      "strategy": "core",
+      "cases": [
+        "invalid-consumed-second-value"
+      ],
+      "receipt": "0-0-0-1-core-reference"
+    },
+    {
+      "environment": "0-1-0-1",
+      "strategy": "inline",
+      "cases": [
+        "invalid-consumed-value-cleanup-refuses"
+      ],
+      "receipt": "0-1-0-1-inline-reference"
+    },
+    {
+      "environment": "0-1-0-1",
+      "strategy": "shared",
+      "cases": [
+        "invalid-consumed-value-cleanup-refuses"
+      ],
+      "receipt": "0-1-0-1-shared-reference"
+    },
+    {
+      "environment": "0-1-0-1",
+      "strategy": "core",
+      "cases": [
+        "invalid-consumed-value-cleanup-refuses"
+      ],
+      "receipt": "0-1-0-1-core-reference"
+    },
+    {
+      "environment": "0-0-0-2",
+      "strategy": "inline",
+      "cases": [
+        "consumed-second-ordinary-refusal"
+      ],
+      "receipt": "0-0-0-2-inline-reference"
+    },
+    {
+      "environment": "0-0-0-2",
+      "strategy": "shared",
+      "cases": [
+        "consumed-second-ordinary-refusal"
+      ],
+      "receipt": "0-0-0-2-shared-reference"
+    },
+    {
+      "environment": "0-0-0-2",
+      "strategy": "core",
+      "cases": [
+        "consumed-second-ordinary-refusal"
+      ],
+      "receipt": "0-0-0-2-core-reference"
+    }
+  ],
+  "environments": {
+    "0-0-0-0": {
+      "refused_open": 0,
+      "first_owner_refuses": 0,
+      "second_owner_refuses": 0,
+      "provider_behavior": 0
+    },
+    "0-0-1-0": {
+      "refused_open": 0,
+      "first_owner_refuses": 0,
+      "second_owner_refuses": 1,
+      "provider_behavior": 0
+    },
+    "0-1-0-0": {
+      "refused_open": 0,
+      "first_owner_refuses": 1,
+      "second_owner_refuses": 0,
+      "provider_behavior": 0
+    },
+    "0-1-1-0": {
+      "refused_open": 0,
+      "first_owner_refuses": 1,
+      "second_owner_refuses": 1,
+      "provider_behavior": 0
+    },
+    "1-0-0-0": {
+      "refused_open": 1,
+      "first_owner_refuses": 0,
+      "second_owner_refuses": 0,
+      "provider_behavior": 0
+    },
+    "2-0-0-0": {
+      "refused_open": 2,
+      "first_owner_refuses": 0,
+      "second_owner_refuses": 0,
+      "provider_behavior": 0
+    },
+    "2-1-1-0": {
+      "refused_open": 2,
+      "first_owner_refuses": 1,
+      "second_owner_refuses": 1,
+      "provider_behavior": 0
+    },
+    "0-0-0-1": {
+      "refused_open": 0,
+      "first_owner_refuses": 0,
+      "second_owner_refuses": 0,
+      "provider_behavior": 1
+    },
+    "0-1-0-1": {
+      "refused_open": 0,
+      "first_owner_refuses": 1,
+      "second_owner_refuses": 0,
+      "provider_behavior": 1
+    },
+    "0-0-0-2": {
+      "refused_open": 0,
+      "first_owner_refuses": 0,
+      "second_owner_refuses": 0,
+      "provider_behavior": 2
+    }
+  },
+  "source_files": [
+    "surface/tests/resources/stored-choice/lossless/cases.json",
+    "surface/tests/resources/stored-choice/lossless/scripted.vive.in",
+    "surface/tests/resources/stored-choice/lossless/Trace.lean",
+    "surface/tests/resources/stored-choice/lossless/client.vive",
+    "surface/tests/resources/stored-choice/lossless/control.vive",
+    "surface/tests/resources/stored-choice/lossless/reference_check.py"
+  ],
+  "route": "public Surface CLI and independent manual Core control; scripted Core Reference leaves",
+  "reference_execution": true,
+  "native_execution": false,
+  "new_syntax_admission": false,
+  "limits": "Finite scripted-provider twin, not execution of the foreign OS provider. Observes actual checked Core frames, outcome, payload, acquisition/release/primary events, carrier allocation attempts and zero remaining held bytes. Physical descriptor counts and payload allocation sizes belong to the separate native run. No new syntax, general provider equivalence or native refinement proof.",
+  "cases": 31,
+  "reference_observations": 93,
+  "foreign_leaves": false
+}
