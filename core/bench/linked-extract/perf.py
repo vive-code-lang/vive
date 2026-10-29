@@ -57,7 +57,7 @@ def native(role, path):
     root = roots[0]
     definition = re.search(r"^static inline bool "+root+r"\([^\n]*\) \{\n(.*?)^\}",body,re.M|re.S)
     assert definition, root
-    calls = [(m.group(1),m.group(2)) for m in re.finditer(r"\b(vv_p_\w+)\(([^()]*)\)",definition[1])
+    calls = [(m.group(1),m.group(2)) for m in re.finditer(r"\b(vv_p_\w+)\((.*)\)\) goto ",definition[1])
              if len(m.group(2).split(",")) == 4]
     assert len(calls)==1,(root,calls,definition[1])
     symbol,_ = calls[0]
