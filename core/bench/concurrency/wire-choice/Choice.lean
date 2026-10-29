@@ -65,6 +65,8 @@ inductive History (view : α → Value) : Lane α → List Action → Lane α �
   | nil : History view s [] s
   | cons : Move view s a mid → History view mid rest final → History view s (a :: rest) final
 
+variable {α : Type} {s initial final : Lane α} {view : α → Value}
+
 theorem History.aligned (h : History view initial actions final) (start : initial.Aligned view) :
     final.Aligned view := by
   induction h with
@@ -91,6 +93,7 @@ theorem offered (h : s.Aligned view) (offering : s.rx = .offer l r)
     (resident : s.queue.pending = some m) :
     (m = .left ∧ s.tx = dual l) ∨ (m = .right ∧ s.tx = dual r) := by
   simp only [Lane.Aligned, resident, offering, dual] at h
+  generalize state : s.tx = continuation at h ⊢
   cases m with
   | left => cases h; exact Or.inl ⟨rfl, rfl⟩
   | right => cases h; exact Or.inr ⟨rfl, rfl⟩
@@ -101,6 +104,7 @@ theorem data_resident (h : s.Aligned view) (receiving : s.rx = .recv k tail)
     (resident : s.queue.pending = some m) :
     ∃ x, m = .data x ∧ (view x).kind = k ∧ s.tx = dual tail := by
   simp only [Lane.Aligned, resident, receiving, dual] at h
+  generalize state : s.tx = continuation at h ⊢
   cases m with
   | left => cases h
   | right => cases h
