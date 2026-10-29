@@ -39,7 +39,9 @@ def describe(checked, entry, expand=(), dependencies=False):
                 start = lines[declaration.start.line-1] + declaration.start.column-1
                 end = lines[declaration.end.line-1] + declaration.end.column
                 record.update(body='private operation continuations', declaration=checked.source[start:end])
-                if fn.lexical is not None: record['body'] = 'private lexical operation continuations'
+                if fn.lexical is not None:
+                    record['body'] = 'private lexical operation continuations'
+                    record['locations'] = checked.operation_body_units[name].locations()
             records[name] = record
         return dict(module=checked.module, entry=entry, functions=records, callers=[],
             omitted_functions=len(checked.functions)-len(records),

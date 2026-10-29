@@ -82,7 +82,7 @@ def main():
     if args.compact_core: report['route'] = 'compact fixed-zero Core control'
     if args.module_source:
         report.update(route='opt-in module graph; default CLI remains closed',
-                      module_profile='experimental-private-lexical-continuation')
+                      module_profile='experimental-private-lexical-continuation', context_locations=True)
 
     def save():
         tmp = out / 'report.tmp'; tmp.write_text(json.dumps(report, indent=2) + '\n'); tmp.replace(out / 'report.json')

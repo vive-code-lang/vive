@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "lexical-module-integration-gated-native-replay-next",
-    "summary": "Internal default-off lexical module path passes nine new groups and626 total tests. Core handed back paired files for D60/C59; default/public admission awaits normal-tool/native qualification and paired review.",
+    "status": "lexical-module-qualified-review-fixed-public-gate-next",
+    "summary": "Both gated module sources qualified at e40c443c after the Core call-resolver extraction; complete Opus review disposition and636 unit tests pass. Default CLI admission remains closed pending fresh provider/module and normal-tool qualification for D60/C59.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -306,13 +306,13 @@
       "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Qualify the gated module route on fresh tools after Core call-resolver extraction",
-      "Process bounded read-only Opus admission review, reproduce findings and preserve old grammar/privacy",
-      "After qualified module and provider-edit receivers, deliberately publish D60/C59 with actual default-CLI acceptance/refusals and both generated readers"
+      "Qualify source-location review repairs and actual provider edits through the module path on committed matching tools",
+      "Freeze normal CLI acceptance/refusal expectations before enabling lexical admission",
+      "Publish D60/C59 with both readers, reviewed Core inventory and independent native receipts, then continue complete-cost/composition work"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "23dc34ed",
+    "published_checkpoint": "c0b0f720",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -327,7 +327,7 @@
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48
     },
-    "incoming_reconciliation": "Fresh matching tools at044be89f replay both lexical source forms and four public receivers after D59/C58. Every normalized receipt differs only in pins; all eight emitted C files per spelling are byte-identical. Core retains paired specs/atlas and deliberate71d5f752 review of333sources.",
+    "incoming_reconciliation": "e40c443c module receivers and four public suites preserve all earlier normalized observations after Core Arguments extraction; exact source/tool pins retained. Surface now holds paired paths for D60/C59.",
     "selection_qualification": {
       "source": "a2d104185486afcabb5f4b09de73e62f33d141a2",
       "report": "docs/spec/results/surface-query-selection.json",
@@ -797,8 +797,13 @@
         "implementation": "8c8ff01f",
         "tests": 9,
         "default_admission": false,
-        "native_module_receiver": "pending",
-        "review": "read-only Opus5.5/max running; no paid authoring cohort"
+        "native_module_receiver": "passed",
+        "review": "Read-only Opus5.5/max complete; findings reproduced or explicitly bounded",
+        "source_and_tools": "e40c443ca1fe95671664004f136493acbe1d12f5",
+        "report": "docs/research/results/operation-lexical-modules.json",
+        "public_regression": "docs/research/results/operation-lexical-modules-public-regression.json",
+        "review_disposition": "surface/tests/operations/whole_read/lexical/modules/REVIEW.md",
+        "full_unit_tests": 636
       }
     },
     "shared_spec_ownership": {

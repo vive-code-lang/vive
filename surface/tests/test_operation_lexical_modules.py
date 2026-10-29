@@ -100,6 +100,9 @@ class LexicalModules(unittest.TestCase):
                     self.assertEqual(contract['body'], 'private lexical operation continuations')
                     self.assertEqual(contract['extra_inputs'][0]['name'], 'ack')
                     self.assertEqual(len(contract['resolved_calls']), 7)
+                    self.assertEqual(len(contract['locations']['calls']), 7)
+                    self.assertEqual(contract['locations']['inputs'],
+                                     [dict(name='ack', line=4, column=8, source='candidate.vive')])
                     self.assertFalse(contract['public']); self.assertTrue(contract['experimental'])
                     self.assertEqual(result['boundaries']['core_admission'], 'not-run')
                     self.assertIn('libraries unbound', result['boundaries']['revision'])

@@ -69,8 +69,21 @@ def validate(record, *, source=None, compact_core=False, module_source=False):
         assert set(snapshot['contexts']) == {'structured', 'source', 'auto'}
         for mode, context in snapshot['contexts'].items():
             item = context.get('functions', context.get('operation_contracts'))['finish']
+            text = (HERE / 'source' / (source + '.vive')).read_text()
+            extra = {}
+            if record.get('context_locations'):
+                assert record['context_locations'] is True
+                def at(spelling):
+                    assert text.count(spelling) == 1
+                    prefix = text[:text.index(spelling)]
+                    return dict(line=prefix.count('\n') + 1, column=len(prefix.rsplit('\n', 1)[-1]) + 1,
+                                source='candidate.vive')
+                extra['locations'] = dict(inputs=[dict(name='ack', **at('ack:'))], calls=[
+                    dict(path=d['path'], operation=d['operation'],
+                         **at(('core.' if not d['path'] else '') + d['operation'] + '('))
+                    for d in record['contracts']['baseline']['resolved_calls']])
             assert item == dict(record['contracts']['baseline'], body='private lexical operation continuations',
-                                declaration=(HERE / 'source' / (source + '.vive')).read_text().split(';', 1)[1].strip())
+                                declaration=text.split(';', 1)[1].strip(), **extra)
             assert context['boundaries']['core_admission'] == 'not-run'
             assert 'libraries unbound' in context['boundaries']['revision']
             assert re.fullmatch('[0-9a-f]{40}', context['revision'])

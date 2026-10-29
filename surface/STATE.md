@@ -22,6 +22,17 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+**Latest checkpoint:** gated lexical module integration at `e40c443c` passes both
+320 Reference/960 native receiver matrices and four unchanged public suites.
+[Retained receipts](../docs/research/results/operation-lexical-modules.json) preserve
+all earlier observations and eight identical C files per spelling. The completed
+[Opus review](tests/operations/whole_read/lexical/modules/REVIEW.md) adds explicit
+source origins, context locations and adversarial parser/snapshot tests. All 636
+unit tests pass in `.venv`; the system Python lacks the token-study dependency.
+Default CLI admission is still closed. Next: qualify the repaired module/provider
+route, freeze public-tool cases, then implement D60/C59 and update both readers.
+Surface owns those shared paths following Core's explicit handback.
+
 **Bounded nested admission, staged execution and two isolated lexical source
 controls are qualified. Continue with actual provider edits and complete cost; this
 checkpoint is not a stopping instruction.**
