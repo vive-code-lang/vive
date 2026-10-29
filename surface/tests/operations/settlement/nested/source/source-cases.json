@@ -1,0 +1,218 @@
+{
+  "status": "frozen-before-source-parser",
+  "accepted": [
+    "inferred.vive",
+    "explicit.vive",
+    "generation.vive"
+  ],
+  "refusals": [
+    {
+      "id": "private-only",
+      "source": "module settlement;\npub finish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_SCOPE",
+      "marker": "pub"
+    },
+    {
+      "id": "single-declaration",
+      "source": "module settlement;\nimport x;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_SCOPE",
+      "marker": "import"
+    },
+    {
+      "id": "initial-no-binding",
+      "source": "module settlement;\nfinish = core.late_ack(late:late) {\n  core.recycle() {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_SCOPE",
+      "marker": "core.late_ack"
+    },
+    {
+      "id": "public-provider-only",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  other.recycle() {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_SCOPE",
+      "marker": "other.recycle"
+    },
+    {
+      "id": "unknown-procedure",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.missing() {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_BIND",
+      "marker": "core.missing"
+    },
+    {
+      "id": "missing-refusal",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      return (1);\n    }\n  }\n}\n",
+      "code": "S_TREE_POLICY",
+      "marker": "core.recycle"
+    },
+    {
+      "id": "both-needs-equal-frames",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() both {\n    core.close_ready() both {\n      return (1);\n    }\n  }\n}\n",
+      "code": "S_TREE_POLICY",
+      "marker": "both"
+    },
+    {
+      "id": "both-cannot-have-else",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both { return (1); } else { return (1); }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_POLICY",
+      "marker": "else"
+    },
+    {
+      "id": "duplicate-formal",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle(done:done, done:done) {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_DUPLICATE",
+      "marker": "done:done, done"
+    },
+    {
+      "id": "unknown-formal",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle(missing:done) {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_BIND",
+      "marker": "core.recycle"
+    },
+    {
+      "id": "missing-incoming",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle(done:absent) {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_BIND",
+      "marker": "core.recycle"
+    },
+    {
+      "id": "wrong-closed-type",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle(done:slot) {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_BIND",
+      "marker": "core.recycle"
+    },
+    {
+      "id": "different-root",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle(slot:other) {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_BIND",
+      "marker": "core.recycle"
+    },
+    {
+      "id": "same-actual-twice",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle(done:done, next:done) {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_BIND",
+      "marker": "core.recycle"
+    },
+    {
+      "id": "missing-return-duty",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  return (1);\n}\n",
+      "code": "S_TREE_RETURN",
+      "marker": "return"
+    },
+    {
+      "id": "no-opaque-drop",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  drop(done);\n  core.recycle() {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_BIND",
+      "marker": "drop"
+    },
+    {
+      "id": "unknown-return",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      return (missing);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_RETURN",
+      "marker": "missing"
+    },
+    {
+      "id": "root-is-implicit",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      return (slot, 1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_RETURN",
+      "marker": "slot, 1"
+    },
+    {
+      "id": "unsigned-bound",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      return (4294967296);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_WORD",
+      "marker": "4294967296"
+    },
+    {
+      "id": "negative-literal",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      return (-1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_WORD",
+      "marker": "-1"
+    },
+    {
+      "id": "no-expression",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      return (1+1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_SCOPE",
+      "marker": "+"
+    },
+    {
+      "id": "empty-sequence",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      \n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_SCOPE",
+      "marker": "}"
+    },
+    {
+      "id": "terminal-return",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      return (1); return (0);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_SCOPE",
+      "marker": "return (0)"
+    },
+    {
+      "id": "terminal-call",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n  return (0);\n}\n",
+      "code": "S_TREE_SCOPE",
+      "marker": "return (0);\n}"
+    },
+    {
+      "id": "join-shape",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0, 0);\n  }\n}\n",
+      "code": "S_TREE_RETURN",
+      "marker": "return (0, 0)"
+    },
+    {
+      "id": "word-move-once",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.fixture_read_generation() both {\n      core.close_ready() both {\n        return (value, value);\n      }\n    }\n  } else {\n    return (0, 0);\n  }\n}\n",
+      "code": "S_TREE_RETURN",
+      "marker": "value, value"
+    },
+    {
+      "id": "ordinary-exit-is-not-a-keyword",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      return ok (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_SYNTAX",
+      "marker": "ok"
+    },
+    {
+      "id": "no-initializer-expression",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  core.recycle() {\n    core.close_ready() both {\n      n := 1+1; return (n);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_SCOPE",
+      "marker": "+"
+    },
+    {
+      "id": "source-local-shadow",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  done := 1;\n  core.recycle() {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_BIND",
+      "marker": "done :="
+    },
+    {
+      "id": "unconsumed-word",
+      "source": "module settlement;\nfinish = core.late_ack() {\n  extra := 1;\n  core.recycle() {\n    core.close_ready() both {\n      return (1);\n    }\n  } else {\n    return (0);\n  }\n}\n",
+      "code": "S_TREE_RETURN",
+      "marker": "return (1)"
+    }
+  ],
+  "metadata_holdouts": [
+    {
+      "id": "ambiguous-identical-type",
+      "edit": "Duplicate live Settled output on late_ack ok; omitted recycle input must reject, even if one name is done.",
+      "repair": "Explicit done:done binding plus explicit ambient-role return on every ok leaf."
+    },
+    {
+      "id": "new-word-output",
+      "edit": "Add retained word stamp output to close_ready both exits.",
+      "expected": "Authored return must reject its missing live output; binding plus explicit drop may repair."
+    },
+    {
+      "id": "both-mask-change",
+      "edit": "Retain ready on close_ready err only.",
+      "expected": "both rejects unequal complete post-call frames."
+    },
+    {
+      "id": "output-order",
+      "edit": "Permute provider declarations and nonroot formal order.",
+      "expected": "Inferred role choice and declared result ordering remain unchanged."
+    },
+    {
+      "id": "renamed-input",
+      "edit": "Rename close_ready ready formal.",
+      "expected": "Omitted unique incoming role still resolves; old explicit formal rejects."
+    }
+  ],
+  "limits": "One standalone experimental declaration; no public loader change, new provider authority, or native qualification from this frozen corpus."
+}
