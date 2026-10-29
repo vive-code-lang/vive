@@ -1230,3 +1230,5 @@ Interface review at `9f94e81e9ab9fef176f068d5836530890629f6c1`: Reviewed the che
 Interface review at `9ac1030644416e7f5cbe91850700712521eeb0e3`: Reviewed private synchronous C reads on the published buffer checker and the corrected scalar append and sparse storage sources. Byte inputs stay live on both exits. Native code passes the original pointer and length. Declaring-module grants and local concurrency checks limit where the call can run. Bounds, retention, mutation and unwinding remain provider obligations.
 
 Interface review at `8022b5b9206725efc42aca2b357c276ed6cd6d88`: paired typed slice admission and ordered descriptor protection; single-root concat and two-root join.
+
+Core's VC-016 table rows accept an explicit big-endian quoted entry. The decoded bytes fill the table's declared width and select an ordinary word value. Surface S0 uses its existing word-call interface. The implementation review is at `4fefaeb584858fc362319cafdb67853cfd803003`. [Core literal tables](../../core/spec/SPEC.md#vc-016)
