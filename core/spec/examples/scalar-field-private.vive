@@ -1,0 +1,7 @@
+import storage
+import scalar-field-owner.vive
+
+proc hidden_key in sample:ref<FieldSample> out?:word ok = out err =
+  set out sample.tag
+  return ok
+end
