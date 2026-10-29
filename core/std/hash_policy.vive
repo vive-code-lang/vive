@@ -269,13 +269,13 @@ append:
   jump member
 reuse:
   ref.local nexts links
-  call cell_link nexts i new_free else invalid
+  call cell_link nexts i new_free else invalid_view
   drop nexts
   buffer.exchange links i old_head else invalid
   set free new_free
 member:
   pack pair key value
-  slots.put cells i pair else invalid
+  slots.put cells i pair else invalid_member
   pack map index cells links top free builder
   return ok
 restore:
@@ -283,6 +283,10 @@ restore:
 refused:
   set duplicate 0
   return err
+invalid_view:
+  fault
+invalid_member:
+  fault
 invalid:
   fault
 end
@@ -310,7 +314,7 @@ proc policy_map_take_entry<K:key,V,P> in map:PolicyMap<K,V,P> query:ref<K> key?:
   drop state
   unpack map index cells links top free builder
   ref.local nexts links
-  call cell_link nexts i next else invalid
+  call cell_link nexts i next else invalid_view
   drop nexts
   eq prev 0 -> first splice
 splice:
@@ -335,6 +339,8 @@ reclaim:
 missing:
   drop state
   return err
+invalid_view:
+  fault
 invalid:
   fault
 end
