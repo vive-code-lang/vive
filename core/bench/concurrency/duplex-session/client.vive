@@ -1,0 +1,248 @@
+import ../../../std/duplex_session.vive
+import ../mobile-buffer/cursor.vive
+
+record Request
+record Reply
+type Requests = SessionNext<Request,DbCursor,SessionEnd>
+type Replies = SessionNext<Reply,DbCursor,SessionEnd>
+type Ask = DialogSend<DialogReceive<DialogEnd>>
+type Answer = DialogReceive<DialogSend<DialogEnd>>
+type Client = DialogPeer<Ask,Requests,Replies>
+type Service = DialogPeer<Answer,Replies,Requests>
+type Waiting = DialogPeer<DialogReceive<DialogEnd>,SessionEnd,Replies>
+type Replier = DialogPeer<DialogSend<DialogEnd>,Replies,SessionEnd>
+type Done = DialogPeer<DialogEnd,SessionEnd,SessionEnd>
+type Base = DialogPlan<DialogEnd,DialogEnd,SessionEnd,SessionEnd>
+type ReplyPlan = DialogPlan<DialogReceive<DialogEnd>,DialogSend<DialogEnd>,SessionEnd,Replies>
+type Plan = DialogPlan<Ask,Answer,Requests,Replies>
+
+private proc open_pair in client?:Client service?:Service ok client service err -
+  locals empty:Base reply:ReplyPlan plan:Plan
+  call dialog_end empty ?
+  call dialog_right<Reply,DbCursor,DialogEnd,DialogEnd,SessionEnd,SessionEnd> empty reply else failed_end
+  call dialog_left<Request,DbCursor,DialogReceive<DialogEnd>,DialogSend<DialogEnd>,SessionEnd,Replies> reply plan else failed_reply
+  call dialog_open<Ask,Answer,Requests,Replies> plan client service else failed_plan
+  return ok
+failed_plan:
+  drop plan
+  return err
+failed_reply:
+  drop reply
+  return err
+failed_end:
+  drop empty
+  return err
+end
+
+private proc settle<Tag> in msg:SessionMessage<Tag,DbCursor> value?:word ok value err value
+  locals batch:buffer<DbCursor> cursor:DbCursor sample:word
+payload:
+  call session_payload<Tag,DbCursor> msg batch else payload
+  set value 0
+take:
+  buffer.take batch cursor else empty
+read:
+  call next_cursor cursor sample else close
+  xor value value sample
+  drop sample
+  jump read
+close:
+  call close_cursor cursor else close
+  jump take
+empty:
+  buffer.release_empty batch else take
+  return ok
+end
+
+private proc request_message in start:word msg?:SessionMessage<Request,DbCursor> ok = msg err =
+  locals batch:buffer<DbCursor> cursor:DbCursor count:word
+  buffer.init batch 1 ?
+  set count 1
+  call new_cursor start count cursor else empty
+  buffer.put batch cursor else close
+pack_request:
+  call session_message<Request,DbCursor> batch msg else pack_request
+  return ok
+close:
+  call close_cursor cursor else close
+empty:
+  buffer.release_empty batch else take
+  return err
+take:
+  buffer.take batch cursor -> close empty
+end
+
+private proc reply_message in request:SessionMessage<Request,DbCursor> reply?:SessionMessage<Reply,DbCursor> ok reply err request
+  locals batch:buffer<DbCursor>
+  call session_payload<Request,DbCursor> request batch ?
+wrap:
+  call session_message<Reply,DbCursor> batch reply else wrap
+  return ok
+end
+
+private proc close_end in drain:DialogDrain<SessionEnd> ok - err -
+close:
+  call dialog_close<SessionEnd> drain else close
+  return ok
+end
+
+private proc finish_peer in peer:Done ok - err -
+  locals drain:DialogDrain<SessionEnd>
+finish:
+  call dialog_finish peer drain else finish
+  call close_end drain ?
+  return ok
+end
+
+private proc stop_no_input<Turn,Out> in peer:DialogPeer<Turn,Out,SessionEnd> ok - err -
+  locals drain:DialogDrain<SessionEnd>
+stop:
+  call dialog_stop<Turn,Out,SessionEnd> peer drain else stop
+  call close_end drain ?
+  return ok
+end
+
+# Empty close succeeds. A resident message keeps the drain ticket live and is explicitly settled.
+private proc close_one<Tag> in drain:DialogDrain<SessionNext<Tag,DbCursor,SessionEnd>> value?:word ok value err -
+  locals next:DialogDrain<SessionEnd> msg:SessionMessage<Tag,DbCursor>
+try_close:
+  call dialog_close<SessionNext<Tag,DbCursor,SessionEnd>> drain -> empty resident
+empty:
+  set value 0
+  return ok
+resident:
+  call dialog_drain<Tag,DbCursor,SessionEnd> drain next msg else try_close
+  call settle<Tag> msg value -> done done
+done:
+  call close_end next -> finished finished
+finished:
+  return ok
+end
+
+private proc stop_one<Tag,Turn,Out> in peer:DialogPeer<Turn,Out,SessionNext<Tag,DbCursor,SessionEnd>> value?:word ok value err -
+  locals drain:DialogDrain<SessionNext<Tag,DbCursor,SessionEnd>>
+stop:
+  call dialog_stop<Turn,Out,SessionNext<Tag,DbCursor,SessionEnd>> peer drain else stop
+  call close_one<Tag> drain value ?
+  return ok
+end
+
+private proc start_request in client:Client start:word waiting?:Waiting ok start waiting err start
+  locals request:SessionMessage<Request,DbCursor> wait:word unused:word
+  set wait 1
+  call request_message start request else abandon
+  call dialog_send<Request,DbCursor,DialogReceive<DialogEnd>,SessionEnd,Replies> client request wait waiting else unsent
+  return ok
+unsent:
+  call settle<Request> request unused -> cleaned cleaned
+cleaned:
+  drop unused
+abandon:
+  call stop_one<Reply,Ask,Requests> client unused -> refused refused
+refused:
+  return err
+end
+
+private proc receive_reply in waiting:Waiting value?:word ok value err -
+  locals done:Done reply:SessionMessage<Reply,DbCursor> wait:word unused:word
+  set wait 1
+  call dialog_receive<Reply,DbCursor,DialogEnd,SessionEnd,SessionEnd> waiting wait done reply else cut
+  call settle<Reply> reply value -> finish finish
+finish:
+  call finish_peer done -> closed closed
+closed:
+  return ok
+cut:
+  call stop_one<Reply,DialogReceive<DialogEnd>,SessionEnd> waiting unused -> refused refused
+refused:
+  return err
+end
+
+private proc client_worker in client:Client start:word value?:word ok start value err start
+  locals waiting:Waiting
+  call start_request client start waiting ?
+  call receive_reply waiting value ?
+  return ok
+end
+
+private proc server_worker in service:Service ok - err -
+  locals replier:Replier done:Done request:SessionMessage<Request,DbCursor> reply:SessionMessage<Reply,DbCursor> wait:word unused:word
+  set wait 1
+  call dialog_receive<Request,DbCursor,DialogSend<DialogEnd>,Replies,SessionEnd> service wait replier request else no_request
+convert:
+  call reply_message request reply else convert
+  call dialog_send<Reply,DbCursor,DialogEnd,SessionEnd,SessionEnd> replier reply wait done else cut
+  call finish_peer done ?
+  return ok
+cut:
+  call settle<Reply> reply unused -> settled settled
+settled:
+  call stop_no_input<DialogSend<DialogEnd>,Replies> replier -> refused refused
+no_request:
+  call stop_one<Request,Answer,Replies> service unused -> refused refused
+refused:
+  return err
+end
+
+proc dialog_roundtrip in start:word value?:word ok = value err =
+  locals client:Client service:Service left_value:word right_value:word
+  call open_pair client service ?
+  parallel client_worker client start value | server_worker service -> both left_only refused refused unstarted
+both:
+  return ok
+left_only:
+  drop value
+refused:
+  return err
+unstarted:
+  call stop_one<Reply,Ask,Requests> client left_value -> stop_service stop_service
+stop_service:
+  call stop_one<Request,Answer,Replies> service right_value -> refused refused
+end
+
+# Force a receive attempt with the request still resident and the service not yet run.
+private proc expect_empty_reply in waiting:Waiting ok waiting err -
+  locals done:Done early:SessionMessage<Reply,DbCursor> wait:word unused:word
+  set wait 0
+  call dialog_receive<Reply,DbCursor,DialogEnd,SessionEnd,SessionEnd> waiting wait done early -> unexpected empty
+empty:
+  return ok
+unexpected:
+  call settle<Reply> early unused -> finish finish
+finish:
+  call finish_peer done -> refused refused
+refused:
+  return err
+end
+
+# Policy 0 runs the service after a forced empty poll. Policy 1 cuts off replies before
+# the service receives the request. Policy 2 stops the client with a reply already resident.
+proc dialog_ordered in start:word policy:word value?:word ok = value err =
+  locals client:Client service:Service waiting:Waiting unused:word
+  call open_pair client service ?
+  call start_request client start waiting else stop_service
+  eq policy 1 -> cutoff poll
+poll:
+  call expect_empty_reply waiting else stop_service
+  call server_worker service else stop_client
+  eq policy 2 -> resident complete
+complete:
+  call receive_reply waiting value ?
+  return ok
+resident:
+  call stop_one<Reply,DialogReceive<DialogEnd>,SessionEnd> waiting value ?
+  return ok
+cutoff:
+  call stop_one<Reply,DialogReceive<DialogEnd>,SessionEnd> waiting unused -> run_cut run_cut
+run_cut:
+  call server_worker service -> unexpected refused_reply
+refused_reply:
+  set value 713
+  return ok
+unexpected:
+  return err
+stop_client:
+  call stop_one<Reply,DialogReceive<DialogEnd>,SessionEnd> waiting unused -> unexpected unexpected
+stop_service:
+  call stop_one<Request,Answer,Replies> service unused -> unexpected unexpected
+end

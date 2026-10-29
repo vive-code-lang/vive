@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import buffer_session.vive
+
+record DialogEnd
+record DialogSend<Tail>
+record DialogReceive<Tail>
+
+# Only these constructors can produce a pair of dual schedules and their payload streams.
+private record DialogPlan<L,R,Out,In>
+mobile resource DialogPeer<Turn,Out,In> sending:SessionSender<Out> receiving:SessionReceiver<In>
+mobile resource DialogDrain<In> receiving:SessionReceiver<In>
+
+proc dialog_end in plan?:DialogPlan<DialogEnd,DialogEnd,SessionEnd,SessionEnd> ok plan err -
+  pack plan
+  return ok
+end
+
+proc dialog_left<Tag,Element,L,R,Out,In> in tail:DialogPlan<L,R,Out,In> plan?:DialogPlan<DialogSend<L>,DialogReceive<R>,SessionNext<Tag,Element,Out>,In> ok plan err tail
+  drop tail
+  pack plan
+  return ok
+end
+
+proc dialog_right<Tag,Element,L,R,Out,In> in tail:DialogPlan<L,R,Out,In> plan?:DialogPlan<DialogReceive<L>,DialogSend<R>,Out,SessionNext<Tag,Element,In>> ok plan err tail
+  drop tail
+  pack plan
+  return ok
+end
+
+proc dialog_open<L,R,Out,In> in plan:DialogPlan<L,R,Out,In> left?:DialogPeer<L,Out,In> right?:DialogPeer<R,In,Out> ok left right err plan
+  locals tx:SessionSender<Out> rx:SessionReceiver<Out> back_tx:SessionSender<In> back_rx:SessionReceiver<In>
+  call session_open<Out> tx rx ?
+  call session_open<In> back_tx back_rx else close_first_sender
+  drop plan
+  pack left tx back_rx
+  pack right back_tx rx
+  return ok
+# Neither end of the fresh, empty first queue has been published.
+close_first_sender:
+  call session_abort_sender<Out> tx else close_first_sender
+close_first_receiver:
+  call session_abort_receiver<Out> rx else close_first_receiver
+  return err
+end
+
+proc dialog_send<Tag,Element,Tail,Out,In> in peer:DialogPeer<DialogSend<Tail>,SessionNext<Tag,Element,Out>,In> message:SessionMessage<Tag,Element> wait:word next?:DialogPeer<Tail,Out,In> ok wait next err =
+  locals tx:SessionSender<SessionNext<Tag,Element,Out>> rx:SessionReceiver<In> advanced:SessionSender<Out>
+  unpack peer tx rx
+  call session_send<Tag,Element,Out> tx message wait advanced else refused
+  pack next advanced rx
+  return ok
+refused:
+  pack peer tx rx
+  return err
+end
+
+proc dialog_receive<Tag,Element,Tail,Out,In> in peer:DialogPeer<DialogReceive<Tail>,Out,SessionNext<Tag,Element,In>> wait:word next?:DialogPeer<Tail,Out,In> message?:SessionMessage<Tag,Element> ok wait next message err =
+  locals tx:SessionSender<Out> rx:SessionReceiver<SessionNext<Tag,Element,In>> advanced:SessionReceiver<In>
+  unpack peer tx rx
+  call session_receive<Tag,Element,In> rx wait advanced message else refused
+  pack next tx advanced
+  return ok
+refused:
+  pack peer tx rx
+  return err
+end
+
+# Closing the outbound end wakes its peer. The remaining inbound duty can only drain or close.
+proc dialog_stop<Turn,Out,In> in peer:DialogPeer<Turn,Out,In> drain?:DialogDrain<In> ok drain err peer
+  locals tx:SessionSender<Out> rx:SessionReceiver<In>
+  unpack peer tx rx
+  call session_abort_sender<Out> tx else refused
+  pack drain rx
+  return ok
+refused:
+  pack peer tx rx
+  return err
+end
+
+proc dialog_finish in peer:DialogPeer<DialogEnd,SessionEnd,SessionEnd> drain?:DialogDrain<SessionEnd> ok drain err peer
+  call dialog_stop<DialogEnd,SessionEnd,SessionEnd> peer drain ?
+  return ok
+end
+
+proc dialog_drain<Tag,Element,In> in drain:DialogDrain<SessionNext<Tag,Element,In>> next?:DialogDrain<In> message?:SessionMessage<Tag,Element> ok next message err drain
+  locals rx:SessionReceiver<SessionNext<Tag,Element,In>> advanced:SessionReceiver<In> wait:word
+  unpack drain rx
+  set wait 0
+  call session_receive<Tag,Element,In> rx wait advanced message else refused
+  pack next advanced
+  return ok
+refused:
+  pack drain rx
+  return err
+end
+
+proc dialog_close<In> in drain:DialogDrain<In> ok - err drain
+  locals rx:SessionReceiver<In>
+  unpack drain rx
+  call session_abort_receiver<In> rx else refused
+  return ok
+refused:
+  pack drain rx
+  return err
+end
