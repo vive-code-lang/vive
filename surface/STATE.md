@@ -22,24 +22,39 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**Next active slice:** The existing opaque-owner Surface control now passes
-108 actual native observations at `86bb5764`, both inline/shared lowering and
-four source refusals. It uses a monomorphic Core facade and an explicit scalar
-Result adapter. No compiler implementation changed. Its complete inventory is
-812/811 tokens versus 404 Core, before equally charged shared source; selected
-input parity is insufficient for the efficiency gate. See the
-[control guide](tests/resources/stored-choice/surface/README.md).
+Published checkpoint: `9d66244a`. The existing opaque-owner Surface control
+passes 108 native observations, two lowering strategies and four source refusals
+at `86bb5764`. Complete authored source costs 812/811 tokens versus 404 Core;
+full semantic and whole-agent efficiency gates remain open.
+[Control, commands and costs](tests/resources/stored-choice/surface/README.md).
 
-Retained evidence and tamper checks are in `149cd668`; source accounting in
-`25f727e7`. The last full suite passed 659 tests; two new evidence checks pass.
-Publish this focused control and cost checkpoint, then evaluate the smallest
-binding/ownership experiment that can remove required glue. A read-only Opus
-consultation is running privately; do not treat it as a completed review or
-adopt a recommendation before reading its result. Keep provider/finalizer policy
-explicit and coordinate any paired-spec change with Core's owner.
+Fresh matching `9d66244a` tools pass that entire control and the 31-command
+declaration-status receiver after incoming word-result, IR and SHA changes.
+Every normalized receipt matches its original apart from revision pins; all six
+emitted C files are byte-identical. [Replay](../docs/research/results/stored-choice-backend-reconciled.json).
+All 661 tests pass; the added replay-evidence check also passes. The bundled
+Clang crashed once rebuilding the query object; a single unchanged-source retry
+completed successfully. Preserve failed local logs and actual qualifier pins.
 
+Next read and disposition the pending read-only Opus design consultation, then
+compare the smallest binding/ownership experiment that can remove facade and
+ABI glue. Keep allocation-refusal recovery and finalizer-error policy explicit.
+The consultation is advisory and has not returned a result yet. No general
+stored owning sum or new compiler admission has been added by these controls.
 
-**Active checkpoint:** The stored-owner model passes 12 histories, 27 checkpoints
+Core owns shared specs/HTML, manifest, changelog and atlas. Its latest incoming
+Git policy allows direct patches, branches or PRs; this checkout continues on
+`main` under Shahzad's instructions. Every agent and publisher must inspect all
+new Conventional Commit subjects, including delegated implementation commits.
+Fetch, reconcile affected changes and notify the board after each push. Continue
+authorized work after saving this checkpoint.
+
+## Retained qualification history
+
+The following entries describe their recorded revisions and earlier ownership
+handoffs. Use the current continuation above for active work and path ownership.
+
+**Stored-owner baseline (historical):** The stored-owner model passes 12 histories, 27 checkpoints
 and 13 misuses, detecting nine incorrect policies. Its ordinary Core native
 control passes 18 observations plus 18 wrong-value control calls at `bbe75b8d`;
 fresh `fd5d77fb` tools preserve all receipts after incoming Core changes.
@@ -57,7 +72,7 @@ opaque-owner profile before adopting richer syntax. No stored owning sum has
 been admitted in Surface. Preserve exact evidence pins and complete-cost gates.
 
 
-**Latest checkpoint:** D60/C59 normal lexical admission is qualified at
+**D60 qualification (historical):** D60/C59 normal lexical admission is qualified at
 `bb7619c0`, replayed at `462e9907`, then rechecked at `2444a087` after Core's
 shared tables, scalar-call loops and signature extraction. Both 320/960
 Reference/native matrices and 280/840 provider-edit observations match; all 23

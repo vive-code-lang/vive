@@ -67,6 +67,24 @@ def validate(data):
 
 
 class StoredChoiceSurface(unittest.TestCase):
+    def test_current_core_replay_preserves_all_public_native_receipts(self):
+        replay = json.loads((ROOT / 'docs/research/results/stored-choice-backend-reconciled.json').read_text())
+        self.assertEqual(replay['status'], 'passed')
+        self.assertRegex(replay['source_and_tools'], r'^[0-9a-f]{40}$')
+        row = replay['runs'][0]
+        self.assertEqual(row['profile'], 'surface')
+        data = json.loads((ROOT / row['base_report']).read_text())
+        data.update(source_revision=replay['source_and_tools'], core_tools_built_from=replay['source_and_tools'])
+        validate(data)
+        self.assertEqual(row['command_count'], len(data['commands']))
+        self.assertEqual(len(replay['identical_emitted_c_bytes']), 6)
+        self.assertEqual(sorted(replay['identical_emitted_c_bytes'].values()),
+                         sorted(c['stdout_bytes'] for c in data['commands'] if c['label'].endswith('-export')))
+        row = replay['runs'][1]
+        self.assertEqual(row['profile'], 'declaration-status')
+        self.assertEqual(row['command_count'], 31)
+        self.assertEqual(len(json.loads((ROOT / row['base_report']).read_text())['commands']), 31)
+
     def test_both_public_lowering_strategies_match_physical_observations(self):
         validate(json.loads(REPORT.read_text()))
 
