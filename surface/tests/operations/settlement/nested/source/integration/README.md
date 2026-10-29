@@ -57,5 +57,16 @@ and locations with that parser enabled. Seven new groups bring the full suite to
 existing graph checks and private-unit emission. This internal route preserves
 imports, private visibility, source freshness, provider changes and closed host
 exports; flat programs keep their old contract/profile. Its contracts remain
-explicitly experimental. Six module tests bring the suite to 556. No CLI option
-or default enables the route, and native execution through it is the next gate.
+explicitly experimental. Six module tests bring the suite to 556 at that implementation. No CLI option
+or default enables the route.
+
+Matching source/tools `88b9bc2a` now qualify five module profiles against the
+original native receivers: both nested helper outcomes, inferred settlement,
+full-width generation and ambient-helper refusal. Fresh provider edits at
+`1929b02b` preserve 24 actual query/check receipts, eight required source refusals
+and explicit repairs through both query engines. Forced callee exits preserve
+30 Reference/180 native observations plus 14/14 admitted policy mutations.
+`surface-nested-module-{runtime,edits,refusals}.json` retains those receipts.
+The full suite passes 559 tests; seven subsequent provider-scope checks include
+explicit qualification of procedures named `drop` or `exchange`. Paired static
+checks pass. Public-tool admission and its paired edition are still pending.

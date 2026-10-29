@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "nested-compatibility-qualified-parser-integration",
-    "summary": "Fixed checked-provider scope preserves independent runtime and refusal behavior. Client factors improve to 2.24x/1.81x/2.16x/2.10x; shared context and whole-agent gates remain open. Continue compatibility-preserving nested integration and larger useful clients.",
+    "status": "internal-nested-modules-qualified-public-admission-next",
+    "summary": "Shared provider-independent parsing and internal module integration preserve flat compatibility, privacy, freshness and native behavior. Normal CLI admission remains closed pending its own receipts and coordinated paired edition; whole-agent efficiency remains open.",
     "paths": [
       "surface/compiler/operation_trees.py",
       "surface/tests/operations/settlement",
@@ -305,13 +305,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Unify public body parsing behind an internal flag, preserving old diagnostics, declaration boundaries and provider-independent syntax",
-      "Integrate only the bounded checked-provider row after compatibility and actual CLI/Core/native qualification; coordinate shared specs with Core",
-      "Exercise larger useful clients and complete context costs; paid authoring remains stopped"
+      "Prepare public CLI/context admission controls and paired-rule proposal without editing Core-held spec paths",
+      "After paired handback, qualify normal loader/check/context/emit/Core/native paths and preserve every old flat contract",
+      "Continue larger useful clients and complete source/context measurements beyond the local2x factors; paid authoring stays stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "4ccfa9ce1a3e2287a0351620c49872e4afff533e",
+    "published_checkpoint": "1bc2c6e0a44f60e48c3b021f218b4e6ef15d2bea",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -550,6 +550,27 @@
           "full_unit_tests": 543,
           "public_admission": false,
           "next": "Provider-independent parser integration; actual public CLI and paired edition remain pending."
+        },
+        "module_integration": {
+          "parser": "6ad15f72",
+          "implementation": "883e771c",
+          "runtime_source_and_tools": "88b9bc2a",
+          "provider_and_forced_source_and_tools": "1929b02b",
+          "reports": [
+            "docs/spec/results/surface-nested-module-runtime.json",
+            "docs/spec/results/surface-nested-module-edits.json",
+            "docs/spec/results/surface-nested-module-refusals.json"
+          ],
+          "source_route": "modules.load(experimental_nested=True)",
+          "public_cli_admission": false,
+          "actual_query_check_receipts": 24,
+          "source_refusals": 8,
+          "forced_reference": 30,
+          "forced_native": 180,
+          "forced_policy_observations_each": 14,
+          "full_unit_tests": 559,
+          "subsequent_provider_scope_tests": 7,
+          "paired_paths": "Core retains both specs/HTML/compatibility/CHANGES/atlas until explicit handback."
         }
       }
     }

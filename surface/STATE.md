@@ -116,6 +116,18 @@ All 543 unit tests and paired static checks pass. Continue provider-independent
 parser integration, preserving the existing public diagnostics and source tools;
 public nested admission still needs its own actual CLI receipts and spec edition.
 
+The shared parser and module path are implemented behind internal flags. The
+normal CLI still rejects nested source. At `88b9bc2a`, five actual module profiles
+preserve the original native receivers; at `1929b02b`, fresh provider edits retain
+24 query/check receipts and eight refusals, and forced exits retain 30/180 plus
+14/14 wrong-policy observations. See `surface-nested-module-*.json` and the
+[integration guide](tests/operations/settlement/nested/source/integration/README.md).
+All 559 full-suite tests and paired static checks pass, plus seven latest provider
+scope tests. Core still owns the paired files. Next prepare the public CLI/context
+admission corpus and companion-spec text in Surface-owned working notes; enable
+the normal loader only with fresh public receipts and coordinated paired updates.
+Continue broader client/context work while awaiting that handback.
+
 ### Earlier internal-plan checkpoints
 
 The [frozen corpus and guide](tests/operations/settlement/nested/README.md) record
