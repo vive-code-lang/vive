@@ -46,7 +46,7 @@ def source_contract(contract, query, maps, source):
         assert 0 < item['column'] <= len(text.splitlines()[item['line'] - 1])
 
 
-def validate(record, *, source=None, compact_core=False):
+def validate(record, *, source=None, compact_core=False, module_source=False):
     assert record['status'] == 'passed' and record['working_changes'] == []
     assert re.fullmatch('[0-9a-f]{40}', record['source_revision'])
     assert record['source_revision'] == record['core_tools_built_from']
@@ -59,7 +59,23 @@ def validate(record, *, source=None, compact_core=False):
         assert 'source_kind' not in record and 'source_maps' not in record
     else:
         assert source in ('selector', 'explicit-exits') and record['source_kind'] == source
-        assert record['route'] == 'isolated parsed lexical source; not public Surface source'
+        assert record['route'] == ('opt-in module graph; default CLI remains closed' if module_source
+                                   else 'isolated parsed lexical source; not public Surface source')
+    if module_source:
+        assert source is not None and not compact_core
+        assert record['module_profile'] == 'experimental-private-lexical-continuation'
+        snapshot = record['module_snapshot']
+        assert snapshot['api']['functions'] == {} and snapshot['api']['module'] == 'lexical'
+        assert set(snapshot['contexts']) == {'structured', 'source', 'auto'}
+        for mode, context in snapshot['contexts'].items():
+            item = context.get('functions', context.get('operation_contracts'))['finish']
+            assert item == dict(record['contracts']['baseline'], body='private lexical operation continuations',
+                                declaration=(HERE / 'source' / (source + '.vive')).read_text().split(';', 1)[1].strip())
+            assert context['boundaries']['core_admission'] == 'not-run'
+            assert 'libraries unbound' in context['boundaries']['revision']
+            assert re.fullmatch('[0-9a-f]{40}', context['revision'])
+            if mode == 'source':
+                assert context['files'] == {'candidate.vive': (HERE / 'source' / (source + '.vive')).read_text()}
     assert record['public_admission'] is False and record['physical_adapter'] is False
     if record.get('direct_entry'):
         assert (source is not None or compact_core) and record['direct_entry'] is True
@@ -91,6 +107,9 @@ def validate(record, *, source=None, compact_core=False):
             assert {'target_first', 'late_ack', 'recycle', 'on_pending', 'on_late', 'on_ready', 'on_retired'} <= names
             assert not {'fixture_ready', 'decode_ack', 'decode_target'} & names
             contract = record['contracts'][key]
+            if module_source:
+                assert contract['admission'] == record['module_profile']
+                assert contract['cleanup'] == 'no synthesized trap, cancellation, wait or finalizer'
             if source is not None:
                 refusal = row(key + '-public-refusal', ['$VIVE_ROOT/surface/vive', 'check',
                     directory + '/candidate.vive', '--core-library', directory + '/provider.vive',

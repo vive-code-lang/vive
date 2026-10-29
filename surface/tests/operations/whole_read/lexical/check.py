@@ -55,9 +55,11 @@ def main():
                         help='parse an isolated frozen source; normal CLI must still reject it')
     parser.add_argument('--direct-entry', action='store_true', help='call the parsed source directly without a test wrapper')
     parser.add_argument('--compact-core', action='store_true', help='execute the independently authored fixed-zero Core control in every variant')
+    parser.add_argument('--module-source', action='store_true', help='use the opt-in module graph, never the isolated source probe')
     args = parser.parse_args()
     if args.direct_entry and not args.source: parser.error('--direct-entry requires --source')
     if args.compact_core and (args.source or args.direct_entry): parser.error('--compact-core is a separate Core control')
+    if args.module_source and not args.source: parser.error('--module-source requires --source')
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute(); lean = lake.with_name('lean')
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -78,6 +80,9 @@ def main():
         report.update(direct_entry=True, core_control='surface/tests/operations/whole_read/lexical/direct/finish.vive')
     if args.direct_entry: report['entry_layout'] = 'colocated private client and test probe'
     if args.compact_core: report['route'] = 'compact fixed-zero Core control'
+    if args.module_source:
+        report.update(route='opt-in module graph; default CLI remains closed',
+                      module_profile='experimental-private-lexical-continuation')
 
     def save():
         tmp = out / 'report.tmp'; tmp.write_text(json.dumps(report, indent=2) + '\n'); tmp.replace(out / 'report.json')
@@ -128,17 +133,31 @@ def main():
                 library = CoreLibrary(path, query, output_directory=directory)
                 wrapper = (HERE / 'wrapper.vive.inc').read_text()
                 if args.source:
-                    from surface.compiler.operation_lexical_source import probe
                     authored = (HERE / 'source' / (args.source + '.vive')).read_text()
                     candidate = directory / 'candidate.vive'; candidate.write_text(authored)
                     refusal = json.loads(run(key + '-public-refusal', [ROOT / 'surface/vive', 'check', candidate,
                         '--core-library', path, '--core-query', 'compiled', '--lake', lake], expected=2))
                     assert refusal['diagnostic']['code'] == 'S_SYNTAX'
-                    source = probe(authored, library, source_name='candidate.vive')
+                    if args.module_source:
+                        from surface.compiler.modules import load
+                        from surface.compiler.operation_units import emit_unit
+                        from surface.tools.context import inspect
+                        checked = load(candidate, library, experimental_lexical=True)
+                        assert checked.api()['functions'] == {}
+                        contract = checked.operation_contract('finish')
+                        client, report['source_maps'][key] = emit_unit(checked, 'finish')
+                        if key == 'baseline':
+                            report['module_snapshot'] = dict(api=checked.api(), contexts={mode:
+                                inspect(candidate, 'finish', library=library, output_format=mode, experimental_lexical=True)
+                                for mode in ('structured', 'source', 'auto')})
+                    else:
+                        from surface.compiler.operation_lexical_source import probe
+                        source = probe(authored, library, source_name='candidate.vive')
+                        contract = source.contract()
+                        client, report['source_maps'][key] = source.emit()
                     boundary = json.loads((HERE / 'source/boundary.json').read_text())['formals']
-                    assert source.contract()['roles'] == boundary
-                    client, report['source_maps'][key] = source.emit()
-                    report['contracts'][key] = source.contract()
+                    assert contract['roles'] == boundary
+                    report['contracts'][key] = contract
                     old = 'call surface_finish_read slot both target ack kind payload identity receipt'
                     assert wrapper.count(old) == 1
                     wrapper = wrapper.replace(old, 'call surface_finish slot both target ack identity kind payload receipt')
