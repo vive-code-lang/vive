@@ -51,17 +51,20 @@ def native(role,target,include):
     assert len(calls)==1,(role,symbol,calls)
     lines[calls[0]]=lines[calls[0]].replace(symbol+"(","join_profiled(")
     declaration=f"static inline bool {symbol}({args});"
-    wrapper=("extern void join_start(void),join_stop(void);\n"+declaration+"\n"
-             +f"static inline bool join_profiled({args}) {{ join_start(); bool ok={symbol}(a0,a1,a2); join_stop(); return ok; }}")
+    definition=f"static inline bool {symbol}({args}) {{"
+    named=f"__attribute__((noinline)) bool join_work({args})"
+    wrapper=("extern void join_start(void),join_stop(void);\n"+named+";\n"
+             +f"static inline bool join_profiled({args}) {{ join_start(); bool ok=join_work(a0,a1,a2); join_stop(); return ok; }}")
     bound="".join(lines).replace(declaration,wrapper,1)
+    assert bound.count(definition)==1
+    bound=bound.replace(definition,named+" {",1)
     source=target/"profiled.c";source.write_text(bound)
     run([cc,*flags,"-std=c11","-I",include,"-c",source,"-o",target/"body.o"])
     return {"role":role,"callee":symbol,"signature":args,"caller_line":calls[0]+1,"checked":checked}
 
 version=run([rustc,"--version"]).strip()
 assert version.startswith("rustc 1.88.0 ")
-for name,extra in (("clock",[]),("ir",["-DJOIN_IR"])):
-    run([cc,*flags,*extra,"-std=c11","-c",here/"cost.c","-o",out/(name+".o")])
+run([cc,*flags,"-std=c11","-c",here/"cost.c","-o",out/"clock.o"])
 bindings=[]
 for role in roles:
     path=out/role;path.mkdir()
@@ -72,8 +75,8 @@ for role in roles:
     else:
         run([cxx,*flags,"-std=c++17","-c",here/"cost.cpp","-o",path/"body.o"])
     obj=path/("body.a" if role=="rust" else "body.o")
-    for driver in ("clock","ir"):
-        run([cxx,*flags,out/(driver+".o"),obj,"-lm","-ldl","-pthread","-o",path/driver])
+    run([cxx,*flags,out/"clock.o",obj,"-lm","-ldl","-pthread","-o",path/"clock"])
+    assert re.search(r" T join_work$",run(["nm",path/"clock"]),re.M)
 (out/"bindings.json").write_text(json.dumps(bindings,indent=2)+"\n")
 with (out/"instructions.tsv").open("w") as f:
     table=csv.writer(f,delimiter="\t",lineterminator="\n")
@@ -85,10 +88,10 @@ with (out/"instructions.tsv").open("w") as f:
             control=run([out/role/"clock",*args]).split()
             assert len(control)==2 and int(control[0])==digest and int(control[1])>0,(case,role,control,digest)
             raw=out/role/(name+".callgrind")
-            actual=run(["valgrind","--tool=callgrind","--instr-atstart=no","--cache-sim=no","--branch-sim=no",
-                        "--callgrind-out-file="+str(raw),out/role/"ir",*args]).split()
-            assert actual==[str(digest),"1"],(case,role,actual)
-            value=int(re.search(r"^summary: (\d+)",raw.read_text(),re.M)[1])
+            actual=run(["valgrind","--tool=callgrind","--collect-atstart=no","--toggle-collect=join_work","--cache-sim=no","--branch-sim=no",
+                        "--callgrind-out-file="+str(raw),out/role/"clock",*args]).split()
+            assert len(actual)==2 and int(actual[0])==digest and int(actual[1])>0,(case,role,actual)
+            value=int(re.search(r"^totals: (\d+)",raw.read_text(),re.M)[1])
             assert value>0,(case,role,value)
             table.writerow((name,*case,role,digest,value));f.flush()
 summary={"source":run(["git","-C",here,"rev-parse","HEAD"]).strip(),"issuer":run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
