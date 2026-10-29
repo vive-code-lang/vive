@@ -64,22 +64,11 @@ private def compression (initial : Array Word) : Build (Array Word) := do
   for i in [:16] do memory := memory.set! (10+i) ring[i]!
   return memory
 
-private def candidate (p : CheckedProc) : Bool := Id.run do
-  let [arg] := p.decl.args | return false
-  unless arg.ty == .mutbytes && arg.live && p.decl.foreignSymbol.isNone do return false
-  let first := p.code.findIdx fun ins => match ins with
-    | .step (.set _ (.lit _)) .. => false
-    | _ => true
-  for i in [:8] do
-    let some (.step (.byteLoad _ 0 (.lit pos) .u32be) ..) := p.code[first+i]? | return false
-    unless pos.toNat == 4*i do return false
-  return true
-
 /-- On failure or a short view the checked body remains available. The
     accepted trace accounts for all 26 words, including the unchanged count
     and the sixteen final words left in the caller's schedule. -/
-def find? (program : Checked) (proc : CheckedProc) : Option (Array UInt64) := do
-  guard (candidate proc)
+def find? (program : Checked) (proc : CheckedProc) (loads : Nat := initialWordLoads proc) : Option (Array UInt64) := do
+  guard (loads ≥ 8)
   matchTableKernel? program proc 26 64 32768 compression
 
 /-- A complete 64-byte message fills the schedule before calling the checked

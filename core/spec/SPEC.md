@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.62 / contract 61.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9ac1030644416e7f5cbe91850700712521eeb0e3`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.62 / contract 61.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2a0ff3db2a4bb6cc713eefed182a1c4cc6eff404`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -385,6 +385,8 @@ The checked footprint of `pack` and `unpack` includes the record slot and every 
 At a direct trusted C leaf, a literal or repeated input is instead admitted when each selected formal is a live `word` retained on both ordinary exits. The word is passed by value; a word consumed on either exit still needs a distinct named caller slot. This same leaf condition may close an otherwise certified ordinary forwarding path; it neither substitutes for checking the intervening Vive bodies nor grants foreign authority. This scalar-input rule requires a live word retained on both exits and the leaf’s own declaring-module grant. The separate descriptor-transfer form is specified under [VC-013](#vc-013). [Direct-call example](../bench/scalar-inputs/foreign.vive)
 
 Byte loads can replace only their successful destination, and byte stores change byte memory without replacing slots. Scalar indices/values may therefore qualify alongside byte windows without claiming purity or unchanged byte memory. The [scalar-forwarding proof](../Vive/Values/ScalarForwarding.lean), `ScalarInputs.preserves_slot`, preserves the selected slot's complete value and occupancy along actual checked reference histories, including either ordinary call return. It neither proves termination of recursive calls nor supplies a restored caller successor after a fault. Native rendering and host/provider obligations remain separate.
+
+An ordinary call can pass a live word or a word literal as `input => result`. Each such argument receives a private word initialized before the call. On success, the final value of that word is assigned to `result`. On refusal this assignment is skipped, so a vacant result can stay vacant. Other arguments have their usual effects on either exit. Each named result destination must be distinct within the call. For example, `call weights cursor => weight ?` looks up a weight while preserving the cursor for the next iteration.
 
 For example, `call quotient value value out ?` reads `value` twice and writes the distinct `out` slot. `call quotient 0xffffffffffffffff value out ?` initializes a private word at entry. All occurrences of the same literal share that private word. Branches to the original first label skip its initialization. The result and refusal edges keep the callee's declared behavior. [Executable examples](../bench/scalar-inputs/inputs.vive)
 
@@ -1291,6 +1293,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/ScopedTraversalRust.lean](../Vive/ScopedTraversalRust.lean) |
 | [core/Vive/Values/IR.lean](../Vive/Values/IR.lean) |
 | [core/Vive/Values/Syntax.lean](../Vive/Values/Syntax.lean) |
+| [core/Vive/Values/Syntax/CallResults.lean](../Vive/Values/Syntax/CallResults.lean) |
 | [core/Vive/Values/ScalarInputs.lean](../Vive/Values/ScalarInputs.lean) |
 | [core/Vive/Values/Aliases.lean](../Vive/Values/Aliases.lean) |
 | [core/Vive/Values/Check.lean](../Vive/Values/Check.lean) |

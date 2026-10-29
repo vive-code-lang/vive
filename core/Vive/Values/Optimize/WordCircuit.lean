@@ -66,10 +66,13 @@ def Gate.eval : Gate → UInt32 → UInt32 → UInt32
   | .shl, a, b => a <<< b
   | .shr, a, b => a >>> b
 
-private def commute (op : Gate) (x y : Lane) : Build Lane := do
+/-- Build a modulo-32 gate. Shifts preserve operand order, while the other
+    gates intern their operands in a common order. -/
+def Gate.build (op : Gate) (x y : Lane) : Build Lane := do
   if let .literal a := x then
     if let .literal b := y then return .literal (op.eval a b)
   match op with
+  | .shl | .shr => return ← intern (.gate op x y)
   | .band =>
     if x == .literal 0 || y == .literal 0 then return .literal 0
     if x == y || y == .literal 0xffffffff then return x
@@ -79,7 +82,7 @@ private def commute (op : Gate) (x y : Lane) : Build Lane := do
     if x == .literal 0xffffffff || y == .literal 0xffffffff then return .literal 0xffffffff
   | .xor =>
     if x == y then return .literal 0
-  | _ => pure ()
+  | .add => pure ()
   if x == .literal 0 then return y
   if y == .literal 0 then return x
   intern (if compare x y == .gt then .gate op y x else .gate op x y)
@@ -90,9 +93,7 @@ private def shift (left : Bool) (a : Word) (b : UInt64) : Build Word := do
   if !left && !a.narrow then failure
   if n ≥ 32 then return fromLow (.literal 0) (!left)
   let op := if left then Gate.shl else Gate.shr
-  let low ← match a.low with
-    | .literal x => pure (Lane.literal (op.eval x n.toUInt32))
-    | low => intern (.gate op low (.literal n.toUInt32))
+  let low ← op.build a.low (.literal n.toUInt32)
   return fromLow low (!left)
 
 def binary (op : Bin) (a b : Word) : Build Word := do
@@ -102,14 +103,27 @@ def binary (op : Bin) (a b : Word) : Build Word := do
   | .add =>
     if a.exact == some 0 then return b
     if b.exact == some 0 then return a
-    return fromLow (← commute .add a.low b.low) false
-  | .band => return fromLow (← commute .band a.low b.low) (a.narrow || b.narrow)
-  | .bor => return fromLow (← commute .bor a.low b.low) (a.narrow && b.narrow)
-  | .xor => return fromLow (← commute .xor a.low b.low) (a.narrow && b.narrow)
+    return fromLow (← Gate.add.build a.low b.low) false
+  | .band => return fromLow (← Gate.band.build a.low b.low) (a.narrow || b.narrow)
+  | .bor => return fromLow (← Gate.bor.build a.low b.low) (a.narrow && b.narrow)
+  | .xor => return fromLow (← Gate.xor.build a.low b.low) (a.narrow && b.narrow)
   | .shl | .shr =>
     let some n := b.exact | failure
     shift (match op with | .shl => true | _ => false) a n
   | _ => failure
+
+/-- Computing only the low lane for a commutative gate builds exactly the
+    same graph as the full symbolic operation. -/
+theorem binary_low_gate (op : Bin) (gate : Gate) (a b : Lane) (na nb : Bool)
+    (kind : (op = .add ∧ gate = .add) ∨ (op = .band ∧ gate = .band) ∨
+            (op = .bor ∧ gate = .bor) ∨ (op = .xor ∧ gate = .xor)) :
+    (do return (← binary op (.symbolic a na) (.symbolic b nb)).low : Build Lane) =
+      gate.build a b := by
+  have low (x : Lane) (n : Bool) : (fromLow x n).low = x := by
+    cases x <;> cases n <;> simp [fromLow, Word.low]
+  have symbolic (x : Lane) (n : Bool) : (Word.symbolic x n).low = x := rfl
+  rcases kind with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ <;>
+    simp [binary, Word.exact, Word.narrow, symbolic, low]
 
 def truncate (x : Word) : Build Word := pure (fromLow x.low true)
 

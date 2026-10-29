@@ -25,6 +25,8 @@ observations = [
     ("integer", 2**64-1, 1), ("looped", 35, 0), ("float_bits", 0x40000000, 0x40800000),
     ("float_bits", 2**32, None), ("record_literal", 73, 73),
     ("record_words", 0, None), ("record_words", 17, 49), ("record_words", 2**64-1, 31),
+    ("weight_sum", 3, 14), ("weight_sum", 4, None),
+    ("recover_state", 0, 20), ("recover_state", 9, 28),
 ]
 for name, input_word, expected in observations:
     result = invoke("reference", SOURCE, name, str(input_word))
@@ -56,7 +58,7 @@ for seed in (0, 1, 6, 7, 2**64 - 1):
 with tempfile.TemporaryDirectory() as scratch:
     temp = Path(scratch)
     units = []
-    for name in ("repeated", "mixed_divisor", "dynamic_state", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words"):
+    for name in ("repeated", "mixed_divisor", "dynamic_state", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words", "weight_sum", "recover_state"):
         unit = temp / f"{name}.c"
         with unit.open("w") as output:
             subprocess.run([TOOL, "export", SOURCE, name, "vive_" + name], stdout=output, check=True)
@@ -83,6 +85,19 @@ with tempfile.TemporaryDirectory() as scratch:
     subprocess.run([executable], check=True)
 
     path = temp / "writes.vive"
+    source = SOURCE.read_text()
+    consumed = source.replace("private table weights u8\n  2 4 8\nend",
+                              "private proc weights in arg:word ok - err =\n  drop arg\n  return ok\nend")
+    for invalid, entry, reason in (
+        (consumed, "weight_sum", "result of call weights cursor => weight"),
+        (source.replace("value => changed ->", "value => saved ->"), "recover_state", "duplicate scalar call result 'saved'"),
+        (source.replace("weight_sum in count:word", "weight_sum in count:word dst:mutbytes").replace("cursor => weight ?", "cursor => dst ?"),
+         "weight_sum", "'dst': expected word, found mutbytes"),
+    ):
+        path.write_text(invalid)
+        rejected = invoke("export", path, entry, "vive_test")
+        assert rejected.returncode == 1 and reason in rejected.stderr, rejected.stderr
+
     result = invoke("reference", BORROWED, "capacity_write", "17")
     assert json.loads(result.stdout) == dict(status="ok", result=5), result.stderr
     path.write_text(BORROWED.read_text().replace("call read_capacity data value", "call read_capacity data 7"))
