@@ -188,3 +188,16 @@ refused:
   drop encoded
   return err
 end
+
+# Read one byte without exposing the private packing or an unchecked pointer.
+proc utf8_string_byte in text:ref<Utf8String> index:word value?:word ok = value err =
+  locals encoded:ref<PackedBytes>
+  ref.field encoded text encoded
+  call packed_get encoded index value -> done absent
+done:
+  drop encoded
+  return ok
+absent:
+  drop encoded
+  return err
+end

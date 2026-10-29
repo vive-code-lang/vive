@@ -1,0 +1,104 @@
+import utf8.vive
+
+# Only checked character boundaries are packed. The two numbers refer to
+# this exact shared string and carry no native pointer of their own.
+private record Utf8Str anchored Utf8String first:word stop:word
+
+proc utf8_as_str in text:ref<Utf8String> view?:Utf8Str@text ok = view err =
+  locals first:word size:word
+  set first 0
+  call utf8_string_len text size ?
+  pack view first size
+  return ok
+end
+
+proc utf8_str_len in text:ref<Utf8String> view:Utf8Str@text size?:word ok = size err =
+  locals first:word stop:word
+  unpack view first stop
+  sub size stop first
+  pack view first stop
+  return ok
+end
+
+proc utf8_str_is_empty in text:ref<Utf8String> view:Utf8Str@text empty?:word ok = empty err =
+  locals size:word
+  call utf8_str_len text view size ?
+  select.eq empty size 0 1 0
+  return ok
+end
+
+proc utf8_str_is_char_boundary in text:ref<Utf8String> view:Utf8Str@text index:word result?:word ok = result err =
+  locals first:word stop:word size:word absolute:word
+  unpack view first stop
+  sub size stop first
+  lt index size -> inside at_end
+at_end:
+  select.eq result index size 1 0
+  jump done
+inside:
+  add absolute first index
+  call utf8_string_is_char_boundary text absolute result else refused
+done:
+  pack view first stop
+  return ok
+refused:
+  pack view first stop
+  return err
+end
+
+proc utf8_str_byte in text:ref<Utf8String> view:Utf8Str@text index:word value?:word ok = value err =
+  locals first:word stop:word size:word absolute:word
+  unpack view first stop
+  sub size stop first
+  lt index size else refused
+  add absolute first index
+  call utf8_string_byte text absolute value else refused
+  pack view first stop
+  return ok
+refused:
+  pack view first stop
+  return err
+end
+
+# Checked half-open range. Absolute endpoints are calculated only after both
+# relative bounds fit. Refusal leaves the original view available to the caller.
+proc utf8_str_get in text:ref<Utf8String> view:Utf8Str@text lo:word hi:word part?:Utf8Str@text ok = part err =
+  locals first:word stop:word size:word start:word end:word boundary:word
+  unpack view first stop
+  le lo hi else refused
+  sub size stop first
+  le hi size else refused
+  add start first lo
+  add end first hi
+  call utf8_string_is_char_boundary text start boundary else refused
+  eq boundary 1 else refused
+  drop boundary
+  call utf8_string_is_char_boundary text end boundary else refused
+  eq boundary 1 else refused
+  pack part start end
+  pack view first stop
+  return ok
+refused:
+  pack view first stop
+  return err
+end
+
+proc utf8_str_split_at_checked in text:ref<Utf8String> view:Utf8Str@text mid:word left?:Utf8Str@text right?:Utf8Str@text ok = left right err =
+  locals first:word stop:word size:word cut:word cut2:word lo:word hi:word boundary:word
+  unpack view first stop
+  sub size stop first
+  le mid size else refused
+  add cut first mid
+  call utf8_string_is_char_boundary text cut boundary else refused
+  eq boundary 1 else refused
+  set lo first
+  set hi stop
+  set cut2 cut
+  pack left lo cut
+  pack right cut2 hi
+  pack view first stop
+  return ok
+refused:
+  pack view first stop
+  return err
+end
