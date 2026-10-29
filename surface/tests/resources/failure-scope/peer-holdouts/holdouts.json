@@ -1,0 +1,112 @@
+{
+  "surface_commit": "dfebf86f5d324702ca8a5006b6cb354b432c756b",
+  "retained_issuer_commit": "b298066ed5a0fe0842e4b2b4a34228be1e788b54",
+  "independent_core_issuer": "6afb634505f00f11ccb663e7d97a69247a6e5b8b",
+  "issuer_relationship": "All compiler, reference, entrypoint and runtime files match. The only under-core path added from 6afb to dfeb was core/PLAN.md.",
+  "source_forms": {
+    "keep": "explicit-preservation",
+    "replace": "explicit-replacement"
+  },
+  "providers": [
+    "surface/tests/resources/stored-choice/lossless/provider.vive",
+    "surface/tests/resources/stored-choice/lossless/scripted.vive.in"
+  ],
+  "mutations": {
+    "outer": {
+      "old": "refused:\n  set code failure\n  return err\nend",
+      "new": "refused:\n  eq failure 3 -> invalid ordinary\ninvalid:\n  set code 5\n  return err\nordinary:\n  set code failure\n  return err\nend"
+    },
+    "take": {
+      "old": "refused:\n  set code 2\n  return err\nend",
+      "new": "refused:\n  set code 5\n  return err\nend"
+    }
+  },
+  "cases": [
+    {
+      "id": "outer-flow-1-mask-2",
+      "mutation": "outer",
+      "native_stdin": "0 1 7 11 1 -1 0 2 0",
+      "reference_stdin": "0 1 7 11 1 none",
+      "reference_world": {
+        "FAIL_OPEN": 0,
+        "FAIL_FIRST_OWNER": 1,
+        "FAIL_SECOND_OWNER": 0,
+        "BEHAVIOR": 0
+      },
+      "expected_native_stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused",
+      "expected_reference_stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "id": "outer-flow-3-mask-2",
+      "mutation": "outer",
+      "native_stdin": "0 1 7 11 3 -1 0 2 0",
+      "reference_stdin": "0 1 7 11 3 none",
+      "reference_world": {
+        "FAIL_OPEN": 0,
+        "FAIL_FIRST_OWNER": 1,
+        "FAIL_SECOND_OWNER": 0,
+        "BEHAVIOR": 0
+      },
+      "expected_native_stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused",
+      "expected_reference_stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "id": "outer-flow-1-mask-3",
+      "mutation": "outer",
+      "native_stdin": "0 1 7 11 1 -1 0 3 0",
+      "reference_stdin": "0 1 7 11 1 none",
+      "reference_world": {
+        "FAIL_OPEN": 0,
+        "FAIL_FIRST_OWNER": 1,
+        "FAIL_SECOND_OWNER": 1,
+        "BEHAVIOR": 0
+      },
+      "expected_native_stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused",
+      "expected_reference_stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "id": "outer-flow-3-mask-3",
+      "mutation": "outer",
+      "native_stdin": "0 1 7 11 3 -1 0 3 0",
+      "reference_stdin": "0 1 7 11 3 none",
+      "reference_world": {
+        "FAIL_OPEN": 0,
+        "FAIL_FIRST_OWNER": 1,
+        "FAIL_SECOND_OWNER": 1,
+        "BEHAVIOR": 0
+      },
+      "expected_native_stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused",
+      "expected_reference_stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "id": "take-flow-0-mask-1",
+      "mutation": "take",
+      "native_stdin": "0 1 7 11 0 -1 0 1 0",
+      "reference_stdin": "0 1 7 11 0 none",
+      "reference_world": {
+        "FAIL_OPEN": 0,
+        "FAIL_FIRST_OWNER": 0,
+        "FAIL_SECOND_OWNER": 1,
+        "BEHAVIOR": 0
+      },
+      "expected_native_stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok",
+      "expected_reference_stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "id": "take-flow-0-mask-3",
+      "mutation": "take",
+      "native_stdin": "0 1 7 11 0 -1 0 3 0",
+      "reference_stdin": "0 1 7 11 0 none",
+      "reference_world": {
+        "FAIL_OPEN": 0,
+        "FAIL_FIRST_OWNER": 1,
+        "FAIL_SECOND_OWNER": 1,
+        "BEHAVIOR": 0
+      },
+      "expected_native_stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused",
+      "expected_reference_stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    }
+  ],
+  "scope": "The native host uses a Linux memfd and a socketpair. The scripted reference provider has the same intended outcomes. The six histories run for each policy and source lowering, with separate explicit manual Core controls.",
+  "transport_note": "Private transport reference omitted; all source pins, provider edits, inputs and literal expectations are preserved."
+}
