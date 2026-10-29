@@ -861,12 +861,10 @@ proc map_iter_mut_len<K,V,M> in iter:ref<HashMapIterMut<K,V,M>> size?:word ok = 
 end
 
 proc map_iter_mut_next<K,V,M> in iter:HashMapIterMut<K,V,M> entry?:HashMapMutEntry<K,V,M> value?:V ok entry value err iter
-  locals scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V> cells:slots<HmBucket<K,V>> mask:word pos:word left:word limit:word start:word bucket:HmBucket<K,V> hash:word key:K
+  locals scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V> cells:slots<HmBucket<K,V>> mask:word pos:word left:word bucket:HmBucket<K,V> hash:word key:K
   unpack iter scan
   unpack scan cells mask pos left
-  eq left 0 -> empty next
-next:
-  add limit mask 1
+  eq left 0 -> empty probe
 probe:
   slots.take cells pos bucket else gap
   unpack bucket hash key value
@@ -876,9 +874,8 @@ probe:
   pack entry visit
   return ok
 gap:
-  add start pos 1
-  slots.find pos cells start limit
-  lt pos limit -> probe empty
+  add pos pos 1
+  jump probe
 empty:
   pack scan cells mask pos left
   pack iter scan
