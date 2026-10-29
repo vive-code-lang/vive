@@ -109,20 +109,28 @@ def install_native_query(checkout: Path, core: Path) -> None:
     plan = query / "src/plan"
     native = query / "vive-native"
     native.mkdir()
+    borrowed = HERE / "native_query/borrowed.vive"
+    ranker = HERE / "index_ranker/rank.vive"
     sources = []
-    for procedure, symbol, scalar, adapter in [
-        ("limit_action", "vive_limit_action", "vive_limit_action", "limit"),
-        ("backward_next", "vive_backward_next", "vive_cursor_backward_next", "backward_next"),
+    for module, procedure, symbol in [
+        (borrowed, "limit_action", "vive_limit_action"),
+        (borrowed, "backward_next", "vive_backward_next"),
+        (ranker, "rank_step", "vive_rank_step"),
+        (ranker, "rank_finish", "vive_rank_finish"),
     ]:
         generated = native / f"{symbol}.c"
         with generated.open("w") as output:
-            subprocess.run([core / ".lake/build/bin/nativeC", "export", HERE / "native_query/borrowed.vive", procedure, symbol],
+            subprocess.run([core / ".lake/build/bin/nativeC", "export", module, procedure, symbol],
                            stdout=output, check=True)
         sources.append(generated)
+    for scalar, adapter in [("vive_limit_action", "limit"), ("vive_cursor_backward_next", "backward_next")]:
         rust = plan / f"{scalar}.rs"
         rust.rename(plan / f"{scalar}_scalar.rs")
         rust.write_text(f"pub(super) use crate::plan::vive_query_native::{adapter}::{{evaluate, Host}};\n")
 
+    selection = query / "src/planner/index_selection"
+    shutil.copyfile(HERE / "index_ranker/binding.rs", selection / "vive_index_ranker_binding.rs")
+    subprocess.run(["git", "apply", HERE / "index_ranker/upstream.patch"], cwd=checkout, check=True)
     runtime = core / "runtime"
     objects = []
     for source in [*sources, runtime / "runtime.c"]:
@@ -340,7 +348,7 @@ def main() -> None:
     parser.add_argument("--cid-text-core", type=Path,
                         help="use checked CIDv1 base32 text from this built Core checkout")
     parser.add_argument("--native-core", type=Path,
-                        help="Core directory with built nativeC; link native limit, backward cursor and unique-index decisions")
+                        help="link checked Vive limit, backward cursor, index ranking and unique-index decisions with nativeC")
     parser.add_argument("--surface", type=Path,
                         help="Surface directory with vive; use its array and read-stream policies (requires --native-core)")
     parser.add_argument("--go-view-truncate", action="store_true",

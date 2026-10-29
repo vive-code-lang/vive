@@ -1,0 +1,56 @@
+import storage
+
+# Rank usable indexes in encounter order. Use estimated counts only when every
+# usable index has a count. Strict comparisons keep the first equal candidate.
+proc rank_step in shape_present:word shape_index:word shape_score:word count_present:word count_index:word count_score:word count_value:word all_counted:word index:word score:word has_count:word count:word next_shape_present?:word next_shape_index?:word next_shape_score?:word next_count_present?:word next_count_index?:word next_count_score?:word next_count_value?:word next_all_counted?:word ok = next_shape_present next_shape_index next_shape_score next_count_present next_count_index next_count_score next_count_value next_all_counted err =
+  set next_shape_present shape_present
+  set next_shape_index shape_index
+  set next_shape_score shape_score
+  set next_count_present count_present
+  set next_count_index count_index
+  set next_count_score count_score
+  set next_count_value count_value
+  set next_all_counted all_counted
+  eq shape_present 0 -> replace_shape compare_shape
+compare_shape:
+  lt shape_score score -> replace_shape inspect_count
+replace_shape:
+  set next_shape_present 1
+  set next_shape_index index
+  set next_shape_score score
+inspect_count:
+  eq has_count 0 -> missing_count counted
+missing_count:
+  set next_all_counted 0
+  jump done
+counted:
+  eq count_present 0 -> replace_count compare_count
+compare_count:
+  lt count count_value -> replace_count compare_equal_count
+compare_equal_count:
+  eq count count_value -> compare_count_score done
+compare_count_score:
+  lt count_score score -> replace_count done
+replace_count:
+  set next_count_present 1
+  set next_count_index index
+  set next_count_score score
+  set next_count_value count
+done:
+  return ok
+end
+
+# Return the ordinal of the selected index. An empty stream has no result.
+proc rank_finish in shape_present:word shape_index:word count_index:word all_counted:word selected?:word ok = selected err =
+  eq shape_present 0 -> absent present
+present:
+  eq all_counted 0 -> by_shape by_count
+by_shape:
+  set selected shape_index
+  return ok
+by_count:
+  set selected count_index
+  return ok
+absent:
+  return err
+end
