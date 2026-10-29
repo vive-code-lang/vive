@@ -155,4 +155,10 @@ theorem remove_perm {cells updated : Array α} {i : Nat} {old : α}
     simpa [List.eraseIdx_eq_take_drop_succ] using transfer
   next => contradiction
 
+/-- The source slice is read from the original array in either overlap direction. -/
+def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
+  if first ≤ stop ∧ stop ≤ live.size ∧ dest ≤ live.size ∧ stop-first ≤ live.size-dest then
+    some (live.extract 0 dest ++ live.extract first stop ++ live.extract (dest+(stop-first)) live.size)
+  else none
+
 end Vive.Values.IndexedBuffer

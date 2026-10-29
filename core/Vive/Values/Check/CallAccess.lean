@@ -32,7 +32,8 @@ def windowBefore (start count next : Arg) : Bool :=
 def windowsApart : Option CallWindow → Option CallWindow → Bool
   | some a, some b => decide (a.count = .lit 0 ∨ b.count = .lit 0) ||
     windowBefore a.start a.count b.start || windowBefore b.start b.count a.start
-  | _, _ => false
+  | some w, none | none, some w => decide (w.count = .lit 0)
+  | none, none => false
 
 /-- The second window's start check already validates the whole prefix.
     Only a non-prefix can supply this check, so two windows never rely on each other. -/

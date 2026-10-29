@@ -26,6 +26,7 @@ bool vive_captured(uint8_t *,size_t,uint64_t,uint64_t,uint64_t *);
 bool vive_custody(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 bool vive_siblings(uint8_t *,size_t,uint64_t,uint64_t *);
 bool vive_empty_siblings(uint8_t *,size_t,uint64_t *);
+bool vive_empty_whole(uint8_t *,size_t,uint64_t,uint64_t *);
 
 static size_t acquired, released;
 void *window_malloc(size_t bytes) { void *p = malloc(bytes); acquired += p != NULL; return p; }
@@ -86,6 +87,12 @@ int main(void) {
                     (uint8_t[]){17,17,81,91,17,17,17,17},8));
     }
     assert(vive_empty_siblings(NULL,0,&out) && out==0);
+    assert(vive_empty_whole(NULL,0,0,&out) && out==0);
+    for (unsigned offset=0; offset<=8; ++offset)
+        assert(vive_empty_whole(dst,8,offset,&out) && out==8+16*8);
+    out=sentinel;
+    assert(!vive_empty_whole(dst,8,9,&out) && out==sentinel);
+    assert(!vive_empty_whole(dst,8,UINT64_MAX,&out) && out==sentinel);
     for (unsigned mode=0; mode<4; ++mode) {
         memset(dst, 17, 8);out=sentinel;
         /* Invalid range, admitted ordinary refusal, admitted fault, admitted success. */

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.55",
-  "contract_revision": 54,
+  "edition": "0.1-draft.56",
+  "contract_revision": 55,
   "passed": true,
-  "git_base": "b728584090b75bf14b57a75e95706a3f4c767c56",
-  "reviewed_core_revision": "b728584090b75bf14b57a75e95706a3f4c767c56",
+  "git_base": "663bb0b055c181f122bf744cd512274d8dd772a4",
+  "reviewed_core_revision": "663bb0b055c181f122bf744cd512274d8dd772a4",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -115,7 +115,9 @@
     "core/spec/examples/storage-parallel-overlap.vive",
     "core/spec/examples/storage-affine-transfer.vive",
     "core/bench/concurrency/typed-wire/client.vive",
-    "core/spec/examples/storage-protocol-payload.vive"
+    "core/spec/examples/storage-protocol-payload.vive",
+    "core/spec/examples/storage-scalar-copy.vive",
+    "core/spec/examples/storage-copy-owner.vive"
   ],
   "fixtures": [
     {
@@ -777,6 +779,18 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "storage-scalar-copy",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "storage-copy-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -815,7 +829,8 @@
     "sqrt-zero",
     "storage-lexical-split",
     "storage-buffer-contraction",
-    "storage-parallel"
+    "storage-parallel",
+    "storage-scalar-copy"
   ],
   "native_rust_host_inputs": [
     "0",
