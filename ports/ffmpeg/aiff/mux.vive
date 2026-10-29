@@ -1,10 +1,5 @@
 import container.vive
-
-# FFmpeg includes the terminating NUL in an odd-length metadata string's
-# declared size, unlike the physical pad following an odd-length SSND.
-table aiff_text_tag u32
-  be"NAME" be"AUTH" be"(c) " be"ANNO"
-end
+import metadata.vive
 
 private proc aiff_copy in dst:mutbytes at:word src:bytes ok = err =
   locals i:word n:word pos:word b:word
@@ -23,20 +18,18 @@ done:
 end
 
 proc aiff_metadata in dst:mutbytes which:word src:bytes written?:word ok = written err =
-  locals n:word pad:word stored:word cap:word size:word at:word
-  call aiff_text_tag which ?
+  locals n:word tag?:word stored?:word cap:word size:word at:word
   bytes.len n src
   le n 0xfffffffe ?
-  and pad n 1
-  add stored n pad
+  call aiff_metadata_fields which n tag stored ?
   add size stored 8
   bytes.len cap dst
   le size cap ?
-  bytes.write dst 0 u32be which ?
+  bytes.write dst 0 u32be tag ?
   bytes.write dst 4 u32be stored ?
   set at 8
   call aiff_copy dst at src ?
-  eq pad 0 -> done zero
+  eq stored n -> done zero
 zero:
   add at at n
   bytes.store dst at 0 ?

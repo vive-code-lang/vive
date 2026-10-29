@@ -3,12 +3,26 @@ import argparse
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2] / "core"
 EXPORTS = ("aiff_form", "aiff_chunk", "aiff_comm", "aiff_channel", "aiff_version", "aiff_sound",
            "aiff_pcm", "aiff_extent", "aiff_packet", "aiff_metadata", "aiff_header")
+
+
+def metadata_library(out, native, cc, runtime):
+    from avutil.local_exports import archive_exports
+
+    headers = out / "include"
+    headers.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HERE / "aiff_metadata.h", headers / "aiff_metadata.h")
+    writer = HERE / "write_metadata.vive"
+    groups = [(HERE / "metadata.vive", ("aiff_metadata_fields",), ()),
+              (writer, ("aiff_write_metadata",), (writer,))]
+    return archive_exports(out, native, runtime, cc, "include/aiff_metadata.h",
+                           "libvive_aiff_metadata.a", groups)
 
 
 def build(out, native, sanitize=False, runtime=None):
