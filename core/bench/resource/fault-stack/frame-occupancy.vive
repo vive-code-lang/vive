@@ -45,3 +45,27 @@ denied:
   drop sample
   return err
 end
+
+proc call_route in keeper:File file:File choice:word result?:File ok keeper choice result err keeper file choice
+  call route file choice result else denied
+  return ok
+denied:
+  return err
+end
+
+proc call_transfer in n:word receipt:word observed?:word ok n receipt observed err n receipt observed
+  call transfer n else denied
+  set observed receipt
+  return ok
+denied:
+  set observed receipt
+  return err
+end
+
+proc observe_transfer in n:word receipt:word result?:word ok n receipt result err n receipt
+  call call_transfer n receipt result else denied
+  return ok
+denied:
+  add result result 1
+  return ok
+end
