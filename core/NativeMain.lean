@@ -15,11 +15,11 @@ private def process (path : String) (sources : Values.SourceTexts)
   | .error err => IO.eprintln s!"{path}: {err}"; return 1
 
 private def withExports (path : String) (flags : List String)
-    (write : (String → String → Frontend.Result String) → IO Unit) : IO UInt32 := do
+    (write : (String → String → Frontend.Result String) → IO Unit) (shareTables := false) : IO UInt32 := do
   try
     let input ← Values.readInput path
     if input.usesStorage then
-      write (← Values.CLI.exporter input.texts flags)
+      write (← Values.CLI.exporter input.texts flags shareTables)
     else
       unless flags.isEmpty do
         IO.eprintln "only typed-storage exports accept --trust-foreign-module"
@@ -37,7 +37,7 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
   let filenames := pairs.map fun (_, symbol) => symbol.toLower
   unless filenames.eraseDups.length == filenames.length do
     IO.eprintln "export filenames must be distinct ignoring case"; return 2
-  withExports path flags fun emit => do
+  withExports path flags (shareTables := pairs.length > 1) fun emit => do
     let jobs := pairs.map fun (proc, symbol) =>
       (out / (symbol ++ ".c"), Task.spawn (fun _ => emit proc symbol))
     let units ← jobs.mapM fun (file, task) => do

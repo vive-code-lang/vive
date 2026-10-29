@@ -2,6 +2,33 @@ import Vive.Values.Run
 
 open Vive.Values
 
+/-- Equal name-independent instruction arrays run identically even in different
+    programs, for every fuel, entry PC, slot array, memory and policy. -/
+private theorem sameLeafExecution (p q : Checked) (a b : CheckedProc) (policy : RunPolicy)
+    (same : a.code = b.code) (leaf : a.code.all TableSpec.nameIndependentStep = true) :
+    ∀ fuel pc slots mem,
+      Reference.Machine.exec p policy fuel ⟨a, pc, slots⟩ [] mem =
+      Reference.Machine.exec q policy fuel ⟨b, pc, slots⟩ [] mem := by
+  intro fuel
+  induction fuel with
+  | zero => intros; rfl
+  | succ fuel ih =>
+    intro pc slots mem
+    cases read : a.code[pc]? with
+    | none =>
+      simp [Reference.Machine.exec, Reference.Machine.advance, ← same, read]
+      rfl
+    | some i =>
+      have allowed := Array.all_eq_true_iff_forall_mem.mp leaf i (Array.mem_of_getElem? read)
+      cases i with
+      | fault => simp [TableSpec.nameIndependentStep] at allowed
+      | ret ok => simp [Reference.Machine.exec, Reference.Machine.advance, ← same, read]
+      | jump target =>
+        simpa [Reference.Machine.exec, Reference.Machine.advance, ← same, read] using ih target slots mem
+      | step op yes no =>
+        cases op <;> simp [TableSpec.nameIndependentStep] at allowed
+        all_goals simp [Reference.Machine.exec, Reference.Machine.advance, ← same, read, ih]
+
 private def program := r#"import storage
 private proc square in x:word ok x err x
   mul x x x
@@ -85,7 +112,8 @@ private def failure (p : Checked) (name : String) (index : Nat) (why : String) (
       throw (IO.userError e)
 
 def main : IO Unit := do
-  let p ← IO.ofExcept (parseProgram [("Reference.vive", program)] >>= check)
+  let source ← IO.ofExcept (parseProgram [("Reference.vive", program)])
+  let p ← IO.ofExcept (check source)
   let rows ← IO.ofExcept (tabulateWords p "squares" 256 16)
   unless rows == (List.range 256).toArray.map (fun i => (i*i).toUInt64) do
     throw (IO.userError "wrong order or values for private calls")
@@ -95,6 +123,17 @@ def main : IO Unit := do
     if let .ok _ := tabulateWords p name 3 8 then
       throw (IO.userError s!"unannotated invalid initializer '{name}' accepted")
   let hashes ← IO.ofExcept (tabulateWords p "hashed" 8 64)
+  -- A constructed program can give different initializers the same diagnostic labels.
+  let sharedLabels := { source with procs := source.procs.map fun proc =>
+    { proc with tabulate := proc.tabulate.map fun spec => { spec with location := "same", sourceName := "same" } } }
+  let (lower, tables) ← IO.ofExcept <| withSourceLowering sharedLabels fun source lower =>
+    (lower, PreparedTables.ofSource source lower)
+  for (name, expected) in [("squares", rows), ("hashed", hashes)] do
+    let lowered ← IO.ofExcept (lower name)
+    let some root := lowered.findProc? name | throw (IO.userError name)
+    let some spec := root.decl.tabulate | throw (IO.userError name)
+    unless (← IO.ofExcept (tables.words lowered name spec)) == expected do
+      throw (IO.userError s!"distinct initializer '{name}' used the wrong table")
   for i in [:hashes.size] do
     let (_, word) ← IO.ofExcept (runWords p "observe" [i.toUInt64])
     unless some hashes[i]! == word do throw (IO.userError "table and ordinary entry disagree")

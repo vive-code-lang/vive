@@ -35,4 +35,51 @@ def tabulateWords (p : Checked) (name : String) (count bits : Nat) : Result (Arr
     values := values.push value
   return values
 
+/-- One source batch retains these lazy values across its independently specialized roots. -/
+structure PreparedTables where
+  private mk ::
+  private entries : Std.HashMap (String × String) (Option (Thunk (Option (Result (Array UInt64)))))
+
+def PreparedTables.empty : PreparedTables := ⟨{}⟩
+
+/-- On a checked leaf these steps cannot mention a specialized procedure name.
+    Other operations run on slots and memory without access to the frame's name. -/
+def TableSpec.nameIndependentStep : Instr → Bool
+  | .fault | .step (.call ..) .. => false
+  | .jump _ | .ret _ | .step _ .. => true
+
+private def sharedTableResult (lower : String → Result Checked) (name : String) (spec : TableSpec) :
+    Option (Result (Array UInt64)) := do
+  let program ← (lower name).toOption
+  let result := tabulateWords program name spec.count spec.width.bits
+  if result.isOk then return result
+  let proc ← program.findProc? name
+  guard (!spec.sourceName.isEmpty && !spec.location.isEmpty && proc.code.all TableSpec.nameIndependentStep)
+  return result
+
+/-- A checked initializer is non-generic and its transitive calls take only words.
+    Specializing it as its own root executes the same cloned instructions, including
+    their fuel cost. Failures are shared only when the entire diagnostic is
+    independent of the requesting root. -/
+def PreparedTables.ofSource (source : Checked) (lower : String → Result Checked) : PreparedTables := Id.run do
+  let mut entries := empty.entries
+  for proc in source.procs do
+    let some spec := proc.decl.tabulate | continue
+    -- These two fields survive private renaming. Constructed declarations can
+    -- reuse both, in which case neither initializer is shared.
+    let key := (spec.location, spec.sourceName)
+    if entries.contains key then
+      entries := entries.insert key none
+    else
+      let values := Thunk.mk fun _ => sharedTableResult lower proc.decl.name spec
+      entries := entries.insert key (some values)
+  return ⟨entries⟩
+
+def PreparedTables.words (tables : PreparedTables) (p : Checked) (name : String) (spec : TableSpec) :
+    Result (Array UInt64) := do
+  if let some (some values) := tables.entries[(spec.location, spec.sourceName)]? then
+    if let some result := values.get then return ← result
+  -- Calls and explicit faults can name the caller's actual specialization.
+  tabulateWords p name spec.count spec.width.bits
+
 end Vive.Values
