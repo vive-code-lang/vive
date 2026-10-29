@@ -117,6 +117,9 @@ def Check.loanTarget (d : Proc) (n : String) (ty : Ty) : Result Nat := do
 
 def Check.localRef (d : Proc) (n : String) (elem : Ty) := loanTarget d n (.ref elem)
 
+def Check.malformedInstruction (words : List String) : Result Op :=
+  throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
+
 private def checkCallType (d : Proc) (i : Nat) (formal : Ty) : Result Unit :=
   let slot := slotAt d i
   if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
