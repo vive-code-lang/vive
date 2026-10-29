@@ -1,0 +1,143 @@
+import @LIB@
+
+private proc fill in seq:@C@ n:word pivot:word ok = err =
+  locals i:word id:word tail:word item:@T@
+  set i 0
+next:
+  lt i n else done
+  set id i
+  @FILL_POSITION@
+build:
+  @FILL_ITEM@
+  @INSERT@
+placed:
+  add i i 1
+  jump next
+discard:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc seeded in seq:@C@ target:word stop:word phase:word calls:word ok = err =
+  locals seed:@T@ copy:@T@ edit:ResizeClone<@C@,@T@> view:ref<ResizeClone<@C@,@T@>> original:ref<@T@> left:word more:word tag:word tail:word
+  set tag 60000
+  @SEED@
+  call @P@_resize<@T@> seq target seed edit left else no_space
+next:
+  eq left 0 -> unused nonempty
+nonempty:
+  eq left 1 -> last read
+read:
+  ref.local view edit
+  call resize_clone_seed<@C@,@T@> view original else bad_view
+  @READ_SEED@
+  drop original
+  drop view
+  @CLONE@
+  call @P@_resize_clone_put<@T@> edit copy more else bad_copy
+  set left more
+  drop more
+  jump next
+last:
+  call @P@_resize_last<@T@> edit seq else interrupted
+  set phase 1
+  return ok
+unused:
+  set phase 1
+  jump cancel
+@READ_FAILURE@
+bad_view:
+  drop view
+  jump interrupted
+bad_copy:
+  drop copy
+interrupted:
+  set phase 2
+cancel:
+  call resize_clone_cancel<@C@,@T@> edit seq seed -> settle settle
+settle:
+  drop seed
+  return ok
+no_space:
+  drop seed
+  set phase 3
+  return ok
+@NO_SEED@
+end
+
+private proc generated in seq:@C@ target:word stop:word phase:word calls:word ok = err =
+  locals growth:@G@ left:word more:word tag:word tail:word item:@T@
+  call @P@_resize_with<@T@> seq target growth left else no_space
+next:
+  eq left 0 -> complete request
+request:
+  add calls calls 1
+  @GENERATE@
+  call @P@_resize_put<@T@> growth item more else bad_item
+  set left more
+  drop more
+  jump next
+complete:
+  set phase 1
+  jump finish
+bad_item:
+  drop item
+interrupted:
+  set phase 2
+finish:
+  call @P@_resize_finish<@T@> growth seq -> done done
+done:
+  return ok
+no_space:
+  set phase 3
+  return ok
+end
+
+private proc resizing in seq:@C@ target:word stop:word method:word phase:word calls:word ok = err =
+  @SEED_LOCALS@
+  eq method 0 -> seed generate
+seed:
+  @SEED_CALL@
+generate:
+  call generated seq target stop phase calls -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+proc resize_trace in out:mutbytes n:word cap:word pivot:word target:word stop:word method:word result?:word ok = result err =
+  locals seq:@C@ item:@T@ calls:word phase:word length:word index:word offset:word tag:word@DRAIN_LOCALS@
+  @INIT@
+  call fill seq n pivot else discard
+  set calls 0
+  set phase 0
+  call resizing seq target stop method phase calls else discard
+  call @P@_len<@T@> seq length else discard
+  set index length
+drain:
+  eq index 0 -> done take
+take:
+  @TAKE@
+  sub index index 1
+  @TAKE_TAG@
+  drop item
+  shl offset index 3
+  bytes.write out offset u64le tag else discard
+  jump drain
+done:
+  shl result length 32
+  shl offset calls 3
+  or result result offset
+  or result result phase
+  drop seq
+  return ok
+@TAKE_FAILURE@
+discard:
+  drop seq
+refused:
+  return err
+end
