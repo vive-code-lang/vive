@@ -1,6 +1,7 @@
 import Vive.Values.CLayout
 import Vive.Values.Native.Workers
 import Vive.Values.Native.Instructions
+import Vive.Values.Native.LinearByteFold
 import Vive.Values.Native.CSignatures
 import Vive.Values.Native.Target
 import Vive.Values.Native.Statement
@@ -327,6 +328,7 @@ private def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : S
   return fast ++ Statement.mark (label row.head ++ "_scalar") ++ " " ++ original
 
 private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWords) (code : List (Instr × Nat))
+    (folds : List LinearByteFold.Plan)
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := [])
     (finiteWorker : Bool := false) : Result String := do
@@ -369,6 +371,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
         | some (.jump target) => pure (go target)
         | none => emitOp p e plans i op yes no window ranges hot
     let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
+    let stmt := (folds.find? (·.head == i)).elim stmt fun loop =>
+      Statement.whenTarget countedSpeed (e.linearByteFold loop) ++ "\n" ++ stmt
     let stmt := match ins with
       | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. =>
         (IndexedFill.find? e.proc i).elim stmt fun loop => e.indexedFill loop stmt
@@ -460,21 +464,18 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
   let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ countedBodies ++ exits
   return declaration ++ " {\n" ++ Statement.renderLines lines ++ "\n}"
 
-private def Emitter.emit (e : Emitter) (p : Checked) (tableWords : TableWords) (prototype : String) : Result String := do
-  if let some symbol := e.proc.decl.foreignSymbol then
-    return e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol
-  let e := { e with discardedDivResults := SlotUse.discardedDivResults e.proc }
-  let code ← e.proc.reachable
+private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
+    (prototype : String) (code : List (Instr × Nat)) (folds : List LinearByteFold.Plan) : Result String := do
   let plans ← e.cleanups code
   let window := Window.select e.proc
   let plan := e.ranges
   let ordinary := {e with stores := none}
   if plan.guarded.isEmpty then
-    let base ← ordinary.emitBody p tableWords code plans window plan false prototype
+    let base ← ordinary.emitBody p read code folds plans window plan false prototype
     if e.finiteRow.isNone then return base
-    let finite ← ordinary.emitBody p tableWords code plans window plan false (e.prototype "_finite") [] true
+    let finite ← ordinary.emitBody p read code folds plans window plan false (e.prototype "_finite") [] true
     return base ++ "\n\n#if " ++ finiteFmaTarget ++ "\n" ++ finite ++ "\n#endif"
-  let fast ← ordinary.emitBody p tableWords code plans window plan true (e.prototype "_range")
+  let fast ← ordinary.emitBody p read code folds plans window plan true (e.prototype "_range")
   let guards := plan.guards
   let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
     e.place n ++ " <= " ++ e.place owner ++ ".len"
@@ -484,16 +485,26 @@ private def Emitter.emit (e : Emitter) (p : Checked) (tableWords : TableWords) (
     procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
   if !Range.outlinesFallback guards then
-    let body ← ordinary.emitBody p tableWords code plans window plan false prototype [dispatch]
+    let body ← ordinary.emitBody p read code folds plans window plan false prototype [dispatch]
     return String.intercalate "\n\n" [fast,body]
   let localWords := WordInputs.select e.proc
   let fallback := {ordinary with valueInputs := ordinary.valueInputs ++ localWords}
-  let checked ← fallback.emitBody p tableWords code plans window plan false (fallback.prototype "_checked" true)
+  let checked ← fallback.emitBody p read code folds plans window plan false (fallback.prototype "_checked" true)
   let wrapper := prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" localWords ++ ";\n}"
   let mut bodies := [fast,checked,wrapper]
   if e.stores.isSome then
-    bodies := bodies ++ [← e.emitBody p tableWords code plans window plan true (e.prototype "_full")]
+    bodies := bodies ++ [← e.emitBody p read code folds plans window plan true (e.prototype "_full")]
   return String.intercalate "\n\n" bodies
+
+private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
+    (prototype : String) : Result (String × Option FoldSymbols) := do
+  if let some symbol := e.proc.decl.foreignSymbol then
+    return (e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol,none)
+  let e := {e with discardedDivResults := SlotUse.discardedDivResults e.proc}
+  let code ← e.proc.reachable
+  let folds := LinearByteFold.plans p read e.proc code
+  let symbols := if folds.any (·.kernel.usesProducts) then some e.foldSymbols.get else none
+  return (← e.emitWorker p read prototype code folds, symbols)
 
 def renderWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
@@ -516,16 +527,18 @@ def renderWorkers (p : Checked) (layout : Layout) (names faulty : List String)
   let declarations := emitters.flatMap fun e =>
     [prototype e ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else []) ++
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype "_finite" ++ ";\n#endif"] else [])
+  let read := LinearByteFold.reader p tableWords
   let definitions ← emitters.mapM fun e => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let body ← e.emit p tableWords (prototype e)
-    if sites.isEmpty then return body
+    let (body,products) ← e.emit p read (prototype e)
+    if sites.isEmpty then return (body,products)
     let helpers ← sites.mapM e.joinTrampoline
-    return String.intercalate "\n\n" (helpers ++ [body])
+    return (String.intercalate "\n\n" (helpers ++ [body]),products)
   let helpers := (emitters.find? (fun e => !e.boundedCopies.isEmpty)).toList.map fun e => boundedCopyHelper e.copySymbol
   let headers := if emitters.any (·.finiteRow.isSome) then
     ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
-  return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions
+  let headers := headers ++ ((definitions.findSome? (·.2)).map FoldSymbols.header).toList
+  return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions.map (·.1)
 
 end Native
 end Vive.Values
