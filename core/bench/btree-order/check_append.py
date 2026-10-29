@@ -81,7 +81,30 @@ def qualify(kind):
     return dict(rust=len(cases), references=len(refs), setup_denials=setup,
                 append_denials=refused, original_box_releases=originals)
 
+# Two owners of one tree cannot be passed, and an append that can drop a
+# duplicate requires a disposer for the entire displaced pair.
+def check_refusals():
+    import_path = os.path.relpath(CORE/'std/btree.vive', out)
+    cases = {
+        'same-tree': ('proc wrong in tree:BTreeMap<word,word> ok = err =\n'
+                      '  call btree_append<word,word> tree tree ?\n', 'duplicate slot in call'),
+        'unsettled-duplicate': ('resource Ticket order rank:word token:owner\n'
+                      'proc wrong in left:BTreeMap<Ticket,word> right:BTreeMap<Ticket,word> ok = err =\n'
+                      '  call btree_append<Ticket,word> left right ?\n', 'has no implicit disposer'),
+    }
+    rejected = {}
+    for name, (body, reason) in cases.items():
+        path = out/(name+'.vive')
+        path.write_text(f'import storage\nimport {import_path}\n'+body+'  return ok\nend\n')
+        for mode, args in [('checker', [bins/'vive','check',path]),
+                           ('export', [bins/'nativeC','export',path,'wrong','vive_wrong'])]:
+            run = sp.run(args, capture_output=True, text=True)
+            assert run.returncode and reason in run.stderr, (name,mode,run.stderr)
+            rejected[name+'/'+mode] = run.stderr.strip()
+    return rejected
+
 results = {kind: qualify(kind) for kind in ('map','set')}
+results['refusals'] = check_refusals()
 results['source'] = sp.check_output(['git','-C',CORE,'rev-parse','HEAD'],text=True).strip()
 results['issuer'] = sp.check_output(['git','-C',issuer,'rev-parse','HEAD'],text=True).strip()
 results['rust'] = sp.check_output([rust,'--version'],text=True).strip()
