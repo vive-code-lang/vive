@@ -1,0 +1,25 @@
+{
+  "status": "passed",
+  "source_and_tools": "9d66244a8baf93d040ee91555105b1e9a5150b40",
+  "runs": [
+    {
+      "profile": "surface",
+      "base_report": "docs/research/results/stored-choice-surface.json",
+      "command_count": 62
+    },
+    {
+      "profile": "declaration-status",
+      "base_report": "docs/research/results/declaration-status.json",
+      "command_count": 31
+    }
+  ],
+  "limits": "Actual matching9d66244a Core replay after word-result calls, IR import split, shared slot transfers and SHA updates. All normalized receipts match their base apart from source/tool pins. Original evidence retains its revisions; no new semantic, owning-sum, Reference, timing or token-gate claim.",
+  "identical_emitted_c_bytes": {
+    "baseline/inline/generated.c": 17245,
+    "baseline/shared/generated.c": 17245,
+    "same-type-wrong-value/inline/generated.c": 17245,
+    "same-type-wrong-value/shared/generated.c": 17245,
+    "trap-with-two-held/inline/generated.c": 17781,
+    "trap-with-two-held/shared/generated.c": 17781
+  }
+}
