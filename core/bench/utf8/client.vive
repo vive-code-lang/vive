@@ -1,0 +1,39 @@
+import ../../std/utf8.vive
+
+# Low three bits are zero for valid input, one for truncation, or one plus
+# the number of bytes accepted in an invalid sequence. Positions stay separate
+# in the public library; this small native test encodes both in one word.
+proc scan in src:bytes code?:word ok = code err =
+  locals valid:word error:word
+  call utf8_validate src valid error -> complete invalid
+complete:
+  shl code valid 3
+  return ok
+invalid:
+  shl code valid 3
+  add code code error
+  add code code 1
+  return ok
+end
+
+proc owned in src:bytes dst:mutbytes index:word offset:word result?:word ok = result err =
+  locals text:Utf8String view:ref<Utf8String> size:word empty:word boundary:word
+  call utf8_string_from_bytes src text else refused
+  ref.local view text
+  call utf8_string_len view size else release
+  call utf8_string_is_empty view empty else release
+  call utf8_string_is_char_boundary view index boundary else release
+  call utf8_string_write view dst offset else release
+  shl result size 2
+  shl empty empty 1
+  add result result empty
+  add result result boundary
+  drop view
+  drop text
+  return ok
+release:
+  drop view
+  drop text
+refused:
+  return err
+end

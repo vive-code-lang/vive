@@ -1,0 +1,190 @@
+import packed_bytes.vive
+
+# Return the first non-ASCII byte or the end. The caller has already read an
+# ASCII lead. Checked word loads never cross the end of the byte view.
+private proc ascii_end in src:bytes start:word n:word next?:word ok = next err =
+  locals pos:word room:word mask:word lane:word other:word at:word
+  set pos start
+scan:
+  sub room n pos
+  lt room 8 -> tail word_block
+word_block:
+  bytes.read mask src pos u64le else refused
+  and mask mask 0x8080808080808080
+  eq mask 0 -> first_clear hit
+first_clear:
+  lt room 32 -> advance_eight wide
+wide:
+  add at pos 8
+  bytes.read lane src at u64le else refused
+  add at at 8
+  bytes.read other src at u64le else refused
+  or lane lane other
+  add at at 8
+  bytes.read other src at u64le else refused
+  or lane lane other
+  and lane lane 0x8080808080808080
+  eq lane 0 -> advance_wide advance_eight
+advance_wide:
+  add pos pos 32
+  jump scan
+advance_eight:
+  add pos pos 8
+  jump scan
+hit:
+  ctz at mask
+  shr at at 3
+  add pos pos at
+  jump done
+tail:
+  lt pos n else done
+  bytes.load lane src pos else refused
+  lt lane 128 else done
+  add pos pos 1
+  jump tail
+done:
+  set next pos
+  return ok
+refused:
+  return err
+end
+
+# A zero error length denotes an incomplete scalar at the end of the input.
+# An invalid lead consumes one byte. For a malformed continuation, error is
+# the length of the leading subsequence before it. Valid is the lead offset.
+proc utf8_validate in src:bytes valid?:word error?:word ok = valid err = valid error
+  locals n:word mask:word next:word byte:word width:word low:word high:word consumed:word pos:word
+  bytes.len n src
+  set valid 0
+scan:
+  eq valid n -> done first_byte
+first_byte:
+  bytes.load byte src valid else truncated
+  lt byte 128 -> ascii_run classify
+ascii_run:
+  call ascii_end src valid n next else truncated
+  set valid next
+  drop next
+  eq valid n -> done high
+high:
+  bytes.load byte src valid else truncated
+classify:
+  set consumed 1
+  lt byte 194 -> malformed allowed
+allowed:
+  set low 128
+  set high 191
+  lt byte 224 -> two wider
+two:
+  add pos valid 1
+  lt pos n else truncated
+  bytes.load byte src pos else truncated
+  and mask byte 192
+  eq mask 128 else malformed
+  add valid pos 1
+  jump scan
+wider:
+  lt byte 240 -> three four_or_invalid
+three:
+  set width 3
+  select.eq low byte 224 160 low
+  select.eq high byte 237 159 high
+  jump second
+four_or_invalid:
+  le byte 244 else malformed
+  set width 4
+  select.eq low byte 240 144 low
+  select.eq high byte 244 143 high
+second:
+  add pos valid 1
+continuation:
+  lt pos n else truncated
+  bytes.load byte src pos else truncated
+  le low byte else malformed
+  le byte high else malformed
+  add consumed consumed 1
+  add pos pos 1
+  eq consumed width -> complete ordinary
+ordinary:
+  set low 128
+  set high 191
+  jump continuation
+complete:
+  set valid pos
+  jump scan
+malformed:
+  set error consumed
+  return err
+truncated:
+  set error 0
+  return err
+done:
+  return ok
+end
+
+# Packing is private. Every instance owns a copy of a validated byte sequence.
+private record Utf8String encoded:PackedBytes
+
+proc utf8_string_from_bytes in src:bytes text?:Utf8String ok = text err =
+  locals size:word error:word zero:word packed:PackedBytes
+  call utf8_validate src size error else invalid
+  set zero 0
+  call packed_from src zero size packed else refused
+  pack text packed
+  return ok
+invalid:
+  drop error
+refused:
+  return err
+end
+
+proc utf8_string_len in text:ref<Utf8String> size?:word ok = size err =
+  locals encoded:ref<PackedBytes>
+  ref.field encoded text encoded
+  call packed_len encoded size -> finish refused
+finish:
+  drop encoded
+  return ok
+refused:
+  drop encoded
+  return err
+end
+
+proc utf8_string_is_empty in text:ref<Utf8String> result?:word ok = result err =
+  locals size:word
+  call utf8_string_len text size ?
+  select.eq result size 0 1 0
+  return ok
+end
+
+proc utf8_string_is_char_boundary in text:ref<Utf8String> index:word result?:word ok = result err =
+  locals encoded:ref<PackedBytes> size:word byte:word
+  ref.field encoded text encoded
+  call packed_len encoded size else refused
+  lt index size -> inside at_end
+at_end:
+  select.eq result index size 1 0
+  jump done
+inside:
+  call packed_get encoded index byte else refused
+  and byte byte 192
+  select.eq result byte 128 0 1
+done:
+  drop encoded
+  return ok
+refused:
+  drop encoded
+  return err
+end
+
+proc utf8_string_write in text:ref<Utf8String> out:mutbytes offset:word ok = err =
+  locals encoded:ref<PackedBytes>
+  ref.field encoded text encoded
+  call packed_write encoded out offset -> done refused
+done:
+  drop encoded
+  return ok
+refused:
+  drop encoded
+  return err
+end
