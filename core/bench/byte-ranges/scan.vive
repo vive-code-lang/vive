@@ -69,3 +69,31 @@ observed:
   call scan_summary a b left value status result ?
   return ok
 end
+
+proc observe_bounded in data:mutbytes a:word b:word read_stop:word write_stop:word interior:word result?:word ok = result err =
+  locals value:word reason:word
+  set value 233
+  eq interior 0 -> head store
+head:
+  lt a read_stop else read_done
+  bytes.load value data a else bad_read
+store:
+  bytes.store data b value else bad_write
+  add b 1 b
+  add a a 1
+  lt b write_stop -> head write_done
+read_done:
+  set reason 0
+  jump observed
+write_done:
+  set reason 1
+  jump observed
+bad_read:
+  set reason 2
+  jump observed
+bad_write:
+  set reason 3
+observed:
+  call scan_summary a b reason value 0 result ?
+  return ok
+end

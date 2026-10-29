@@ -167,6 +167,18 @@ theorem Fields.snapshot (f : Fields src dst layout pos n cap initial k ok final)
     rw [ih (sv.after_copy dv) (dv.after_copy dv) (by omega) (by omega)]
     simpa only [Nat.add_comm layout.bytes _] using copy_append sv dv sep (n := layout.bytes) (k := _) (by omega) (by omega)
 
+/-- A bounded byte loop saves its last read in a word. For disjoint source
+    and destination slices, one snapshot preserves both that read and memory. -/
+theorem Fields.copy_last_byte (steps : Fields src dst .u8 0 n n initial n true before)
+    (sv : Backed initial src) (dv : Backed initial dst) (sep : Separated src dst)
+    (inSrc : n+1 ≤ src.length) (inDst : n+1 ≤ dst.length) :
+    (copyField src dst before n 1, before.regions[src.region]![src.start+n]!) =
+    (copyField src dst initial 0 (n+1), initial.regions[src.region]![src.start+n]!) := by
+  rw [steps.snapshot sv dv sep (by omega) (by omega)]
+  apply Prod.ext
+  · simpa using copy_append sv dv sep (pos := 0) (n := n) (k := 1) (by omega) (by omega)
+  · exact source_byte sv dv sep (by omega) (by omega)
+
 /-- Every scalar count schedule has a corresponding sequence of field stores. -/
 theorem Steps.fields (steps : Steps layout.bytes n cap k ok) (pos : Nat) (initial : Memory) :
     ∃ final, Fields src dst layout pos n cap initial k ok final := by

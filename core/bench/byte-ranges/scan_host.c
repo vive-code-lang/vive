@@ -11,6 +11,25 @@
 typedef bool (*Scan)(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 extern bool vive_observe_up(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 extern bool vive_observe_down(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+extern bool vive_observe_bounded(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+
+static uint64_t bounded(uint8_t *p, size_t size, uint64_t a, uint64_t b,
+                        uint64_t read_stop, uint64_t write_stop, bool interior) {
+    uint64_t value=233, reason;
+    for (;;) {
+        if (!interior) {
+            if (a>=read_stop) { reason=0; break; }
+            if (a>=size) { reason=2; break; }
+            value=p[a];
+        }
+        if (b>=size) { reason=3; break; }
+        p[b++]=(uint8_t)value;
+        ++a;
+        if (b>=write_stop) { reason=1; break; }
+        interior=false;
+    }
+    return (((a*17+b)*31+reason)*257+value)*2;
+}
 
 static uint64_t reference(uint8_t *p,size_t size,uint64_t a,uint64_t b,uint64_t n,bool down) {
     uint64_t value=233;
@@ -61,8 +80,21 @@ int main(void) {
         }
     }
     assert(propagated && partial);
-    printf("%zu sequential scans, %zu one-byte propagations and %zu refusals after writes matched full memory and registers\n",
-           cases,propagated,partial);
+    const uint64_t spans[][4]={
+        {0,10,4,16},{0,10,8,14},{0,10,4,14},{10,0,16,5},
+        {2,3,11,13},{3,2,12,11},{3,3,9,9},{4,2,4,9},{0,7,4,6},
+        {13,1,19,20},{0,13,15,19},{UINT64_MAX,0,8,4},{0,UINT64_MAX,8,4}
+    };
+    for (size_t n=0;n<sizeof spans/sizeof *spans;++n) for (unsigned interior=0;interior<2;++interior) {
+        size_t len=16, start=page-len;
+        const uint64_t *s=spans[n];
+        memcpy(got+start,seed+start,len); memcpy(want+start,seed+start,len);
+        uint64_t expected=bounded(want+start,len,s[0],s[1],s[2],s[3],interior), out;
+        assert(vive_observe_bounded(got+start,len,s[0],s[1],s[2],s[3],interior,&out));
+        assert(out==expected && !memcmp(got+start,want+start,len));
+    }
+    printf("%zu sequential scans, %zu one-byte propagations, %zu refusals after writes and %zu bounded scans matched full memory and registers\n",
+           cases,propagated,partial,2*sizeof spans/sizeof *spans);
     free(want); free(seed);
     assert(munmap(map,3*page)==0);
 }

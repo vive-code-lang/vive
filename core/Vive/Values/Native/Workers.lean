@@ -12,6 +12,7 @@ import Vive.Values.WordNarrow
 import Vive.Values.CallBounds.Plan
 import Vive.Values.CursorBounds
 import Vive.Values.Optimize.Compaction.Vacancy
+import Vive.Values.Optimize.BoundedCopy
 import Vive.Values.Native.RecordFields
 import Vive.Values.Native.Inputs
 
@@ -32,6 +33,8 @@ structure Emitter where
   recordFields : List RecordFields.Plan := []
   discardedDivResults : List Nat := []
   strips : List (StripLoop.Loop proc) := []
+  boundedCopies : List (BoundedCopy.Site proc) := []
+  copySymbol : String := layout.namePrefix ++ "copy_bounded"
   remaining : Remaining.Plan proc := []
   fixedBytes : FixedBytes.Plan proc := []
   fixedGroups : List (FixedGroups.Preflight.Field proc) := []
@@ -46,6 +49,13 @@ structure Emitter where
 def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan) : List Emitter :=
   let direct := CallBounds.directCalls workers
+  let foreigns := p.procs.filterMap (·.decl.foreignSymbol)
+  let copySymbol := Id.run do
+    let mut name := layout.namePrefix ++ "copy_bounded"
+    for _ in foreigns do
+      if !foreigns.contains name then break
+      name := name ++ "_"
+    return name
   workers.map fun w =>
     let narrow := WordNarrow.select p w.proc
     let cursors := CursorBounds.select w.proc
@@ -62,6 +72,7 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
        narrowWords := if arity then narrow else [],
        lowWords := low, recordFields := if joined then [] else RecordFields.plans p w.proc low,
        strips := StripLoop.select w.proc low,
+       boundedCopies := BoundedCopy.select w.proc, copySymbol,
        cursors := if arity then cursors else [],
        vacancies := CursorVacancy.select w.proc } : Emitter)
 

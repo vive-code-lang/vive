@@ -486,7 +486,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       " " ++ cond "status" yes no ++ " }"
 
 private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false)
-    (inlineRoot : Bool := false) : String :=
+    (inlineRoot : Bool := false) (copyBoundary : Bool := false) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     if e.valueInputs.contains i then
       (if s.ty.isByteView then "const " else "") ++ e.layout.ctype s.ty ++ " a" ++ toString i else
@@ -495,6 +495,7 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : 
   let qualifier := if outlined then "static __attribute__((noinline)) "
     else if !e.strips.isEmpty then "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline,optimize(\"tree-loop-vectorize\",\"vect-cost-model=very-cheap\")))\n#else\ninline\n#endif\n"
     else if inlineRoot then "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n__attribute__((always_inline))\n#endif\n"
+    else if copyBoundary then "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline))\n#else\ninline\n#endif\n"
     else "static inline "
   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
     cParameters params ++ ")"
@@ -596,6 +597,43 @@ private def Emitter.indexedFill (e : Emitter) (loop : IndexedFill.Loop p head) (
     "if (" ++ String.intercalate " && " tests ++ ") {",
     fillBytes (view ++ ".data + first") value "stop - first",
     index ++ " = stop;"].map Statement.text) ++ [go loop.finish, "}", "}", scalar]
+
+/-- Emit one private helper per specialized unit. The caller has at least
+    eight input bytes before its limit. -/
+private def boundedCopyHelper (name : String) := String.intercalate "\n" [
+  "#if " ++ Target.boundedCopySpeed,
+  "static __attribute__((noinline)) size_t " ++ name ++ "(const uint8_t *src, size_t size, uint64_t i, uint64_t read_stop,",
+  "    uint8_t *dst, size_t capacity, uint64_t j, uint64_t write_stop) {",
+  "  uint64_t src_end = read_stop < size ? read_stop : size;",
+  "  uint64_t dst_end = write_stop < capacity ? write_stop : capacity;",
+  "  if (i >= src_end || j >= dst_end) return 0;",
+  "  size_t n = (size_t)(src_end - i), room = (size_t)(dst_end - j);",
+  "  if (room < n) n = room;",
+  "  src += (size_t)i; dst += (size_t)j;",
+  "  if (vv_byte_ranges_overlap(src, n, dst, n)) return 0;",
+  "  (memcpy)(dst, src, n);",
+  "  return n;", "}", "#endif"]
+
+/-- Copy up to the first limit or view boundary. After a short view, the
+    scalar header performs the original failing read or write. -/
+private def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) (scalar : Statement) : Statement :=
+  let loop := site.loop
+  let srcView := e.place loop.src
+  let dstView := e.place loop.dst
+  let i := e.place loop.read
+  let j := e.place loop.written
+  let fast := Statement.join "\n" [
+    "{", s!"const uint64_t read_stop = {e.arg loop.readStop}, write_stop = {e.arg loop.writeStop};",
+    s!"if ({i} < read_stop && read_stop - {i} >= 8) " ++ "{",
+    s!"  const size_t n = {e.copySymbol}({srcView}.data, {srcView}.len, {i}, read_stop,",
+    s!"      {dstView}.data, {dstView}.len, {j}, write_stop);",
+    "  if (n) {",
+    s!"    {i} += n; {j} += n;",
+    s!"    {e.place loop.byte} = {srcView}.data[{i} - 1];",
+    "    if (" ++ j ++ " == write_stop) " ++ go loop.writeExit ++ " " ++ .jump (label site.head ++ "_copy_scalar"),
+    "  }", "}", "}"]
+  Statement.whenTarget Target.boundedCopySpeed fast ++ "\n" ++
+    Statement.mark (label site.head ++ "_copy_scalar") ++ " " ++ scalar
 
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
   | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
@@ -785,6 +823,11 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         return "if (" ++ String.intercalate " && " guards ++ ") { " ++ Statement.join " " work ++ " } " ++ stmt
       | none => stmt
     let (text, after) ← match ins with
+      | .step (.cmp .lt (.reg _) _) .. =>
+        let stmt := (e.boundedCopies.find? (·.loop.postTest == i)).elim stmt fun site =>
+          .target Target.boundedCopySpeed (stmt.retarget (label site.head) (label site.head ++ "_copy_scalar")) stmt
+        let stmt := (e.boundedCopies.find? (·.head == i)).elim stmt fun site => e.boundedCopy site stmt
+        pure (stmt, next)
       | .step (.byteStore _ (.reg _) _ _) .. =>
         match RepeatedStores.find? e.proc i with
         | some loop => pure (e.repeatedStore loop stmt, next)
@@ -865,6 +908,12 @@ def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
     (inlineRoot : Option String := none) : Result (List String) := do
   let emitters := Emitter.plan p layout names faulty fpEnvironment workers inputsByName
+  -- A large block handler runs only after the destination fills. Keeping it
+  -- separate avoids carrying its register pressure into a GCC x86 copy loop.
+  let boundaries : List String := emitters.flatMap fun (e : Emitter) => e.boundedCopies.filterMap fun site =>
+    match (e.proc.code[site.loop.writeExit]? : Option Instr) with
+    | some (.step (.call name _ _ _) _ _) => some name
+    | _ => none
   -- The specialization contains only this root and its dependencies. A call back
   -- to the root could recurse, which GCC cannot promise to inline.
   let selected := inlineRoot.filter fun root => !p.procs.any fun proc => proc.code.any fun
@@ -872,6 +921,7 @@ def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     | _ => false
   let prototype := fun (e : Emitter) => e.prototype (inlineRoot :=
     selected == some e.proc.decl.name && e.proc.decl.foreignSymbol.isNone)
+    (copyBoundary := boundaries.contains e.proc.decl.name && BoundedCopy.outlineBoundary e.proc)
   let declarations := emitters.flatMap fun e =>
     [prototype e ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
   let definitions ← emitters.mapM fun e => do
@@ -880,7 +930,8 @@ def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     if sites.isEmpty then return body
     let helpers ← sites.mapM e.joinTrampoline
     return String.intercalate "\n\n" (helpers ++ [body])
-  return String.intercalate "\n" declarations :: definitions
+  let helpers := (emitters.find? (fun e => !e.boundedCopies.isEmpty)).toList.map fun e => boundedCopyHelper e.copySymbol
+  return String.intercalate "\n" (declarations ++ helpers) :: definitions
 
 end Native
 end Vive.Values
