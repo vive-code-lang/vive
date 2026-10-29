@@ -1,0 +1,80 @@
+proc mut_iter_case in out:mutbytes n:word layout:word mask:word replace:word limit:word result?:word ok = result err =
+  locals list:LinkedList<Ticket> iter:ListIterMut<Ticket> held:ListIterMutVisit<Ticket> item:Ticket incoming:Ticket view:ref<Ticket> scan:ref<ListIterMut<Ticket>> pos:word i:word left:word expected:word direction:word old:word changed:word
+  set pos 0
+  set i 0
+  set old 0
+  set changed 0
+  call build_list n layout list ?
+  call list_iter_mut<Ticket> list iter else bad_list
+again:
+  ref.local scan iter
+  call list_iter_mut_len<Ticket> scan left else bad_scan
+  drop scan
+  sub expected n i
+  eq left expected else bad_iter
+  drop left
+  lt i limit else close
+  shr direction mask i
+  and direction direction 1
+  eq direction 0 -> front back
+front:
+  call list_iter_mut_next<Ticket> iter held item -> edit exhausted
+back:
+  call list_iter_mut_next_back<Ticket> iter held item else exhausted
+edit:
+  eq replace 0 -> inplace equal
+inplace:
+  call mutate item i old changed else bad_held
+  jump observed
+equal:
+  ref.local view item
+  call ticket_tag view old else bad_loan
+  drop view
+  call make_ticket old incoming else refused_write
+  call settle_ticket item -> install install
+install:
+  move incoming item
+observed:
+  call emit out pos 1 old else bad_held
+  call list_iter_mut_put<Ticket> held item iter else bad_held
+  add i i 1
+  jump again
+exhausted:
+  eq expected 0 else bad_iter
+  call list_iter_mut_next<Ticket> iter held item -> bad_held check_back
+check_back:
+  call list_iter_mut_next_back<Ticket> iter held item -> bad_held close
+refused_write:
+  call list_iter_mut_put<Ticket> held item iter -> close refused_write
+close:
+  call list_iter_mut_close<Ticket> iter list else bad_iter
+  call emit out pos 2 i else bad_list
+drain:
+  call list_pop_front<Ticket> list item else empty
+  ref.local view item
+  call ticket_tag view changed else bad_drain_loan
+  drop view
+  call emit out pos 4 changed else bad_item
+  call settle_ticket item -> drain drain
+empty:
+  call list_release_empty<Ticket> list -> done bad_list
+done:
+  set result pos
+  return ok
+bad_scan:
+  drop scan
+bad_iter:
+  call list_iter_mut_close<Ticket> iter list -> bad_list bad_iter
+bad_loan:
+  drop view
+bad_held:
+  call list_iter_mut_put<Ticket> held item iter -> bad_iter bad_held
+bad_drain_loan:
+  drop view
+bad_item:
+  call settle_ticket item -> bad_list bad_list
+bad_list:
+  call settle_list list -> failed failed
+failed:
+  return err
+end
