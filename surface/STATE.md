@@ -75,6 +75,13 @@ Its actual closed preflight stopped at `S_BODY_SCOPE` before native execution.
 There is no internal-loader fallback and no positive public qualification yet.
 See the admission guide for flags and the remaining receiver routes.
 
+The next larger [whole-operation holdout](../docs/research/operation-composition.md)
+is frozen at `49f5d8fa`. Matching `a99a3189` tools record four real provider queries
+and four intended refusals: an absent later receipt cannot become an input, and
+an explicit retained-input wrapper still cannot flatten unequal resource outcomes.
+The four desired whole-client paths are not executed yet. Keep this follow-up
+separate from bounded nested admission; do not weaken the current frame rule.
+
 After handback, review the incoming Core edition, apply the Surface-only rule
 and companion compatibility explanation, qualify normal CLI/context/emission
 and independent native receivers, then rebuild paired references. No automatic

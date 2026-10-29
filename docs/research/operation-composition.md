@@ -47,8 +47,13 @@ holdout; the earlier correlated-tag model deliberately has a different bound.
 
 These are intended refusals of the present profile, not reasons to weaken its
 checker. The [frozen source cases](../../surface/tests/operations/whole_read/cases.json)
-separate the missing-input boundary from the unequal-frame boundary. They are
-requirements and proposed checks until actual receipts are retained.
+separate the missing-input boundary from the unequal-frame boundary. At matching
+source/tools `a99a3189`, four actual provider queries through both engines preserve
+both intended source refusals. The checked wrapper adds only the extra retained
+acknowledgement input; it does not make unequal terminal frames acceptable.
+The [retained report](results/operation-composition-boundaries.json) is boundary
+evidence only. None of the four desired whole-client outcomes has been executed
+through this proposed Surface client.
 
 ## Decisions to test before notation
 
@@ -58,6 +63,9 @@ requirements and proposed checks until actual receipts are retained.
 - Compare ephemeral linear alternatives with continuation regions. Each outcome
   must carry its own complete roles, exact anchors and transfer obligations.
   Neither a copyable scalar sum nor a boolean status is a substitute.
+  A lexical continuation could be expanded into a caller's checked graph without
+  storing a linear sum, but this is a hypothesis: quantify code duplication,
+  recursion/module restrictions and complete caller obligations before adopting it.
 - Ask Core's owners which existing checked representation can preserve those
   alternatives. Its ordinary two-exit call profile, separate System models and
   fork studies must not be treated as interchangeable ABIs.

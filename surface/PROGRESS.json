@@ -308,7 +308,8 @@
       "Preserve Core ownership of paired references and atlas until explicit handback; process board updates",
       "Prepare actual public-route native receivers; retain same-path provider-order and private-callee holdouts",
       "After handback, qualify normal CLI/context/emission/Core/native paths and publish a coordinated paired edition",
-      "Continue larger useful clients and complete source/context measurements beyond local factors; paid authoring stays stopped"
+      "Continue larger useful clients and complete source/context measurements beyond local factors; paid authoring stays stopped",
+      "Evaluate complete-operation incoming roles and heterogeneous linear outcomes without weakening current refusals; coordinate any Core representation"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -615,6 +616,16 @@
         "ordering",
         "provider edits"
       ]
+    },
+    "whole_operation_holdout": {
+      "corpus": "49f5d8fa",
+      "source_and_tools": "a99a3189",
+      "guide": "docs/research/operation-composition.md",
+      "report": "docs/research/results/operation-composition-boundaries.json",
+      "actual_provider_queries": 4,
+      "intended_source_refusals": 4,
+      "whole_client_outcomes_executed": false,
+      "public_admission": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
