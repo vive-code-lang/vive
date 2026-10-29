@@ -1,5 +1,13 @@
 # Specification changes
 
+## 0.1-draft.56 - contract revision 55
+
+A Core call can pass a literal zero-count byte window beside its whole mutable parent in either argument order. The window can start at the end of the parent. An out-of-bounds offset refuses before entering the callee. A dynamic count does not establish this form of disjointness. [Core loan rule](../../core/spec/SPEC.md#vc-005) · [Both argument orders](../../core/bench/byte-windows/native.vive)
+
+Core also adds `buffer.copy_within buf first stop dest` for `word`, `f32` and `f64` elements. Overlap copies from the original range, including floating-point payload bits. Invalid ranges retain all elements even for an empty or same-position request. Owned elements and live resident loans cannot be copied by this operation. [Core buffer rule](../../core/spec/SPEC.md#scalar-buffer-copy) · [Runnable word example](../../core/spec/examples/storage-scalar-copy.vive) · [Checked outcomes](results/core-checked-ranges.json)
+
+Both additions use existing success and refusal continuations. Existing programs require no migration. The Surface reference describes the Core target for provider authors while the current Surface grammar and connector keep their existing scope. [Surface loan rule](../../surface/spec/SPEC.md#vc-005) · [Surface provider rule](../../surface/spec/SPEC.md#vc-007)
+
 ## 0.1-draft.55 - contract revision 54
 
 An ordinary typed storage procedure can dispatch two named workers with disjoint whole-slot captures and receive both exit states. Four continuations cover the workers’ ordinary success and refusal combinations. A fifth retains the original inputs if dispatch cannot start. The checker follows nested calls, rejects nonmobile captures and requires concurrent providers to declare their contract. Native dispatch protects each worker through join and custody restoration. [Core worker rule](../../core/spec/SPEC.md#vc-008) · [Runnable example](../../core/spec/examples/storage-parallel.vive)
@@ -1138,3 +1146,5 @@ Interface review at `aa6021b9c99acabad89a5cb732ed0d0f6b22077e`: Reviewed the dir
 Interface review at `9d34bbe4d2cc7e374c549c639e34e00d26806089`: Reviewed checked buffer contraction, resident-loan exclusion, the two ordinary exits, native and owning-host allocator behavior, and the vector adapter. Earlier rules retain their separately recorded evidence.
 
 Interface review at `b728584090b75bf14b57a75e95706a3f4c767c56`: Reviewed typed storage worker admission, disjoint captures, generic mobility and transfer ABI, protected pthread dispatch, and the ordinary channel and heterogeneous session library on the public declaration and call-access refactors.
+
+Interface review at `663bb0b055c181f122bf744cd512274d8dd772a4`: Reviewed the call checker and checked host bounds for a literal empty mutable window beside a whole parent, and checked scalar buffer copies from resolution through Reference and native execution.
