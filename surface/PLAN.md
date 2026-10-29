@@ -55,9 +55,12 @@ Core and pass 320 Reference/960 native observations each. Public source still
 refuses them. Actual provider edits now add 280 Reference/840 native observations
 and two source refusals. Complete accounting finds only about 6% source savings
 after adapters/handlers, about 3% with equal selected context; full resolved
-context retrieval costs more. Next remove the test adapter through an actually
-qualified direct entry, compare a concise fixed-zero Core control and address
-shared handler/context costs. Declared-name inference remains deferred;
+context retrieval costs more. The colocated direct entry is now qualified with
+a concise fixed-zero Core control: each route passes 320 Reference/960 native
+observations. Selector/client cost is 72/191 tokens (2.65x); complete source
+savings remain about 9.4%, equal selected context about 4%. Next compare lossless
+checked-context encodings with equal Core treatment and schema costs, then
+broader checked handler composition. Declared-name inference remains deferred;
 no new public grammar or whole-agent efficiency result is established.
 
 In parallel, the [complete operation holdout](../docs/research/operation-composition.md)

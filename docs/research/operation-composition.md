@@ -190,13 +190,27 @@ reduces the saving to about 3%. Retrieving the full Surface resolved contract
 adds another 1,918/1,903 tokens and makes that disclosed route more expensive.
 These are offline inventory scenarios, not actual whole-agent usage.
 
-The minimum gate remains unmet. Next qualify a direct entry without the retained
-test adapter and a concise fixed-zero Core control, then compare complete cost
-again. The existing Core client accepts a general word input while the Surface
-experiment specializes zero; do not present it as the strongest matched control.
-Shared handler source and context dominate even after adapter removal. Further
-work must reduce those real costs through checked source composition and focused,
-lossless context delivery, without hiding duties or assuming free reuse.
+The first direct-entry attempt correctly refused a cross-module private call.
+The [revised direct control](../../surface/tests/operations/whole_read/lexical/direct/README.md)
+colocates the test entry with the generated private client, preserving visibility.
+It adds no public connector. Both spellings and an independently authored concise
+fixed-zero Core client each pass 320 Reference/960 native observations at
+`4f507b85`. The original cross-module failures are retained separately.
+
+The [new inventory](results/direct-lexical-source-counts.json) removes the adapter
+and charges each actual entry. The selector costs 72 tokens versus 191 Core
+tokens on both tokenizers: 2.65x for this client. Complete authored source costs
+1,239/1,235 versus 1,368/1,364, about 9.4% less; equal selected context leaves
+about 4% savings. The compact Core control is a stronger matched comparator,
+not a claim of the smallest possible Core program. Full resolved-context
+retrieval still adds cost. The aggregate and whole-agent minimum remain unmet.
+
+Shared handler source and context dominate even after adapter removal. Next
+compare a reversible, schema-declared representation of checked declarations
+and resolved calls against the existing JSON and formal-row controls. Apply the
+same declaration compression to Core, retain every fact/order/anchor and count
+its schema/decoder guidance. Then pursue broader checked handler composition;
+do not hide shared implementation cost or assume free reuse to pass a gate.
 
 ## Decisions to test before notation
 

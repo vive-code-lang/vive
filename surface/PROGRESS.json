@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "lexical-provider-edits-qualified-complete-cost-misses-floor",
-    "summary": "D59/C58 public syntax unchanged. Isolated lexical sources and real provider edits qualified. Complete source saves about6%, equal selected context about3%; full resolved-context retrieval costs more. Direct entry and matched concise Core control are next.",
+    "status": "direct-lexical-client-qualified-context-cost-next",
+    "summary": "D59/C58 unchanged. Direct private test entry and matched fixed-zero Core qualify; isolated selector/client72/191tokens(2.65x), complete source savings9.4%, equal selected context4%. Aggregate/whole-agent floors remain open.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -306,12 +306,12 @@
       "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Qualify a direct entry without retained test adapter and a concise fixed-zero Core control",
-      "Recount complete source and context against the matched control; reduce actual handler/context cost without hiding obligations"
+      "Compare reversible checked-declaration and resolved-call encodings; preserve exact facts/order/anchors and charge schema guidance equally",
+      "Extend checked handler composition to reduce real shared source costs; do not treat local client2.65x as aggregate acceptance"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "47c53c6e",
+    "published_checkpoint": "2506915f",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -708,9 +708,9 @@
       }
     },
     "current_validation": {
-      "full_unit_tests": 608,
+      "full_unit_tests": 613,
       "paired_static": "passed",
-      "qualification_source_and_tools": "044be89f1ce5cbda83eabb0db8ed3672c38c3613",
+      "qualification_source_and_tools": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
       "no_reader_changes": true
     },
     "lexical_plan": {
@@ -739,7 +739,7 @@
       "reference_observations_per_spelling": 320,
       "native_observations_per_spelling": 960,
       "frozen_source_refusals": 17,
-      "limits": "Finite scripted provider and static handlers. No physical adapter, public syntax admission or whole-agent gate claim. Complete measured source/context costs miss the minimum; stronger matched Core control remains next.",
+      "limits": "Finite scripted provider and static handlers. No physical adapter, public syntax admission or aggregate/whole-agent gate claim. Direct test-module assembly preserves privacy; checked handler and context costs remain next.",
       "d59_replay": "docs/research/results/operation-lexical-d59-replay.json",
       "provider_edits": {
         "report": "docs/research/results/operation-lexical-provider-edits.json",
@@ -752,7 +752,7 @@
         "reference_observations": 280,
         "native_observations": 840,
         "source_refusals": 2,
-        "limits": "Scripted physical-provider copy only; stale emission deliberately differs from fresh candidate bindings; no physical adapter/public admission."
+        "limits": "Scripted provider copy only; stale emission deliberately differs from fresh candidate bindings; no physical adapter/public admission."
       },
       "cost": {
         "report": "docs/research/results/lexical-operation-source-counts.json",
@@ -761,6 +761,21 @@
         "adapter_tokens": 101,
         "complete_ratio_cl100k": 0.9371546961325967,
         "complete_ratio_o200k": 0.9343922651933702,
+        "minimum_gate_established": false
+      },
+      "direct_entry": {
+        "report": "docs/research/results/operation-lexical-direct.json",
+        "privacy_refusals": "docs/research/results/operation-lexical-direct-visibility.json",
+        "source_and_tools": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
+        "routes": 3,
+        "reference_per_route": 320,
+        "native_per_route": 960,
+        "layout": "test probe colocated with generated private client",
+        "public_admission": false,
+        "counts": "docs/research/results/direct-lexical-source-counts.json",
+        "selector_tokens": 72,
+        "core_tokens": 191,
+        "isolated_factor": 2.6527777777777777,
         "minimum_gate_established": false
       }
     }
