@@ -72,10 +72,10 @@ choose_tie:
 fits:
   le prefix extra -> low tail
 low:
-  slots.move_within cells 0 prefix cap -> done invalid_run
+  slots.move_within cells 0 prefix cap -> done done
 tail:
   add dest head extra
-  slots.move_within cells head cap dest -> shift_head invalid_run
+  slots.move_within cells head cap dest -> shift_head shift_head
 shift_head:
   set head dest
 done:
@@ -83,8 +83,6 @@ done:
   return ok
 refused:
   return err
-invalid_run:
-  fault
 end
 
 private proc deque_grow<T> in cells:slots<T> head:word cap:word ok = err =
