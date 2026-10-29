@@ -818,3 +818,36 @@ and new return representations initially. This is a proposed bounded experiment,
 not an adopted grammar or proof of native preservation. Coordinate paired spec
 changes before source admission. Broader representative tasks and whole-agent
 measurements remain necessary for the minimum 2x gate.
+
+### Bend 2 follow-ups across the stack
+
+The [pinned source study](../docs/research/bend-2-source-study.md) adds mechanisms
+and falsifiers to the existing milestones; it does not select a Bend dependency
+or replace the immediate failure-scope gate. Its eight local probes cover only
+the original checker/compiler APIs and finite native/JS execution. Bend's small
+kernel and its generated program are separate trust boundaries.
+
+- **S1/G0 and S4/G3:** track reviewed obligation statements *and their specification
+  dependencies*. Deleted, weakened, vacuous or unsupported obligations must not
+  silently pass. Keep existing VC/SF/RP IDs and independent behavior oracles.
+- **S3/G2 and S4/G3:** compare local checker fast paths, deterministic normalization/
+  inference/proof budgets, typed goals and atomic cache publication. Preserve
+  admissions and diagnostics; include whole-agent repair/context cost, cold/warm
+  compilation, CPU/RSS and interrupted/concurrent/stale-artifact controls.
+- **S2/S5/G4–G5:** validate selected Surface-to-Core rules against the intended
+  statement and both custody exits. Proof-only changes should preserve selected
+  native artifacts; proof tooling must remain absent from deployment roots.
+  Required evidence cannot fall back to unchecked execution.
+- **S5–S6:** compare closed layouts, borrowing, sharing and storage reuse while
+  preserving allocation refusal, partial writes, modeled traps and exact owner
+  custody. Runtime-representation limits must appear in admission/contracts or
+  explicit fallible behavior; mathematical proofs alone do not establish them.
+- **S6/G3–G5:** explain retained roots over Core's checked graph and compare leaf,
+  sequential, CPU-task and GPU bundles with full dependency/sidecar bytes. An
+  optional pure fork/join experiment must also test skew, tiny tasks, dispatch
+  refusal and fallback; affine independence does not establish protocol progress.
+
+Core already has checked custody/worker-return work and direct CFG fault-root
+collection; build on that rather than duplicating analyses or scanning emitted C.
+The study's C-output size control is not a Vive or feature-parity benchmark.
+The minimum 2x whole-agent gate and application deployment goals remain open.

@@ -157,7 +157,7 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
 /-- Check a source once and retain that origin for its subsequent exports. -/
 def prepareSourceExports (p : Program) (trusted : List String) (shareTables := false) :
     Result (String → String → ExportPlacement → Result RenderedExport) := do
-  let (lower, tables) ← withSourceLowering p fun source lower =>
+  let (lower, tables) ← withSourceLowering p (multipleEntries := shareTables) fun source lower =>
     (lower, if shareTables then PreparedTables.ofSource source lower else .empty)
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
   return fun proc symbol placement => do

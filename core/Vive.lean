@@ -28,7 +28,7 @@ import Vive.TaskProtocol
 import Vive.Transfer
 import Vive.Types
 import Vive.ComputabilityLimit
-import Vive.Deadlock
+import Vive.Deadlock.Effects
 import Vive.Executable
 import Vive.Frame
 import Vive.HostC

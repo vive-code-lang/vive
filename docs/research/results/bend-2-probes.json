@@ -1,0 +1,1044 @@
+{
+  "status": "passed",
+  "upstream_repository": "https://github.com/bendlang/bend",
+  "upstream_revision": "9d514f3bb0d77524fcaa652645c902e4524eb838",
+  "vive_revision": "948a3c186e929a9890e489d0849a1e43432ac2ad",
+  "host": {
+    "system": "Linux",
+    "machine": "x86_64"
+  },
+  "commands": [
+    {
+      "label": "node-version",
+      "argv": [
+        "node",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stdout": "v24.21.0\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.004380863014375791
+    },
+    {
+      "label": "clang-version",
+      "argv": [
+        "clang-18",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stdout": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0388487059972249
+    },
+    {
+      "label": "size-version",
+      "argv": [
+        "size",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stdout": "GNU size (GNU Binutils) 2.43.0\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis program is free software; you may redistribute it under the terms of\nthe GNU General Public License version 3 or (at your option) any later version.\nThis program has absolutely no warranty.\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0021598469757009298
+    },
+    {
+      "label": "scalar-check-emit",
+      "argv": [
+        "node",
+        "$VIVE_ROOT/experiments/bend-study/probe.mjs",
+        "$BEND_ROOT",
+        "$RUNS/scalar/main.bend",
+        "$RUNS/scalar/program"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\":\"checked-and-emitted\",\"times\":{\"load_ms\":94.84507199999999,\"check_ms\":82.54867899999999,\"emit_c_ms\":21.677483999999993,\"emit_js_ms\":11.229413000000022},\"c_bytes\":79939,\"js_bytes\":15452,\"interpreter\":\"42\"}\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.3384123470168561
+    },
+    {
+      "label": "scalar-js",
+      "argv": [
+        "node",
+        "$RUNS/scalar/program.js"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.023140825011068955
+    },
+    {
+      "label": "scalar-official-style-O3-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O3",
+        "$RUNS/scalar/program.c",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$RUNS/scalar/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "diagnostic_seconds": 0.4388658590032719
+    },
+    {
+      "label": "scalar-official-style-O3-run",
+      "argv": [
+        "$RUNS/scalar/official-style-O3",
+        "+RTS",
+        "--threads",
+        "1",
+        "--gpu",
+        "off"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0010622350091580302
+    },
+    {
+      "label": "scalar-official-style-O3-sections",
+      "argv": [
+        "size",
+        "$RUNS/scalar/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n  27495\t   1408\t  99552\t 128455\t  1f5c7\t$RUNS/scalar/official-style-O3\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0012066140188835561
+    },
+    {
+      "label": "scalar-official-style-O3-needed",
+      "argv": [
+        "readelf",
+        "-d",
+        "$RUNS/scalar/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x8db8 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x6984\n 0x0000000000000019 (INIT_ARRAY)         0x9cb0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x9cb8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x948\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              727 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x9fe8\n 0x0000000000000002 (PLTRELSZ)           1224 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xf60\n 0x0000000000000007 (RELA)               0xd38\n 0x0000000000000008 (RELASZ)             552 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0xc98\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xc20\n 0x000000006ffffff9 (RELACOUNT)          16\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.012366692011710256
+    },
+    {
+      "label": "scalar-size-Oz-gc-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-Oz",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-Wl,--gc-sections",
+        "-s",
+        "$RUNS/scalar/program.c",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$RUNS/scalar/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "diagnostic_seconds": 0.3175452919967938
+    },
+    {
+      "label": "scalar-size-Oz-gc-run",
+      "argv": [
+        "$RUNS/scalar/size-Oz-gc",
+        "+RTS",
+        "--threads",
+        "1",
+        "--gpu",
+        "off"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0011069389875046909
+    },
+    {
+      "label": "scalar-size-Oz-gc-sections",
+      "argv": [
+        "size",
+        "$RUNS/scalar/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n  23249\t   1408\t  99424\t 124081\t  1e4b1\t$RUNS/scalar/size-Oz-gc\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0013382559991441667
+    },
+    {
+      "label": "scalar-size-Oz-gc-needed",
+      "argv": [
+        "readelf",
+        "-d",
+        "$RUNS/scalar/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x7db8 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x536c\n 0x0000000000000019 (INIT_ARRAY)         0x8cb0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x8cb8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x948\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              727 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x8fe8\n 0x0000000000000002 (PLTRELSZ)           1224 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xf60\n 0x0000000000000007 (RELA)               0xd38\n 0x0000000000000008 (RELASZ)             552 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0xc98\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xc20\n 0x000000006ffffff9 (RELACOUNT)          16\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0032974430068861693
+    },
+    {
+      "label": "unreachable_proof-check-emit",
+      "argv": [
+        "node",
+        "$VIVE_ROOT/experiments/bend-study/probe.mjs",
+        "$BEND_ROOT",
+        "$RUNS/unreachable_proof/main.bend",
+        "$RUNS/unreachable_proof/program"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\":\"checked-and-emitted\",\"times\":{\"load_ms\":43.0352,\"check_ms\":40.497232,\"emit_c_ms\":18.311557000000022,\"emit_js_ms\":5.487405999999993},\"c_bytes\":79939,\"js_bytes\":15452,\"interpreter\":\"42\"}\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.23136185799376108
+    },
+    {
+      "label": "unreachable_proof-js",
+      "argv": [
+        "node",
+        "$RUNS/unreachable_proof/program.js"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.01969688100507483
+    },
+    {
+      "label": "unreachable_proof-official-style-O3-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O3",
+        "$RUNS/unreachable_proof/program.c",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$RUNS/unreachable_proof/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "diagnostic_seconds": 0.3625502339855302
+    },
+    {
+      "label": "unreachable_proof-official-style-O3-run",
+      "argv": [
+        "$RUNS/unreachable_proof/official-style-O3",
+        "+RTS",
+        "--threads",
+        "1",
+        "--gpu",
+        "off"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0010224480065517128
+    },
+    {
+      "label": "unreachable_proof-official-style-O3-sections",
+      "argv": [
+        "size",
+        "$RUNS/unreachable_proof/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n  27495\t   1408\t  99552\t 128455\t  1f5c7\t$RUNS/unreachable_proof/official-style-O3\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.001075754000339657
+    },
+    {
+      "label": "unreachable_proof-official-style-O3-needed",
+      "argv": [
+        "readelf",
+        "-d",
+        "$RUNS/unreachable_proof/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x8db8 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x6984\n 0x0000000000000019 (INIT_ARRAY)         0x9cb0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x9cb8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x948\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              727 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x9fe8\n 0x0000000000000002 (PLTRELSZ)           1224 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xf60\n 0x0000000000000007 (RELA)               0xd38\n 0x0000000000000008 (RELASZ)             552 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0xc98\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xc20\n 0x000000006ffffff9 (RELACOUNT)          16\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0027817889931611717
+    },
+    {
+      "label": "unreachable_proof-size-Oz-gc-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-Oz",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-Wl,--gc-sections",
+        "-s",
+        "$RUNS/unreachable_proof/program.c",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$RUNS/unreachable_proof/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "diagnostic_seconds": 0.3045290849986486
+    },
+    {
+      "label": "unreachable_proof-size-Oz-gc-run",
+      "argv": [
+        "$RUNS/unreachable_proof/size-Oz-gc",
+        "+RTS",
+        "--threads",
+        "1",
+        "--gpu",
+        "off"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0009607770189177245
+    },
+    {
+      "label": "unreachable_proof-size-Oz-gc-sections",
+      "argv": [
+        "size",
+        "$RUNS/unreachable_proof/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n  23249\t   1408\t  99424\t 124081\t  1e4b1\t$RUNS/unreachable_proof/size-Oz-gc\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0012266459816601127
+    },
+    {
+      "label": "unreachable_proof-size-Oz-gc-needed",
+      "argv": [
+        "readelf",
+        "-d",
+        "$RUNS/unreachable_proof/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x7db8 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x536c\n 0x0000000000000019 (INIT_ARRAY)         0x8cb0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x8cb8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x948\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              727 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x8fe8\n 0x0000000000000002 (PLTRELSZ)           1224 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xf60\n 0x0000000000000007 (RELA)               0xd38\n 0x0000000000000008 (RELASZ)             552 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0xc98\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xc20\n 0x000000006ffffff9 (RELACOUNT)          16\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.002884071000153199
+    },
+    {
+      "label": "erased_proof-check-emit",
+      "argv": [
+        "node",
+        "$VIVE_ROOT/experiments/bend-study/probe.mjs",
+        "$BEND_ROOT",
+        "$RUNS/erased_proof/main.bend",
+        "$RUNS/erased_proof/program"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\":\"checked-and-emitted\",\"times\":{\"load_ms\":44.82203000000001,\"check_ms\":38.776775999999984,\"emit_c_ms\":19.561481000000015,\"emit_js_ms\":5.110030000000023},\"c_bytes\":79939,\"js_bytes\":15508,\"interpreter\":\"42\"}\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.21877498499816284
+    },
+    {
+      "label": "erased_proof-js",
+      "argv": [
+        "node",
+        "$RUNS/erased_proof/program.js"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.020762647996889427
+    },
+    {
+      "label": "erased_proof-official-style-O3-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O3",
+        "$RUNS/erased_proof/program.c",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$RUNS/erased_proof/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "diagnostic_seconds": 0.37450332200387493
+    },
+    {
+      "label": "erased_proof-official-style-O3-run",
+      "argv": [
+        "$RUNS/erased_proof/official-style-O3",
+        "+RTS",
+        "--threads",
+        "1",
+        "--gpu",
+        "off"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0010199520038440824
+    },
+    {
+      "label": "erased_proof-official-style-O3-sections",
+      "argv": [
+        "size",
+        "$RUNS/erased_proof/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n  27495\t   1408\t  99552\t 128455\t  1f5c7\t$RUNS/erased_proof/official-style-O3\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.001171395997516811
+    },
+    {
+      "label": "erased_proof-official-style-O3-needed",
+      "argv": [
+        "readelf",
+        "-d",
+        "$RUNS/erased_proof/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x8db8 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x6984\n 0x0000000000000019 (INIT_ARRAY)         0x9cb0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x9cb8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x948\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              727 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x9fe8\n 0x0000000000000002 (PLTRELSZ)           1224 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xf60\n 0x0000000000000007 (RELA)               0xd38\n 0x0000000000000008 (RELASZ)             552 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0xc98\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xc20\n 0x000000006ffffff9 (RELACOUNT)          16\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.002618601982248947
+    },
+    {
+      "label": "erased_proof-size-Oz-gc-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-Oz",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-Wl,--gc-sections",
+        "-s",
+        "$RUNS/erased_proof/program.c",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$RUNS/erased_proof/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "diagnostic_seconds": 0.2948344349861145
+    },
+    {
+      "label": "erased_proof-size-Oz-gc-run",
+      "argv": [
+        "$RUNS/erased_proof/size-Oz-gc",
+        "+RTS",
+        "--threads",
+        "1",
+        "--gpu",
+        "off"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0009744449926074594
+    },
+    {
+      "label": "erased_proof-size-Oz-gc-sections",
+      "argv": [
+        "size",
+        "$RUNS/erased_proof/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n  23249\t   1408\t  99424\t 124081\t  1e4b1\t$RUNS/erased_proof/size-Oz-gc\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0012138420133851469
+    },
+    {
+      "label": "erased_proof-size-Oz-gc-needed",
+      "argv": [
+        "readelf",
+        "-d",
+        "$RUNS/erased_proof/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x7db8 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x536c\n 0x0000000000000019 (INIT_ARRAY)         0x8cb0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x8cb8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x948\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              727 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x8fe8\n 0x0000000000000002 (PLTRELSZ)           1224 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xf60\n 0x0000000000000007 (RELA)               0xd38\n 0x0000000000000008 (RELASZ)             552 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0xc98\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xc20\n 0x000000006ffffff9 (RELACOUNT)          16\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.002808757999446243
+    },
+    {
+      "label": "affine_discard-check-emit",
+      "argv": [
+        "node",
+        "$VIVE_ROOT/experiments/bend-study/probe.mjs",
+        "$BEND_ROOT",
+        "$RUNS/affine_discard/main.bend",
+        "$RUNS/affine_discard/program"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\":\"checked-and-emitted\",\"times\":{\"load_ms\":44.61649799999999,\"check_ms\":46.710098999999985,\"emit_c_ms\":18.90182199999998,\"emit_js_ms\":4.468626},\"c_bytes\":79973,\"js_bytes\":15514,\"interpreter\":\"42\"}\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.21896575202117674
+    },
+    {
+      "label": "affine_discard-js",
+      "argv": [
+        "node",
+        "$RUNS/affine_discard/program.js"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.019233519007684663
+    },
+    {
+      "label": "affine_discard-official-style-O3-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O3",
+        "$RUNS/affine_discard/program.c",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$RUNS/affine_discard/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "diagnostic_seconds": 0.3901638440147508
+    },
+    {
+      "label": "affine_discard-official-style-O3-run",
+      "argv": [
+        "$RUNS/affine_discard/official-style-O3",
+        "+RTS",
+        "--threads",
+        "1",
+        "--gpu",
+        "off"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0009090289822779596
+    },
+    {
+      "label": "affine_discard-official-style-O3-sections",
+      "argv": [
+        "size",
+        "$RUNS/affine_discard/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n  27495\t   1416\t  99552\t 128463\t  1f5cf\t$RUNS/affine_discard/official-style-O3\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0012981140171177685
+    },
+    {
+      "label": "affine_discard-official-style-O3-needed",
+      "argv": [
+        "readelf",
+        "-d",
+        "$RUNS/affine_discard/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x8db8 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x6984\n 0x0000000000000019 (INIT_ARRAY)         0x9cb0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x9cb8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x948\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              727 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x9fe8\n 0x0000000000000002 (PLTRELSZ)           1224 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xf60\n 0x0000000000000007 (RELA)               0xd38\n 0x0000000000000008 (RELASZ)             552 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0xc98\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xc20\n 0x000000006ffffff9 (RELACOUNT)          16\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0031157470075413585
+    },
+    {
+      "label": "affine_discard-size-Oz-gc-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-Oz",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-Wl,--gc-sections",
+        "-s",
+        "$RUNS/affine_discard/program.c",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$RUNS/affine_discard/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "diagnostic_seconds": 0.29803377800271846
+    },
+    {
+      "label": "affine_discard-size-Oz-gc-run",
+      "argv": [
+        "$RUNS/affine_discard/size-Oz-gc",
+        "+RTS",
+        "--threads",
+        "1",
+        "--gpu",
+        "off"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.001014983979985118
+    },
+    {
+      "label": "affine_discard-size-Oz-gc-sections",
+      "argv": [
+        "size",
+        "$RUNS/affine_discard/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n  23249\t   1416\t  99424\t 124089\t  1e4b9\t$RUNS/affine_discard/size-Oz-gc\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0012177650060039014
+    },
+    {
+      "label": "affine_discard-size-Oz-gc-needed",
+      "argv": [
+        "readelf",
+        "-d",
+        "$RUNS/affine_discard/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x7db8 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x536c\n 0x0000000000000019 (INIT_ARRAY)         0x8cb0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x8cb8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x948\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              727 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x8fe8\n 0x0000000000000002 (PLTRELSZ)           1224 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xf60\n 0x0000000000000007 (RELA)               0xd38\n 0x0000000000000008 (RELASZ)             552 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0xc98\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xc20\n 0x000000006ffffff9 (RELACOUNT)          16\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.003328585997223854
+    },
+    {
+      "label": "unbalanced_array-check-emit",
+      "argv": [
+        "node",
+        "$VIVE_ROOT/experiments/bend-study/probe.mjs",
+        "$BEND_ROOT",
+        "$RUNS/unbalanced_array/main.bend",
+        "$RUNS/unbalanced_array/program"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\":\"checked-and-emitted\",\"times\":{\"load_ms\":52.05826900000001,\"check_ms\":49.11648300000002,\"emit_c_ms\":32.507720000000006,\"emit_js_ms\":7.5135919999999885},\"c_bytes\":90180,\"js_bytes\":16717,\"interpreter\":\"[1, 2, 3]\"}\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.2546416789991781
+    },
+    {
+      "label": "unbalanced_array-js",
+      "argv": [
+        "node",
+        "$RUNS/unbalanced_array/program.js"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "bend: runtime fail-stop\n",
+      "diagnostic_seconds": 0.02056637898203917
+    },
+    {
+      "label": "unbalanced_array-official-style-O3-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O3",
+        "$RUNS/unbalanced_array/program.c",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$RUNS/unbalanced_array/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "diagnostic_seconds": 0.4437072259897832
+    },
+    {
+      "label": "unbalanced_array-official-style-O3-run",
+      "argv": [
+        "$RUNS/unbalanced_array/official-style-O3",
+        "+RTS",
+        "--threads",
+        "1",
+        "--gpu",
+        "off"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "bend: runtime fail-stop\n",
+      "diagnostic_seconds": 0.0009311370085924864
+    },
+    {
+      "label": "unbalanced_array-official-style-O3-sections",
+      "argv": [
+        "size",
+        "$RUNS/unbalanced_array/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n  35077\t   1528\t  99552\t 136157\t  213dd\t$RUNS/unbalanced_array/official-style-O3\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0013807280047331005
+    },
+    {
+      "label": "unbalanced_array-official-style-O3-needed",
+      "argv": [
+        "readelf",
+        "-d",
+        "$RUNS/unbalanced_array/official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x9dc0 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x7f24\n 0x0000000000000019 (INIT_ARRAY)         0xac40\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xac48\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x948\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              727 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0xafe8\n 0x0000000000000002 (PLTRELSZ)           1224 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x10c8\n 0x0000000000000007 (RELA)               0xd38\n 0x0000000000000008 (RELASZ)             912 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0xc98\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xc20\n 0x000000006ffffff9 (RELACOUNT)          31\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.003436653991229832
+    },
+    {
+      "label": "unbalanced_array-size-Oz-gc-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-Oz",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-Wl,--gc-sections",
+        "-s",
+        "$RUNS/unbalanced_array/program.c",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$RUNS/unbalanced_array/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "diagnostic_seconds": 0.34094492500298657
+    },
+    {
+      "label": "unbalanced_array-size-Oz-gc-run",
+      "argv": [
+        "$RUNS/unbalanced_array/size-Oz-gc",
+        "+RTS",
+        "--threads",
+        "1",
+        "--gpu",
+        "off"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "bend: runtime fail-stop\n",
+      "diagnostic_seconds": 0.0009736439969856292
+    },
+    {
+      "label": "unbalanced_array-size-Oz-gc-sections",
+      "argv": [
+        "size",
+        "$RUNS/unbalanced_array/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n  28749\t   1528\t  99424\t 129701\t  1faa5\t$RUNS/unbalanced_array/size-Oz-gc\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0011586929904296994
+    },
+    {
+      "label": "unbalanced_array-size-Oz-gc-needed",
+      "argv": [
+        "readelf",
+        "-d",
+        "$RUNS/unbalanced_array/size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x9dc0 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x6098\n 0x0000000000000019 (INIT_ARRAY)         0x9c40\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x9c48\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x948\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              727 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x9fe8\n 0x0000000000000002 (PLTRELSZ)           1224 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x10c8\n 0x0000000000000007 (RELA)               0xd38\n 0x0000000000000008 (RELASZ)             912 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0xc98\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xc20\n 0x000000006ffffff9 (RELACOUNT)          31\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0029405000095721334
+    },
+    {
+      "label": "duplicate_affine-check-emit",
+      "argv": [
+        "node",
+        "$VIVE_ROOT/experiments/bend-study/probe.mjs",
+        "$BEND_ROOT",
+        "$RUNS/duplicate_affine/main.bend",
+        "$RUNS/duplicate_affine/program"
+      ],
+      "exit_code": 2,
+      "stdout": "{\"status\":\"rejected-or-failed\",\"times\":{\"load_ms\":51.103899},\"error\":\"Error:\\n- expected : x\\n- observed : x (consumed more than once)\\nLocation: duplicate\\n3 |   Token{}\\n4>| def duplicate(x: Token) -> Token & Token:\\n  |               ^\\n5 |   (x,x)\"}\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.20693406701320782
+    },
+    {
+      "label": "nondecreasing-check-emit",
+      "argv": [
+        "node",
+        "$VIVE_ROOT/experiments/bend-study/probe.mjs",
+        "$BEND_ROOT",
+        "$RUNS/nondecreasing/main.bend",
+        "$RUNS/nondecreasing/program"
+      ],
+      "exit_code": 2,
+      "stdout": "{\"status\":\"rejected-or-failed\",\"times\":{\"load_ms\":49.94219100000001},\"error\":\"Error:\\n- expected : a decreasing self-call (arguments are read left to right: each passed unchanged until one shrinks)\\n- observed : spin\\nContext:\\n- n : Nat\\nLocation: spin\\n2 | def spin(n: Nat) -> Nat:\\n3>|   spin(n)\\n  |   ^^^^\\n4 | def main() -> U32:\"}\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.217899806011701
+    },
+    {
+      "label": "false_proof-check-emit",
+      "argv": [
+        "node",
+        "$VIVE_ROOT/experiments/bend-study/probe.mjs",
+        "$BEND_ROOT",
+        "$RUNS/false_proof/main.bend",
+        "$RUNS/false_proof/program"
+      ],
+      "exit_code": 2,
+      "stdout": "{\"status\":\"rejected-or-failed\",\"times\":{\"load_ms\":42.651501999999994},\"error\":\"Error:\\n- expected : 0\\n- observed : 1\\nLocation: false_claim\\n4 | def false_claim():\\n5>|   {==}\\n  |   ^^^^\\n6 | def main() -> U32:\"}\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.19053971400717273
+    },
+    {
+      "label": "official-style-O3-c-control-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O3",
+        "$RUNS/output-control.c",
+        "-o",
+        "$RUNS/output-control-official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "diagnostic_seconds": 0.0615213809942361
+    },
+    {
+      "label": "official-style-O3-c-control-run",
+      "argv": [
+        "$RUNS/output-control-official-style-O3"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0007745029870420694
+    },
+    {
+      "label": "size-Oz-gc-c-control-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-Oz",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-Wl,--gc-sections",
+        "-s",
+        "$RUNS/output-control.c",
+        "-o",
+        "$RUNS/output-control-size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "diagnostic_seconds": 0.06865866100997664
+    },
+    {
+      "label": "size-Oz-gc-c-control-run",
+      "argv": [
+        "$RUNS/output-control-size-Oz-gc"
+      ],
+      "exit_code": 0,
+      "stdout": "42\n",
+      "stderr": "",
+      "diagnostic_seconds": 0.0007001000049058348
+    }
+  ],
+  "cases": [
+    {
+      "id": "scalar",
+      "checker": "checked-and-emitted",
+      "api_observation": {
+        "status": "checked-and-emitted",
+        "times": {
+          "load_ms": 94.84507199999999,
+          "check_ms": 82.54867899999999,
+          "emit_c_ms": 21.677483999999993,
+          "emit_js_ms": 11.229413000000022
+        },
+        "c_bytes": 79939,
+        "js_bytes": 15452,
+        "interpreter": "42"
+      },
+      "binaries": {
+        "official-style-O3": {
+          "bytes": 45200,
+          "sections_receipt": "scalar-official-style-O3-sections",
+          "dynamic_receipt": "scalar-official-style-O3-needed"
+        },
+        "size-Oz-gc": {
+          "bytes": 35552,
+          "sections_receipt": "scalar-size-Oz-gc-sections",
+          "dynamic_receipt": "scalar-size-Oz-gc-needed"
+        }
+      }
+    },
+    {
+      "id": "unreachable_proof",
+      "checker": "checked-and-emitted",
+      "api_observation": {
+        "status": "checked-and-emitted",
+        "times": {
+          "load_ms": 43.0352,
+          "check_ms": 40.497232,
+          "emit_c_ms": 18.311557000000022,
+          "emit_js_ms": 5.487405999999993
+        },
+        "c_bytes": 79939,
+        "js_bytes": 15452,
+        "interpreter": "42"
+      },
+      "binaries": {
+        "official-style-O3": {
+          "bytes": 45200,
+          "sections_receipt": "unreachable_proof-official-style-O3-sections",
+          "dynamic_receipt": "unreachable_proof-official-style-O3-needed"
+        },
+        "size-Oz-gc": {
+          "bytes": 35552,
+          "sections_receipt": "unreachable_proof-size-Oz-gc-sections",
+          "dynamic_receipt": "unreachable_proof-size-Oz-gc-needed"
+        }
+      }
+    },
+    {
+      "id": "erased_proof",
+      "checker": "checked-and-emitted",
+      "api_observation": {
+        "status": "checked-and-emitted",
+        "times": {
+          "load_ms": 44.82203000000001,
+          "check_ms": 38.776775999999984,
+          "emit_c_ms": 19.561481000000015,
+          "emit_js_ms": 5.110030000000023
+        },
+        "c_bytes": 79939,
+        "js_bytes": 15508,
+        "interpreter": "42"
+      },
+      "binaries": {
+        "official-style-O3": {
+          "bytes": 45200,
+          "sections_receipt": "erased_proof-official-style-O3-sections",
+          "dynamic_receipt": "erased_proof-official-style-O3-needed"
+        },
+        "size-Oz-gc": {
+          "bytes": 35552,
+          "sections_receipt": "erased_proof-size-Oz-gc-sections",
+          "dynamic_receipt": "erased_proof-size-Oz-gc-needed"
+        }
+      }
+    },
+    {
+      "id": "affine_discard",
+      "checker": "checked-and-emitted",
+      "api_observation": {
+        "status": "checked-and-emitted",
+        "times": {
+          "load_ms": 44.61649799999999,
+          "check_ms": 46.710098999999985,
+          "emit_c_ms": 18.90182199999998,
+          "emit_js_ms": 4.468626
+        },
+        "c_bytes": 79973,
+        "js_bytes": 15514,
+        "interpreter": "42"
+      },
+      "binaries": {
+        "official-style-O3": {
+          "bytes": 45208,
+          "sections_receipt": "affine_discard-official-style-O3-sections",
+          "dynamic_receipt": "affine_discard-official-style-O3-needed"
+        },
+        "size-Oz-gc": {
+          "bytes": 35560,
+          "sections_receipt": "affine_discard-size-Oz-gc-sections",
+          "dynamic_receipt": "affine_discard-size-Oz-gc-needed"
+        }
+      }
+    },
+    {
+      "id": "unbalanced_array",
+      "checker": "checked-and-emitted",
+      "api_observation": {
+        "status": "checked-and-emitted",
+        "times": {
+          "load_ms": 52.05826900000001,
+          "check_ms": 49.11648300000002,
+          "emit_c_ms": 32.507720000000006,
+          "emit_js_ms": 7.5135919999999885
+        },
+        "c_bytes": 90180,
+        "js_bytes": 16717,
+        "interpreter": "[1, 2, 3]"
+      },
+      "binaries": {
+        "official-style-O3": {
+          "bytes": 50016,
+          "sections_receipt": "unbalanced_array-official-style-O3-sections",
+          "dynamic_receipt": "unbalanced_array-official-style-O3-needed"
+        },
+        "size-Oz-gc": {
+          "bytes": 43744,
+          "sections_receipt": "unbalanced_array-size-Oz-gc-sections",
+          "dynamic_receipt": "unbalanced_array-size-Oz-gc-needed"
+        }
+      }
+    },
+    {
+      "id": "duplicate_affine",
+      "checker": "rejected-or-failed",
+      "api_observation": {
+        "status": "rejected-or-failed",
+        "times": {
+          "load_ms": 51.103899
+        },
+        "error": "Error:\n- expected : x\n- observed : x (consumed more than once)\nLocation: duplicate\n3 |   Token{}\n4>| def duplicate(x: Token) -> Token & Token:\n  |               ^\n5 |   (x,x)"
+      },
+      "binaries": {}
+    },
+    {
+      "id": "nondecreasing",
+      "checker": "rejected-or-failed",
+      "api_observation": {
+        "status": "rejected-or-failed",
+        "times": {
+          "load_ms": 49.94219100000001
+        },
+        "error": "Error:\n- expected : a decreasing self-call (arguments are read left to right: each passed unchanged until one shrinks)\n- observed : spin\nContext:\n- n : Nat\nLocation: spin\n2 | def spin(n: Nat) -> Nat:\n3>|   spin(n)\n  |   ^^^^\n4 | def main() -> U32:"
+      },
+      "binaries": {}
+    },
+    {
+      "id": "false_proof",
+      "checker": "rejected-or-failed",
+      "api_observation": {
+        "status": "rejected-or-failed",
+        "times": {
+          "load_ms": 42.651501999999994
+        },
+        "error": "Error:\n- expected : 0\n- observed : 1\nLocation: false_claim\n4 | def false_claim():\n5>|   {==}\n  |   ^^^^\n6 | def main() -> U32:"
+      },
+      "binaries": {}
+    }
+  ],
+  "profiles": {
+    "official-style-O3": [
+      "-O3"
+    ],
+    "size-Oz-gc": [
+      "-Oz",
+      "-ffunction-sections",
+      "-fdata-sections",
+      "-Wl,--gc-sections",
+      "-s"
+    ]
+  },
+  "proof_kernel_executed": false,
+  "official_bun_cli_executed": false,
+  "gpu_executed": false,
+  "limits": "Finite independently authored probes through Bend checker/compiler APIs on Node, not the Bun CLI proof gate, Lean --verdict, a kernel audit, GPU or parallel speed test. Single load/check/emission/build durations are diagnostics, not benchmark estimates. Binary sizes describe dynamically linked Linux artifacts, not complete deployment bytes or feature parity with Vive/C. An accepted unbalanced Array is expected to fail-stop natively; this is an upstream documented runtime limit, not a new soundness claim.",
+  "same_generated_c_as_scalar": {
+    "unreachable_proof": true,
+    "erased_proof": true,
+    "affine_discard": false
+  },
+  "output_only_c_control_bytes": {
+    "official-style-O3": 15472,
+    "size-Oz-gc": 14440
+  },
+  "checked_cases": 8,
+  "checker_refusals": 3,
+  "native_runs": 10,
+  "js_runs": 5,
+  "unbalanced_runtime_limits_observed": true
+}

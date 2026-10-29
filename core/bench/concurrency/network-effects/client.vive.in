@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import @SESSION@
+
+record NumberTag
+record BitTag
+type NumberTail = SessionNext<NumberTag,word,SessionEnd>
+type Numbers = SessionNext<NumberTag,word,NumberTail>
+type BitTail = SessionNext<BitTag,word,SessionEnd>
+type Bits = SessionNext<BitTag,word,BitTail>
+
+private proc prepare<Tag> in value:word msg?:SessionMessage<Tag,word> ok value msg err value
+  locals data:buffer<word> copy:word
+  buffer.init data 1 ?
+  set copy value
+  buffer.put data copy else failed
+  call session_message<Tag,word> data msg else failed
+  return ok
+failed:
+  drop data
+  return err
+end
+
+private proc discard<Tag> in msg:SessionMessage<Tag,word> ok - err msg
+  locals data:buffer<word>
+  call session_payload<Tag,word> msg data ?
+  drop data
+  return ok
+end
+
+private proc receive_one<Tag,Tail> in rx:SessionReceiver<SessionNext<Tag,word,Tail>> next?:SessionReceiver<Tail> value?:word ok next value err rx
+  locals msg:SessionMessage<Tag,word> data:buffer<word> wait:word
+  set wait 1
+  call session_receive<Tag,word,Tail> rx wait next msg ?
+payload:
+  call session_payload<Tag,word> msg data else payload
+  buffer.take data value else empty
+  drop data
+  return ok
+empty:
+  drop data
+  set value 0
+  return ok
+end
+
+@WORKERS@
+
+proc net in first:word second:word bit0:word bit1:word a?:word b?:word c?:word d?:word ok = a b c d err =
+  locals wt:SessionSender<Numbers> wr:SessionReceiver<Numbers> bt:SessionSender<Bits> br:SessionReceiver<Bits> word0:SessionMessage<NumberTag,word> word1:SessionMessage<NumberTag,word> reply0:SessionMessage<BitTag,word> reply1:SessionMessage<BitTag,word> x:word y:word z:word w:word u:word v:word
+  and u bit0 1
+  and v bit1 1
+  call prepare<NumberTag> first word0 ?
+  call prepare<NumberTag> second word1 else discard_word0
+  call prepare<BitTag> u reply0 else discard_word1
+  call prepare<BitTag> v reply1 else discard_reply0
+  call session_open<Numbers> wt wr else discard_reply1
+  call session_open<Bits> bt br else close_wt
+  parallel requester wt br word0 word1 x y | server bt wr reply0 reply1 z w -> done done done done unstarted
+done:
+  set a x
+  set b y
+  set c z
+  set d w
+  return ok
+unstarted:
+  call session_abort_sender<Bits> bt else unstarted
+close_br:
+  call session_abort_receiver<Bits> br else close_br
+close_wt:
+  call session_abort_sender<Numbers> wt else close_wt
+close_wr:
+  call session_abort_receiver<Numbers> wr else close_wr
+discard_reply1:
+  call discard<BitTag> reply1 else discard_reply1
+discard_reply0:
+  call discard<BitTag> reply0 else discard_reply0
+discard_word1:
+  call discard<NumberTag> word1 else discard_word1
+discard_word0:
+  call discard<NumberTag> word0 else discard_word0
+  return err
+end

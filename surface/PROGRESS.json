@@ -45,7 +45,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "13806a835d5f8f9cd1884ef40d858ae6d36241e4",
+  "reviewed_core_revision": "b4e1498bf68b078f86b6c7c0fdf539b2a0c5f4d6",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Experimental ordinary opaque synchronous owners support explicit finalization and modeled Surface-trap cleanup. Core owning-host, richer typed storage, Rust-host views and traversal retain separate profiles; their Surface connectors remain pending. No general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
@@ -215,15 +215,15 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.63",
-    "contract_revision": 65,
+    "edition": "0.1-draft.64",
+    "contract_revision": 66,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage",
-    "reviewed_core_revision": "13806a835d5f8f9cd1884ef40d858ae6d36241e4",
+    "reviewed_core_revision": "b4e1498bf68b078f86b6c7c0fdf539b2a0c5f4d6",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -305,6 +305,7 @@
       "docs/research/stored-resource-outcomes.md"
     ],
     "next": [
+      "Freeze the Core-reviewed malformed finalizer-error matrix and positive explicit failure-return source before implementing the isolated failure-scope experiment",
       "Implement the isolated failure-scope experiment using checked binding identity and existing custody analysis, preserving all unmarked diagnostics/output",
       "Qualify both policies and source refusals through actual Surface to Core to scripted Reference/native execution, including malformed cleanup error payloads",
       "Coordinate paired spec admission with Core before public source syntax; measure complete authoring/context costs after behavior qualifies"
@@ -929,6 +930,31 @@
       "public_admission": false,
       "normal_loader_tests": 2,
       "companion_compatibility": "No grammar, type, ABI or admission change. Existing paired Surface/Core contracts remain unchanged; Core owns shared specs and compatibility review before any future public admission."
+    },
+    "cross_layer_research": {
+      "study": "docs/research/bend-2-source-study.md",
+      "upstream": "bendlang/bend",
+      "revision": "9d514f3bb0d77524fcaa652645c902e4524eb838",
+      "status": "source-inspected-and-finite-probes-qualified",
+      "evidence": "docs/research/results/bend-2-probes.json",
+      "source_probes": 8,
+      "checker_refusals": 3,
+      "native_runs": 10,
+      "js_runs": 5,
+      "proof_kernel_executed": false,
+      "official_bun_cli_executed": false,
+      "stack_adoption": false,
+      "followup": "Existing S1/S3/S4/S5/S6 gates: obligation closure, bounded checking, proof erasure/translation validation, retained roots, contract-aware reuse and transactional caches; optional pure parallelism only after contracts"
+    },
+    "core_review_followup": {
+      "status": "received-before-implementation; named rows still to freeze",
+      "source": "Peer Core review of cdf7bb2c, 2026-10-29",
+      "required_cases": [
+        "Malformed finalizer Err(5) under both policies, primary Err(0)/Err(2), older cleanup success/refusal",
+        "Positive explicit return Err(e) while both marked owners remain live",
+        "Call-edge custody distinguishes consumes-on-both-exits from owner returned on refusal"
+      ],
+      "peer_execution_scope": "Core reviewer reports explicit Core and ordinary Surface policy controls; not execution of the candidate syntax and not local reproductions"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

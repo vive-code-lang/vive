@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "13806a835d5f8f9cd1884ef40d858ae6d36241e4",
+  "reviewed_commit": "b4e1498bf68b078f86b6c7c0fdf539b2a0c5f4d6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1118,7 +1118,31 @@
     },
     {
       "path": "core/spec/examples/scalar-field-extent-clash.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-reverse-range.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-reverse-shared.vive"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/borrowed_reverse.vive"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/check_ranges.py"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/RangeFrames.lean"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/range_frames.c"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/range_frames.rs"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/range_frames.vive.in"
     }
   ],
-  "review_reason": "Reviewed checked scalar field snapshots on public contract 64, including record/layout precedence, the two source-located refusals and the retained-owner receiver."
+  "review_reason": "Reviewed exclusive child lowering, checked interval bounds, owner-preserving permutation proofs, native execution and the field-expression contract retained from 38ae."
 }

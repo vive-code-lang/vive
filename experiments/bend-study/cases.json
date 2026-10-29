@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "status": "independent source probes; finite behavior, no proof-kernel or performance guarantee",
+  "cases": [
+    {
+      "id": "scalar",
+      "source": "import Base\ndef main() -> U32:\n  42\n",
+      "checker": "accept",
+      "interpreter": "42",
+      "native_exit": 0,
+      "native_stdout": "42\n",
+      "native_stderr": ""
+    },
+    {
+      "id": "unreachable_proof",
+      "source": "import Base\nlaw reflexive:\n  {0 == 0 : U32}\ndef reflexive():\n  {==}\ndef unused(+x: U32) -> U32:\n  (x * x + x : U32)\ndef main() -> U32:\n  42\n",
+      "checker": "accept",
+      "interpreter": "42",
+      "native_exit": 0,
+      "native_stdout": "42\n",
+      "native_stderr": ""
+    },
+    {
+      "id": "erased_proof",
+      "source": "import Base\ndef identity(-why: {0 == 0 : U32}, x: U32) -> U32:\n  x\ndef main() -> U32:\n  identity({==}, 42)\n",
+      "checker": "accept",
+      "interpreter": "42",
+      "native_exit": 0,
+      "native_stdout": "42\n",
+      "native_stderr": ""
+    },
+    {
+      "id": "affine_discard",
+      "source": "import Base\ntype Token is Type:\n  Token{}\ndef discard(x: Token) -> U32:\n  42\ndef main() -> U32:\n  discard(Token{})\n",
+      "checker": "accept",
+      "interpreter": "42",
+      "native_exit": 0,
+      "native_stdout": "42\n",
+      "native_stderr": ""
+    },
+    {
+      "id": "unbalanced_array",
+      "source": "import Base\ndef main() -> Array<U32>:\n  ANode{ALeaf{1}, ANode{ALeaf{2}, ALeaf{3}}}\n",
+      "checker": "accept",
+      "interpreter": "[1, 2, 3]",
+      "native_exit": 1,
+      "native_stdout": "",
+      "native_stderr": "bend: runtime fail-stop\n"
+    },
+    {
+      "id": "duplicate_affine",
+      "source": "import Base\ntype Token is Type:\n  Token{}\ndef duplicate(x: Token) -> Token & Token:\n  (x,x)\ndef main() -> U32:\n  42\n",
+      "checker": "reject"
+    },
+    {
+      "id": "nondecreasing",
+      "source": "import Base\ndef spin(n: Nat) -> Nat:\n  spin(n)\ndef main() -> U32:\n  42\n",
+      "checker": "reject"
+    },
+    {
+      "id": "false_proof",
+      "source": "import Base\nlaw false_claim:\n  {0 == 1 : U32}\ndef false_claim():\n  {==}\ndef main() -> U32:\n  42\n",
+      "checker": "reject"
+    }
+  ]
+}
