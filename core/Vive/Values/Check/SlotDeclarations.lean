@@ -31,6 +31,7 @@ theorem Check.admitted_anchor_view {d : Proc} {s : Slot} {name : String} {root :
 
 /-- Check the declared views, returned loans and initial state of procedure slots. -/
 def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
+  let mut mutableArgs : List Slot := []
   for s in d.slots do
     match s.ty.scopedRoots? p.records with
     | some (.pair left right) =>
@@ -43,6 +44,12 @@ def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
       unless s.otherOrigins.isEmpty && s.secondView.isNone do throw "a scoped record requires one exact shared view"
       let some src := s.loanFrom | throw s!"scoped record '{s.name}' must name its shared view"
       checkView d s src root
+      if root == .mutbytes && d.args.any (·.name == s.name) then
+        if mutableArgs.any (fun a => a.loanFrom == s.loanFrom &&
+            ((a.live && s.live) || (d.liveOnExit true a && d.liveOnExit true s) ||
+              (d.liveOnExit false a && d.liveOnExit false s))) then
+          throw "simultaneously live mutable positions require distinct descriptors"
+        mutableArgs := s :: mutableArgs
     | none =>
       if s.secondView.isSome then throw "an ordered pair of exact views requires a paired position"
   for a in d.args do
