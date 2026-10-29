@@ -90,6 +90,7 @@ write:
   drop item
   shl offset index 3
   bytes.write out offset u64le tag else bad
+  drop tag
   add index index 1
   jump write
 done:

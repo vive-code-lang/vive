@@ -42,7 +42,7 @@ success([out/"scopes"])
 cases = {
     "reversed-call": ("call read_pair a b pos result", "call read_pair b a pos result",
                       "different ordered pair of views"),
-    "wrong-field": ("pack pos left right","pack pos right left","paired field belongs to a different view"),
+    "wrong-field": ("  pack pos left right","  pack pos right left","paired field belongs to a different view"),
     "drop-first": ("call read_pair a b pos result else bad_b","drop a\n  call read_pair a b pos result else bad_b",
                    "live read span or reference"),
     "drop-second": ("call read_pair a b pos result else bad_b","drop b\n  call read_pair a b pos result else bad_b",
