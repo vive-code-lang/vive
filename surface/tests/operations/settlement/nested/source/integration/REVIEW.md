@@ -51,16 +51,18 @@ changing a label alone would not qualify it.
   ordinary initial exits.
 - `CoreLibrary.names` is constructed from the same public `procedures` list used
   by projection. Actual provider-edit receivers verify that private issuers are
-  absent. Public nested admission must also retain an explicit private-callee
-  refusal through a fresh real query; a hand-authored metadata object cannot
-  establish visibility.
+  absent. The `6cb751de` fresh-provider run additionally refuses both private
+  issuers through the internal module loader after an actual public query. Public
+  admission must replay this through the normal CLI; a hand-authored metadata
+  object cannot establish visibility.
 - The lexer already restricts identifiers to ASCII. Non-ASCII result labels do
   not reach row elaboration.
 - Reordering provider formals is an interface edit. Semantic word labels remain
   canonical, but opaque boundary roles follow the checked provider's discovery
   order. Do not promise ABI stability under arbitrary provider edits; re-query,
-  regenerate and recheck callers. Extend the fresh-provider gate before relying
-  on this case in public admission.
+  regenerate and recheck callers. The [fresh-provider holdout](PROVIDER-ORDER.md)
+  now observes same-typed formal swaps and a deliberately stale admitted unit;
+  normal public-route replay remains required.
 
 ## Remaining admission work
 

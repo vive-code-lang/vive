@@ -306,13 +306,13 @@
     ],
     "next": [
       "Preserve Core ownership of paired references and atlas until explicit handback; process board updates",
-      "Extend fresh-provider visibility/order controls and prepare actual public-route native receivers",
+      "Prepare actual public-route native receivers; retain same-path provider-order and private-callee holdouts",
       "After handback, qualify normal CLI/context/emission/Core/native paths and publish a coordinated paired edition",
       "Continue larger useful clients and complete source/context measurements beyond local factors; paid authoring stays stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "24ebe9ddcecaa9480f39a99fc850f944f8c87627",
+    "published_checkpoint": "81452de5",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -588,6 +588,19 @@
       "closed_boundary_source_and_tools": "fdceb54a",
       "closed_sources": 7,
       "positive_public_receiver": "prepared, unrun; not an admission claim"
+    },
+    "provider_order": {
+      "corpus": "23602d93",
+      "source_and_tools": "6cb751de",
+      "report": "docs/spec/results/surface-provider-order.json",
+      "guide": "surface/tests/operations/settlement/nested/source/integration/PROVIDER-ORDER.md",
+      "fresh_reference": 4,
+      "fresh_native": 12,
+      "stale_reference": 1,
+      "stale_native": 3,
+      "private_callee_refusals": 2,
+      "public_admission": false,
+      "full_unit_tests": 569
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

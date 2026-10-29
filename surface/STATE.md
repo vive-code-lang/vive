@@ -63,6 +63,13 @@ controls and normal-route receiver preparation while Core holds the shared paths
 Keep Discord collection healthy, process and acknowledge broadcasts, and notify
 every successful push.
 
+The fresh-provider holdout is now qualified at matching source/tools `6cb751de`:
+4 Reference/12 native fresh observations, 1/3 deliberately stale observations,
+and two private-issuer refusals. A same-typed argument reorder keeps stale Core
+type-correct while swapping values; fresh module emission preserves the frozen
+expected values. See [the provider-order guide](tests/operations/settlement/nested/source/integration/PROVIDER-ORDER.md).
+This does not bind cached output to dependencies or admit public nesting.
+
 After handback, review the incoming Core edition, apply the Surface-only rule
 and companion compatibility explanation, qualify normal CLI/context/emission
 and independent native receivers, then rebuild paired references. No automatic
