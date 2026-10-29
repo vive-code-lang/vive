@@ -1,4 +1,5 @@
 import Vive.Values.Optimize.WordCircuit
+import Vive.Values.Optimize.WordCircuit.Normalize
 import Vive.Values.CallSlots
 
 /-! Trace a checked worker on symbolic 32-bit inputs in a bounded mutable
@@ -161,7 +162,8 @@ def matchTableKernel? (program : Checked) (proc : CheckedProc) (cells tableSize 
     let actual ← execute program proc initial tableSize fuel
     let some table := actual.table | failure
     let expected ← spec initial
-    guard (agrees actual.memory expected)
+    unless agrees actual.memory expected do
+      guard (Normalize.equivalent (← get) actual.memory expected)
     return table
   let (table,_) ← build.run {}
   return table

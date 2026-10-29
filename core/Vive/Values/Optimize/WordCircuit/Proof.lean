@@ -1,6 +1,7 @@
 import Vive.Values.Optimize.WordCircuit.Execute
 import Init.Data.BitVec.Lemmas
 import Std.Data.HashMap.Lemmas
+import Init.Data.List.Sort.Lemmas
 
 namespace Vive.Values.WordCircuit
 
@@ -144,3 +145,115 @@ theorem boolean_round (a b c e f g : BitVec 32) :
     simpa only [BitVec.getElem_xor, BitVec.getElem_and] using majority_bit a[i] b[i] c[i]
 
 end Vive.Std.Sha256
+
+namespace Vive.Values.WordCircuit.Normalize
+
+theorem Decision.restrict_eval (tree : Decision) (x : Lane) (value : Lane → Bool) :
+    (tree.restrict x (value x)).eval value = tree.eval value := by
+  cases tree with
+  | leaf b => rfl
+  | test atom no yes =>
+    by_cases h : atom = x
+    · subst atom
+      cases bit : value x <;> simp [Decision.restrict, Decision.eval, bit]
+    · simp [Decision.restrict, h]
+
+/-- Every successful cut represents the original pointwise Boolean operation
+    under every assignment, including cuts with repeated or reordered atoms. -/
+theorem Decision.combine_eval (op : Bool → Bool → Bool) (atoms : List Lane) (a b out : Decision)
+    (value : Lane → Bool) (ok : Decision.combine op atoms a b = some out) :
+    out.eval value = op (a.eval value) (b.eval value) := by
+  induction atoms generalizing a b out with
+  | nil =>
+    cases a <;> cases b <;> simp [Decision.combine] at ok
+    cases ok
+    rfl
+  | cons x xs ih =>
+    cases noRun : Decision.combine op xs (a.restrict x false) (b.restrict x false) with
+    | none => simp [Decision.combine, noRun] at ok
+    | some no =>
+      cases yesRun : Decision.combine op xs (a.restrict x true) (b.restrict x true) with
+      | none => simp [Decision.combine, noRun, yesRun] at ok
+      | some yes =>
+        simp [Decision.combine, noRun, yesRun] at ok
+        subst out
+        have ha := a.restrict_eval x value
+        have hb := b.restrict_eval x value
+        cases bit : value x
+        · rw [bit] at ha hb
+          simpa only [Decision.eval, bit, Bool.false_eq_true, ↓reduceIte, ha, hb] using
+            ih (a.restrict x false) (b.restrict x false) no noRun
+        · rw [bit] at ha hb
+          simpa only [Decision.eval, bit, ↓reduceIte, ha, hb] using
+            ih (a.restrict x true) (b.restrict x true) yes yesRun
+
+/-- The emitted XOR/AND selection takes the appropriate child at each bit. -/
+theorem select_bit (selector low high : BitVec 32) (i : Nat) (hi : i < 32) :
+    (low ^^^ (selector &&& (high ^^^ low)))[i] =
+      (if selector[i] then high[i] else low[i]) := by
+  simp only [BitVec.getElem_xor, BitVec.getElem_and]
+  cases selector[i] <;> cases low[i] <;> cases high[i] <;> rfl
+
+def Decision.word (value : Lane → BitVec 32) : Decision → BitVec 32
+  | .leaf b => if b then BitVec.allOnes 32 else 0
+  | .test atom no yes =>
+    let low := no.word value
+    low ^^^ (value atom &&& (yes.word value ^^^ low))
+
+theorem Decision.word_bit (tree : Decision) (value : Lane → BitVec 32) (i : Nat) (hi : i < 32) :
+    (tree.word value)[i] = tree.eval (fun atom => (value atom)[i]) := by
+  induction tree with
+  | leaf b =>
+    cases b
+    · simp [Decision.word, Decision.eval]
+    · exact BitVec.getElem_allOnes i hi
+  | test atom no yes hn hy => simp only [Decision.word, select_bit, hn, hy, Decision.eval]
+
+/-- A successful Boolean cut gives the original operation on every bit of
+    arbitrary word-valued inputs. -/
+theorem Decision.combine_word_bit (op : Bool → Bool → Bool) (atoms : List Lane)
+    (a b out : Decision) (value : Lane → BitVec 32) (i : Nat) (hi : i < 32)
+    (ok : Decision.combine op atoms a b = some out) :
+    (out.word value)[i] = op (a.word value)[i] (b.word value)[i] := by
+  simp only [Decision.word_bit]
+  exact Decision.combine_eval op atoms a b out _ ok
+
+def sum32 (value : Lane → UInt32) : List Lane → UInt32
+  | [] => 0
+  | x :: xs => value x + sum32 value xs
+
+private theorem sum32_append (value : Lane → UInt32) (xs ys : List Lane) :
+    sum32 value (xs++ys) = sum32 value xs + sum32 value ys := by
+  induction xs with
+  | nil => simp [sum32]
+  | cons x xs ih => simp [sum32, ih, UInt32.add_assoc]
+
+private theorem sum32_perm (value : Lane → UInt32) {xs ys : List Lane} (p : xs.Perm ys) :
+    sum32 value xs = sum32 value ys := by
+  induction p with
+  | nil => rfl
+  | cons x _ ih => exact congrArg (fun z => value x + z) ih
+  | swap x y xs =>
+    simp only [sum32, ← UInt32.add_assoc]
+    rw [UInt32.add_comm (value y) (value x)]
+  | trans _ _ a b => exact a.trans b
+
+/-- Sorting the operands from adjacent additions preserves the low word,
+    including repeated terms and modulo-32 overflow. -/
+theorem ordered_sum (value : Lane → UInt32) (xs ys : List Lane) :
+    sum32 value (ordered (xs++ys)) = sum32 value xs + sum32 value ys :=
+  (sum32_perm value (List.mergeSort_perm (xs++ys) _)).trans (sum32_append value xs ys)
+
+theorem foldl_sum (value : Lane → UInt32) (xs : List Lane) (start : UInt32) :
+    xs.foldl (fun acc x => acc + value x) start = start + sum32 value xs := by
+  induction xs generalizing start with
+  | nil => simp [sum32]
+  | cons x xs ih => simp [List.foldl, sum32, ih, UInt32.add_assoc]
+
+/-- The left-to-right additions emitted for a sorted chain preserve both
+    input sums, including when the machine word wraps. -/
+theorem ordered_fold (value : Lane → UInt32) (xs ys : List Lane) :
+    (ordered (xs++ys)).foldl (fun acc x => acc + value x) 0 = sum32 value xs + sum32 value ys := by
+  rw [foldl_sum, UInt32.zero_add, ordered_sum]
+
+end Vive.Values.WordCircuit.Normalize
