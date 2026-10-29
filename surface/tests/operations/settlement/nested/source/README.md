@@ -75,6 +75,22 @@ No paired admission contract changes in this experiment: the public loader
 continues rejecting the candidate files. Core's shared spec paths remain with
 the Core team; the companion stays compatible through unchanged public lowering.
 
+## Actual provider edits
+
+The additional `provider-edits.json` corpus was frozen at `d8b55497`. Source and
+tools `21055519` then passed 24 real query/check receipts and eight source refusals
+through both query engines. The provider path stays fixed while an output is
+added, a formal is renamed, an exit retains another duty and an ambiguous
+two-duty entry is introduced. Explicit source repairs pass ordinary Core
+admission; a stale emitted caller and invalid provider fail. The ambiguity
+wrapper receives both duties from its caller and creates neither.
+
+Run `edits.py` with `--lake`, `--core-tools-built-from` and a fresh `--artifacts`
+directory. The report is `docs/spec/results/surface-nested-source-edits.json`;
+the validator rejects lost queries, wrong locations, changed nominal authority,
+stale masks and forged public/native claims. These are source-admission checks,
+separate from the earlier native behavior runs.
+
 Count both alternatives against the already qualified concise Core clients with
 the same provider/helper context. Include the test-only observer when charging
 the generation example. Token counts of uncompiled candidates are design screens,
