@@ -12,3 +12,18 @@ Run the two parametric examples and print the concrete model scripts from `core/
 lake build Vive.Deadlock.Effects
 lake env lean --run bench/concurrency/network-effects/Cases.lean
 ```
+
+## Native replay
+
+The replay lowers the command lists printed by Lean into two ordinary Wire clients. The host supplies the two request words and the two reply bits at runtime. The bit lane carries a word whose low bit encodes the Boolean. The harness also asks the checker to reject a send with the wrong tag. [Worker and root source](client.vive.in) · [Source generation and invocation](replay.py)
+
+The observer records successful sends, receives and endpoint closures in the real pthread provider. For the cyclic case it observes both second sends entering condition waits, acquires both released provider mutexes, checks that the first messages still occupy the two queues and confirms nobody has called receive. This observer exits its own intentionally stuck process. Only a completing execution closes the four endpoints and runs normal process cleanup. The watchdog treats a missing observation as a test failure. [Native observer](observer.c) · [Stock provider](../../../runtime/owned_channel.c)
+
+Run from `core/` on Linux. Each command checks 25 input tuples in both orderings. The optimized GCC and Clang builds and the fatal GCC sanitizer build produced the same 50 observations per profile.
+
+```sh
+lake build nativeC vive Vive.Deadlock.Effects
+python3 bench/concurrency/network-effects/replay.py /tmp/vive-network-gcc --cc gcc
+python3 bench/concurrency/network-effects/replay.py /tmp/vive-network-clang --cc clang-18
+python3 bench/concurrency/network-effects/replay.py /tmp/vive-network-san --cc gcc --sanitize
+```

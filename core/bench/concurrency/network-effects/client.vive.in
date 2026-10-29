@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import @CHANNEL@
+
+record NumberTag
+record BitTag
+type NumberTail = WireStep<NumberTag,word,WireEnd>
+type Numbers = WireStep<NumberTag,word,NumberTail>
+type BitTail = WireStep<BitTag,word,WireEnd>
+type Bits = WireStep<BitTag,word,BitTail>
+
+private proc send_one<Tag,Tail> in tx:WireSender<WireStep<Tag,word,Tail>> value:word next?:WireSender<Tail> ok value next err tx value
+  locals data:buffer<word> copy:word wait:word
+  buffer.init data 1 ?
+  set copy value
+  buffer.put data copy else failed
+  set wait 1
+  call wire_send<Tag,word,Tail> tx data wait next else failed
+  return ok
+failed:
+  drop data
+  return err
+end
+
+private proc receive_one<Tag,Tail> in rx:WireReceiver<WireStep<Tag,word,Tail>> next?:WireReceiver<Tail> value?:word ok next value err rx
+  locals data:buffer<word> wait:word
+  set wait 1
+  call wire_receive<Tag,word,Tail> rx wait next data ?
+  buffer.take data value else empty
+  drop data
+  return ok
+empty:
+  drop data
+  set value 0
+  return ok
+end
+
+@WORKERS@
+
+proc net in first:word second:word bit0:word bit1:word a?:word b?:word c?:word d?:word ok = a b c d err =
+  locals wt:WireSender<Numbers> wr:WireReceiver<Numbers> bt:WireSender<Bits> br:WireReceiver<Bits> x:word y:word z:word w:word p:word q:word u:word v:word
+  set p first
+  set q second
+  and u bit0 1
+  and v bit1 1
+  call wire_open<Numbers> wt wr ?
+  call wire_open<Bits> bt br else close_wt
+  parallel requester wt br p q x y | server bt wr u v z w -> done done done done unstarted
+done:
+  set a x
+  set b y
+  set c z
+  set d w
+  return ok
+unstarted:
+  call wire_abort_sender<Bits> bt else unstarted
+close_br:
+  call wire_abort_receiver<Bits> br else close_br
+close_wt:
+  call wire_abort_sender<Numbers> wt else close_wt
+close_wr:
+  call wire_abort_receiver<Numbers> wr else close_wr
+  return err
+end
