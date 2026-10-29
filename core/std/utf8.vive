@@ -1,10 +1,59 @@
 import packed_bytes.vive
 
+# Return the first non-ASCII byte or the end. The caller has already read an
+# ASCII lead. Checked word loads never cross the end of the byte view.
+private proc ascii_end in src:bytes start:word n:word next?:word ok = next err =
+  locals pos:word room:word mask:word lane:word other:word at:word
+  set pos start
+scan:
+  sub room n pos
+  lt room 8 -> tail word_block
+word_block:
+  bytes.read mask src pos u64le else refused
+  and mask mask 0x8080808080808080
+  eq mask 0 -> first_clear hit
+first_clear:
+  lt room 32 -> advance_eight wide
+wide:
+  add at pos 8
+  bytes.read lane src at u64le else refused
+  add at at 8
+  bytes.read other src at u64le else refused
+  or lane lane other
+  add at at 8
+  bytes.read other src at u64le else refused
+  or lane lane other
+  and lane lane 0x8080808080808080
+  eq lane 0 -> advance_wide advance_eight
+advance_wide:
+  add pos pos 32
+  jump scan
+advance_eight:
+  add pos pos 8
+  jump scan
+hit:
+  ctz at mask
+  shr at at 3
+  add pos pos at
+  jump done
+tail:
+  lt pos n else done
+  bytes.load lane src pos else refused
+  lt lane 128 else done
+  add pos pos 1
+  jump tail
+done:
+  set next pos
+  return ok
+refused:
+  return err
+end
+
 # A zero error length denotes an incomplete scalar at the end of the input.
 # A nonzero length counts the bytes of the malformed scalar before the first
 # invalid continuation. In both cases valid is the offset of its leading byte.
 proc utf8_validate in src:bytes valid?:word error?:word ok = valid err = valid error
-  locals n:word room:word mask:word skip:word lane:word other:word byte:word width:word low:word high:word consumed:word pos:word
+  locals n:word mask:word next:word byte:word width:word low:word high:word consumed:word pos:word
   bytes.len n src
   set valid 0
 scan:
@@ -13,42 +62,12 @@ first_byte:
   bytes.load byte src valid else truncated
   lt byte 128 -> ascii_run classify
 ascii_run:
-  sub room n valid
-  lt room 8 -> ascii word_block
-word_block:
-  bytes.read mask src valid u64le else truncated
-  and mask mask 0x8080808080808080
-  eq mask 0 -> ascii_block first_high
-ascii_block:
-  lt room 32 -> ascii_eight wide
-wide:
-  add pos valid 8
-  bytes.read lane src pos u64le else truncated
-  add pos pos 8
-  bytes.read other src pos u64le else truncated
-  or lane lane other
-  add pos pos 8
-  bytes.read other src pos u64le else truncated
-  or lane lane other
-  and lane lane 0x8080808080808080
-  eq lane 0 -> ascii_wide ascii_eight
-ascii_wide:
-  add valid valid 32
-  jump scan
-ascii_eight:
-  add valid valid 8
-  jump scan
-first_high:
-  ctz skip mask
-  shr skip skip 3
-  add valid valid skip
-  jump lead
-lead:
+  call ascii_end src valid n next else truncated
+  set valid next
+  drop next
+  eq valid n -> done high
+high:
   bytes.load byte src valid else truncated
-  lt byte 128 -> ascii classify
-ascii:
-  add valid valid 1
-  jump scan
 classify:
   set consumed 1
   lt byte 194 -> malformed allowed
