@@ -1,4 +1,5 @@
 """Count the checked range loop independently of validating and owning its source."""
+import argparse
 import csv
 from itertools import product
 import json
@@ -9,7 +10,12 @@ import sys
 
 here = Path(__file__).resolve().parent
 core = here.parents[1]
-issuer, out = map(Path, sys.argv[1:])
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('issuer', type=Path)
+parser.add_argument('out', type=Path)
+parser.add_argument('--borrowed', type=Path, metavar='VIVE', help='run the raw-input client in all three languages')
+args = parser.parse_args()
+issuer, out = args.issuer, args.out
 out.mkdir()
 sys.path.insert(0, str(core / 'bench/owned-vector'))
 from scoped_ir import read
@@ -25,7 +31,9 @@ flags = ['-O3', '-march=x86-64-v3']
 rustc = os.environ['RUSTC']
 version = run([rustc,'--version']).strip()
 assert version.startswith('rustc 1.88.0 ')
-source = here / 'ranges.vive'
+source = args.borrowed or here / 'ranges.vive'
+cxx_mode = ['-DBORROWED_INPUT'] if args.borrowed else []
+rust_mode = ['--cfg','borrowed_input'] if args.borrowed else []
 bins = issuer / '.lake/build/bin'
 checked = run([bins/'vive','check',source])
 unit = run([bins/'nativeC','export',source,'ranges','vive_ranges'])
@@ -36,8 +44,8 @@ unit = unit.replace(decl,'__attribute__((noinline)) bool range_loop(').replace(s
 (out/'unit.c').write_text(unit)
 run([cc,*flags,'-std=c11','-c',here/'ranges.c','-o',out/'main.o'])
 run([cc,*flags,'-std=c11','-I',issuer/'runtime',out/'unit.c',out/'main.o','-o',out/'vive'])
-run([cxx,*flags,'-std=c++20','-stdlib=libstdc++',here/'ranges.cpp',out/'main.o','-o',out/'icu'])
-run([rustc,'--edition=2021','--crate-type=staticlib','-C','opt-level=3','-C','target-cpu=x86-64-v3',
+run([cxx,*flags,*cxx_mode,'-std=c++20','-stdlib=libstdc++',here/'ranges.cpp',out/'main.o','-o',out/'icu'])
+run([rustc,*rust_mode,'--edition=2021','--crate-type=staticlib','-C','opt-level=3','-C','target-cpu=x86-64-v3',
      '-C','panic=abort',here/'ranges.rs','-o',out/'stock.a'])
 run([cc,out/'main.o',out/'stock.a','-ldl','-lm','-lpthread','-o',out/'rust'])
 
@@ -73,6 +81,6 @@ for name, data in [('controls',controls),('profiles',profiles)]:
     (out/(name+'.json')).write_text(json.dumps(data)+'\n')
 q=dict(source=run(['git','-C',core,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
        rust=version,clang=run([cc,'--version']).splitlines()[0],icu=run(['pkg-config','--modversion','icu-uc']).strip(),
-       checked=checked.strip(),cells=len(rows),profiles=len(profiles),controls=len(controls))
+       input_mode='borrowed' if args.borrowed else 'owned',checked=checked.strip(),cells=len(rows),profiles=len(profiles),controls=len(controls))
 (out/'qualification.json').write_text(json.dumps(q,indent=2)+'\n')
 print(q)

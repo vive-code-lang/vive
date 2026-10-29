@@ -32,7 +32,12 @@ extern "C" bool vive_ranges(const std::uint8_t *p, std::size_t n, Word rounds, W
         U8_NEXT(p,i,n,code);
         if (code < 0) return false;
     }
-    std::string owned(n ? reinterpret_cast<const char*>(p) : "",n);
+    std::string_view text(n ? reinterpret_cast<const char*>(p) : "",n);
+#ifdef BORROWED_INPUT
+    *out = range_loop(text,rounds);
+#else
+    std::string owned(text);
     *out = range_loop(owned,rounds);
+#endif
     return true;
 }
