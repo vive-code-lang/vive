@@ -3,46 +3,31 @@
 import timestamp.vive
 import ../avutil/subtitle_line.vive
 
-# Patterns share a read-only byte span in the same order as the native tags.
-private table tag_start u8
-  0 4 10 16 22 29 46 56
-end
-private table tag_width u8
-  4 6 6 6 7 17 10 13
-end
-
-private proc tag_at in text:bytes at:word tags:bytes tag:word yes:word ok = err =
-  locals start:word n:word
-  set start tag
-  set n tag
-  call tag_start start ?
-  call tag_width n ?
-  call ascii_prefix text at tags[start,n] 0 yes ?
-  return ok
-end
-
 # Return 3 for an ignored style, 4 for a metadata header, 5 for INFORMATION
 # and 6 for a closing header. Styles may occur anywhere in a bracket line.
-private proc header_kind in text:bytes tags:bytes kind:word ok = err =
-  locals i:word c:word tag:word found:word
+private proc header_kind in text:bytes kind:word ok = err =
+  locals i:word c:word found:word
   set i 0
   set found 0
 scan: bytes.load c text i else header
-  eq c 91 -> candidates next
-candidates: set tag 1
-style: call tag_at text i tags tag found ?
-  eq found 1 -> skip more
-more: add tag tag 1
-  lt tag 5 -> style next
+  eq c 91 -> color next
+color: call ascii_prefix text i "[COLF]" 0 found ?
+  eq found 1 -> skip size
+size: call ascii_prefix text i "[SIZE]" 0 found ?
+  eq found 1 -> skip font
+font: call ascii_prefix text i "[FONT]" 0 found ?
+  eq found 1 -> skip style
+style: call ascii_prefix text i "[STYLE]" 0 found ?
+  eq found 1 -> skip next
 next: add i i 1
   jump scan
 skip: set kind 3
   return ok
-header: call tag_at text 0 tags 5 found ?
+header: call ascii_prefix text 0 "[END INFORMATION]" 0 found ?
   eq found 1 -> close subtitle
-subtitle: call tag_at text 0 tags 6 found ?
+subtitle: call ascii_prefix text 0 "[SUBTITLE]" 0 found ?
   eq found 1 -> close info
-info: call tag_at text 0 tags 7 found ?
+info: call ascii_prefix text 0 "[INFORMATION]" 0 found ?
   select.eq kind found 1 5 4
   return ok
 close: set kind 6
@@ -51,17 +36,17 @@ end
 
 # Text and empty lines both try the native timestamp grammar. Even a failed
 # scan on an empty input can clear errno.
-proc subviewer_line in text:bytes tags:bytes max:word count?:word kind?:word pts?:word span?:word effect?:word ok = count kind pts span effect err =
+proc subviewer_line in text:bytes max:word count?:word kind?:word pts?:word span?:word effect?:word ok = count kind pts span effect err =
   locals n:word c:word found:word k:word stamp?:word duration?:word hit?:word state?:word
   set n 0
   call subtitle_line_length text n ?
   bytes.load c text 0 else event
   eq c 91 -> br event
 br: set found 0
-  call tag_at text[0,n] 0 tags 0 found ?
+  call ascii_prefix text[0,n] 0 "[br]" 0 found ?
   eq found 0 -> bracket event
 bracket: set k 0
-  call header_kind text[0,n] tags k ?
+  call header_kind text[0,n] k ?
   set count n
   set kind k
   set pts 0

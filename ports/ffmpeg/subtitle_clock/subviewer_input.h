@@ -48,8 +48,6 @@ bool ff_vive_sv_begin(uint64_t job, uint64_t ticks)
 
 bool ff_vive_sv_line(uint64_t job, uint64_t *raw, uint64_t *kind, uint64_t *pts, uint64_t *duration)
 {
-    static const uint8_t tags[] =
-        "[br][COLF][SIZE][FONT][STYLE][END INFORMATION][SUBTITLE][INFORMATION]";
     SubViewerInput *sv = (void *)(uintptr_t)job;
     uint64_t n, effect;
     *raw = avio_feof(sv->format->pb) ? 0 : ff_get_line(sv->format->pb, sv->line, sizeof(sv->line));
@@ -57,7 +55,7 @@ bool ff_vive_sv_line(uint64_t job, uint64_t *raw, uint64_t *kind, uint64_t *pts,
         *kind = *pts = *duration = 0;
         return true;
     }
-    if (!vive_subviewer_line((uint8_t *)sv->line, *raw, tags, sizeof(tags)-1, ULONG_MAX,
+    if (!vive_subviewer_line((uint8_t *)sv->line, *raw, ULONG_MAX,
                              &n, kind, pts, duration, &effect))
         return false;
     subtitle_scan_status(effect);
