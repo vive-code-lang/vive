@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "failure-scope-shared-join-candidate-runtime-pending",
-    "summary": "Bend-aligned layer plans are published. The isolated failure-scope implementation passes 945 native and 315 scripted Reference observations at matching b298066e. All 16 normal source forms remain refused; provider-returned custody also refuses. Legacy 279/93 observations and emitted C remain unchanged. Next: complete costs and paired public-admission review.",
+    "status": "failure-scope-shared-joins-qualified-admission-review-next",
+    "summary": "The shared cleanup joins repeat all 945 native/315 Reference observations at matching a3b9f571 tools, with unchanged normalized runtime receipts. All 687 Surface tests pass. Main expansion/C text is smaller; O2 fixture text is unchanged. Normal syntax remains closed; complete costs and bounded paired-admission review are next.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -307,14 +307,13 @@
       "surface/tests/resources/failure-scope"
     ],
     "next": [
-      "Qualify shared cleanup joins against the unchanged 945 native/315 Reference matrix, then compare complete costs with b298066e",
       "Measure complete source/provider/context costs and expansion overhead; the whole-agent minimum remains open",
       "Prepare the paired admission review with Core before enabling any normal using spelling",
       "Extend fresh independent resource cases and translation obligations without weakening existing guards or custody"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "7073b781",
+    "published_checkpoint": "dfebf86f5d324702ca8a5006b6cb354b432c756b",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -935,8 +934,8 @@
       "malformed_finalizer_histories": 8,
       "explicit_return_controls": 2,
       "implementation_entry": "surface.compiler.failure_scopes.probe",
-      "unit_suite_tests": 684,
-      "experimental_unit_tests": 6,
+      "unit_suite_tests": 687,
+      "experimental_unit_tests": 7,
       "evidence": "docs/research/results/failure-scope-experiment.json",
       "source_and_tools": "b298066ed5a0fe0842e4b2b4a34228be1e788b54",
       "native_observations": 945,
@@ -946,12 +945,19 @@
       "retained_owner_source_refusals": 1,
       "unmarked_preservation": "docs/research/results/failure-scope-unmarked-replay.json",
       "join_sharing": {
-        "status": "candidate-unit-checked-runtime-pending",
+        "status": "qualified-unchanged-runtime-matrix",
         "contract": "surface/tests/resources/failure-scope/TRANSLATION.md",
-        "unit_tests": 684,
+        "unit_tests": 687,
         "baseline": "b298066ed5a0fe0842e4b2b4a34228be1e788b54",
-        "public_admission": false
-      }
+        "public_admission": false,
+        "source_and_tools": "a3b9f571d5012f60752f3c16c36964019156a130",
+        "evidence": "docs/research/results/failure-scope-shared-joins.json",
+        "native_observations": 945,
+        "reference_observations": 315,
+        "source_syntax": "unchanged",
+        "native_fixture_text": "unchanged; no native size/timing gain claimed"
+      },
+      "additional_unit_only_source_neighbors": 6
     },
     "cross_layer_research": {
       "study": "docs/research/bend-2-source-study.md",
@@ -976,7 +982,19 @@
         "Positive explicit return Err(e) while both marked owners remain live",
         "Call-edge custody distinguishes consumes-on-both-exits from owner returned on refusal"
       ],
-      "peer_execution_scope": "Core reviewer reports explicit Core and ordinary Surface policy controls; not execution of the candidate syntax and not local reproductions"
+      "peer_execution_scope": "Core reviewer reports explicit Core and ordinary Surface policy controls; not execution of the candidate syntax and not local reproductions",
+      "additional_peer_cases": {
+        "status": "peer-reported; exact artifacts requested before local replay",
+        "reviewed_revision": "dfebf86f",
+        "cases": [
+          "Invalid outer finalizer Err(5) after inner success/refusal",
+          "Invalid consumed take Err(5) while outer cleanup may refuse"
+        ],
+        "reported_native_observations": 72,
+        "reported_reference_observations": 36,
+        "local_reproduction": false,
+        "semantics_review": "Core supports both-exit consumption and invalid-error trapping in this bounded profile; cost and public admission remain separate"
+      }
     },
     "layer_plans": {
       "surface": "surface/PLAN.md",

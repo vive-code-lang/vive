@@ -78,11 +78,16 @@ revision metadata and byte-identical emitted C against the fresh pre-experiment
 `ca73fe1b` run. All 684 Surface tests pass, including evidence corruption checks.
 No public `using` admission is adopted. Next measure complete costs, prepare the
 paired admission review with Core and continue independent resource/translation
-gates. The whole-agent efficiency minimum remains open. A follow-up candidate now shares ordinary cleanup joins instead of duplicating
-the older owner's cleanup tree. All 684 unit checks pass; fresh full-flow
-qualification remains pending. Preserve the b298066e control and run the
-unchanged matrix before adopting the candidate. See
-[translation obligations](tests/resources/failure-scope/TRANSLATION.md).
+gates. The whole-agent efficiency minimum remains open. Shared cleanup joins now repeat the unchanged 945 native/315 Reference matrix
+at matching `a3b9f571` tools. The main expansion is smaller; O2 fixture text is
+unchanged. All 687 Surface tests pass. Six additional source neighbors are unit
+checked separately and are not included in that runtime matrix.
+[Preservation record](../docs/research/results/failure-scope-shared-joins.json).
+
+Core reviewed both-exit consumption and invalid-error trapping at `dfebf86f` and
+supports those bounded semantics. Its additional invalid outer-finalizer and
+consumed-take observations remain peer evidence; exact artifacts were requested
+before local replay. Public admission and whole-agent costs remain separate.
 
 The peer's
 exact 455-token guarded scalar client is retained under `tests/resources/stored-choice/peer/`;

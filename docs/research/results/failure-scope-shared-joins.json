@@ -1,0 +1,462 @@
+{
+  "format": "failure-scope-join-replay-v1",
+  "status": "passed",
+  "base_report": "docs/research/results/failure-scope-experiment.json",
+  "baseline_source_and_tools": "b298066ed5a0fe0842e4b2b4a34228be1e788b54",
+  "source_and_tools": "a3b9f571d5012f60752f3c16c36964019156a130",
+  "source_files": [
+    "surface/tests/resources/failure-scope/PROPOSAL.md",
+    "surface/tests/resources/failure-scope/README.md",
+    "surface/tests/resources/failure-scope/TRANSLATION.md",
+    "surface/tests/resources/failure-scope/check.py",
+    "surface/tests/resources/failure-scope/client.vive.in",
+    "surface/tests/resources/failure-scope/control-keep.vive",
+    "surface/tests/resources/failure-scope/emit.py",
+    "surface/tests/resources/failure-scope/evidence.py",
+    "surface/tests/resources/failure-scope/finalizer-error-cases.json",
+    "surface/tests/resources/failure-scope/keep-cases.json",
+    "surface/tests/resources/failure-scope/measure.py",
+    "surface/tests/resources/failure-scope/retained-provider.vive",
+    "surface/tests/resources/failure-scope/source-neighbors.json"
+  ],
+  "command_changes": {
+    "explicit-replacement-isolated-check": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-isolated-check": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-isolated-check": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-isolated-check": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-isolated-check": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-original-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-original-export": {
+      "stdout_bytes": 28610
+    },
+    "explicit-replacement-inline-second-finalizer-error-5-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-second-finalizer-error-5-export": {
+      "stdout_bytes": 28707
+    },
+    "explicit-replacement-shared-original-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-original-export": {
+      "stdout_bytes": 28610
+    },
+    "explicit-replacement-shared-second-finalizer-error-5-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-second-finalizer-error-5-export": {
+      "stdout_bytes": 28707
+    },
+    "explicit-preservation-inline-original-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-inline-original-export": {
+      "stdout_bytes": 28210
+    },
+    "explicit-preservation-inline-second-finalizer-error-5-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-inline-second-finalizer-error-5-export": {
+      "stdout_bytes": 28307
+    },
+    "explicit-preservation-shared-original-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-shared-original-export": {
+      "stdout_bytes": 28210
+    },
+    "explicit-preservation-shared-second-finalizer-error-5-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-shared-second-finalizer-error-5-export": {
+      "stdout_bytes": 28307
+    },
+    "authored-temporary-name-inline-original-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-original-export": {
+      "stdout_bytes": 29144
+    },
+    "authored-temporary-name-inline-second-finalizer-error-5-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-second-finalizer-error-5-export": {
+      "stdout_bytes": 29241
+    },
+    "authored-temporary-name-shared-original-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-original-export": {
+      "stdout_bytes": 29144
+    },
+    "authored-temporary-name-shared-second-finalizer-error-5-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-second-finalizer-error-5-export": {
+      "stdout_bytes": 29241
+    },
+    "explicit-return-replace-inline-original-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-original-export": {
+      "stdout_bytes": 28778
+    },
+    "explicit-return-replace-inline-second-finalizer-error-5-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-second-finalizer-error-5-export": {
+      "stdout_bytes": 28875
+    },
+    "explicit-return-replace-shared-original-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-original-export": {
+      "stdout_bytes": 28778
+    },
+    "explicit-return-replace-shared-second-finalizer-error-5-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-second-finalizer-error-5-export": {
+      "stdout_bytes": 28875
+    },
+    "explicit-return-keep-inline-original-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-inline-original-export": {
+      "stdout_bytes": 28378
+    },
+    "explicit-return-keep-inline-second-finalizer-error-5-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-inline-second-finalizer-error-5-export": {
+      "stdout_bytes": 28475
+    },
+    "explicit-return-keep-shared-original-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-shared-original-export": {
+      "stdout_bytes": 28378
+    },
+    "explicit-return-keep-shared-second-finalizer-error-5-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-shared-second-finalizer-error-5-export": {
+      "stdout_bytes": 28475
+    },
+    "explicit-replacement-inline-0-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-0-0-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-0-1-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-0-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-1-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-2-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-2-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-0-0-0-1-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-0-1-0-1-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-0-0-0-2-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-0-0-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-inline-0-1-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-0-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-0-0-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-0-1-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-0-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-1-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-2-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-2-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-0-0-0-1-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-0-1-0-1-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-0-0-0-2-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-0-0-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-replacement-shared-0-1-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-inline-0-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-inline-0-0-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-inline-0-1-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-inline-0-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-inline-2-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-inline-0-0-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-inline-0-1-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-shared-0-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-shared-0-0-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-shared-0-1-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-shared-0-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-shared-2-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-shared-0-0-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-preservation-shared-0-1-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-0-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-0-0-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-0-1-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-0-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-1-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-2-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-2-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-0-0-0-1-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-0-1-0-1-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-0-0-0-2-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-0-0-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-inline-0-1-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-0-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-0-0-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-0-1-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-0-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-1-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-2-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-2-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-0-0-0-1-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-0-1-0-1-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-0-0-0-2-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-0-0-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "authored-temporary-name-shared-0-1-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-0-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-0-0-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-0-1-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-0-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-1-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-2-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-2-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-0-0-0-1-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-0-1-0-1-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-0-0-0-2-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-0-0-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-inline-0-1-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-0-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-0-0-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-0-1-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-0-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-1-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-2-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-2-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-0-0-0-1-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-0-1-0-1-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-0-0-0-2-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-0-0-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-replace-shared-0-1-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-inline-0-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-inline-0-0-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-inline-0-1-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-inline-0-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-inline-2-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-inline-0-0-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-inline-0-1-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-shared-0-0-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-shared-0-0-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-shared-0-1-0-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-shared-0-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-shared-2-1-1-0-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-shared-0-0-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    },
+    "explicit-return-keep-shared-0-1-1-0-bad-error-emit": {
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}}\n"
+    }
+  },
+  "native_observations": 945,
+  "reference_observations": 315,
+  "scope": "Actual shared-join run; all normalized runtime observations and command authorities equal the original. Only recorded expansion metadata and C emission lengths differ. No native timing or whole-agent gate."
+}
