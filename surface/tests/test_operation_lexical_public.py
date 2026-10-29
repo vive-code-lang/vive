@@ -5,12 +5,44 @@ from pathlib import Path
 import unittest
 
 from surface.tests.operations.whole_read.lexical.modules.evidence import expand, validate_tools
+from surface.tests.operations.whole_read.lexical.evidence import validate
+from surface.tests.test_operation_lexical_provider_edits import validate as edits
+from surface.tests.operations.settlement.evidence import validate as settlement
+from surface.tests.operations.settlement.nested.continuations import validate as forced
+from surface.tests.operations.settlement.nested.source.integration.public_evidence import validate_source
+from surface.tests.test_operation_whole_read_boundary import validate as boundary
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / 'docs/spec/results/lexical-public'
 
 
 class LexicalPublic(unittest.TestCase):
+    def test_reconciled_core_tools_preserve_public_and_legacy_observations(self):
+        data = json.loads((RESULTS / 'reconciled.json').read_text())
+        self.assertEqual(data['status'], 'passed')
+        runs = expand(json.loads((ROOT / data['runtime_base']).read_text()))
+        self.assertEqual([r['profile'] for r in data['profiles']], ['selector', 'explicit', 'edits'])
+        for row in data['profiles']:
+            run = runs[row['profile']]
+            run.update(source_revision=data['source_and_tools'], core_tools_built_from=data['source_and_tools'])
+            if row['profile'] == 'edits': edits(run, public_source=True)
+            else: validate(run, source='selector' if row['profile'] == 'selector' else 'explicit-exits', public_source=True)
+            self.assertEqual(row['emitted_c_equal_bytes'], {c['label'].removesuffix('-export'): c['stdout_bytes']
+                for c in run['commands'] if c['label'].endswith('-export')})
+        tools = json.loads((ROOT / data['tools_base']).read_text())
+        tools.update(source_revision=data['source_and_tools'], core_tools_built_from=data['source_and_tools'])
+        validate_tools(tools)
+        self.assertEqual([r['profile'] for r in data['legacy']], ['public', 'generation', 'forced', 'boundary'])
+        for row in data['legacy']:
+            name = row['profile']; run = json.loads((ROOT / row['base_report']).read_text())
+            run.update(source_revision=data['source_and_tools'], core_tools_built_from=data['source_and_tools'])
+            self.assertEqual(row['update_legacy_source'], name == 'public')
+            if name == 'public':
+                run['legacy']['source_revision'] = data['source_and_tools']; validate_source(run)
+            elif name == 'boundary': boundary(run, frame_details=True, public_source=True)
+            elif name == 'forced': forced(run, source=True, provider_scoped=True, public_source=True)
+            else: settlement(run, planned=True, generation=True, source='generation', provider_scoped=True, public_source=True)
+
     def test_normal_tools_and_all_three_native_receivers(self):
         tools = json.loads((RESULTS / 'tools.json').read_text()); validate_tools(tools)
         runs = expand(json.loads((RESULTS / 'runtime.json').read_text()))

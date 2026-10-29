@@ -1,0 +1,69 @@
+{
+  "status": "passed",
+  "source_and_tools": "462e9907155407a0828016bda2a0b975daa15cf3",
+  "runtime_base": "docs/spec/results/lexical-public/runtime.json",
+  "tools_base": "docs/spec/results/lexical-public/tools.json",
+  "profiles": [
+    {
+      "profile": "selector",
+      "emitted_c_equal_bytes": {
+        "pending-refuses": 15994,
+        "write-before-target-validation": 16305,
+        "mislabel-retirement": 15929,
+        "hand-core": 15839,
+        "late-refuses": 15994,
+        "baseline": 15929,
+        "ready-refuses": 15994,
+        "retired-refuses": 15986
+      }
+    },
+    {
+      "profile": "explicit",
+      "emitted_c_equal_bytes": {
+        "pending-refuses": 15994,
+        "write-before-target-validation": 16305,
+        "mislabel-retirement": 15929,
+        "hand-core": 15839,
+        "late-refuses": 15994,
+        "baseline": 15929,
+        "ready-refuses": 15994,
+        "retired-refuses": 15986
+      }
+    },
+    {
+      "profile": "edits",
+      "emitted_c_equal_bytes": {
+        "retained-handled": 16715,
+        "reorder-stale": 16585,
+        "rename-repaired": 16585,
+        "ambient-input": 16646,
+        "baseline": 16585,
+        "reorder-fresh": 16585,
+        "swap-source-outputs": 16585
+      }
+    }
+  ],
+  "limits": "Actual fresh matching-tool replay after Core word-demand/bounds and collection release c331b777. All normalized commands and observations match prior qualified public records apart from pins; original evidence is not relabeled. No timing measurement.",
+  "legacy": [
+    {
+      "profile": "public",
+      "base_report": "docs/spec/results/nested-public/tools.json",
+      "update_legacy_source": true
+    },
+    {
+      "profile": "generation",
+      "base_report": "docs/spec/results/nested-public/generation.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "forced",
+      "base_report": "docs/spec/results/nested-public/forced.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "boundary",
+      "base_report": "docs/research/results/operation-composition-public-boundaries.json",
+      "update_legacy_source": false
+    }
+  ]
+}
