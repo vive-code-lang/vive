@@ -101,8 +101,29 @@ def main():
                     unit = directory / (stage + '.unit.vive')
                     checked = json.loads(run(variant + '-' + stage + '-surface-check', [ROOT / 'surface/vive',
                         'check', source, '--core-library', path, '--core-query', 'compiled', '--lake', lake]))
-                    assert checked['private_unit_profile'] == 'private-operation-forwarding'
+                    # Forwarding predates the nested profile discriminator.
+                    # Its normal check reply is generic; inspect the actual
+                    # private contract rather than inventing a new reply field.
+                    assert checked['status'] == 'checked' and checked['functions'] == 1
                     assert checked['core_admission'] == 'not-run'
+                    api = json.loads(run(variant + '-' + stage + '-surface-api', [ROOT / 'surface/vive',
+                        'api', source, '--core-library', path, '--core-query', 'compiled', '--lake', lake]))
+                    assert api['functions'] == {}
+                    context = json.loads(run(variant + '-' + stage + '-surface-context', [sys.executable,
+                        ROOT / 'surface/tools/context.py', source, '--entry', 'finish_' + stage,
+                        '--format', 'structured', '--core-library', path, '--lake', lake]))
+                    contract = context['functions']['finish_' + stage]
+                    target = {'target': 'target_first', 'ack': 'late_ack', 'recycle': 'recycle'}[stage]
+                    expected = {
+                        'target': (['slot', 'both', 'notice'], ['slot', 'data', 'late'], ['slot', 'both']),
+                        'ack': (['slot', 'late', 'notice'], ['slot', 'done'], ['slot', 'late']),
+                        'recycle': (['slot', 'done'], ['slot', 'next'], ['slot'])}[stage]
+                    assert not contract['public'] and contract['source_target'] == 'core.' + target
+                    assert contract['bound_literals'] == ({'value': 0} if stage == 'target' else {})
+                    assert context['boundaries']['core_admission'] == 'not-run'
+                    for edge, roles in zip(('entry', 'ok', 'err'), expected):
+                        assert [f['name'] for f in contract['roles'] if f[edge]] == roles
+                    assert contract['ordinary_exits'] == {'ok': expected[1], 'err': expected[2]}
                     run(variant + '-' + stage + '-surface-emit', [ROOT / 'surface/vive', 'emit-core-unit',
                         source, '--entry', 'finish_' + stage, '--core-library', path, '--core-query', 'compiled',
                         '--lake', lake, '--output', unit, '--map', directory / (stage + '.map.json')])
