@@ -12,6 +12,22 @@ from .operation_literals import specialize
 from .operation_trees import derive, emit_private
 
 
+class FrameMismatch(Diagnostic):
+    """Experimental repair context; facts only, with no implicit cleanup advice."""
+    def __init__(self, token, previous, edge, earlier, current):
+        super().__init__('S_TREE_RETURN', 'outer exit leaves must return the same complete frame', token)
+        def roles(slots):
+            return [dict(name=s.name, core_type=s.core_type, anchor=s.anchor.name if s.anchor else None)
+                    for s in sorted(slots, key=lambda s: s.name)]
+        self.details = dict(kind='outer-exit-frame-mismatch', exit=edge,
+            previous_return=dict(line=previous.line, column=previous.column,
+                                 **({'source': previous.source} if previous.source else {})),
+            only_previous=roles(earlier-current), only_here=roles(current-earlier))
+
+    def record(self):
+        return {**super().record(), 'details': self.details}
+
+
 @dataclass(frozen=True)
 class ParsedTree:
     module: str
@@ -270,7 +286,7 @@ def elaborate(parsed, library):
         fail('S_LIMIT', 'at most 256 frame slots are supported', parsed.name)
     reserved = set(parsed.names) | {f['name'] for proc in library.interface['procedures'] for f in proc['formals']}
     results = {i: slots[t.text] for i, t in enumerate(parsed.result_words)}
-    positions, returned = {(): parsed.target}, {}
+    positions, returned, returned_at = {(): parsed.target}, {}, {}
     identity = tuple(edge for edge in ('ok', 'err') if edge not in parsed.arms)
     # Omitted arms generate real returns and share the expanded-work budget.
     expanded = len(identity)
@@ -364,8 +380,9 @@ def elaborate(parsed, library):
                         raise ValueError('return must retain every live duty and no unavailable role')
                     membership = frozenset(live)
                     if edge in returned and returned[edge] != membership:
-                        raise ValueError('outer exit leaves must return the same complete frame')
+                        raise FrameMismatch(token, returned_at[edge], edge, returned[edge], membership)
                     returned[edge] = membership
+                    returned_at.setdefault(edge, token)
                     add(dict(return_=edge, roles=names), token)
                     lowered[-1]['return'] = lowered[-1].pop('return_')
                 elif action['kind'] == 'exchange':
