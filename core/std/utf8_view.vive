@@ -27,6 +27,23 @@ proc utf8_str_is_empty in text:ref<Utf8String> view:Utf8Str@text empty?:word ok 
   return ok
 end
 
+# Both ends of a live view already lie on character boundaries. Every other
+# checked position is interior, so only its byte's continuation tag matters.
+private proc view_boundary in text:ref<Utf8String> first:word stop:word pos:word result?:word ok = result err =
+  locals byte:word
+  eq pos first -> edge upper
+upper:
+  eq pos stop -> edge inside
+inside:
+  call utf8_string_byte text pos byte ?
+  and byte byte 192
+  select.eq result byte 128 0 1
+  return ok
+edge:
+  set result 1
+  return ok
+end
+
 proc utf8_str_is_char_boundary in text:ref<Utf8String> view:Utf8Str@text index:word result?:word ok = result err =
   locals first:word stop:word size:word absolute:word
   unpack view first stop
@@ -37,7 +54,7 @@ at_end:
   jump done
 inside:
   add absolute first index
-  call utf8_string_is_char_boundary text absolute result else refused
+  call view_boundary text first stop absolute result else refused
 done:
   pack view first stop
   return ok
@@ -70,11 +87,14 @@ proc utf8_str_get in text:ref<Utf8String> view:Utf8Str@text lo:word hi:word part
   le hi size else refused
   add start first lo
   add end first hi
-  call utf8_string_is_char_boundary text start boundary else refused
+  call view_boundary text first stop start boundary else refused
   eq boundary 1 else refused
+  eq start end -> build upper
+upper:
   drop boundary
-  call utf8_string_is_char_boundary text end boundary else refused
+  call view_boundary text first stop end boundary else refused
   eq boundary 1 else refused
+build:
   pack part start end
   pack view first stop
   return ok
@@ -89,7 +109,7 @@ proc utf8_str_split_at_checked in text:ref<Utf8String> view:Utf8Str@text mid:wor
   sub size stop first
   le mid size else refused
   add cut first mid
-  call utf8_string_is_char_boundary text cut boundary else refused
+  call view_boundary text first stop cut boundary else refused
   eq boundary 1 else refused
   set lo first
   set hi stop
