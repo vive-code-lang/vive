@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "format": "lossless normalized command/observation replay",
+  "base_report": "surface-result-row-branches.json",
+  "replace_top_level": {
+    "source_revision": "f6e374d3481e16383b2e61f354e0e2a639e39fca",
+    "core_tools_built_from": "f6e374d3481e16383b2e61f354e0e2a639e39fca",
+    "scope": "isolated provider-scoped result row; public loader unchanged",
+    "candidate": "scoped-branches"
+  }
+}
