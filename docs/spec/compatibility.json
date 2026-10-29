@@ -662,7 +662,7 @@
       "id": "rust-values",
       "entry": "Vive.Values.Rust.emit / nativeRust export",
       "status": "implemented-readonly",
-      "excludes": "non-64-bit targets, owned or mutable formals, non-word locals, returned references, recursive calls, foreign procedures, explicit faults and unsupported operations"
+      "excludes": "non-64-bit targets, owned or mutable formals, locals other than words or immutable byte literals, returned references, recursive calls, foreign procedures, explicit faults and unsupported operations"
     },
     {
       "id": "owning-rust-host",
@@ -1817,7 +1817,7 @@
       "profile": "rust-values",
       "kind": "negative",
       "procedure": "root32",
-      "diagnostic": "word locals",
+      "diagnostic": "word or immutable byte literal locals",
       "contracts": [
         "VC-013",
         "VC-016"
@@ -2185,7 +2185,7 @@
       "profile": "rust-values",
       "kind": "negative",
       "procedure": "raw_first",
-      "diagnostic": "borrowed Rust export needs word locals",
+      "diagnostic": "borrowed Rust export needs word or immutable byte literal locals",
       "contracts": [
         "VC-013"
       ]
