@@ -1,0 +1,63 @@
+{
+  "status": "frozen Surface source controls before full-flow receiver",
+  "native_base": "../native-cases.json",
+  "strategies": [
+    "inline",
+    "shared"
+  ],
+  "variants": [
+    {
+      "id": "baseline"
+    },
+    {
+      "id": "same-type-wrong-value",
+      "old": "Total(left)*257",
+      "new": "Total(left)*256",
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "id": "trap-with-two-held",
+      "prefix": "domain Tiny = 0..0;\n",
+      "old": "Ok(second) => {",
+      "new": "Ok(second) => {\n          guard := Tiny(x);",
+      "trap_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    }
+  ],
+  "rejections": [
+    {
+      "id": "copy-owner",
+      "old": "match make_choice(b,y) {",
+      "new": "alias := first;\n      match make_choice(b,y) {",
+      "code": "S_RESOURCE"
+    },
+    {
+      "id": "consume-outer-first",
+      "old": "match take_choice(second) {",
+      "new": "match take_choice(first) {",
+      "code": "S_RESOURCE"
+    },
+    {
+      "id": "consume-second-again",
+      "old": "match take_choice(first) {",
+      "new": "match take_choice(second) {",
+      "code": "S_RESOURCE"
+    },
+    {
+      "id": "public-owner-acquisition",
+      "old": "make_choice(arm:Arm",
+      "new": "pub make_choice(arm:Arm",
+      "code": "S_RESOURCE"
+    }
+  ],
+  "limits": "Existing opaque synchronous owner profile with an authored monomorphic Core facade. Full facade and adapter source must count. Library carrier allocation and physical descriptor evidence only; no general owning sum, inline alternative, borrowed escape, native fault handling or new host grant. Reference/intermediate checkpoints remain a separate gate."
+}

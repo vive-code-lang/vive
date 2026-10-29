@@ -1,0 +1,84 @@
+{
+  "status": "counted",
+  "surface_source_and_tools": "86bb576437baef9ce5d32bdeb798a33b009d181c",
+  "core_source_and_tools": "fd5d77fbdb269138827d5cec76f9b6c26d168e3f",
+  "tokenizer_version": "0.12.0",
+  "authored_paths": {
+    "surface": [
+      "surface/tests/resources/stored-choice/surface/client.vive",
+      "surface/tests/resources/stored-choice/surface/provider.vive",
+      "surface/tests/resources/stored-choice/surface/entry.vive.inc"
+    ],
+    "core": [
+      "core/bench/resource/escaping-choice/client.vive"
+    ]
+  },
+  "shared_paths": [
+    "core/bench/resource/escaping-choice/choice.vive",
+    "core/bench/resource/escaping-choice/handles.vive",
+    "core/bench/resource/escaping-choice/host.c",
+    "core/bench/resource/escaping-choice/provider.c",
+    "core/bench/resource/escaping-choice/allocations.h"
+  ],
+  "observations": "Six selected physical inputs agree; Surface domain/trap behavior is additional and not fully matched by the Core control",
+  "gate_status": "ineligible: full semantic and whole-agent gates remain open",
+  "tokenizers": {
+    "cl100k_base": {
+      "surface": {
+        "files": {
+          "surface/tests/resources/stored-choice/surface/client.vive": 309,
+          "surface/tests/resources/stored-choice/surface/provider.vive": 403,
+          "surface/tests/resources/stored-choice/surface/entry.vive.inc": 100
+        },
+        "total": 812
+      },
+      "core": {
+        "files": {
+          "core/bench/resource/escaping-choice/client.vive": 404
+        },
+        "total": 404
+      },
+      "shared": {
+        "files": {
+          "core/bench/resource/escaping-choice/choice.vive": 399,
+          "core/bench/resource/escaping-choice/handles.vive": 290,
+          "core/bench/resource/escaping-choice/host.c": 453,
+          "core/bench/resource/escaping-choice/provider.c": 560,
+          "core/bench/resource/escaping-choice/allocations.h": 236
+        },
+        "total": 1938
+      },
+      "surface_over_core_authored": 2.00990099009901,
+      "surface_over_core_with_shared": 1.1742100768573869
+    },
+    "o200k_base": {
+      "surface": {
+        "files": {
+          "surface/tests/resources/stored-choice/surface/client.vive": 309,
+          "surface/tests/resources/stored-choice/surface/provider.vive": 402,
+          "surface/tests/resources/stored-choice/surface/entry.vive.inc": 100
+        },
+        "total": 811
+      },
+      "core": {
+        "files": {
+          "core/bench/resource/escaping-choice/client.vive": 404
+        },
+        "total": 404
+      },
+      "shared": {
+        "files": {
+          "core/bench/resource/escaping-choice/choice.vive": 398,
+          "core/bench/resource/escaping-choice/handles.vive": 289,
+          "core/bench/resource/escaping-choice/host.c": 453,
+          "core/bench/resource/escaping-choice/provider.c": 563,
+          "core/bench/resource/escaping-choice/allocations.h": 240
+        },
+        "total": 1943
+      },
+      "surface_over_core_authored": 2.007425742574257,
+      "surface_over_core_with_shared": 1.1734128674904134
+    }
+  },
+  "limits": "Offline source inventory only. Include the Core facade and scalar ABI adapter. Imports are literal authored paths; comments are retained. Shared sources include the same libraries and physical observer/provider. No retrieval, repair, agent usage, generated C, runtime/toolchain footprint or timing is measured. Ratios are not an efficiency acceptance result."
+}

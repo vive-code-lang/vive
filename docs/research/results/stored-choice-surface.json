@@ -1,0 +1,2448 @@
+{
+  "status": "passed",
+  "source_revision": "86bb576437baef9ce5d32bdeb798a33b009d181c",
+  "core_tools_built_from": "86bb576437baef9ce5d32bdeb798a33b009d181c",
+  "working_changes": [],
+  "route": "normal Surface CLI through existing opaque owner profile",
+  "source_files": [
+    "surface/tests/resources/stored-choice/surface/client.vive",
+    "surface/tests/resources/stored-choice/surface/provider.vive",
+    "surface/tests/resources/stored-choice/surface/entry.vive.inc"
+  ],
+  "commands": [
+    {
+      "label": "clang-version",
+      "argv": [
+        "clang-18",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n"
+    },
+    {
+      "label": "baseline-surface-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/baseline/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 4, \"core_admission\": \"not-run\"}\n"
+    },
+    {
+      "label": "baseline-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/baseline/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/baseline/inline/emitted.vive",
+        "--map",
+        "$RUNS/baseline/inline/mapping.json"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-inline-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/baseline/inline/entry.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 18 typed procedures\n"
+    },
+    {
+      "label": "baseline-inline-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/baseline/inline/entry.vive",
+        "escape_two",
+        "vive_escape_two",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 17245
+    },
+    {
+      "label": "baseline-inline-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline/inline",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/baseline/inline/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-inline-O0-run",
+      "argv": [
+        "$RUNS/baseline/inline/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1810 2 2 8 8 2 2 21\n1 1810 2 2 8 16 3 3 231\n1 1810 2 2 16 8 3 3 312\n1 1810 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "baseline-inline-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline/inline",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/baseline/inline/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-inline-O2-run",
+      "argv": [
+        "$RUNS/baseline/inline/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1810 2 2 8 8 2 2 21\n1 1810 2 2 8 16 3 3 231\n1 1810 2 2 16 8 3 3 312\n1 1810 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "baseline-inline-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline/inline",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/baseline/inline/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-inline-sanitized-run",
+      "argv": [
+        "$RUNS/baseline/inline/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1810 2 2 8 8 2 2 21\n1 1810 2 2 8 16 3 3 231\n1 1810 2 2 16 8 3 3 312\n1 1810 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "baseline-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/baseline/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/baseline/shared/emitted.vive",
+        "--map",
+        "$RUNS/baseline/shared/mapping.json"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-shared-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/baseline/shared/entry.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 18 typed procedures\n"
+    },
+    {
+      "label": "baseline-shared-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/baseline/shared/entry.vive",
+        "escape_two",
+        "vive_escape_two",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 17245
+    },
+    {
+      "label": "baseline-shared-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline/shared",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/baseline/shared/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-shared-O0-run",
+      "argv": [
+        "$RUNS/baseline/shared/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1810 2 2 8 8 2 2 21\n1 1810 2 2 8 16 3 3 231\n1 1810 2 2 16 8 3 3 312\n1 1810 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "baseline-shared-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline/shared",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/baseline/shared/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-shared-O2-run",
+      "argv": [
+        "$RUNS/baseline/shared/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1810 2 2 8 8 2 2 21\n1 1810 2 2 8 16 3 3 231\n1 1810 2 2 16 8 3 3 312\n1 1810 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "baseline-shared-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline/shared",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/baseline/shared/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-shared-sanitized-run",
+      "argv": [
+        "$RUNS/baseline/shared/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1810 2 2 8 8 2 2 21\n1 1810 2 2 8 16 3 3 231\n1 1810 2 2 16 8 3 3 312\n1 1810 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "same-type-wrong-value-surface-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/same-type-wrong-value/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 4, \"core_admission\": \"not-run\"}\n"
+    },
+    {
+      "label": "same-type-wrong-value-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/same-type-wrong-value/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/same-type-wrong-value/inline/emitted.vive",
+        "--map",
+        "$RUNS/same-type-wrong-value/inline/mapping.json"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "same-type-wrong-value-inline-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/same-type-wrong-value/inline/entry.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 18 typed procedures\n"
+    },
+    {
+      "label": "same-type-wrong-value-inline-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/same-type-wrong-value/inline/entry.vive",
+        "escape_two",
+        "vive_escape_two",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 17245
+    },
+    {
+      "label": "same-type-wrong-value-inline-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-type-wrong-value/inline",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/same-type-wrong-value/inline/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "same-type-wrong-value-inline-O0-run",
+      "argv": [
+        "$RUNS/same-type-wrong-value/inline/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1803 2 2 8 8 2 2 21\n1 1803 2 2 8 16 3 3 231\n1 1803 2 2 16 8 3 3 312\n1 1803 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "same-type-wrong-value-inline-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-type-wrong-value/inline",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/same-type-wrong-value/inline/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "same-type-wrong-value-inline-O2-run",
+      "argv": [
+        "$RUNS/same-type-wrong-value/inline/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1803 2 2 8 8 2 2 21\n1 1803 2 2 8 16 3 3 231\n1 1803 2 2 16 8 3 3 312\n1 1803 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "same-type-wrong-value-inline-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-type-wrong-value/inline",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/same-type-wrong-value/inline/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "same-type-wrong-value-inline-sanitized-run",
+      "argv": [
+        "$RUNS/same-type-wrong-value/inline/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1803 2 2 8 8 2 2 21\n1 1803 2 2 8 16 3 3 231\n1 1803 2 2 16 8 3 3 312\n1 1803 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "same-type-wrong-value-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/same-type-wrong-value/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/same-type-wrong-value/shared/emitted.vive",
+        "--map",
+        "$RUNS/same-type-wrong-value/shared/mapping.json"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "same-type-wrong-value-shared-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/same-type-wrong-value/shared/entry.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 18 typed procedures\n"
+    },
+    {
+      "label": "same-type-wrong-value-shared-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/same-type-wrong-value/shared/entry.vive",
+        "escape_two",
+        "vive_escape_two",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 17245
+    },
+    {
+      "label": "same-type-wrong-value-shared-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-type-wrong-value/shared",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/same-type-wrong-value/shared/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "same-type-wrong-value-shared-O0-run",
+      "argv": [
+        "$RUNS/same-type-wrong-value/shared/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1803 2 2 8 8 2 2 21\n1 1803 2 2 8 16 3 3 231\n1 1803 2 2 16 8 3 3 312\n1 1803 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "same-type-wrong-value-shared-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-type-wrong-value/shared",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/same-type-wrong-value/shared/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "same-type-wrong-value-shared-O2-run",
+      "argv": [
+        "$RUNS/same-type-wrong-value/shared/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1803 2 2 8 8 2 2 21\n1 1803 2 2 8 16 3 3 231\n1 1803 2 2 16 8 3 3 312\n1 1803 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "same-type-wrong-value-shared-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-type-wrong-value/shared",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/same-type-wrong-value/shared/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "same-type-wrong-value-shared-sanitized-run",
+      "argv": [
+        "$RUNS/same-type-wrong-value/shared/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1803 2 2 8 8 2 2 21\n1 1803 2 2 8 16 3 3 231\n1 1803 2 2 16 8 3 3 312\n1 1803 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "trap-with-two-held-surface-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/trap-with-two-held/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 4, \"core_admission\": \"not-run\"}\n"
+    },
+    {
+      "label": "trap-with-two-held-inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/trap-with-two-held/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/trap-with-two-held/inline/emitted.vive",
+        "--map",
+        "$RUNS/trap-with-two-held/inline/mapping.json"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "trap-with-two-held-inline-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/trap-with-two-held/inline/entry.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 18 typed procedures\n"
+    },
+    {
+      "label": "trap-with-two-held-inline-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/trap-with-two-held/inline/entry.vive",
+        "escape_two",
+        "vive_escape_two",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 17781
+    },
+    {
+      "label": "trap-with-two-held-inline-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/trap-with-two-held/inline",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/trap-with-two-held/inline/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "trap-with-two-held-inline-O0-run",
+      "argv": [
+        "$RUNS/trap-with-two-held/inline/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "0 18446744073709551615 2 2 8 8 2 2 21\n0 18446744073709551615 2 2 8 16 3 3 231\n0 18446744073709551615 2 2 16 8 3 3 312\n0 18446744073709551615 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "trap-with-two-held-inline-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/trap-with-two-held/inline",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/trap-with-two-held/inline/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "trap-with-two-held-inline-O2-run",
+      "argv": [
+        "$RUNS/trap-with-two-held/inline/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "0 18446744073709551615 2 2 8 8 2 2 21\n0 18446744073709551615 2 2 8 16 3 3 231\n0 18446744073709551615 2 2 16 8 3 3 312\n0 18446744073709551615 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "trap-with-two-held-inline-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/trap-with-two-held/inline",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/trap-with-two-held/inline/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "trap-with-two-held-inline-sanitized-run",
+      "argv": [
+        "$RUNS/trap-with-two-held/inline/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "0 18446744073709551615 2 2 8 8 2 2 21\n0 18446744073709551615 2 2 8 16 3 3 231\n0 18446744073709551615 2 2 16 8 3 3 312\n0 18446744073709551615 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "trap-with-two-held-shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/trap-with-two-held/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/trap-with-two-held/shared/emitted.vive",
+        "--map",
+        "$RUNS/trap-with-two-held/shared/mapping.json"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "trap-with-two-held-shared-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/trap-with-two-held/shared/entry.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 18 typed procedures\n"
+    },
+    {
+      "label": "trap-with-two-held-shared-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/trap-with-two-held/shared/entry.vive",
+        "escape_two",
+        "vive_escape_two",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 17781
+    },
+    {
+      "label": "trap-with-two-held-shared-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/trap-with-two-held/shared",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/trap-with-two-held/shared/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "trap-with-two-held-shared-O0-run",
+      "argv": [
+        "$RUNS/trap-with-two-held/shared/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "0 18446744073709551615 2 2 8 8 2 2 21\n0 18446744073709551615 2 2 8 16 3 3 231\n0 18446744073709551615 2 2 16 8 3 3 312\n0 18446744073709551615 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "trap-with-two-held-shared-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/trap-with-two-held/shared",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/trap-with-two-held/shared/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "trap-with-two-held-shared-O2-run",
+      "argv": [
+        "$RUNS/trap-with-two-held/shared/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "0 18446744073709551615 2 2 8 8 2 2 21\n0 18446744073709551615 2 2 8 16 3 3 231\n0 18446744073709551615 2 2 16 8 3 3 312\n0 18446744073709551615 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "trap-with-two-held-shared-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/trap-with-two-held/shared",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/trap-with-two-held/shared/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "trap-with-two-held-shared-sanitized-run",
+      "argv": [
+        "$RUNS/trap-with-two-held/shared/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "0 18446744073709551615 2 2 8 8 2 2 21\n0 18446744073709551615 2 2 8 16 3 3 231\n0 18446744073709551615 2 2 16 8 3 3 312\n0 18446744073709551615 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "copy-owner",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/copy-owner.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_RESOURCE\", \"message\": \"owner use requires an edit/take argument\", \"line\": 15, \"column\": 16}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "consume-outer-first",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/consume-outer-first.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_RESOURCE\", \"message\": \"consume the innermost live owner first\", \"line\": 23, \"column\": 29}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "consume-second-again",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/consume-second-again.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_RESOURCE\", \"message\": \"owner is unavailable or already consumed\", \"line\": 31, \"column\": 33}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "public-owner-acquisition",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/public-owner-acquisition.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/surface/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_RESOURCE\", \"message\": \"owner results require a private acquisition prototype\", \"line\": 8, \"column\": 5}}\n",
+      "stdout": ""
+    }
+  ],
+  "runs": [
+    {
+      "variant": "baseline",
+      "strategy": "inline",
+      "mode": "O0",
+      "observations": [
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": []
+    },
+    {
+      "variant": "baseline",
+      "strategy": "inline",
+      "mode": "O2",
+      "observations": [
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": []
+    },
+    {
+      "variant": "baseline",
+      "strategy": "inline",
+      "mode": "sanitized",
+      "observations": [
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": []
+    },
+    {
+      "variant": "baseline",
+      "strategy": "shared",
+      "mode": "O0",
+      "observations": [
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": []
+    },
+    {
+      "variant": "baseline",
+      "strategy": "shared",
+      "mode": "O2",
+      "observations": [
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": []
+    },
+    {
+      "variant": "baseline",
+      "strategy": "shared",
+      "mode": "sanitized",
+      "observations": [
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": []
+    },
+    {
+      "variant": "same-type-wrong-value",
+      "strategy": "inline",
+      "mode": "O0",
+      "observations": [
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "same-type-wrong-value",
+      "strategy": "inline",
+      "mode": "O2",
+      "observations": [
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "same-type-wrong-value",
+      "strategy": "inline",
+      "mode": "sanitized",
+      "observations": [
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "same-type-wrong-value",
+      "strategy": "shared",
+      "mode": "O0",
+      "observations": [
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "same-type-wrong-value",
+      "strategy": "shared",
+      "mode": "O2",
+      "observations": [
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "same-type-wrong-value",
+      "strategy": "shared",
+      "mode": "sanitized",
+      "observations": [
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "trap-with-two-held",
+      "strategy": "inline",
+      "mode": "O0",
+      "observations": [
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "trap-with-two-held",
+      "strategy": "inline",
+      "mode": "O2",
+      "observations": [
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "trap-with-two-held",
+      "strategy": "inline",
+      "mode": "sanitized",
+      "observations": [
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "trap-with-two-held",
+      "strategy": "shared",
+      "mode": "O0",
+      "observations": [
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "trap-with-two-held",
+      "strategy": "shared",
+      "mode": "O2",
+      "observations": [
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "trap-with-two-held",
+      "strategy": "shared",
+      "mode": "sanitized",
+      "observations": [
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "changed_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    }
+  ],
+  "refusals": [
+    {
+      "id": "copy-owner",
+      "diagnostic": {
+        "code": "S_RESOURCE",
+        "message": "owner use requires an edit/take argument",
+        "line": 15,
+        "column": 16
+      }
+    },
+    {
+      "id": "consume-outer-first",
+      "diagnostic": {
+        "code": "S_RESOURCE",
+        "message": "consume the innermost live owner first",
+        "line": 23,
+        "column": 29
+      }
+    },
+    {
+      "id": "consume-second-again",
+      "diagnostic": {
+        "code": "S_RESOURCE",
+        "message": "owner is unavailable or already consumed",
+        "line": 31,
+        "column": 33
+      }
+    },
+    {
+      "id": "public-owner-acquisition",
+      "diagnostic": {
+        "code": "S_RESOURCE",
+        "message": "owner results require a private acquisition prototype",
+        "line": 8,
+        "column": 5
+      }
+    }
+  ],
+  "native_execution": true,
+  "reference_execution": false,
+  "general_stored_sum_admission": false,
+  "limits": "Existing opaque synchronous owner profile with an authored monomorphic Core facade. Full facade and adapter source must count. Library carrier allocation and physical descriptor evidence only; no general owning sum, inline alternative, borrowed escape, native fault handling or new host grant. Reference/intermediate checkpoints remain a separate gate.",
+  "baseline_observations": 36,
+  "wrong_value_control_calls": 36,
+  "wrong_values_detected": 24,
+  "trap_control_calls": 36,
+  "two_held_traps": 24
+}
