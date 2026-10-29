@@ -160,8 +160,13 @@ proc utf8_char_indices_next in text:ref<Utf8String> chars:Utf8Chars@text index?:
   unpack chars start front back
   lt front back else empty
   call utf8_string_byte text front byte else empty
-  call utf8_lead byte code tails else empty
   add pos front 1
+  lt byte 128 -> ascii classify
+ascii:
+  pack scalar byte
+  jump finish
+classify:
+  call utf8_lead byte code tails else empty
 tail:
   eq tails 0 -> done continuation
 continuation:
@@ -174,8 +179,9 @@ continuation:
   sub tails tails 1
   jump tail
 done:
-  sub index front start
   pack scalar code
+finish:
+  sub index front start
   set front pos
   pack chars start front back
   return ok
@@ -188,12 +194,20 @@ proc utf8_char_indices_next_back in text:ref<Utf8String> chars:Utf8Chars@text in
   locals start:word front:word back:word pos:word byte:word tag:word acc:word shift:word high:word tails:word
   unpack chars start front back
   lt front back else empty
-  set pos back
+  sub pos back 1
+  call utf8_string_byte text pos byte else empty
+  lt byte 128 -> ascii multibyte
+ascii:
+  pack scalar byte
+  jump finish
+multibyte:
   set acc 0
   set shift 0
+  jump classify
 previous:
   sub pos pos 1
   call utf8_string_byte text pos byte else empty
+classify:
   and tag byte 192
   eq tag 128 -> continuation lead
 continuation:
@@ -207,8 +221,9 @@ lead:
   call utf8_lead byte high tails else empty
   shl high high shift
   or acc acc high
-  sub index pos start
   pack scalar acc
+finish:
+  sub index pos start
   set back pos
   pack chars start front back
   return ok
