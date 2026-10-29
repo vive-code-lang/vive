@@ -1,16 +1,9 @@
 import Vive.IEEE.Sqrt
+import Vive.IEEE.Format
 
 /-! Executable scalar IEEE reference. Finite intermediates use unbounded integers.
     A finite input represents significand × 2^scale. -/
 namespace Vive.IEEE
-
-inductive Precision where | binary32 | binary64
-  deriving Repr, DecidableEq, Inhabited
-
-def Precision.spelling : Precision → String | .binary32 => "f32" | .binary64 => "f64"
-
-inductive Binary where | add | sub | mul | div
-  deriving Repr, Inhabited
 
 def Precision.fractionBits : Precision → Nat | .binary32 => 23 | .binary64 => 52
 def Precision.exponentBits : Precision → Nat | .binary32 => 8 | .binary64 => 11
