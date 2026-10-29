@@ -113,6 +113,7 @@ done:
   drop rows
   return ok
 bad_dest:
+  drop result
   drop dest
 failed:
   drop between
