@@ -1,0 +1,127 @@
+{
+  "status": "frozen before canonical result-row implementation",
+  "canonical_order": [
+    "first",
+    "second"
+  ],
+  "source": "module settlement; finish = core.close_ready() { return (first:1, second:2); }",
+  "permuted": "module settlement; finish = core.close_ready() { return (second:2, first:1); }",
+  "header_control": "module settlement; finish -> (first, second) = core.close_ready() { return (first:1, second:2); }",
+  "crossing_rename": "module settlement; finish = core.close_ready() { return (zeta:1, second:2); }",
+  "crossing_order": [
+    "second",
+    "zeta"
+  ],
+  "crossing_words": [
+    2,
+    1
+  ],
+  "refusals": [
+    {
+      "id": "duplicate-label",
+      "source": "module settlement; finish = core.close_ready() { return (first:1, first:2); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "literal-without-label",
+      "source": "module settlement; finish = core.close_ready() { return (1, 2); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "explicit-header",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { return (first:1, second:2); }",
+      "code": "S_TREE_SCOPE"
+    },
+    {
+      "id": "root-collision",
+      "source": "module settlement; finish = core.close_ready() { return (slot:1, second:2); }",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "provider-collision",
+      "source": "module settlement; finish = core.close_ready() { return (ready:1, second:2); }",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "label-as-value",
+      "source": "module settlement; finish = core.close_ready() { return (first:second, second:2); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "nonword-value",
+      "source": "module settlement; finish = core.close_ready() { return (first:slot, second:2); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "too-large",
+      "source": "module settlement; finish = core.close_ready() { return (first:4294967296, second:2); }",
+      "code": "S_TREE_WORD"
+    },
+    {
+      "id": "different-branch-set",
+      "source": "module settlement; finish = core.close_ready() { core.fixture_choice() { return (first:7, second:11); } else { return (third:13, second:19); } }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "missing-branch-label",
+      "source": "module settlement; finish = core.close_ready() { core.fixture_choice() { return (first:7, second:11); } else { return (first:13); } }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "bare-word-in-row",
+      "source": "module settlement; finish = core.close_ready() { a := 1; return (first:2, a); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "unreturned-duty",
+      "source": "module settlement; finish = core.late_ack() { return (first:1, second:2); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "same-source-twice",
+      "source": "module settlement; finish = core.close_ready() { a := 1; return (first:a, second:a); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "moved-source-also-bare",
+      "source": "module settlement; finish = core.close_ready() { a := 1; return (first:a, second:2, a); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "sibling-local-collision",
+      "source": "module settlement; finish = core.close_ready() { return (first:1, second:2); } else { first := 1; return (first); }",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "labels-on-refusal",
+      "source": "module settlement; finish = core.close_ready() { return (first:1, second:2); } else { return (first:7, second:11); }",
+      "code": "S_TREE_RETURN"
+    }
+  ],
+  "distinct_branches": {
+    "source": "module settlement; finish = core.close_ready() { core.fixture_choice() { return (first:7, second:11); } else { return (first:13, second:19); } }",
+    "helper": "proc fixture_choice in slot:slice<word> ok = err =\n  return ok\nend\n",
+    "success_words": [
+      7,
+      11
+    ],
+    "child_refusal_words": [
+      13,
+      19
+    ],
+    "wrong_success_words": [
+      11,
+      7
+    ],
+    "wrong_child_words": [
+      19,
+      13
+    ],
+    "initial_refusal_words": [],
+    "native_refusal_sentinels": [
+      17,
+      29
+    ]
+  },
+  "limits": "Canonical labels are interface fields. Crossing renames intentionally change the private contract, not an alpha rename. No public loader admission or whole-agent efficiency claim."
+}
