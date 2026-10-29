@@ -45,7 +45,9 @@ def find? (p : Checked) (proc : CheckedProc) (names : List String)
     The resident kernel still runs from the ordinary checked call edge. -/
 def streamAt? {p : CheckedProc} (kernels : List (String × StreamPlan))
     (site : BoundedCopy.Site p) : Option (Nat × StreamPlan) := do
-  let callee ← Sha256.streamCallee? site
-  return (site.head, ← kernels.lookup callee)
+  let call ← BoundedCopy.blockCall? site
+  let plan ← kernels.lookup call.callee
+  guard (call.start == plan.start && call.stop == plan.stop)
+  return (site.head, plan)
 
 end Vive.Std.WordBlocks
