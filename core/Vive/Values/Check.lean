@@ -261,22 +261,28 @@ private def checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
     unless localSlot.ty.isScalar do requireState d s i false
     i := i + 1
 
-private def joinLive (slots : Array Slot) (old incoming : Live) : Result Live := do
+private def joinDifferent (slots : Array Slot) (i : Nat) (old incoming : SlotState) : Result SlotState := do
+  if let .borrowed parent _ := old then
+    if incoming.origin? == some parent then return .borrowed parent
+  let slot := slots[i]!
+  if slot.ty matches .ref _ | .slice _ then
+    if let some joined := old.joinReads? incoming slots.size then return joined
+  unless slot.ty.isScalar do throw s!"different ownership states for '{slot.name}' at join"
+  return .maybeScalar
+
+/-- `none` means that the incoming state leaves the previous join unchanged. -/
+private def joinLive (slots : Array Slot) (old incoming : Live) : Result (Option Live) := do
   let mut result := old
+  let mut changed := false
   for i in [:slots.size] do
-    if old[i]! != incoming[i]! then
-      if let .borrowed parent _ := old[i]! then
-        if incoming[i]!.origin? == some parent then
-          result := result.set! i (.borrowed parent)
-          continue
-      let slot := slots[i]!
-      if slot.ty matches .ref _ | .slice _ then
-        if let some joined := old[i]!.joinReads? incoming[i]! slots.size then
-          result := result.set! i joined
-          continue
-      unless slot.ty.isScalar do throw s!"different ownership states for '{slot.name}' at join"
-      result := result.set! i .maybeScalar
-  return result
+    let previous := old[i]!
+    let next := incoming[i]!
+    if previous != next then
+      let joined ← joinDifferent slots i previous next
+      if previous != joined then
+        result := result.set! i joined
+        changed := true
+  return if changed then some result else none
 
 /-- At a join, affine occupancy and exact scoped positions must agree. A
     shared reference or slice retains the union of its possible parents. -/
@@ -295,8 +301,8 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
     let loc := d.body[pc]!.location
     let mut s := incoming
     if let some old := seen[pc]! then
-      s ← atSource loc (joinLive slots old incoming)
-      if old == s then continue
+      let some joined ← atSource loc (joinLive slots old incoming) | continue
+      s := joined
     seen := seen.set! pc (some s)
     match code[pc]! with
     | .ret ok => atSource loc (checkReturn d s ok)
@@ -307,8 +313,10 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
       -- A failed window preflight hasn't transferred any arguments. The shared
       -- refusal edge must admit both that state and the callee's declared exit.
       let onNo ← match op with
-        | .call _ _ _ (_ :: _) => atSource loc ((joinLive slots s onNo).mapError
+        | .call _ _ _ (_ :: _) => do
+          let joined ← atSource loc ((joinLive slots s onNo).mapError
             (fun e => "window preflight and call refusal: " ++ e))
+          pure (joined.getD s)
         | _ => pure onNo
       work := (yes, onYes) :: work
       if op.canTakeFailure && !vacancies.any (·.provesPut pc op) then
