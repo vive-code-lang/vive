@@ -20,6 +20,21 @@ the minimum 2x whole-agent gate; no new backend or mandatory runtime is selected
 | Next bounded proof step | Validate one lowering rule against its intended statement and both ownership exits | Translation evidence identifies its assumptions; proof-only changes preserve the selected native artifact; no proof runtime in deployment |
 | Later | Broader resources, richer layouts and optional pure fork/join trials | Independent RP-family and protocol tests; refusal/partial-effect/alias behavior preserved; full deployment, skew and fallback costs justify expansion |
 
+The first finite gate is now qualified: five isolated source forms pass 945
+native and 315 Reference observations, and the shared-join follow-up preserves
+the entire matrix. The normal loader remains closed. The
+[complete cost inventory](tests/resources/failure-scope/COSTS.md) gives about
+2.09–2.18x comment-free client compression, but only about 9–10% fewer tokens
+when all common fixture source is charged. Actual agent retrieval/edit cost and
+compiler phase timing remain unmeasured; the whole-agent minimum is open.
+
+Next attack those total costs with matched closed-interface retrieval and one
+small interval-fact translation pilot. Preserve foreign/output guards and use
+bounds only after validation; freeze overflow, mutation and resource-trap controls
+before guard sharing. The current O2 Surface fixture still has 160 more text
+bytes than its manual Core counterpart. This is an investigation target, not an
+implemented optimization or a production deployment comparison.
+
 The additional finalizer matrix crosses `keep`/`replace`, primary `Err(0)`/`Err(2)`
 and older cleanup success/refusal. A consuming inner finalizer returning `Err(5)`
 outside Code 0..4 must trap after consuming once, then settle the older owner

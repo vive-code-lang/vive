@@ -307,9 +307,9 @@
       "surface/tests/resources/failure-scope"
     ],
     "next": [
-      "Measure complete source/provider/context costs and expansion overhead; the whole-agent minimum remains open",
       "Prepare the paired admission review with Core before enabling any normal using spelling",
-      "Extend fresh independent resource cases and translation obligations without weakening existing guards or custody"
+      "Extend fresh independent resource cases and translation obligations without weakening existing guards or custody",
+      "Measure matched closed-interface retrieval/edit tasks and investigate a bounded numeric-fact translation rule with independent overflow/provider/resource controls"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -957,7 +957,17 @@
         "source_syntax": "unchanged",
         "native_fixture_text": "unchanged; no native size/timing gain claimed"
       },
-      "additional_unit_only_source_neighbors": 6
+      "additional_unit_only_source_neighbors": 6,
+      "cost_inventory": {
+        "status": "offline-public-development-screen-not-agent-gate",
+        "guide": "surface/tests/resources/failure-scope/COSTS.md",
+        "before": "docs/research/results/failure-scope-costs-before.json",
+        "after": "docs/research/results/failure-scope-costs-after.json",
+        "comment_free_client_ratio": "about 0.459-0.479 across the two main forms/tokenizers",
+        "raw_with_shared_fixture_ratio": "about 0.900-0.906; no amortization assumed",
+        "whole_agent_measured": false,
+        "native_text_gain": false
+      }
     },
     "cross_layer_research": {
       "study": "docs/research/bend-2-source-study.md",

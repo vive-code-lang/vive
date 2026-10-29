@@ -88,6 +88,11 @@ Core reviewed both-exit consumption and invalid-error trapping at `dfebf86f` and
 supports those bounded semantics. Its additional invalid outer-finalizer and
 consumed-take observations remain peer evidence; exact artifacts were requested
 before local replay. Public admission and whole-agent costs remain separate.
+The [complete cost inventory](tests/resources/failure-scope/COSTS.md) records
+about 2.09–2.18x comment-free main-client compression. Charging shared fixture
+source leaves ratios around 0.90; actual whole-agent cost and compiler timing
+remain unmeasured. The next cost work is matched closed retrieval/edit tasks and
+a bounded numeric-fact pilot, preserving all provider guards.
 
 The peer's
 exact 455-token guarded scalar client is retained under `tests/resources/stored-choice/peer/`;

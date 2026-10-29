@@ -1,0 +1,460 @@
+{
+  "status": "counted",
+  "source_revision": "d61a54e0ef7e6f942782f26a5f4638fe6cc5d83e",
+  "qualified_revision": "b298066ed5a0fe0842e4b2b4a34228be1e788b54",
+  "tokenizer_version": "0.12.0",
+  "tokenizers": {
+    "o200k_base": {
+      "forms": [
+        {
+          "form": "explicit-replacement",
+          "policy": "replace",
+          "surface": 296,
+          "core": 637,
+          "canonical_surface": 296,
+          "canonical_core": 619,
+          "surface_over_core": 0.46467817896389324,
+          "canonical_surface_over_core": 0.4781906300484653,
+          "surface_over_core_with_shared": 0.9061640066042927,
+          "core_source": "surface/tests/resources/stored-choice/lossless/control.vive",
+          "checked_entry_api_minified_tokens": 128
+        },
+        {
+          "form": "explicit-preservation",
+          "policy": "keep",
+          "surface": 296,
+          "core": 661,
+          "canonical_surface": 296,
+          "canonical_core": 645,
+          "surface_over_core": 0.44780635400907715,
+          "canonical_surface_over_core": 0.45891472868217054,
+          "surface_over_core_with_shared": 0.9002186987424823,
+          "core_source": "surface/tests/resources/failure-scope/control-keep.vive",
+          "checked_entry_api_minified_tokens": 128
+        },
+        {
+          "form": "authored-temporary-name",
+          "policy": "replace",
+          "surface": 315,
+          "core": 637,
+          "canonical_surface": 315,
+          "canonical_core": 619,
+          "surface_over_core": 0.4945054945054945,
+          "canonical_surface_over_core": 0.5088852988691438,
+          "surface_over_core_with_shared": 0.9113924050632911,
+          "core_source": "surface/tests/resources/stored-choice/lossless/control.vive",
+          "checked_entry_api_minified_tokens": 128
+        },
+        {
+          "form": "explicit-return-replace",
+          "policy": "replace",
+          "surface": 317,
+          "core": 637,
+          "canonical_surface": 317,
+          "canonical_core": 619,
+          "surface_over_core": 0.4976452119309262,
+          "canonical_surface_over_core": 0.5121163166397416,
+          "surface_over_core_with_shared": 0.9119427627958173,
+          "core_source": "surface/tests/resources/stored-choice/lossless/control.vive",
+          "checked_entry_api_minified_tokens": 128
+        },
+        {
+          "form": "explicit-return-keep",
+          "policy": "keep",
+          "surface": 317,
+          "core": 661,
+          "canonical_surface": 317,
+          "canonical_core": 645,
+          "surface_over_core": 0.4795763993948563,
+          "canonical_surface_over_core": 0.49147286821705427,
+          "surface_over_core_with_shared": 0.9059595407326407,
+          "core_source": "surface/tests/resources/failure-scope/control-keep.vive",
+          "checked_entry_api_minified_tokens": 128
+        }
+      ],
+      "shared_files": {
+        "surface/tests/resources/stored-choice/lossless/provider.vive": {
+          "raw": 555,
+          "canonical_vive": 540
+        },
+        "core/bench/resource/escaping-choice/choice.vive": {
+          "raw": 398,
+          "canonical_vive": 386
+        },
+        "core/bench/resource/escaping-choice/handles.vive": {
+          "raw": 289,
+          "canonical_vive": 289
+        },
+        "surface/tests/resources/stored-choice/lossless/provider.c": {
+          "raw": 1118,
+          "canonical_vive": null
+        },
+        "surface/tests/resources/stored-choice/lossless/host.c": {
+          "raw": 397,
+          "canonical_vive": null
+        },
+        "core/bench/resource/escaping-choice/allocations.h": {
+          "raw": 240,
+          "canonical_vive": null
+        }
+      },
+      "shared_total": 2997,
+      "complete_core_declaration_pretty_tokens": 1310,
+      "complete_core_declaration_minified_tokens": 1310
+    },
+    "cl100k_base": {
+      "forms": [
+        {
+          "form": "explicit-replacement",
+          "policy": "replace",
+          "surface": 296,
+          "core": 637,
+          "canonical_surface": 296,
+          "canonical_core": 618,
+          "surface_over_core": 0.46467817896389324,
+          "canonical_surface_over_core": 0.47896440129449835,
+          "surface_over_core_with_shared": 0.9060088202866593,
+          "core_source": "surface/tests/resources/stored-choice/lossless/control.vive",
+          "checked_entry_api_minified_tokens": 123
+        },
+        {
+          "form": "explicit-preservation",
+          "policy": "keep",
+          "surface": 296,
+          "core": 660,
+          "canonical_surface": 296,
+          "canonical_core": 644,
+          "surface_over_core": 0.4484848484848485,
+          "canonical_surface_over_core": 0.45962732919254656,
+          "surface_over_core_with_shared": 0.9003012873185429,
+          "core_source": "surface/tests/resources/failure-scope/control-keep.vive",
+          "checked_entry_api_minified_tokens": 123
+        },
+        {
+          "form": "authored-temporary-name",
+          "policy": "replace",
+          "surface": 317,
+          "core": 637,
+          "canonical_surface": 317,
+          "canonical_core": 618,
+          "surface_over_core": 0.4976452119309262,
+          "canonical_surface_over_core": 0.5129449838187702,
+          "surface_over_core_with_shared": 0.9117971334068358,
+          "core_source": "surface/tests/resources/stored-choice/lossless/control.vive",
+          "checked_entry_api_minified_tokens": 123
+        },
+        {
+          "form": "explicit-return-replace",
+          "policy": "replace",
+          "surface": 317,
+          "core": 637,
+          "canonical_surface": 317,
+          "canonical_core": 618,
+          "surface_over_core": 0.4976452119309262,
+          "canonical_surface_over_core": 0.5129449838187702,
+          "surface_over_core_with_shared": 0.9117971334068358,
+          "core_source": "surface/tests/resources/stored-choice/lossless/control.vive",
+          "checked_entry_api_minified_tokens": 123
+        },
+        {
+          "form": "explicit-return-keep",
+          "policy": "keep",
+          "surface": 317,
+          "core": 660,
+          "canonical_surface": 317,
+          "canonical_core": 644,
+          "surface_over_core": 0.4803030303030303,
+          "canonical_surface_over_core": 0.4922360248447205,
+          "surface_over_core_with_shared": 0.9060531361270885,
+          "core_source": "surface/tests/resources/failure-scope/control-keep.vive",
+          "checked_entry_api_minified_tokens": 123
+        }
+      ],
+      "shared_files": {
+        "surface/tests/resources/stored-choice/lossless/provider.vive": {
+          "raw": 556,
+          "canonical_vive": 541
+        },
+        "core/bench/resource/escaping-choice/choice.vive": {
+          "raw": 399,
+          "canonical_vive": 387
+        },
+        "core/bench/resource/escaping-choice/handles.vive": {
+          "raw": 290,
+          "canonical_vive": 290
+        },
+        "surface/tests/resources/stored-choice/lossless/provider.c": {
+          "raw": 1115,
+          "canonical_vive": null
+        },
+        "surface/tests/resources/stored-choice/lossless/host.c": {
+          "raw": 395,
+          "canonical_vive": null
+        },
+        "core/bench/resource/escaping-choice/allocations.h": {
+          "raw": 236,
+          "canonical_vive": null
+        }
+      },
+      "shared_total": 2991,
+      "complete_core_declaration_pretty_tokens": 1279,
+      "complete_core_declaration_minified_tokens": 1279
+    }
+  },
+  "artifacts": [
+    {
+      "subject": "explicit-replacement",
+      "strategy": "inline",
+      "core_lines": 709,
+      "generated_c_bytes": 29823,
+      "fixture_elf_bytes": 21680,
+      "fixture_text_bytes": 4553,
+      "size_command": [
+        "size",
+        "-A",
+        "$ARTIFACTS/native/explicit-replacement-inline-original/O2"
+      ],
+      "size_stdout": "$ARTIFACTS/native/explicit-replacement-inline-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4553    4416\n.fini                   13    8972\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13105\n\n\n",
+      "scope_expansion": {
+        "experimental": true,
+        "public_admission": false,
+        "marked_owners": 2,
+        "failure_sites": 4,
+        "expanded_syntax_nodes": 138,
+        "ordinary_custody_rechecked": true
+      }
+    },
+    {
+      "subject": "explicit-replacement",
+      "strategy": "shared",
+      "core_lines": 709,
+      "generated_c_bytes": 29823,
+      "fixture_elf_bytes": 21680,
+      "fixture_text_bytes": 4553,
+      "size_command": [
+        "size",
+        "-A",
+        "$ARTIFACTS/native/explicit-replacement-shared-original/O2"
+      ],
+      "size_stdout": "$ARTIFACTS/native/explicit-replacement-shared-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4553    4416\n.fini                   13    8972\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13105\n\n\n",
+      "scope_expansion": {
+        "experimental": true,
+        "public_admission": false,
+        "marked_owners": 2,
+        "failure_sites": 4,
+        "expanded_syntax_nodes": 138,
+        "ordinary_custody_rechecked": true
+      }
+    },
+    {
+      "subject": "explicit-preservation",
+      "strategy": "inline",
+      "core_lines": 709,
+      "generated_c_bytes": 29823,
+      "fixture_elf_bytes": 21680,
+      "fixture_text_bytes": 4569,
+      "size_command": [
+        "size",
+        "-A",
+        "$ARTIFACTS/native/explicit-preservation-inline-original/O2"
+      ],
+      "size_stdout": "$ARTIFACTS/native/explicit-preservation-inline-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4569    4416\n.fini                   13    8988\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13121\n\n\n",
+      "scope_expansion": {
+        "experimental": true,
+        "public_admission": false,
+        "marked_owners": 2,
+        "failure_sites": 4,
+        "expanded_syntax_nodes": 138,
+        "ordinary_custody_rechecked": true
+      }
+    },
+    {
+      "subject": "explicit-preservation",
+      "strategy": "shared",
+      "core_lines": 709,
+      "generated_c_bytes": 29823,
+      "fixture_elf_bytes": 21680,
+      "fixture_text_bytes": 4569,
+      "size_command": [
+        "size",
+        "-A",
+        "$ARTIFACTS/native/explicit-preservation-shared-original/O2"
+      ],
+      "size_stdout": "$ARTIFACTS/native/explicit-preservation-shared-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4569    4416\n.fini                   13    8988\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13121\n\n\n",
+      "scope_expansion": {
+        "experimental": true,
+        "public_admission": false,
+        "marked_owners": 2,
+        "failure_sites": 4,
+        "expanded_syntax_nodes": 138,
+        "ordinary_custody_rechecked": true
+      }
+    },
+    {
+      "subject": "authored-temporary-name",
+      "strategy": "inline",
+      "core_lines": 724,
+      "generated_c_bytes": 30370,
+      "fixture_elf_bytes": 21680,
+      "fixture_text_bytes": 4553,
+      "size_command": [
+        "size",
+        "-A",
+        "$ARTIFACTS/native/authored-temporary-name-inline-original/O2"
+      ],
+      "size_stdout": "$ARTIFACTS/native/authored-temporary-name-inline-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4553    4416\n.fini                   13    8972\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13105\n\n\n",
+      "scope_expansion": {
+        "experimental": true,
+        "public_admission": false,
+        "marked_owners": 2,
+        "failure_sites": 4,
+        "expanded_syntax_nodes": 143,
+        "ordinary_custody_rechecked": true
+      }
+    },
+    {
+      "subject": "authored-temporary-name",
+      "strategy": "shared",
+      "core_lines": 724,
+      "generated_c_bytes": 30370,
+      "fixture_elf_bytes": 21680,
+      "fixture_text_bytes": 4553,
+      "size_command": [
+        "size",
+        "-A",
+        "$ARTIFACTS/native/authored-temporary-name-shared-original/O2"
+      ],
+      "size_stdout": "$ARTIFACTS/native/authored-temporary-name-shared-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4553    4416\n.fini                   13    8972\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13105\n\n\n",
+      "scope_expansion": {
+        "experimental": true,
+        "public_admission": false,
+        "marked_owners": 2,
+        "failure_sites": 4,
+        "expanded_syntax_nodes": 143,
+        "ordinary_custody_rechecked": true
+      }
+    },
+    {
+      "subject": "explicit-return-replace",
+      "strategy": "inline",
+      "core_lines": 714,
+      "generated_c_bytes": 29995,
+      "fixture_elf_bytes": 21680,
+      "fixture_text_bytes": 4553,
+      "size_command": [
+        "size",
+        "-A",
+        "$ARTIFACTS/native/explicit-return-replace-inline-original/O2"
+      ],
+      "size_stdout": "$ARTIFACTS/native/explicit-return-replace-inline-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4553    4416\n.fini                   13    8972\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13105\n\n\n",
+      "scope_expansion": {
+        "experimental": true,
+        "public_admission": false,
+        "marked_owners": 2,
+        "failure_sites": 4,
+        "expanded_syntax_nodes": 140,
+        "ordinary_custody_rechecked": true
+      }
+    },
+    {
+      "subject": "explicit-return-replace",
+      "strategy": "shared",
+      "core_lines": 714,
+      "generated_c_bytes": 29995,
+      "fixture_elf_bytes": 21680,
+      "fixture_text_bytes": 4553,
+      "size_command": [
+        "size",
+        "-A",
+        "$ARTIFACTS/native/explicit-return-replace-shared-original/O2"
+      ],
+      "size_stdout": "$ARTIFACTS/native/explicit-return-replace-shared-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4553    4416\n.fini                   13    8972\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13105\n\n\n",
+      "scope_expansion": {
+        "experimental": true,
+        "public_admission": false,
+        "marked_owners": 2,
+        "failure_sites": 4,
+        "expanded_syntax_nodes": 140,
+        "ordinary_custody_rechecked": true
+      }
+    },
+    {
+      "subject": "explicit-return-keep",
+      "strategy": "inline",
+      "core_lines": 714,
+      "generated_c_bytes": 29995,
+      "fixture_elf_bytes": 21680,
+      "fixture_text_bytes": 4569,
+      "size_command": [
+        "size",
+        "-A",
+        "$ARTIFACTS/native/explicit-return-keep-inline-original/O2"
+      ],
+      "size_stdout": "$ARTIFACTS/native/explicit-return-keep-inline-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4569    4416\n.fini                   13    8988\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13121\n\n\n",
+      "scope_expansion": {
+        "experimental": true,
+        "public_admission": false,
+        "marked_owners": 2,
+        "failure_sites": 4,
+        "expanded_syntax_nodes": 140,
+        "ordinary_custody_rechecked": true
+      }
+    },
+    {
+      "subject": "explicit-return-keep",
+      "strategy": "shared",
+      "core_lines": 714,
+      "generated_c_bytes": 29995,
+      "fixture_elf_bytes": 21680,
+      "fixture_text_bytes": 4569,
+      "size_command": [
+        "size",
+        "-A",
+        "$ARTIFACTS/native/explicit-return-keep-shared-original/O2"
+      ],
+      "size_stdout": "$ARTIFACTS/native/explicit-return-keep-shared-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4569    4416\n.fini                   13    8988\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13121\n\n\n",
+      "scope_expansion": {
+        "experimental": true,
+        "public_admission": false,
+        "marked_owners": 2,
+        "failure_sites": 4,
+        "expanded_syntax_nodes": 140,
+        "ordinary_custody_rechecked": true
+      }
+    },
+    {
+      "subject": "manual-replace",
+      "strategy": "core",
+      "core_lines": 90,
+      "generated_c_bytes": 12625,
+      "fixture_elf_bytes": 21680,
+      "fixture_text_bytes": 4393,
+      "size_command": [
+        "size",
+        "-A",
+        "$ARTIFACTS/native/manual-replace-core-original/O2"
+      ],
+      "size_stdout": "$ARTIFACTS/native/manual-replace-core-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4393    4416\n.fini                   13    8812\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                12945\n\n\n",
+      "scope_expansion": null
+    },
+    {
+      "subject": "manual-keep",
+      "strategy": "core",
+      "core_lines": 93,
+      "generated_c_bytes": 12701,
+      "fixture_elf_bytes": 21680,
+      "fixture_text_bytes": 4409,
+      "size_command": [
+        "size",
+        "-A",
+        "$ARTIFACTS/native/manual-keep-core-original/O2"
+      ],
+      "size_stdout": "$ARTIFACTS/native/manual-keep-core-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4409    4416\n.fini                   13    8828\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                12961\n\n\n",
+      "scope_expansion": null
+    }
+  ],
+  "contexts_scope": "Offline actual complete Core declaration JSON and checked Surface entry API snapshots, not matched agent retrieval workflows",
+  "source_scope": "Raw source plus separate comment/blank-line-free Vive counts; shared source is charged once on each side",
+  "excluded": "Compiler/toolchain/standard headers, test oracles, model teaching, requests, repairs, reasoning, generated-source inspection and actual agent usage; no amortization assumed",
+  "limits": "One public development workload, finite behavior corpus only. Fixture ELF/text includes the identical instrumented provider/observer and is not a production deployment or performance result. Whole-agent/aggregate 2x gate remains open."
+}

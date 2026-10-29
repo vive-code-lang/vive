@@ -23,3 +23,18 @@ source/provider/context inventory. Equal ELF file length can hide different text
 sizes because of alignment; this is neither a deployment-size nor timing result.
 Keep the original receipts and both source pins. The candidate earns adoption
 only after the actual preservation matrix; the normal loader remains closed.
+
+## Qualified result
+
+Matching `a3b9f571` tools repeat all 945 native and 315 Reference observations.
+The [lossless replay record](../../../../docs/research/results/failure-scope-shared-joins.json)
+reconstructs every normalized command and observation from the original plus
+the actual changed emission receipts. Native/Reference outcome rows and command
+authorities remain unchanged. Two corruption checks reject substituted runtime
+outcomes and grants. The six later source-admission neighbors have unit checks
+only; they are not part of these execution counts.
+
+The main replace/keep forms shrink to 125/115 syntax nodes and 28,610/28,210
+generated C bytes. Native O2 fixture text does not shrink. See the
+[complete cost inventory](COSTS.md); no compiler timing, production deployment or
+whole-agent gain is inferred from this transformation.
