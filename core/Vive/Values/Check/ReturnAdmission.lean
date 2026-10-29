@@ -1,0 +1,77 @@
+import Vive.Values.Check.Effects
+import Vive.Values.Reference.Primitive
+
+/-! What successful return checking requires of ordinary callee locals. -/
+
+namespace Vive.Values.Check.ReturnAdmission
+open Reference
+
+/-- Both loops advance one slot for each successful check. -/
+private theorem visit {items : List α} {start stop : Nat} {body : α → Nat → Result (ForInStep Nat)}
+    {duty : α → Nat → Prop}
+    (checked : ∀ item i next, body item i = .ok next → next = .yield (i + 1) ∧ duty item i)
+    (ran : forIn items start body = .ok stop) :
+    stop = start + items.length ∧ ∀ j item, items[j]? = some item → duty item (start+j) := by
+  induction items generalizing start with
+  | nil =>
+    simp only [List.forIn_nil] at ran
+    cases ran
+    simp
+  | cons head rest ih =>
+    rw [List.forIn_cons] at ran
+    obtain ⟨next, first, later⟩ := bind_ok ran
+    obtain ⟨same, headDuty⟩ := checked head start next first
+    rw [same] at later
+    obtain ⟨count, duties⟩ := ih later
+    constructor
+    · simp only [List.length_cons]; omega
+    · intro j x atJ
+      cases j with
+      | zero =>
+        have same : head = x := by simpa using atJ
+        simpa [same] using headDuty
+      | succ j =>
+        have atJ' : rest[j]? = some x := by simpa using atJ
+        simpa [Nat.add_assoc, Nat.add_comm 1 j] using duties j x atJ'
+
+/-- A non-scalar local without a byte literal must be vacant at either admitted return. -/
+theorem local_vacant {j : Nat} {slot : Slot} (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ())
+    (slotAt : d.locals[j]? = some slot) (owning : slot.ty.isScalar = false) (literal : slot.byteLiteral.isSome = false) :
+    s[d.args.length + j]! = .vacant := by
+  unfold checkReturn at accepted
+  obtain ⟨base, args, rest⟩ := bind_ok accepted
+  obtain ⟨finish, locals, _⟩ := bind_ok rest
+  have ⟨nArgs, _⟩ := visit (duty := fun _ _ => True) (ran := args) (by
+    intro arg i next ran
+    obtain ⟨_,_,ran⟩ := bind_ok ran
+    cases root : arg.loanFrom with
+    | none => simpa [root, bind, Except.bind, pure, Except.pure] using ran.symm
+    | some name =>
+      simp only [root] at ran
+      obtain ⟨_,_,ran⟩ := bind_ok ran
+      obtain ⟨_,_,ran⟩ := bind_ok ran
+      split at ran
+      · simp [bind, Except.bind, throw, MonadExceptOf.throw] at ran
+      · simpa [bind, Except.bind, pure, Except.pure] using ran.symm)
+  have ⟨_, duties⟩ := visit (duty := fun item i => item.ty.isScalar = false → item.byteLiteral.isSome = false → s[i]!.present = some false)
+      (ran := locals) (by
+    intro item i next ran
+    by_cases skip : (item.ty.isScalar || item.byteLiteral.isSome) = true
+    · simp [skip, bind, Except.bind, pure, Except.pure] at ran
+      refine ⟨ran.symm, ?_⟩
+      intro scalar lit
+      simp [scalar,lit] at skip
+    · simp only [if_neg skip] at ran
+      obtain ⟨u, required, ran⟩ := bind_ok ran
+      refine ⟨?_, ?_⟩
+      · simpa [bind, Except.bind, pure, Except.pure] using ran.symm
+      · intro _ _
+        by_cases known : s[i]!.present = some false
+        · exact known
+        · change ((if s[i]!.present == some false then pure () else throw _) : Result Unit) = .ok u at required
+          simp [known] at required)
+  have absent : s[d.args.length+j]!.present = some false := by
+    simpa [nArgs] using duties j slot slotAt owning literal
+  cases state : s[d.args.length+j]! <;> simp [state, SlotState.present] at absent ⊢
+
+end Vive.Values.Check.ReturnAdmission
