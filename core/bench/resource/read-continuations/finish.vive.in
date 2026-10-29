@@ -1,0 +1,23 @@
+# The four continuations belong to the caller. Each accepts exactly the
+# remaining resource roles on its edge. Their eventual scalar observations
+# are part of this test caller, outside the lexical operation.
+proc finish_read in slot:slice<word> both:Read<Both>@slot target:Receipt<Target>@slot ack:Receipt<Ack>@slot value:word kind?:word payload?:word identity?:word receipt?:word ok slot value kind payload identity receipt err slot value
+  locals data:buffer<word> late:LateAck@slot done:Settled@slot next:Ready@slot
+  call target_first slot both target value data late -> target_hit target_miss
+target_miss:
+  call on_pending slot both ack kind payload identity receipt -> observed refused
+target_hit:
+  call late_ack slot late ack done -> ack_hit ack_miss
+ack_miss:
+  call on_late slot data late kind payload identity receipt -> observed refused
+ack_hit:
+  call recycle slot done next -> reusable retired
+reusable:
+  call on_ready slot data next kind payload identity receipt -> observed refused
+retired:
+  call on_retired slot data kind payload identity receipt -> observed refused
+observed:
+  return ok
+refused:
+  return err
+end
