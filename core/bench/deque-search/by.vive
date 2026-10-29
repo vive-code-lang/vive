@@ -82,9 +82,12 @@ choose:
   eq mode 3 -> partition ordered
 partition:
   select.eq before order 0 1 0
+  drop order
   call deque_partition_answer<owner> data pending before scan -> probe bad_pending
 ordered:
-  call deque_search_answer<owner> data pending order scan -> probe bad_pending
+  call deque_search_answer<owner> data pending order scan else bad_pending
+  drop order
+  jump probe
 finish:
   call deque_search_result<owner> data scan pos found else bad_scan
   shl result pos 1
