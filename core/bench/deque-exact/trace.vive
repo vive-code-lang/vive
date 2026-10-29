@@ -1,0 +1,143 @@
+import ../../std/owned_deque.vive
+
+private proc fill in seq:Deque<owner> n:word pivot:word ok = err =
+  locals i:word tag:word tail:word item:owner
+  set i 0
+next:
+  lt i n else done
+  lt i pivot -> front_id back_id
+front_id:
+  sub tag pivot i
+  sub tag tag 1
+  jump make
+back_id:
+  set tag i
+make:
+  xor tail tag 90
+  owner.from item tag tail else refused
+  lt i pivot -> front back
+front:
+  call deque_push_front<owner> seq item -> placed discard
+back:
+  call deque_push_back<owner> seq item -> placed discard
+placed:
+  add i i 1
+  jump next
+discard:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc shape in seq:ref<Deque<owner>> capacity?:word width?:word ok = capacity width err =
+  locals a:DequeRun<owner>@seq b:DequeRun<owner>@seq cap:word len:word
+  call deque_capacity_ref<owner> seq cap else refused
+  call deque_runs<owner> seq a b else refused
+  call deque_run_len<owner> seq a len else bad_runs
+  drop a
+  drop b
+  set capacity cap
+  set width len
+  return ok
+bad_runs:
+  drop a
+  drop b
+refused:
+  return err
+end
+
+private proc edit in seq:Deque<owner> n:word mode:word ok = err =
+  locals i:word j:word item:owner donor:Deque<owner> drain:DequeDrain<owner>
+  eq n 0 -> done choose
+choose:
+  eq mode 0 -> done rotation
+rotation:
+  eq mode 1 -> rotate removal
+rotate:
+  shr i n 1
+  call deque_rotate_right<owner> seq i ?
+  set i 0
+  sub j n 1
+  call deque_swap<owner> seq i j ?
+  return ok
+removal:
+  eq mode 2 -> remove split
+remove:
+  shr i n 1
+  call deque_remove<owner> seq i item ?
+  set i 0
+  call deque_insert<owner> seq i item -> done bad_item
+bad_item:
+  drop item
+  return err
+split:
+  eq mode 3 -> transfer interval
+transfer:
+  shr i n 1
+  call deque_split_off<owner> seq i donor ?
+  call deque_append<owner> seq donor -> close failed
+close:
+  call deque_release_empty<owner> donor -> done failed
+failed:
+  drop donor
+  return err
+interval:
+  shr i n 2
+  sub j n i
+  call deque_drain<owner> seq i j drain ?
+settle:
+  call deque_drain_close<owner> drain seq -> done settle
+done:
+  return ok
+end
+
+proc exact_trace in out:mutbytes n:word cap:word pivot:word extra:word mode:word result?:word ok = result err =
+  locals seq:Deque<owner> view:ref<Deque<owner>> actual:word width:word flag:word len:word at:word item:owner tag:word
+  call deque_init<owner> seq cap else refused
+  call fill seq n pivot else discard
+  call deque_reserve_exact<owner> seq extra -> grew intact
+grew:
+  set flag 1
+  jump inspect
+intact:
+  set flag 3
+inspect:
+  ref.local view seq
+  call shape view actual width else bad_view
+  drop view
+  bytes.write out 0 u64le actual else discard
+  bytes.write out 8 u64le width else discard
+  eq flag 3 -> observe apply
+apply:
+  call edit seq n mode else discard
+observe:
+  call deque_len<owner> seq len else discard
+  set at len
+pop:
+  eq at 0 -> done take
+take:
+  call deque_pop_back<owner> seq item else discard
+  owner.load tag item 0 else bad_item
+  drop item
+  add actual at 1
+  shl actual actual 3
+  bytes.write out actual u64le tag else discard
+  sub at at 1
+  jump pop
+done:
+  drop seq
+  shl result len 3
+  or result result flag
+  return ok
+bad_view:
+  drop view
+  jump discard
+bad_item:
+  drop item
+discard:
+  drop seq
+refused:
+  return err
+end
