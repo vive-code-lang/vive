@@ -18,10 +18,10 @@ def Ty.scopeRoot? (ty : Ty) (records : List Record) : Option Ty :=
     r.singleRoot? args
   | _ => none
 
-/-- A shared slice or byte-view anchor names the descriptor itself. Other
+/-- A slice or external byte-view anchor names the descriptor itself. Other
     anchors name the referent of an immutable reference. The position stores no view. -/
 def Ty.anchorView (root : Ty) : Ty := match root with
-  | .slice _ | .bytes => root
+  | .slice _ | .bytes | .mutbytes => root
   | _ => .ref root
 
 def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isSome
@@ -40,7 +40,20 @@ def Record.pairRoots? (r : Record) (records : List Record) (args : List Ty) : Op
   let fields := r.fieldsAt args
   let a ← fields[left]!.ty.scopeRoot? records
   let b ← fields[right]!.ty.scopeRoot? records
+  guard (a != .mutbytes && b != .mutbytes)
   return (a, b)
+
+/-- A mutable descriptor may cross a call only with all live positions on it.
+    The callee then checks their lifetimes before any byte store. -/
+def ScopedRecords.coversMutableLoans (state : Array SlotState) (root : Nat) (passed : List Nat) : Bool :=
+  (List.range state.size).all fun i => !state[i]!.retains root || passed.contains i
+
+theorem ScopedRecords.covered_mutable_position {state : Array SlotState} {root i : Nat} {passed : List Nat}
+    (covered : coversMutableLoans state root passed = true) (valid : i < state.size)
+    (held : state[i]!.retains root = true) : passed.contains i = true := by
+  unfold coversMutableLoans at covered
+  have result := List.all_eq_true.mp covered i (List.mem_range.mpr valid)
+  simpa [held] using result
 
 inductive ScopedRoots where
   | single (root : Ty)

@@ -35,7 +35,7 @@ private def checkRecords (p : Program) : Result (List Record) := do
       unless r.isPrivate && !r.isResource && !r.isHostOwned do throw "an anchored record must be private"
       match root with
       | .slice elem => validTy p r.params false elem
-      | .bytes => pure ()
+      | .bytes | .mutbytes => pure ()
       | _ => validTy p r.params false root
     unique s!"field in '{r.name}'" (r.fields.map (·.name))
     if r.anchorField.isSome then

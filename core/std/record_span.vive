@@ -1,0 +1,98 @@
+import storage
+
+# A fixed-stride mutable record table borrows caller storage. The position
+# carries only checked coordinates and exists only with this exact descriptor.
+private record RecordSpanMut anchored mutbytes base:word count:word width:word
+
+proc record_span_mut in data:mutbytes val first:word val count:word val width:word span?:RecordSpanMut@data ok = span err =
+  locals n:word room:word limit:word rem:word base:word size:word stride:word
+  bytes.len n data
+  le first n else invalid
+  eq width 0 -> invalid extent
+extent:
+  sub room n first
+  divmod limit rem room width ?
+  le count limit else invalid
+  set base first
+  set size count
+  set stride width
+  pack span base size stride
+  return ok
+invalid:
+  return err
+end
+
+proc record_span_close in data:mutbytes span:RecordSpanMut@data ok data err data span
+  locals base:word count:word width:word
+  unpack span base count width
+  return ok
+end
+
+# The two records are either identical or disjoint. Both indices are validated
+# before the first write and every byte, including native padding, is exchanged.
+private proc record_swap_bytes in data:mutbytes a:word b:word left:word ok = err =
+  locals x:word y:word
+again:
+  le 8 left -> word tail
+word:
+  bytes.read x data a u64le ?
+  bytes.read y data b u64le ?
+  bytes.write data a u64le y ?
+  bytes.write data b u64le x ?
+  sub left left 8
+  add a a 8
+  add b b 8
+  jump again
+tail:
+  eq left 0 -> done byte
+byte:
+  bytes.load x data a ?
+  bytes.load y data b ?
+  bytes.store data a y ?
+  bytes.store data b x ?
+  sub left left 1
+  add a a 1
+  add b b 1
+  jump tail
+done:
+  return ok
+end
+
+proc record_span_swap in data:mutbytes span:RecordSpanMut@data val i:word val j:word ok = err =
+  locals base:word count:word width:word a:word b:word left:word
+  unpack span base count width
+  lt i count else invalid
+  lt j count else invalid
+  eq i j -> done swap
+swap:
+  mul a i width
+  add a a base
+  mul b j width
+  add b b base
+  set left width
+  call record_swap_bytes data a b left else invalid
+done:
+  pack span base count width
+  return ok
+invalid:
+  pack span base count width
+  return err
+end
+
+proc record_span_u32le in data:mutbytes span:RecordSpanMut@data val i:word val field:word value?:word ok = value err =
+  locals base:word count:word width:word room:word at:word
+  unpack span base count width
+  lt i count else invalid
+  le 4 width else invalid
+  sub room width 4
+  le field room else invalid
+  mul at i width
+  add at at base
+  add at at field
+  bytes.read value data at u32le else invalid
+  pack span base count width
+  return ok
+invalid:
+  pack span base count width
+  return err
+end
