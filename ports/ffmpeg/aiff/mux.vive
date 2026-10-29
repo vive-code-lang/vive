@@ -110,9 +110,9 @@ placeholders:
   set frames 0
   set sound 0
 emit:
-  bytes.write dst 0 u32be 0x464f524d ?
-  bytes.write dst 4 u32be form ?
-  bytes.write dst 8 u32be version ?
+  bytes.write dst AiffForm.id 0x464f524d ?
+  bytes.write dst AiffForm.size form ?
+  bytes.write dst AiffForm.kind version ?
   set pos 12
   eq version 0x41494646 -> chan fver
 fver:

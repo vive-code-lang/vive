@@ -1,5 +1,15 @@
 # Specification changes
 
+## 0.1-draft.61 - contract revision 60
+
+Core `bytefields` declarations name the extent and unsigned fields of an explicit binary encoding. Each field read or write uses the existing checked operation at its declared offset and byte order. A short view can still supply an early field, and a later refusal preserves earlier writes. The declaration query exposes layout facts to frontend tools. Surface continues to use its existing provider and nominal-domain rules. [Example](../../core/spec/examples/named-byte-fields.vive)
+
+The Core declaration command distinguishes rejected source (65), file or import I/O failure (1), and invalid usage (2). Successful queries still return JSON and exit 0. [Core diagnostics](../../core/spec/SPEC.md#vc-018)
+
+## Core sparse storage
+
+Core VC-007 admits a checked move of occupied cells within one sparse backing. Wrapped deques use it after exact reservation to relocate their shorter run while retaining every resident. The operation accepts overlap, refuses a hole in its source or a new occupied destination, and preserves storage on refusal. Its exclusive input follows the existing resident-loan rule. [Core storage](../../core/spec/SPEC.md#vc-007)
+
 ## 0.1-draft.60 - contract revision 59
 
 Surface S-OWNER-011 admits explicit checked incoming roles and terminal handler
@@ -1198,3 +1208,7 @@ Interface review at `7a5833642d4b98be3cb0f2de74195bc0be79a333`: Reviewed the inc
 D60 conformance correction: Rust Values export already admits immutable byte literal locals after D59. VC-013 and the profile summary now state that exception. The floating-local and local-position rejection fixtures require the current full diagnostic; both remain negative fixtures. Surface host admission is unchanged.
 
 Interface review at `3faf84c28a2449b99ab4c7b87533b4c60abb44b5`: Reviewed scalar-only calls in CountedAccess preserving actual-slot writes and failure prefixes; extracted ByteRanges.separateArgs and C signatures retain definitions and host imports. Reviewed PreparedTables source-local lazy cache, duplicate-origin fallback, name-independent failure eligibility, unchanged per-root foreign admission and single-export fallback. Added CSignatures inventory; no Surface grammar/custody/host admission change.
+
+Interface review at `7a90987238c92fe0d714c2070837fa61582914bf`: Reviewed named borrowed-byte fields and their query metadata, per-access failure and partial writes, and declaration exit statuses for invalid source, I/O and usage.
+
+Interface review at `b9d273991e69f3c307e144d79efaef5382f2a937`: Reviewed the exclusive sparse move, its ordered original residents on overlap, refusal frame, and wrapped deque admission on public exact reserve.

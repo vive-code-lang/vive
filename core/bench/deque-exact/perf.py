@@ -49,12 +49,17 @@ def compile_vive(issuer,library,directory,payload,role):
     checked=run([bins/"vive","check",src]).strip()
     unit=run([bins/"nativeC","export",src,"bench_reserve","vive_reserve"])
     symbol=run(["lean","--run",core/"bench/slice-match/query-only/Worker.lean",src,"bench_reserve","reserve_work"]).strip()
-    signature="static inline bool "+symbol+"("
+    types=re.findall(r"static inline (bool|int) "+symbol+r"\(",unit)
+    assert len(types)==2 and types[0]==types[1],(symbol,types)
+    signature="static inline "+types[0]+" "+symbol+"("
     assert unit.count(signature)==2
-    unit=unit.replace(signature,"__attribute__((noinline)) bool ring_work(").replace(symbol+"(","ring_work(")
+    unit=unit.replace(signature,"__attribute__((noinline)) "+types[0]+" ring_work(").replace(symbol+"(","ring_work(")
     (directory/"unit.c").write_text(unit)
-    timed,hits=re.subn(r"if \((ring_work\([^\n]+?\))\) goto (L\d+); goto (L\d+);",
-        r"{ ring_start(); bool ok = \1; ring_stop(); if (ok) goto \2; goto \3; }",unit)
+    if types[0]=="int":
+        timed,hits=re.subn(r"(int status = ring_work\([^;]+\);)",r"ring_start(); \1 ring_stop();",unit)
+    else:
+        timed,hits=re.subn(r"if \((ring_work\([^\n]+?\))\) goto (L\d+); goto (L\d+);",
+            r"{ ring_start(); bool ok = \1; ring_stop(); if (ok) goto \2; goto \3; }",unit)
     assert hits==1
     (directory/"timed.c").write_text("extern void ring_start(void), ring_stop(void);\n"+timed)
     for name,target in (("unit.c","ordinary.o"),("timed.c","timed.o")):
@@ -65,7 +70,7 @@ def position(exe):
     row,=(l.split() for l in run(["objdump","-t",exe]).splitlines() if l.split()[-1:]==["ring_work"])
     return int(row[0],16),int(row[-2],16)
 
-def build(issuer,baseline,out,payload):
+def build(issuer,baseline,out,payload,previous_exact=False):
     group=out/payload
     group.mkdir(parents=True)
     rust=run([os.environ["RUSTC"],"--version"]).strip()
@@ -76,7 +81,8 @@ def build(issuer,baseline,out,payload):
     for role in roles:
         directory=group/role
         directory.mkdir()
-        policy=["-DGEOMETRIC"] if role in ("previous","geometric") else []
+        exact=role=="checked" or (role=="previous" and previous_exact)
+        policy=["-DGEOMETRIC"] if role!="rust" and not exact else []
         for name,clock in (("main",[]),("clock",["-DRING_CLOCK"])):
             run([cc,*flags,"-std=c11",*policy,*clock,"-c",here/"cost.c","-o",directory/(name+".o")])
         libs=[]
@@ -88,7 +94,7 @@ def build(issuer,baseline,out,payload):
             libs=["-ldl","-lm","-lpthread"]
         else:
             source=baseline if role=="previous" else core
-            workers[role]=compile_vive(issuer,source/"std/owned_deque.vive",directory,payload,role)
+            workers[role]=compile_vive(issuer,source/"std/owned_deque.vive",directory,payload,"checked" if exact else role)
             ordinary,timed=directory/"ordinary.o",directory/"timed.o"
         stock=directory/"ordinary"
         run([cc,directory/"main.o",ordinary,*libs,"-o",stock])
@@ -122,7 +128,8 @@ def build(issuer,baseline,out,payload):
         save(group/(name+".json"),data)
     save(group/"source.json",dict(source=run(["git","-C",core,"rev-parse","HEAD"]).strip(),
          issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),baseline=run(["git","-C",baseline,"rev-parse","HEAD"]).strip(),
-         workers=workers,rust=rust,compiler=run([cc,"--version"]).splitlines()[0]))
+         previous_policy="exact" if previous_exact else "geometric",workers=workers,rust=rust,
+         compiler=run([cc,"--version"]).splitlines()[0]))
     print(payload,len(controls),"ordinary and clock controls",flush=True)
 
 def count(group,out):
@@ -150,6 +157,6 @@ def count(group,out):
     save(out/"profiles.json",profiles)
 
 if __name__=="__main__":
-    if sys.argv[1]=="build": build(*map(Path,sys.argv[2:5]),sys.argv[5])
+    if sys.argv[1]=="build": build(*map(Path,sys.argv[2:5]),sys.argv[5],sys.argv[6:]==["--previous-exact"])
     elif sys.argv[1]=="count": count(*map(Path,sys.argv[2:]))
     else: raise SystemExit("use build ISSUER BASELINE OUT PAYLOAD or count GROUP OUT")

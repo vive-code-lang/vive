@@ -116,7 +116,7 @@ done: set effect state
   return ok
 end
 
-proc subviewer_detect in src:bytes information:bytes max:word score?:word effect?:word ok = score effect err =
+proc subviewer_detect in src:bytes max:word score?:word effect?:word ok = score effect err =
   locals pos:word start:word c:word begin:word end:word a:word b:word match:word state:word
   set state 0
   set pos 0
@@ -133,7 +133,7 @@ tagged: set start pos
 found: set score 50
   jump done
 information: set match 0
-  call ascii_prefix src start information 0 match ?
+  call ascii_prefix src start "[INFORMATION]" 0 match ?
   eq match 1 else miss
   set score 33
   jump done
@@ -143,10 +143,10 @@ done: set effect state
 end
 
 # The native text reader already decoded the input's BOM and byte encoding.
-proc realtext_detect in src:bytes window:bytes score?:word ok = score err =
+proc realtext_detect in src:bytes score?:word ok = score err =
   locals match:word
   set match 0
-  call ascii_prefix src 0 window 1 match ?
+  call ascii_prefix src 0 "<window" 1 match ?
   select.eq score match 1 50 0
   return ok
 end

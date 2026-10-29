@@ -132,7 +132,7 @@ end
         forbidden = directory / "forbidden.vive"
         forbidden.write_text(client.read_text().replace("ref.field field o id", "ref.field field o secret"))
         refused = run(forbidden)
-        assert refused.returncode == 1 and not refused.stdout
+        assert refused.returncode == 65 and not refused.stdout
         assert "private to its module" in refused.stderr, refused.stderr
 
         # Even failure in an imported private body prevents publishing a public interface.
@@ -143,8 +143,19 @@ private proc abandon in t:Ticket ok - err -
 end
 """)
         refused = run(client)
-        assert refused.returncode == 1 and not refused.stdout
+        assert refused.returncode == 65 and not refused.stdout
         assert "'t' must be vacant" in refused.stderr, refused.stderr
+
+        malformed = directory / "malformed.vive"
+        malformed.write_text("not a declaration\n")
+        refused = run(malformed, within=True)
+        assert refused.returncode == 65 and not refused.stdout and refused.stderr
+
+        unavailable = directory / "unavailable.vive"
+        unavailable.write_text("import missing.vive\n")
+        failure = run(unavailable)
+        assert failure.returncode == 1 and not failure.stdout
+        assert "missing.vive" in failure.stderr, failure.stderr
 
         # A diamond shares one module; its back edge reaches the entry again.
         imports = {"entry": ["left", "right"], "left": ["shared"],

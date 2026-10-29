@@ -90,6 +90,28 @@ static bool observe_reserve(vv_slots *ring, uint64_t requested, size_t stride) {
 #define vv_slots_occupy observe_put
 #define vv_slots_vacate observe_take
 #define vv_slots_reserve observe_reserve
+static bool observe_run(vv_slots *ring, uint64_t first, uint64_t stop, uint64_t dest, size_t stride) {
+    struct held source[64];
+    assert(first <= stop && stop <= ring->cap && ring->cap <= 64);
+    assert(dest <= ring->cap && stop - first <= ring->cap - dest && stride == sizeof(struct held));
+    for (size_t i = 0; i < stop - first; ++i) {
+        assert(ring->used[first+i]);
+        source[i] = resident(ring, first+i);
+    }
+    size_t before = ring->len;
+    assert(vv_slots_move_within(ring, first, stop, dest, stride));
+    assert(ring->len == before);
+    for (size_t i = 0; i < stop - first; ++i) {
+        assert(ring->used[dest+i]);
+        struct held moved = resident(ring, dest+i);
+        assert(moved.tag == source[i].tag && moved.box.data == source[i].box.data);
+        assert(original[moved.tag] == moved.box.data);
+    }
+    moved_inserts += stop - first;
+    vacant_reads += stop - first;
+    return true;
+}
+#define vv_slots_move_within observe_run
 #include "unit.c"
 
 int main(int argc, char **argv) {
