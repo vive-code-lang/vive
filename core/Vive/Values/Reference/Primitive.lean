@@ -108,18 +108,63 @@ private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memo
     let allowed := mem.held + n ≤ policy.maxElements && policy.denyAttempt != some mem.attempts
     (allowed, { mem with attempts := mem.attempts + 1, held := if allowed then mem.held + n else mem.held })
 
-/-- Recursive destruction mirrors the specified reverse declaration/index order
-    without relying on the C layout or on raw bits left after a move. -/
-partial def release (v : Value) (mem : Memory) : Memory :=
+open Compaction in
+private theorem unreadMemberSize {α} [SizeOf α] {x : α} (u : Unread α) (h : x ∈ u.toList) :
+    sizeOf x < sizeOf u := by
+  rw [← Unread.ofList_toList u] at *
+  generalize u.toList = xs at *
+  simp only [Unread.toList_ofList] at h
+  induction xs with
+  | nil => simp at h
+  | cons y ys ih =>
+    have step : sizeOf y < sizeOf (Unread.ofList (y :: ys)) ∧
+        sizeOf (Unread.ofList ys) < sizeOf (Unread.ofList (y :: ys)) := by
+      change _ < sizeOf (Unread.cons y (Unread.ofList ys)) ∧
+        _ < sizeOf (Unread.cons y (Unread.ofList ys))
+      cases Unread.ofList ys with
+      | mk pred spine n witness => simp +arith [Unread.cons]
+    rcases List.mem_cons.mp h with rfl | ht
+    · exact step.1
+    · exact Nat.lt_trans (ih ht) step.2
+
+private theorem compactMemberSize (cap : Nat) (c : Compaction Value) (h : x ∈ c.contents) :
+    sizeOf x < sizeOf (Value.compact cap c) := by
+  rcases c with ⟨kept,holes,pending⟩
+  simp only [Compaction.contents, Compaction.unread, List.mem_append] at h
+  rcases h with h | h
+  · have b := Array.sizeOf_lt_of_mem (as := kept) (a := x) (by simpa using h)
+    simp +arith at *
+    omega
+  · have b := unreadMemberSize pending h
+    simp +arith at *
+    omega
+
+/-- Release stored fields in reverse declaration or index order. Views borrow their contents. -/
+def release (v : Value) (mem : Memory) : Memory :=
   match v with
   | .word _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
   | .opaque identity token => { mem with hostReleased := mem.hostReleased.push (identity, token) }
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
-  | .record fields => fields.foldr release mem
-  | .buffer cap elems => elems.foldr release { mem with held := mem.held - cap }
-  | .compact cap c => c.contents.foldr release { mem with held := mem.held - cap }
+  | .record fields => fields.foldr (fun v m => release v m) mem
+  | .buffer cap elems => elems.foldr (fun v m => release v m) { mem with held := mem.held - cap }
+  | .compact cap c => (wfParam c.contents).foldr (fun v m => release v m) { mem with held := mem.held - cap }
   | .indexed _ cells =>
-    cells.foldr (fun cell m => cell.elim m (fun v => release v m)) { mem with held := mem.held - cells.size }
+    cells.foldr (fun cell m => match _selected : cell with
+      | none => m
+      | some v => release v m) { mem with held := mem.held - cells.size }
+termination_by sizeOf v
+decreasing_by
+  · have h := List.sizeOf_lt_of_mem (as := fields) (a := v) (by assumption)
+    simp +arith
+    omega
+  · have h := Array.sizeOf_lt_of_mem (as := elems) (a := v) (by assumption)
+    simp +arith
+    omega
+  · exact compactMemberSize _ _ (by assumption)
+  · have h := Array.sizeOf_lt_of_mem (as := cells) (a := some v)
+      (by simpa [← _selected] using ‹cell ∈ cells›)
+    simp +arith at h ⊢
+    omega
 
 structure Effect where
   ok : Bool
