@@ -433,7 +433,8 @@ storage-parallel = "parallel", GENERIC-NAME, { NAME }, "|", GENERIC-NAME, { NAME
 storage-directive = "locals", TYPED-SLOTS, NL
                   | "tabulate", ( "u8" | "u16" | "u32" | "u64" ), NAT, NL ;
 table-width = "u8" | "u16" | "u32" | "u64" ;
-table-row = WORD-LITERAL, { WORD-LITERAL }, NL ;
+table-row = table-entry, { table-entry }, NL ;
+table-entry = WORD-LITERAL | BE-QUOTED-BYTES ;
 storage-table = [ "private" ], "table", NAME, table-width, NL,
                 { table-row }, "end", NL ;
 byte-layout = "u8" | "u16le" | "u16be" | "u24le" | "u24be"
@@ -1131,7 +1132,11 @@ A caller may select a private merge/weave worker without repeated access checks 
 
 A typed procedure may declare `tabulate u8|u16|u32|u64 count` before instructions/labels. The decimal count is 1..65,536. The root is nongeneric with one live in-place word argument retained on both exits; every reachable concrete helper uses only word slots. The native emitter evaluates each input from zero through `count - 1` with fresh interpreter state and 100,000 instruction fuel per row. Refusal, fault, fuel exhaustion or storage-width overflow rejects emission with the original source location/name and failing index. Accepted rows become immutable C data; out-of-domain inputs execute the ordinary body. Reference execution always uses the checked body. This adds no effectful compile-time execution or external ABI.
 
-`[private] table name width` followed by literal rows and `end` instead supplies 1..65,536 immutable words directly. Rows use whitespace-separated decimal or hexadecimal word literals and ordinary `#` comments; each value must fit the declared width. The declaration defines a nongeneric, in-place word procedure: `call name index else outside` replaces an in-range index with its table value, while refusal leaves the index unchanged. The index cannot be overwritten through a live read loan. Public tables can be called across imports; `private` retains ordinary module privacy. Native code emits a read-only array and a bounds check. Unlike `tabulate`, an out-of-range literal-table call refuses rather than running a fallback body. `table.lookup` is internal checked metadata, not an additional source instruction.
+`[private] table name width`, followed by rows and `end`, declares 1..65,536 immutable words. Whitespace separates entries. Outside quotes, `#` begins a comment. A decimal or hexadecimal integer MUST fit the table's declared width.
+
+A table row also accepts the single token `be"..."` (`BE-QUOTED-BYTES`). Core decodes the quoted contents using the UTF-8 and escape rules for [quoted byte arguments](#quoted-byte-arguments). The decoded bytes MUST fill the declared width exactly. The first byte occupies the most significant eight bits, independent of the target's byte order. For example, `be"(c) "` in a `u32` table denotes `0x28632920`. The trailing space supplies the low byte. This spelling is local to table rows. [Checked table examples](../bench/tabulate/literals.py)
+
+The declaration defines a nongeneric, in-place word procedure. `call name index else outside` replaces an in-range index with its table value. An out-of-range lookup takes the refusal edge and preserves the index. A live read loan prevents overwriting the index. A public table can be called across imports, and `private` limits it to its declaring module. Native code emits a read-only array and a bounds check. The checker records the lookup internally as `table.lookup`.
 
 `[private] map name [reverse] input-layout output-layout mapper` defines a nongeneric procedure with `src:bytes`, `dst:mutbytes` and a vacant word result. `[private] map name inplace layout mapper` takes one exclusive `plane:mutbytes` and updates each element in that layout. Only a separate-output map admits `reverse`. Either form may add `with word` or `with bytes` after the mapper name. The generated map accepts the corresponding live context immediately before its result. The mapper must be nongeneric and retain the live element word and any context on both ordinary exits. It may allocate, refuse or fault.
 
