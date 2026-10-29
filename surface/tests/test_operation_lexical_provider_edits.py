@@ -14,7 +14,7 @@ BASE = '$VIVE_ROOT/core/.lake/build/bin/'
 PEER = '$VIVE_ROOT/core/bench/resource/read-continuations/'
 
 
-def validate(record):
+def validate(record, *, module_source=False):
     corpus = json.loads((ROOT / 'surface/tests/operations/whole_read/lexical/source/edits/cases.json').read_text())
     original = json.loads((ROOT / 'docs/research/results/operation-lexical-source-selector.json').read_text())
     base = json.loads((ROOT / corpus['baseline']).read_text())['runs'][0]
@@ -22,6 +22,10 @@ def validate(record):
     assert record['source_revision'] == record['core_tools_built_from']
     assert re.fullmatch('[0-9a-f]{40}', record['source_revision'])
     assert not record['public_admission'] and not record['physical_adapter']
+    if module_source:
+        assert record['route'] == 'opt-in module graph; default CLI remains closed'
+    else:
+        assert 'route' not in record
     assert record['environment'] == ENVIRONMENT and record['limits'] == corpus['limits']
     assert record['cases'] == corpus['cases'] and record['counts'] == dict(reference=280, native=840)
     receipts = commands(record, 'label'); wanted = set()
@@ -56,6 +60,9 @@ def validate(record):
             assert query == expected_query
         if 'refusal' in case: continue
         contract = record['contracts'][key]; expected = deepcopy(original['contracts']['baseline'])
+        if module_source:
+            expected.update(admission='experimental-private-lexical-continuation',
+                            cleanup='no synthesized trap, cancellation, wait or finalizer')
         calls = expected['resolved_calls']
         if key.startswith('reorder-'): calls[3]['bindings'][3:] = reversed(calls[3]['bindings'][3:])
         elif key == 'rename-repaired':

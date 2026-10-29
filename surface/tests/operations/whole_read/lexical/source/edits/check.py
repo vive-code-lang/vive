@@ -94,6 +94,7 @@ def main():
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--module-source', action='store_true', help='use the gated module graph, never the isolated probe')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute(); lean = lake.with_name('lean')
@@ -109,6 +110,14 @@ def main():
         working_changes=[], public_admission=False, physical_adapter=False, commands=[],
         cases=corpus['cases'], contracts={}, source_maps={}, execution_routes={}, refusals={}, environment=ENVIRONMENT,
         counts=dict(reference=0, native=0), limits=corpus['limits'])
+    if args.module_source:
+        report['route'] = 'opt-in module graph; default CLI remains closed'
+
+    def elaborate_candidate(candidate, source, library):
+        if args.module_source:
+            from surface.compiler.modules import load
+            return load(candidate, library, experimental_lexical=True)
+        return probe(source, library, source_name='candidate.vive')
 
     def save():
         tmp = out / 'report.tmp'; tmp.write_text(json.dumps(report, indent=2) + '\n'); tmp.replace(out / 'report.json')
@@ -141,17 +150,22 @@ def main():
             assert queries[0] == queries[1], key
             library = CoreLibrary(provider, queries[1], output_directory=out)
             if 'refusal' in case:
-                try: probe(source, library, source_name='candidate.vive')
+                try: elaborate_candidate(candidate, source, library)
                 except Diagnostic as error:
                     assert error.code == case['refusal'], (key, error.code, error.message)
                     report['refusals'][key] = dict(code=error.code, message=error.message,
                         line=error.token.line, column=error.token.column)
                 else: raise AssertionError('accepted incompatible source: ' + key)
                 save(); continue
-            unit = probe(source, library, source_name='candidate.vive')
-            contract = unit.contract(); assert contract['roles'] == boundary
+            unit = elaborate_candidate(candidate, source, library)
+            contract = unit.operation_contract('finish') if args.module_source else unit.contract()
+            assert contract['roles'] == boundary
             report['contracts'][key] = contract
-            client, report['source_maps'][key] = unit.emit()
+            if args.module_source:
+                from surface.compiler.operation_units import emit_unit
+                client, report['source_maps'][key] = emit_unit(unit, 'finish')
+            else:
+                client, report['source_maps'][key] = unit.emit()
             report['execution_routes'][key] = 'freshly generated against current provider'
             wrapper = replace_once((LEXICAL / 'wrapper.vive.inc').read_text(),
                 'call surface_finish_read slot both target ack kind payload identity receipt',

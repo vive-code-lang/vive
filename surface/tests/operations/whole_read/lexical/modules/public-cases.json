@@ -1,0 +1,20 @@
+{
+  "status": "frozen before default lexical admission",
+  "profile": "private-lexical-operation-continuation",
+  "source_form": "lexical continuation",
+  "positive": ["selector", "explicit-exits"],
+  "context_formats": ["structured", "source", "auto"],
+  "source_refusals": "../source/cases.json",
+  "scope_and_import_refusals": "cases.json",
+  "closed_diagnostic": {"code":"S_SYNTAX","message":"expected ), found (","line":2,"column":27,"source":"candidate.vive"},
+  "closed_tools": [
+    {"command":"api","entry":"finish","code":"S_ENTRY"},
+    {"command":"emit-core","entry":"finish","code":"S_ENTRY"},
+    {"command":"emit-core-export","entry":"finish","code":"S_ENTRY"},
+    {"command":"run","entry":"finish","code":"S_ENTRY"},
+    {"command":"build","entry":"finish","code":"S_ENTRY"},
+    {"command":"emit-core-unit","entry":"missing","code":"S_OPERATION"}
+  ],
+  "extra_boundaries": {"shared_export":"S_ENTRY","scalar_edit":"E_ENTRY","missing_provider":"S_LIBRARY"},
+  "limits": "Default syntax admission only; unit remains private. One standalone declaration, one provider/root, all initial word roles bound. Explicit caller-held anchored roles and terminal handlers; no source imports, public host entry, implicit cleanup, runtime authentication or provider-behavior freshness. Preserve old initial-outcome return semantics. Independent native and provider-edit receivers are required separately."
+}
