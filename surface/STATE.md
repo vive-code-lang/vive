@@ -36,8 +36,14 @@ Browser checks pass 16 spec and 48 atlas layouts; static checks cover 317 pages
 and 55,676 links. The two stale Rust-local rejection diagnostics and one fixture
 include link are repaired. Source review covers 337 paths at `3faf84c2`.
 
-Publish this focused checkpoint and return paired specs/atlas to Core, then
-continue the [stored-owner research gate](../docs/research/stored-resource-outcomes.md).
+Published at `abd76225`; Core accepted the paired specs/atlas handback.
+Continue the [stored-owner research gate](../docs/research/stored-resource-outcomes.md).
+The [new corpus](tests/resources/stored-choice/README.md) was frozen before its
+independent oracle: 12 histories, 27 checkpoints and 13 misuses. The oracle now
+passes those cases and detects nine incorrect policies; all 648 Surface tests
+pass. Its inline profile is a proposal model, not production Core behavior.
+Next qualify the applicable library cases against actual Core declarations,
+Reference and native observations before designing a Surface storage connector.
 Surface syntax for stored alternatives remains unimplemented; physical I/O and
 whole-agent cost gates remain open. Preserve all original evidence pins.
 

@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "lexical-public-qualified-stored-owner-corpus-next",
-    "summary": "D60/C59 private lexical operations qualify through normal tools and Reference/native. Latest matching backend replay2444a087 preserves all observations and23Cfiles; broad conformance/readers pass. Next independently freeze stored owning alternatives versus anchored continuations; whole-agent efficiency remains open.",
+    "status": "stored-owner-oracle-qualified-core-control-next",
+    "summary": "D60 published and paired paths returned to Core. Independent stored-owner corpus and model cover12histories/27checkpoints/13misuses and detect9incorrect policies. All648Surface tests pass; actual Core control and Surface storage connector are next, not implemented evidence.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -306,13 +306,13 @@
       "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Publish D60/C59 qualification and return shared specs/atlas to Core",
-      "Freeze independent stored-owner cases from Core escaping-choice research, then implement a separate oracle before any Surface syntax",
-      "Continue complete client/context and repair-cost reduction beyond the minimum2x target; paid cohort remains stopped"
+      "Qualify applicable library cases against fresh checked Core declarations and actual Reference/native receivers; keep inline-only cases separate",
+      "Design the smallest private stored-owner Surface connector only after independent Core observations and boundary review",
+      "Continue complete client/context and repair-cost reduction beyond minimum2x; paid authoring cohort remains stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "9636edb6",
+    "published_checkpoint": "abd762259002465ad12e229579f45c73047a722f",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -847,6 +847,19 @@
       "static_pages": 317,
       "static_links": 55676,
       "research": "docs/research/stored-resource-outcomes.md"
+    },
+    "stored_owner_corpus": {
+      "frozen_at": "4f964f3b",
+      "path": "surface/tests/resources/stored-choice/cases.json",
+      "model": "surface/tests/resources/stored-choice/model.py",
+      "histories": 12,
+      "checkpoints": 27,
+      "misuses": 13,
+      "detected_policy_mutants": 9,
+      "full_unit_tests": 648,
+      "core_native_execution": false,
+      "surface_storage_admission": false,
+      "shared_paths_owner": "Core; handback accepted afterabd76225"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

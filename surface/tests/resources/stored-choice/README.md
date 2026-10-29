@@ -27,8 +27,14 @@ ordinary refusal or a potentially faulting child. Invalid actions must refuse
 before changing the state. Constructor refusal retains its input. Child faults
 settle the child's live heap before the caller's admitted live heap.
 
-Next implement the oracle without reading any `expected` object, exercise policy
-mutants and malformed neighbors, then connect a separately implemented ordinary
-Core control. Public Surface lowering and physical resource adapters remain
+The independent `model.py` now passes 12 histories, 27 literal checkpoints and
+13 rejection neighbors without reading any `expected` object. Nine incorrect
+policies are detected, including input consumption on refusal, duplicate moves,
+changed payloads, active-arm-only scope/disposal and reversed fault unwind.
+Run `.venv/bin/python -m unittest surface.tests.test_stored_choice_model` from
+the repository root. Fixture acquisition is test setup authority; it grants no
+production constructor or physical event authentication.
+
+Next connect a separately implemented ordinary Core control. Public Surface lowering and physical resource adapters remain
 pending. No unit-only result can substitute for that integration gate. Count
 complete source, provider work and retrieval when comparing future syntax.

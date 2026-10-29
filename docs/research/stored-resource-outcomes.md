@@ -76,7 +76,11 @@ justify acquiring an owned resource on an unselected arm.
 
 ## Behavior before syntax
 
-Freeze independent cases before a Surface implementation. Observe logical owner
+The [independent corpus](../../surface/tests/resources/stored-choice/README.md)
+now freezes 12 histories, 27 checkpoints and 13 negative neighbors before any
+Surface implementation. Its separate model passes those observations and detects
+nine incorrect policies. No Core/native or Surface-storage run is claimed by
+that model check. Observe logical owner
 identities and acquisition/settlement events, not OS descriptor numbers that
 may be reused. Each case needs intermediate live owners, the selected payload
 and exact settlement order. Keep library and inline expectation profiles
