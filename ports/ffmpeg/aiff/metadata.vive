@@ -1,0 +1,17 @@
+import storage
+
+# FFmpeg includes the terminating NUL in an odd-length text chunk's
+# declared size, unlike the physical pad following an odd-length SSND.
+table aiff_text_tag u32
+  be"NAME" be"AUTH" be"(c) " be"ANNO"
+end
+
+proc aiff_metadata_fields in which:word n:word tag?:word stored?:word ok = tag stored err =
+  locals code:word pad:word
+  set code which
+  call aiff_text_tag code ?
+  set tag code
+  and pad n 1
+  add stored n pad
+  return ok
+end
