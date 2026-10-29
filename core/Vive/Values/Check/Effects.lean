@@ -184,14 +184,15 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
     for w in windows do word w.start; word w.count
     let callee ← findProc p name
     let bindings := args.zip callee.args
-    let passed := bindings.filterMap fun (i, formal) =>
-      if formal.live && formal.ty.scopeRoot? p.records == some .mutbytes then some i else none
     let mut yes := s
     let mut no := s
     for (actual, formal) in bindings do
       requireState d s actual formal.live
-      if formal.ty == .mutbytes && !ScopedRecords.coversMutableLoans s actual passed then
-        throw "mutable byte call would bypass a live record position"
+      if formal.ty == .mutbytes && SlotState.hasLoan s actual then
+        let passed := bindings.filterMap fun (i, arg) =>
+          if arg.live && arg.ty.scopeRoot? p.records == some .mutbytes then some i else none
+        unless ScopedRecords.coversMutableLoans s actual passed do
+          throw "mutable byte call would bypass a live record position"
       if let some source := formal.loanFrom then
         let parent := args[← slotIndex callee source]!
         if let some nextView := formal.secondView then
@@ -207,10 +208,6 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
           yes := yes.set! actual (if callee.liveOnExit true formal then held else .vacant)
           no := no.set! actual (if callee.liveOnExit false formal then held else .vacant)
         else if (formal.ty.scopeRoot? p.records).isSome then
-          if formal.ty.scopeRoot? p.records == some .mutbytes then
-            let pos ← slotIndex callee source
-            if windows.any (·.position == pos) then
-              throw "mutable record position requires the whole named descriptor"
           let some root := (slotAt d actual).loanFrom | throw "scoped actual must name its view"
           unless (← slotIndex d root) == parent do throw "scoped record belongs to a different view"
           if formal.live then ScopedRecords.checkSource s[actual]! parent
