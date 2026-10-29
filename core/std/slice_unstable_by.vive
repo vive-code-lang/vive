@@ -21,8 +21,8 @@ release_view:
   return err
 end
 
-private proc child_sift<P,T> in child:mutslice<T> policy:ref<P> val start:word val stop:word ok = err =
-  locals at:word parents:word best:word other:word order:word
+private proc child_sift<P,T> in child:mutslice<T> policy:ref<P> val base:word val start:word val stop:word ok = err =
+  locals at:word parents:word best:word other:word order:word chosen_pos:word other_pos:word parent_pos:word
   set at start
   shr parents stop 1
 next:
@@ -31,65 +31,38 @@ next:
   add best best 1
   add other best 1
   lt other stop else compare_parent
-  call child_order_at<P,T> child policy best other order ?
+  add chosen_pos base best
+  add other_pos base other
+  call child_order_at<P,T> child policy chosen_pos other_pos order ?
   eq order 0 -> larger chosen
 larger:
   set best other
 chosen:
   drop order
 compare_parent:
-  call child_order_at<P,T> child policy at best order ?
+  add parent_pos base at
+  add chosen_pos base best
+  call child_order_at<P,T> child policy parent_pos chosen_pos order ?
   eq order 0 -> exchange done
 exchange:
   drop order
-  slice.swap child at best ?
+  slice.swap child parent_pos chosen_pos ?
   set at best
   jump next
 done:
   return ok
 end
 
-# Sort in place with no auxiliary allocation. On comparator refusal the
-# child retains every original resident, possibly in a different order.
-proc slice_sort_unstable_by<P,T> in child:mutslice<T> policy:ref<P> ok = err =
-  locals n:word i:word prior:word order:word less:word greater:word stop:word zero:word
-  slice.len n child
-  set less 0
-  set greater 0
-  set i 1
-scan:
-  lt i n else monotone
-  sub prior i 1
-  call child_order_at<P,T> child policy prior i order ?
-  eq order 0 -> ascending test_greater
-ascending:
-  set less 1
-  jump advance
-test_greater:
-  eq order 2 -> descending advance
-descending:
-  set greater 1
-advance:
-  drop order
-  eq less 0 -> step mixed
-mixed:
-  eq greater 0 -> step heap
-step:
-  add i i 1
-  jump scan
-monotone:
-  eq greater 0 -> done reverse
-reverse:
-  slice.reverse child ?
-  return ok
-heap:
+private proc child_heap<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word ok = err =
+  locals n:word i:word last:word stop:word zero:word
+  sub n end base
   shr i n 1
   set zero 0
 build:
   eq i 0 -> drain parent
 parent:
   sub i i 1
-  call child_sift<P,T> child policy i n ?
+  call child_sift<P,T> child policy base i n ?
   jump build
 drain:
   set stop n
@@ -97,9 +70,207 @@ pop:
   le stop 1 -> done take
 take:
   sub stop stop 1
-  slice.swap child zero stop ?
-  call child_sift<P,T> child policy zero stop ?
+  add last base stop
+  slice.swap child base last ?
+  call child_sift<P,T> child policy base zero stop ?
   jump pop
 done:
   return ok
+end
+
+private proc child_small<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word ok = err =
+  locals i:word j:word before:word order:word
+  set i base
+next:
+  add i i 1
+  lt i end else done
+  set j i
+insert:
+  lt base j else next
+  sub before j 1
+  call child_order_at<P,T> child policy j before order ?
+  eq order 0 -> swap placed
+swap:
+  drop order
+  slice.swap child j before ?
+  set j before
+  jump insert
+placed:
+  drop order
+  jump next
+done:
+  return ok
+end
+
+# The pivot stays in the last slot. Keep the equal band together so that
+# neither recursive call revisits those residents.
+private proc child_partition<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word low?:word high?:word ok = low high err =
+  locals last:word mid:word i:word left:word equal:word order:word step:word
+  sub last end 1
+  sub mid end base
+  shr mid mid 1
+  add mid base mid
+  slice.swap child mid last ?
+  set left base
+  set i base
+distinct:
+  lt i last else no_ties
+  call child_order_at<P,T> child policy i last order ?
+  eq order 1 -> first_tie separate
+separate:
+  slice.swap child left i ?
+  select.eq step order 0 1 0
+  drop order
+  add left left step
+  add i i 1
+  jump distinct
+first_tie:
+  drop order
+  slice.swap child left i ?
+  add equal left 1
+  add i i 1
+scan:
+  lt i last else finish
+  call child_order_at<P,T> child policy i last order ?
+  eq order 2 -> advance place
+place:
+  slice.swap child equal i ?
+  eq order 1 -> grow smaller
+smaller:
+  slice.swap child left equal ?
+  add left left 1
+grow:
+  add equal equal 1
+advance:
+  drop order
+  add i i 1
+  jump scan
+no_ties:
+  set equal left
+finish:
+  slice.swap child equal last ?
+  set low left
+  add high equal 1
+  return ok
+end
+
+# Recurse only on the shorter partition. After two levels per bit of the
+# original length, heapsort bounds the work on the remaining range.
+private proc child_quick<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word val limit:word ok = err =
+  locals lo:word hi:word depth:word width:word left:word right:word nleft:word nright:word
+  set lo base
+  set hi end
+  set depth limit
+next:
+  sub width hi lo
+  le width 16 -> small budget
+budget:
+  eq depth 0 -> heap partition
+partition:
+  sub depth depth 1
+  call child_partition<P,T> child policy lo hi left right ?
+  sub nleft left lo
+  sub nright hi right
+  lt nleft nright -> before after
+before:
+  le nleft 1 -> tail_right recur_left
+recur_left:
+  call child_quick<P,T> child policy lo left depth ?
+tail_right:
+  set lo right
+  jump release
+after:
+  le nright 1 -> tail_left recur_right
+recur_right:
+  call child_quick<P,T> child policy right hi depth ?
+tail_left:
+  set hi left
+release:
+  drop left
+  drop right
+  jump next
+small:
+  call child_small<P,T> child policy lo hi ?
+  return ok
+heap:
+  call child_heap<P,T> child policy lo hi ?
+  return ok
+end
+
+# Scan a single shared view until the first mixed run. The owner becomes
+# writable again on every exit from the scan.
+private proc child_direction<P,T> in data:slice<T> policy:ref<P> val n:word direction?:word ok = direction err =
+  locals i:word prior:word a:ref<T> b:ref<T> compared:Ordering tag:word less:word greater:word
+  set less 0
+  set greater 0
+  set i 1
+scan:
+  lt i n else monotone
+  sub prior i 1
+  slice.get a data prior ?
+  slice.get b data i else bad_a
+  call compare_by policy a b compared else bad_b
+  drop b
+  drop a
+  call order_code compared tag ?
+  eq tag 0 -> ascending maybe_desc
+ascending:
+  set less 1
+  jump advance
+maybe_desc:
+  eq tag 2 -> descending advance
+descending:
+  set greater 1
+advance:
+  drop tag
+  eq less 0 -> step mixed
+mixed:
+  eq greater 0 -> step ended
+ended:
+  set direction 2
+  return ok
+step:
+  add i i 1
+  jump scan
+monotone:
+  set direction greater
+  return ok
+bad_b:
+  drop b
+bad_a:
+  drop a
+  return err
+end
+
+# Sort in place with no auxiliary allocation. Comparator refusal preserves
+# every original resident and may leave the selected child partially ordered.
+proc slice_sort_unstable_by<P,T> in child:mutslice<T> policy:ref<P> ok = err =
+  locals data:slice<T> n:word direction:word width:word limit:word zero:word
+  slice.len n child
+  slice.view data child ?
+  call child_direction<P,T> data policy n direction else failed
+  drop data
+  eq direction 0 -> done check_desc
+check_desc:
+  eq direction 1 -> reverse budget
+reverse:
+  slice.reverse child ?
+  return ok
+budget:
+  set width n
+  set limit 0
+levels:
+  le width 1 -> sort level
+level:
+  shr width width 1
+  add limit limit 2
+  jump levels
+sort:
+  set zero 0
+  call child_quick<P,T> child policy zero n limit ?
+done:
+  return ok
+failed:
+  drop data
+  return err
 end
