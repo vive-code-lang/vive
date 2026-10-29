@@ -83,5 +83,12 @@ class OperationNestedModuleEvidence(unittest.TestCase):
         with self.assertRaises((AssertionError,KeyError)):
             split(run,nested_source='helper',public_source=True)
 
+    def test_public_provider_edits_require_real_cli_repairs_and_refusals(self):
+        row=read('surface-nested-module-edits.json')
+        run={**read(row['base_report']),**row['replace_top_level']}
+        run.update(entry_route='normal public CLI',public_surface_nesting=True)
+        with self.assertRaises((AssertionError,KeyError)):
+            validate_edits(run,provider_scoped=True,public_source=True)
+
 
 if __name__=='__main__':unittest.main()
