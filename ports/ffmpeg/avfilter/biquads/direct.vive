@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's direct form I, with its original pair and final singleton order.
+import sample_io.vive
+import finite.vive
+
+private proc di_sum in x:f64 bx:f64 y:f64 by:f64 z:f64 bz:f64 u:f64 au:f64 v:f64 av:f64 result?:f64 ok = result err =
+  locals term:f64
+  fp.mul result x bx
+  fp.mul term y by
+  fp.add result result term
+  fp.mul term z bz
+  fp.add result result term
+  fp.mul term u au
+  fp.add result result term
+  fp.mul term v av
+  fp.add result result term
+  return ok
+end
+
+private proc di_read in src:bytes dst:bytes separate:word at:word big:word raw?:word ok = raw err =
+  eq separate 0 -> inplace copy
+inplace: call read_u64_order dst at big raw ?
+  return ok
+copy: call read_u64_order src at big raw ?
+  return ok
+end
+
+private proc di_output in dst:mutbytes at:word big:word disabled:word raw:word x:f64 y:f64 wet:f64 dry:f64 ok = err =
+  locals result:f64 term:f64 bits:word
+  fp.mul result y wet
+  fp.mul term x dry
+  fp.add result result term
+  fp.bits bits result
+  select.eq bits disabled 0 bits raw
+  call write_u64_order dst at big bits ?
+  return ok
+end
+
+# An empty source selects an in-place plane. A separate source and destination
+# must cover the same complete samples. These checks precede every store.
+proc biquad_di_f64 in src:bytes dst:mutbytes cache:mutbytes a1bits:word a2bits:word b0bits:word b1bits:word b2bits:word mix:word disabled:word big:word ok = err =
+  locals n:word separate:word at:word tail:word raw:word bits:word a1:f64 a2:f64 b0:f64 b1:f64 b2:f64 wet:f64 dry:f64 i1:f64 i2:f64 o1:f64 o2:f64 x:f64 y:f64
+  bytes.len n dst
+  and raw n 7
+  eq raw 0 ?
+  bytes.len raw cache
+  le 32 raw ?
+  bytes.len separate src
+  eq separate 0 -> load source_extent
+source_extent:
+  eq separate n ?
+load:
+  call biquad_finite_row src dst cache n 32 8 big ?
+  fp.from_bits a1 a1bits
+  fp.neg a1 a1
+  fp.from_bits a2 a2bits
+  fp.neg a2 a2
+  fp.from_bits b0 b0bits
+  fp.from_bits b1 b1bits
+  fp.from_bits b2 b2bits
+  fp.from_bits wet mix
+  fp.from_bits dry 0x3ff0000000000000
+  fp.sub dry dry wet
+  call read_u64_order cache 0 big bits ?
+  fp.from_bits i1 bits
+  drop bits
+  call read_u64_order cache 8 big bits ?
+  fp.from_bits i2 bits
+  drop bits
+  call read_u64_order cache 16 big bits ?
+  fp.from_bits o1 bits
+  drop bits
+  call read_u64_order cache 24 big bits ?
+  fp.from_bits o2 bits
+  set at 0
+  and tail n 0xfffffffffffffff0
+pair:
+  lt at tail -> pair_body final
+pair_body:
+  drop raw
+  call di_read src dst separate at big raw ?
+  fp.from_bits x raw
+  call di_sum i2 b2 i1 b1 x b0 o2 a2 o1 a1 y ?
+  call di_output dst at big disabled raw x y wet dry ?
+  fp.from_bits i2 raw
+  fp.bits bits y
+  fp.from_bits o2 bits
+  add at at 8
+  drop raw
+  drop y
+  call di_read src dst separate at big raw ?
+  fp.from_bits x raw
+  call di_sum i1 b2 i2 b1 x b0 o1 a2 o2 a1 y ?
+  call di_output dst at big disabled raw x y wet dry ?
+  fp.from_bits i1 raw
+  fp.bits bits y
+  fp.from_bits o1 bits
+  drop y
+  add at at 8
+  jump pair
+final:
+  eq at n -> commit single
+single:
+  drop raw
+  call di_read src dst separate at big raw ?
+  fp.from_bits x raw
+  call di_sum x b0 i1 b1 i2 b2 o1 a1 o2 a2 y ?
+  call di_output dst at big disabled raw x y wet dry ?
+  fp.bits bits i1
+  fp.from_bits i2 bits
+  fp.from_bits i1 raw
+  fp.bits bits o1
+  fp.from_bits o2 bits
+  fp.bits bits y
+  fp.from_bits o1 bits
+commit:
+  fp.bits bits i1
+  call write_u64_order cache 0 big bits ?
+  fp.bits bits i2
+  call write_u64_order cache 8 big bits ?
+  fp.bits bits o1
+  call write_u64_order cache 16 big bits ?
+  fp.bits bits o2
+  call write_u64_order cache 24 big bits ?
+  return ok
+end

@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_ranges.vive
+
+# Plane indices identify input, output and the three original block AVFrames.
+private foreign trusted nounwind proc copy_plane c vbi_copy_plane in job:word src:word dst:word from:word to:word count:word ok = err =
+private foreign trusted nounwind proc pad_plane c vbi_pad_plane in job:word from:word count:word ok = err =
+private foreign trusted nounwind proc slide_plane c vbi_slide_plane in job:word block:word ok = err =
+private foreign trusted nounwind proc copy_cache c vbi_copy_cache in job:word ok = err =
+private foreign trusted nounwind proc clear_cache c vbi_clear_cache in job:word ok = err =
+private foreign trusted nounwind proc reverse_plane c vbi_reverse_plane in job:word src:word dst:word count:word ok = err =
+private foreign trusted nounwind proc filter_row c vbi_filter_row in job:word src:word dst:word offset:word count:word which:word ok = err =
+
+proc biquad_plane_copy in src:bytes dst:mutbytes from:word to:word count:word ok = err =
+  locals copied:word
+  call byte_copy src[from,count] dst[to,count] copied ?
+  return ok
+end
+
+proc biquad_plane_zero in dst:mutbytes from:word count:word ok = err =
+  call byte_fill dst from count 0 ?
+  return ok
+end
+
+proc biquad_plane_slide in dst:mutbytes from:word count:word ok = err =
+  call byte_move dst from 0 count ?
+  return ok
+end
+
+# Preserve the native forward pass, the all-channel cache snapshot, the
+# second forward pass and the reverse pass, including the one-block delay.
+proc biquad_channel in job:word selected:word same:word block:word eof:word samples:word delayed:word ok = err =
+  locals tail:word twice:word
+  eq selected 0 -> bypass selected_channel
+bypass:
+  eq same 0 -> copy done
+copy:
+  call copy_plane job 0 1 0 0 samples ?
+  return ok
+selected_channel:
+  eq block 0 -> ordinary block_mode
+ordinary:
+  call filter_row job 0 1 0 samples 0 ?
+  return ok
+block_mode:
+  eq eof 0 -> forward drain
+drain:
+  call copy_plane job 3 1 block 0 delayed ?
+  return ok
+forward:
+  le samples block ?
+  sub tail block samples
+  shl twice block 1
+  call copy_plane job 0 2 0 block samples ?
+  add samples samples block
+  call pad_plane job samples tail ?
+  call filter_row job 2 3 0 block 0 ?
+  call copy_cache job ?
+  call filter_row job 2 3 block block 1 ?
+  call reverse_plane job 3 4 twice ?
+  call clear_cache job ?
+  call filter_row job 4 4 0 twice 1 ?
+  call reverse_plane job 4 3 twice ?
+  call copy_plane job 3 1 0 0 block ?
+  call slide_plane job block ?
+done:
+  return ok
+end

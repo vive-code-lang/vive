@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+private foreign trusted nounwind proc invalid_frequency c vbi_invalid_frequency in angle:word invalid?:word ok = invalid err =
+private foreign trusted nounwind proc set_formats c vbi_formats in ctx:word input:word output:word mask:word why?:word ok = why err =
+private foreign trusted nounwind proc apply_command c vbi_apply_command in ctx:word cmd:word args:word out:word len:word flags:word why?:word ok = why err =
+private foreign trusted nounwind proc configure c vbi_configure in ctx:word why?:word ok = why err =
+
+# Named precision selects one planar sample format. Auto offers them all.
+proc biquad_formats in ctx:word input:word output:word precision:word why?:word ok = why err =
+  locals mask:word
+  lt precision 4 -> one auto
+one:
+  shl mask 1 precision
+  jump offer
+auto:
+  set mask 15
+offer:
+  call set_formats ctx input output mask why ?
+  return ok
+end
+
+# Return 0 to filter, 1 to pass frames through, and 2 to reject a command.
+# IEEE NaNs compare unordered. Both signed zeros satisfy width <= 0.
+proc biquad_frequency in angle:word width:word reset:word outcome?:word ok = outcome err =
+  locals mag:word sign:word invalid:word
+  call invalid_frequency angle invalid ?
+  and mag width 0x7fffffffffffffff
+  le mag 0x7ff0000000000000 -> width_ordered angle_test
+width_ordered:
+  eq mag 0 -> bypass width_sign
+width_sign:
+  and sign width 0x8000000000000000
+  eq sign 0 -> angle_test bypass
+angle_test:
+  eq invalid 0 -> accept range_error
+range_error:
+  select.eq outcome reset 0 2 1
+  return ok
+bypass:
+  set outcome 1
+  return ok
+accept:
+  set outcome 0
+  return ok
+end
+
+# AVOptions emits the original error for an unsupported option or spelling.
+# Only an accepted update reconfigures the existing histories.
+proc biquad_command in ctx:word cmd:word args:word out:word len:word flags:word why?:word ok = why err =
+  call apply_command ctx cmd args out len flags why ?
+  eq why 0 -> update done
+update:
+  drop why
+  call configure ctx why ?
+done:
+  return ok
+end

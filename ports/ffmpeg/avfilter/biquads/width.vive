@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+private foreign trusted nounwind proc sine c vbi_sine in input:word bits?:word ok = bits err =
+private foreign trusted nounwind proc square_root c vbi_square_root in input:word bits?:word ok = bits err =
+private foreign trusted nounwind proc hyperbolic_sine c vbi_sinh in input:word bits?:word ok = bits err =
+
+# Width options use the native libm sine, hyperbolic sine and square root.
+# The arithmetic between these calls is the original binary64 sequence.
+# quality = 0 produces alpha, quality = 1 the Q used by zero-delay feedback.
+proc biquad_width in quality:word kind:word angle:word frequency:word width:word gain:word result?:word ok = result err =
+  locals raw:word hyper:word w:f64 f:f64 theta:f64 a:f64 sinw:f64 v:f64 denom:f64 x:f64 one:f64 two:f64 scale:f64
+  le quality 1 ?
+  fp.from_bits sinw 0
+  fp.from_bits w width
+  fp.from_bits f frequency
+  fp.from_bits theta angle
+  fp.from_bits a gain
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits two 0x4000000000000000
+  eq kind 0 -> none sine_or_width
+none:
+  select.eq result quality 0 0 width
+  return ok
+sine_or_width:
+  eq quality 0 -> load_sine maybe_octave
+maybe_octave:
+  eq kind 2 -> load_sine kind_q
+load_sine:
+  call sine angle raw ?
+  fp.from_bits sinw raw
+  drop raw
+kind_q:
+  eq kind 3 -> q check_hz
+q:
+  eq quality 0 -> alpha_q quality_q
+quality_q:
+  set result width
+  return ok
+alpha_q:
+  fp.mul denom two w
+  fp.div v sinw denom
+  jump emit
+check_hz:
+  eq kind 1 -> hz check_khz
+check_khz:
+  eq kind 5 -> khz check_octave
+khz:
+  fp.from_bits scale 0x408f400000000000
+  fp.mul w w scale
+hz:
+  eq quality 0 -> alpha_hz width_hz
+alpha_hz:
+  fp.mul denom two f
+  fp.div denom denom w
+  fp.div v sinw denom
+  jump emit
+width_hz:
+  fp.div v f w
+  jump emit
+check_octave:
+  eq kind 2 -> octave slope
+octave:
+  fp.from_bits scale 0x3fd62e42fefa39ef
+  fp.mul x scale w
+  fp.mul x x theta
+  fp.div x x sinw
+  fp.bits raw x
+  drop x
+  call hyperbolic_sine raw hyper ?
+  fp.from_bits x hyper
+  eq quality 0 -> alpha_octave width_octave
+alpha_octave:
+  fp.mul v sinw x
+  jump emit
+width_octave:
+  fp.mul denom two x
+  fp.div v one denom
+  jump emit
+slope:
+  eq kind 4 ?
+  fp.div x one a
+  fp.add x a x
+  fp.div denom one w
+  fp.sub denom denom one
+  fp.mul x x denom
+  fp.add x x two
+  fp.bits raw x
+  drop x
+  call square_root raw hyper ?
+  fp.from_bits x hyper
+  eq quality 0 -> alpha_slope width_slope
+alpha_slope:
+  fp.div v sinw two
+  fp.mul v v x
+  jump emit
+width_slope:
+  fp.div v one x
+emit:
+  fp.bits result v
+  return ok
+end
