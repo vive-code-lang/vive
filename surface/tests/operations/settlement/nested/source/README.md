@@ -36,8 +36,8 @@ lookup. It is not a claim of a previously unknown language mechanism.
 
 ## Result order before spelling
 
-The first implementation prerequisite is a declared, initially vacant word-result
-frame. Result positions are fixed before traversing branch bodies. Word returns
+The internal planner now supports a declared, initially vacant word-result
+frame (`bf756094`). Result positions are fixed before traversing branch bodies. Word returns
 initialize or transfer into those slots; they must not inherit the order in which
 a provider happened to introduce locals. No dummy initialization is inserted
 merely to control ABI order. Every leaf still has to account for every live duty.
@@ -46,6 +46,14 @@ The generation candidate tests `(1, value)` against `(0, 0)` and the unchanged
 three-word observer. The source declaration itself has two word results; the
 driver's separate stale-ack observation is the third. Opaque roles remain explicit
 named obligations and cannot be converted to word results or implicitly disposed.
+
+The frozen `result-frames.json` predates that implementation. Matching source
+and Core tools at `bf756094` pass eight Reference/48 native observations and all
+24/24 deliberately incorrect policy observations. The results match the original
+independent generation receiver, including full-width values and allocation
+refusal. The retained report is
+`docs/spec/results/surface-operation-result-frames.json`. This qualifies the
+internal plan prerequisite; none of these source candidates is parsed yet.
 
 Freeze accepted/rejected neighbors before implementing the parser. Keep parsing
 independent of provider queries, elaborate against fresh metadata, and map errors

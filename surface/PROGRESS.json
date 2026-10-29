@@ -369,7 +369,7 @@
       ],
       "public_source_admitted": false,
       "review": "Read-only Claude Opus5.5 max; recommendations evaluated in the guide, no proof or blanket adoption",
-      "paired_paths": "Return to Core immediately after ambient checkpoint for the next zero-count-window/copy_within edition; no public Surface nesting edition yet.",
+      "paired_paths": "Returned to Core after published 4247ff6c; Core acknowledged ownership for the next zero-count-window/copy_within edition. No public Surface nesting edition yet.",
       "refusal_followup": {
         "source_and_tools": "e5767a163fc5593c506cd696abeb0c4b7d6029ed",
         "report": "docs/spec/results/surface-nested-operation-refusals.json",
@@ -397,6 +397,17 @@
         },
         "reference_extraction_replay": "docs/spec/results/surface-operation-reference-extraction.json",
         "peer_foreign_checks": "Five locally reproduced private same-origin source admission cases; no native or Surface grant claim"
+      },
+      "declared_word_results": {
+        "source_and_tools": "bf756094599594d2b62352b7d5171056853e8296",
+        "corpus_commit": "f2d7596b",
+        "report": "docs/spec/results/surface-operation-result-frames.json",
+        "reference": 8,
+        "native": 48,
+        "mutants_each": 24,
+        "full_unit_tests_at_source": 476,
+        "public_source_admitted": false,
+        "next": "Freeze source rejection corpus, then implement an isolated experimental parser and fresh checked-role elaboration."
       }
     }
   },
