@@ -106,6 +106,21 @@ def main():
                 assert failure['diagnostic']['code']==('S_OPERATION' if action=='emit-core-unit' else 'S_ENTRY')
                 assert not destination.exists()
                 report['boundaries'].append(dict(tool=action,diagnostic=failure['diagnostic']))
+            failure=run('tool-shared-export',command('emit-core-export',path,provider,'--entry','finish',
+                '--calls','shared','--output',out/'forbidden-shared.vive'),2)
+            assert failure['diagnostic']['code']=='S_ENTRY' and not (out/'forbidden-shared.vive').exists()
+            report['boundaries'].append(dict(tool='emit-core-export-shared',diagnostic=failure['diagnostic']))
+            imported=out/'imported';imported.mkdir()
+            (imported/'settlement.vive').write_text(path.read_text())
+            root=imported/'root.vive'
+            root.write_text('module root; import settlement as s; pub main()->Bool { return true; }')
+            failure=run('tool-import-unit',command('check',root,provider),2)
+            assert failure['diagnostic']['code']=='S_OPERATION'
+            report['boundaries'].append(dict(tool='import-unit',diagnostic=failure['diagnostic']))
+            failure=run('tool-scalar-edit',[sys.executable,ROOT/'surface/tools/edit.py','inspect',path,
+                '--entry','finish'],2)
+            assert failure['code']=='E_ENTRY'
+            report['boundaries'].append(dict(tool='scalar-body-edit',code=failure['code']))
             # Preserve the old public qualification as an actual independent run.
             run('legacy-public',[sys.executable,ROOT/'surface/tests/operations/composition/public_check.py',
                 '--lake',lake,'--artifacts',out/'legacy'],decode=False)
