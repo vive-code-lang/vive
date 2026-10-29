@@ -8,16 +8,18 @@ from surface.tests.operations.retire.evidence import commands, passed
 HERE=Path(__file__).resolve().parent
 
 
-def validate(record, *, generation=False, planned=False, ambient=False):
+def validate(record, *, generation=False, planned=False, ambient=False, ambient_refusal=False):
     assert __debug__, 'qualification requires assertions'
     assert record['status']=='passed' and not record['working_changes']
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
     assert record['source_revision']==record['core_tools_built_from']
     assert not (generation and ambient)
-    assert record['source_kind']==(('internal nested-call ambient-duty plan' if planned else
+    assert not ambient_refusal or ambient
+    expected_kind=(('internal nested-call ambient-duty plan' if planned else
         'hand-Core ambient-duty settlement') if ambient else ('internal nested-call generation plan' if generation else
         'internal nested-call settlement plan') if planned else 'instrumented hand-Core generation holdout' if generation
                                   else 'hand-Core settlement; no Surface nested-call admission')
+    assert record['source_kind']==expected_kind+(' (forced helper refusal)' if ambient_refusal else '')
     fixtures=HERE/'generation' if generation else HERE
     corpus=json.loads((fixtures/'cases.json').read_text())
     cases=corpus['cases']; mutations=corpus['admitted_policy_mutants']

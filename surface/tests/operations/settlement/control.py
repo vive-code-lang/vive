@@ -22,8 +22,10 @@ def main():
     parser.add_argument('--generation',action='store_true',help='separate observed-generation holdout; baseline remains unchanged')
     parser.add_argument('--planned',action='store_true',help='emit an internal nested-call plan from fresh checked metadata; no public source admission')
     parser.add_argument('--ambient',action='store_true',help='retain Settled across a public read-only test helper; uses the original settlement receiver')
+    parser.add_argument('--ambient-refusal',action='store_true',help='force the read-only helper to take its declared err exit')
     args=parser.parse_args()
     if args.ambient and args.generation: parser.error('--ambient and --generation are separate receivers')
+    if args.ambient_refusal and not args.ambient: parser.error('--ambient-refusal requires --ambient')
     out=args.artifacts.resolve(); out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
@@ -39,6 +41,7 @@ def main():
         source_revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
         core_tools_built_from=tools,working_changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines(),
         commands=[],observations={})
+    if args.ambient_refusal: report['source_kind']+=' (forced helper refusal)'
     cases=json.loads((fixtures/'cases.json').read_text())
 
     def save():
@@ -69,7 +72,12 @@ def main():
         run('clang-version',[cc,'--version'])
         provider=(CORE/'bench/resource/owned-read/protocol.vive').read_text()
         if args.generation: provider+='\n'+(fixtures/'provider.vive.inc').read_text()
-        if args.ambient: provider+='\n'+(client_fixtures/'provider.vive.inc').read_text()
+        if args.ambient:
+            helper=(client_fixtures/'provider.vive.inc').read_text()
+            if args.ambient_refusal:
+                assert helper.count('  return ok')==1
+                helper=helper.replace('  return ok','  return err')
+            provider+='\n'+helper
         client=(client_fixtures/'direct.vive').read_text()
         start=provider.index('proc late_ack in'); end=provider.index('\nend',start)
         body=provider[start:end]; guard='  call matches p n else wrong\n'; assert body.count(guard)==1
