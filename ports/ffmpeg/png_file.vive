@@ -1,23 +1,7 @@
 import png_file_raster.vive
+import ../../core/std/crc32_step.vive
 
 # PNG CRC32 is reflected, including the four-byte type and all chunk data.
-private proc png_file_crc_entry in value:word ok = err =
-  tabulate u32 256
-  locals bit:word count:word
-  set count 8
-bit_loop:
-  and bit value 1
-  shr value value 1
-  eq bit 0 -> next polynomial
-polynomial:
-  xor value value 0xedb88320
-next:
-  sub count count 1
-  eq count 0 -> done bit_loop
-done:
-  return ok
-end
-
 proc png_file_crc in src:bytes start:word end:word ok = err =
   locals pos:word crc:word ch:word table:word stored:word
   set pos start
@@ -28,7 +12,7 @@ byte:
   bytes.load ch src pos ?
   xor table ch crc
   and table table 255
-  call png_file_crc_entry table ?
+  call crc32_ieee_step8 table ?
   shr crc crc 8
   xor crc crc table
   add pos pos 1

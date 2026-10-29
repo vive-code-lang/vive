@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Advance the input word by eight reflected IEEE CRC32 steps with polynomial
+# 0xedb88320. The same recurrence applies above the byte-table range.
+proc crc32_ieee_step8 in value:word ok = err =
+  tabulate u32 256
+  locals bit:word rounds:word
+  set rounds 8
+loop:
+  and bit value 1
+  shr value value 1
+  eq bit 0 -> advance feedback
+feedback:
+  xor value value 0xedb88320
+advance:
+  sub rounds rounds 1
+  eq rounds 0 -> done loop
+done: return ok
+end
