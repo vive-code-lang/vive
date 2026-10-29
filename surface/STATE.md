@@ -78,7 +78,13 @@ revision metadata and byte-identical emitted C against the fresh pre-experiment
 `ca73fe1b` run. All 684 Surface tests pass, including evidence corruption checks.
 No public `using` admission is adopted. Next measure complete costs, prepare the
 paired admission review with Core and continue independent resource/translation
-gates. The whole-agent efficiency minimum remains open. The peer's
+gates. The whole-agent efficiency minimum remains open. A follow-up candidate now shares ordinary cleanup joins instead of duplicating
+the older owner's cleanup tree. All 684 unit checks pass; fresh full-flow
+qualification remains pending. Preserve the b298066e control and run the
+unchanged matrix before adopting the candidate. See
+[translation obligations](tests/resources/failure-scope/TRANSLATION.md).
+
+The peer's
 exact 455-token guarded scalar client is retained under `tests/resources/stored-choice/peer/`;
 its earlier physical observations remain separate from this richer workload.
 
