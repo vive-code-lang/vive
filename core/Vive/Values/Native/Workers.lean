@@ -47,9 +47,9 @@ structure Emitter where
   vacancies : CursorVacancy.Plan proc := []
 
 def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
-    (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan) : List Emitter :=
+    (fpEnvironment admittedByteLoans : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan) : List Emitter :=
   let direct := CallBounds.directCalls workers
-  let finite := if fpEnvironment then FiniteFma.build p inputsByName else {}
+  let finite := if fpEnvironment && admittedByteLoans then FiniteFma.build p inputsByName else {}
   let eligible := finite.rows.filter fun row => workers.any fun w =>
     w.proc.decl.name == row.name && w.ranges.guarded.isEmpty && w.stores.isNone &&
     !faulty.contains row.name

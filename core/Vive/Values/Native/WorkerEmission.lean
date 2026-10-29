@@ -871,8 +871,8 @@ private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Resu
 
 def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
-    (inlineRoot : Option String := none) : Result (List String) := do
-  let emitters := Emitter.plan p layout names faulty fpEnvironment workers inputsByName
+    (inlineRoot : Option String := none) (admittedByteLoans : Bool := false) : Result (List String) := do
+  let emitters := Emitter.plan p layout names faulty fpEnvironment admittedByteLoans workers inputsByName
   -- The specialization contains only this root and its dependencies. A call back
   -- to the root could recurse, which GCC cannot promise to inline.
   let selected := inlineRoot.filter fun root => !p.procs.any fun proc => proc.code.any fun
