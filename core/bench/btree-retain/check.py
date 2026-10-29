@@ -4,8 +4,8 @@ import gzip
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
+from support import products, run, tape
 
 here = Path(__file__).resolve().parent
 issuer, out = map(Path,sys.argv[1:])
@@ -14,15 +14,6 @@ bins = issuer/".lake/build/bin"
 src = here/"words.vive"
 forever = (1 << 64)-1
 
-def run(argv, inp=None):
-    p = subprocess.run(argv,input=inp,text=True,capture_output=True)
-    if p.returncode:
-        raise RuntimeError((list(map(str,argv)),p.returncode,p.stdout[-250:],p.stderr[-1800:]))
-    return p.stdout
-
-def tape(rows):
-    return "".join(" ".join(map(str,r))+"\n" for r in rows)
-
 def decode(line):
     return list(map(int,line.split()))
 
@@ -30,13 +21,6 @@ checked = run([bins/"vive","check",src]).strip()
 rust = run([os.environ["RUSTC"],"--version"]).strip()
 assert rust.startswith("rustc 1.88.0 ")
 run([os.environ["RUSTC"],"--edition=2021","-C","opt-level=3","-C","panic=unwind",here/"stock.rs","-o",out/"stock"])
-
-def products(proc, path):
-    path.mkdir()
-    (path/"unit.c").write_text(run([bins/"nativeC","export",src,proc,"vive_"+proc]))
-    for name,flags in (("release",["-O3"]),("fatal",["-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all"])):
-        run([os.environ["CC"],*flags,"-std=c11","-DPROBE=vive_"+proc,"-I",issuer/"runtime","-I",path,
-             here/"native.c","-o",path/name])
 
 def native(path, cases):
     inp = tape(cases)
@@ -57,7 +41,7 @@ cases = list(dict.fromkeys(cases))
 summary = {}
 for kind,proc in enumerate(("map_case","set_case")):
     path=out/proc
-    products(proc,path)
+    products(issuer,src,proc,path)
     refs,refused_inputs=[],[]
     panics = removes = lookups = 0
     with gzip.open(path/"actual-traces.tsv.gz","wt") as raw:
