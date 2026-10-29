@@ -178,6 +178,22 @@ def moveWithin (cells : Array (Option α)) (first stop dest : Nat) : Option (Arr
     some (order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells)
   else none
 
+/-- A live source and vacant newly covered cells guarantee the transfer succeeds. -/
+theorem moveWithin_admitted {cells : Array (Option α)} {first stop dest : Nat}
+    (bounds : first ≤ stop ∧ stop ≤ cells.size ∧ dest ≤ cells.size ∧ stop - first ≤ cells.size - dest)
+    (source : ∀ i, i < stop - first → cells[first + i]!.isSome = true)
+    (space : ∀ i, i < stop - first →
+      (first ≤ dest + i ∧ dest + i < stop) ∨ cells[dest + i]!.isNone = true) :
+    (moveWithin cells first stop dest).isSome = true := by
+  have admitted : admitsMove cells first stop dest = true := by
+    simp only [admitsMove, if_pos bounds, List.all_eq_true]
+    intro i inRange
+    have within := List.mem_range.mp inRange
+    rcases space i within with overlap | vacant
+    · simp [source i within, overlap]
+    · simp [source i within, vacant]
+  simp [moveWithin, admitted]
+
 private theorem moveRun_perm (order : List Nat) (first dest : Nat) (cells : Array α) :
     (order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells).Perm cells := by
   induction order generalizing cells with
