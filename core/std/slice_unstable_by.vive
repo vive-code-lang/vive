@@ -114,15 +114,42 @@ stopped:
   return ok
 end
 
-# The pivot stays in the last slot. Keep the equal band together so that
-# neither recursive call revisits those residents.
+# Choose among three original residents without moving any of them.
+private proc child_pivot<P,T> in child:mutslice<T> policy:ref<P> val first:word val mid:word val last:word pivot?:word ok = pivot err =
+  locals smaller:word larger:word order:word
+  call child_order_at<P,T> child policy first mid order ?
+  eq order 2 -> backward forward
+forward:
+  set smaller first
+  set larger mid
+  jump check_larger
+backward:
+  set smaller mid
+  set larger first
+check_larger:
+  drop order
+  call child_order_at<P,T> child policy larger last order ?
+  eq order 2 -> check_smaller middle
+middle:
+  set pivot larger
+  return ok
+check_smaller:
+  drop order
+  call child_order_at<P,T> child policy smaller last order ?
+  select.eq pivot order 2 smaller last
+  return ok
+end
+
+# Keep the median pivot in the last slot. Neither recursive call revisits
+# the equal band.
 private proc child_partition<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word low?:word high?:word ok = low high err =
-  locals last:word mid:word i:word left:word equal:word order:word step:word
+  locals last:word mid:word pivot:word i:word left:word equal:word order:word step:word
   sub last end 1
   sub mid end base
   shr mid mid 1
   add mid base mid
-  slice.swap child mid last ?
+  call child_pivot<P,T> child policy base mid last pivot ?
+  slice.swap child pivot last ?
   set left base
   set i base
 distinct:
