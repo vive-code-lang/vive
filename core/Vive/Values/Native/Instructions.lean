@@ -11,6 +11,7 @@ import Vive.Values.WordNarrow
 import Vive.Values.Optimize.LiteralBranches
 import Vive.Values.Optimize.WordProducts
 import Vive.Values.Optimize.MaskedRotate
+import Vive.Values.Optimize.RelativeIndices
 import Vive.Values.Optimize.Compaction.Close
 
 /-! Render individual checked instructions as C statements. -/
@@ -415,8 +416,14 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i)
     let x := cell (a left); let y := cell (a right)
-    return guarded (a left ++ " < " ++ r i ++ ".len && " ++ a right ++ " < " ++ r i ++ ".len")
-      (← e.layout.exchange p t x y)
+    let len := r i ++ ".len"
+    let absolute := s!"{a left} < {len} && {a right} < {len}"
+    let test := match RelativeIndices.span? e.proc e.valueInputs pc left right with
+      | none => absolute
+      | some (base,count) =>
+        let first := a base; let size := a count
+        s!"({first} <= {len} && {size} <= {len} - {first} && {a left} - {first} < {size} && {a right} - {first} < {size}) || ({absolute})"
+    return guarded test (← e.layout.exchange p t x y)
   | .reverseRange i first count =>
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i)

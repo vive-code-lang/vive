@@ -1,0 +1,50 @@
+import storage
+
+# The alternate edge reaches the same swap without adding the base.
+private proc exchange in data:buffer<word> val base:word val count:word val i:word val j:word val alternate:word ok = err =
+  locals left:word right:word
+  eq alternate 0 -> translated direct
+direct:
+  set left i
+  set right j
+  jump swap
+translated:
+  lt i count ?
+  lt j count ?
+  add left base i
+  add right base j
+swap:
+  buffer.swap data left right ?
+  return ok
+end
+
+proc exchange_words in base:word count:word i:word j:word alternate:word result?:word ok = result err =
+  locals data:buffer<word> n:word value:word status:word
+  buffer.init data 4 ?
+  set n 0
+fill:
+  lt n 4 else ready
+  add value n 1
+  buffer.put data value else failed
+  add n n 1
+  jump fill
+ready:
+  call exchange data base count i j alternate else refused
+  set status 1
+  jump drain
+refused:
+  set status 0
+drain:
+  buffer.take data value else done
+  mul status status 5
+  add status status value
+  drop value
+  jump drain
+done:
+  drop data
+  set result status
+  return ok
+failed:
+  drop data
+  return err
+end
