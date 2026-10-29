@@ -28,6 +28,11 @@ proc crc_result in src:bytes state:word out?:word ok = out err =
   set out state
   return ok
 end
+proc crc_entry in state:word out?:word ok = out err =
+  call crc32_ieee_step8 state ?
+  set out state
+  return ok
+end
 '''
 
 @contextmanager
@@ -45,6 +50,13 @@ def suite(lib):
     word=C.c_uint64;ptr=C.c_void_p;sz=C.c_size_t;out=C.POINTER(word)
     bits=lib.vive_bit_result;bits.argtypes=[ptr,sz,word,word,word,out,out];bits.restype=C.c_bool
     crc=lib.vive_crc_result;crc.argtypes=[ptr,sz,word,out];crc.restype=C.c_bool
+    entry=lib.vive_crc_entry;entry.argtypes=[word,out];entry.restype=C.c_bool
+    for state in [*range(256),256,511,1<<32,(1<<64)-1]:
+        expected=state
+        for _ in range(8):
+            expected=(expected>>1)^(0xedb88320 if expected&1 else 0)
+        result=word()
+        assert entry(state,C.byref(result)) and result.value==expected
     rng=random.Random(701);counts=[0,0,0,0]
     for n in [0,1,2,7,8,9,16,24]:
         for data in [bytes(n),b"\xff"*n,bytes(rng.randrange(256) for _ in range(n)),b"\xff"*(n//2)+bytes(range(n-n//2))]:
@@ -80,7 +92,7 @@ def main():
         tmp=Path(name);probe=tmp/"probe.vive"
         probe.write_text("".join(f"import {os.path.relpath(CORE/'std'/module,tmp)}\n" for module in ("bit_reader_le.vive","crc32.vive"))+PROBE)
         files=[]
-        for func in ("bit_result","crc_result"):
+        for func in ("bit_result","crc_result","crc_entry"):
             path=tmp/(func+".c")
             with path.open("w") as out:subprocess.run([a.native_c.resolve(),"export",probe,func,"vive_"+func],stdout=out,check=True)
             files.append(path)
