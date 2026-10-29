@@ -92,11 +92,12 @@ theorem fanout_minimum (t u m v : Nat) (positive : 0 < u) (atLeastOne : 1 ≤ m)
       have nonzero : 0 < t/u := by
         simp only [if_neg exactFit] at small
         omega
-      have h := Nat.mul_le_mul_right v (show t/u+1 ≤ t/u+t/u by omega)
-      rw [Nat.add_mul] at h
-      have more := Nat.mul_le_mul_left (t/u) spread
-      rw [Nat.mul_add,Nat.mul_comm (t/u) u] at more
-      omega
+      calc
+        (t/u+1)*v ≤ (t/u+t/u)*v := Nat.mul_le_mul_right _ (by omega)
+        _ = t/u*v+t/u*v := Nat.add_mul _ _ _
+        _ = t/u*(v+v) := (Nat.mul_add _ _ _).symm
+        _ ≤ t/u*u := Nat.mul_le_mul_left _ spread
+        _ ≤ t := by rw [Nat.mul_comm]; omega
 
 /-- Each nonroot node owns at least four entries. The existing arena has
     space for the sentinel, the packed root and every other node. -/
