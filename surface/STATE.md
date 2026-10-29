@@ -22,7 +22,7 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Published checkpoint: `cfccd317`. The existing opaque-owner Surface control
+Published Surface checkpoint: `cdf7bb2c`. The existing opaque-owner Surface control
 passes 108 native observations, two lowering strategies and four source refusals
 at `86bb5764`. Complete authored source costs 812/811 tokens versus 404 Core;
 full semantic and whole-agent efficiency gates remain open.
@@ -64,7 +64,8 @@ The manual lossless G0 baseline is now qualified for these finite histories.
 The [failure-scope proposal](tests/resources/failure-scope/PROPOSAL.md) now freezes
 14 source neighbors and ten literal `keep`-policy histories before implementation.
 Two added gate checks confirm every candidate remains closed in the ordinary
-loader. Next implement the isolated experiment, reusing checked binding identity
+loader. After freezing the Core-reviewed rows below, implement the isolated
+experiment, reusing checked binding identity
 and existing custody analysis rather than adding a parallel resource checker. Retain
 explicit error policy, success consumption, exact source spans and all unmarked
 source behavior; keep loops and nested expression propagation outside the first
@@ -72,9 +73,22 @@ slice. No `using` spelling or new admission is adopted. The peer's
 exact 455-token guarded scalar client is retained under `tests/resources/stored-choice/peer/`;
 its earlier physical observations remain separate from this richer workload.
 
-Core owns shared specs/HTML, manifest, changelog and atlas. Its latest incoming
-Git policy allows direct patches, branches or PRs; this checkout continues on
-`main` under Shahzad's instructions. Every agent and publisher must inspect all
+The [Bend 2 source study](../docs/research/bend-2-source-study.md) is source-inspected
+and finitely exercised at pinned `9d514f3b`: eight source probes, three checker
+refusals, ten native and five JS observations. This is separate from Surface
+qualification; no Bend backend/runtime or proof-kernel result is adopted. Its
+follow-ups enter existing S1/S3/S4/S5/S6 gates. Incoming Core through `fc58e3d2`
+is preserved; earlier Surface/Core receiver pins remain unchanged.
+
+Core reviewed the failure-scope proposal and supplied separate explicit-policy
+observations. Before implementation, freeze a named malformed finalizer `Err(5)`
+matrix under both policies and a positive explicit `return Err(e)` with two live
+owners. Preserve call-edge returned custody. These peer observations did not run
+the candidate spelling and have not been relabeled as local executions.
+
+Core owns shared specs/HTML, manifest, changelog and atlas. Both teams develop
+and publish on `main`; topic branches and PRs remain excluded under the owner's
+instructions. Every agent and publisher must inspect all
 new Conventional Commit subjects, including delegated implementation commits.
 Fetch, reconcile affected changes and notify the board after each push. Continue
 authorized work after saving this checkpoint.
