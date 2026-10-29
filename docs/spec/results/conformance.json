@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.61",
-  "contract_revision": 60,
+  "edition": "0.1-draft.62",
+  "contract_revision": 61,
   "passed": true,
-  "git_base": "1d792f14f8f4f98b4cad2e2f2db8e742ec872b63",
-  "reviewed_core_revision": "7a90987238c92fe0d714c2070837fa61582914bf",
+  "git_base": "9ac1030644416e7f5cbe91850700712521eeb0e3",
+  "reviewed_core_revision": "9ac1030644416e7f5cbe91850700712521eeb0e3",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -117,6 +117,8 @@
     "core/bench/concurrency/typed-wire/client.vive",
     "core/spec/examples/storage-protocol-payload.vive",
     "core/spec/examples/storage-sparse-move.vive",
+    "core/spec/examples/storage-scalar-extend.vive",
+    "core/spec/examples/storage-extend-owner.vive",
     "core/spec/examples/storage-scalar-copy.vive",
     "core/spec/examples/storage-copy-owner.vive",
     "core/bench/utf8/raw-view.vive",
@@ -127,7 +129,8 @@
     "core/bench/utf8/raw-view.vive",
     "core/bench/byte-inputs/aliases.vive",
     "core/spec/examples/immutable-byte-literal-write.vive",
-    "core/spec/examples/named-byte-fields.vive"
+    "core/spec/examples/named-byte-fields.vive",
+    "core/bench/foreign/readonly-view/views.vive"
   ],
   "fixtures": [
     {
@@ -797,6 +800,18 @@
       "expected": "positive"
     },
     {
+      "id": "storage-scalar-extend",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "storage-extend-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
       "id": "storage-scalar-copy",
       "profile": "storage",
       "outcome": "passed",
@@ -861,6 +876,12 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "foreign-readonly-byte-input",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -901,6 +922,7 @@
     "storage-buffer-contraction",
     "storage-parallel",
     "storage-sparse-move",
+    "storage-scalar-extend",
     "storage-scalar-copy"
   ],
   "native_rust_host_inputs": [

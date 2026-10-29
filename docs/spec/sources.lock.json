@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7a90987238c92fe0d714c2070837fa61582914bf",
+  "reviewed_commit": "9ac1030644416e7f5cbe91850700712521eeb0e3",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1019,7 +1019,25 @@
     },
     {
       "path": "core/Vive/Values/WordDemandBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/ForeignWorker.lean"
+    },
+    {
+      "path": "core/bench/foreign/readonly-view/views.vive"
+    },
+    {
+      "path": "core/bench/foreign/readonly-view/frontend.lean"
+    },
+    {
+      "path": "core/bench/foreign/readonly-view/native.c"
+    },
+    {
+      "path": "core/bench/foreign/readonly-view/capture.c"
+    },
+    {
+      "path": "core/bench/foreign/readonly-view/check.py"
     }
   ],
-  "review_reason": "Reviewed named borrowed-byte fields and their query metadata, per-access failure and partial writes, and declaration exit statuses for invalid source, I/O and usage."
+  "review_reason": "Reviewed private synchronous C reads on the published buffer checker and the corrected scalar append and sparse storage sources. Byte inputs stay live on both exits. Native code passes the original pointer and length. Declaring-module grants and local concurrency checks limit where the call can run. Bounds, retention, mutation and unwinding remain provider obligations."
 }
