@@ -58,19 +58,25 @@ done:
   return ok
 end
 
-proc record_span_swap in data:mutbytes span:RecordSpanMut@data val i:word val j:word ok = err =
-  locals base:word count:word width:word a:word b:word left:word
-  unpack span base count width
-  lt i count else invalid
-  lt j count else invalid
-  eq i j -> done swap
-swap:
+private proc record_exchange in data:mutbytes val base:word val width:word val i:word val j:word ok = err =
+  locals a:word b:word left:word
   mul a i width
   add a a base
   mul b j width
   add b b base
   set left width
-  call record_swap_bytes data a b left else invalid
+  call record_swap_bytes data a b left ?
+  return ok
+end
+
+proc record_span_swap in data:mutbytes span:RecordSpanMut@data val i:word val j:word ok = err =
+  locals base:word count:word width:word
+  unpack span base count width
+  lt i count else invalid
+  lt j count else invalid
+  eq i j -> done swap
+swap:
+  call record_exchange data base width i j else invalid
 done:
   pack span base count width
   return ok
@@ -95,4 +101,182 @@ proc record_span_u32le in data:mutbytes span:RecordSpanMut@data val i:word val f
 invalid:
   pack span base count width
   return err
+end
+
+# Small tables use adjacent insertion. Larger tables build and drain a max
+# heap, using only record swaps and the scalar indices in this position.
+private record RecordProgress limit:word next:word root:word best:word step:word
+private record RecordOrder anchored mutbytes base:word count:word width:word progress:RecordProgress
+private record RecordCompare anchored mutbytes base:word count:word width:word progress:RecordProgress left:word right:word
+
+proc record_sort_begin in data:mutbytes span:RecordSpanMut@data order?:RecordOrder@data ok data order err data span
+  locals base:word count:word width:word progress:RecordProgress limit:word next:word root:word best:word step:word
+  unpack span base count width
+  set limit count
+  set best 0
+  le count 16 -> insertion heap
+insertion:
+  set next 1
+  set root 1
+  set step 0
+  jump ready
+heap:
+  shr next count 1
+  set root 0
+  set step 1
+ready:
+  pack progress limit next root best step
+  pack order base count width progress
+  return ok
+end
+
+proc record_sort_probe in data:mutbytes order:RecordOrder@data compare?:RecordCompare@data ok data compare err data order
+  locals base:word count:word width:word progress:RecordProgress limit:word next:word root:word best:word step:word left:word right:word half:word boundary:word
+  unpack order base count width progress
+  unpack progress limit next root best step
+  eq step 0 -> insertion large
+insertion:
+  lt next count else complete
+  eq root 0 -> next_insert compare_neighbor
+next_insert:
+  add next next 1
+  set root next
+  jump insertion
+compare_neighbor:
+  sub left root 1
+  set right root
+  jump request
+large:
+  eq step 1 -> new_root sift
+new_root:
+  eq next 0 -> extract build
+build:
+  sub next next 1
+  set root next
+  set step 2
+  jump children
+extract:
+  le limit 1 -> complete exchange_root
+exchange_root:
+  sub boundary limit 1
+  call record_exchange data base width 0 boundary else pending
+  set limit boundary
+  set root 0
+  set step 2
+  jump children
+sift:
+  eq step 2 -> children check_parent
+check_parent:
+  eq step 3 -> parent complete
+children:
+  shr half limit 1
+  lt root half -> has_child settled
+settled:
+  set step 1
+  jump new_root
+has_child:
+  shl left root 1
+  add left left 1
+  add right left 1
+  lt right limit -> request only_child
+only_child:
+  set best left
+  set step 3
+parent:
+  set left root
+  set right best
+request:
+  pack progress limit next root best step
+  pack compare base count width progress left right
+  return ok
+complete:
+  set step 4
+pending:
+  pack progress limit next root best step
+  pack order base count width progress
+  return err
+end
+
+# The caller can lend these exact windows to a noescape byte comparator.
+proc record_compare_windows in data:mutbytes compare:RecordCompare@data a?:word b?:word size?:word ok = a b size err =
+  locals base:word count:word width:word progress:RecordProgress left:word right:word
+  unpack compare base count width progress left right
+  mul a left width
+  add a a base
+  mul b right width
+  add b b base
+  set size width
+  pack compare base count width progress left right
+  return ok
+end
+
+proc record_sort_answer in data:mutbytes compare:RecordCompare@data val relation:word order?:RecordOrder@data ok data relation order err data compare relation
+  locals base:word count:word width:word progress:RecordProgress limit:word next:word root:word best:word step:word left:word right:word
+  le relation 2 else invalid
+  unpack compare base count width progress left right
+  unpack progress limit next root best step
+  eq step 0 -> neighbor heap
+neighbor:
+  le relation 1 -> settled_insert swap_neighbor
+settled_insert:
+  add next next 1
+  set root next
+  jump ready
+swap_neighbor:
+  call record_exchange data base width left right else refused
+  set root left
+  jump ready
+heap:
+  eq step 2 -> choose compare_root
+choose:
+  select.eq best relation 0 right left
+  set step 3
+  jump ready
+compare_root:
+  eq relation 0 -> swap_parent settled_heap
+settled_heap:
+  set step 1
+  jump ready
+swap_parent:
+  call record_exchange data base width left right else refused
+  set root right
+  set step 2
+ready:
+  pack progress limit next root best step
+  pack order base count width progress
+  return ok
+refused:
+  pack progress limit next root best step
+  pack compare base count width progress left right
+invalid:
+  return err
+end
+
+proc record_sort_finish in data:mutbytes order:RecordOrder@data span?:RecordSpanMut@data ok data span err data order
+  locals base:word count:word width:word progress:RecordProgress limit:word next:word root:word best:word step:word
+  unpack order base count width progress
+  unpack progress limit next root best step
+  eq step 4 else pending
+  pack span base count width
+  return ok
+pending:
+  pack progress limit next root best step
+  pack order base count width progress
+  return err
+end
+
+proc record_sort_cancel in data:mutbytes order:RecordOrder@data span?:RecordSpanMut@data ok data span err data order
+  locals base:word count:word width:word progress:RecordProgress
+  unpack order base count width progress
+  drop progress
+  pack span base count width
+  return ok
+end
+
+proc record_sort_cancel_compare in data:mutbytes compare:RecordCompare@data span?:RecordSpanMut@data ok data span err data compare
+  locals base:word count:word width:word progress:RecordProgress left:word right:word
+  unpack compare base count width progress left right
+  drop progress
+  pack span base count width
+  return ok
 end
