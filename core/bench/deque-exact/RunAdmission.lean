@@ -6,10 +6,10 @@ open Vive.Values
 
 /-- The low run fits in the vacant extension; its whole source is occupied. -/
 theorem low_run {cells : Array (Option α)} (size : cells.size = next)
-    (fits : prefix ≤ cap ∧ cap + prefix ≤ next)
-    (live : ∀ i, i < prefix → cells[i]!.isSome = true)
+    (fits : lowLen ≤ cap ∧ cap + lowLen ≤ next)
+    (live : ∀ i, i < lowLen → cells[i]!.isSome = true)
     (fresh : ∀ j, cap ≤ j → j < next → cells[j]!.isNone = true) :
-    (IndexedBuffer.moveWithin cells 0 prefix cap).isSome = true := by
+    (IndexedBuffer.moveWithin cells 0 lowLen cap).isSome = true := by
   apply IndexedBuffer.moveWithin_admitted
   · omega
   · intro i hi; simpa using live i (by omega)
