@@ -1,0 +1,418 @@
+import owned_hash_map.vive
+import owned_vector.vive
+import key_value.vive
+
+# The ordinary word map owns one chain head per distinct digest. The slot
+# arena owns all original pairs, including keys whose full digests collide.
+# Links store slot + 1, with zero marking the end of a chain or free list.
+method policy_hash<P,K> in policy:ref<P> key:ref<K> digest?:word ok = digest err =
+private record PolicyMap<K,V,P> index:slots<HashMap<word,word>> cells:slots<KeyValue<K,V>> links:Vector<word> top:word free:word policy:P
+private record SetMember
+private record PolicySet<K,P> map:PolicyMap<K,SetMember,P>
+
+proc policy_map_with_capacity_and_hasher<K,V,P> in cap:word builder:P map?:PolicyMap<K,V,P> ok cap map err cap builder
+  locals index:slots<HashMap<word,word>> cells:slots<KeyValue<K,V>> links:Vector<word> top:word free:word
+  slots.init index 0 ?
+  slots.init cells 0 else release_index
+  buffer.init links 0 else release_cells
+  set top 0
+  set free 0
+  pack map index cells links top free builder
+  call policy_map_reserve<K,V,P> map cap else recover
+  return ok
+recover:
+  unpack map index cells links top free builder
+release_links:
+  buffer.release_empty links else release_links
+release_cells:
+  slots.release_empty cells else release_cells
+release_index:
+  drop index
+  return err
+end
+
+proc policy_map_with_hasher<K,V,P> in builder:P map?:PolicyMap<K,V,P> ok map err builder
+  locals zero:word
+  set zero 0
+  call policy_map_with_capacity_and_hasher<K,V,P> zero builder map ?
+  return ok
+end
+proc policy_map_hasher<K,V,P> in map:ref<PolicyMap<K,V,P>> builder?:ref<P>@map ok = builder err =
+  ref.field builder map policy
+  return ok
+end
+
+private proc policy_digest<K,V,P> in map:ref<PolicyMap<K,V,P>> key:ref<K> digest?:word ok = digest err =
+  locals builder:ref<P>
+  call policy_map_hasher<K,V,P> map builder ?
+  call policy_hash builder key digest else declined
+  drop builder
+  return ok
+declined:
+  drop builder
+  return err
+end
+
+# There is no directory allocation until the first nonempty reservation.
+private proc index_reserve in index:slots<HashMap<word,word>> val extra:word ok = err =
+  locals dir:HashMap<word,word>
+  slots.take index 0 dir -> active initialize
+initialize:
+  call map_init<word,word> dir extra ?
+  slots.reserve index 1 else failed_new
+  jump restore
+active:
+  call map_reserve<word,word> dir extra else declined
+restore:
+  slots.put index 0 dir else restore
+  return ok
+declined:
+  slots.put index 0 dir else declined
+  return err
+failed_new:
+  drop dir
+  return err
+end
+
+proc policy_map_reserve<K,V,P> in map:PolicyMap<K,V,P> extra:word ok = err =
+  locals index:slots<HashMap<word,word>> cells:slots<KeyValue<K,V>> links:Vector<word> top:word free:word builder:P live:word need:word cap:word
+  eq extra 0 -> done open
+open:
+  unpack map index cells links top free builder
+  slots.len live cells
+  add need live extra
+  lt need live -> refused capacity
+capacity:
+  slots.capacity cap cells
+  le need cap -> directory grow
+grow:
+  select.lt cap cap 6 6 cap
+size:
+  le need cap -> allocate double
+double:
+  le cap 9223372036854775807 else refused
+  add cap cap cap
+  jump size
+allocate:
+  buffer.reserve links cap else refused
+  slots.reserve cells cap else refused
+directory:
+  call index_reserve index extra else refused
+  pack map index cells links top free builder
+done:
+  return ok
+refused:
+  pack map index cells links top free builder
+  return err
+end
+
+proc policy_map_capacity<K,V,P> in map:ref<PolicyMap<K,V,P>> cap?:word ok = cap err =
+  locals cells:ref<slots<KeyValue<K,V>>> index:ref<slots<HashMap<word,word>>> dir:ref<HashMap<word,word>> groups:HashMapIter<word,word> live:word used:word buckets:word available:word
+  ref.field cells map cells
+  slots.capacity cap cells
+  slots.len live cells
+  drop cells
+  ref.field index map index
+  slots.borrow dir index 0 else empty
+  call map_capacity_ref<word,word> dir buckets else failed
+  call map_iter<word,word> dir groups else failed
+  call map_iter_len<word,word> dir groups used else failed_iter
+  drop groups
+  drop dir
+  drop index
+  sub available buckets used
+  add available live available
+  select.lt cap cap available cap available
+  return ok
+empty:
+  drop index
+  set cap 0
+  return ok
+failed_iter:
+  drop groups
+failed:
+  fault
+end
+
+private proc group_head in index:ref<slots<HashMap<word,word>>> hash:word head?:word ok = head err =
+  locals dir:ref<HashMap<word,word>> query:ref<word> found:ref<word>
+  slots.borrow dir index 0 ?
+  ref.local query hash
+  call map_get<word,word> dir query found else missing
+  ref.word head found
+  drop found
+  drop query
+  drop dir
+  return ok
+missing:
+  drop query
+  drop dir
+  return err
+end
+
+private proc cell_link in links:ref<Vector<word>> val i:word next?:word ok = next err =
+  locals link:ref<word>
+  buffer.borrow link links i ?
+  ref.word next link
+  drop link
+  return ok
+end
+
+private proc find_cell<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> hash:word i?:word prev?:word ok = i prev err =
+  locals index:ref<slots<HashMap<word,word>>> cells:ref<slots<KeyValue<K,V>>> links:ref<Vector<word>> item:ref<KeyValue<K,V>> key:ref<K> head:word equal:word
+  ref.field index map index
+  call group_head index hash head else missing
+  drop index
+  ref.field cells map cells
+  ref.field links map links
+  set prev 0
+next:
+  eq head 0 -> exhausted candidate
+candidate:
+  sub i head 1
+  slots.borrow item cells i else broken
+  ref.field key item key
+  ref.eq equal key query
+  drop key
+  drop item
+  eq equal 1 -> found advance
+advance:
+  set prev head
+  drop head
+  call cell_link links i head else broken
+  jump next
+found:
+  drop links
+  drop cells
+  return ok
+exhausted:
+  drop links
+  drop cells
+  drop i
+  drop prev
+  return err
+missing:
+  drop index
+  return err
+broken:
+  fault
+end
+
+# Publish a chain head through the ordinary map, which owns probing and growth.
+private proc set_head in index:slots<HashMap<word,word>> hash:word head:word ok = err =
+  locals dir:HashMap<word,word> key:word val_head:word
+  set key hash
+  set val_head head
+  slots.take index 0 dir ?
+  call map_put<word,word> dir key val_head else refused
+restore:
+  slots.put index 0 dir else restore
+  return ok
+refused:
+  slots.put index 0 dir else refused
+  return err
+end
+
+private proc clear_head in index:slots<HashMap<word,word>> hash:word ok = err =
+  locals dir:HashMap<word,word> removed:word
+  slots.take index 0 dir ?
+  call map_remove<word,word> dir hash removed else refused
+restore:
+  slots.put index 0 dir else restore
+  return ok
+refused:
+  slots.put index 0 dir else refused
+  return err
+end
+
+proc policy_map_try_insert<K:key,V,P> in map:PolicyMap<K,V,P> key:K value:V duplicate?:word ok map err map key value duplicate
+  locals state:ref<PolicyMap<K,V,P>> query:ref<K> index:slots<HashMap<word,word>> cells:slots<KeyValue<K,V>> links:Vector<word> top:word free:word builder:P dirs:ref<slots<HashMap<word,word>>> nexts:ref<Vector<word>> pair:KeyValue<K,V> hash:word i:word previous:word old_head:word new_head:word new_free:word one:word
+  ref.local state map
+  ref.local query key
+  call policy_digest<K,V,P> state query hash else no_digest
+  call find_cell<K,V,P> state query hash i previous -> exists vacant
+exists:
+  drop query
+  drop state
+  set duplicate 1
+  return err
+no_digest:
+  drop query
+  drop state
+  set duplicate 0
+  return err
+vacant:
+  drop query
+  drop state
+  set one 1
+  call policy_map_reserve<K,V,P> map one else refused
+  unpack map index cells links top free builder
+  ref.local dirs index
+  call group_head dirs hash old_head -> head absent
+absent:
+  set old_head 0
+head:
+  drop dirs
+  eq free 0 -> unused reused
+unused:
+  set i top
+  jump publish
+reused:
+  sub i free 1
+publish:
+  add new_head i 1
+  call set_head index hash new_head else restore
+  eq free 0 -> append reuse
+append:
+  buffer.put links old_head else invalid
+  add top top 1
+  jump member
+reuse:
+  ref.local nexts links
+  call cell_link nexts i new_free else invalid
+  drop nexts
+  buffer.exchange links i old_head else invalid
+  set free new_free
+member:
+  pack pair key value
+  slots.put cells i pair else invalid
+  pack map index cells links top free builder
+  return ok
+restore:
+  pack map index cells links top free builder
+refused:
+  set duplicate 0
+  return err
+invalid:
+  fault
+end
+
+proc policy_map_get_key_value<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok = key value err =
+  locals cells:ref<slots<KeyValue<K,V>>> item:ref<KeyValue<K,V>> hash:word i:word previous:word
+  call policy_digest<K,V,P> map query hash ?
+  call find_cell<K,V,P> map query hash i previous ?
+  ref.field cells map cells
+  slots.borrow item cells i else invalid
+  ref.field key item key
+  ref.field value item value
+  drop item
+  drop cells
+  return ok
+invalid:
+  fault
+end
+
+proc policy_map_take_entry<K:key,V,P> in map:PolicyMap<K,V,P> query:ref<K> key?:K value?:V ok = key value err =
+  locals state:ref<PolicyMap<K,V,P>> index:slots<HashMap<word,word>> cells:slots<KeyValue<K,V>> links:Vector<word> top:word free:word builder:P nexts:ref<Vector<word>> pair:KeyValue<K,V> hash:word i:word prev:word next:word before:word new_link:word
+  ref.local state map
+  call policy_digest<K,V,P> state query hash else missing
+  call find_cell<K,V,P> state query hash i prev else missing
+  drop state
+  unpack map index cells links top free builder
+  ref.local nexts links
+  call cell_link nexts i next else invalid
+  drop nexts
+  eq prev 0 -> first splice
+splice:
+  sub before prev 1
+  buffer.exchange links before next else invalid
+  jump reclaim
+first:
+  eq next 0 -> last replace
+last:
+  call clear_head index hash else invalid
+  jump reclaim
+replace:
+  call set_head index hash next else invalid
+reclaim:
+  set new_link free
+  buffer.exchange links i new_link else invalid
+  add free i 1
+  slots.take cells i pair else invalid
+  unpack pair key value
+  pack map index cells links top free builder
+  return ok
+missing:
+  drop state
+  return err
+invalid:
+  fault
+end
+proc policy_set_with_capacity_and_hasher<K,P> in cap:word builder:P set?:PolicySet<K,P> ok cap set err cap builder
+  locals map:PolicyMap<K,SetMember,P>
+  call policy_map_with_capacity_and_hasher<K,SetMember,P> cap builder map ?
+  pack set map
+  return ok
+end
+
+proc policy_set_with_hasher<K,P> in builder:P set?:PolicySet<K,P> ok set err builder
+  locals cap:word
+  set cap 0
+  call policy_set_with_capacity_and_hasher<K,P> cap builder set ?
+  return ok
+end
+
+proc policy_set_hasher<K,P> in set:ref<PolicySet<K,P>> builder?:ref<P>@set ok = builder err =
+  locals map:ref<PolicyMap<K,SetMember,P>>
+  ref.field map set map
+  call policy_map_hasher<K,SetMember,P> map builder else invalid
+  drop map
+  return ok
+invalid:
+  fault
+end
+
+proc policy_set_reserve<K,P> in set:PolicySet<K,P> extra:word ok = err =
+  locals map:PolicyMap<K,SetMember,P>
+  unpack set map
+  call policy_map_reserve<K,SetMember,P> map extra else refused
+  pack set map
+  return ok
+refused:
+  pack set map
+  return err
+end
+
+proc policy_set_insert<K:key,P> in set:PolicySet<K,P> key:K inserted?:word ok set inserted err set key
+  locals map:PolicyMap<K,SetMember,P> member:SetMember duplicate:word
+  unpack set map
+  pack member
+  call policy_map_try_insert<K,SetMember,P> map key member duplicate else retained
+  pack set map
+  set inserted 1
+  return ok
+retained:
+  drop member
+  pack set map
+  eq duplicate 1 -> present refused
+present:
+  drop key
+  set inserted 0
+  return ok
+refused:
+  return err
+end
+
+proc policy_set_get<K:key,P> in set:ref<PolicySet<K,P>> query:ref<K> key?:ref<K>@set ok = key err =
+  locals map:ref<PolicyMap<K,SetMember,P>> marker:ref<SetMember>
+  ref.field map set map
+  call policy_map_get_key_value<K,SetMember,P> map query key marker else absent
+  drop marker
+  drop map
+  return ok
+absent:
+  drop map
+  return err
+end
+
+proc policy_set_take<K:key,P> in set:PolicySet<K,P> query:ref<K> key?:K ok = key err =
+  locals map:PolicyMap<K,SetMember,P> member:SetMember
+  unpack set map
+  call policy_map_take_entry<K,SetMember,P> map query key member else absent
+  drop member
+  pack set map
+  return ok
+absent:
+  pack set map
+  return err
+end

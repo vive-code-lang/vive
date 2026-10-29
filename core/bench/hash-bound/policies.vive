@@ -1,4 +1,4 @@
-import ../../std/owned_hash_map.vive
+import ../../std/hash_policy.vive
 
 private record RotateBuilder salt:owner
 private record ConstantBuilder salt:owner

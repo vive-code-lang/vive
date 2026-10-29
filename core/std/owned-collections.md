@@ -27,7 +27,7 @@ lake exe vive run examples/owned-collections.vive
 
 **Borrowed lookup.** `map_get_key_value` returns references to the stored key and value. `map_get` returns the value alone, and `set_get` returns the stored key. All three take a shared reference to the collection and another to a query of the same key type. The result borrows the collection, so the caller can free an independent equal query before using the resident data. The checker keeps the collection immutable while the result is live. [Borrowed lookup examples](../bench/borrowed-hash/collections.vive)
 
-**Choosing a hash procedure.** Import `owned_hash_map.vive` for both `PolicyMap<K,V,P>` and `PolicySet<K,P>`. Each collection owns a builder of type `P`. In the module that declares the builder, bind `policy_hash<P,K>` to an ordinary procedure. In the word-key example, `rotating` borrows the installed `RotateBuilder` and the key, and returns a word digest on success. Equal keys must give the same digest under that builder. [Builder implementations](../bench/hash-bound/policies.vive)
+**Choosing a hash procedure.** Import `hash_policy.vive` for both `PolicyMap<K,V,P>` and `PolicySet<K,P>`. Each collection owns a builder of type `P`. In the module that declares the builder, bind `policy_hash<P,K>` to an ordinary procedure. In the word-key example, `rotating` borrows the installed `RotateBuilder` and the key, and returns a word digest on success. Equal keys must give the same digest under that builder. [Builder implementations](../bench/hash-bound/policies.vive)
 
 ```vive
 bind policy_hash<RotateBuilder,word> rotating
