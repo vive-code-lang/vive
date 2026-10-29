@@ -48,11 +48,37 @@ across sends, receives, refusals and closes. The C mutex implementation
 and its trusted foreign boundary are exercised separately.
 [Choice model](Choice.lean) · [Queue](../owned-channel/Queue.lean) · [Protocol](../../../Vive/Protocol.lean)
 
-Run from `core/` with a built `vive` and `nativeC`, Lean 4.19, Clang and Rust.
+Both Clang 18 profiles ran nine joined decisions, two attempts to select on
+a closed receiver, and a nested choice that delayed its first match. Three
+original Rust handles crossed threads. Three other handles were closed by
+their sender after a refused transfer. All were closed exactly once. The
+compiler rejected an attempt to use an empty poll as the no-transfer branch
+and an attempt to discard the owner on a refused send. The two existing
+duplex exports emitted the same C as the unmodified compiler and library.
+[Observations](results.json)
+
+On the measured x86-64 host, the queue occupied 120 bytes, including its
+24-byte slot. In a client linking only the data operations, the stripped
+executable occupied 14,432 bytes in both versions. Its text stayed at 1,053
+bytes at `-O3` and grew from 923 to 985 bytes at `-Oz`. No elapsed
+measurement was taken. [Data client](size-data.c)
+
+Run from `core/` with a built `vive` and `nativeC`, Lean 4.19, Rust and a
+Clang driver with its matching sanitizer runtimes.
 
 ```sh
 proof_dir=$(mktemp -d)
 lake env lean -o "$proof_dir/Queue.olean" bench/concurrency/owned-channel/Queue.lean
 LEAN_PATH="$proof_dir:$PWD/.lake/build/lib/lean" lean bench/concurrency/wire-choice/Choice.lean
 python3 bench/concurrency/wire-choice/check.py /tmp/vive-wire-choice --clang clang-18
+```
+
+To repeat the data size measurement, set `runtime` to the parent's or the
+candidate's `core/runtime` and repeat with `-O3` and `-Oz`.
+
+```sh
+clang-18 -std=c11 -O3 -pthread -ffunction-sections -fdata-sections \
+  -I "$runtime" -Wl,--gc-sections,--build-id=none -s \
+  bench/concurrency/wire-choice/size-data.c "$runtime/owned_channel.c" -o /tmp/wire-data
+/tmp/wire-data && size -A /tmp/wire-data && wc -c /tmp/wire-data
 ```
