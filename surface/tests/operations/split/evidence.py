@@ -38,18 +38,22 @@ def expand_roles(baseline, record):
     return result
 
 
-def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False, composition_compact=False, continuation=False, body_surface=False, nested_source=None, nested_module=False):
+def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False, composition_compact=False, continuation=False, body_surface=False, nested_source=None, nested_module=False, public_source=False):
     assert sum((planned, surface, compact, literal, composition, composition_plan, role_plan, body_probe, composition_compact, body_surface, bool(nested_source))) <= 1
     assert not continuation or body_probe
     assert run['status'] == 'passed' and not run['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
     assert run['source_revision'] == run['core_tools_built_from']
     assert nested_source in (None,'flat','helper','helper-refusal')
-    if nested_module:
+    if public_source:
+        assert nested_source in ('helper','helper-refusal') and not nested_module
+        assert run['entry_route']=='normal public CLI'
+    elif nested_module:
         assert nested_source in ('helper','helper-refusal')
         assert run['entry_route']=='modules.load(experimental_nested=True)'
     else:assert 'entry_route' not in run
-    assert run['source_kind'] == (f'experimental module nested compatibility: {nested_source}; public loader unchanged' if nested_module else
+    assert run['source_kind'] == (f'public nested compatibility: {nested_source}' if public_source else
+                                 f'experimental module nested compatibility: {nested_source}; public loader unchanged' if nested_module else
                                  f'nested compatibility source: {nested_source}; public loader unchanged' if nested_source else
                                  'generated Surface private operation body' if body_surface else
                                  'generated Surface private operation forwarding' if surface else
@@ -126,11 +130,36 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
                     formals=[dict(name='slot',ty={'kind':'slice','element':{'kind':'word'}},entry=True,ok=True,err=True,loanFrom=None)])
             else:assert 'fixture_choice' not in procedures
             contract=run['derived_contracts'][label]
-            assert contract['public'] is False and contract['experimental'] is True
+            assert contract['public'] is False
+            if public_source:
+                directory='$RUNS/'+label;path=directory+'/protocol.vive';authored=directory+'/client.nested.vive'
+                def public_receipt(suffix,argv):
+                    key=label+suffix;expected_receipts.add(key);record=receipts[key];passed(record)
+                    assert record['argv']==argv
+                    return record
+                checked=public_receipt('-surface-check',['$VIVE_ROOT/surface/vive','check',authored,
+                    '--core-library',path,'--core-query','compiled','--lake','$LAKE'])
+                checked=json.loads(checked['stdout'])
+                assert checked['private_unit_profile']=='private-nested-operation-continuation'
+                assert checked['core_admission']=='not-run'
+                emitted=public_receipt('-surface-emit',['$VIVE_ROOT/surface/vive','emit-core-unit',authored,
+                    '--entry','finish','--core-library',path,'--core-query','compiled','--lake','$LAKE',
+                    '--output',directory+'/emitted.vive','--map',directory+'/client.map.json'])
+                assert emitted['stdout']==''
+                python=receipts[label+'-surface-context']['argv'][0]
+                assert re.fullmatch(r'python(?:\d+(?:\.\d+)*)?',Path(python).name)
+                context=public_receipt('-surface-context',[python,'$VIVE_ROOT/surface/tools/context.py',authored,
+                    '--entry','finish','--format','structured','--core-library',path,'--lake','$LAKE'])
+                context=json.loads(context['stdout'])
+                assert context['functions']['finish']==contract and context['boundaries']['core_admission']=='not-run'
+                assert not contract.get('experimental',False) and contract['admission']=='private-nested-operation-continuation'
+                assert contract['result_fields']==[]
+            else:assert contract['experimental'] is True
             if nested_module:
                 assert contract['admission']=='experimental-private-nested-continuation'
                 assert contract['cleanup']=='no synthesized trap, cancellation, wait or finalizer'
-            assert contract['source_form']=='scoped-row' and contract['source_target']=='core.target_first'
+            if not public_source:assert contract['source_form']=='scoped-row'
+            assert contract['source_target']=='core.target_first'
             assert contract['bound_literals']=={'value':1 if label=='wrong-local-value' else 0}
             assert contract['identity_forwarded_exits']==['err']
             assert contract['ordinary_exits']=={'ok':['slot','observed','late'],'err':['slot','both']}
