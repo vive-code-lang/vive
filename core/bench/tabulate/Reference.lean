@@ -2,6 +2,33 @@ import Vive.Values.Run
 
 open Vive.Values
 
+/-- Equal name-independent instruction arrays run identically even in different
+    programs, for every fuel, entry PC, slot array, memory and policy. -/
+private theorem sameLeafExecution (p q : Checked) (a b : CheckedProc) (policy : RunPolicy)
+    (same : a.code = b.code) (leaf : a.code.all TableSpec.nameIndependentStep = true) :
+    ∀ fuel pc slots mem,
+      Reference.Machine.exec p policy fuel ⟨a, pc, slots⟩ [] mem =
+      Reference.Machine.exec q policy fuel ⟨b, pc, slots⟩ [] mem := by
+  intro fuel
+  induction fuel with
+  | zero => intros; rfl
+  | succ fuel ih =>
+    intro pc slots mem
+    cases read : a.code[pc]? with
+    | none =>
+      simp [Reference.Machine.exec, Reference.Machine.advance, ← same, read]
+      rfl
+    | some i =>
+      have allowed := Array.all_eq_true_iff_forall_mem.mp leaf i (Array.mem_of_getElem? read)
+      cases i with
+      | fault => simp [TableSpec.nameIndependentStep] at allowed
+      | ret ok => simp [Reference.Machine.exec, Reference.Machine.advance, ← same, read]
+      | jump target =>
+        simpa [Reference.Machine.exec, Reference.Machine.advance, ← same, read] using ih target slots mem
+      | step op yes no =>
+        cases op <;> simp [TableSpec.nameIndependentStep] at allowed
+        all_goals simp [Reference.Machine.exec, Reference.Machine.advance, ← same, read, ih]
+
 private def program := r#"import storage
 private proc square in x:word ok x err x
   mul x x x
