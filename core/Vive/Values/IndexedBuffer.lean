@@ -155,6 +155,25 @@ theorem remove_perm {cells updated : Array α} {i : Nat} {old : α}
     simpa [List.eraseIdx_eq_take_drop_succ] using transfer
   next => contradiction
 
+/-- Reverse a bounded interval of complete residents. Both exterior lists
+    come from the original buffer, and no disposer is needed. -/
+def reverseRange (cells : Array α) (first count : Nat) : Option (Array α) :=
+  if first + count ≤ cells.size then
+    let tail := cells.toList.drop first
+    some ((cells.toList.take first ++ (tail.take count).reverse ++ tail.drop count).toArray)
+  else none
+
+theorem reverseRange_perm {cells updated : Array α} {first count : Nat}
+    (step : reverseRange cells first count = some updated) : updated.toList.Perm cells.toList := by
+  unfold reverseRange at step
+  split at step
+  · cases step
+    let tail := cells.toList.drop first
+    have perm := ((List.reverse_perm (tail.take count)).append_left
+      (cells.toList.take first)).append_right (tail.drop count)
+    simpa [tail, List.append_assoc] using perm
+  · contradiction
+
 /-- The source slice is read from the original array in either overlap direction. -/
 def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
   if first ≤ stop ∧ stop ≤ live.size ∧ dest ≤ live.size ∧ stop-first ≤ live.size-dest then

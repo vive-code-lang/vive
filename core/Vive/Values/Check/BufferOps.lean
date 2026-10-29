@@ -56,6 +56,7 @@ def resolveBufferOp (d : Proc) (words : List String) : Result Op := do
   | ["buffer.extend_from_slice", a, b] =>
     let (buf, src) ← scalarSlice a b "buffer.extend_from_slice"
     return .appendSlice buf src
+  | ["buffer.reverse_range", a, first, count] => return .reverseRange (← buffer a) (← w first) (← w count)
   | ["buffer.copy_from_slice", a, first, stop, b] =>
     let (buf, src) ← scalarSlice a b "buffer.copy_from_slice"
     return .copyFromSlice buf (← w first) (← w stop) src
