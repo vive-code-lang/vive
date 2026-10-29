@@ -3,6 +3,7 @@
   "legacy_source": "../legacy-return.vive",
   "ordinary_success": {"ok": true, "words": [1, 2]},
   "ordinary_refusal": {"ok": false, "words": [17, 29]},
+  "reference_refusal": {"ok": false, "words": []},
   "return_permutation": {"old": "return (second, first);", "new": "return (first, second);"},
   "admitted_wrong_policy": {"old": "first := 1;\n  second := 2;", "new": "first := 2;\n  second := 1;", "observed": {"ok": true, "words": [2, 1]}},
   "native_profiles": ["Clang O0", "Clang O2", "fatal ASan/UBSan"],
