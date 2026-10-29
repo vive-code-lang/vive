@@ -27,8 +27,8 @@ second:
 end
 
 private proc words_case<P> in n:word cut:word which:word shape:word policy:ref<P> result?:word ok = result err =
-  locals vec:Vector<word> i:word value:word h:word rem:word
-  buffer.init vec n ?
+  locals vec:Vector<word> i:word value:word h:word rem:word raw:word
+  call vector_init<word> vec n ?
   set i 0
 fill:
   lt i n else sort
@@ -42,18 +42,18 @@ descending:
   sub value n i
   jump store
 permute:
-  mul value i 11939
-  add value value 17
-  divmod rem value value 97 else failed
+  mul raw i 11939
+  add raw raw 17
+  divmod rem value raw 97 else failed
 store:
-  buffer.push vec value else failed
+  call vector_push<word> vec value else failed
   add i i 1
   jump fill
 sort:
   split.call sort_half<P> vec cut policy which else failed
   set h 7
 read:
-  buffer.pop vec value else done
+  call vector_pop<word> vec value else done
   mul h h 33
   add h h value
   jump read
