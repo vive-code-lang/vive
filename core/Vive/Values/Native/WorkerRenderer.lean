@@ -507,17 +507,14 @@ private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.Read
   let symbols := if folds.any (·.kernel.usesProducts) then some e.foldSymbols.get else none
   return (← e.emitWorker p read prototype code folds, symbols)
 
-/-- Keep a worker that grows and shifts its caller's storage out of the loop that fills it. -/
-private def Emitter.relocatesStorage (e : Emitter) : Bool :=
-  e.proc.decl.args.zipIdx.any fun (arg, i) =>
-    arg.live && (arg.ty matches .buf _ | .slots _) &&
-      (e.proc.code.any fun
-        | .step (.reserve store _) .. => store == i
-        | _ => false) &&
-      (e.proc.code.any fun
-        | .step (.copyWithin store ..) .. | .step (.smoveWithin store ..) .. => store == i
-        | .step (.smove src _ dst _) .. => src == i && dst == i
-        | _ => false)
+/-- Keep the capacity test inline when a worker can succeed without reserving. -/
+private def Emitter.relocatesStorage (e : Emitter) : Bool := Id.run do
+  let some (.step (.reserve store _) _ _) := (e.proc.code[0]? : Option Instr) | return false
+  let some arg := e.proc.decl.args[store]? | return false
+  return arg.live && (arg.ty matches .buf _ | .slots _) && e.proc.code.any fun
+    | .step (.copyWithin dst ..) .. | .step (.smoveWithin dst ..) .. => dst == store
+    | .step (.smove src _ dst _) .. => src == store && dst == store
+    | _ => false
 
 def renderWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
