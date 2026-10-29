@@ -54,3 +54,31 @@ found: set at pos
 absent: set at n
   return ok
 end
+
+# Return the length after removing trailing copies of value.
+proc byte_trim_end in src:bytes value:word used?:word ok = used err =
+  locals n:word pos:word repeated:word lanes:word count:word
+  bytes.len n src
+  eq n 0 -> done first
+first: sub pos n 1
+  bytes.load lanes src pos ?
+  eq lanes value -> scan done
+scan: mul repeated value 0x0101010101010101
+trimmed: set n pos
+  lt n 8 -> tail wide
+wide: sub pos n 8
+  bytes.read lanes src pos u64le ?
+  xor lanes lanes repeated
+  eq lanes 0 -> trimmed partial
+  # The last byte is the high lane of this little-endian word.
+partial: clz count lanes
+  shr count count 3
+  sub n n count
+  jump done
+tail: eq n 0 -> done last
+last: sub pos n 1
+  bytes.load lanes src pos ?
+  eq lanes value -> trimmed done
+done: set used n
+  return ok
+end
