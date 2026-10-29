@@ -1,0 +1,29 @@
+{
+  "status": "passed",
+  "format": "lossless normalized command/observation replay",
+  "source_and_tools": "3ae896b70f8b0623a12c3a9d70864beb745bd3e5",
+  "working_changes": [],
+  "profiles": [
+    {
+      "profile": "generation",
+      "base_report": "docs/spec/results/nested-public/generation.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "forced",
+      "base_report": "docs/spec/results/nested-public/forced.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "tools",
+      "base_report": "docs/spec/results/nested-public/tools.json",
+      "update_legacy_source": true
+    },
+    {
+      "profile": "boundary",
+      "base_report": "docs/research/results/operation-composition-public-boundaries.json",
+      "update_legacy_source": false
+    }
+  ],
+  "limits": "Fresh actual normal-tool receivers after the internal extra-input planner. Only pins changed. Public grammar, original whole-source refusals, Core instruction set and reviewed source lock remain unchanged."
+}
