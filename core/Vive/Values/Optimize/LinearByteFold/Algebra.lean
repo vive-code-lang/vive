@@ -62,7 +62,7 @@ private theorem step_byte (t : Table) (h : Linear t) (s : Word) (b : Byte) :
     step t s b = step t s 0 ^^^ t b := by
   simp [step, h.add, h.zero, BitVec.xor_assoc]
 
-private theorem advance_add (t : Table) (h : Linear t) (n : Nat) (s u : Word) :
+theorem advance_add (t : Table) (h : Linear t) (n : Nat) (s u : Word) :
     advance t n (s ^^^ u) = advance t n s ^^^ advance t n u := by
   induction n generalizing s u with
   | zero => rfl

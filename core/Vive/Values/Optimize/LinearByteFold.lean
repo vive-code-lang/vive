@@ -1,5 +1,5 @@
 import Vive.Values.Tabulate
-import Vive.Values.Optimize.LinearByteFold.Algebra
+import Vive.Values.Optimize.LinearByteFold.Product
 
 namespace Vive.Values.LinearByteFold
 
@@ -88,22 +88,31 @@ private def Source.words? (p : Checked) (read : ReadTable) : Source → Option (
       let .ret true ← proc.code[yes]? | none
       return table.words
 
-/-- Row j contains the contribution of a byte with j bytes to its right. -/
-def sliceWords? (words : Array UInt64) (width : Nat) : Option (Array UInt64) := do
+def width := 16
+
+inductive Kernel where
+  | products (parameters : Product.Parameters)
+  | slices (words : Array UInt64)
+
+def Kernel.usesProducts : Kernel → Bool
+  | .products _ => true
+  | .slices _ => false
+
+private def kernel? (words : Array UInt64) : Option Kernel := do
   guard (words.size == 256 && words.all (· ≤ 0xffffffff))
   let table : Table := fun byte => BitVec.ofNat 32 words[byte.toNat]!.toNat
-  let _ ← certify? table
+  let ⟨linear⟩ ← certify? table
+  if let some cert := Product.select? table linear then return .products cert.val
+  -- Row j contains the contribution of a byte with j bytes to its right.
   let mut row := words.map fun word => BitVec.ofNat 32 word.toNat
   let mut result := Array.emptyWithCapacity (width * 256)
   for _ in [:width] do
     result := result ++ row.map (fun word => word.toNat.toUInt64)
     row := row.map fun word => step table word 0
-  return result
+  return .slices result
 
 structure Plan extends Loop where
-  words : Array UInt64
-
-def width := 16
+  kernel : Kernel
 
 def plans (p : Checked) (read : ReadTable) (proc : CheckedProc) (code : List (Instr × Nat)) : List Plan :=
   code.filterMap fun (ins, pc) => do
@@ -112,6 +121,6 @@ def plans (p : Checked) (read : ReadTable) (proc : CheckedProc) (code : List (In
     | _ => none
     let loop ← find? proc pc
     let words ← loop.source.words? p read
-    return ⟨loop, ← sliceWords? words width⟩
+    return ⟨loop, ← kernel? words⟩
 
 end Vive.Values.LinearByteFold

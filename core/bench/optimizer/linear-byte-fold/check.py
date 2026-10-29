@@ -10,7 +10,7 @@ check = runpy.run_path(str(HERE.parent / "fixed-byte-bounds/check.py"))["check"]
 
 def frames(transform, post_test=False):
     rng = random.Random(84710)
-    for size in (0, 1, 15, 16, 17, 31, 32, 33, 48, 63, 64, 81):
+    for size in (0, 1, 15, 16, 17, 31, 32, 33, 48, 63, 64, 65, 79, 80, 81, 128, 129, 193):
         for stop in sorted({0, size // 2, size, size + 1}):
             for seed in (0, 0xAF3312F1, 0x400000012, (1 << 64) - 1):
                 data = rng.randbytes(size)
@@ -48,6 +48,14 @@ def main():
         literal.write_text("import storage\nprivate table transform u32\n  " +
             " ".join(str(linear(x)) for x in range(256)) + "\nend\n\nproc fold" + source.split("\nproc fold",1)[1])
         run(literal, linear)
+        def feedback(x):
+            for _ in range(8):
+                x = (x >> 1) ^ (0xA997F4D1 if x & 1 else 0)
+            return x
+        reflected = work/"reflected.vive"
+        reflected.write_text("import storage\nprivate table transform u32\n  " +
+            " ".join(str(feedback(x)) for x in range(256)) + "\nend\n\nproc fold" + source.split("\nproc fold",1)[1])
+        run(reflected, feedback)
         nonlinear = work/"nonlinear.vive"
         nonlinear.write_text(source.replace("xor value value high", "add value value high\n  add value value 17"))
         run(nonlinear, lambda x: x + (x << 13) + 17)

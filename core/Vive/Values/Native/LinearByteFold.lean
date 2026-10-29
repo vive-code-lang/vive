@@ -3,9 +3,10 @@ import Vive.Values.Native.Instructions
 
 namespace Vive.Values.Native
 
-/-- Leave at least one ordinary iteration. It writes the final octet and table
-    temporary exactly as the source does, including any following refusal. -/
-def Emitter.linearByteFold (e : Emitter) (loop : LinearByteFold.Plan) : Statement := Id.run do
+def linearProductTarget := "defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__)) && " ++
+  "defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
+
+private def Emitter.linearSlices (e : Emitter) (loop : LinearByteFold.Plan) (words : Array UInt64) : Statement := Id.run do
   let width := LinearByteFold.width
   let stride := toString width
   let view := e.place loop.view
@@ -17,12 +18,32 @@ def Emitter.linearByteFold (e : Emitter) (loop : LinearByteFold.Plan) : Statemen
   return Statement.text (String.intercalate "\n" [
     "{", "uint64_t at = " ++ index ++ "; const uint64_t stop = " ++ e.arg loop.bound ++ ";",
     "if (at < stop && stop <= " ++ view ++ ".len && stop - at > " ++ stride ++ " && " ++ state ++ " <= UINT32_MAX) {",
-    Instructions.tableDeclaration loop.words .u32,
+    Instructions.tableDeclaration words .u32,
     "uint32_t acc = (uint32_t)" ++ state ++ ";",
     "do {", "  const uint8_t *p = " ++ view ++ ".data + (size_t)at;",
     "  const uint32_t q = acc ^ ((uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24);",
     "  acc = " ++ String.intercalate " ^ " terms ++ ";", "  at += " ++ stride ++ ";",
     "} while (stop - at > " ++ stride ++ ");",
     index ++ " = at; " ++ state ++ " = acc;", "}", "}"])
+
+/-- Leave a scalar iteration to write every live temporary and take the original
+    exit, even when the loop guard follows the load. -/
+def Emitter.linearByteFold (e : Emitter) (loop : LinearByteFold.Plan) : Statement :=
+  match loop.kernel with
+  | .slices words => e.linearSlices loop words
+  | .products p =>
+    let view := e.place loop.view
+    let state := e.place loop.state
+    let index := e.place loop.index
+    let constants := [p.next.lo,p.next.hi,p.stripe.lo,p.stripe.hi,p.k4,p.k5,p.modulus,p.reciprocal]
+    let values := String.intercalate ", " (constants.map fun n => "UINT64_C(" ++ toString n ++ ")")
+    .whenTarget linearProductTarget (.text (String.intercalate "\n" [
+      "{", "const uint64_t at = " ++ index ++ ", stop = " ++ e.arg loop.bound ++ ";",
+      "if (at < stop && stop <= " ++ view ++ ".len && stop - at > 64 && " ++ state ++
+        " <= UINT32_MAX && __builtin_cpu_supports(\"pclmul\")) {",
+      "  const size_t span = (size_t)(stop - at - 1) & ~(size_t)15;",
+      "  " ++ state ++ " = vv_fold_products((uint32_t)" ++ state ++ ", " ++ view ++
+        ".data + (size_t)at, span, " ++ values ++ ");",
+      "  " ++ index ++ " = at + span;", "}", "}"]))
 
 end Vive.Values.Native

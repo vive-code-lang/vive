@@ -463,12 +463,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (read : LinearByteFold.
   let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ countedBodies ++ exits
   return declaration ++ " {\n" ++ Statement.renderLines lines ++ "\n}"
 
-private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable) (prototype : String) : Result String := do
-  if let some symbol := e.proc.decl.foreignSymbol then
-    return e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol
-  let e := { e with discardedDivResults := SlotUse.discardedDivResults e.proc }
-  let code ← e.proc.reachable
-  let folds := LinearByteFold.plans p read e.proc code
+private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
+    (prototype : String) (code : List (Instr × Nat)) (folds : List LinearByteFold.Plan) : Result String := do
   let plans ← e.cleanups code
   let window := Window.select e.proc
   let plan := e.ranges
@@ -499,6 +495,15 @@ private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.Read
     bodies := bodies ++ [← e.emitBody p read code folds plans window plan true (e.prototype "_full")]
   return String.intercalate "\n\n" bodies
 
+private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
+    (prototype : String) : Result (String × Bool) := do
+  if let some symbol := e.proc.decl.foreignSymbol then
+    return (e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol,false)
+  let e := {e with discardedDivResults := SlotUse.discardedDivResults e.proc}
+  let code ← e.proc.reachable
+  let folds := LinearByteFold.plans p read e.proc code
+  return (← e.emitWorker p read prototype code folds, folds.any (·.kernel.usesProducts))
+
 def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
     (inlineRoot : Option String := none) (admittedByteLoans : Bool := false)
@@ -524,14 +529,16 @@ def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
   let read := LinearByteFold.reader p tables
   let definitions ← emitters.mapM fun e => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let body ← e.emit p read (prototype e)
-    if sites.isEmpty then return body
+    let (body,products) ← e.emit p read (prototype e)
+    if sites.isEmpty then return (body,products)
     let helpers ← sites.mapM e.joinTrampoline
-    return String.intercalate "\n\n" (helpers ++ [body])
+    return (String.intercalate "\n\n" (helpers ++ [body]),products)
   let helpers := (emitters.find? (fun e => !e.boundedCopies.isEmpty)).toList.map fun e => boundedCopyHelper e.copySymbol
   let headers := if emitters.any (·.finiteRow.isSome) then
     ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
-  return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions
+  let headers := headers ++ (if definitions.any (·.2) then
+    ["#if " ++ linearProductTarget ++ "\n#include \"linear_byte_fold.h\"\n#endif"] else [])
+  return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions.map (·.1)
 
 end Native
 end Vive.Values
