@@ -1,0 +1,69 @@
+{
+  "status": "Independent explicit typed boundary for both frozen source spellings",
+  "formals": [
+    {
+      "name": "slot",
+      "core_type": "slice<word>",
+      "anchor": null,
+      "entry": true,
+      "ok": true,
+      "err": true
+    },
+    {
+      "name": "both",
+      "core_type": "Read<Both>",
+      "anchor": "slot",
+      "entry": true,
+      "ok": false,
+      "err": false
+    },
+    {
+      "name": "notice",
+      "core_type": "Receipt<Target>",
+      "anchor": "slot",
+      "entry": true,
+      "ok": false,
+      "err": false
+    },
+    {
+      "name": "ack",
+      "core_type": "Receipt<Ack>",
+      "anchor": "slot",
+      "entry": true,
+      "ok": false,
+      "err": false
+    },
+    {
+      "name": "identity",
+      "core_type": "word",
+      "anchor": null,
+      "entry": false,
+      "ok": true,
+      "err": false
+    },
+    {
+      "name": "kind",
+      "core_type": "word",
+      "anchor": null,
+      "entry": false,
+      "ok": true,
+      "err": false
+    },
+    {
+      "name": "payload",
+      "core_type": "word",
+      "anchor": null,
+      "entry": false,
+      "ok": true,
+      "err": false
+    },
+    {
+      "name": "receipt",
+      "core_type": "word",
+      "anchor": null,
+      "entry": false,
+      "ok": true,
+      "err": false
+    }
+  ]
+}

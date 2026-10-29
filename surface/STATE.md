@@ -92,9 +92,12 @@ refuse. This is an internal structured plan, not newly accepted source syntax.
 Next freeze parser cases for explicit checked-formal selectors versus a declared
 incoming-name list, and terminal handler forwarding versus full explicit exits.
 Charge the test-entry wrapper and complete shared context. Do not silently
-change existing initial-outcome returns or add automatic duty cleanup. A bounded
-read-only Opus consultation is reviewing these alternatives; it is not a paid
-authoring trial or a dependency for independent implementation work.
+change existing initial-outcome returns or add automatic duty cleanup. The bounded
+read-only Opus review is complete; see
+[disposition](tests/operations/whole_read/lexical/source/REVIEW.md). Start with the
+explicit selector and independent typed boundary; defer unconstrained entry-name
+inference. Expose resolved call bindings so ambient capture after provider edits
+is visible. This review is not an authoring trial or execution proof.
 
 Continue improving complete source/context cost beyond local 2x examples.
 Aggregate and whole-agent gates remain open; paid authoring trials stay stopped.

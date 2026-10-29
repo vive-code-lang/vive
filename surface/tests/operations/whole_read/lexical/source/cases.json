@@ -114,9 +114,9 @@
       "code": "S_LEX_BIND"
     },
     {
-      "id": "invent-result-source",
+      "id": "invent-handler-input",
       "old": "return on_ready();",
-      "new": "return on_ready(identity:missing);",
+      "new": "return on_ready(data:missing);",
       "code": "S_LEX_BIND"
     },
     {
