@@ -152,5 +152,41 @@ for word in (True,False):
     (d/'reference.json').write_text(json.dumps(refs)+'\n')
     qual['roots'][name]=dict(rust_cases=len(cases),native_histories=len(trials),injected_refusals=alloc_refusals,
                              partial=partial,releases=released,reference=len(refs))
+# A visit cannot be dropped, forged, or consumed with a loan to its seed outstanding.
+negatives={
+    'drop-visit':('disposer',"""proc bad in visit:SliceFillVisit<word> ok - err -
+  drop visit
+  return ok
+end"""),
+    'private-seed':('private',"""proc bad in edit:ref<SliceFillClone<word>> found?:ref<word>@edit ok = found err =
+  ref.field found edit seed
+  return ok
+end"""),
+    'borrowed-seed':('live read span or reference',"""proc bad in visit:SliceFillCloneVisit<word> old:word edit?:SliceFillClone<word> ok edit err visit old
+  locals anchor:ref<SliceFillCloneVisit<word>> seed:ref<word>
+  ref.local anchor visit
+  call slice_fill_seed<word> anchor seed else end_anchor
+  drop anchor
+  call slice_fill_clone_put<word> visit old edit else held
+  drop seed
+  return ok
+held:
+  drop seed
+  return err
+end_anchor:
+  drop anchor
+  return err
+end"""),
+}
+refusals={}
+for label,(expected,body) in negatives.items():
+    src=OUT/(label+'.vive')
+    src.write_text('import '+os.path.relpath(CORE/'std/slice_fill.vive',OUT)+'\n'+body+'\n')
+    for action,args in [('check',[bins/'vive','check',src]),('export',[bins/'nativeC','export',src,'bad','bad'])]:
+        result=sp.run(args,text=True,capture_output=True)
+        assert result.returncode==1 and expected in result.stderr.lower(),(action,label,result.stderr)
+        refusals[label+'-'+action]=result.stderr
+(OUT/'refusals.json').write_text(json.dumps(refusals,indent=2)+'\n')
+qual['malformed']=list(negatives)
 qual.update(source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',ISSUER,'rev-parse','HEAD']).strip())
 (OUT/'qualification.json').write_text(json.dumps(qual,indent=2)+'\n');print(qual)
