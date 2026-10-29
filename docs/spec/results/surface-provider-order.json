@@ -1,0 +1,1262 @@
+{
+  "status": "passed",
+  "source_revision": "6cb751de27113f0b41b1fa2d14e01e04a9be2155",
+  "core_tools_built_from": "6cb751de27113f0b41b1fa2d14e01e04a9be2155",
+  "working_changes": [],
+  "entry_route": "modules.load(experimental_nested=True)",
+  "public_admission": false,
+  "environment": {
+    "ASAN_OPTIONS": "detect_leaks=1",
+    "UBSAN_OPTIONS": "halt_on_error=1"
+  },
+  "commands": [
+    {
+      "label": "clang-version",
+      "argv": [
+        "/usr/sbin/clang",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stdout": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n",
+      "stderr": ""
+    },
+    {
+      "label": "before-query",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/same-path/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"fixture_pair\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"left\", \"loanFrom\": null, \"err\": true, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"right\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Permit\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "before-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/same-path/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "before-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/same-path/protocol.vive",
+        "fixture_observe",
+        "-"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[7,11],\"ok\":true,\"inputs\":[],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "before-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/same-path/protocol.vive",
+        "fixture_observe",
+        "vive_order_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 3152
+    },
+    {
+      "label": "before-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/before-clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "before-clang_O0",
+      "argv": [
+        "$RUNS/same-path/before-clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[7,11]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "before-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/before-clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "before-clang_O2",
+      "argv": [
+        "$RUNS/same-path/before-clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[7,11]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "before-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/before-sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "before-sanitized",
+      "argv": [
+        "$RUNS/same-path/before-sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[7,11]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "stale-unit-query",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/same-path/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"fixture_pair\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"right\", \"loanFrom\": null, \"err\": true, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"left\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Permit\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "stale-unit-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/same-path/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "stale-unit-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/same-path/protocol.vive",
+        "fixture_observe",
+        "-"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[11,7],\"ok\":true,\"inputs\":[],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "stale-unit-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/same-path/protocol.vive",
+        "fixture_observe",
+        "vive_order_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 3152
+    },
+    {
+      "label": "stale-unit-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/stale-unit-clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "stale-unit-clang_O0",
+      "argv": [
+        "$RUNS/same-path/stale-unit-clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[11,7]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "stale-unit-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/stale-unit-clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "stale-unit-clang_O2",
+      "argv": [
+        "$RUNS/same-path/stale-unit-clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[11,7]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "stale-unit-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/stale-unit-sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "stale-unit-sanitized",
+      "argv": [
+        "$RUNS/same-path/stale-unit-sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[11,7]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refreshed-query",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/same-path/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"fixture_pair\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"right\", \"loanFrom\": null, \"err\": true, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"left\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Permit\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refreshed-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/same-path/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "refreshed-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/same-path/protocol.vive",
+        "fixture_observe",
+        "-"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[7,11],\"ok\":true,\"inputs\":[],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refreshed-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/same-path/protocol.vive",
+        "fixture_observe",
+        "vive_order_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 3152
+    },
+    {
+      "label": "refreshed-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/refreshed-clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refreshed-clang_O0",
+      "argv": [
+        "$RUNS/same-path/refreshed-clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[7,11]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refreshed-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/refreshed-clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refreshed-clang_O2",
+      "argv": [
+        "$RUNS/same-path/refreshed-clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[7,11]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refreshed-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/refreshed-sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refreshed-sanitized",
+      "argv": [
+        "$RUNS/same-path/refreshed-sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[7,11]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "child-refused-query",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/same-path/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"fixture_pair\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"right\", \"loanFrom\": null, \"err\": true, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"left\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Permit\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "child-refused-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/same-path/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "child-refused-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/same-path/protocol.vive",
+        "fixture_observe",
+        "-"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[7,11],\"ok\":true,\"inputs\":[],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "child-refused-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/same-path/protocol.vive",
+        "fixture_observe",
+        "vive_order_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 3153
+    },
+    {
+      "label": "child-refused-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/child-refused-clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "child-refused-clang_O0",
+      "argv": [
+        "$RUNS/same-path/child-refused-clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[7,11]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "child-refused-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/child-refused-clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "child-refused-clang_O2",
+      "argv": [
+        "$RUNS/same-path/child-refused-clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[7,11]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "child-refused-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/child-refused-sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "child-refused-sanitized",
+      "argv": [
+        "$RUNS/same-path/child-refused-sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[7,11]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "initial-refused-query",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/same-path/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"fixture_pair\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"right\", \"loanFrom\": null, \"err\": true, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"left\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Permit\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "initial-refused-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/same-path/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "initial-refused-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/same-path/protocol.vive",
+        "fixture_observe",
+        "-"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[],\"ok\":false,\"inputs\":[],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "initial-refused-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/same-path/protocol.vive",
+        "fixture_observe",
+        "vive_order_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 3153
+    },
+    {
+      "label": "initial-refused-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/initial-refused-clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "initial-refused-clang_O0",
+      "argv": [
+        "$RUNS/same-path/initial-refused-clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "initial-refused-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/initial-refused-clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "initial-refused-clang_O2",
+      "argv": [
+        "$RUNS/same-path/initial-refused-clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "initial-refused-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-path",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/same-path/initial-refused-sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "initial-refused-sanitized",
+      "argv": [
+        "$RUNS/same-path/initial-refused-sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29]}\n",
+      "stderr": ""
+    }
+  ],
+  "variants": [
+    {
+      "id": "before",
+      "emission_origin": "before",
+      "provider_formals": [
+        "slot",
+        "left",
+        "right"
+      ],
+      "contract": {
+        "public": false,
+        "experimental": true,
+        "source_form": "scoped-row",
+        "source_target": "core.close_ready",
+        "bound_literals": {},
+        "result_fields": [
+          "first",
+          "second"
+        ],
+        "roles": [
+          {
+            "name": "slot",
+            "core_type": "slice<word>",
+            "anchor": null,
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "ready",
+            "core_type": "Ready",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "first",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "second",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          }
+        ],
+        "ordinary_exits": {
+          "ok": [
+            "slot",
+            "first",
+            "second"
+          ],
+          "err": [
+            "slot"
+          ]
+        },
+        "identity_forwarded_exits": [
+          "err"
+        ],
+        "raw_words": "private Core words; no Surface arithmetic or numeric-domain conversion",
+        "transport": "private flat Core exits; no stored product or host grant",
+        "admission": "experimental-private-nested-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer"
+      }
+    },
+    {
+      "id": "stale-unit",
+      "emission_origin": "before",
+      "provider_formals": [
+        "slot",
+        "right",
+        "left"
+      ],
+      "contract": {
+        "public": false,
+        "experimental": true,
+        "source_form": "scoped-row",
+        "source_target": "core.close_ready",
+        "bound_literals": {},
+        "result_fields": [
+          "first",
+          "second"
+        ],
+        "roles": [
+          {
+            "name": "slot",
+            "core_type": "slice<word>",
+            "anchor": null,
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "ready",
+            "core_type": "Ready",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "first",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "second",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          }
+        ],
+        "ordinary_exits": {
+          "ok": [
+            "slot",
+            "first",
+            "second"
+          ],
+          "err": [
+            "slot"
+          ]
+        },
+        "identity_forwarded_exits": [
+          "err"
+        ],
+        "raw_words": "private Core words; no Surface arithmetic or numeric-domain conversion",
+        "transport": "private flat Core exits; no stored product or host grant",
+        "admission": "experimental-private-nested-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer"
+      }
+    },
+    {
+      "id": "refreshed",
+      "emission_origin": "refreshed",
+      "provider_formals": [
+        "slot",
+        "right",
+        "left"
+      ],
+      "contract": {
+        "public": false,
+        "experimental": true,
+        "source_form": "scoped-row",
+        "source_target": "core.close_ready",
+        "bound_literals": {},
+        "result_fields": [
+          "first",
+          "second"
+        ],
+        "roles": [
+          {
+            "name": "slot",
+            "core_type": "slice<word>",
+            "anchor": null,
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "ready",
+            "core_type": "Ready",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "first",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "second",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          }
+        ],
+        "ordinary_exits": {
+          "ok": [
+            "slot",
+            "first",
+            "second"
+          ],
+          "err": [
+            "slot"
+          ]
+        },
+        "identity_forwarded_exits": [
+          "err"
+        ],
+        "raw_words": "private Core words; no Surface arithmetic or numeric-domain conversion",
+        "transport": "private flat Core exits; no stored product or host grant",
+        "admission": "experimental-private-nested-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer"
+      }
+    },
+    {
+      "id": "child-refused",
+      "emission_origin": "child-refused",
+      "provider_formals": [
+        "slot",
+        "right",
+        "left"
+      ],
+      "contract": {
+        "public": false,
+        "experimental": true,
+        "source_form": "scoped-row",
+        "source_target": "core.close_ready",
+        "bound_literals": {},
+        "result_fields": [
+          "first",
+          "second"
+        ],
+        "roles": [
+          {
+            "name": "slot",
+            "core_type": "slice<word>",
+            "anchor": null,
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "ready",
+            "core_type": "Ready",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "first",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "second",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          }
+        ],
+        "ordinary_exits": {
+          "ok": [
+            "slot",
+            "first",
+            "second"
+          ],
+          "err": [
+            "slot"
+          ]
+        },
+        "identity_forwarded_exits": [
+          "err"
+        ],
+        "raw_words": "private Core words; no Surface arithmetic or numeric-domain conversion",
+        "transport": "private flat Core exits; no stored product or host grant",
+        "admission": "experimental-private-nested-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer"
+      }
+    },
+    {
+      "id": "initial-refused",
+      "emission_origin": "initial-refused",
+      "provider_formals": [
+        "slot",
+        "right",
+        "left"
+      ],
+      "contract": {
+        "public": false,
+        "experimental": true,
+        "source_form": "scoped-row",
+        "source_target": "core.close_ready",
+        "bound_literals": {},
+        "result_fields": [
+          "first",
+          "second"
+        ],
+        "roles": [
+          {
+            "name": "slot",
+            "core_type": "slice<word>",
+            "anchor": null,
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "ready",
+            "core_type": "Ready",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "first",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "second",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          }
+        ],
+        "ordinary_exits": {
+          "ok": [
+            "slot",
+            "first",
+            "second"
+          ],
+          "err": [
+            "slot"
+          ]
+        },
+        "identity_forwarded_exits": [
+          "err"
+        ],
+        "raw_words": "private Core words; no Surface arithmetic or numeric-domain conversion",
+        "transport": "private flat Core exits; no stored product or host grant",
+        "admission": "experimental-private-nested-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer"
+      }
+    }
+  ],
+  "private_refusals": [
+    {
+      "callee": "fixture_ready",
+      "diagnostic": {
+        "code": "S_TREE_BIND",
+        "message": "operation must have exactly one public declaration",
+        "line": 1,
+        "column": 50,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "callee": "decode_ack",
+      "diagnostic": {
+        "code": "S_TREE_BIND",
+        "message": "operation must have exactly one public declaration",
+        "line": 1,
+        "column": 50,
+        "source": "candidate.vive"
+      }
+    }
+  ],
+  "observations": {
+    "before-reference": {
+      "words": [
+        7,
+        11
+      ],
+      "ok": true,
+      "inputs": [],
+      "fault": null
+    },
+    "before-clang_O0": {
+      "ok": true,
+      "words": [
+        7,
+        11
+      ]
+    },
+    "before-clang_O2": {
+      "ok": true,
+      "words": [
+        7,
+        11
+      ]
+    },
+    "before-sanitized": {
+      "ok": true,
+      "words": [
+        7,
+        11
+      ]
+    },
+    "stale-unit-reference": {
+      "words": [
+        11,
+        7
+      ],
+      "ok": true,
+      "inputs": [],
+      "fault": null
+    },
+    "stale-unit-clang_O0": {
+      "ok": true,
+      "words": [
+        11,
+        7
+      ]
+    },
+    "stale-unit-clang_O2": {
+      "ok": true,
+      "words": [
+        11,
+        7
+      ]
+    },
+    "stale-unit-sanitized": {
+      "ok": true,
+      "words": [
+        11,
+        7
+      ]
+    },
+    "refreshed-reference": {
+      "words": [
+        7,
+        11
+      ],
+      "ok": true,
+      "inputs": [],
+      "fault": null
+    },
+    "refreshed-clang_O0": {
+      "ok": true,
+      "words": [
+        7,
+        11
+      ]
+    },
+    "refreshed-clang_O2": {
+      "ok": true,
+      "words": [
+        7,
+        11
+      ]
+    },
+    "refreshed-sanitized": {
+      "ok": true,
+      "words": [
+        7,
+        11
+      ]
+    },
+    "child-refused-reference": {
+      "words": [
+        7,
+        11
+      ],
+      "ok": true,
+      "inputs": [],
+      "fault": null
+    },
+    "child-refused-clang_O0": {
+      "ok": true,
+      "words": [
+        7,
+        11
+      ]
+    },
+    "child-refused-clang_O2": {
+      "ok": true,
+      "words": [
+        7,
+        11
+      ]
+    },
+    "child-refused-sanitized": {
+      "ok": true,
+      "words": [
+        7,
+        11
+      ]
+    },
+    "initial-refused-reference": {
+      "words": [],
+      "ok": false,
+      "inputs": [],
+      "fault": null
+    },
+    "initial-refused-clang_O0": {
+      "ok": false,
+      "words": [
+        17,
+        29
+      ]
+    },
+    "initial-refused-clang_O2": {
+      "ok": false,
+      "words": [
+        17,
+        29
+      ]
+    },
+    "initial-refused-sanitized": {
+      "ok": false,
+      "words": [
+        17,
+        29
+      ]
+    }
+  },
+  "limits": "Finite internal-module freshness control, not public admission or an ABI-stability promise. The stale emitted Core unit can remain type-correct after equal-typed provider formals swap; it must be observed as the wrong-value control, never called a valid regenerated client. No physical I/O, new issuer authority or host export is admitted.",
+  "normal_reference": 4,
+  "normal_native": 12,
+  "stale_reference": 1,
+  "stale_native": 3
+}
