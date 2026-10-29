@@ -38,7 +38,7 @@ static inline bool ff_vive_html_character(uint64_t job, uint64_t value)
     return true;
 }
 bool ff_vive_html_output(uint64_t, uint64_t, uint64_t, uint64_t);
-bool ff_vive_html_color(uint64_t, uint64_t, uint64_t, uint64_t *);
+bool ff_vive_html_color(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t *);
 bool ff_vive_html_available(uint64_t, uint64_t *);
 bool ff_vive_html_out_byte(uint64_t, uint64_t, uint64_t *);
 bool ff_vive_html_shorten(uint64_t, uint64_t);

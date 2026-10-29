@@ -6,7 +6,7 @@ import ../../../core/std/byte_search.vive
 private foreign trusted nounwind proc peek c ff_vive_html_peek in job:word at:word value?:word ok = value err =
 private foreign trusted nounwind proc character c ff_vive_html_character in job:word value:word ok = err =
 private foreign trusted nounwind proc output c ff_vive_html_output in job:word kind:word value:word offset:word ok = err =
-private foreign trusted nounwind proc color c ff_vive_html_color in job:word at:word size:word rgb?:word ok = rgb err =
+private foreign trusted nounwind noescape proc color c ff_vive_html_color in job:word tail:bytes size:word rgb?:word ok = rgb err =
 private foreign trusted nounwind proc available c ff_vive_html_available in job:word used?:word ok = used err =
 private foreign trusted nounwind proc out_byte c ff_vive_html_out_byte in job:word at:word value?:word ok = value err =
 private foreign trusted nounwind proc shorten c ff_vive_html_shorten in job:word at:word ok = err =
@@ -45,13 +45,12 @@ end
 
 # Stack entries hold the active face (128 bytes), size and RGB state. Only
 # a font push copies an entry. Formatting and logging borrow the live AVBPrint.
-private proc open_font in job:word stack:mutbytes depth:word params:bytes base:word max:word ok = err =
-  locals old:word dst:word i:word at:word off:word j:word c:word n:word next?:word kind?:word start?:word count?:word number?:word rgb?:word
+private proc open_font in job:word stack:mutbytes depth:word params:bytes n:word max:word ok = err =
+  locals old:word dst:word i:word at:word off:word j:word c:word next?:word kind?:word start?:word count?:word number?:word rgb?:word
   mul old depth 136
   add dst old 136
   call byte_move stack old dst 136 ?
   set i 0
-  bytes.len n params
 loop: lt i n else done
   sub j n i
   call html_attr params[i,j] max next kind start count number ?
@@ -62,8 +61,9 @@ size: add at dst 128
   call output job 2 number 0 ?
   jump advance
 test_color: eq kind 2 -> parse test_face
-parse: add at base off
-  call color job at count rgb -> set_color advance
+parse: sub at n off
+  add at at 1
+  call color job params[off,at] count rgb -> set_color advance
 set_color: add at dst 132
   or c rgb 0xff000000
   bytes.write stack at u32le c ?
@@ -198,7 +198,8 @@ maybe_font: bytes.read word4 buf first u32be ?
   eq closing 0 -> push pop
 push: lt depth 15 else eaten
   sub tmp len param
-  call open_font job stack depth buf[param,tmp] param max ?
+  add width tmp 1
+  call open_font job stack depth buf[param,width] tmp max ?
   add depth depth 1
   jump eaten
 pop: lt 0 depth else eaten

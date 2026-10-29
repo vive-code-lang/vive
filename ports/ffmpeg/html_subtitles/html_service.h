@@ -28,11 +28,15 @@ bool ff_vive_html_output(uint64_t job, uint64_t kind, uint64_t value,
     return true;
 }
 
-bool ff_vive_html_color(uint64_t job, uint64_t at, uint64_t n, uint64_t *rgb)
+bool ff_vive_html_color(uint64_t job, const uint8_t *tail, size_t available,
+                        uint64_t width, uint64_t *rgb)
 {
     HTMLService *s = (void *)(uintptr_t)job;
     uint8_t rgba[4];
-    if (av_parse_color(rgba, (const char *)s->tag + at, n, s->log) < 0)
+    /* av_parse_color uses the full C string for diagnostics and its color prefix. */
+    if (!available || width >= available || width > INT_MAX || tail[available - 1])
+        return false;
+    if (av_parse_color(rgba, (const char *)tail, width, s->log) < 0)
         return false;
     *rgb = rgba[0] | rgba[1] << 8 | rgba[2] << 16;
     return true;
