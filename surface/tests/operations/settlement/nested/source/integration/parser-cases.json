@@ -1,0 +1,24 @@
+{
+  "status": "frozen before shared body-parser extension",
+  "legacy_sources": "../../../../composition/continuation-source.json",
+  "scoped_sources": ["../scoped/inferred.vive", "../scoped/explicit.vive", "../scoped/generation.vive", "../scoped/ambient.vive", "literal-exchange.vive"],
+  "trailing_declaration": " next = core.close_ready();",
+  "parser_properties": [
+    "No provider metadata is consulted while parsing",
+    "Every old flat action and diagnostic stays available",
+    "The body parser stops at its own declaration, including an explicit refusal body",
+    "A both block shares syntax without exponential parse expansion",
+    "Nested call source locations survive conversion to the existing checked planner",
+    "Re-elaboration uses fresh metadata and never mutates the parsed syntax",
+    "Default public parsing still rejects new nested calls until separate admission"
+  ],
+  "named_results": {
+    "source": "finish { return (second:2, first:1); }",
+    "canonical_words": ["first", "second"]
+  },
+  "nested_policy_refusals": [
+    "finish { inspect() { return (); } }",
+    "finish { inspect() both { return (); } else { return (); } }"
+  ],
+  "limit": {"authored_actions": 256, "nested_calls": 32}
+}
