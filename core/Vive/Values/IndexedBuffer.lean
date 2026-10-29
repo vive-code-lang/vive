@@ -161,4 +161,18 @@ def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
     some (live.extract 0 dest ++ live.extract first stop ++ live.extract (dest+(stop-first)) live.size)
   else none
 
+/-- Move an occupied run into its new position in the same sparse backing.
+    Overlap reuses the original values; only newly covered slots must be vacant. -/
+def moveWithin (cells : Array (Option α)) (first stop dest : Nat) : Option (Array (Option α)) := do
+  let count := stop - first
+  guard (first ≤ stop ∧ stop ≤ cells.size ∧ dest ≤ cells.size ∧ count ≤ cells.size - dest)
+  let usable := (List.range count).all fun i =>
+    cells[first + i]!.isSome &&
+      (decide (first ≤ dest + i ∧ dest + i < stop) || cells[dest + i]!.isNone)
+  guard usable
+  return Array.ofFn fun (j : Fin cells.size) =>
+    if dest ≤ j.val ∧ j.val < dest + count then cells[first + (j.val - dest)]!
+    else if first ≤ j.val ∧ j.val < stop then none
+    else cells[j]
+
 end Vive.Values.IndexedBuffer

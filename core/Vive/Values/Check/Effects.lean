@@ -170,6 +170,7 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .stake cells idx elem => unchanged do
     need cells; word idx; requireState d s elem false; pure (mark s elem true)
   | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
+  | .smoveWithin table first stop dest => unchanged do need table; word first; word stop; word dest; pure s
   | .hashRef dst key => unchanged do fresh dst; read key; pure (mark s dst true)
   | .hash dst key => unchanged do fresh dst; need key; pure (mark s dst true)
   | .equal a b => unchanged do need a; need b; pure s
