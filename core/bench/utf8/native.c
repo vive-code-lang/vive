@@ -40,9 +40,9 @@ int main(int argc,char **argv) {
             uint64_t index[66];for(size_t j=0;j<=n+1;++j)index[j]=j;
             index[n+2]=UINT64_MAX;
             for(size_t j=0;j<n+3;++j) {
-                for(unsigned mode=0;mode<4;++mode) {
-                    size_t cap=n+1;
-                    uint64_t off=mode==0||mode==3?0:mode==1?1:UINT64_MAX;
+                for(unsigned mode=0;mode<5;++mode) {
+                    size_t cap=mode==4 && n ? n-1 : n+1;
+                    uint64_t off=mode==0||mode==3||mode==4?0:mode==1?1:UINT64_MAX;
                     int denied=mode==3?0:-1;
                     memset(dst,0xa5,sizeof dst);memcpy(wanted,dst,sizeof dst);
                     uint64_t out=UINT64_MAX;

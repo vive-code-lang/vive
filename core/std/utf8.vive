@@ -50,8 +50,8 @@ refused:
 end
 
 # A zero error length denotes an incomplete scalar at the end of the input.
-# A nonzero length counts the bytes of the malformed scalar before the first
-# invalid continuation. In both cases valid is the offset of its leading byte.
+# An invalid lead consumes one byte. For a malformed continuation, error is
+# the length of the leading subsequence before it. Valid is the lead offset.
 proc utf8_validate in src:bytes valid?:word error?:word ok = valid err = valid error
   locals n:word mask:word next:word byte:word width:word low:word high:word consumed:word pos:word
   bytes.len n src
