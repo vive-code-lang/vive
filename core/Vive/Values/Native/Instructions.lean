@@ -39,6 +39,17 @@ def Emitter.place (e : Emitter) (i : Nat) : String :=
     "((*a" ++ toString root ++ ").f" ++ toString field ++ ")"
   else "s" ++ toString i
 
+/-- A C string has static storage duration. Three octal digits per byte
+    keep arbitrary data independent of source encoding and adjacent digits. -/
+private def byteString (data : Array UInt8) : String :=
+  "\"" ++ String.mk (data.toList.flatMap fun b =>
+    let n := b.toNat
+    ['\\', (n / 64).digitChar, (n / 8 % 8).digitChar, (n % 8).digitChar]) ++ "\""
+
+def Emitter.byteLiteralDecl (e : Emitter) (i : Nat) (literal : ByteLiteral) : String :=
+  "  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++ byteString literal.data ++
+    ", " ++ toString literal.data.size ++ " };"
+
 def Emitter.arg (e : Emitter) : Arg → String
   | .lit w => "UINT64_C(" ++ toString w ++ ")"
   | .reg i => if e.lowWords.contains i then "((uint64_t)" ++ e.place i ++ ")" else e.place i

@@ -12,23 +12,26 @@ open Vive.SourceSlots (identifier)
 
 private abbrev Resolve := List String → String → Result Ty
 
-private def tokens (s : String) : List String := scan 0 0 0 []
+private def tokens (s : String) : List String := scan 0 0 0 false false []
 where
   keep (start pos : String.Pos) (words : List String) : List String :=
     if start == pos then words else s.extract start pos :: words
 
-  scan (start pos : String.Pos) (depth : Nat) (words : List String) : List String :=
+  scan (start pos : String.Pos) (depth : Nat) (quoted escaped : Bool) (words : List String) : List String :=
     if h : s.atEnd pos then (keep start pos words).reverse
     else
       have := Nat.sub_lt_sub_left (Nat.gt_of_not_le (mt decide_eq_true h)) (s.lt_next pos)
       let c := s.get pos
       let next := s.next pos
-      if c == '#' then (keep start pos words).reverse
+      if quoted then
+        scan start next depth (escaped || c != '"') (!escaped && c == '\\') words
+      else if c == '"' then scan start next depth true false words
+      else if c == '#' then (keep start pos words).reverse
       else if c.isWhitespace && depth == 0 then
-        scan next next depth (keep start pos words)
+        scan next next depth false false (keep start pos words)
       else
         let depth := if c == '<' then depth + 1 else if c == '>' then depth - 1 else depth
-        scan start next depth words
+        scan start next depth false false words
   termination_by s.endPos.byteIdx - pos.byteIdx
 
 private def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
