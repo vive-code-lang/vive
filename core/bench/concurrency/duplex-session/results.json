@@ -59,5 +59,34 @@
     "Rust static fixture is optimized, with C provider, generated C and observer sanitized in the fatal profile.",
     "A synchronous one-resource cursor and a trusted serialized queue are in scope.",
     "No end-to-end Rust/C++ throughput, whole-network liveness, or asynchronous database-stream movement was measured."
-  ]
+  ],
+  "record_field_compiler": {
+    "compiler_source": "1a2330f0a36cd15059e37750715a210f17597390",
+    "client_and_host_source": "ec0db8df0f90653b6676a5977bde6b79c29cc406",
+    "compiler_toolchain": "Lean 4.19.0. The retained compiler includes Lean-generated C objects built with the bundled Clang 15.0.1.",
+    "consumer_toolchain": "Clang 18.1.3 for the optimized and fatal ASan/UBSan C executables, Rust 1.95.0 for the cursor provider.",
+    "emission": "Both exports differ from the 55f cohort. Two receive wrappers per export replace a temporary buffer and a copy with the address of the result field.",
+    "native_outputs": {
+      "optimized": "15 roots, 12 cursors closed, 8 close retries, 6 early polls, 3 resident drains, 3 refused replies, 0 live",
+      "sanitized": "15 roots, 12 cursors closed, 8 close retries, 6 early polls, 3 resident drains, 3 refused replies, 0 live"
+    },
+    "expected_rejections": [
+      "wrong-tag",
+      "wrong-direction",
+      "early-finish",
+      "forge-plan",
+      "cross-pair",
+      "drain-send",
+      "discard-drain",
+      "lose-refused-message",
+      "affine-payload",
+      "dialog_roundtrip-dialog-only",
+      "dialog_roundtrip-channel-only",
+      "dialog_roundtrip-cursor-only",
+      "dialog_ordered-dialog-only",
+      "dialog_ordered-channel-only",
+      "dialog_ordered-cursor-only"
+    ],
+    "scope": "Same library, client, observer and provider runtime as the earlier cohort. No timing or binary-size study."
+  }
 }
