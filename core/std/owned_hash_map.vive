@@ -825,18 +825,24 @@ end
 # Both modes visit each resident once. Only the key/value mode lends its key.
 private record MapKeyValues
 private record MapOnlyValues
-resource HashMapIterMut<K,V,M> state:HashMapFilter<K,V>
-resource HashMapMutEntry<K,V,M> state:HashMapFilterVisit<K,V>
+resource HashMapIterMut<K,V,M> state:HashMapFilter<K,V> search_end:word
+resource HashMapMutEntry<K,V,M> state:HashMapFilterVisit<K,V> search_end:word
 
 private proc hm_iter_mut<K,V,M> in map:HashMap<K,V> iter?:HashMapIterMut<K,V,M> ok iter err map
-  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word scan:HashMapFilter<K,V>
+  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word scan:HashMapFilter<K,V> search_end:word quarter:word
   unpack map cells mask
   slots.len left cells
   # Every visit restores its own bucket. The scan can start at zero without
   # looking for the vacancy needed by a filter that may backshift residents.
   set pos 0
+  add search_end mask 1
+  shr quarter search_end 2
+  le left quarter -> open dense
+dense:
+  set search_end 0
+open:
   pack scan cells mask pos left
-  pack iter scan
+  pack iter scan search_end
   return ok
 end
 
@@ -861,24 +867,28 @@ proc map_iter_mut_len<K,V,M> in iter:ref<HashMapIterMut<K,V,M>> size?:word ok = 
 end
 
 proc map_iter_mut_next<K,V,M> in iter:HashMapIterMut<K,V,M> entry?:HashMapMutEntry<K,V,M> value?:V ok entry value err iter
-  locals scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V> cells:slots<HmBucket<K,V>> mask:word pos:word left:word bucket:HmBucket<K,V> hash:word key:K
-  unpack iter scan
+  locals scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V> cells:slots<HmBucket<K,V>> mask:word pos:word left:word search_end:word bucket:HmBucket<K,V> hash:word key:K
+  unpack iter scan search_end
   unpack scan cells mask pos left
-  eq left 0 -> empty probe
+  eq left 0 -> empty strategy
+strategy:
+  eq search_end 0 -> probe find
+find:
+  slots.find pos cells pos search_end
 probe:
   slots.take cells pos bucket else gap
   unpack bucket hash key value
   sub left left 1
   pack scan cells mask pos left
   pack visit scan hash key
-  pack entry visit
+  pack entry visit search_end
   return ok
 gap:
   add pos pos 1
   jump probe
 empty:
   pack scan cells mask pos left
-  pack iter scan
+  pack iter scan search_end
   return err
 end
 
@@ -893,22 +903,22 @@ end
 # The map stays inaccessible until the original or replacement value occupies
 # the visited bucket again. The resident key never leaves the private entry.
 proc map_iter_mut_put<K,V,M> in entry:HashMapMutEntry<K,V,M> value:V iter?:HashMapIterMut<K,V,M> ok iter err entry value
-  locals visit:HashMapFilterVisit<K,V> scan:HashMapFilter<K,V>
-  unpack entry visit
+  locals visit:HashMapFilterVisit<K,V> scan:HashMapFilter<K,V> search_end:word
+  unpack entry visit search_end
   call map_filter_keep<K,V> visit value scan else refused
-  pack iter scan
+  pack iter scan search_end
   return ok
 refused:
-  pack entry visit
+  pack entry visit search_end
   return err
 end
 
 proc map_iter_mut_close<K,V,M> in iter:HashMapIterMut<K,V,M> map?:HashMap<K,V> ok map err iter
-  locals scan:HashMapFilter<K,V>
-  unpack iter scan
+  locals scan:HashMapFilter<K,V> search_end:word
+  unpack iter scan search_end
   call map_filter_close<K,V> scan map else refused
   return ok
 refused:
-  pack iter scan
+  pack iter scan search_end
   return err
 end
