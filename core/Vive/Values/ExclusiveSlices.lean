@@ -75,6 +75,9 @@ private def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (
   let get := fun name => (spans.find? (·.name == name)).elim
     (throw s!"expected an exclusive slice parameter, found '{name}'") pure
   match line.words with
+  | "slice.view" :: dst :: name :: edge =>
+    let c ← get name
+    return {line with words := ["slice.open",dst,n.root,c.first,c.count] ++ edge}
   | "slice.exchange" :: name :: i :: item :: edge =>
     let c ← get name
     return {line with words := ["call",n.exchange++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,item] ++ edge,
