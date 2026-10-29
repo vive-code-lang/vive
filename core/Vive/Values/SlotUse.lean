@@ -1,4 +1,4 @@
-import Vive.Values.IR
+import Vive.Values.IR.Program
 
 namespace Vive.Values.SlotUse
 
