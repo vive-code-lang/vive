@@ -23,6 +23,7 @@ def main():
     parser.add_argument('--core-tools-built-from',required=True)
     parser.add_argument('--named-results',action='store_true',help='use the explicit named-result source controls')
     parser.add_argument('--result-row',action='store_true',help='use the canonical result-row source controls')
+    parser.add_argument('--provider-scoped',action='store_true',help='use the lexical checked-provider controls')
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
@@ -30,15 +31,16 @@ def main():
     assert revision==tools,'qualify matching source and tools'
     status=['git','status','--porcelain','--','surface/compiler','surface/tests/operations/settlement','core']
     changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines();assert not changes
-    if args.named_results and args.result_row:parser.error('select one result profile')
-    result_mode='canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
-    sources=HERE/'row' if args.result_row else HERE/'named' if args.named_results else HERE
+    if sum((args.named_results,args.result_row,args.provider_scoped))>1:parser.error('select one result profile')
+    result_mode='scoped-row' if args.provider_scoped else 'canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
+    sources=HERE/'scoped' if args.provider_scoped else HERE/'row' if args.result_row else HERE/'named' if args.named_results else HERE
     corpus=json.loads((sources/'provider-edits.json').read_text())
     report=dict(status='running',source_revision=revision,core_tools_built_from=tools,
                 working_changes=changes,commands=[],source_rejections=[],contracts=[],
                 native_execution=False,public_surface_nesting=False,limits=corpus['limits'])
     if args.named_results:report['source_form']='named-success-results'
     if args.result_row:report['source_form']='canonical-result-row'
+    if args.provider_scoped:report['source_form']='provider-scoped-row'
 
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
@@ -68,10 +70,12 @@ def main():
         renamed=renamed.replace('close_ticket','close_ready')
         changed_mask=renamed.replace('err slot stamp','err slot ticket stamp')
         original_return='return (reused:1, following:value);' if args.named_results else 'return (1, value);'
-        if args.result_row:original_return='return (reused:1, revision:value);'
+        if args.result_row or args.provider_scoped:original_return='return (reused:1, revision:value);'
         assert authored.count(original_return)==1
         repaired=authored.replace(original_return,'drop(stamp); '+original_return)
-        explicit=repaired.replace('core.close_ready()','core.close_ready(ready:next)')
+        callee='close_ready' if args.provider_scoped else 'core.close_ready'
+        assert repaired.count(callee+'()')==1
+        explicit=repaired.replace(callee+'()',callee+'(ready:next)')
         repaired_explicit=explicit.replace('ready:next','ticket:next')
 
         for engine in corpus['engines']:

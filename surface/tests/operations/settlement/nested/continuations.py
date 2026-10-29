@@ -32,16 +32,17 @@ def groups(corpus, *, source=False):
         yield next(p for p in corpus['profiles'] if p['id']==mutant['profile']),('experimental-source' if source else mutant['client']),mutant
 
 
-def validate(record, *, source=False, named_results=False, result_row=False):
+def validate(record, *, source=False, named_results=False, result_row=False, provider_scoped=False):
     """Check every command against preimplementation behavior, without planning."""
     assert __debug__ and record['status']=='passed' and not record['working_changes']
     assert record['source_revision']==record['core_tools_built_from']
-    assert not (named_results or result_row) or source
-    assert not (named_results and result_row)
+    assert not (named_results or result_row or provider_scoped) or source
+    assert sum((named_results,result_row,provider_scoped))<=1
     expected_scope=('parsed experimental source forced ordinary exits; no public Surface nesting' if source else
                     'internal-plan and hand-Core forced ordinary exits; no public Surface nesting')
     if named_results:expected_scope='named result source forced ordinary exits; no public Surface nesting'
     if result_row:expected_scope='canonical result row forced ordinary exits; no public Surface nesting'
+    if provider_scoped:expected_scope='provider-scoped row forced ordinary exits; no public Surface nesting'
     assert record['scope']==expected_scope
     assert record['environment']==ENVIRONMENT
     corpus=json.loads((HERE/'continuations.json').read_text())
@@ -108,10 +109,11 @@ def main():
     parser.add_argument('--source',action='store_true',help='run parsed frozen sources and source mutations against the original receiver')
     parser.add_argument('--named-results',action='store_true',help='run the explicit named-result control sources')
     parser.add_argument('--result-row',action='store_true',help='run the canonical result-row control sources')
+    parser.add_argument('--provider-scoped',action='store_true',help='run the lexical checked-provider controls')
     args=parser.parse_args()
-    if (args.named_results or args.result_row) and not args.source:parser.error('result profiles require --source')
-    if args.named_results and args.result_row:parser.error('select one result profile')
-    result_mode='canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
+    if (args.named_results or args.result_row or args.provider_scoped) and not args.source:parser.error('result profiles require --source')
+    if sum((args.named_results,args.result_row,args.provider_scoped))>1:parser.error('select one result profile')
+    result_mode='scoped-row' if args.provider_scoped else 'canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
     out=args.artifacts.resolve(); out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
@@ -123,7 +125,7 @@ def main():
     assert not changes,'commit the receiver and planner first'
     corpus=json.loads((HERE/'continuations.json').read_text())
     frozen=json.loads((HERE/'cases.json').read_text())
-    sources=HERE/'source/row' if args.result_row else HERE/'source/named' if args.named_results else HERE/'source'
+    sources=HERE/'source/scoped' if args.provider_scoped else HERE/'source/row' if args.result_row else HERE/'source/named' if args.named_results else HERE/'source'
     source_corpus=json.loads((sources/'continuations.json').read_text())
     report=dict(status='running',source_revision=revision,core_tools_built_from=tools,
         working_changes=changes,scope='internal-plan and hand-Core forced ordinary exits; no public Surface nesting',
@@ -131,6 +133,7 @@ def main():
     if args.source:report['scope']='parsed experimental source forced ordinary exits; no public Surface nesting'
     if args.named_results:report['scope']='named result source forced ordinary exits; no public Surface nesting'
     if args.result_row:report['scope']='canonical result row forced ordinary exits; no public Surface nesting'
+    if args.provider_scoped:report['scope']='provider-scoped row forced ordinary exits; no public Surface nesting'
 
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
@@ -209,7 +212,7 @@ def main():
                         report['counts']['mutant_native' if mutant else 'native']+=1
         assert subprocess.check_output(status,cwd=ROOT,text=True).splitlines()==changes
         assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==revision
-        report['status']='passed';validate(report,source=args.source,named_results=args.named_results,result_row=args.result_row);save();print('PASS:',report['counts'])
+        report['status']='passed';validate(report,source=args.source,named_results=args.named_results,result_row=args.result_row,provider_scoped=args.provider_scoped);save();print('PASS:',report['counts'])
     except BaseException:
         report['status']='failed';save();raise
 

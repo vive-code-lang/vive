@@ -9,16 +9,17 @@ from surface.tests.operations.retire.evidence import commands, passed
 HERE=Path(__file__).resolve().parent
 
 
-def validate_edits(record, *, named_results=False, result_row=False):
+def validate_edits(record, *, named_results=False, result_row=False, provider_scoped=False):
     assert record['status']=='passed' and not record['working_changes']
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
     assert record['source_revision']==record['core_tools_built_from']
     assert record['native_execution'] is False and record['public_surface_nesting'] is False
-    assert not (named_results and result_row)
-    if result_row:assert record['source_form']=='canonical-result-row'
+    assert sum((named_results,result_row,provider_scoped))<=1
+    if provider_scoped:assert record['source_form']=='provider-scoped-row'
+    elif result_row:assert record['source_form']=='canonical-result-row'
     elif named_results:assert record['source_form']=='named-success-results'
     else:assert 'source_form' not in record
-    sources=HERE/'row' if result_row else HERE/'named' if named_results else HERE
+    sources=HERE/'scoped' if provider_scoped else HERE/'row' if result_row else HERE/'named' if named_results else HERE
     corpus=json.loads((sources/'provider-edits.json').read_text())
     receipts=commands(record,'label');wanted=set();queries={};contracts=[];refusals=[]
 
@@ -75,7 +76,7 @@ def validate_edits(record, *, named_results=False, result_row=False):
         for stage,message,line,column in (
             ('added-output','return must retain every live duty and no unavailable role',6,9),
             ('stale-explicit-formal','unknown explicit callee formal',5,7),
-            ('changed-exit','both requires identical complete post-call frames',5,26),
+            ('changed-exit','both requires identical complete post-call frames',5,21 if provider_scoped else 26),
             ('ambiguous-input','done: omitted input requires exactly one matching live role',3,3)):
             refusals.append(dict(engine=engine,stage=stage,diagnostic=dict(
                 code=corpus['source_refusals_per_engine'][stage],message=message,line=line,column=column,source='candidate.vive')))
