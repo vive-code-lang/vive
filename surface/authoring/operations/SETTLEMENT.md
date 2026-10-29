@@ -78,3 +78,12 @@ sources, including every header and binding. Do not inherit a positional
 candidate's factor or change the control, shared context or receiver costs to
 reach the minimum. This comparison still excludes teaching and repair costs
 and cannot establish the whole-agent gate.
+
+The canonical row uses `--result-row` and its actual
+`surface-result-row-runtime.json` receipts. Count the pinned `row/` source,
+including semantic result labels, against the same Core source and shared
+context. The generation field is deliberately named `revision`; that semantic
+interface choice is part of the authored candidate, not a hidden reorder of the
+old `following` interface. Permutation and crossing-rename behavior have separate
+native ordering receipts. A row factor does not measure the teaching cost of its
+ordering rule, agent repairs or a whole-program efficiency gate.

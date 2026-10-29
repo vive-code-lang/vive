@@ -33,23 +33,27 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--named-results',action='store_true',help='count the independently qualified explicit result-header candidate')
+    parser.add_argument('--result-row',action='store_true',help='count the independently qualified canonical result row')
     args=parser.parse_args();assert tiktoken.__version__=='0.12.0'
+    if args.named_results and args.result_row:parser.error('select one result profile')
     changes=subprocess.check_output(['git','status','--porcelain','--','surface/authoring/operations'],cwd=ROOT,text=True).splitlines()
     assert not changes,'commit the accounting method before retaining results'
-    recorded=read(RESULTS/('surface-named-result-runtime.json' if args.named_results else 'surface-nested-source-runtime.json'))['profiles']
+    runtime=('surface-result-row-runtime.json' if args.result_row else
+             'surface-named-result-runtime.json' if args.named_results else 'surface-nested-source-runtime.json')
+    recorded=read(RESULTS/runtime)['profiles']
     encodings={name:tiktoken.get_encoding(name) for name in ('cl100k_base','o200k_base')}
     tasks=[]
     for name in ('inferred','explicit','generation','ambient'):
         generation,ambient=name=='generation',name=='ambient'
         profile=next(p for p in recorded if p['source']==name and not p.get('ambient_refusal',False))
-        surface=replay(profile);validate(surface,planned=True,generation=generation,ambient=ambient,source=name,named_results=args.named_results)
+        surface=replay(profile);validate(surface,planned=True,generation=generation,ambient=ambient,source=name,named_results=args.named_results,result_row=args.result_row)
         core_report=('surface-operation-ambient-control.json' if ambient else
                      'surface-settlement-generation.json' if generation else 'surface-settlement-runtime.json')
         core=read(RESULTS/core_report);validate(core,generation=generation,ambient=ambient)
         assert surface['observations']==core['observations'],'finite receivers differ'
         pins={'surface':surface['source_revision'],'core':core['source_revision']}
         fixture=PREFIX+('generation/' if generation else '')
-        client_paths={'surface':PREFIX+'nested/source/'+('named/' if args.named_results else '')+name+'.vive',
+        client_paths={'surface':PREFIX+'nested/source/'+('row/' if args.result_row else 'named/' if args.named_results else '')+name+'.vive',
                       'core':PREFIX+('nested/ambient/' if ambient else 'generation/' if generation else '')+'direct.vive'}
         clients={side:pinned(pin,client_paths[side]) for side,pin in pins.items()}
         bridge_path=fixture+'forward.vive.inc'
@@ -92,7 +96,7 @@ def main():
                           surface_bridge_edit='call finish -> call surface_finish',common_paths=common_paths,
                           operations=operations,core_report=core_report,counts=counts))
     report=dict(status='counted-after-independent-execution',
-        source_form='explicit named result frame' if args.named_results else 'positional research control',
+        source_form='canonical named result row' if args.result_row else 'explicit named result frame' if args.named_results else 'positional research control',
         accounting_revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
         protocol='surface/authoring/operations/SETTLEMENT.md',tokenizer='tiktoken '+tiktoken.__version__,
         tasks=tasks,minimum_gate_established=False,whole_agent_cost='unmeasured',public_nested_source_admitted=False,
