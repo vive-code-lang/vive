@@ -1,0 +1,90 @@
+import provider.vive
+
+# Independent manual Core control: bool is trap/return; tag distinguishes Ok/Err.
+proc observe in a:word b:word x:word y:word flow:word tag?:word payload?:word ok = tag payload err =
+  locals first:HeldChoice second:HeldChoice first_cleanup:word second_cleanup:word code:word cleanup:word done_first:word done_second:word left:word right:word reason:word trap_code:word first_error:word
+  lt a 2 ?
+  lt b 2 ?
+  lt x 256 ?
+  lt y 256 ?
+  lt flow 4 ?
+  set first_cleanup 3
+  set second_cleanup 4
+  call make_choice a x first_cleanup first code else first_refused
+  call make_choice b y second_cleanup second code else second_refused
+  eq flow 1 -> primary check_zero
+check_zero:
+  eq flow 3 -> primary check_guard
+check_guard:
+  eq flow 2 -> guarded take_second
+guarded:
+  eq x 0 -> take_second trap_two
+primary:
+  set code 2
+  eq flow 3 -> primary_zero primary_call
+primary_zero:
+  set code 0
+primary_call:
+  call fail_work code reason -> primary_ok primary_err
+primary_ok:
+  lt reason 5 else trap_two
+  set tag 0
+  set payload reason
+  jump release_second
+primary_err:
+  lt reason 5 else trap_two
+  set tag 1
+  set payload reason
+release_second:
+  call close_choice second done_second cleanup -> release_first second_cleanup_err
+second_cleanup_err:
+  lt cleanup 5 else trap_first_outputs
+  set tag 1
+  set payload cleanup
+release_first:
+  call close_choice first done_first first_error -> completed first_cleanup_err
+first_cleanup_err:
+  lt first_error 5 else trap_outputs
+  set tag 1
+  set payload first_error
+completed:
+  return ok
+take_second:
+  call take_choice second right code else second_refused
+  lt right 256 else trap_first
+  call take_choice first left code else first_refused
+  lt left 256 ?
+  mul left left 257
+  add payload left right
+  set tag 0
+  return ok
+first_refused:
+  lt code 5 ?
+  set tag 1
+  set payload code
+  return ok
+second_refused:
+  lt code 5 else trap_first
+  call close_choice first done_first cleanup -> publish_error cleanup_err
+cleanup_err:
+  lt cleanup 5 ?
+  set code cleanup
+publish_error:
+  set tag 1
+  set payload code
+  return ok
+trap_two:
+  call close_choice second done_second cleanup -> trap_first trap_first
+trap_first:
+  call close_choice first done_first trap_code -> trapped trapped
+trapped:
+  return err
+trap_first_outputs:
+  drop tag
+  drop payload
+  jump trap_first
+trap_outputs:
+  drop tag
+  drop payload
+  return err
+end
