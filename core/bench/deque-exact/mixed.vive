@@ -1,0 +1,108 @@
+import ../../std/deque_search.vive
+import ../../std/deque_shrink.vive
+
+# Seed a sorted ring at each possible split. Exact growth may leave an odd
+# capacity for the following resize, push, shrink and search operations.
+private proc seed in q:Deque<word> n:word pivot:word ok = err =
+  locals i:word item:word
+  set i 0
+next:
+  lt i n else done
+  lt i pivot -> front back
+front:
+  sub item pivot i
+  sub item item 1
+  call deque_push_front<word> q item -> advance refused
+back:
+  set item i
+  call deque_push_back<word> q item -> advance refused
+advance:
+  add i i 1
+  jump next
+refused:
+  drop item
+  return err
+done:
+  return ok
+end
+
+private proc extend in q:Deque<word> cap:word n:word mode:word ok = err =
+  locals target:word item:word repeated:word
+  set repeated 1000
+  eq mode 0 -> fit growth
+fit:
+  call deque_resize_words q cap repeated ?
+  return ok
+growth:
+  add target cap 2
+  eq mode 1 -> beyond pushes
+beyond:
+  call deque_resize_words q target repeated ?
+  return ok
+pushes:
+  eq mode 2 -> push_loop regrow
+push_loop:
+  lt n target else done
+  set item repeated
+  call deque_push_back<word> q item -> advanced refused
+advanced:
+  add n n 1
+  jump push_loop
+regrow:
+  call deque_resize_words q cap repeated ?
+  shr n n 1
+  call deque_resize_words q n repeated ?
+  call deque_shrink_to_fit<word> q ?
+  set repeated 1001
+  call deque_resize_words q target repeated ?
+done:
+  return ok
+refused:
+  drop item
+  return err
+end
+
+proc exact_trace in out:mutbytes n:word cap:word pivot:word extra:word mode:word result?:word ok = result err =
+  locals q:Deque<word> view:ref<Deque<word>> key:word needle:ref<word> actual:word pos:word found:word len:word at:word item:word
+  call deque_init<word> q cap else refused
+  call seed q n pivot else discard
+  call deque_reserve_exact<word> q extra else discard
+  ref.local view q
+  call deque_capacity_ref<word> view actual else bad_view
+  drop view
+  shr key n 1
+  call extend q actual n mode else discard
+  ref.local needle key
+  ref.local view q
+  call deque_binary_search<word> view needle pos found else bad_search
+  drop view
+  drop needle
+  shl pos pos 1
+  or pos pos found
+  bytes.write out 0 u64le actual else discard
+  bytes.write out 8 u64le pos else discard
+  call deque_len<word> q len else discard
+  set at 0
+pop:
+  lt at len else done
+  call deque_pop_front<word> q item else discard
+  add pos at 2
+  shl pos pos 3
+  bytes.write out pos u64le item else discard
+  drop item
+  add at at 1
+  jump pop
+done:
+  drop q
+  shl result len 3
+  or result result 1
+  return ok
+bad_search:
+  drop needle
+bad_view:
+  drop view
+discard:
+  drop q
+refused:
+  return err
+end

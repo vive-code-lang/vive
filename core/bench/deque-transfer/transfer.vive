@@ -85,7 +85,12 @@ split_off:
   add h h 1
   call consume suffix h -> finish finish
 reserve:
+  eq mode 4 -> exact geometric
+exact:
+  call deque_reserve_exact<Held> a arg -> check_capacity refused
+geometric:
   call deque_reserve<Held> a arg else refused
+check_capacity:
   add need n arg
   ref.local view a
   call deque_capacity_ref<Held> view actual else bad_capacity
