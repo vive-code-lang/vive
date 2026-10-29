@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../std/owned_channel.vive
+
+record Payload
+record Grant
+type Words = WireStep<Payload,word,WireEnd>
+type Courier = WireStep<Grant,WireReceiver<Words>,WireEnd>
+
+private proc close_tx<P> in end:WireSender<P> ok - err -
+retry:
+  call wire_abort_sender<P> end else retry
+  return ok
+end
+
+private proc close_rx<P> in end:WireReceiver<P> ok - err -
+retry:
+  call wire_abort_receiver<P> end else retry
+  return ok
+end
+
+private proc discard_batch in batch:buffer<WireReceiver<Words>> ok - err -
+  locals rx:WireReceiver<Words>
+take:
+  buffer.take batch rx else empty
+  call close_rx<Words> rx -> take take
+empty:
+  buffer.release_empty batch else take
+  return ok
+end
+
+private proc send_grant in courier:WireSender<Courier> tx:WireSender<Words> batch:buffer<WireReceiver<Words>> data:buffer<word> ok - err -
+  locals courierDone:WireSender<WireEnd> dataDone:WireSender<WireEnd> wait:word
+  set wait 1
+  call wire_send<Grant,WireReceiver<Words>,WireEnd> courier batch wait courierDone else unsent
+  call close_tx<WireEnd> courierDone -> send_data send_data
+send_data:
+  call wire_send<Payload,word,WireEnd> tx data wait dataDone else lost_data
+  call close_tx<WireEnd> dataDone -> done done
+done:
+  return ok
+unsent:
+  # A refused transfer leaves the original receiver in our batch.
+  call close_tx<Courier> courier -> no_route no_route
+no_route:
+  call discard_batch batch -> lost_data lost_data
+lost_data:
+  drop data
+  call close_tx<Words> tx -> failed failed
+failed:
+  return err
+end
+
+private proc receive_grant in courier:WireReceiver<Courier> result?:word ok result err result
+  locals courierDone:WireReceiver<WireEnd> rx:WireReceiver<Words> rxDone:WireReceiver<WireEnd> batch:buffer<WireReceiver<Words>> data:buffer<word> value:word wait:word
+  set result 0
+  set wait 1
+  call wire_receive<Grant,WireReceiver<Words>,WireEnd> courier wait courierDone batch else no_route
+  call close_rx<WireEnd> courierDone -> take take
+take:
+  buffer.take batch rx else empty
+  call wire_receive<Payload,word,WireEnd> rx wait rxDone data else missing
+words:
+  buffer.take data value else end_data
+  xor result result value
+  drop value
+  jump words
+end_data:
+  drop data
+  call close_rx<WireEnd> rxDone -> take take
+missing:
+  call close_rx<Words> rx -> take take
+empty:
+  buffer.release_empty batch else take
+  return ok
+no_route:
+  call close_rx<Courier> courier -> failed failed
+failed:
+  return err
+end
+
+proc net in seed:word out?:word ok seed out err seed
+  locals dataTx:WireSender<Words> dataRx:WireReceiver<Words> tx:WireSender<Courier> rx:WireReceiver<Courier> batch:buffer<WireReceiver<Words>> data:buffer<word> value:word result:word
+  buffer.init data 1 ?
+  set value seed
+  buffer.put data value else drop_data
+  buffer.init batch 1 else drop_data
+  call wire_open<Words> dataTx dataRx else discard
+  call wire_open<Courier> tx rx else close_data
+  # Once the receiver moves, refusal to start the threads must settle it from the batch.
+  buffer.put batch dataRx else fresh_tx
+  parallel send_grant tx dataTx batch data | receive_grant rx result -> finished started_failure started_failure started_failure unstarted
+finished:
+  set out result
+  return ok
+started_failure:
+  drop result
+  return err
+unstarted:
+  call close_tx<Courier> tx -> unstarted_rx unstarted_rx
+unstarted_rx:
+  call close_rx<Courier> rx -> unstarted_data unstarted_data
+unstarted_data:
+  call close_tx<Words> dataTx -> discard discard
+fresh_tx:
+  call close_tx<Courier> tx -> fresh_rx fresh_rx
+fresh_rx:
+  call close_rx<Courier> rx -> close_data close_data
+close_data:
+  call close_tx<Words> dataTx -> close_inner_rx close_inner_rx
+close_inner_rx:
+  call close_rx<Words> dataRx -> discard discard
+discard:
+  call discard_batch batch -> drop_data drop_data
+drop_data:
+  drop data
+  return err
+end

@@ -25,3 +25,21 @@ To check the finite-session proof directly, run the following from `core/` with 
 proof_dir=$(mktemp -d)
 (cd bench/concurrency/owned-channel && lean -o "$proof_dir/Queue.olean" Queue.lean && LEAN_PATH="$proof_dir" lean Progress.lean)
 ```
+
+## Sending a receiver to another worker
+
+`Courier` carries a `WireReceiver<Words>`. The sending worker moves that receiver through the courier, then sends the input word on the data channel. The other worker starts with only the courier receiver. It must receive the data receiver before it can read the word. The ordinary type checker rejects using the original receiver after it moves into the outgoing batch. Substituting a sending endpoint for the declared payload also fails to type-check. [Vive source](delegate_receiver.vive)
+
+The native observer checked that both send/receive pairs used the same backing pointers and that the handle delivered through the courier was the one created for the data queue. It tracks payload allocations and successful closes of each endpoint. The seven injected refusals cover both payload allocations, each queue open, worker startup, sending the grant, and sending the data after the grant has transferred. Each failure preserves the caller's output and is followed by a successful retry in the same process. The finite-network example gives this program an inconclusive result because it models two fixed channels carrying words. [Native observations](delegation_observer.c) · [Reproducer](delegation.py)
+
+On x86-64 Linux with the compiler at `1881f4d7`, each of GCC 13.3, Clang 18.1 and GCC with fatal ASan/UBSan ran 24 histories and 45 calls, including 21 immediate retries. The size control uses the same tasks, queues, buffer moves and refusal paths. Its channel type specifies the element and leaves out the protocol phases. Both variants returned the same physical observations on all 45 calls per optimized compiler. Clang produced byte-identical stripped executables at `-O2` and `-Os`, each 14,480 bytes. Compared with the control, GCC's protocol object had 18 fewer `.text` bytes at `-O2` and 138 more at `-Os`. The stripped file sizes matched within each GCC pair. [Section sizes](delegation-size.tsv) · [Size reproducer](delegation_size.py)
+
+Run the following from `core/` on Linux.
+
+```sh
+lake build vive nativeC
+python3 bench/concurrency/typed-wire/delegation.py /tmp/vive-delegation-gcc --cc gcc
+python3 bench/concurrency/typed-wire/delegation.py /tmp/vive-delegation-clang --cc clang-18
+python3 bench/concurrency/typed-wire/delegation.py /tmp/vive-delegation-san --cc gcc --sanitize
+python3 bench/concurrency/typed-wire/delegation_size.py /tmp/vive-delegation-size
+```
