@@ -1,0 +1,144 @@
+import vector_resize.vive
+import owned_deque.vive
+
+# The caller owns its generator. Reserve before the first call, and keep
+# every value already appended when generation stops.
+private record DequeResize<T> ring:Deque<T> remaining:word
+
+proc deque_resize_with<T> in ring:Deque<T> target:word edit?:DequeResize<T> remaining?:word ok target edit remaining err ring target
+  locals len:word need:word
+  call deque_len<T> ring len else refused
+  lt len target -> grow shorten
+grow:
+  sub need target len
+  call deque_reserve<T> ring need else refused
+  jump ready
+shorten:
+  set need 0
+  call deque_truncate<T> ring target else refused
+ready:
+  set remaining need
+  pack edit ring need
+  return ok
+refused:
+  return err
+end
+
+proc deque_resize_put<T> in edit:DequeResize<T> item:T remaining?:word ok edit remaining err edit item
+  locals ring:Deque<T> need:word
+  unpack edit ring need
+  eq need 0 -> refused append
+append:
+  call deque_push_back<T> ring item else refused
+  sub need need 1
+  set remaining need
+  pack edit ring need
+  return ok
+refused:
+  pack edit ring need
+  return err
+end
+
+proc deque_resize_finish<T> in edit:DequeResize<T> ring?:Deque<T> ok ring err ring
+  locals remaining:word
+  unpack edit ring remaining
+  return ok
+end
+
+# The seed stays in the resize operation until its final move or cancellation.
+# Growth uses an independent clone for every earlier destination.
+resource ResizeClone<C,T> collection:C seed:T remaining:word
+
+proc vector_resize<T> in vec:Vector<T> target:word seed:T edit?:ResizeClone<Vector<T>,T> remaining?:word ok target edit remaining err vec target seed
+  locals growth:VectorResize<T> need:word
+  call vector_resize_with<T> vec target growth need else refused
+  call vector_resize_finish<T> growth vec -> ready ready
+ready:
+  set remaining need
+  pack edit vec seed need
+  return ok
+refused:
+  return err
+end
+
+proc deque_resize<T> in ring:Deque<T> target:word seed:T edit?:ResizeClone<Deque<T>,T> remaining?:word ok target edit remaining err ring target seed
+  locals growth:DequeResize<T> need:word
+  call deque_resize_with<T> ring target growth need else refused
+  call deque_resize_finish<T> growth ring -> ready ready
+ready:
+  set remaining need
+  pack edit ring seed need
+  return ok
+refused:
+  return err
+end
+
+proc resize_clone_seed<C,T> in edit:ref<ResizeClone<C,T>> seed?:ref<T>@edit ok = seed err =
+  locals count:ref<word> remaining:word
+  ref.field count edit remaining
+  ref.word remaining count
+  drop count
+  lt 1 remaining else last
+  ref.field seed edit seed
+  return ok
+last:
+  return err
+end
+
+# Cancellation returns the partial collection and its unspent seed. This is
+# also how a caller recovers the seed when no growth was necessary.
+proc resize_clone_cancel<C,T> in edit:ResizeClone<C,T> collection?:C seed?:T ok collection seed err collection seed
+  locals remaining:word
+  unpack edit collection seed remaining
+  return ok
+end
+
+proc vector_resize_clone_put<T> in edit:ResizeClone<Vector<T>,T> item:T remaining?:word ok edit remaining err edit item
+  locals vec:Vector<T> seed:T left:word
+  unpack edit vec seed left
+  lt 1 left else refused
+  buffer.put vec item else refused
+  sub left left 1
+  set remaining left
+  pack edit vec seed left
+  return ok
+refused:
+  pack edit vec seed left
+  return err
+end
+
+proc deque_resize_clone_put<T> in edit:ResizeClone<Deque<T>,T> item:T remaining?:word ok edit remaining err edit item
+  locals ring:Deque<T> seed:T left:word
+  unpack edit ring seed left
+  lt 1 left else refused
+  call deque_push_back<T> ring item else refused
+  sub left left 1
+  set remaining left
+  pack edit ring seed left
+  return ok
+refused:
+  pack edit ring seed left
+  return err
+end
+
+proc vector_resize_last<T> in edit:ResizeClone<Vector<T>,T> vec?:Vector<T> ok vec err edit
+  locals seed:T left:word
+  unpack edit vec seed left
+  eq left 1 else refused
+  buffer.put vec seed else refused
+  return ok
+refused:
+  pack edit vec seed left
+  return err
+end
+
+proc deque_resize_last<T> in edit:ResizeClone<Deque<T>,T> ring?:Deque<T> ok ring err edit
+  locals seed:T left:word
+  unpack edit ring seed left
+  eq left 1 else refused
+  call deque_push_back<T> ring seed else refused
+  return ok
+refused:
+  pack edit ring seed left
+  return err
+end
