@@ -28,7 +28,7 @@ def cases(kind, n):
         ("same", n, pivot, n),
     ]
 
-def build(issuer, out, *, repeated_words=False):
+def build(issuer, out, payloads, *, repeated_words=False):
     out.mkdir()
     cc, cxx = "/usr/bin/clang-18", "/usr/bin/clang++-18"
     flags = ["-O3", "-march=x86-64-v3"]
@@ -40,7 +40,7 @@ def build(issuer, out, *, repeated_words=False):
     run([cc, *flags, "-std=c11", "-c", here/"cost.c", "-o", driver])
     controls, workers = [], {}
     for kind in ("vector", "deque"):
-        for payload in (("word",) if repeated_words else ("word", "owner")):
+        for payload in payloads:
             name = f"{kind}-{payload}"
             directory = out/name
             directory.mkdir()
@@ -112,9 +112,11 @@ def count(products, out, *, seeded_words=False):
 if __name__ == "__main__":
     mode, first, out = sys.argv[1:]
     if mode == "build":
-        build(Path(first), Path(out))
+        build(Path(first), Path(out), ("word", "owner"))
+    elif mode == "build-owners":
+        build(Path(first), Path(out), ("owner",))
     elif mode == "build-words":
-        build(Path(first), Path(out), repeated_words=True)
+        build(Path(first), Path(out), ("word",), repeated_words=True)
     elif mode == "count-words":
         count(Path(first), Path(out), seeded_words=True)
     elif mode == "count":

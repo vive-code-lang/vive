@@ -33,12 +33,18 @@ def fixture(directory, kind, payload="owner", *, interrupt=True, repeated_words=
         NO_SEED="" if payload == "word" else "no_seed:\n  set phase 4\n  return ok",
         TAKE_TAG="set tag item" if payload == "word" else "owner.load tag item 0 else corrupt",
         TAKE_FAILURE="" if payload == "word" else "corrupt:\n  drop item",
+        DRAIN_LOCALS="",
     )
     clone = make("copy", "tag", "interrupted")
     generate = "add tag calls 50000\n  " + make("item", "tag", "interrupted")
     if interrupt:
         clone = "add calls calls 1\n  eq calls stop -> interrupted clone\nclone:\n  add tag tag calls\n  " + clone
         generate = "eq calls stop -> interrupted make\nmake:\n  " + generate
+    elif payload == "owner":
+        fields["READ_SEED"] += "\n  ref.load tail original 1 else bad_original"
+        clone = "owner.from copy tag tail else interrupted"
+        fields["DRAIN_LOCALS"] = " tail:word"
+        fields["TAKE_TAG"] += "\n  owner.load tail item 1 else corrupt\n  xor tail tail tag\n  eq tail 90 else corrupt"
     fields["SEED_LOCALS"] = ""
     fields["SEED_CALL"] = "call seeded seq target stop phase calls -> done refused"
     if repeated_words:

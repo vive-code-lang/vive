@@ -25,7 +25,10 @@ impl Payload for u64 {
 }
 impl Payload for Box<[u64]> {
     fn make(value: u64) -> Self { vec![value, value ^ 90].into_boxed_slice() }
-    fn value(&self) -> u64 { self[0] }
+    fn value(&self) -> u64 {
+        assert_eq!(self[0] ^ self[1], 90);
+        self[0]
+    }
 }
 
 #[no_mangle]
