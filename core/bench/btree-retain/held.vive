@@ -106,6 +106,7 @@ fill:
   lt i n else open
   call insertion_key n order i rank else bad_tree
   call insert_pair tree rank else bad_tree
+  drop rank
   add i i 1
   jump fill
 open:
