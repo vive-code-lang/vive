@@ -1,0 +1,71 @@
+import ../../../../../core/bench/resource/escaping-choice/choice.vive
+import ../../../../../core/bench/resource/escaping-choice/handles.vive
+
+# The failure code belongs to this fixture's explicitly selected finalizer policy.
+resource HeldChoice value:Choice<HeldFile,SocketPair> cleanup_code:word
+private foreign trusted nounwind proc raw_primary c sc_primary in code:word result?:word ok code result err code result
+
+proc fail_work in code:word result?:word ok code result err code result
+  call raw_primary code result -> completed refused
+completed:
+  return ok
+refused:
+  return err
+end
+
+proc make_choice in arm:word tag:word cleanup:word owner?:HeldChoice code?:word ok arm tag cleanup owner err arm tag cleanup code
+  locals file:HeldFile pair:SocketPair choice:Choice<HeldFile,SocketPair> ignored:word failure:word
+  set failure cleanup
+  eq arm 0 -> file_arm pair_arm
+file_arm:
+  call hold_file tag file else failed
+  call left_choice<HeldFile,SocketPair> file choice else refused_file
+  pack owner choice failure
+  return ok
+pair_arm:
+  call hold_pair tag pair else failed
+  call right_choice<HeldFile,SocketPair> pair choice else refused_pair
+  pack owner choice failure
+  return ok
+refused_file:
+  call use_file file ignored -> failed failed
+refused_pair:
+  call use_pair pair ignored -> failed failed
+failed:
+  set code 1
+  return err
+end
+
+private proc consume in choice:Choice<HeldFile,SocketPair> value?:word ok value err -
+  locals file:HeldFile pair:SocketPair
+  call choose<HeldFile,SocketPair> choice file pair -> file_arm pair_arm
+file_arm:
+  call use_file file value ?
+  return ok
+pair_arm:
+  call use_pair pair value ?
+  return ok
+end
+
+proc take_choice in owner:HeldChoice value?:word code?:word ok value err code
+  locals choice:Choice<HeldFile,SocketPair> failure:word
+  unpack owner choice failure
+  call consume choice value -> completed refused
+completed:
+  return ok
+refused:
+  set code 2
+  return err
+end
+
+proc close_choice in owner:HeldChoice done?:word code?:word ok done err code
+  locals choice:Choice<HeldFile,SocketPair> failure:word value:word
+  unpack owner choice failure
+  call consume choice value -> completed refused
+completed:
+  set done 0
+  return ok
+refused:
+  set code failure
+  return err
+end
