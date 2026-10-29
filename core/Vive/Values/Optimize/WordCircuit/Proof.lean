@@ -1,7 +1,85 @@
 import Vive.Values.Optimize.WordCircuit.Execute
 import Init.Data.BitVec.Lemmas
+import Std.Data.HashMap.Lemmas
 
 namespace Vive.Values.WordCircuit
+
+instance : LawfulBEq Gate where
+  eq_of_beq := by intro a b h; cases a <;> cases b <;> first | rfl | contradiction
+  rfl := by intro a; cases a <;> rfl
+
+instance : LawfulBEq Lane where
+  eq_of_beq := by
+    intro a b h
+    cases a <;> cases b
+    · exact congrArg Lane.literal (eq_of_beq h)
+    · contradiction
+    · contradiction
+    · exact congrArg Lane.node (eq_of_beq h)
+  rfl := by
+    intro a; cases a with
+    | literal n => exact beq_self_eq_true n
+    | node i => exact beq_self_eq_true i
+
+instance : LawfulBEq Node where
+  eq_of_beq := by
+    intro a b h
+    cases a <;> cases b
+    · exact congrArg Node.input (eq_of_beq h)
+    · contradiction
+    · contradiction
+    case gate.gate op l r op' l' r' =>
+      change (_ && (_ && _)) = true at h
+      simp only [Bool.and_eq_true, beq_iff_eq] at h
+      obtain ⟨rfl,rfl,rfl⟩ := h
+      rfl
+  rfl := by
+    intro a; cases a with
+    | input i => exact beq_self_eq_true i
+    | gate op l r =>
+      change (_ && (_ && _)) = true
+      simp
+
+/-- Every lookup resolves to the same structured expression in the node array. -/
+def Graph.Indexed (g : Graph) : Prop :=
+  ∀ {n : Node} {i : Nat}, g.ids[n]? = some i → g.nodes[i]? = some n
+
+theorem indexed_empty : Graph.Indexed {} := by
+  intro n i h
+  simp at h
+
+/-- The assigned node is precisely the requested expression, and no existing
+    expression changes identity during interning. -/
+theorem intern_indexed {g : Graph} {n : Node} (h : g.Indexed) :
+    ∃ i g', (intern n).run g = some (.node i,g') ∧
+      g'.nodes[i]? = some n ∧ g'.Indexed ∧
+      ∀ j, j < g.nodes.size → g'.nodes[j]? = g.nodes[j]? := by
+  cases found : g.ids[n]? with
+  | some i =>
+    refine ⟨i,g,?_,h found,h,fun _ _ => rfl⟩
+    simp [intern, StateT.run, modifyGetThe, MonadStateOf.modifyGet, StateT.modifyGet, found]
+  | none =>
+    let next : Graph := ⟨g.nodes.push n,g.ids.insert n g.nodes.size⟩
+    refine ⟨g.nodes.size,next,?_,Array.getElem?_push_size,?_,?_⟩
+    · simp [intern, StateT.run, modifyGetThe, MonadStateOf.modifyGet, StateT.modifyGet, found, next]
+    · intro key j entry
+      change (g.ids.insert n g.nodes.size)[key]? = some j at entry
+      rw [Std.HashMap.getElem?_insert] at entry
+      split at entry
+      next eq =>
+        have keyEq := eq_of_beq eq
+        subst key
+        cases entry
+        exact Array.getElem?_push_size
+      next ne =>
+        have old := h entry
+        have inside := (Array.getElem?_eq_some_iff.mp old).choose
+        change (g.nodes.push n)[j]? = some key
+        rw [Array.getElem?_push, if_neg (Nat.ne_of_lt inside)]
+        exact old
+    · intro j hj
+      change (g.nodes.push n)[j]? = g.nodes[j]?
+      rw [Array.getElem?_push, if_neg (Nat.ne_of_lt hj)]
 
 /-- A successful comparison preserves every word in the view under every
     interpretation of the graph's lanes, including the unchanged words. -/

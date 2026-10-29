@@ -25,7 +25,8 @@ structure Graph where
 
 abbrev Build := StateT Graph Option
 
-private def intern (node : Node) : Build Lane := modifyGetThe Graph fun g =>
+/-- Intern an input or gate once and keep earlier IDs stable. -/
+def intern (node : Node) : Build Lane := modifyGetThe Graph fun g =>
   if let some i := g.ids[node]? then (.node i,g) else
     let i := g.nodes.size
     (.node i,{ nodes := g.nodes.push node, ids := g.ids.insert node i })
