@@ -49,6 +49,62 @@ fn compare(mut words: Words, mut expected: Vec<u64>, cut: usize, side: u64, reve
     drain(words, &expected);
 }
 
+fn select(expected: &[u64], cut: usize, side: u64, reverse: u64, rank: usize) {
+    let mut words = loaded(expected, expected.len() as u64);
+    let args = (cut as u64, side, reverse, rank as u64);
+    let response = words.select_child(args.0, args.1, args.2, args.3);
+    let (start, end) = if side == 0 { (0, cut) } else { (cut, expected.len()) };
+    if cut > expected.len() || rank >= end - start {
+        assert!(matches!(response, Call::Refused(x) if x == args));
+        drain(words, expected);
+        return;
+    }
+    assert_eq!(accepted(response), args);
+    let mut found: Vec<_> = (0..expected.len()).map(|_| accepted(words.pop()).0).collect();
+    found.reverse();
+    assert!(matches!(words.pop(), Call::Refused(())));
+    assert_eq!(&found[..start], &expected[..start]);
+    assert_eq!(&found[end..], &expected[end..]);
+    let selected = &found[start..end];
+    let mut stock = expected[start..end].to_vec();
+    let compare = |a: &u64, b: &u64| if reverse == 0 { a.cmp(b) } else { b.cmp(a) };
+    let (_, pivot, _) = stock.select_nth_unstable_by(rank, compare);
+    assert_eq!(selected[rank], *pivot);
+    assert!(selected[..rank].iter().all(|x| compare(x, pivot).is_le()));
+    assert!(selected[rank+1..].iter().all(|x| compare(x, pivot).is_ge()));
+    stock.sort_unstable();
+    let mut members = selected.to_vec();
+    members.sort_unstable();
+    assert_eq!(members, stock);
+}
+
+fn selection_cases() -> usize {
+    let mut count = 0;
+    for n in [0, 1, 2, 15, 16, 17, 31, 65, 129, 257, 1025] {
+        let saw: Vec<_> = (0..n).map(|i| ((i*31+17)%23) as u64).collect();
+        let organ: Vec<_> = (0..n).map(|i| i.min(n-i) as u64).collect();
+        let monotone: Vec<_> = (0..n as u64).collect();
+        for values in [input(n), saw, organ, monotone, vec![u64::MAX; n]] {
+            let mut cuts = vec![0, n/2, n, n+1];
+            cuts.dedup();
+            for cut in cuts {
+                for side in [0, 1] {
+                    let length = if cut > n { 0 } else if side == 0 { cut } else { n-cut };
+                    let mut ranks = vec![0, length/4, length/2, length.saturating_sub(1), length];
+                    ranks.dedup();
+                    for rank in ranks {
+                        for reverse in [0, 1] {
+                            select(&values, cut, side, reverse, rank);
+                            count += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    count
+}
+
 fn main() {
     let mut histories = 0;
     for n in [0, 1, 2, 15, 16, 17, 97, 257, 4096] {
@@ -75,5 +131,6 @@ fn main() {
     // Leave populated storage to the generated wrapper's Drop on another thread.
     let words = loaded(&input(65), 0);
     std::thread::spawn(move || drop(words)).join().unwrap();
-    println!("{histories} Rust/Vive child-sort histories; two cross-thread owning paths");
+    let selections = selection_cases();
+    println!("{histories} Rust/Vive child-sort histories; {selections} rank selections; two cross-thread owning paths");
 }

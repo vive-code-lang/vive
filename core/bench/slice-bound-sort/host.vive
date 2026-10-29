@@ -27,6 +27,16 @@ second:
   return ok
 end
 
+private proc select_words in left:mutslice<word> right:mutslice<word> policy:ref<HostOrder> which:word rank:word ok = err =
+  eq which 0 -> first second
+first:
+  call slice_select_nth_unstable_by<HostOrder,word> left policy rank ?
+  return ok
+second:
+  call slice_select_nth_unstable_by<HostOrder,word> right policy rank ?
+  return ok
+end
+
 proc words_create in reserve:word data?:Vector<word> ok reserve data err reserve
   call vector_init<word> data reserve ?
   return ok
@@ -52,4 +62,19 @@ end
 proc words_pop in data:Vector<word> item?:word ok data item err data
   call vector_pop<word> data item ?
   return ok
+end
+
+proc words_select_child in data:Vector<word> cut:word which:word reverse:word rank:word ok = err =
+  locals order:HostOrder policy:ref<HostOrder> flag:word
+  set flag reverse
+  pack order flag
+  ref.local policy order
+  split.call select_words data cut policy which rank else refused
+  drop policy
+  drop order
+  return ok
+refused:
+  drop policy
+  drop order
+  return err
 end

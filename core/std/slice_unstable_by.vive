@@ -140,15 +140,11 @@ check_smaller:
   return ok
 end
 
-# Keep the median pivot in the last slot. Neither recursive call revisits
-# the equal band.
-private proc child_partition<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word low?:word high?:word ok = low high err =
-  locals last:word mid:word pivot:word i:word left:word equal:word order:word step:word
+# Keep the chosen pivot in the last slot. Neither remaining range contains
+# a member of the equal band.
+private proc child_partition_at<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word val pivot:word low?:word high?:word ok = low high err =
+  locals last:word i:word left:word equal:word order:word step:word
   sub last end 1
-  sub mid end base
-  shr mid mid 1
-  add mid base mid
-  call child_pivot<P,T> child policy base mid last pivot ?
   slice.swap child pivot last ?
   set left base
   set i base
@@ -190,6 +186,17 @@ finish:
   slice.swap child equal last ?
   set low left
   add high equal 1
+  return ok
+end
+
+private proc child_partition<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word low?:word high?:word ok = low high err =
+  locals last:word mid:word pivot:word
+  sub last end 1
+  sub mid end base
+  shr mid mid 1
+  add mid base mid
+  call child_pivot<P,T> child policy base mid last pivot ?
+  call child_partition_at<P,T> child policy base end pivot low high ?
   return ok
 end
 
@@ -314,5 +321,89 @@ done:
   return ok
 failed:
   drop data
+  return err
+end
+
+# Gather one median from each group of five at the front of this range.
+# Every exchange stays within the original child.
+private proc child_group_medians<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word prefix_end?:word ok = prefix_end err =
+  locals pos:word prefix:word width:word stop:word offset:word middle:word complete:word
+  set pos base
+  set prefix base
+next:
+  lt pos end else done
+  sub width end pos
+  select.lt width width 5 width 5
+  add stop pos width
+  call child_insertion<P,T> child policy pos stop 16 complete ?
+  drop complete
+  shr offset width 1
+  add middle pos offset
+  slice.swap child prefix middle ?
+  add prefix prefix 1
+  set pos stop
+  jump next
+done:
+  set prefix_end prefix
+  return ok
+end
+
+# Charge each cheap partition against a linear budget. After exhausting it,
+# select the median of the group medians, including during recursive pivot selection.
+private proc child_select_range<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word val rank:word val credit:word ok = err =
+  locals lo:word hi:word budget:word width:word left:word right:word prefix:word middle:word zero:word complete:word
+  set lo base
+  set hi end
+  set budget credit
+  set zero 0
+next:
+  sub width hi lo
+  le width 16 -> small choose
+choose:
+  le width budget -> fast grouped
+fast:
+  sub budget budget width
+  call child_partition<P,T> child policy lo hi left right ?
+  jump narrow
+grouped:
+  set budget 0
+  call child_group_medians<P,T> child policy lo hi prefix ?
+  sub middle prefix lo
+  shr middle middle 1
+  add middle middle lo
+  call child_select_range<P,T> child policy lo prefix middle zero ?
+  call child_partition_at<P,T> child policy lo hi middle left right ?
+  drop prefix
+narrow:
+  lt rank left -> before check_right
+check_right:
+  lt rank right -> done after
+before:
+  set hi left
+  jump advance
+after:
+  set lo right
+advance:
+  drop left
+  drop right
+  jump next
+small:
+  call child_insertion<P,T> child policy lo hi 128 complete ?
+done:
+  return ok
+end
+
+# Place the original rank-th element under the supplied comparison, with
+# smaller or equal elements before it and larger or equal elements after it.
+proc slice_select_nth_unstable_by<P,T> in child:mutslice<T> policy:ref<P> val rank:word ok = err =
+  locals n:word budget:word zero:word
+  slice.len n child
+  lt rank n else refused
+  set zero 0
+  add budget n n
+  select.lt budget budget n 18446744073709551615 budget
+  call child_select_range<P,T> child policy zero n rank budget ?
+  return ok
+refused:
   return err
 end
