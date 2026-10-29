@@ -91,6 +91,10 @@ private def at? (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat) : Op
           guard (yes == pc+1)
           match op with
           | .set .. | .bin .. | .select .. => pure ()
+          | .call _ _ args [] =>
+            -- The call runs at its original position. The lap and stability
+            -- proofs already treat every actual as written on either return.
+            guard (args.all fun i => (p.decl.slots[i]?).any (·.ty == .word))
           | .byteLoad _ view idx layout | .byteStore view idx _ layout =>
             if stable : FixedGroups.stable p head finish view = true then
               let coverage ← coverage? p ranges head finish pc idx layout
