@@ -10,6 +10,7 @@ from surface.tests.operations.settlement.evidence import validate as settlement
 from surface.tests.operations.settlement.nested.continuations import validate as forced
 from surface.tests.operations.settlement.nested.source.integration.public_evidence import validate_source
 from surface.tests.test_operation_whole_read_boundary import validate as boundary
+from surface.tests.test_operation_lexical_provider_edits import validate as edits
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / 'docs/research/results'
@@ -27,6 +28,27 @@ def module_replay(row, base):
 
 
 class LexicalModuleEvidence(unittest.TestCase):
+    def test_reviewed_replay_preserves_locations_and_actual_provider_edits(self):
+        data = json.loads((RESULTS / 'operation-lexical-reviewed-modules.json').read_text())
+        module = json.loads((ROOT / data['module_base']).read_text())
+        base = json.loads((ROOT / module['base_report']).read_text())
+        self.assertEqual(data['status'], 'passed')
+        self.assertEqual([r['profile'] for r in data['profiles']], ['selector', 'explicit'])
+        for row in data['profiles']:
+            record = module_replay(next(r for r in module['profiles'] if r['profile'] == row['profile']), base)
+            record.update(source_revision=data['source_and_tools'], core_tools_built_from=data['source_and_tools'],
+                          context_locations=True)
+            for context in record['module_snapshot']['contexts'].values():
+                context.get('functions', context.get('operation_contracts'))['finish']['locations'] = row['locations']
+            validate(record, source='selector' if row['profile'] == 'selector' else 'explicit-exits', module_source=True)
+            self.assertEqual(row['emitted_c_equal_bytes'], {c['label'].removesuffix('-export'): c['stdout_bytes']
+                for c in record['commands'] if c['label'].endswith('-export')})
+        record = json.loads((ROOT / data['provider_edit_base']).read_text())
+        record.update(source_revision=data['source_and_tools'], core_tools_built_from=data['source_and_tools'],
+                      route='opt-in module graph; default CLI remains closed')
+        record['contracts'] = {k: dict(v, **data['provider_contract_fields']) for k, v in record['contracts'].items()}
+        edits(record, module_source=True)
+
     def test_module_runs_keep_all_qualified_receipts_and_contexts(self):
         data = json.loads((RESULTS / 'operation-lexical-modules.json').read_text())
         base = json.loads((ROOT / data['base_report']).read_text())

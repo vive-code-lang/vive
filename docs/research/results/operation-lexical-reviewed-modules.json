@@ -1,0 +1,221 @@
+{
+  "status": "passed",
+  "source_and_tools": "4e182634817908e158be6977be9ad7ec8566c784",
+  "module_base": "docs/research/results/operation-lexical-modules.json",
+  "profiles": [
+    {
+      "profile": "selector",
+      "locations": {
+        "inputs": [
+          {
+            "name": "ack",
+            "line": 2,
+            "column": 8,
+            "source": "candidate.vive"
+          }
+        ],
+        "calls": [
+          {
+            "path": [],
+            "operation": "target_first",
+            "line": 2,
+            "column": 37,
+            "source": "candidate.vive"
+          },
+          {
+            "path": [
+              "ok",
+              0
+            ],
+            "operation": "late_ack",
+            "line": 3,
+            "column": 3,
+            "source": "candidate.vive"
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "ok",
+              0
+            ],
+            "operation": "recycle",
+            "line": 4,
+            "column": 5,
+            "source": "candidate.vive"
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "ok",
+              0,
+              "ok",
+              0
+            ],
+            "operation": "on_ready",
+            "line": 5,
+            "column": 14,
+            "source": "candidate.vive"
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "ok",
+              0,
+              "err",
+              0
+            ],
+            "operation": "on_retired",
+            "line": 7,
+            "column": 14,
+            "source": "candidate.vive"
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "err",
+              0
+            ],
+            "operation": "on_late",
+            "line": 10,
+            "column": 12,
+            "source": "candidate.vive"
+          },
+          {
+            "path": [
+              "err",
+              0
+            ],
+            "operation": "on_pending",
+            "line": 13,
+            "column": 10,
+            "source": "candidate.vive"
+          }
+        ]
+      },
+      "emitted_c_equal_bytes": {
+        "pending-refuses": 15994,
+        "write-before-target-validation": 16305,
+        "mislabel-retirement": 15929,
+        "hand-core": 15839,
+        "late-refuses": 15994,
+        "baseline": 15929,
+        "ready-refuses": 15994,
+        "retired-refuses": 15986
+      }
+    },
+    {
+      "profile": "explicit",
+      "locations": {
+        "inputs": [
+          {
+            "name": "ack",
+            "line": 2,
+            "column": 8,
+            "source": "candidate.vive"
+          }
+        ],
+        "calls": [
+          {
+            "path": [],
+            "operation": "target_first",
+            "line": 2,
+            "column": 37,
+            "source": "candidate.vive"
+          },
+          {
+            "path": [
+              "ok",
+              0
+            ],
+            "operation": "late_ack",
+            "line": 3,
+            "column": 3,
+            "source": "candidate.vive"
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "ok",
+              0
+            ],
+            "operation": "recycle",
+            "line": 4,
+            "column": 5,
+            "source": "candidate.vive"
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "ok",
+              0,
+              "ok",
+              0
+            ],
+            "operation": "on_ready",
+            "line": 5,
+            "column": 7,
+            "source": "candidate.vive"
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "ok",
+              0,
+              "err",
+              0
+            ],
+            "operation": "on_retired",
+            "line": 7,
+            "column": 7,
+            "source": "candidate.vive"
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "err",
+              0
+            ],
+            "operation": "on_late",
+            "line": 10,
+            "column": 5,
+            "source": "candidate.vive"
+          },
+          {
+            "path": [
+              "err",
+              0
+            ],
+            "operation": "on_pending",
+            "line": 13,
+            "column": 3,
+            "source": "candidate.vive"
+          }
+        ]
+      },
+      "emitted_c_equal_bytes": {
+        "pending-refuses": 15994,
+        "write-before-target-validation": 16305,
+        "mislabel-retirement": 15929,
+        "hand-core": 15839,
+        "late-refuses": 15994,
+        "baseline": 15929,
+        "ready-refuses": 15994,
+        "retired-refuses": 15986
+      }
+    }
+  ],
+  "provider_edit_base": "docs/research/results/operation-lexical-provider-edits.json",
+  "limits": "Fresh gated module replay after source-location review repairs. All command observations and semantic contracts match earlier records apart from explicitly recorded module profile fields. Public CLI remains closed.",
+  "provider_contract_fields": {
+    "admission": "experimental-private-lexical-continuation",
+    "cleanup": "no synthesized trap, cancellation, wait or finalizer"
+  }
+}
