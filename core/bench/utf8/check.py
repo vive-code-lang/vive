@@ -48,6 +48,7 @@ version=run([rustc,'--version']).strip();assert version.startswith('rustc 1.88.0
 run([rustc,'--edition=2021','-O',HERE/'stock.rs','-o',out/'stock'])
 stock=run([out/'stock',out/'corpus.bin',out/'oracle.bin',out/'reference-cases.tsv']).strip()
 source=HERE/'client.vive';bins=issuer/'.lake/build/bin'
+(out/'rust-report.txt').write_text(stock+'\n')
 checked=run([bins/'vive','check',source]);(out/'checked.stdout').write_text(checked)
 cc=os.environ.get('CC','clang-18')
 flags=['-O2','-std=c11','-fsanitize=address,undefined','-fno-sanitize-recover=all','-I',issuer/'runtime']
@@ -61,6 +62,7 @@ for name in ('scan','owned'):
     run([cc,*flags,'-I',CORE/'bench/owned-vector','-c',path,'-o',out/(name+'.o')])
 run([cc,*flags,HERE/'native.c',out/'scan.o',out/'owned.o','-o',out/'native'])
 native=run([out/'native',out/'corpus.bin',out/'oracle.bin']).strip()
+(out/'native-report.txt').write_text(native+'\n')
 reference=run(['lean','--run',HERE/'Reference.lean',source,out/'reference-cases.tsv']).strip()
 bad=out/'forge.vive'
 bad.write_text('import '+os.path.relpath(CORE/'std/utf8.vive',out)+"""

@@ -10,7 +10,7 @@ def main (args : List String) : IO Unit := do
   let p ← IO.ofExcept (check (← readProgram source))
   let mut scans := 0
   let mut owned := 0
-  for line in (← IO.FS.readFile cases).trimAscii.toString.splitOn "\n" do
+  for line in (← IO.FS.readFile cases).trim.splitOn "\n" do
     let code :: mask :: octets ← (line.splitOn " ").mapM number
       | throw (IO.userError "expected Rust validation result and boundary mask")
     let bytes : ByteArray := ⟨(octets.map Nat.toUInt8).toArray⟩
