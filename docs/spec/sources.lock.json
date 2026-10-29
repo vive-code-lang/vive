@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2a0ff3db2a4bb6cc713eefed182a1c4cc6eff404",
+  "reviewed_commit": "ee7dadf2a9550129087f54a46ef66155d1bd12aa",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1040,7 +1040,37 @@
     },
     {
       "path": "core/bench/foreign/readonly-view/check.py"
+    },
+    {
+      "path": "core/bench/foreign/writable-view/writes.vive"
+    },
+    {
+      "path": "core/bench/foreign/writable-view/native.c"
+    },
+    {
+      "path": "core/bench/foreign/writable-view/check.py"
+    },
+    {
+      "path": "core/bench/mutable-records/swap.vive"
+    },
+    {
+      "path": "core/bench/mutable-records/check_safety.py"
+    },
+    {
+      "path": "core/bench/mutable-records/Bounds.lean"
+    },
+    {
+      "path": "core/spec/examples/mutable-position-call-bypass.vive"
+    },
+    {
+      "path": "core/std/record_span.vive"
+    },
+    {
+      "path": "core/bench/mutable-records/borrowed.vive"
+    },
+    {
+      "path": "core/spec/examples/mutable-position-pair.vive"
     }
   ],
-  "review_reason": "Reviewed ordinary Core word-result lowering, the existing scalar checker and reference/native call edges. Surface scalar lowering keeps the existing call ABI."
+  "review_reason": "Reviewed foreign byte-view admission, C parameter mutability, scalar publication and range checks with the current record-position rules and Surface checkpoint."
 }

@@ -11,12 +11,14 @@ def foreignObjectType : Foreign.Param → String
   | .wordIn | .wordOut => "uint64_t"
   | .bufferIn | .bufferOut => "vv_buffer"
   | .readBytes => "vv_bytes"
+  | .writeBytes => "vv_mutbytes"
 
 private def foreignParams (params : List Foreign.Param) : String :=
   HostABI.cParameters (params.flatMap fun p => match p with
     | .wordIn | .bufferIn => [foreignObjectType p]
     | .wordOut | .bufferOut => [foreignObjectType p ++ " *"]
-    | .readBytes => ["const uint8_t *", "size_t"])
+    | .readBytes => ["const uint8_t *", "size_t"]
+    | .writeBytes => ["uint8_t *", "size_t"])
 
 def foreignPrototype (symbol : String) (params : List Foreign.Param) : String :=
   s!"extern bool {symbol}({foreignParams params});"

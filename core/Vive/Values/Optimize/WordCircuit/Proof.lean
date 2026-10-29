@@ -55,17 +55,29 @@ theorem intern_indexed {g : Graph} {n : Node} (h : g.Indexed) :
     ∃ i g', (intern n).run g = some (.node i,g') ∧
       g'.nodes[i]? = some n ∧ g'.Indexed ∧
       ∀ j, j < g.nodes.size → g'.nodes[j]? = g.nodes[j]? := by
+  let ids := g.ids.insertIfNew n g.nodes.size
   cases found : g.ids[n]? with
   | some i =>
-    refine ⟨i,g,?_,h found,h,fun _ _ => rfl⟩
-    simp [intern, StateT.run, modifyGetThe, MonadStateOf.modifyGet, StateT.modifyGet, found]
-  | none =>
-    let next : Graph := ⟨g.nodes.push n,g.ids.insert n g.nodes.size⟩
-    refine ⟨g.nodes.size,next,?_,Array.getElem?_push_size,?_,?_⟩
-    · simp [intern, StateT.run, modifyGetThe, MonadStateOf.modifyGet, StateT.modifyGet, found, next]
+    let next : Graph := ⟨g.nodes,ids⟩
+    have member : n ∈ g.ids := by
+      rw [← isSome_getElem? g.ids n, found]
+      rfl
+    refine ⟨i,next,?_,h found,?_,fun _ _ => rfl⟩
+    · simp [intern, StateT.run, modifyGetThe, MonadStateOf.modifyGet, StateT.modifyGet,
+        next, ids, found]
     · intro key j entry
-      change (g.ids.insert n g.nodes.size)[key]? = some j at entry
-      rw [Std.HashMap.getElem?_insert] at entry
+      change (g.ids.insertIfNew n g.nodes.size)[key]? = some j at entry
+      exact h (by simpa [Std.HashMap.getElem?_insertIfNew, member] using entry)
+  | none =>
+    let next : Graph := ⟨g.nodes.push n,ids⟩
+    have missing : n ∉ g.ids := (getElem?_eq_none_iff g.ids n).mp found
+    refine ⟨g.nodes.size,next,?_,Array.getElem?_push_size,?_,?_⟩
+    · simp [intern, StateT.run, modifyGetThe, MonadStateOf.modifyGet, StateT.modifyGet,
+        next, ids, found]
+    · intro key j entry
+      change (g.ids.insertIfNew n g.nodes.size)[key]? = some j at entry
+      rw [Std.HashMap.getElem?_insertIfNew] at entry
+      simp only [missing, not_false_eq_true, and_true] at entry
       split at entry
       next eq =>
         have keyEq := eq_of_beq eq

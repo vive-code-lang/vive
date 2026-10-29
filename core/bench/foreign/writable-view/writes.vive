@@ -1,0 +1,28 @@
+import storage
+
+private foreign trusted nounwind noescape proc fill c ff_fill in dst:mutbytes mode:word count?:word ok = count err =
+private foreign trusted nounwind noescape proc move_byte c ff_move_byte in dst:mutbytes src:bytes ok = err =
+
+proc window in dst:mutbytes at:word size:word mode:word count?:word ok = count err =
+  call fill dst[at,size] mode count ?
+  return ok
+end
+
+proc observed in dst:mutbytes mode:word result?:word ok = result err =
+  locals count?:word
+  call fill dst mode count -> done refused
+done: set result count
+  return ok
+refused: bytes.read result dst 0 u8 ?
+  return ok
+end
+
+proc split in dst:mutbytes cut:word ok = err =
+  call move_byte dst[0,cut] dst[cut,1] ?
+  return ok
+end
+
+proc separate in dst:mutbytes src:bytes ok = err =
+  call move_byte dst src ?
+  return ok
+end

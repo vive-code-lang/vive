@@ -66,6 +66,28 @@ refused: sub out changed saved
   return ok
 end
 
+private proc count_until in bound:word stop:word sum:word ok = err =
+  locals i:word
+  set i 0
+loop: lt i bound else done
+  eq i stop -> refused add_one
+add_one: add sum sum i
+  add i i 1
+  jump loop
+done: return ok
+refused: return err
+end
+
+proc counted_prefix in stop:word out?:word ok = out err =
+  locals sum:word
+  set sum 10
+  call count_until 4 stop sum else partial
+  add out 100 sum
+  return ok
+partial: set out sum
+  return ok
+end
+
 proc dynamic_state in value:word out?:word ok = out err =
   locals state:word
   set state 5

@@ -18,24 +18,34 @@ def isCSymbol (name : String) : Bool :=
 /-- Private providers take live words and whole buffer descriptors by value.
     Vacant slots point to staged outputs of the declared type. -/
 inductive Param where
-  | wordIn | wordOut | bufferIn | bufferOut | readBytes
+  | wordIn | wordOut | bufferIn | bufferOut | readBytes | writeBytes
   deriving BEq, Repr
 
 def param (s : Slot) : Param :=
   match s.ty with
   | .buf _ => if s.live then .bufferIn else .bufferOut
   | .bytes => .readBytes
+  | .mutbytes => .writeBytes
   | _ => if s.live then .wordIn else .wordOut
 
-/-- A foreign read borrows the incoming descriptor until the synchronous provider returns. -/
+/-- A foreign byte view borrows the caller's storage for the duration of the call. -/
 def checkedParam (d : Proc) (s : Slot) : Result Param := do
-  if s.ty == .bytes then
+  if s.ty.isByteView then
     unless d.foreignMode == .noescape do throw "foreign byte views require noescape"
     unless s.live && d.liveOnExit true s && d.liveOnExit false s do
       throw "foreign byte inputs must remain live on both exits"
   else if d.foreignMode == .noescape && s.ty != .word then
-    throw "noescape leaves admit only words or immutable byte inputs"
+    throw "noescape leaves admit only words or byte views"
   return param s
+
+theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty = .mutbytes) :
+    checkedParam d s = .ok .writeBytes ↔
+      d.foreignMode = .noescape ∧ s.live = true ∧
+      d.liveOnExit true s = true ∧ d.liveOnExit false s = true := by
+  cases m : d.foreignMode <;> cases l : s.live <;> cases y : d.liveOnExit true s <;>
+    cases n : d.liveOnExit false s <;>
+    simp [checkedParam, param, Ty.isByteView, ty, m, l, y, n] <;>
+    first | rfl | exact fun impossible => nomatch impossible
 
 /-- A whole-buffer transfer changes custody on success. Ordinary refusal
 preserves its entry occupancy and a retained input keeps its original descriptor. -/
@@ -68,7 +78,7 @@ def checkDeclaration (d : Proc) (symbol : String) : Result Unit := do
     for s in d.args do
       discard <| checkedParam d s
   else unless declaration && d.params.isEmpty && d.args.all (fun s => s.ty == .word || s.ty == .buf .word) do
-    if d.args.any (·.ty == .bytes) then throw "foreign byte views require noescape"
+    if d.args.any (·.ty.isByteView) then throw "foreign byte views require noescape"
     throw "foreign leaves must be private, non-generic declarations of words or owned word buffers without a body"
   unless d.args.all (transfersOnSuccess d) do
     let kind := if d.foreignMode == .transport then "transported buffer" else "foreign word buffer"

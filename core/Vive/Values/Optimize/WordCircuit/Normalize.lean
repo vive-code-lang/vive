@@ -101,19 +101,32 @@ private def normalize (nodes : Array Cut) (node : Node) (shared : Bool) : Build 
         return ⟨lane,sorted,tree,[]⟩
     return opaqueLane (← op.build a.lane b.lane)
 
-private def uses (graph : Graph) : Array Nat := Id.run do
+private def sampleLane (values : Array UInt32) : Lane → UInt32
+  | .literal x => x
+  | .node i => values.getD i 0
+
+/-- Count uses while assigning each input word its index. Different outputs
+    disprove equivalence. Equal samples still require exact normalization. -/
+private def usesIfSampleAgrees? (graph : Graph) (actual expected : Array Word) :
+    Option (Array Nat) := Id.run do
   let mut counts := Array.replicate graph.nodes.size 0
+  let mut values := Array.emptyWithCapacity graph.nodes.size
   for node in graph.nodes do
-    if let .gate _ a b := node then
+    match node with
+    | .input i => values := values.push i.toUInt32
+    | .gate op a b =>
+      values := values.push (op.eval (sampleLane values a) (sampleLane values b))
       if let .node i := a then counts := counts.modify i (·+1)
       if let .node i := b then counts := counts.modify i (·+1)
-  return counts
+  for i in [:actual.size] do
+    unless sampleLane values actual[i]!.low == sampleLane values expected[i]!.low do return none
+  return some counts
 
 /-- Rebuild both output vectors in the same graph so equal lanes denote the
     same expression. Shared sums remain single operands in their consumers. -/
 def equivalent (graph : Graph) (actual expected : Array Word) : Bool := Id.run do
   unless actual.size == expected.size && actual.all Word.narrow do return false
-  let counts := uses graph
+  let some counts := usesIfSampleAgrees? graph actual expected | return false
   let normalizeBoth : Build Bool := do
     let mut nodes := Array.emptyWithCapacity graph.nodes.size
     for node in graph.nodes do
@@ -124,6 +137,9 @@ def equivalent (graph : Graph) (actual expected : Array Word) : Bool := Id.run d
       let some b := operand nodes expected[i]!.low | failure
       unless a.lane == b.lane do return false
     return true
-  return (normalizeBoth.run {}).any (·.1)
+  let fresh : Graph := {
+    nodes := Array.emptyWithCapacity graph.nodes.size
+    ids := Std.HashMap.emptyWithCapacity graph.nodes.size }
+  return (normalizeBoth.run fresh).any (·.1)
 
 end Vive.Values.WordCircuit.Normalize

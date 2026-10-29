@@ -71,11 +71,13 @@ def find? (program : Checked) (proc : CheckedProc) (loads : Nat := initialWordLo
   guard (loads ≥ 8)
   matchTableKernel? program proc 26 64 32768 compression
 
+def scheduleRange : UInt64 × UInt64 := (40, 104)
+
 /-- A complete 64-byte message fills the schedule before calling the checked
     compression worker. The caller resumes at the start of that schedule. -/
 def streamCallee? {p : CheckedProc} (site : BoundedCopy.Site p) : Option String := do
   let call ← BoundedCopy.blockCall? site
-  guard (call.start == 40 && call.stop == 104)
+  guard (call.start == scheduleRange.1 && call.stop == scheduleRange.2)
   return call.callee
 
 end Vive.Std.Sha256

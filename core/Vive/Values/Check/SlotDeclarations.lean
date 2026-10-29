@@ -29,8 +29,33 @@ theorem Check.admitted_anchor_view {d : Proc} {s : Slot} {name : String} {root :
       exact ⟨⟨⟨arg, member, named, live⟩, yes⟩, no⟩
     · simp [checkView, found, same, bind, Except.bind, pure, Except.pure, throw] at ok
 
+private def liveTogether (d : Proc) (a b : Slot) : Bool :=
+  (a.live && b.live) || (d.liveOnExit true a && d.liveOnExit true b) ||
+    (d.liveOnExit false a && d.liveOnExit false b)
+
+private def addMutablePosition (d : Proc) (earlier : List Slot) (s : Slot) : Result (List Slot) :=
+  if earlier.any (fun a => a.loanFrom == s.loanFrom && liveTogether d a s) then
+    .error "simultaneously live mutable positions require distinct descriptors"
+  else .ok (s :: earlier)
+
+/-- Two admitted positions on the same mutable descriptor never coexist at
+    entry, on success, or on refusal. Transitions may use distinct slots. -/
+theorem Check.mutable_positions_exclusive {d : Proc} {earlier after : List Slot} {a s : Slot}
+    (admitted : addMutablePosition d earlier s = .ok after) (member : a ∈ earlier)
+    (same : a.loanFrom = s.loanFrom) :
+    ((a.live && s.live) || (d.liveOnExit true a && d.liveOnExit true s) ||
+      (d.liveOnExit false a && d.liveOnExit false s)) = false := by
+  change liveTogether d a s = false
+  cases h : liveTogether d a s with
+  | false => rfl
+  | true =>
+    have clash : earlier.any (fun b => b.loanFrom == s.loanFrom && liveTogether d b s) = true :=
+      List.any_eq_true.mpr ⟨a, member, by simp [same, h]⟩
+    simp [addMutablePosition, clash] at admitted
+
 /-- Check the declared views, returned loans and initial state of procedure slots. -/
 def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
+  let mut mutableArgs : List Slot := []
   for s in d.slots do
     match s.ty.scopedRoots? p.records with
     | some (.pair left right) =>
@@ -43,6 +68,8 @@ def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
       unless s.otherOrigins.isEmpty && s.secondView.isNone do throw "a scoped record requires one exact shared view"
       let some src := s.loanFrom | throw s!"scoped record '{s.name}' must name its shared view"
       checkView d s src root
+      if root == .mutbytes && d.args.any (·.name == s.name) then
+        mutableArgs ← addMutablePosition d mutableArgs s
     | none =>
       if s.secondView.isSome then throw "an ordered pair of exact views requires a paired position"
   for a in d.args do

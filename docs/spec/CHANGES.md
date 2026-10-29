@@ -1,5 +1,13 @@
 # Specification changes
 
+## 0.1-draft.62 - contract revision 63
+
+A private synchronous C leaf may borrow writable bytes through Core's existing `nounwind noescape` declaration. The provider receives the address and length of the checked exclusive range. A write made before refusal remains visible to the caller, and success-only scalar results are published only on success. Existing immutable providers keep their ABI. Surface keeps its current scalar connector and source grammar. [Core rule](../../core/spec/SPEC.md#foreign-byte-inputs) · [Native writer](../../core/bench/foreign/writable-view/README.md)
+
+## 0.1-draft.62 - contract revision 62
+
+Core VC-005 lets a private position bind one exact mutable byte descriptor. The position has exclusive access at entry, on success and on refusal. A call that takes the mutable descriptor must receive every live position retaining it. A temporary immutable reborrow can anchor a read position for that call. These rules support sorting caller-owned records in place, including moving padding with its record. Existing programs need no migration. Surface providers keep their existing word interface. Surface lowering for mutable positions remains pending. [Core VC-005](../../core/spec/SPEC.md#vc-005) · [Accepted record swap](../../core/bench/mutable-records/swap.vive) · [Rejected call](../../core/spec/examples/mutable-position-call-bypass.vive)
+
 ## Word results in ordinary Core calls
 
 Core VC-003 and VC-007 let a caller pass a word by value and name the destination for its successful result in one argument. The parser emits the existing checked word copies, ordinary call and outcome edges. Surface scalar programs continue to use their existing Core lowering. [Core word arguments](../../core/spec/SPEC.md#vc-007)
@@ -1238,3 +1246,7 @@ Interface review at `8022b5b9206725efc42aca2b357c276ed6cd6d88`: paired typed sli
 Core's VC-016 table rows accept an explicit big-endian quoted entry. The decoded bytes fill the table's declared width and select an ordinary word value. Surface S0 uses its existing word-call interface. The implementation review is at `4fefaeb584858fc362319cafdb67853cfd803003`. [Core literal tables](../../core/spec/SPEC.md#vc-016)
 
 Interface review at `2a0ff3db2a4bb6cc713eefed182a1c4cc6eff404`: Reviewed ordinary Core word-result lowering, the existing scalar checker and reference/native call edges. Surface scalar lowering keeps the existing call ABI.
+
+Interface review at `90006b868734b5cebb9375f1af46140106c2e8d9`: Reviewed VC-005 exclusive mutable byte positions at entry and on both ordinary exits, exact descriptor transfer, and the checked record swap and rejected mutating call. Surface lowering for mutable positions remains pending.
+
+Interface review at `ee7dadf2a9550129087f54a46ef66155d1bd12aa`: Reviewed foreign byte-view admission, C parameter mutability, scalar publication and range checks with the current record-position rules and Surface checkpoint.

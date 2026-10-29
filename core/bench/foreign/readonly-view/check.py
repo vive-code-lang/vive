@@ -30,8 +30,8 @@ def main():
             ("implicit", source.read_text().replace(" nounwind noescape", " nounwind"), "require noescape"),
             ("consumed", source.read_text().replace("out?:word ok = out err =", "out?:word ok = out err mode", 1),
              "must remain live on both exits"),
-            ("mutable", source.read_text().replace("input:bytes mode:word", "input:bytes other:mutbytes mode:word", 1),
-             "only words or immutable byte inputs"),
+            ("word-span", source.read_text().replace("input:bytes mode:word", "input:bytes other:span mode:word", 1),
+             "only words or byte views"),
         ]:
             bad = work / (label + ".vive")
             bad.write_text(changed)
