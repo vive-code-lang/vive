@@ -224,6 +224,12 @@ def extendWithin (live : Array α) (cap first stop : Nat) : Option (Array α) :=
     some (live ++ live.extract first stop)
   else none
 
+/-- Replace precisely the initialized interval, or leave the buffer untouched. -/
+def copyFromSlice (live : Array α) (first stop : Nat) (source : Subarray α) : Option (Array α) :=
+  if first ≤ stop ∧ stop ≤ live.size ∧ stop - first = source.size then
+    some (live.extract 0 first ++ source.toArray ++ live.extract stop live.size)
+  else none
+
 /-- Append the complete immutable scalar view if it fits the destination's backing. -/
 def appendSlice (live : Array α) (capacity : Nat) (source : Subarray α) : Option (Array α) :=
   if live.size + source.size ≤ capacity then some (live ++ source.toArray) else none
