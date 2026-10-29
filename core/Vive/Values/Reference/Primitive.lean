@@ -384,6 +384,12 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let some v := cells[i]?.join | return ⟨false, slots, mem⟩
     let table := Value.indexed (n-1) (cells.set! i none)
     return ⟨true, (slots.set! arr table).set! elem v, mem⟩
+  | .smoveWithin table first stop dest => do
+    let (count, cells) ← readIndexed slots table
+    let first ← readArg slots first; let stop ← readArg slots stop; let dest ← readArg slots dest
+    let some moved := IndexedBuffer.moveWithin cells first.toNat stop.toNat dest.toNat
+      | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! table (some (.indexed count moved)), mem⟩
   | .smove source fromIndex target toIndex => do
     let (srcCount, src) ← readIndexed slots source
     let (dstCount, dst) ← readIndexed slots target
