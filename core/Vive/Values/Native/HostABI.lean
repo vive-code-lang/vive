@@ -1,6 +1,6 @@
 import Vive.Values.ByteRanges.Guards
 import Vive.Values.CLayout
-import Vive.Values.Foreign
+import Vive.Values.Native.CSignatures
 import Vive.Values.Native.Target
 import Vive.Values.Optimize.LoadRuns
 
@@ -9,10 +9,6 @@ namespace Vive.Values.Native
 
 namespace HostABI
 open Target (clangX86Speed)
-
-/-- Use (void) for a C11 prototype with no parameters. -/
-def cParameters (parameters : List String) : String :=
-  if parameters.isEmpty then "void" else String.intercalate ", " parameters
 
 private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
@@ -127,20 +123,5 @@ def exportHeader (ieee : Bool) : String :=
 /-- Names used by the arithmetic support header and its generated libm calls. -/
 def fpRuntimeSymbol (name : String) : Bool :=
   name.startsWith "vv_ieee_" || ["fma", "fmaf", "sqrt", "sqrtf"].contains name
-
-def foreignObjectType : Foreign.Param → String
-  | .wordIn | .wordOut => "uint64_t"
-  | .bufferIn | .bufferOut => "vv_buffer"
-
-private def foreignParams (params : List Foreign.Param) : String :=
-  HostABI.cParameters (params.map fun p => match p with
-    | .wordIn | .bufferIn => foreignObjectType p
-    | .wordOut | .bufferOut => foreignObjectType p ++ " *")
-
-def foreignPrototype (symbol : String) (params : List Foreign.Param) : String :=
-  s!"extern bool {symbol}({foreignParams params});"
-
-def foreignTypeCheck (symbol : String) (params : List Foreign.Param) : String :=
-  s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams params}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
 
 end Vive.Values.Native
