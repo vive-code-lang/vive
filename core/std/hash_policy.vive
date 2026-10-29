@@ -107,7 +107,7 @@ refused:
 end
 
 proc policy_map_capacity<K,V,P> in map:ref<PolicyMap<K,V,P>> cap?:word ok = cap err =
-  locals cells:ref<slots<KeyValue<K,V>>> index:ref<slots<HashMap<word,word>>> dir:ref<HashMap<word,word>> groups:HashMapIter<word,word> live:word used:word buckets:word available:word
+  locals cells:ref<slots<KeyValue<K,V>>> index:ref<slots<HashMap<word,word>>> dir:ref<HashMap<word,word>> groups:HashMapIter<word,word>@dir live:word used:word buckets:word available:word
   ref.field cells map cells
   slots.capacity cap cells
   slots.len live cells
@@ -159,7 +159,7 @@ private proc cell_link in links:ref<Vector<word>> val i:word next?:word ok = nex
 end
 
 private proc find_cell<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> hash:word i?:word prev?:word ok = i prev err =
-  locals index:ref<slots<HashMap<word,word>>> cells:ref<slots<KeyValue<K,V>>> links:ref<Vector<word>> item:ref<KeyValue<K,V>> key:ref<K> head:word equal:word
+  locals index:ref<slots<HashMap<word,word>>> cells:ref<slots<KeyValue<K,V>>> links:ref<Vector<word>> item:ref<KeyValue<K,V>> key:ref<K> head:word equal:word current:word
   ref.field index map index
   call group_head index hash head else missing
   drop index
@@ -169,8 +169,8 @@ private proc find_cell<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> hash
 next:
   eq head 0 -> exhausted candidate
 candidate:
-  sub i head 1
-  slots.borrow item cells i else broken
+  sub current head 1
+  slots.borrow item cells current else broken
   ref.field key item key
   ref.eq equal key query
   drop key
@@ -179,16 +179,16 @@ candidate:
 advance:
   set prev head
   drop head
-  call cell_link links i head else broken
+  call cell_link links current head else broken
   jump next
 found:
+  set i current
   drop links
   drop cells
   return ok
 exhausted:
   drop links
   drop cells
-  drop i
   drop prev
   return err
 missing:
