@@ -136,7 +136,7 @@ def check(tmp, sanitize):
     (tmp / "unit.c").write_bytes(sp.check_output([BIN / "nativeC", "export", SOURCE, "transfer_trace", "vive_transfer"]))
     flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if sanitize else []
     exe = tmp / "native"
-    sp.run([os.getenv("CC","cc"), "-O2", "-std=c11", *flags, "-I", tmp, "-I", CORE / "runtime",
+    sp.run([os.getenv("CC","cc"), "-O2", "-std=c11", *flags, "-I", tmp, "-I", BIN.parents[2] / "runtime",
             HERE / "audit.c", "-o", exe], check=True)
     cube = list(cases())
     trials = []
