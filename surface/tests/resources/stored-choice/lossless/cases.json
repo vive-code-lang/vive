@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "status": "frozen lossless histories before observer, providers, controls or cleanup syntax",
+  "input_columns": ["first_arm", "second_arm", "first_word", "second_word", "flow", "denied_carrier_allocation", "refused_open_ordinal", "refused_release_call_mask"],
+  "flows": {
+    "0": "normal take second then first",
+    "1": "primary error2 after both acquired; explicit cleanup second then first",
+    "2": "guard first_word to0 after both acquired; if it passes, normal take",
+    "3": "primary error0 after both acquired; explicit cleanup second then first"
+  },
+  "error_policy": "Explicit manual replacement: a later failing finalizer replaces the carried error. First-owner cleanup runs last. Primary and cleanup causes remain separately observable through the ordered observer; the scalar result deliberately selects one code.",
+  "codes": {
+    "acquisition": 1,
+    "take": 2,
+    "first_owner_finalizer": 3,
+    "second_owner_finalizer": 4
+  },
+  "allocation_and_io_columns": ["allocation_attempts", "carrier_frees", "first_requested_bytes", "second_requested_bytes", "acquired_descriptors", "closed_descriptors", "close_order_by_acquisition", "open_calls", "release_calls"],
+  "cases": [
+    {
+      "id": "normal-file-file",
+      "input": [0, 0, 7, 11, 0, -1, 0, 0],
+      "expected": {
+        "kind": "ok",
+        "payload": 1810,
+        "allocation_and_io": [2, 2, 8, 8, 2, 2, 21, 2, 2]
+      }
+    },
+    {
+      "id": "normal-file-pair",
+      "input": [0, 1, 7, 11, 0, -1, 0, 0],
+      "expected": {
+        "kind": "ok",
+        "payload": 1810,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "normal-pair-file",
+      "input": [1, 0, 7, 11, 0, -1, 0, 0],
+      "expected": {
+        "kind": "ok",
+        "payload": 1810,
+        "allocation_and_io": [2, 2, 16, 8, 3, 3, 312, 2, 2]
+      }
+    },
+    {
+      "id": "normal-pair-pair",
+      "input": [1, 1, 7, 11, 0, -1, 0, 0],
+      "expected": {
+        "kind": "ok",
+        "payload": 1810,
+        "allocation_and_io": [2, 2, 16, 16, 4, 4, 3412, 2, 2]
+      }
+    },
+    {
+      "id": "primary-error",
+      "input": [0, 1, 7, 11, 1, -1, 0, 0],
+      "expected": {
+        "kind": "err",
+        "payload": 2,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "second-finalizer-refuses",
+      "input": [0, 1, 7, 11, 1, -1, 0, 1],
+      "expected": {
+        "kind": "err",
+        "payload": 4,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "first-finalizer-refuses",
+      "input": [0, 1, 7, 11, 1, -1, 0, 2],
+      "expected": {
+        "kind": "err",
+        "payload": 3,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "both-finalizers-refuse-last-wins",
+      "input": [0, 1, 7, 11, 1, -1, 0, 3],
+      "expected": {
+        "kind": "err",
+        "payload": 3,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "zero-primary-error",
+      "input": [0, 1, 7, 11, 3, -1, 0, 0],
+      "expected": {
+        "kind": "err",
+        "payload": 0,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "zero-primary-cleanup-refuses",
+      "input": [0, 1, 7, 11, 3, -1, 0, 3],
+      "expected": {
+        "kind": "err",
+        "payload": 3,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "trap-with-two-held",
+      "input": [0, 1, 7, 11, 2, -1, 0, 0],
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "trap-remains-trap-after-cleanup-refusals",
+      "input": [0, 1, 7, 11, 2, -1, 0, 3],
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "take-second-refuses",
+      "input": [0, 1, 7, 11, 0, -1, 0, 1],
+      "expected": {
+        "kind": "err",
+        "payload": 2,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "take-second-and-first-cleanup-refuse",
+      "input": [0, 1, 7, 11, 0, -1, 0, 3],
+      "expected": {
+        "kind": "err",
+        "payload": 3,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "take-first-refuses",
+      "input": [0, 1, 7, 11, 0, -1, 0, 2],
+      "expected": {
+        "kind": "err",
+        "payload": 2,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "first-acquisition-refuses",
+      "input": [0, 1, 7, 11, 0, -1, 1, 0],
+      "expected": {
+        "kind": "err",
+        "payload": 1,
+        "allocation_and_io": [0, 0, 0, 0, 0, 0, 0, 1, 0]
+      }
+    },
+    {
+      "id": "second-acquisition-refuses",
+      "input": [0, 1, 7, 11, 0, -1, 2, 0],
+      "expected": {
+        "kind": "err",
+        "payload": 1,
+        "allocation_and_io": [1, 1, 8, 0, 1, 1, 1, 2, 1]
+      }
+    },
+    {
+      "id": "second-acquisition-and-cleanup-refuse",
+      "input": [0, 1, 7, 11, 0, -1, 2, 1],
+      "expected": {
+        "kind": "err",
+        "payload": 3,
+        "allocation_and_io": [1, 1, 8, 0, 1, 1, 1, 2, 1]
+      }
+    },
+    {
+      "id": "first-carrier-denied",
+      "input": [0, 1, 7, 11, 0, 0, 0, 0],
+      "expected": {
+        "kind": "err",
+        "payload": 1,
+        "allocation_and_io": [1, 0, 8, 0, 1, 1, 1, 1, 1]
+      }
+    },
+    {
+      "id": "first-carrier-and-payload-settlement-refuse",
+      "input": [0, 1, 7, 11, 0, 0, 0, 1],
+      "expected": {
+        "kind": "err",
+        "payload": 1,
+        "allocation_and_io": [1, 0, 8, 0, 1, 1, 1, 1, 1]
+      }
+    },
+    {
+      "id": "second-carrier-denied",
+      "input": [0, 1, 7, 11, 0, 1, 0, 0],
+      "expected": {
+        "kind": "err",
+        "payload": 1,
+        "allocation_and_io": [2, 1, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "second-carrier-and-both-settlements-refuse",
+      "input": [0, 1, 7, 11, 0, 1, 0, 3],
+      "expected": {
+        "kind": "err",
+        "payload": 3,
+        "allocation_and_io": [2, 1, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "zero-value-is-success",
+      "input": [0, 1, 0, 0, 0, -1, 0, 0],
+      "expected": {
+        "kind": "ok",
+        "payload": 0,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "nontrapping-guard",
+      "input": [0, 1, 0, 11, 2, -1, 0, 0],
+      "expected": {
+        "kind": "ok",
+        "payload": 11,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+      }
+    },
+    {
+      "id": "invalid-entry-flow",
+      "input": [0, 1, 7, 11, 4, -1, 0, 0],
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [0, 0, 0, 0, 0, 0, 0, 0, 0]
+      }
+    },
+    {
+      "id": "invalid-entry-arm",
+      "input": [2, 1, 7, 11, 0, -1, 0, 0],
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [0, 0, 0, 0, 0, 0, 0, 0, 0]
+      }
+    }
+  ],
+  "observer_contract": ["Call the public tag/payload Surface ABI directly; no lossy boolean Result adapter", "Trap preserves both output sentinels; ordinary error0 has tag1 and payload0; successful value0 has tag0 and payload0", "Record the order and ordinary result of each consuming release call independently from each physical descriptor close", "Release refusal is injected after successful physical close; its declared ordinary error consumes the payload", "Mirror Core guards/error policy explicitly and execute a scripted Reference twin separately", "Timeout is recorded distinctly and fails qualification; no timeout is expected in these well-formed histories"],
+  "limits": "Prospective independent expectations, no execution claimed. Finite Linux descriptor adapter cases and scripted Reference observations are separate. No general using admission, native-fault recovery, real failed-close retry guarantee, dependency pinning or efficiency result."
+}
