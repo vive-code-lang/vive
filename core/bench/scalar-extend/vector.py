@@ -7,7 +7,8 @@ import subprocess
 import sys
 
 here=Path(__file__).resolve().parent
-mode,issuer,library,out=sys.argv[1:];issuer,library,out=map(Path,(issuer,library,out))
+mode,issuer,library,out=sys.argv[1:5];issuer,library,out=map(Path,(issuer,library,out))
+prior=Path(sys.argv[5]) if len(sys.argv)>5 else None
 suite=library/"bench/vector-extend-within"
 sys.path.insert(0,str(suite))
 import perf
@@ -15,7 +16,7 @@ from scoped_ir import read
 
 products=out/"products"
 baseline=out/"initialized"
-roles=("checked","alternate","scalar","rust","cpp")
+roles=("checked","alternate","scalar","rust","cpp","cpp-matched") if prior else ("checked","alternate","scalar","rust","cpp")
 def directory(role):
     return baseline/"word/checked" if role=="scalar" else products/"word"/role
 def save(path,value):
@@ -29,7 +30,9 @@ def build():
     for role in roles:
         target=directory(role);target.mkdir(parents=True)
         exe=target/"ordinary"
-        if role=="checked":
+        if role=="checked" and prior:
+            bindings[role]=perf.native(issuer,target,"word","checked")
+        elif role=="checked":
             source=(library/"std/vector_extend_within.vive").read_text()
             head, _ = source.split("proc vector_extend_words_within in ",maxsplit=1)
             head=head.replace("import owned_vector.vive","import "+os.path.relpath(library/"std/owned_vector.vive",target))
@@ -48,14 +51,16 @@ def build():
                                         .replace(sym+"(","within_work("))
             bindings[role]=(checked,sym)
         elif role in ("alternate","scalar"):
-            bindings[role]=perf.native(issuer,target,"word","alternate" if role=="alternate" else "checked")
+            source=prior/"std/vector_extend_within.vive" if prior and role=="scalar" else None
+            bindings[role]=perf.native(issuer,target,"word","alternate" if role=="alternate" else "checked",source)
         if role in ("checked","alternate","scalar"):
             perf.run([perf.cc,*perf.flags,"-std=c11","-I",issuer/"runtime",target/"unit.c",driver,"-o",exe])
         elif role=="rust":
             perf.rust_library(target/"stock.a","word")
             perf.run([perf.cc,driver,target/"stock.a","-ldl","-lm","-lpthread","-o",exe])
         else:
-            perf.run([perf.cxx,*perf.flags,"-std=c++20",suite/"cost.cpp",driver,"-o",exe])
+            source=here/"matched.cpp" if role=="cpp-matched" else suite/"cost.cpp"
+            perf.run([perf.cxx,*perf.flags,"-std=c++20",source,driver,"-o",exe])
         for n in (0,7,4096,65536):
             for op in range(len(perf.labels)):
                 digest=int(perf.run([exe,str(n),str(op)]))
@@ -63,6 +68,8 @@ def build():
     save(products/"controls.json",{"word":gold})
     save(out/"sources.json",dict(issuer=perf.run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
          library=perf.run(["git","-C",library,"rev-parse","HEAD"]).strip(),workers=bindings,
+         prior=perf.run(["git","-C",prior,"rev-parse","HEAD"]).strip() if prior else None,
+         clangxx=perf.run([perf.cxx,"--version"]).splitlines()[0],flags=perf.flags,
          rust=perf.run([os.environ["RUSTC"],"--version"]).strip(),executions=len(roles)*len(gold)))
 
 def count():

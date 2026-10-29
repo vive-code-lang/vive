@@ -7,9 +7,9 @@ import struct
 import subprocess
 import sys
 
-issuer,library,products,out=map(Path,sys.argv[1:]); out.mkdir()
+issuer,library,provider,out=sys.argv[1:]; issuer,library,out=map(Path,(issuer,library,out)); out.mkdir()
 suite=library/"bench/vector-extend-within"
-trial=products/"products/word/checked/trial.vive"
+trial=library/"std/vector_extend_within.vive" if provider=="--installed" else Path(provider)/"products/word/checked/trial.vive"
 trace=out/"words.vive"
 _,_,body=(suite/"words.vive").read_text().partition("\n")
 trace.write_text("import "+os.path.relpath(trial,out)+"\n"+body)
