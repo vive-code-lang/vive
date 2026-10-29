@@ -70,3 +70,11 @@ their reconstruction rules charged explicitly. Preserve access to the same
 representations for direct Core authors. Also seek larger independently specified
 clients where useful work, rather than a tiny declaration, dominates the task.
 Do not restart paid authoring or admit a public spelling from these counts alone.
+
+The explicit result-header candidate uses the identical accounting with
+`settlement_count.py --named-results`. Its five independently qualified profiles
+are retained in `surface-named-result-runtime.json`; count the pinned `named/`
+sources, including every header and binding. Do not inherit a positional
+candidate's factor or change the control, shared context or receiver costs to
+reach the minimum. This comparison still excludes teaching and repair costs
+and cannot establish the whole-agent gate.
