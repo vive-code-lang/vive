@@ -1,6 +1,7 @@
 # Nested source experiment
 
-These files are **unimplemented source candidates**. They are not accepted by
+These files are **experimental source candidates**. An isolated parser and
+fresh-metadata elaborator live in `surface/compiler/operation_source.py`. They are not accepted by
 the public Surface loader and do not change D55. The independent Core clients,
 generation observer, forced refusals, ambient-duty cases and provider-edit
 receipts are prerequisites for testing their eventual translation.
@@ -53,12 +54,20 @@ and Core tools at `bf756094` pass eight Reference/48 native observations and all
 independent generation receiver, including full-width values and allocation
 refusal. The retained report is
 `docs/spec/results/surface-operation-result-frames.json`. This qualifies the
-internal plan prerequisite; none of these source candidates is parsed yet.
+internal plan prerequisite. Actual parsed-source receiver runs remain the next
+qualification step and must retain their own source/tool revision.
 
-Freeze accepted/rejected neighbors before implementing the parser. Keep parsing
-independent of provider queries, elaborate against fresh metadata, and map errors
-and emitted Core back to the actual nested source action. Reuse the original
+Thirty source refusals and five metadata holdouts were frozen at `a0e89d87`
+before implementing the parser. Parsing is independent of provider queries;
+elaboration uses supplied fresh metadata and maps errors and emitted Core back
+to the actual nested source action. Authored and expanded continuations each
+have a 256-action limit, so sharing a `both` body cannot create an unbounded
+expansion. Reuse the original
 behavior receivers and all policy controls before considering public admission.
+
+No paired admission contract changes in this experiment: the public loader
+continues rejecting the candidate files. Core's shared spec paths remain with
+the Core team; the companion stays compatible through unchanged public lowering.
 
 Count both alternatives against the already qualified concise Core clients with
 the same provider/helper context. Include the test-only observer when charging

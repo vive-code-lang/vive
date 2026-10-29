@@ -8,7 +8,7 @@ from surface.tests.operations.retire.evidence import commands, passed
 HERE=Path(__file__).resolve().parent
 
 
-def validate(record, *, generation=False, planned=False, ambient=False, ambient_refusal=False, declared_results=False):
+def validate(record, *, generation=False, planned=False, ambient=False, ambient_refusal=False, declared_results=False, source=None):
     assert __debug__, 'qualification requires assertions'
     assert record['status']=='passed' and not record['working_changes']
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
@@ -22,6 +22,10 @@ def validate(record, *, generation=False, planned=False, ambient=False, ambient_
     if declared_results:
         assert generation and planned and not ambient
         expected_kind='internal declared-word generation plan'
+    if source:
+        assert source in ('inferred','explicit','generation') and planned and not ambient and not declared_results
+        assert generation==(source=='generation')
+        expected_kind='experimental nested source: '+source
     assert record['source_kind']==expected_kind+(' (forced helper refusal)' if ambient_refusal else '')
     fixtures=HERE/'generation' if generation else HERE
     corpus=json.loads((fixtures/'cases.json').read_text())

@@ -1,0 +1,286 @@
+"""Isolated nested-operation source experiment; not wired to the public loader.
+
+Parsing needs no provider. Elaboration selects only complete checked roles and
+then delegates final frame admission to operation_trees. Emitted Core still
+requires ordinary Core admission and independent behavior qualification.
+"""
+from dataclasses import dataclass
+
+from .frontend import MAX_DOMAIN, Parser, Diagnostic, fail
+from .operation_calls import Slot, project
+from .operation_trees import derive, emit_private
+
+
+@dataclass(frozen=True)
+class ParsedTree:
+    module: str
+    name: object
+    target: object
+    arms: dict
+    names: frozenset
+
+
+@dataclass
+class TreeProbe:
+    parsed: ParsedTree
+    library: object
+    plan: object
+    positions: dict
+    identity_edges: tuple
+
+    def emit(self):
+        origins = {}
+        body = emit_private(self.plan, self.parsed.name.text, origins=origins)
+        rows = []
+        for line, path in origins.items():
+            token = self.positions.get(path, self.parsed.name)
+            rows.append(dict(core_line=line+3, line=token.line, column=token.column,
+                             **({'source': token.source} if token.source else {})))
+        return 'import storage\nimport '+self.library.import_path+'\n\n'+body, rows
+
+
+def parse(source, *, source_name=None):
+    """Parse one finite candidate without consulting any library metadata."""
+    p = Parser(source, allow_imports=True, source_name=source_name)
+    p.take('module'); module = p.reference().text; p.take(';')
+    if p.token.text in ('pub', 'import', 'domain', 'resource', 'sum'):
+        fail('S_TREE_SCOPE', 'the experiment accepts one private operation declaration', p.token)
+    name = p.name(); p.take('='); target = p.reference()
+    p.take('(')
+    if p.token.text != ')':
+        fail('S_TREE_SCOPE', 'initial role bindings need a separate profile', target)
+    p.take(')')
+    count = 0
+
+    def raw_word():
+        token = p.token
+        try:
+            value = p.integer()
+        except Diagnostic:
+            fail('S_TREE_WORD', 'use an unsigned literal within 0..4294967295', token)
+        if not 0 <= value <= MAX_DOMAIN:
+            fail('S_TREE_WORD', 'authored word literals retain the Surface numeric bound', token)
+        return value
+
+    def block(depth):
+        nonlocal count
+        if depth > 32:
+            fail('S_LIMIT', 'at most 32 nested calls are supported', p.token)
+        p.take('{'); actions = []
+        while p.token.text != '}':
+            token = p.token
+            if token.text == '<eof>':
+                fail('S_SYNTAX', 'expected a closing brace', token)
+            if actions and actions[-1]['kind'] in ('call', 'return'):
+                fail('S_TREE_SCOPE', 'calls and returns terminate their sequence', token)
+            count += 1
+            if count > 256:
+                fail('S_LIMIT', 'at most 256 authored actions are supported', token)
+            if p.accept('return'):
+                p.take('('); values = []
+                if p.token.text != ')':
+                    while True:
+                        origin = p.token
+                        value = raw_word() if origin.text[0].isdigit() or origin.text == '-' else p.name().text
+                        values.append((value, origin))
+                        if p.token.text not in (',', ')'):
+                            fail('S_TREE_SCOPE', 'return literal words or named roles, not expressions', p.token)
+                        if not p.accept(','): break
+                p.take(')'); p.take(';')
+                action = dict(kind='return', token=token, values=tuple(values))
+            elif p.token.text == 'drop' and p.tokens[p.pos+1].text == '(':
+                p.take(); p.take('('); role = p.name(); p.take(')'); p.take(';')
+                action = dict(kind='drop', token=token, role=role.text)
+            else:
+                local = p.reference()
+                if p.accept(':='):
+                    if '.' in local.text:
+                        fail('S_TREE_SCOPE', 'a local binding needs a plain name', local)
+                    value = raw_word()
+                    if p.token.text != ';':
+                        fail('S_TREE_SCOPE', 'word initializers cannot contain expressions', p.token)
+                    p.take(';'); action = dict(kind='set', token=local, name=local.text, value=value)
+                else:
+                    p.take('('); bindings = {}
+                    if p.token.text != ')':
+                        while True:
+                            formal = p.name(); p.take(':'); actual = p.name()
+                            if formal.text in bindings:
+                                fail('S_DUPLICATE', 'duplicate explicit role binding', formal)
+                            bindings[formal.text] = actual.text
+                            if not p.accept(','): break
+                    p.take(')'); policy = p.take() if p.token.text == 'both' else None
+                    good = block(depth+1)
+                    if policy:
+                        if p.token.text == 'else':
+                            fail('S_TREE_POLICY', 'both already supplies each ordinary continuation', p.token)
+                        bad = good
+                    else:
+                        if not p.accept('else'):
+                            fail('S_TREE_POLICY', 'nested calls require both continuations or explicit both', local)
+                        bad = block(depth+1)
+                    action = dict(kind='call', token=local, bindings=bindings,
+                                  ok=good, err=bad, policy=policy)
+            actions.append(action)
+        end = p.take('}')
+        if not actions or actions[-1]['kind'] not in ('call', 'return'):
+            fail('S_TREE_SCOPE', 'each body needs a terminal call or return', end)
+        return tuple(actions)
+
+    arms = {}
+    if p.token.text == '{': arms['ok'] = block(0)
+    if p.accept('else'): arms['err'] = block(0)
+    if not arms: fail('S_TREE_SCOPE', 'supply an initial continuation body', p.token)
+    if p.token.text != '<eof>': fail('S_TREE_SCOPE', 'the experiment accepts one declaration', p.token)
+    return ParsedTree(module, name, target, arms, frozenset(t.text for t in p.tokens))
+
+
+def elaborate(parsed, library):
+    """Resolve omitted roles uniquely by closed type and exact root identity."""
+    def operation(token):
+        parts = token.text.split('.')
+        if library is None or len(parts) != 2 or parts[0] != 'core':
+            fail('S_TREE_SCOPE', 'select an operation in the checked Core provider', token)
+        try:
+            return project(library, parts[1])
+        except ValueError as error:
+            fail('S_TREE_BIND', str(error), token)
+
+    initial = operation(parsed.target)
+    if parsed.name.text == 'core' or 'surface_'+parsed.name.text in {'surface_export', *library.names}:
+        fail('S_TREE_SCOPE', 'private entry collides with the provider or a reserved entry', parsed.name)
+    if any(f.core_type == 'word' for f in initial.formals):
+        fail('S_TREE_SCOPE', 'initial word bindings need a separate profile', parsed.target)
+    root = Slot(initial.root, 'slice<word>')
+    slots = {root.name: root}
+    for f in initial.formals:
+        if f.name != root.name:
+            slots[f.name] = Slot(f.name, f.core_type, root if f.anchor else None)
+    initial_names = frozenset(slots)
+    reserved = set(parsed.names) | {f['name'] for proc in library.interface['procedures'] for f in proc['formals']}
+    results, positions, returned = {}, {(): parsed.target}, {}
+    expanded = 0
+
+    def declare(name, kind, anchor=None):
+        if name not in slots: slots[name] = Slot(name, kind, anchor)
+        slot = slots[name]
+        if slot.core_type != kind or slot.anchor is not anchor:
+            raise ValueError(name+': fixed frame type or exact anchor differs')
+        if len(slots) > 256: raise ValueError('at most 256 frame slots are supported')
+        return slot
+
+    def result_at(index):
+        if index not in results:
+            name = 'result_'+str(index)
+            while name in reserved: name = '_'+name
+            reserved.add(name); results[index] = declare(name, 'word')
+        return results[index]
+
+    def sequence(actions, incoming, edge, path):
+        live = set(incoming); lowered = []
+
+        def add(action, token):
+            nonlocal expanded
+            expanded += 1
+            if expanded > 256:
+                fail('S_LIMIT', 'expanded continuations exceed 256 actions', token)
+            positions[path+(len(lowered),)] = token
+            lowered.append(action)
+
+        for action in actions:
+            token = action['token']
+            code = 'S_TREE_RETURN' if action['kind'] == 'return' else 'S_TREE_BIND'
+            try:
+                if action['kind'] == 'set':
+                    slot = declare(action['name'], 'word')
+                    if slot.name in initial_names or slot in live:
+                        raise ValueError('a local cannot shadow a provider role or live slot')
+                    live.add(slot); add(dict(set=slot.name, value=action['value']), token)
+                elif action['kind'] == 'drop':
+                    slot = slots.get(action['role'])
+                    if slot not in live or slot.core_type not in ('word', 'buffer<word>'):
+                        raise ValueError('drop requires a live word or word buffer')
+                    live.remove(slot); add(dict(drop=slot.name), token)
+                elif action['kind'] == 'return':
+                    names = []
+                    for index, (value, origin) in enumerate(action['values']):
+                        if isinstance(value, int):
+                            slot = result_at(index)
+                            if slot in live: raise ValueError('result destination is already occupied')
+                            live.add(slot); add(dict(set=slot.name, value=value), origin)
+                        else:
+                            slot = slots.get(value)
+                            if slot not in live or slot is root:
+                                fail(code, 'return requires a live nonroot role', origin)
+                            if slot.core_type == 'word':
+                                target = result_at(index)
+                                if target in live: raise ValueError('result destination is already occupied')
+                                live.remove(slot); live.add(target)
+                                add(dict(move=slot.name, to=target.name), origin); slot = target
+                        names.append(slot.name)
+                    if len(names) != len(set(names)) or set(names) != {s.name for s in live if s is not root}:
+                        raise ValueError('return must retain every live duty and no unavailable role')
+                    membership = frozenset(live)
+                    if edge in returned and returned[edge] != membership:
+                        raise ValueError('outer exit leaves must return the same complete frame')
+                    returned[edge] = membership
+                    add(dict(return_=edge, roles=names), token)
+                    lowered[-1]['return'] = lowered[-1].pop('return_')
+                else:
+                    callee = operation(token); explicit = action['bindings']
+                    if not set(explicit) <= {f.name for f in callee.formals}:
+                        raise ValueError('unknown explicit callee formal')
+                    binding = {}
+                    for field in callee.formals:
+                        anchor = root if field.anchor else None
+                        if field.name == callee.root:
+                            if field.name in explicit and explicit[field.name] != root.name:
+                                raise ValueError('nested calls must retain the same exact root')
+                            slot = root
+                        elif field.name in explicit:
+                            name = explicit[field.name]
+                            if field.entry and name not in slots:
+                                raise ValueError('cannot invent an incoming role: '+name)
+                            slot = declare(name, field.core_type, anchor)
+                        elif field.entry:
+                            matches = [s for s in live if s.core_type == field.core_type and s.anchor is anchor]
+                            if len(matches) != 1:
+                                raise ValueError(field.name+': omitted input requires exactly one matching live role')
+                            slot = matches[0]
+                        else:
+                            slot = declare(field.name, field.core_type, anchor)
+                        binding[field.name] = slot
+                    bound = callee.bind(binding)
+                    good, bad = bound.advance(live, 'ok'), bound.advance(live, 'err')
+                    if action['policy'] and good != bad:
+                        fail('S_TREE_POLICY', 'both requires identical complete post-call frames', action['policy'])
+                    callpath = path+(len(lowered),)
+                    child = dict(call=callee.procedure, actuals={k:s.name for k,s in binding.items()})
+                    for outcome, after in (('ok', good), ('err', bad)):
+                        positions[callpath+(outcome,)] = token
+                        child[outcome] = sequence(action[outcome], after, edge, callpath+(outcome,))
+                    add(child, token)
+            except ValueError as error:
+                fail(code, str(error), token)
+        return lowered
+
+    bound = initial.bind({f.name: slots[f.name] for f in initial.formals})
+    entry = frozenset(slots[n] for n in initial.roles('entry'))
+    arms = {}; identity = tuple(edge for edge in ('ok', 'err') if edge not in parsed.arms)
+    for edge in ('ok', 'err'):
+        after = bound.advance(entry, edge); positions[(edge,)] = parsed.target
+        if edge in parsed.arms:
+            arms[edge] = sequence(parsed.arms[edge], after, edge, (edge,))
+        else:
+            arms[edge] = [{'return': edge, 'roles': [n for n in initial.roles(edge) if n != root.name]}]
+            positions[(edge, 0)] = parsed.target
+    try:
+        plan = derive(library, initial.procedure, arms,
+                      result_words=[results[i].name for i in sorted(results)])
+    except ValueError as error:
+        fail('S_TREE_PLAN', str(error), parsed.name)
+    return TreeProbe(parsed, library, plan, positions, identity)
+
+
+def probe(source, library, *, source_name=None):
+    return elaborate(parse(source, source_name=source_name), library)

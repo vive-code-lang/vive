@@ -172,7 +172,7 @@ def derive(library, operation, arms, *, result_words=()):
                     tuple(slots.values()), good, bad, result_words)
 
 
-def emit_private(plan, entry):
+def emit_private(plan, entry, *, origins=None):
     """Flatten the checked tree to ordinary Core calls and explicit labels."""
     if not isinstance(entry, str) or not NAME.fullmatch(entry):
         raise ValueError('invalid private tree entry')
@@ -185,33 +185,40 @@ def emit_private(plan, entry):
     fields = ' '.join(ids[f.name]+('' if f.entry else '?')+':'+f.core_type+
                       ('@'+ids[f.anchor] if f.anchor else '') for f in plan.boundary.formals)
     roles = lambda edge: ' '.join(ids[name] for name in plan.boundary.roles(edge))
-    lines = [f'private proc {target} in {fields} ok {roles("ok")} err {roles("err")}']
+    lines = []
+
+    def append(line, path=()):
+        lines.append(line)
+        if origins is not None: origins[len(lines)] = path
+
+    append(f'private proc {target} in {fields} ok {roles("ok")} err {roles("err")}')
     locals_ = [ids[s.name]+':'+typed(s) for s in plan.slots if s.name not in names]
     if locals_:
-        lines.append('  locals '+' '.join(locals_))
+        append('  locals '+' '.join(locals_))
     counter = 0
 
-    def emit_call(procedure, actuals, good, bad):
+    def emit_call(procedure, actuals, good, bad, path=()):
         nonlocal counter
         if target == procedure:
             raise ValueError('private tree entry collides with a provider')
         label = 'tree_'+str(counter)
         counter += 1
-        lines.append(f'  call {procedure} {" ".join(ids[name] for name in actuals)} -> {label}_ok {label}_err')
+        append(f'  call {procedure} {" ".join(ids[name] for name in actuals)} -> {label}_ok {label}_err', path)
         for edge, actions in (('ok', good), ('err', bad)):
-            lines.append(label+'_'+edge+':')
-            for action in actions:
+            append(label+'_'+edge+':', path+(edge,))
+            for index, action in enumerate(actions):
+                origin = path+(edge, index)
                 if isinstance(action, Call):
                     emit_call(action.bound.plan.procedure, [s.name for s in action.bound.slots],
-                              action.ok, action.err)
+                              action.ok, action.err, origin)
                 elif action[0] == 'set':
-                    lines.append(f'  set {ids[action[1]]} {action[2]}')
+                    append(f'  set {ids[action[1]]} {action[2]}', origin)
                 elif action[0] == 'drop':
-                    lines.append('  drop '+ids[action[1]])
+                    append('  drop '+ids[action[1]], origin)
                 elif action[0] == 'move':
-                    lines.append('  move '+ids[action[1]]+' '+ids[action[2]])
+                    append('  move '+ids[action[1]]+' '+ids[action[2]], origin)
                 else:
-                    lines.append('  return '+action[1])
+                    append('  return '+action[1], origin)
 
     emit_call(plan.initial.procedure, [f.name for f in plan.initial.formals], plan.ok, plan.err)
     return '\n'.join(lines+['end', ''])
