@@ -5,6 +5,8 @@ from pathlib import Path
 import unittest
 from surface.tests.operations.settlement.evidence import validate
 from surface.tests.operations.settlement.nested.source.ordering.evidence import validate as order
+from surface.tests.operations.settlement.nested.source.evidence import validate_edits
+from surface.tests.operations.settlement.nested.continuations import validate as forced
 
 RESULTS=Path(__file__).resolve().parents[2]/'docs/spec/results'
 
@@ -17,6 +19,22 @@ def replay(row):
     return {**base,**row['replace_top_level'],'commands':[{**c,**fields.get(c['label'],{})} for c in base['commands']]}
 
 class OperationNamedResultEvidence(unittest.TestCase):
+    def test_actual_provider_edits_keep_every_new_duty_and_explicit_repair(self):
+        row=read('surface-named-result-edits.json')
+        self.assertEqual(set(row['replace_top_level']),{'source_revision','core_tools_built_from','contracts','source_form'})
+        run=replay(row);validate_edits(run,named_results=True)
+        changed=deepcopy(run)
+        changed['contracts'][0]['outer']['ok'].reverse()
+        with self.assertRaises(AssertionError):validate_edits(changed,named_results=True)
+
+    def test_real_forced_exits_retain_negative_policy_controls(self):
+        row=read('surface-named-result-refusals.json')
+        self.assertEqual(set(row['replace_top_level']),{'source_revision','core_tools_built_from','scope'})
+        run=replay(row);forced(run,source=True,named_results=True)
+        changed=deepcopy(run)
+        changed['commands']=[c for c in run['commands'] if not c['label'].startswith('wrong-close-refusal-result')]
+        with self.assertRaises((AssertionError,KeyError)):forced(changed,source=True,named_results=True)
+
     def test_five_profiles_preserve_independent_native_lifecycle_observations(self):
         record=read('surface-named-result-runtime.json')
         self.assertEqual(record['status'],'passed')

@@ -1,0 +1,214 @@
+{
+  "status": "passed",
+  "format": "lossless normalized command/observation replay",
+  "base_report": "surface-nested-source-edits.json",
+  "replace_top_level": {
+    "source_revision": "5f28c8ebe189ead5b149b30d29ebc01eb67dfc80",
+    "core_tools_built_from": "5f28c8ebe189ead5b149b30d29ebc01eb67dfc80",
+    "contracts": [
+      {
+        "engine": "interpreted",
+        "stage": "before",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "following"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "interpreted",
+        "stage": "repaired",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "following"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "interpreted",
+        "stage": "renamed-inferred",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "following"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "interpreted",
+        "stage": "renamed-explicit",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "following"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "interpreted",
+        "stage": "ambiguity-repaired",
+        "outer": {
+          "entry": [
+            "slot",
+            "first",
+            "second"
+          ],
+          "ok": [
+            "slot",
+            "second",
+            "reused"
+          ],
+          "err": [
+            "slot",
+            "first",
+            "second"
+          ]
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "before",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "following"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "repaired",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "following"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "renamed-inferred",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "following"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "renamed-explicit",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "following"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "ambiguity-repaired",
+        "outer": {
+          "entry": [
+            "slot",
+            "first",
+            "second"
+          ],
+          "ok": [
+            "slot",
+            "second",
+            "reused"
+          ],
+          "err": [
+            "slot",
+            "first",
+            "second"
+          ]
+        }
+      }
+    ],
+    "source_form": "named-success-results"
+  }
+}

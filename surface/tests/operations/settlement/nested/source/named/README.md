@@ -70,8 +70,8 @@ O0/O2/fatal ASan/UBSan. It does **not** use public Surface admission.
 
 Reports: `surface-named-result-runtime.json`, `surface-named-result-order.json`
 and its lossless `surface-named-membership-order.json` replay under
-`docs/spec/results/`. New provider-edit, forced-branch and complete-cost
-qualification remain next; no aggregate efficiency gate is claimed.
+`docs/spec/results/`. Fresh provider-edit and forced-branch qualification follow below; no aggregate
+efficiency gate is claimed.
 
 ## Cost result: retain as a control
 
@@ -94,3 +94,19 @@ notation with an explicit shape, or ordinary named local transfer. None is
 adopted yet. Each must preserve bare membership, all duties, full-width words,
 provider-edit behavior and independent observations; shortening punctuation alone
 cannot establish aggregate success. Public admission stays closed.
+
+## Fresh provider edits and real refusal branches
+
+At matching source/tools `5f28c8eb`, both declaration-query engines pass the
+24 actual query/check receipts, eight source refusals and ten repaired contracts.
+New provider outputs cannot disappear, a renamed formal invalidates stale explicit
+bindings, changed exit custody invalidates `both`, and same-type caller duties
+require explicit selection. The two-duty fixture takes both duties from its
+caller; it never mints authority. This receiver checks admission, not native I/O.
+
+Actual copied-provider refusal bodies separately pass 30 Reference/180 native
+observations plus 14/14 wrong-policy controls, with leak checks and fatal
+ASan/UBSan. Their complete command/observation receipts match the earlier
+independent source receiver apart from the source/tool/scope labels. Reports are
+`surface-named-result-edits.json` and `surface-named-result-refusals.json`.
+These extend the correctness control; the failed size gate remains unchanged.

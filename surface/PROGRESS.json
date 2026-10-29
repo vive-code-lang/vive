@@ -305,13 +305,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Extend named-control provider-edit and forced-exit qualification without changing the independent oracles",
+      "Compare less repetitive result declarations against the now-qualified named correctness control",
       "Compare compact result declaration alternatives; preserve old membership, complete custody and stable typed outputs",
       "Qualify and recount the chosen candidate with identical source/context controls before a paired admission edition; paid cohort remains stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "676edd1378a56414ba874eebc25673ed03c00347",
+    "published_checkpoint": "1c673884816c663b75564fdfd6ba9a297ea4c814",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -474,7 +474,15 @@
           ],
           "minimum_gate_passed": false,
           "public_admission": false,
-          "next": "Keep correctness control; compare compact result schemas while extending provider-edit/forced-exit tests."
+          "next": "Keep correctness control; compare compact result schemas while extending provider-edit/forced-exit tests.",
+          "provider_and_forced_source": "5f28c8eb",
+          "provider_edit_report": "docs/spec/results/surface-named-result-edits.json",
+          "forced_exit_report": "docs/spec/results/surface-named-result-refusals.json",
+          "actual_query_check_receipts": 24,
+          "source_refusals": 8,
+          "forced_reference": 30,
+          "forced_native": 180,
+          "forced_mutants_each": 14
         }
       }
     }

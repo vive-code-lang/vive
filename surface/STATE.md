@@ -78,8 +78,9 @@ The new `surface-named-result-*.json` records retain those actual receipts.
 Its full source recount at `26f93d33` yields only 1.61x–1.94x, below the minimum
 2x in every client. Keep it as a correctness control; the next design comparison
 must remove repeated result notation without silently changing membership or
-hiding context costs. Further provider edits and forced branch tests remain
-required before any candidate admission. Paid authoring remains stopped.
+hiding context costs. Fresh provider edits at `5f28c8eb` now pass 24 actual query/check receipts and
+eight source refusals; actual callee refusal bodies pass 30 Reference/180 native
+plus 14/14 policy controls. The next spelling must repeat these gates. Paid authoring remains stopped.
 
 ### Earlier internal-plan checkpoints
 
