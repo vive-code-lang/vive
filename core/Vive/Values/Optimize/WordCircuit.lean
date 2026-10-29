@@ -27,9 +27,10 @@ abbrev Build := StateT Graph Option
 
 /-- Intern an input or gate once and keep earlier IDs stable. -/
 def intern (node : Node) : Build Lane := modifyGetThe Graph fun g =>
-  if let some i := g.ids[node]? then (.node i,g) else
-    let i := g.nodes.size
-    (.node i,{ nodes := g.nodes.push node, ids := g.ids.insert node i })
+  let entry := g.ids.getThenInsertIfNew? node g.nodes.size
+  match entry.1 with
+  | some i => (.node i,{ g with ids := entry.2 })
+  | none => (.node g.nodes.size,⟨g.nodes.push node,entry.2⟩)
 
 inductive Word where
   | constant (value : UInt64)
