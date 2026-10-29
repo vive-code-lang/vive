@@ -16,6 +16,7 @@
     "optimized": "15 roots, 12 cursors closed, 8 close retries, 6 early polls, 3 resident drains, 3 refused replies, 0 live",
     "sanitized": "15 roots, 12 cursors closed, 8 close retries, 6 early polls, 3 resident drains, 3 refused replies, 0 live"
   },
+  "observer_counts": "The original host output calls the reply receiver’s close_full counter resident drains. It counts three close refusals with resident replies per profile. The source subsequently drains the returned tickets.",
   "cases": {
     "native_success_per_profile": 12,
     "denied_per_profile": [
