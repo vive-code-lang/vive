@@ -1,0 +1,75 @@
+import @LIB@
+
+private proc reserve_work in seq:Deque<@T@> extra:word turns:word ok = err =
+  locals item:@T@ i:word
+  eq turns 0 -> reserve exchange
+reserve:
+  call @RESERVE@<@T@> seq extra ?
+  return ok
+exchange:
+  set i 0
+next:
+  lt i turns else done
+  call deque_pop_front<@T@> seq item else refused
+  call deque_push_back<@T@> seq item else bad_item
+  add i i 1
+  jump next
+done:
+  return ok
+bad_item:
+  drop item
+refused:
+  return err
+end
+
+proc bench_reserve in out:mutbytes n:word cap:word pivot:word extra:word turns:word result?:word ok = result err =
+  locals seq:Deque<@T@> view:ref<Deque<@T@>> item:@T@ i:word tag:word tail:word actual:word at:word
+  call deque_init<@T@> seq cap else failed
+  set i 0
+fill:
+  lt i n else measure
+  set tag i
+  lt i pivot -> front_id make
+front_id:
+  sub tag pivot i
+  sub tag tag 1
+make:
+  @MAKE@
+  lt i pivot -> front back
+front:
+  call deque_push_front<@T@> seq item -> placed bad_item
+back:
+  call deque_push_back<@T@> seq item -> placed bad_item
+placed:
+  add i i 1
+  jump fill
+measure:
+  call reserve_work seq extra turns else discard
+  ref.local view seq
+  call deque_capacity_ref<@T@> view actual else bad_view
+  drop view
+  set i n
+drain:
+  eq i 0 -> done take
+take:
+  call deque_pop_back<@T@> seq item else discard
+  @READ@
+  drop item
+  sub i i 1
+  shl at i 3
+  bytes.write out at u64le tag else discard
+  jump drain
+done:
+  drop seq
+  set result actual
+  return ok
+bad_view:
+  drop view
+  jump discard
+bad_item:
+  drop item
+discard:
+  drop seq
+failed:
+  return err
+end
