@@ -40,7 +40,7 @@ broken:
   return err
 end
 
-private proc full_visits<M> in iter:BTreeIterMut<word,owner,M,BTreeFull> image:owner mask:word limit:word replace:word tree?:BTreeMap<word,owner> ok image mask limit replace tree err iter image mask limit
+private proc full_visits<M> in iter:BTreeIterMut<word,owner,M,BTreeFull> image:owner mask:word limit:word replace:word tree?:BTreeMap<word,owner> ok image mask limit replace tree err iter image mask limit replace
   locals view:ref<BTreeIterMut<word,owner,M,BTreeFull>> entry:BTreeMutEntry<word,owner,M,BTreeFull> value:owner i:word key:word total:word left:word expected:word
   ref.local view iter
   call btree_iter_mut_len<word,owner,M> view total else bad_view
@@ -80,7 +80,7 @@ broken:
   return err
 end
 
-private proc bounded_visits in iter:BTreeIterMut<word,owner,BTreePairs,BTreeBounded> image:owner mask:word limit:word replace:word tree?:BTreeMap<word,owner> ok image mask limit replace tree err iter image mask limit
+private proc bounded_visits in iter:BTreeIterMut<word,owner,BTreePairs,BTreeBounded> image:owner mask:word limit:word replace:word tree?:BTreeMap<word,owner> ok image mask limit replace tree err iter image mask limit replace
   locals entry:BTreeMutEntry<word,owner,BTreePairs,BTreeBounded> held:ref<BTreeMutEntry<word,owner,BTreePairs,BTreeBounded>> key:ref<word> value:owner i:word raw:word
   set i 0
 again:
