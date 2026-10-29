@@ -23,6 +23,13 @@ def Ty.requiresUniqueActual : Ty → Bool
 -- Generate the equations here so importing proofs can reuse this module's matcher.
 attribute [local simp] Ty.requiresUniqueActual
 
+/-- A transfer between two byte parameters inherits separation when its destination
+    is exclusive. Using the same mutable parameter twice gives no such fact. -/
+def ByteRanges.separateArgs (d : Proc) (src dst : Nat) : Bool :=
+  match d.args[src]?, d.args[dst]? with
+  | some a, some b => src != dst && a.ty.isByteView && b.ty == .mutbytes
+  | _, _ => false
+
 /-- A prefix ends exactly at its count, even when the caller supplies that count. -/
 def windowBefore (start count next : Arg) : Bool :=
   decide (start = .lit 0 ∧ count = next) || match start, count, next with

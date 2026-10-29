@@ -8,7 +8,7 @@ import Vive.Values.Native.Statement
 import Vive.Values.Native.ForeignWorker
 import Vive.Values.PackedLane
 import Vive.Values.BytePrefix
-import Vive.Values.ByteCalls
+import Vive.Values.Check.CallAccess
 import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs.Select
