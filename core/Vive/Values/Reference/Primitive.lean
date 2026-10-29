@@ -145,23 +145,24 @@ def release (v : Value) (mem : Memory) : Memory :=
   | .word _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
   | .opaque identity token => { mem with hostReleased := mem.hostReleased.push (identity, token) }
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
-  | .record fields => fields.attach.foldr (fun x m => release x.1 m) mem
-  | .buffer cap elems => elems.attach.foldr (fun x m => release x.1 m) { mem with held := mem.held - cap }
-  | .compact cap c => c.contents.attach.foldr (fun x m => release x.1 m) { mem with held := mem.held - cap }
+  | .record fields => fields.foldr (fun v m => release v m) mem
+  | .buffer cap elems => elems.foldr (fun v m => release v m) { mem with held := mem.held - cap }
+  | .compact cap c => (wfParam c.contents).foldr (fun v m => release v m) { mem with held := mem.held - cap }
   | .indexed _ cells =>
-    cells.attach.foldr (fun ⟨cell, _⟩ m => match cell with
+    cells.foldr (fun cell m => match _selected : cell with
       | none => m
-      | some x => release x m) { mem with held := mem.held - cells.size }
+      | some v => release v m) { mem with held := mem.held - cells.size }
 termination_by sizeOf v
 decreasing_by
-  · have h := List.sizeOf_lt_of_mem x.2
+  · have h := List.sizeOf_lt_of_mem (as := fields) (a := v) (by assumption)
     simp +arith
     omega
-  · have h := Array.sizeOf_lt_of_mem x.2
+  · have h := Array.sizeOf_lt_of_mem (as := elems) (a := v) (by assumption)
     simp +arith
     omega
-  · exact compactMemberSize _ _ x.2
-  · have h := Array.sizeOf_lt_of_mem (as := cells) (a := some x) (by assumption)
+  · exact compactMemberSize _ _ (by assumption)
+  · have h := Array.sizeOf_lt_of_mem (as := cells) (a := some v)
+      (by simpa [← _selected] using ‹cell ∈ cells›)
     simp +arith at h ⊢
     omega
 

@@ -61,12 +61,10 @@ private theorem release_children (v : Value) (m : Memory) :
       match slot with | none => state | some x => release x state
     let initial := { m with held := m.held - cells.size }
     calc
-      _ = cells.attach.foldr (fun x state => step x.val state) initial cells.size := by
-        congr 1
-        funext x state
-        obtain ⟨_ | v, h⟩ := x <;> rfl
       _ = cells.foldr step initial := by
-        simpa only [Array.size_attach] using (Array.foldr_attach (xs := cells) (f := step) (b := initial))
+        apply congrArg (fun op : Option Value → Memory → Memory => cells.foldr op initial)
+        funext slot state
+        cases slot <;> rfl
       _ = _ := by rw [← Array.foldr_toList]; exact fold_optional _ _
 
 private theorem collect_applies (entries : List (Value × Inventory)) (own : Inventory) (m : Memory)
@@ -111,14 +109,14 @@ theorem inventory_exists (v : Value) : ∃ t, Holds v t := by
   intro x m
   induction x, m using release.induct <;> apply from_children
   all_goals try (solve | simp [children])
-  case case9 m fields ih => exact fun x h => ih ⟨x, h⟩ {}
-  case case10 m cap elems ih => exact fun x h => ih ⟨x, by simpa [children] using h⟩ {}
-  case case11 m cap cursor ih => exact fun x h => ih ⟨x, h⟩ {}
+  case case9 m fields ih => exact fun x h => ih {} x h
+  case case10 m cap elems ih => exact fun x h => ih {} x (by simpa [children] using h)
+  case case11 m cap cursor ih => exact fun x h => ih {} x h
   case case12 m count cells ih =>
     intro x h
     obtain ⟨slot, hs, eq⟩ := List.mem_filterMap.mp h
     change slot = some x at eq
-    exact ih {} x (by simpa [eq] using hs)
+    exact ih {} (some x) (by simpa [eq] using hs) x rfl
 
 /-- Order of live slots actually visited when unwinding these frames. -/
 def unwindValues (frames : List Machine.Frame) :=
