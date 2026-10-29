@@ -574,7 +574,7 @@ def main():
                     allocation_scope="all adapter scratch allocations denied separately; zlib uses its own allocator" if driver else None,
                     format_scope="all 15 static PNG color type/depth combinations; ordinary or Adam7, RGBA8 output",
                     source_files=["ports/ffmpeg/png_file.vive","ports/ffmpeg/png_file_raster.vive",
-                                  "ports/ffmpeg/png_file_samples.vive",
+                                  "ports/ffmpeg/png_file_samples.vive","core/std/crc32_step.vive",
                                   "ports/ffmpeg/png.vive","ports/ffmpeg/png_file.c","ports/ffmpeg/image.c"],
                     os=platform.platform(),compiler=subprocess.check_output([args.cc,"--version"],text=True).splitlines()[0])
         if args.cli:
