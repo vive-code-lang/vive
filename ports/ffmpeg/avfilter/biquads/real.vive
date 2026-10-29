@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Samples in S16P and FLTP use binary32 arithmetic in FFmpeg. S32P and DBLP
+# use binary64. Each concrete row supplies a fixed precision.
+proc biquad_add in single:word a:word b:word out?:word ok = out err =
+  locals x32:f32 y32:f32 x64:f64 y64:f64
+  eq single 0 -> wide narrow
+wide:
+  fp.from_bits x64 a
+  fp.from_bits y64 b
+  fp.add x64 x64 y64
+  fp.bits out x64
+  return ok
+narrow:
+  fp.from_bits x32 a ?
+  fp.from_bits y32 b ?
+  fp.add x32 x32 y32
+  fp.bits out x32
+  return ok
+end
+
+proc biquad_sub in single:word a:word b:word out?:word ok = out err =
+  locals x32:f32 y32:f32 x64:f64 y64:f64
+  eq single 0 -> wide narrow
+wide:
+  fp.from_bits x64 a
+  fp.from_bits y64 b
+  fp.sub x64 x64 y64
+  fp.bits out x64
+  return ok
+narrow:
+  fp.from_bits x32 a ?
+  fp.from_bits y32 b ?
+  fp.sub x32 x32 y32
+  fp.bits out x32
+  return ok
+end
+
+proc biquad_mul in single:word a:word b:word out?:word ok = out err =
+  locals x32:f32 y32:f32 x64:f64 y64:f64
+  eq single 0 -> wide narrow
+wide:
+  fp.from_bits x64 a
+  fp.from_bits y64 b
+  fp.mul x64 x64 y64
+  fp.bits out x64
+  return ok
+narrow:
+  fp.from_bits x32 a ?
+  fp.from_bits y32 b ?
+  fp.mul x32 x32 y32
+  fp.bits out x32
+  return ok
+end
+
+proc biquad_product_sum in single:word x:word a:word y:word b:word sum?:word ok = sum err =
+  locals left:word right:word
+  call biquad_mul single x a left ?
+  call biquad_mul single y b right ?
+  call biquad_add single left right sum ?
+  return ok
+end

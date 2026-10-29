@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_io.vive
+
+proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
+  eq big 0 -> little network
+little: bytes.read value src offset u64le ?
+  return ok
+network: bytes.read value src offset u64be ?
+  return ok
+end
+
+proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
+  eq big 0 -> little network
+little: bytes.write dst offset u64le value ?
+  return ok
+network: bytes.write dst offset u64be value ?
+  return ok
+end

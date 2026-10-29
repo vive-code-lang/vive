@@ -1,0 +1,253 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import sample_io.vive
+
+proc coefficients in dst:mutbytes big:word x:f64 y:f64 z:f64 ok = err =
+  locals bits:word
+  fp.bits bits x
+  call write_u64_order dst 0 big bits ?
+  fp.bits bits y
+  call write_u64_order dst 8 big bits ?
+  fp.bits bits z
+  call write_u64_order dst 16 big bits ?
+  return ok
+end
+
+# The native math library supplies exp(-w0) for one pole and cos(w0) for two.
+proc biquad_pass_coefficients in a:mutbytes b:mutbytes high:word poles:word trig_bits:word alpha_bits:word big:word ok = err =
+  locals n:word one:f64 zero:f64 two_bits:f64 trig:f64 alpha:f64 a0:f64 a1:f64 a2:f64 b0:f64 b1:f64 b2:f64
+  bytes.len n a
+  le 24 n ?
+  bytes.len n b
+  le 24 n ?
+  le high 1 ?
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits zero 0
+  fp.from_bits two_bits 0x4000000000000000
+  fp.from_bits trig trig_bits
+  eq poles 1 -> single two
+single:
+  fp.neg a1 trig
+  eq high 1 -> single_high single_low
+single_low:
+  # The native filter subtracts the original exponential on this path.
+  # Keeping its sign separate from a1 preserves the stored NaN payload.
+  fp.sub b0 one trig
+  fp.from_bits b1 0
+  jump single_store
+single_high:
+  fp.add b0 one trig
+  fp.div b0 b0 two_bits
+  fp.neg b1 b0
+single_store:
+  call coefficients a big one a1 zero ?
+  fp.from_bits b2 0
+  call coefficients b big b0 b1 b2 ?
+  return ok
+two:
+  eq poles 2 ?
+  fp.from_bits alpha alpha_bits
+  fp.add a0 one alpha
+  fp.from_bits a1 0xc000000000000000
+  fp.mul a1 a1 trig
+  fp.sub a2 one alpha
+  eq high 1 -> double_high double_low
+double_low:
+  fp.sub b1 one trig
+  jump double_store
+double_high:
+  fp.add b1 one trig
+double_store:
+  fp.div b0 b1 two_bits
+  eq high 1 -> negate_middle output
+negate_middle:
+  fp.neg b1 b1
+output:
+  # The two outer feed-forward coefficients have the same stored bits.
+  fp.bits n b0
+  fp.from_bits b2 n
+  call coefficients a big a0 a1 a2 ?
+  call coefficients b big b0 b1 b2 ?
+  return ok
+end
+
+# Bandpass uses alpha at its peak or sin(w0)/2 for constant skirt gain.
+proc biquad_band_coefficients in a:mutbytes b:mutbytes shape:word cosine:word sine:word alpha_bits:word big:word ok = err =
+  locals n:word one:f64 zero:f64 alpha:f64 trig:f64 a0:f64 a1:f64 a2:f64 b0:f64 b2:f64
+  bytes.len n a
+  le 24 n ?
+  bytes.len n b
+  le 24 n ?
+  le shape 2 ?
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits zero 0
+  fp.from_bits alpha alpha_bits
+  fp.from_bits trig cosine
+  fp.add a0 one alpha
+  fp.from_bits a1 0xc000000000000000
+  fp.mul a1 a1 trig
+  fp.sub a2 one alpha
+  call coefficients a big a0 a1 a2 ?
+  eq shape 2 -> reject pass
+reject:
+  call coefficients b big one a1 one ?
+  return ok
+pass:
+  eq shape 1 -> skirt peak
+skirt:
+  # The native Clang filter scales the sine independently by +0.5 and -0.5.
+  fp.from_bits trig sine
+  fp.from_bits b0 0x3fe0000000000000
+  fp.mul b0 b0 trig
+  fp.from_bits b2 0xbfe0000000000000
+  fp.mul b2 trig b2
+  jump store
+peak:
+  fp.from_bits b0 alpha_bits
+  fp.neg b2 b0
+store:
+  call coefficients b big b0 zero b2 ?
+  return ok
+end
+
+# The two-pole allpass numerator is the denominator in reverse order.
+proc biquad_allpass_coefficients in a:mutbytes b:mutbytes order:word trig_bits:word alpha_bits:word big:word ok = err =
+  locals n:word one:f64 zero:f64 trig:f64 alpha:f64 a0:f64 a1:f64 a2:f64 den:f64
+  bytes.len n a
+  le 24 n ?
+  bytes.len n b
+  le 24 n ?
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits zero 0
+  fp.from_bits trig trig_bits
+  eq order 1 -> single two
+single:
+  fp.from_bits a1 0xbff0000000000000
+  fp.add a1 a1 trig
+  fp.add den trig one
+  fp.div a1 a1 den
+  call coefficients a big one a1 zero ?
+  call coefficients b big a1 one zero ?
+  return ok
+two:
+  eq order 2 ?
+  fp.from_bits alpha alpha_bits
+  fp.add a0 one alpha
+  fp.from_bits a1 0xc000000000000000
+  fp.mul a1 a1 trig
+  fp.sub a2 one alpha
+  call coefficients a big a0 a1 a2 ?
+  call coefficients b big a2 a1 a0 ?
+  return ok
+end
+
+# The first three coefficients share the same Q and tangent computation.
+proc zdf_taps in a:mutbytes big:word g:f64 k:f64 ok = err =
+  locals one:f64 a0:f64 a1:f64 a2:f64
+  fp.from_bits one 0x3ff0000000000000
+  fp.add a0 g k
+  fp.mul a0 g a0
+  fp.add a0 one a0
+  fp.div a0 one a0
+  fp.mul a1 g a0
+  fp.mul a2 g a1
+  call coefficients a big a0 a1 a2 ?
+  return ok
+end
+
+proc biquad_equalizer_coefficients in a:mutbytes b:mutbytes cosine:word alpha_bits:word gain_bits:word big:word ok = err =
+  locals n:word one:f64 gain:f64 alpha:f64 trig:f64 feedback:f64 feedforward:f64 middle:f64 a0:f64 a2:f64 b0:f64 b2:f64
+  bytes.len n a
+  le 24 n ?
+  bytes.len n b
+  le 24 n ?
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits gain gain_bits
+  fp.from_bits alpha alpha_bits
+  fp.from_bits trig cosine
+  fp.div feedback alpha gain
+  fp.mul feedforward alpha gain
+  fp.from_bits middle 0xc000000000000000
+  fp.mul middle middle trig
+  fp.add a0 one feedback
+  fp.sub a2 one feedback
+  fp.add b0 one feedforward
+  fp.sub b2 one feedforward
+  call coefficients a big a0 middle a2 ?
+  call coefficients b big b0 middle b2 ?
+  return ok
+end
+
+proc biquad_equalizer_zdf in a:mutbytes m:mutbytes tangent:word quality:word gain_bits:word big:word ok = err =
+  locals n:word g:f64 q:f64 gain:f64 one:f64 zero:f64 k:f64 mid:f64
+  bytes.len n a
+  le 24 n ?
+  bytes.len n m
+  le 24 n ?
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits zero 0
+  fp.from_bits g tangent
+  fp.from_bits q quality
+  fp.from_bits gain gain_bits
+  fp.mul k q gain
+  fp.div k one k
+  call zdf_taps a big g k ?
+  fp.mul mid gain gain
+  fp.sub mid mid one
+  fp.mul mid k mid
+  call coefficients m big one mid zero ?
+  return ok
+end
+
+# Shapes select lowpass, highpass, peak bandpass, skirt bandpass, bandreject, or allpass.
+proc biquad_pass_zdf in a:mutbytes m:mutbytes shape:word tangent:word quality:word big:word ok = err =
+  locals n:word g:f64 q:f64 k:f64 one:f64 m0:f64 m1:f64 m2:f64
+  bytes.len n a
+  le 24 n ?
+  bytes.len n m
+  le 24 n ?
+  le shape 5 ?
+  fp.from_bits g tangent
+  fp.from_bits q quality
+  fp.from_bits one 0x3ff0000000000000
+  fp.div k one q
+  call zdf_taps a big g k ?
+  eq shape 0 -> lowpass other
+other:
+  eq shape 1 -> highpass band
+lowpass:
+  fp.from_bits m0 0
+  fp.from_bits m1 0
+  fp.from_bits m2 0x3ff0000000000000
+  jump store
+highpass:
+  fp.from_bits m0 0x3ff0000000000000
+  fp.neg m1 k
+  fp.from_bits m2 0xbff0000000000000
+  jump store
+band:
+  fp.from_bits m2 0
+  eq shape 5 -> allpass reject_check
+allpass:
+  fp.from_bits m0 0x3ff0000000000000
+  fp.from_bits m1 0xc000000000000000
+  fp.mul m1 m1 k
+  jump store
+reject_check:
+  eq shape 4 -> reject pass
+reject:
+  fp.from_bits m0 0x3ff0000000000000
+  fp.neg m1 k
+  jump store
+pass:
+  fp.from_bits m0 0
+  eq shape 3 -> skirt peak
+skirt:
+  fp.from_bits m1 0x3ff0000000000000
+  jump store
+peak:
+  fp.bits n k
+  fp.from_bits m1 n
+store:
+  call coefficients m big m0 m1 m2 ?
+  return ok
+end
