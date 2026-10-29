@@ -158,11 +158,12 @@ private proc cell_link in links:ref<Vector<word>> val i:word next?:word ok = nex
   return ok
 end
 
-private proc find_cell<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> hash:word i?:word prev?:word ok = i prev err =
+private proc find_cell<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> hash:word i?:word prev?:word group?:word ok = i prev group err = group
   locals index:ref<slots<HashMap<word,word>>> cells:ref<slots<KeyValue<K,V>>> links:ref<Vector<word>> item:ref<KeyValue<K,V>> key:ref<K> head:word equal:word current:word
   ref.field index map index
   call group_head index hash head else missing
   drop index
+  set group head
   ref.field cells map cells
   ref.field links map links
   set prev 0
@@ -192,6 +193,7 @@ exhausted:
   drop prev
   return err
 missing:
+  set group 0
   drop index
   return err
 broken:
@@ -226,11 +228,11 @@ refused:
 end
 
 proc policy_map_try_insert<K:key,V,P> in map:PolicyMap<K,V,P> key:K value:V duplicate?:word ok map err map key value duplicate
-  locals state:ref<PolicyMap<K,V,P>> query:ref<K> index:slots<HashMap<word,word>> cells:slots<KeyValue<K,V>> links:Vector<word> top:word free:word builder:P dirs:ref<slots<HashMap<word,word>>> nexts:ref<Vector<word>> pair:KeyValue<K,V> hash:word i:word previous:word old_head:word new_head:word new_free:word one:word
+  locals state:ref<PolicyMap<K,V,P>> query:ref<K> index:slots<HashMap<word,word>> cells:slots<KeyValue<K,V>> links:Vector<word> top:word free:word builder:P dirs:ref<slots<HashMap<word,word>>> storage:ref<slots<KeyValue<K,V>>> cap:word used:word initialized:word nexts:ref<Vector<word>> pair:KeyValue<K,V> hash:word i:word previous:word old_head:word new_head:word new_free:word one:word
   ref.local state map
   ref.local query key
   call policy_digest<K,V,P> state query hash else no_digest
-  call find_cell<K,V,P> state query hash i previous -> exists vacant
+  call find_cell<K,V,P> state query hash i previous old_head -> exists vacant
 exists:
   drop query
   drop state
@@ -243,16 +245,22 @@ no_digest:
   return err
 vacant:
   drop query
+  ref.field dirs state index
+  slots.len initialized dirs
+  drop dirs
+  ref.field storage state cells
+  slots.capacity cap storage
+  slots.len used storage
+  drop storage
   drop state
+  eq initialized 0 -> grow capacity
+capacity:
+  lt used cap -> open grow
+grow:
   set one 1
   call policy_map_reserve<K,V,P> map one else refused
+open:
   unpack map index cells links top free builder
-  ref.local dirs index
-  call group_head dirs hash old_head -> head absent
-absent:
-  set old_head 0
-head:
-  drop dirs
   eq free 0 -> unused reused
 unused:
   set i top
@@ -292,9 +300,9 @@ invalid:
 end
 
 proc policy_map_get_key_value<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok = key value err =
-  locals cells:ref<slots<KeyValue<K,V>>> item:ref<KeyValue<K,V>> hash:word i:word previous:word
+  locals cells:ref<slots<KeyValue<K,V>>> item:ref<KeyValue<K,V>> hash:word i:word previous:word group:word
   call policy_digest<K,V,P> map query hash ?
-  call find_cell<K,V,P> map query hash i previous ?
+  call find_cell<K,V,P> map query hash i previous group ?
   ref.field cells map cells
   slots.borrow item cells i else invalid
   ref.field key item key
@@ -307,10 +315,10 @@ invalid:
 end
 
 proc policy_map_take_entry<K:key,V,P> in map:PolicyMap<K,V,P> query:ref<K> key?:K value?:V ok = key value err =
-  locals state:ref<PolicyMap<K,V,P>> index:slots<HashMap<word,word>> cells:slots<KeyValue<K,V>> links:Vector<word> top:word free:word builder:P nexts:ref<Vector<word>> pair:KeyValue<K,V> hash:word i:word prev:word next:word before:word new_link:word
+  locals state:ref<PolicyMap<K,V,P>> index:slots<HashMap<word,word>> cells:slots<KeyValue<K,V>> links:Vector<word> top:word free:word builder:P nexts:ref<Vector<word>> pair:KeyValue<K,V> hash:word i:word prev:word group:word next:word before:word new_link:word
   ref.local state map
   call policy_digest<K,V,P> state query hash else missing
-  call find_cell<K,V,P> state query hash i prev else missing
+  call find_cell<K,V,P> state query hash i prev group else missing
   drop state
   unpack map index cells links top free builder
   ref.local nexts links
