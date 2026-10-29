@@ -1,4 +1,5 @@
 import Vive.Values.Reference.FiniteWorker
+import Vive.Values.FiniteWorker.Captures
 import Vive.Values.Syntax
 import Vive.Values.KeyLower
 import Vive.Values.Parallel
@@ -77,6 +78,25 @@ private def actions (ports : Fin 2 × Fin 2) (word : List Event) : IO (List (Act
     | .receive => pure (.recv ports.2 .word)
     | _ => throw <| IO.userError "early close"
 
+private def declaredIn (p : Checked) (origin name : String) : Bool :=
+  (p.records.find? (·.name == name)).any (·.origin == origin)
+
+private def wordProtocol (p : Checked) (owned : String) : Nat → Ty → Bool
+  | _+1, .named "WireEnd" [] => declaredIn p owned "WireEnd"
+  | n+1, .named "WireStep" [_, .word, tail] =>
+    declaredIn p owned "WireStep" && wordProtocol p owned n tail
+  | _, _ => false
+
+private def portType (p : Checked) (owned kind : String) : Ty → Bool
+  | .named name [tail] => name == kind && declaredIn p owned name && wordProtocol p owned 128 tail
+  | _ => false
+
+private def capturesFit (p : Checked) (owned session : String) (arm : Parallel.Arm) : Bool :=
+  (p.findProc? arm.name).any fun q =>
+    let message := fun (r : Record) => r.origin == session && r.name == "SessionMessage"
+    Captures.twoPorts (portType p owned "WireSender") (portType p owned "WireReceiver")
+      (Captures.contents p.records message) 128 q.decl.args
+
 def main (args : List String) : IO Unit := do
   let owned :: session :: paths := args | throw <| IO.userError "expected owned_channel.vive, buffer_session.vive and clients"
   for path in paths do
@@ -89,6 +109,9 @@ def main (args : List String) : IO Unit := do
     let (_, after) ← site p
     unless before.gate == after.gate && before.left.slots == after.left.slots && before.right.slots == after.right.slots do
       throw <| IO.userError "dispatch captures changed during lowering"
+    unless capturesFit p owned session after.left && capturesFit p owned session after.right do
+      IO.println "inconclusive: worker captures do not fit two channels carrying words"
+      continue
     let left ← worker p owned after.left
     let right ← worker p owned after.right
     let some a := left | continue
