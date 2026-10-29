@@ -1,0 +1,240 @@
+{
+  "ffmpeg": "8.1.1",
+  "original_git": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "compiler": "c6a2bfdcf33783e1459468f1f8ec0789e952f70a",
+  "nativeC": {
+    "core": "c6a2bfdcf33783e1459468f1f8ec0789e952f70a",
+    "nativeC_build_id": "2b34697405c8cbddd5aaa8c8a90cd1b6c78cc348",
+    "nativeC_bytes": 36530320,
+    "compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "retained_clang18_compile_commands": 184,
+    "normal_targets": 374,
+    "target_ffmpeg_cc": "Ubuntu Clang 18.1.3",
+    "runtime": "Same canonical Core runtime as the normal compiler."
+  },
+  "numeric_source": "dcb112d5e9e7490f3cf5a64a09c5c01741e2c80c",
+  "functional_source": "0b9d711f3e614566f0b31640196954a2b3ee2274",
+  "schedule": "78c83737f8d5676540937cc40ff900b84cf36f49",
+  "sampler": "160f7870256e1a3bb7fbe2aad44bdd1795375f7f",
+  "machine": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "placement": "One x86-64 Linux worker and its parked SMT sibling. Each group runs the four checked programs in one prespecified order. Both source-specific stock programs were built independently and have the same ELF build ID.",
+  "actors": {
+    "official-stock": {
+      "ffmpeg": {
+        "bytes": 3059088,
+        "build_id": "eb95876d7c1e1b9c67e3c8ef6c248dd3460b3b91"
+      },
+      "resident": {
+        "bytes": 849464,
+        "build_id": "55ba56a7b5524873591e80028501a909dc90f9f8"
+      }
+    },
+    "official-vive": {
+      "ffmpeg": {
+        "bytes": 3059088,
+        "build_id": "580697107645bfdbd242e43d3a4bf8b3900d0745"
+      },
+      "resident": {
+        "bytes": 854064,
+        "build_id": "b3a6273183c8ee251042874990afaa7486f00779"
+      }
+    },
+    "git-stock": {
+      "ffmpeg": {
+        "bytes": 3059088,
+        "build_id": "eb95876d7c1e1b9c67e3c8ef6c248dd3460b3b91"
+      },
+      "resident": {
+        "bytes": 849464,
+        "build_id": "55ba56a7b5524873591e80028501a909dc90f9f8"
+      }
+    },
+    "git-vive": {
+      "ffmpeg": {
+        "bytes": 3063184,
+        "build_id": "5b1b12a3e5ff39e530eaf0aee45bade107335c1b"
+      },
+      "resident": {
+        "bytes": 853728,
+        "build_id": "cd7dc9efae6fa0dd963669087f9591ac164d5466"
+      }
+    }
+  },
+  "windows": {
+    "first": {
+      "outside": {
+        "observed_windows": 3,
+        "at_least_one_eligible": true,
+        "qualified_consecutive_pair": true
+      },
+      "inside": {
+        "observed_windows": 23,
+        "at_least_one_eligible": true,
+        "qualified_consecutive_pair": true
+      }
+    }
+  },
+  "sampled_logical_cpus": [
+    76,
+    77
+  ],
+  "accepted": 144,
+  "observed": 161,
+  "excluded": {
+    "sibling_below95": 17
+  },
+  "distinct_original_processes": 2576,
+  "cells": {
+    "cyuv/resident": {
+      "unit": "ns/packet",
+      "accepted": 24,
+      "observed": 26,
+      "official": {
+        "stock_median": 13465.541875,
+        "vive_median": 20154.329375,
+        "paired_vive_over_stock": 1.497797583949458,
+        "paired_vive_over_stock_range": [
+          1.4873845402968058,
+          1.5473180389490064
+        ],
+        "vive_faster_pairs": 0
+      },
+      "git": {
+        "stock_median": 13432.641041666666,
+        "vive_median": 20245.005624999998,
+        "paired_vive_over_stock": 1.5074629259005619,
+        "paired_vive_over_stock_range": [
+          1.4904943482600486,
+          1.5236357896676362
+        ],
+        "vive_faster_pairs": 0
+      }
+    },
+    "cyuv/file": {
+      "unit": "ns/program",
+      "accepted": 24,
+      "observed": 29,
+      "official": {
+        "stock_median": 16460585.75,
+        "vive_median": 17279054.125,
+        "paired_vive_over_stock": 1.0542376141233658,
+        "paired_vive_over_stock_range": [
+          0.8132558558737076,
+          1.4512900563973752
+        ],
+        "vive_faster_pairs": 5
+      },
+      "git": {
+        "stock_median": 16333049.0,
+        "vive_median": 17340280.625,
+        "paired_vive_over_stock": 1.0662157290272374,
+        "paired_vive_over_stock_range": [
+          0.9863912495933806,
+          1.2449827572001801
+        ],
+        "vive_faster_pairs": 1
+      }
+    },
+    "cyuv/pipe": {
+      "unit": "ns/program",
+      "accepted": 24,
+      "observed": 26,
+      "official": {
+        "stock_median": 18430879.0,
+        "vive_median": 19553189.75,
+        "paired_vive_over_stock": 1.0540850397919286,
+        "paired_vive_over_stock_range": [
+          1.0125901254565988,
+          1.1040040970934062
+        ],
+        "vive_faster_pairs": 0
+      },
+      "git": {
+        "stock_median": 18485752.875,
+        "vive_median": 19570930.0,
+        "paired_vive_over_stock": 1.0588554369448038,
+        "paired_vive_over_stock_range": [
+          0.8784401675574384,
+          1.1420006933578835
+        ],
+        "vive_faster_pairs": 1
+      }
+    },
+    "aura/resident": {
+      "unit": "ns/packet",
+      "accepted": 24,
+      "observed": 28,
+      "official": {
+        "stock_median": 10633.32125,
+        "vive_median": 15767.084374999999,
+        "paired_vive_over_stock": 1.4804414736969425,
+        "paired_vive_over_stock_range": [
+          1.3483271383517017,
+          1.6147152662234143
+        ],
+        "vive_faster_pairs": 0
+      },
+      "git": {
+        "stock_median": 10592.076875,
+        "vive_median": 15842.826874999999,
+        "paired_vive_over_stock": 1.4959282093325146,
+        "paired_vive_over_stock_range": [
+          1.4277440508485382,
+          1.568736435917104
+        ],
+        "vive_faster_pairs": 0
+      }
+    },
+    "aura/file": {
+      "unit": "ns/program",
+      "accepted": 24,
+      "observed": 26,
+      "official": {
+        "stock_median": 4002725.75,
+        "vive_median": 4121431.25,
+        "paired_vive_over_stock": 1.035947571321791,
+        "paired_vive_over_stock_range": [
+          0.8841299322409149,
+          1.186986154965933
+        ],
+        "vive_faster_pairs": 5
+      },
+      "git": {
+        "stock_median": 4012752.5,
+        "vive_median": 4159948.25,
+        "paired_vive_over_stock": 1.0396067755808676,
+        "paired_vive_over_stock_range": [
+          0.9841519215924762,
+          1.2385537049103577
+        ],
+        "vive_faster_pairs": 2
+      }
+    },
+    "aura/pipe": {
+      "unit": "ns/program",
+      "accepted": 24,
+      "observed": 26,
+      "official": {
+        "stock_median": 4507653.625,
+        "vive_median": 4680966.25,
+        "paired_vive_over_stock": 1.0356738262548377,
+        "paired_vive_over_stock_range": [
+          0.9181867846009888,
+          1.158301899905037
+        ],
+        "vive_faster_pairs": 7
+      },
+      "git": {
+        "stock_median": 4526387.75,
+        "vive_median": 4670810.5,
+        "paired_vive_over_stock": 1.0326474485240396,
+        "paired_vive_over_stock_range": [
+          0.9655054974726494,
+          1.1180043256704848
+        ],
+        "vive_faster_pairs": 3
+      }
+    }
+  },
+  "source_attribution": "Official uses external checked functions and Git embeds them in the original cyuv decoder translation unit. Each resident repetition includes the final rejected Auravision packet. The separately recorded 918b011b experiment included a scalar Vive arm."
+}
