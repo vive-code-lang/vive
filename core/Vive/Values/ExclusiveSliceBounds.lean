@@ -88,4 +88,11 @@ theorem swap_child_at {first count i j size : UInt64}
   rw [swap_buffer_at root (show readArg slots (.lit (first+i)) = .ok (first+i) from rfl)
         (show readArg slots (.lit (first+j)) = .ok (first+j) from rfl), step]
 
+/-- Reversing the exact middle child keeps both exterior lists in place. -/
+theorem reverse_child_residents (before middle after : List α) :
+    IndexedBuffer.reverseRange (before ++ middle ++ after).toArray before.length middle.length =
+      some ((before ++ middle.reverse ++ after).toArray) := by
+  have fits : before.length + middle.length ≤ (before ++ middle ++ after).toArray.size := by simp
+  simp [IndexedBuffer.reverseRange, fits, List.append_assoc, List.take_left, List.drop_left]
+
 end Vive.Values.ExclusiveSlices
