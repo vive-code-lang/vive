@@ -9,7 +9,7 @@ def has_bodies(module):
 
 
 class OperationBodies(Checked):
-    def __init__(self, module, library):
+    def __init__(self, module, library, *, experimental_nested=False):
         fn = next(fn for fn in module.functions.values()
                   if fn.forwarding is not None and fn.forwarding.branches is not None)
         if (module.imports or module.domains or module.parser.sums or module.parser.resources
@@ -18,9 +18,17 @@ class OperationBodies(Checked):
         if library is None:
             fail('S_LIBRARY', 'private operation bodies require a checked --core-library provider', fn.token)
         declaration = fn.forwarding
-        body = elaborate(module.name, fn.token, declaration.target,
-                         {formal.text: value.value for formal, value in declaration.bindings},
-                         declaration.branches, library)
+        literals = {formal.text: value.value for formal, value in declaration.bindings}
+        self.operation_experimental = declaration.branches.has_nested
+        if self.operation_experimental:
+            if not experimental_nested:
+                fail('S_BODY_SCOPE', 'nested continuation admission is still experimental', fn.token)
+            from .operation_source import elaborate as elaborate_tree, from_branches
+            body = elaborate_tree(from_branches(module.name, fn.token, declaration.target,
+                                               literals, declaration.branches), library)
+        else:
+            body = elaborate(module.name, fn.token, declaration.target,
+                             literals, declaration.branches, library)
         self.source, self.module = module.text, module.name
         self.library, self.functions = library, module.functions
         self.domains, self.sums, self.resources, self.externals = {}, {}, {}, {}
@@ -28,11 +36,13 @@ class OperationBodies(Checked):
         self.calls = {fn.name: set()}
         self.operation_body_units = {fn.name: body}
         self.operation_unit_names = (fn.name,)
-        self.operation_profile = 'private-operation-continuation'
+        self.operation_profile = ('experimental-private-nested-continuation' if self.operation_experimental
+                                  else 'private-operation-continuation')
 
     def operation_contract(self, name):
         contract = self.operation_body_units[name].contract()
-        contract.pop('experimental')
+        if not self.operation_experimental:
+            contract.pop('experimental')
         contract['admission'] = self.operation_profile
         contract['cleanup'] = 'no synthesized trap, cancellation, wait or finalizer'
         return contract

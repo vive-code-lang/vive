@@ -192,7 +192,7 @@ PRECEDENCE = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4,
 
 
 class Parser:
-    def __init__(self, source, *, allow_imports=False, source_name=None):
+    def __init__(self, source, *, allow_imports=False, source_name=None, experimental_nested=False):
         try:
             self.tokens = lex(source)
         except Diagnostic as error:
@@ -202,6 +202,7 @@ class Parser:
             token.source = source_name
         self.pos, self.depth = 0, 0
         self.allow_imports = allow_imports
+        self.experimental_nested = experimental_nested
         self.imports, self.public, self.declaration_tokens = [], set(), {}
         self.sums = {}
         self.sum_tokens = {}
@@ -421,7 +422,7 @@ class Parser:
         self.take(')'); branches = None
         if has_body:
             from .operation_bodies import parse_branches
-            branches = parse_branches(self, name)
+            branches = parse_branches(self, name, allow_nested=self.experimental_nested)
             end = branches.end
         else:
             end = self.take(';')

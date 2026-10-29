@@ -52,3 +52,10 @@ boundary. The adapter to the qualified planner preserves emitted Core, contracts
 and source maps for the scoped corpus. All 26 old flat refusals retain their codes
 and locations with that parser enabled. Seven new groups bring the full suite to
 550; paired static checks pass. The normal loader does not enable this switch.
+
+`modules.load(..., experimental_nested=True)` now connects that syntax to the
+existing graph checks and private-unit emission. This internal route preserves
+imports, private visibility, source freshness, provider changes and closed host
+exports; flat programs keep their old contract/profile. Its contracts remain
+explicitly experimental. Six module tests bring the suite to 556. No CLI option
+or default enables the route, and native execution through it is the next gate.

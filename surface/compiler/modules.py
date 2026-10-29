@@ -53,10 +53,11 @@ class Linked:
 
 
 class Graph:
-    def __init__(self, entry, source=None):
+    def __init__(self, entry, source=None, *, experimental_nested=False):
         self.entry = Path(entry).resolve()
         self.root = self.entry.parent
         self.override = source
+        self.experimental_nested = experimental_nested
         self.modules, self.names, self.files = {}, {}, {}
         self.active, self.total = set(), 0
 
@@ -88,7 +89,8 @@ class Graph:
         self.total += len(text.encode('utf-8'))
         if len(data) > 65536 or self.total > MAX_BYTES:
             fail('S_LIMIT', 'module source budget exceeded', token)
-        parser = Parser(text, allow_imports=True, source_name=logical.relative_to(self.root).as_posix())
+        parser = Parser(text, allow_imports=True, source_name=logical.relative_to(self.root).as_posix(),
+                        experimental_nested=self.experimental_nested)
         name, domains, functions = parser.parse()
         if expected is not None and name != expected:
             fail('S_IMPORT', 'import path and declared module name disagree', token)
@@ -137,7 +139,7 @@ class Graph:
         if has_bodies(entry):
             # Explicit imports, including an alias named core, never activate
             # provider-body admission or cause the attached body to be ignored.
-            checked = OperationBodies(entry, library)
+            checked = OperationBodies(entry, library, experimental_nested=self.experimental_nested)
             if not self.unchanged():
                 fail('S_STALE', 'source changed during checking', entry.parser.token)
             return checked
@@ -420,7 +422,7 @@ class Graph:
         return checked
 
 
-def load(path, library=None, *, source=None):
-    graph = Graph(path, source)
+def load(path, library=None, *, source=None, experimental_nested=False):
+    graph = Graph(path, source, experimental_nested=experimental_nested)
     entry = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
     return graph.check(entry, library)
