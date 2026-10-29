@@ -3,7 +3,7 @@
   "edition": "0.1-draft.61",
   "contract_revision": 60,
   "passed": true,
-  "git_base": "7a90987238c92fe0d714c2070837fa61582914bf",
+  "git_base": "1d792f14f8f4f98b4cad2e2f2db8e742ec872b63",
   "reviewed_core_revision": "7a90987238c92fe0d714c2070837fa61582914bf",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
@@ -116,6 +116,7 @@
     "core/spec/examples/storage-affine-transfer.vive",
     "core/bench/concurrency/typed-wire/client.vive",
     "core/spec/examples/storage-protocol-payload.vive",
+    "core/spec/examples/storage-sparse-move.vive",
     "core/spec/examples/storage-scalar-copy.vive",
     "core/spec/examples/storage-copy-owner.vive",
     "core/bench/utf8/raw-view.vive",
@@ -790,6 +791,12 @@
       "expected": "negative"
     },
     {
+      "id": "storage-sparse-move",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
       "id": "storage-scalar-copy",
       "profile": "storage",
       "outcome": "passed",
@@ -893,6 +900,7 @@
     "storage-lexical-split",
     "storage-buffer-contraction",
     "storage-parallel",
+    "storage-sparse-move",
     "storage-scalar-copy"
   ],
   "native_rust_host_inputs": [
