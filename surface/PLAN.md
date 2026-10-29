@@ -757,3 +757,30 @@ provider discovery order or inserted resource duties cannot move word results.
 Independent full-width/native ordering, forced outcomes, fresh provider changes
 and complete cost accounting remain gates. No alternative is adopted by this
 planning entry, and no new public Surface/Core specification contract is granted.
+
+
+## D60 lexical admission and the next composition gate
+
+The qualified private lexical profile now supplies an explicit checked incoming
+role and static terminal handlers in one source unit. D60/C59 preserves existing
+initial-outcome returns, exact roots, complete live frames and closed host/import
+routes. See the [admission guide](tests/operations/whole_read/lexical/ADMISSION.md)
+and [full operation study](../docs/research/operation-composition.md). The
+original missing-input and unequal-frame forms remain refusal controls.
+
+The next S1/S5 slice is [stored resource outcomes](../docs/research/stored-resource-outcomes.md),
+a separate capability from immediate handler dispatch. Freeze independent owner
+identities, two simultaneously held choices, reverse consumption, construction
+refusal, partial progress, anchored escape and hidden-arm fault cases before
+implementing new syntax. Use Core's ordinary two-buffer library as the first
+executable control. Its inline representation and conditional disposal rules
+remain Core research; coordinate any dependency before changing the interface.
+
+For S2, qualify a proposed Surface connector through real public tools, Core
+admission and Reference/native receivers, including fresh-provider repairs and
+same-type wrong-value controls. For S3, compare complete clients and retrieval
+against the strongest concise Core control. The measured 2.65x isolated lexical
+client does not meet the whole-agent gate: shared source/context leave only
+about 4.6% savings in the disclosed screen. Continue reducing complete task cost
+without hiding library work, weakening obligations or restarting the stopped
+paid authoring cohort.

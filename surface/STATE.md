@@ -23,16 +23,23 @@ recovery point, not an instruction to stop autonomous development.
 ## Current continuation
 
 **Latest checkpoint:** D60/C59 normal lexical admission is qualified at
-`bb7619c0`, then replayed with matching `462e9907` tools after Core's word-bound,
-low-word and collection updates. All 54 public-tool receipts, both 320/960
-Reference/native matrices, 280/840 provider-edit observations and two source
-refusals pass. Four legacy suites match unchanged; 23 generated C files remain
-identical. [Public evidence](../docs/spec/results/lexical-public/runtime.json) and
-[reconciliation](../docs/spec/results/lexical-public/reconciled.json) preserve the
-actual pins. Paired static checks pass with 336 reviewed sources. Final broad
-conformance, reader/atlas checks and publication remain. Surface still owns paired
-paths. Next research distinguishes stored independent owners from immediate
-anchored continuations; neither is a whole-agent token-gate pass.
+`bb7619c0`, replayed at `462e9907`, then rechecked at `2444a087` after Core's
+shared tables, scalar-call loops and signature extraction. Both 320/960
+Reference/native matrices and 280/840 provider-edit observations match; all 23
+C files are unchanged. The earlier 54 public-tool receipts and four legacy
+replays retain their actual pins. [Latest native replay](../docs/spec/results/lexical-public/backend-replay.json).
+
+Full spec conformance at `d10ef45f` passes 120 positive/rejection fixtures,
+23 bounded oracle inputs, 12 native storage programs and four Rust-host inputs.
+All 641 then-existing Surface tests plus the new backend-evidence test pass.
+Browser checks pass 16 spec and 48 atlas layouts; static checks cover 317 pages
+and 55,676 links. The two stale Rust-local rejection diagnostics and one fixture
+include link are repaired. Source review covers 337 paths at `3faf84c2`.
+
+Publish this focused checkpoint and return paired specs/atlas to Core, then
+continue the [stored-owner research gate](../docs/research/stored-resource-outcomes.md).
+Surface syntax for stored alternatives remains unimplemented; physical I/O and
+whole-agent cost gates remain open. Preserve all original evidence pins.
 
 **Bounded nested admission, staged execution and two isolated lexical source
 controls are qualified. Continue with actual provider edits and complete cost; this

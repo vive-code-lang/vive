@@ -1,7 +1,10 @@
 # Composing a complete operation without erasing its outcomes
 
-Status: source-boundary refusals and staged execution qualified; a single
-composed Surface client remains the next experiment.
+Status: D60/C59 qualifies one composed private lexical Surface client through
+normal tools, checked Core, Reference and native execution. It handles distinct
+frames with static continuations; it does not store them in a general sum.
+The earlier source-boundary refusals below remain historical controls, and their
+unchanged source still refuses.
 This extends the [owned-read contract](operation-contracts.md) and
 [reviewed callable boundary](operation-source-boundary.md). It does not replace
 their histories, weaken the other resource profiles or reopen SSH as the sole
@@ -215,7 +218,29 @@ This is an offline encoding, not a public format or measured agent success.
 Next review ordinary lexical module admission and broader checked composition;
 do not hide shared implementation cost or assume free reuse to pass a gate.
 
-## Decisions to test before notation
+## Public lexical admission
+
+The [D60 profile](../../surface/tests/operations/whole_read/lexical/ADMISSION.md)
+admits explicit incoming-role selectors and terminal handler forwarding in one
+private standalone unit. Matching `bb7619c0` tools retain 54 public-tool receipts,
+two 320 Reference/960 native matrices, and 280/840 provider-edit observations
+plus two required source refusals. Fresh `462e9907` tools reproduce these after
+incoming Core changes. The [qualification](../spec/results/lexical-public/runtime.json)
+and [reconciliation](../spec/results/lexical-public/reconciled.json) retain both pins.
+
+Handlers settle each selected frame before ordinary observations rejoin. The
+selector cannot mint or authenticate a receipt; untouched duties remain live
+across calls. Existing initial-outcome returns, private-import restrictions and
+unsupported host routes remain unchanged. Typed provider admission still does
+not establish behavior freshness: re-query and regenerate after edits. The
+cost screens above remain offline measurements with open whole-agent gates.
+
+The next distinct problem is [returning and storing owning alternatives](stored-resource-outcomes.md).
+Core provides a two-buffer library and a separately modeled inline prototype.
+Neither changes D60 into a stored-sum implementation. Freeze identity, root,
+allocation-refusal and hidden-arm fault cases before choosing that syntax.
+
+## Retained design questions
 
 - Compare explicit outer incoming roles inferred from checked uses with a typed
   boundary. A misspelled local must not silently create an extra caller input.
@@ -237,7 +262,7 @@ do not hide shared implementation cost or assume free reuse to pass a gate.
   reuse counterexamples. A positive path must also demonstrate progress; rejecting
   every operation is not success. Physical I/O and quiescence remain adapter work.
 
-This is S1/S5 follow-up, with S3 token and reliability gates still open. Bounded
-nested admission is already published in D58/C57; these experiments neither
-extend it nor authorize a new runtime or changes to Core's active implementation.
-The paired public specs remain the authority.
+This is S1/S5 follow-up, with S3 token and reliability gates still open. D58/C57
+bounded nesting and D60/C59 lexical handlers have separate qualification. The
+stored-owner research adds no runtime or Core implementation change. The paired
+public specs remain the authority.
