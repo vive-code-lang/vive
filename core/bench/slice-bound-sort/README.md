@@ -17,3 +17,15 @@ The following medians cover sorting only on one Intel Xeon Platinum 8573C core. 
 | Adjacent swaps every 32 positions | 1.458–1.461 ms | 0.684–0.699 ms |
 
 Run `check_words.py`, `check_owners.py` or `check_host.py` with `--issuer <built-core> --out <new-directory>`. Set `CC` to a sanitizer-capable Clang and `RUSTC` to Rust 1.88. Use the issuer's Lean library for the Reference checks.
+
+## Adaptive sorting and selecting a rank
+
+The later sorter at `5f78bd93` spends eight initial swaps and earns one per sixteen positions during an insertion pass. This repairs sparse inversions across an otherwise ordered range and limits the work spent on random input. A descending sample lets the sorter reverse a nearly reversed range before attempting that repair. The ordinary fallback uses a median-of-three pivot, one partition per equal band, and a heap when its depth budget runs out.
+
+On the same 65,536-word nearly ascending input, sorting in descending order took 1,132,786 instructions with orientation sampling and 29,492,262 before it. Ascending sorting took 1,079,397 versus 1,079,382. The two word directions and five input families passed 1,380 native/stock cases, and the owning receiver passed all 3,264 histories on the checked-swap compiler `5c73775c`. These counters belong to that compiler and these exact sources. The elapsed table above uses the older sorter and compiler.
+
+`slice_select_nth_unstable_by<P,T>` partitions a child at a relative rank. A single borrowed scan finds an endpoint rank with at most one swap. For an interior rank, the algorithm charges median-of-three partitions against a linear budget. After that it selects a pivot from the medians of five-element groups. A small partition finishes by insertion. The pivot remains at the requested index; Rust also returns three mutable borrows. [Implementation](../../std/slice_unstable_by.vive) · [Safe Rust caller](host_client.rs)
+
+The Rust client compared complete word membership, the pivot, both partition boundaries and the untouched sibling in 2,180 histories. The release and sanitized owning providers passed every case. The endpoint receiver also covered 4,232 histories with mandatory payloads, including 1,216 comparator refusals and 1,704 rejected bounds. All 161,136 observations of original allocations remained accounted for; no selection allocated. The Reference machine checked 42 cases. On the ordinary caller coverage run, the final endpoint candidate executed the grouped fallback 575 times. [Owning allocator and Rust oracle](check_select_owners.py)
+
+With 65,536 full-width permuted words, selecting either endpoint went from 3.23M/8.29M instructions to 0.852M for either endpoint. Rust used 0.377M. At the median, the earlier comparator selection needed 8.30M instructions versus Rust's 1.09M. This receiver includes the public owning call in the interval and keeps input creation, argument parsing, drain and membership validation outside. [Rank cost receiver](profile_select.py)
