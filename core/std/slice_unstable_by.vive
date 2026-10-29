@@ -393,17 +393,65 @@ done:
   return ok
 end
 
+# Selecting an endpoint needs one read-only scan and at most one swap.
+private proc child_extreme<P,T> in data:slice<T> policy:ref<P> val n:word val wanted:word position?:word ok = position err =
+  locals i:word best:word candidate:ref<T> current:ref<T> compared:Ordering tag:word
+  set best 0
+  set i 1
+next:
+  lt i n else done
+  slice.get candidate data i ?
+  slice.get current data best else release_candidate
+  call compare_by policy candidate current compared else release_both
+  drop current
+  drop candidate
+  call order_code compared tag ?
+  select.eq best tag wanted i best
+  drop tag
+  add i i 1
+  jump next
+done:
+  set position best
+  return ok
+release_both:
+  drop current
+release_candidate:
+  drop candidate
+  return err
+end
+
 # Place the original rank-th element under the supplied comparison, with
 # smaller or equal elements before it and larger or equal elements after it.
 proc slice_select_nth_unstable_by<P,T> in child:mutslice<T> policy:ref<P> val rank:word ok = err =
-  locals n:word budget:word zero:word
+  locals n:word last:word wanted:word candidate:word view:slice<T> budget:word zero:word
   slice.len n child
   lt rank n else refused
+  eq rank 0 -> minimum check_last
+check_last:
+  sub last n 1
+  eq rank last -> maximum interior
+minimum:
+  set wanted 0
+  jump extreme
+maximum:
+  set wanted 2
+extreme:
+  slice.view view child ?
+  call child_extreme<P,T> view policy n wanted candidate else failed
+  drop view
+  eq rank candidate -> done exchange
+exchange:
+  slice.swap child rank candidate ?
+  return ok
+interior:
   set zero 0
   add budget n n
   select.lt budget budget n 18446744073709551615 budget
   call child_select_range<P,T> child policy zero n rank budget ?
+done:
   return ok
+failed:
+  drop view
 refused:
   return err
 end
