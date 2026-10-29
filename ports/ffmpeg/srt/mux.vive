@@ -1,14 +1,25 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../pnm/text.vive
 
+private foreign trusted nounwind proc set_scale c ff_vive_srt_scale in ctx:word scale:word ok = err =
+private foreign trusted nounwind proc invalid_codec c ff_vive_srt_invalid_codec in ctx:word codec:word ok = err =
+private foreign trusted nounwind proc warn_time c ff_vive_srt_warn_time in ctx:word ordinal:word ok = err =
+private foreign trusted nounwind proc write_piece c ff_vive_srt_write_piece in event:word start:word size:word ok = err =
+private foreign trusted nounwind proc write_data c ff_vive_srt_write_data in event:word ok = err =
+private foreign trusted nounwind proc live_index c ff_vive_srt_live_index in ctx:word ordinal?:word ok = ordinal err =
+private foreign trusted nounwind proc publish_index c ff_vive_srt_publish_index in ctx:word ordinal:word ok = err =
+
 # The ordinal belongs to this AVFormatContext and begins at one on each header.
-proc srt_header in codec:word text:word subrip:word ordinal?:word scale?:word ok = ordinal scale err =
+proc srt_header in ctx:word codec:word text:word subrip:word ok = err =
+  locals ordinal:word scale:word
   eq codec text -> accepted sub
-sub:
-  eq codec subrip ?
-accepted:
-  set ordinal 1
+sub: eq codec subrip -> accepted unsupported
+unsupported: call invalid_codec ctx codec ?
+  return err
+accepted: set ordinal 1
   set scale 1000
+  call set_scale ctx scale ?
+  call publish_index ctx ordinal ?
   return ok
 end
 
@@ -133,8 +144,8 @@ end
 
 # Leave the arbitrary packet payload in its existing AVPacket. The host writes
 # the checked prefix, the borrowed bytes verbatim, and the checked blank line.
-proc srt_packet in dst:mutbytes side:bytes present:word ordinal:word stamp:word duration:word timing?:word prefix?:word next?:word ok = timing prefix next err =
-  locals pos:word width:word end:word at:word split:word
+proc srt_packet in event:word ctx:word dst:mutbytes side:bytes present:word ordinal:word stamp:word duration:word ok = err =
+  locals pos:word width:word end:word at:word split:word n:word current?:word next:word
   eq stamp 0x8000000000000000 -> skip duration_ok
 duration_ok:
   lt 0x7fffffffffffffff duration -> skip emit
@@ -160,14 +171,21 @@ newline:
   bytes.store dst pos 10 ?
   add pos pos 1
   bytes.write dst pos u16be 0x0a0a ?
-  set timing split
-  set prefix pos
-  add next ordinal 1
+  call write_piece event 0 split ?
+  sub at pos 1
+  sub n at split
+  eq n 0 -> delimiter position
+position: call write_piece event split n ?
+delimiter: call write_piece event at 1 ?
+  call write_data event ?
+  call write_piece event pos 2 ?
+  # An AVIO callback can write another packet before this outer cue finishes.
+  call live_index ctx current ?
+  add next current 1
   and next next 0xffffffff
+  call publish_index ctx next ?
   return ok
 skip:
-  set timing 0
-  set prefix 0
-  set next ordinal
+  call warn_time ctx ordinal ?
   return ok
 end

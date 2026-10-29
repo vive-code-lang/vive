@@ -14,4 +14,4 @@ def library(out, native, cc, runtime):
         shutil.copyfile(HERE / header, out / header)
     module = HERE / 'mux.vive'
     return archive_exports(out, native, runtime, cc, 'srt_calls.h', 'libvive_srt.a',
-                           ((module, NAMES, ()),))
+                           ((module, NAMES, (module,)),))
