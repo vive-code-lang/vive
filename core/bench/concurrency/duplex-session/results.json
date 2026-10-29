@@ -1,0 +1,62 @@
+{
+  "implementation": "f74241293f3e9a64c9c1cd6ad49872500c009a98",
+  "public_base": "55f2485b12f9e4b2cc0d32f1925b5c6089721107",
+  "source_topic": "96fabee833e83fda9c5e183f1f610843c4b19967",
+  "issuer": {
+    "qualified_compiler_source": "d700a78a63427d218c270cdbf5db38a8de14d1a9",
+    "compiler": "Clang 18.1.3, matched Reference extraction nativeC",
+    "nativeC_bytes": 36479640,
+    "origin": "Matched Reference primitive extraction compiler published through 55f2485b. The earlier independent b728 issuer also generated both exports."
+  },
+  "reproducer": "core/bench/concurrency/duplex-session/check.py",
+  "library": "core/std/duplex_session.vive",
+  "client": "core/bench/concurrency/duplex-session/client.vive",
+  "rust_fixture": "core/bench/concurrency/mobile-buffer/rust-cursor/cursor.rs",
+  "native": {
+    "optimized": "15 roots, 12 cursors closed, 8 close retries, 6 early polls, 3 resident drains, 3 refused replies, 0 live",
+    "sanitized": "15 roots, 12 cursors closed, 8 close retries, 6 early polls, 3 resident drains, 3 refused replies, 0 live"
+  },
+  "cases": {
+    "native_success_per_profile": 12,
+    "denied_per_profile": [
+      "first queue allocation",
+      "second queue allocation after first succeeds",
+      "pthread launch after both queues open"
+    ],
+    "inputs": [
+      "0",
+      "713",
+      "UINT64_MAX"
+    ],
+    "checks": [
+      "distinct simultaneous queue identities",
+      "one real cursor and one original backing on both queue directions",
+      "worker-local producer and consumer roles",
+      "raw EOF leaves the sentinel untouched",
+      "both directions close once",
+      "failed roots preserve caller result"
+    ]
+  },
+  "rejections": {
+    "wrong-tag": "'client': expected DialogPeer<DialogSend<DialogReceive<DialogEnd>>,WireStep<Reply,DbCursor,WireEnd>,WireStep<Reply,DbCursor,WireEnd>>, found DialogPeer<DialogSend<DialogReceive<DialogEnd>>,WireStep<Request,DbCursor,WireEnd>,WireStep<Reply,DbCursor,WireEnd>>",
+    "wrong-direction": "'p': expected DialogPeer<DialogSend<DialogReceive<DialogEnd>>,WireStep<Request,DbCursor,WireEnd>,WireStep<Reply,DbCursor,WireEnd>>, found DialogPeer<DialogReceive<DialogSend<DialogEnd>>,WireStep<Reply,DbCursor,WireEnd>,WireStep<Request,DbCursor,WireEnd>>",
+    "early-finish": "'p': expected DialogPeer<DialogEnd,WireEnd,WireEnd>, found DialogPeer<DialogSend<DialogReceive<DialogEnd>>,WireStep<Request,DbCursor,WireEnd>,WireStep<Reply,DbCursor,WireEnd>>",
+    "forge-plan": "record 'DialogPlan' is private to its module",
+    "cross-pair": "record 'DialogPeer' is private to its module",
+    "drain-send": "'p': expected DialogPeer<DialogSend<DialogReceive<DialogEnd>>,WireStep<Request,DbCursor,WireEnd>,WireStep<Reply,DbCursor,WireEnd>>, found DialogDrain<WireStep<Request,DbCursor,WireEnd>>",
+    "discard-drain": "'DialogDrain<WireStep<Reply,DbCursor,WireEnd>>' has no implicit disposer. Consume or transfer the resource first.",
+    "lose-refused-message": "'reply' must be vacant",
+    "affine-payload": "'dialog_send' requires mobile type argument 'Local' is not mobile",
+    "dialog_roundtrip-dialog-only": "foreign symbol 'vv_owned_channel_new' requires host trust for declaring module 'std/owned_channel.vive'",
+    "dialog_roundtrip-channel-only": "foreign symbol 'rf_cursor_open' requires host trust for declaring module 'bench/concurrency/mobile-buffer/cursor.vive'",
+    "dialog_roundtrip-cursor-only": "foreign symbol 'vv_owned_channel_new' requires host trust for declaring module 'std/owned_channel.vive'",
+    "dialog_ordered-dialog-only": "foreign symbol 'vv_owned_channel_new' requires host trust for declaring module 'std/owned_channel.vive'",
+    "dialog_ordered-channel-only": "foreign symbol 'rf_cursor_open' requires host trust for declaring module 'bench/concurrency/mobile-buffer/cursor.vive'",
+    "dialog_ordered-cursor-only": "foreign symbol 'vv_owned_channel_new' requires host trust for declaring module 'std/owned_channel.vive'"
+  },
+  "limits": [
+    "Rust static fixture is optimized, with C provider, generated C and observer sanitized in the fatal profile.",
+    "A synchronous one-resource cursor and a trusted serialized queue are in scope.",
+    "No end-to-end Rust/C++ throughput, whole-network liveness, or asynchronous database-stream movement was measured."
+  ]
+}
