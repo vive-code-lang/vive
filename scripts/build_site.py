@@ -233,7 +233,7 @@ def build():
                             shutil.copy(target, SITE / destination)
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
-                    elif target.is_relative_to(SURFACE) and target.suffix in ('.py', '.vive', '.txt'):
+                    elif target.is_relative_to(SURFACE) and target.suffix in ('.py', '.vive', '.txt', '.inc'):
                         repository_path = target.relative_to(ROOT).as_posix()
                         link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
                     elif target.is_relative_to(ROOT / 'tests') and target.suffix == '.json' and target.is_file():
