@@ -33,7 +33,7 @@ lake exe vive run examples/owned-collections.vive
 bind policy_hash<RotateBuilder,word> rotating
 ```
 
-The map operations `policy_map_try_insert`, `policy_map_get_key_value` and `policy_map_take_entry` require this binding and a `K:key`. So do `policy_set_insert`, `policy_set_get` and `policy_set_take`. Construction, reserve, reading map capacity and borrowing the builder work without a binding. A refused constructor returns the original builder and leaves the collection output vacant.
+The map operations `policy_map_try_insert`, `policy_map_get_key_value` and `policy_map_take_entry` require this binding and a `K:key`. So do `policy_set_insert`, `policy_set_get` and `policy_set_take`. Construction, reserve, reading map or set capacity and borrowing the builder work without a binding. A refused constructor returns the original builder and leaves the collection output vacant.
 
 On refusal, `policy_map_try_insert` returns the map and the original offered key and value. Its `duplicate` output is 1 for an existing key and 0 for a hash or insertion refusal. A duplicate `policy_set_insert` drops the offered key and succeeds with `inserted = 0`. On refusal the caller retains the set and the key. Successful lookup results borrow the collection, so the caller can release an independently owned query before reading the resident key or value. [Checked map and set callers](../bench/hash-bound/words.vive)
 

@@ -27,4 +27,4 @@ The [generic slice method inventory](SLICE.md) separately covers 109 stable inhe
 
 A hash-set filter lends the key at its original slot. The caller can keep it, take ownership, or close the scan early and recover the set. [Predicate filtering](../../bench/hash-filter/README.md)
 
-Policy-bearing maps and sets store their builder and lend it through `hasher`. The checked hash method takes the builder and a borrowed key directly. Rust’s `BuildHasher` creates a fresh hasher and feeds it the key. A refused positive-capacity constructor returns the original builder. [Choosing a hash procedure](../owned-collections.md) · [Checked map and set clients](../../bench/hash-bound/words.vive)
+The opt-in `hash_policy.vive` module gives maps and sets their own builder. Both collections lend it through `hasher`. The checked hash method takes the builder and a borrowed key directly. Rust’s `BuildHasher` creates a fresh hasher and feeds it the key. A refused positive-capacity constructor returns the original builder. [Choosing a hash procedure](../owned-collections.md) · [Policy coverage and performance](../../bench/hash-bound/README.md)
