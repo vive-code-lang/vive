@@ -20,7 +20,7 @@ private proc settle in item:RetainItem ok - err -
   return ok
 end
 
-private proc read_rank in item:ref<RetainItem> rank?:word ok = rank err =
+private proc read_rank in item:ref<RetainItem> rank:word ok = err =
   locals field:ref<word>
   ref.field field item rank
   ref.word rank field
@@ -98,6 +98,7 @@ proc held_case in out:mutbytes n:word order:word mask:word halt:word result?:wor
   set i 0
   set ordinal 0
   set changed 0
+  set observed 0
   set good 0
   add cap n 1
   call btree_init<RetainItem,RetainItem> tree cap ?
