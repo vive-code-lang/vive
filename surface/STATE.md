@@ -38,12 +38,24 @@ explicit repair. This source-admission receiver does not mint private authority
 or claim native execution. Reports are `surface-nested-source-runtime.json` and
 `surface-nested-source-edits.json` under `docs/spec/results/`.
 
-Next qualify source forms for ambient duties and forced ordinary refusals, then
-compare complete source/context costs against the strongest hand-Core controls.
-Do not adopt public spelling on an isolated source ratio. Paid authoring stays
+Source ambient and forced-refusal runs at `3cbda2fd` now pass 30 Reference/180
+native plus 14/14 wrong-policy observations, and each ambient outcome passes
+six/36 plus 12/12. The complete suite passes 497 tests. Qualified client counts
+range from 1.94x to 2.45x smaller than concise Core; provider/context subtotals
+show much smaller gains. See `authoring/operations/SETTLEMENT.md`.
+
+Before admission, resolve the [return compatibility counterexample](tests/operations/settlement/nested/source/RETURN-COMPATIBILITY.md):
+existing public return lists assert membership, whereas the isolated positional
+candidate can reorder the same source. Public behavior remains unchanged.
+Next compare an explicit result-frame/named-value design, preserving legacy
+returns and independent native ordering controls. Then improve complete selected
+context and broader clients. Do not adopt spelling from the fragment ratio. Paid authoring stays
 stopped. Core retains paired spec/atlas paths for its next edition. Incoming
 Deque retention preserves its separate destruction-order limits; MACE and Deque
 work are merged without claiming their peer measurements as local replay.
+The later duplex-session handoff (`0da04a67`) remains a distinct future connector:
+separate direction queues, stopped-peer drain tickets and resident-reply close
+refusals must survive. The exact-slice probe does not admit concurrent sessions.
 
 ### Earlier internal-plan checkpoints
 

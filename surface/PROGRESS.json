@@ -438,7 +438,23 @@
         "query_check_receipts": 24,
         "source_refusals": 8,
         "full_unit_tests_at_implementation": 489,
-        "next": "Source ambient/forced-exit qualification and complete context/token accounting; no paid authoring restart."
+        "next": "Resolve return compatibility with independent native ordering controls; then improve complete selected-contract context and larger clients. Paid cohort remains stopped.",
+        "lifecycle_source_and_tools": "3cbda2fd256ea077b8f1dce1abb4f6943d4fe5db",
+        "forced_exits": {
+          "report": "docs/spec/results/surface-nested-source-refusals.json",
+          "reference": 30,
+          "native": 180,
+          "mutants_each": 14
+        },
+        "ambient_profiles_each": {
+          "reference": 6,
+          "native": 36,
+          "mutants_each": 12
+        },
+        "full_unit_tests": 497,
+        "source_costs": "docs/spec/results/surface-settlement-source-counts.json",
+        "source_cost_gate": "Local factors1.94\u20132.45x; provider/context savings much smaller; aggregate and whole-agent gates open.",
+        "admission_constraint": "Legacy S-OWNER-009 return lists assert membership, whereas the isolated positional candidate can reorder the same source. Counterexample frozen2e5aca25; preserve public behavior and require an explicit result-frame/named-value design before admission."
       }
     }
   },
