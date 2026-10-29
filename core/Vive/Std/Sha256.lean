@@ -1,4 +1,5 @@
 import Vive.Values.Optimize.WordCircuit.Execute
+import Vive.Values.Optimize.BoundedCopy
 
 /-! Recognize the SHA-256 round circuit over a mutable view. The lookup table
     is a parameter of the circuit. Its values, worker names and local slot
@@ -80,6 +81,13 @@ private def candidate (p : CheckedProc) : Bool := Id.run do
 def find? (program : Checked) (proc : CheckedProc) : Option (Array UInt64) := do
   guard (candidate proc)
   matchTableKernel? program proc 26 64 32768 compression
+
+/-- A complete 64-byte message fills the schedule before calling the checked
+    compression worker. The caller resumes at the start of that schedule. -/
+def streamCallee? {p : CheckedProc} (site : BoundedCopy.Site p) : Option String := do
+  let call ← BoundedCopy.blockCall? site
+  guard (call.start == 40 && call.stop == 104)
+  return call.callee
 
 end Vive.Std.Sha256
 
