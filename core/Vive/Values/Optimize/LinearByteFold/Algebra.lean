@@ -1,5 +1,6 @@
 import Init.Data.BitVec.Lemmas
 import Init.Data.List.Range
+import Init.Data.UInt.Bitwise
 
 /-! Splitting an XOR-linear byte recurrence into independent table lookups. -/
 namespace Vive.Values.LinearByteFold
@@ -46,6 +47,15 @@ def certify? (table : Table) : Option (PLift (Linear table)) :=
 
 def step (t : Table) (s : Word) (b : Byte) : Word :=
   (s >>> 8) ^^^ t ((s.setWidth 8) ^^^ b)
+
+private def wordStep (t : Table) (s : Word) (b : Byte) : Word :=
+  let state := UInt32.ofBitVec s
+  let key := state.toUInt8 ^^^ UInt8.ofBitVec b
+  ((state >>> 8) ^^^ UInt32.ofBitVec (t key.toBitVec)).toBitVec
+
+@[csimp] private theorem step_eq_wordStep : step = wordStep := by
+  funext t s b
+  rfl
 
 def advance (t : Table) : Nat → Word → Word
   | 0, s => s

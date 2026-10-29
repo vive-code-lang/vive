@@ -1,9 +1,12 @@
 """Compare complete scalar and native frames across block edges, tails and short views."""
 import argparse
+import os
 from pathlib import Path
 import random
 import runpy
+import subprocess
 import tempfile
+import zlib
 
 HERE = Path(__file__).resolve().parent
 check = runpy.run_path(str(HERE.parent / "fixed-byte-bounds/check.py"))["check"]
@@ -24,6 +27,37 @@ def frames(transform, post_test=False):
                     after[0] = state & 255
                 result = state ^ octet ^ key if limit <= size else None
                 yield "fold", data, stop, seed, result, bytes(after)
+
+def check_foreign_names(core, cc, work):
+    source = work/"providers.vive"
+    source.write_text(f"""import {os.path.relpath(core/"std/crc32.vive", work)}
+private foreign trusted nounwind proc keep c vv_fold_products in n:word ok n err n
+private foreign trusted nounwind proc echo c vv_fold_lane in n:word ok n err n
+proc observe in data:bytes n:word ok = err =
+  call crc32_ieee_update data n ?
+  call keep n ?
+  call echo n ?
+  return ok
+end
+""")
+    checksum = zlib.crc32(bytes(range(128))) ^ 0xffffffff
+    for mode, symbols in (("export",["vive_obs"]), ("export-local",["vive_a","vive_b"])):
+        pairs = [arg for name in symbols for arg in ("observe",name)]
+        code = subprocess.check_output([core/".lake/build/bin/nativeC",mode,source,*pairs,
+            "--trust-foreign-module",source],cwd=core,text=True)
+        unit = work/(mode+".c")
+        unit.write_text(code + """
+static uint64_t received;
+bool vv_fold_products(uint64_t n) { received = n; return true; }
+bool vv_fold_lane(uint64_t n) { return received == n; }
+int main(void) {
+  uint8_t data[128];
+  for (size_t i = 0; i < sizeof data; ++i) data[i] = (uint8_t)i;
+""" + "".join(f"  if (!{name}(data, sizeof data, UINT32_MAX) || received != {checksum}u) return 1;\n"
+                 for name in symbols) + "  return 0;\n}\n")
+        exe = work/mode
+        subprocess.run([cc,"-O2","-std=c11","-I",core/"runtime",unit,"-o",exe],check=True)
+        subprocess.run([exe],check=True)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -59,6 +93,7 @@ def main():
         nonlinear = work/"nonlinear.vive"
         nonlinear.write_text(source.replace("xor value value high", "add value value high\n  add value value 17"))
         run(nonlinear, lambda x: x + (x << 13) + 17)
+        check_foreign_names(core,args.cc,work)
 
 if __name__ == "__main__":
     main()

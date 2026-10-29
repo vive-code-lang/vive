@@ -6,6 +6,11 @@ namespace Vive.Values.Native
 def linearProductTarget := "defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__)) && " ++
   "defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
 
+def FoldSymbols.header (names : FoldSymbols) : String := String.intercalate "\n" [
+  "#if " ++ linearProductTarget,
+  "#define VV_FOLD_PRODUCTS " ++ names.products, "#define VV_FOLD_LANE " ++ names.lane,
+  "#include \"linear_byte_fold.h\"", "#undef VV_FOLD_LANE", "#undef VV_FOLD_PRODUCTS", "#endif"]
+
 private def Emitter.linearSlices (e : Emitter) (loop : LinearByteFold.Plan) (words : Array UInt64) : Statement := Id.run do
   let width := LinearByteFold.width
   let stride := toString width
@@ -44,7 +49,7 @@ def Emitter.linearByteFold (e : Emitter) (loop : LinearByteFold.Plan) : Statemen
       "if (at < stop && stop <= " ++ view ++ ".len && stop - at " ++ minimum ++ " && " ++ state ++
         " <= UINT32_MAX && __builtin_cpu_supports(\"pclmul\")) {",
       "  const size_t span = (size_t)(stop - at" ++ reserve ++ ") & ~(size_t)15;",
-      "  " ++ state ++ " = vv_fold_products((uint32_t)" ++ state ++ ", " ++ view ++
+      "  " ++ state ++ " = " ++ e.foldSymbols.get.products ++ "((uint32_t)" ++ state ++ ", " ++ view ++
         ".data + (size_t)at, span, " ++ values ++ ");",
       "  " ++ index ++ " = at + span;"])
     let exit := loop.finish.elim (Statement.text "") fun pc => "\n  if (at + span == stop) " ++ Instructions.go pc

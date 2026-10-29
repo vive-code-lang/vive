@@ -66,7 +66,58 @@ structure Parameters where
 
 /-- Multiply the low bits of a lane by a fixed polynomial without carries. -/
 private def multiply (width key : Nat) : XorMap width 128 :=
-  XorMap.columns fun i => (BitVec.ofNat 128 key) <<< i
+  XorMap.columns fun i => BitVec.ofNat 128 (key <<< i)
+
+private theorem clear_top (x : BitVec n) (nz : x.toNat ≠ 0) (hi : x.toNat.log2 < n) :
+    (x ^^^ basisVector n x.toNat.log2 hi).toNat < x.toNat := by
+  have pos := Nat.two_pow_pos x.toNat.log2
+  have floor := Nat.log2_self_le nz
+  have q : x.toNat / 2^x.toNat.log2 = 1 := Nat.div_eq_of_lt_le (by simpa using floor)
+    (by simpa [Nat.pow_succ,Nat.mul_comm] using Nat.lt_log2_self (n := x.toNat))
+  have lower : x.toNat ^^^ 2^x.toNat.log2 < 2^x.toNat.log2 := by
+    apply (Nat.div_eq_zero_iff_lt pos).mp
+    rw [Nat.xor_div_two_pow,q,Nat.div_self pos]
+    rfl
+  simpa [basisVector,Nat.one_shiftLeft] using Nat.lt_of_lt_of_le lower floor
+
+/-- Enumerate just the nonzero columns, starting with the highest set bit. -/
+private def sparseProduct (key : Nat) (x : BitVec n) : Nat :=
+  if zero : x = 0 then 0 else
+    let i := x.toNat.log2
+    have nz : x.toNat ≠ 0 := fun h => zero (BitVec.eq_of_toNat_eq h)
+    let bit := basisVector n i ((Nat.log2_lt nz).mpr x.isLt)
+    sparseProduct key (x ^^^ bit) ^^^ (key <<< i)
+termination_by x.toNat
+decreasing_by apply clear_top; assumption
+
+private theorem sparseProduct_eq (key : Nat) (x : BitVec n) :
+    BitVec.ofNat 128 (sparseProduct key x) = (multiply n key).eval x := by
+  by_cases zero : x = 0
+  · subst x
+    rw [sparseProduct]
+    simp [(multiply n key).zero]
+  · have nz : x.toNat ≠ 0 := fun h => zero (BitVec.eq_of_toNat_eq h)
+    have bound := (Nat.log2_lt nz).mpr x.isLt
+    let bit := basisVector n x.toNat.log2 bound
+    have column : (multiply n key).eval bit = BitVec.ofNat 128 (key <<< x.toNat.log2) := by
+      rw [show bit = BitVec.twoPow n x.toNat.log2 from basisVector_eq ..]
+      exact XorMap.columns_basis _ _ bound
+    rw [sparseProduct,dif_neg zero,BitVec.ofNat_xor,sparseProduct_eq key (x ^^^ bit), ← column, ← (multiply n key).add]
+    simp [BitVec.xor_assoc]
+termination_by x.toNat
+decreasing_by apply clear_top; assumption
+
+private def machineMultiply (width key : Nat) : XorMap width 128 :=
+  ⟨fun x => clip 128 (sparseProduct key x), fun x y => by
+    dsimp
+    simp only [clip_eq,sparseProduct_eq]
+    exact (multiply width key).add x y⟩
+
+@[csimp] private theorem multiply_eq_machine : multiply = machineMultiply := by
+  funext width key
+  apply XorMap.ext
+  intro x
+  exact (sparseProduct_eq key x).symm.trans (clip_eq 128 _).symm
 
 private def piece (bits shift key : Nat) : XorMap 128 128 :=
   (multiply bits key).comp (XorMap.slice 128 bits shift)
@@ -94,23 +145,56 @@ private def divide (power modulus : Nat) : Nat × Nat := Id.run do
 
 private def reverse (width x : Nat) : Nat := (BitVec.ofNat width x).reverse.toNat
 
+private def shiftBits (feedback : UInt32) : Nat → UInt32 → UInt32
+  | 0, x => x
+  | n+1, x => shiftBits feedback n ((x >>> 1) ^^^ (if x &&& 1 == 0 then 0 else feedback))
+
 private def propose (t : Table) : Parameters :=
-  let p := (1 <<< 32) ||| reverse 32 (t 128).toNat
-  let key := fun n => (reverse 32 (divide n p).2) <<< 1
-  ⟨⟨key 160,key 96⟩, ⟨key 544,key 480⟩, key 96,key 64,reverse 33 p,reverse 33 (divide 64 p).1⟩
+  let feedback := UInt32.ofBitVec (t 128)
+  let x64 := shiftBits feedback 32 feedback
+  let x96 := shiftBits feedback 32 x64
+  let x160 := shiftBits feedback 64 x96
+  let x480 := shiftBits feedback 320 x160
+  let x544 := shiftBits feedback 64 x480
+  let key := fun (v : UInt32) => v.toNat <<< 1
+  let p := (1 <<< 32) ||| reverse 32 feedback.toNat
+  ⟨⟨key x160,key x96⟩, ⟨key x544,key x480⟩, key x96,key x64,(key feedback) ||| 1,reverse 33 (divide 64 p).1⟩
 
 structure Certificate (t : Table) (h : Linear t) (p : Parameters) : Prop where
   next : ∀ x, (reference t h).eval ((foldMap p.next).eval x) = advance t 16 ((reference t h).eval x)
   stripe : ∀ x, (reference t h).eval ((foldMap p.stripe).eval x) = advance t 64 ((reference t h).eval x)
   finish : ∀ x, (finishMap p).eval x = (reference t h).eval x
 
-def select? (t : Table) (h : Linear t) : Option (Subtype (Certificate t h)) := do
+private theorem advance_join (t : Table) (a b : Nat) (s : Word) :
+    advance t (a+b) s = advance t b (advance t a s) := by
+  induction a generalizing s with
+  | zero => simp [advance]
+  | succ a ih => simpa only [Nat.succ_add,advance] using ih (step t s 0)
+
+private def columnMatches (t : Table) (r : XorMap 128 32) (p : Parameters) (x : Block) : Bool :=
+  let result := r.eval x
+  let next := advance t 16 result
+  (finishMap p).eval x == result && r.eval ((foldMap p.next).eval x) == next &&
+    r.eval ((foldMap p.stripe).eval x) == advance t 48 next
+
+def select? (t : Table) (h : Linear t) : Option (Subtype (Certificate t h)) :=
   let p := propose t
   let r := reference t h
-  let ⟨last⟩ ← (finishMap p).check? r
-  let ⟨next⟩ ← (r.comp (foldMap p.next)).check? ((shiftState t h 16).comp r)
-  let ⟨stripe⟩ ← (r.comp (foldMap p.stripe)).check? ((shiftState t h 64).comp r)
-  return ⟨p, ⟨next,stripe,last⟩⟩
+  if valid : (List.range 128).all (fun i => columnMatches t r p (BitVec.twoPow 128 i)) then
+    have result (i : Nat) (hi : i < 128) :
+        let x := BitVec.twoPow 128 i
+        ((finishMap p).eval x = r.eval x ∧
+          r.eval ((foldMap p.next).eval x) = advance t 16 (r.eval x)) ∧
+          r.eval ((foldMap p.stripe).eval x) = advance t 64 (r.eval x) := by
+      have eqs := List.all_eq_true.mp valid i (List.mem_range.mpr hi)
+      simpa only [columnMatches, Bool.and_eq_true, beq_iff_eq, ← advance_join] using eqs
+    have last := (finishMap p).eq_of_columns r fun i hi => (result i hi).1.1
+    have next := (r.comp (foldMap p.next)).eq_of_columns ((shiftState t h 16).comp r)
+      fun i hi => (result i hi).1.2
+    have stripe := (r.comp (foldMap p.stripe)).eq_of_columns ((shiftState t h 64).comp r)
+      fun i hi => (result i hi).2
+    some ⟨p, ⟨next,stripe,last⟩⟩
+  else none
 
 /-- Each lane may absorb an unrelated next input block at the checked distance. -/
 theorem blend (t : Table) (h : Linear t) (k : Keys) (distance : Nat)
@@ -118,5 +202,65 @@ theorem blend (t : Table) (h : Linear t) (k : Keys) (distance : Nat)
     (x y : Block) : (reference t h).eval ((foldMap k).eval x ^^^ y) =
       advance t distance ((reference t h).eval x) ^^^ (reference t h).eval y := by
   rw [(reference t h).add,valid]
+
+private def lane (k : Keys) (x input : Block) := (foldMap k).eval x ^^^ input
+
+structure Stripe where
+  a : Block
+  b : Block
+  c : Block
+  d : Block
+
+def Stripe.merge (s : Stripe) (k : Keys) : Block :=
+  lane k (lane k (lane k s.a s.b) s.c) s.d
+
+def Stripe.absorb (s more : Stripe) (k : Keys) : Stripe :=
+  ⟨lane k s.a more.a, lane k s.b more.b, lane k s.c more.c, lane k s.d more.d⟩
+
+private theorem advance_comm (t : Table) (a b : Nat) (s : Word) :
+    advance t a (advance t b s) = advance t b (advance t a s) := by
+  rw [← advance_join, Nat.add_comm, advance_join]
+
+/-- Interleaving four independent lanes produces the sequential byte order
+    after any additional stripe. -/
+theorem stripe_step (t : Table) (h : Linear t) (cert : Certificate t h p) (s more : Stripe) :
+    (reference t h).eval ((s.absorb more p.stripe).merge p.next) =
+      advance t 64 ((reference t h).eval (s.merge p.next)) ^^^ (reference t h).eval (more.merge p.next) := by
+  simp only [Stripe.absorb, Stripe.merge, lane, blend t h p.next 16 cert.next,
+    blend t h p.stripe 64 cert.stripe, advance_add t h, advance_comm t 16 64]
+  ac_rfl
+
+private theorem octet_widen (s : Word) (i : Nat) :
+    octet (s.setWidth 128) i = (s >>> (8*i)).setWidth 8 := by
+  apply BitVec.eq_of_toNat_eq
+  have bound : s.toNat < 2^128 := Nat.lt_of_lt_of_le s.isLt (by decide : 2^32 ≤ 2^128)
+  simp [octet,Nat.mod_eq_of_lt bound]
+
+private theorem fold_zeros (t : Table) (n : Nat) (s : Word) :
+    (List.replicate n (0 : Byte)).foldl (step t) s = advance t n s := by
+  induction n generalizing s with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.replicate_succ,List.foldl_cons,advance]
+    exact ih (step t s 0)
+
+theorem inject_block (t : Table) (h : Linear t) (s : Word) (x : Block) :
+    (reference t h).eval (x ^^^ s.setWidth 128) = (bytes x).foldl (step t) s := by
+  have tail (i : Nat) : octet (s.setWidth 128) (4+i) = 0 := by
+    rw [octet_widen,BitVec.ushiftRight_eq_zero (by omega)]
+    simp
+  have encoded : bytes (s.setWidth 128) = s.setWidth 8 :: (s >>> 8).setWidth 8 ::
+      (s >>> 16).setWidth 8 :: (s >>> 24).setWidth 8 :: List.replicate 12 0 := by
+    change octet _ 0 :: octet _ 1 :: octet _ 2 :: octet _ 3 ::
+        (List.range 12).map (fun i => octet (s.setWidth 128) (4+i)) = _
+    simp [tail,octet_widen]
+    rfl
+  have low : (reference t h).eval (s.setWidth 128) = advance t 16 s := by
+    change readBlock t (s.setWidth 128) (List.range 16) 0 = _
+    rw [read_eq]
+    change (bytes (s.setWidth 128)).foldl (step t) 0 = _
+    rw [encoded, ← fold_zeros]
+    simpa using (inject_state t s 0 0 0 0 (List.replicate 12 0)).symm
+  rw [(reference t h).add,low,scalar_block,BitVec.xor_comm]
 
 end Vive.Values.LinearByteFold.Product

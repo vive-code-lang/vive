@@ -119,7 +119,7 @@ def Kernel.usesProducts : Kernel → Bool
 
 private def kernel? (words : Array UInt64) : Option Kernel := do
   guard (words.size == 256 && words.all (· ≤ 0xffffffff))
-  let table : Table := fun byte => BitVec.ofNat 32 words[byte.toNat]!.toNat
+  let table : Table := fun byte => words[byte.toNat]!.toUInt32.toBitVec
   let ⟨linear⟩ ← certify? table
   if let some cert := Product.select? table linear then return .products cert.val
   -- Row j contains the contribution of a byte with j bytes to its right.

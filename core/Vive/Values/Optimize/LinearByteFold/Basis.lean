@@ -31,6 +31,12 @@ structure XorMap (n m : Nat) where
   eval : BitVec n → BitVec m
   add : ∀ x y, eval (x ^^^ y) = eval x ^^^ eval y
 
+theorem XorMap.ext (f g : XorMap n m) (same : ∀ x, f.eval x = g.eval x) : f = g := by
+  cases f
+  cases g
+  cases funext same
+  rfl
+
 theorem XorMap.zero (f : XorMap n m) : f.eval 0#n = 0#m := by simpa using f.add 0 0
 
 private theorem map_sum (f : XorMap n m) (x : BitVec n) (k : Nat) :
@@ -59,11 +65,6 @@ theorem XorMap.eq_of_columns (f g : XorMap n m)
     _ = _ := (map_sum g x n).symm
     _ = g.eval x := by rw [reconstruct]
 
-def XorMap.check? (f g : XorMap n m) : Option (PLift (∀ x, f.eval x = g.eval x)) :=
-  if h : (List.range n).all (fun i => f.eval (BitVec.twoPow n i) == g.eval (BitVec.twoPow n i)) then
-    some ⟨f.eq_of_columns g fun i hi => beq_iff_eq.mp (List.all_eq_true.mp h i (List.mem_range.mpr hi))⟩
-  else none
-
 def XorMap.comp (g : XorMap m k) (f : XorMap n m) : XorMap n k :=
   ⟨fun x => g.eval (f.eval x), fun x y => by dsimp; rw [f.add, g.add]⟩
 
@@ -73,6 +74,41 @@ def XorMap.xor (f g : XorMap n m) : XorMap n m :=
 def XorMap.slice (n width shift : Nat) : XorMap n width :=
   ⟨fun x => (x >>> shift).setWidth width, fun x y => by
     simp only [BitVec.ushiftRight_xor_distrib, BitVec.setWidth_xor]⟩
+
+/-- Clip with a reusable mask when certifying many columns of one width. -/
+def clip (width : Nat) : Nat → BitVec width :=
+  let mask := 2^width - 1
+  fun x => BitVec.ofNatLT (x &&& mask) (by
+    apply Nat.lt_of_le_of_lt (@Nat.and_le_right x mask)
+    have positive := Nat.two_pow_pos width
+    dsimp [mask]
+    omega)
+
+theorem clip_eq (width x : Nat) : clip width x = BitVec.ofNat width x := by
+  apply BitVec.eq_of_toNat_eq
+  simp [clip]
+
+private theorem clipped_slice (x : BitVec n) (width shift : Nat) :
+    clip width (x.toNat >>> shift) = (x >>> shift).setWidth width := by
+  apply BitVec.eq_of_toNat_eq
+  simp [clip]
+
+private def machineSlice (n width shift : Nat) : XorMap n width :=
+  ⟨fun x => clip width (x.toNat >>> shift), fun x y => by
+    change clip width ((x ^^^ y).toNat >>> shift) =
+      clip width (x.toNat >>> shift) ^^^ clip width (y.toNat >>> shift)
+    rw [clipped_slice, clipped_slice x, clipped_slice y, BitVec.ushiftRight_xor_distrib,BitVec.setWidth_xor]⟩
+
+@[csimp] private theorem slice_eq_machine : XorMap.slice = machineSlice := by
+  funext n width shift
+  exact XorMap.ext _ _ fun x => (clipped_slice x width shift).symm
+
+def basisVector (n i : Nat) (hi : i < n) : BitVec n :=
+  BitVec.ofNatLT (1 <<< i) (by simpa [Nat.one_shiftLeft] using Nat.pow_lt_pow_of_lt (by decide : 1 < 2) hi)
+
+theorem basisVector_eq (n i : Nat) (hi : i < n) : basisVector n i hi = BitVec.twoPow n i := by
+  apply BitVec.eq_of_toNat_eq
+  simp [basisVector,Nat.one_shiftLeft,BitVec.toNat_twoPow_of_lt hi]
 
 /-- Carry-less multiplication by a fixed value is the XOR of its shifted copies. -/
 def XorMap.columns (column : Nat → BitVec m) : XorMap n m :=
@@ -88,5 +124,18 @@ def XorMap.columns (column : Nat → BitVec m) : XorMap n m :=
             (sumBits column x k ^^^ sumBits column y k) ^^^
                ((if x.getLsbD k then column k else 0) ^^^ (if y.getLsbD k then column k else 0)) by ac_rfl]
       cases x.getLsbD k <;> cases y.getLsbD k <;> simp⟩
+
+theorem XorMap.columns_basis (column : Nat → BitVec m) (i : Nat) (inside : i < n) :
+    (XorMap.columns column : XorMap n m).eval (BitVec.twoPow n i) = column i := by
+  have partialSum (k : Nat) : sumBits column (BitVec.twoPow n i) k = if i < k then column i else 0 := by
+    induction k with
+    | zero => simp [sumBits]
+    | succ k ih =>
+      by_cases eq : i = k
+      · subst i
+        simp [sumBits, ih, BitVec.getLsbD_twoPow, inside]
+      · have below : (i < k + 1) ↔ i < k := by omega
+        simp [sumBits, ih, BitVec.getLsbD_twoPow, inside, eq, below]
+  simpa [inside] using partialSum n
 
 end Vive.Values.LinearByteFold

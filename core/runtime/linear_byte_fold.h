@@ -1,14 +1,11 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
-#ifndef VV_LINEAR_BYTE_FOLD_H
-#define VV_LINEAR_BYTE_FOLD_H
-
 #include <immintrin.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #define VV_FOLD_TARGET __attribute__((target("pclmul,sse2")))
 
-static inline VV_FOLD_TARGET __m128i vv_fold_lane(__m128i lane, __m128i input, __m128i keys) {
+static inline VV_FOLD_TARGET __m128i VV_FOLD_LANE(__m128i lane, __m128i input, __m128i keys) {
     __m128i lo = _mm_clmulepi64_si128(lane, keys, 0x00);
     __m128i hi = _mm_clmulepi64_si128(lane, keys, 0x11);
     return _mm_xor_si128(input, _mm_xor_si128(lo, hi));
@@ -17,7 +14,7 @@ static inline VV_FOLD_TARGET __m128i vv_fold_lane(__m128i lane, __m128i input, _
 /* Each lane holds sixteen bytes, interpreted little endian. The checked
    products advance its contribution by 64 bytes between stripes and by
    16 bytes when combining neighbors. The caller supplies complete blocks. */
-static VV_FOLD_TARGET uint32_t vv_fold_products(uint32_t state, const uint8_t *src, size_t n,
+static VV_FOLD_TARGET uint32_t VV_FOLD_PRODUCTS(uint32_t state, const uint8_t *src, size_t n,
         uint64_t next_lo, uint64_t next_hi, uint64_t stripe_lo, uint64_t stripe_hi,
         uint64_t k4, uint64_t k5, uint64_t modulus, uint64_t reciprocal) {
     const __m128i stripe = _mm_set_epi64x(stripe_hi, stripe_lo);
@@ -31,16 +28,16 @@ static VV_FOLD_TARGET uint32_t vv_fold_products(uint32_t state, const uint8_t *s
     while (n >= 64) {
         for (unsigned j = 0; j < 4; ++j) {
             __m128i block = _mm_loadu_si128((const __m128i *)(src + 16*j));
-            lanes[j] = vv_fold_lane(lanes[j], block, stripe);
+            lanes[j] = VV_FOLD_LANE(lanes[j], block, stripe);
         }
         src += 64;
         n -= 64;
     }
     __m128i v = lanes[0];
     for (unsigned j = 1; j < 4; ++j)
-        v = vv_fold_lane(v, lanes[j], next);
+        v = VV_FOLD_LANE(v, lanes[j], next);
     while (n >= 16) {
-        v = vv_fold_lane(v, _mm_loadu_si128((const __m128i *)src), next);
+        v = VV_FOLD_LANE(v, _mm_loadu_si128((const __m128i *)src), next);
         src += 16;
         n -= 16;
     }
@@ -55,4 +52,3 @@ static VV_FOLD_TARGET uint32_t vv_fold_products(uint32_t state, const uint8_t *s
 }
 
 #undef VV_FOLD_TARGET
-#endif

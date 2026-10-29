@@ -496,13 +496,14 @@ private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFol
   return String.intercalate "\n\n" bodies
 
 private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
-    (prototype : String) : Result (String × Bool) := do
+    (prototype : String) : Result (String × Option FoldSymbols) := do
   if let some symbol := e.proc.decl.foreignSymbol then
-    return (e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol,false)
+    return (e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol,none)
   let e := {e with discardedDivResults := SlotUse.discardedDivResults e.proc}
   let code ← e.proc.reachable
   let folds := LinearByteFold.plans p read e.proc code
-  return (← e.emitWorker p read prototype code folds, folds.any (·.kernel.usesProducts))
+  let symbols := if folds.any (·.kernel.usesProducts) then some e.foldSymbols.get else none
+  return (← e.emitWorker p read prototype code folds, symbols)
 
 def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
@@ -536,8 +537,7 @@ def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
   let helpers := (emitters.find? (fun e => !e.boundedCopies.isEmpty)).toList.map fun e => boundedCopyHelper e.copySymbol
   let headers := if emitters.any (·.finiteRow.isSome) then
     ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
-  let headers := headers ++ (if definitions.any (·.2) then
-    ["#if " ++ linearProductTarget ++ "\n#include \"linear_byte_fold.h\"\n#endif"] else [])
+  let headers := headers ++ ((definitions.findSome? (·.2)).map FoldSymbols.header).toList
   return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions.map (·.1)
 
 end Native
