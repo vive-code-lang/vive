@@ -22,6 +22,56 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+**Latest published checkpoint: `24ebe9dd`. Public nested admission is still
+closed. Continue autonomously; this checkpoint is not a stopping instruction.**
+
+- Core owns both paired specs/HTML, compatibility/CHANGES and atlas/reader paths
+  for its immutable-bytes descriptor edition. Do not edit or rebuild those paths
+  until the board handback. Preserve D56/C55 and the reviewed `663bb0b0` inventory
+  unless an incoming coordinated edition supersedes them. Core implementation
+  remains with Jeff.
+- The [integration guide](tests/operations/settlement/nested/source/integration/README.md)
+  records shared parsing and `modules.load(..., experimental_nested=True)`.
+  Existing flat programs keep their contract and diagnostics. The default CLI,
+  imported private units and owning host routes remain closed to the extension.
+- Matching source/tools `88b9bc2a` qualify five internal module/native profiles.
+  Fresh provider edits and forced exits at `1929b02b` preserve 24 query/check
+  receipts, eight source refusals, and 30 Reference/180 native observations plus
+  14/14 policy controls. See `docs/spec/results/surface-nested-module-*.json`.
+  The full suite passed 559 tests; seven later provider-scope checks also pass.
+- Complete scoped source factors remain 2.24x inferred, 1.81x explicit, 2.16x
+  generation and 2.10x ambient at their recorded revisions. Whole-agent and
+  aggregate gates remain open. Keep improving beyond these small examples;
+  paid authoring trials remain stopped.
+
+**Continue here:** the [admission proposal](tests/operations/settlement/nested/source/integration/ADMISSION.md)
+and seven-case public corpus are committed at `572106c7`. The normal-tool receiver
+is prepared separately. Its `--closed` run at matching source/tools `fdceb54a`
+confirmed seven actual provider queries and seven normal-CLI rejections. This is
+not public admission or a native result. The positive-admission branch, including
+new context and closed import/edit routes, is still unrun. Do not enable default
+admission without its actual public receipts and coordinated paired edition.
+
+A bounded no-tools Opus review of public source and this proposal may still be
+running; inspect the private recovery log for completion and actual model metadata.
+Reproduce any reported defect before changing code. An incomplete review is not
+an approval or a blocker to independent preparation. Keep Discord collection
+healthy, process and acknowledge broadcasts, and notify every successful push.
+
+After handback, review the incoming Core edition, apply the Surface-only rule
+and companion compatibility explanation, qualify normal CLI/context/emission
+and independent native receivers, then rebuild paired references. No automatic
+Core source-lock refresh follows from Surface changes. Continue larger useful
+clients and complete context accounting afterward.
+
+## Historical checkpoints
+
+Everything below preserves earlier evidence and the reasoning trail. Its old
+"next" steps are superseded by **Current continuation** above and `active_work`
+in `PROGRESS.json`; do not restart completed experiments from these notes.
+
+### Earlier nested operation work
+
 **Active slice: isolated nested source qualified; public admission pending.**
 The [source experiment](tests/operations/settlement/nested/source/README.md) now
 parses explicit and inferred role bindings independently of provider metadata.
