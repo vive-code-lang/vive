@@ -55,7 +55,7 @@ theorem worker_machine_return (program : Checked) (policy : RunPolicy) (caller w
       .ok (.next {caller with pc := if ok then yes else no, slots} rest mem) := by
   simp [Machine.advance, returned, restoreParents, pure, Except.pure]
 
-/-- The caller frame is independent of the order in which a checked site's workers
+/-- The caller slots are independent of the order in which a checked site's workers
     publish their results. Either may replace or consume any of its own captures. -/
 theorem worker_returns_commute (site : Parallel.Site) (caller left right : Slots) :
     let finish := fun s args out => restoreArgs (moveArgs s args) args out
