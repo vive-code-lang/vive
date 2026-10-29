@@ -1,4 +1,4 @@
-import Vive.Values.IR
+import Vive.Values.IR.Declarations
 
 /-! Source locations and procedure names shared by the parser and checker. -/
 namespace Vive.Values
