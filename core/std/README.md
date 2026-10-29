@@ -22,7 +22,7 @@ Packed byte-string keys store eight bytes per word. Their structural order match
 
 `byte_rows_readable` checks signed-pitch rows in a prefix and an optional suffix separated by a gap. `byte_copy_rows` checks every source row and the destination capacity before copying into a contiguous output. It uses the `byte_copy_bulk` identity map for individual row fragments. An empty copy returns zero, and a refused copy leaves the destination bytes intact. [Row copy](strided_copy.vive) · [Identity map](byte_copy.vive) · [Independent row-layout comparison](../bench/strided-range/copy.c)
 
-`byte_find` returns the first matching byte at or after a start offset, or the input length when no match exists. It reads full eight-byte words inside the borrowed view and checks its final bytes individually. [Source](byte_search.vive) · [Guarded native comparison](../bench/byte-search/host.c)
+`byte_find` returns the first matching byte at or after a start offset, or the input length when no match exists. `byte_trim_end` returns the prefix length after removing a suffix of equal bytes. It checks the final byte first and scans longer runs eight bytes at a time. Both operate on borrowed byte views. [Source](byte_search.vive) · [Reference cases](../bench/byte-search/Reference.lean) · [Guarded find comparison](../bench/byte-search/host.c)
 
 [Borrowed byte comparison](byte_order.vive) returns 0, 1 or 2 for less, equal or greater in unsigned lexicographic order. It compares complete eight-byte groups as big-endian words, then reads the tail one byte at a time. A proper prefix sorts before the longer input. The procedure allocates no storage. [Proofs and executable checks](../bench/byte-order/README.md)
 
