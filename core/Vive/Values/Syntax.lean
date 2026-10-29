@@ -4,12 +4,14 @@ import Vive.Values.ByteMap
 import Vive.Values.LayoutFamilies
 import Vive.Values.LiteralTable
 import Vive.Values.SourceScope
+import Vive.Values.Syntax.RawProc
 
 /-! Source declarations for checked values. Imports and nominal names are resolved
     across the linked files before instruction checking. -/
 namespace Vive.Values
 
 open Vive.SourceSlots (identifier)
+open Syntax (RawProc)
 
 private abbrev Resolve := List String → String → Result Ty
 
@@ -209,41 +211,6 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc 
     return { p with body := p.body.push (← instruction resolve p.params ln) }
   | [] => return p
 
-private structure RawProc where
-  header : Line
-  name : String
-  sig : List String
-  isPrivate : Bool
-  body : Array Line := #[]
-  byteMap : Option MapSpec := none
-  mapArgs : Option (List String) := none
-  tableWidth : Option WordWidth := none
-  foreignSymbol : Option String := none
-  foreignMode : ForeignMode := .localCall
-  deriving Inhabited
-
-private def rawMaps (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
-  let message := "expected 'map name [reverse] input-layout output-layout procedure' or 'map name inplace layout procedure'"
-  let name :: layouts := args | throw message
-  let reverseInput := layouts.head? == some "reverse"
-  let src :: dst :: mapper :: opts := (if reverseInput then layouts.drop 1 else layouts) | throw message
-  let capture ← match opts with
-    | [] => pure none
-    | ["with", "word"] => pure (some MapCapture.word)
-    | ["with", "bytes"] => pure (some MapCapture.bytes)
-    | _ => throw "expected map option 'with word' or 'with bytes'"
-  let mapper ← identifier mapper
-  return (← layoutInstances sets name src dst).map fun (name, input, separateOutput) =>
-    let spec := { input, separateOutput, mapper, capture, reverseInput : MapSpec }
-    { header := ln, name, sig := [], isPrivate, byteMap := some spec }
-
-private def pendingMap (ln : Line) (isPrivate : Bool) (args : List String) : RawProc :=
-  { header := ln, name := "", sig := [], isPrivate, mapArgs := some args }
-
-private def rawTable (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do
-  let [name, width] := args | throw "expected 'table name u8|u16|u32|u64'"
-  return { header := ln, name := ← identifier name, sig := [], isPrivate, tableWidth := some (← WordWidth.parse width) }
-
 private structure Source where
   path : String
   aliases : List Line := []
@@ -280,23 +247,16 @@ private def parseFile (path : String) (source : String) : Result Source := do
       | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
       | "layouts" :: _ => doc := { doc with layouts := doc.layouts ++ [ln] }
       | "bytefields" :: _ => doc := { doc with byteFields := doc.byteFields ++ [ln] }
-      | "map" :: args => doc := { doc with procs := doc.procs ++ [pendingMap ln false args] }
-      | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [pendingMap ln true args] }
-      | "table" :: args => current := some (← problemAt loc (rawTable ln false args))
-      | "private" :: "table" :: args => current := some (← problemAt loc (rawTable ln true args))
-      | "private" :: "foreign" :: "trusted" :: mode :: "nounwind" :: "proc" :: name :: "c" :: symbol :: sig =>
-        let mode ← match mode with
-          | "threadsafe" => pure ForeignMode.threadSafe
-          | "transfer" => pure ForeignMode.transport
-          | _ => throw s!"{loc}: expected threadsafe or transfer foreign contract"
-        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol, foreignMode := mode }] }
-      | "private" :: "foreign" :: "trusted" :: "nounwind" :: "noescape" :: "proc" :: name :: "c" :: symbol :: sig =>
-        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol, foreignMode := .noescape }] }
-      | "private" :: "foreign" :: "trusted" :: "nounwind" :: "proc" :: name :: "c" :: symbol :: sig =>
-        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol }] }
+      | "map" :: args => doc := { doc with procs := doc.procs ++ [RawProc.pendingMap ln false args] }
+      | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [RawProc.pendingMap ln true args] }
+      | "table" :: args => current := some (← problemAt loc (RawProc.table ln false args))
+      | "private" :: "table" :: args => current := some (← problemAt loc (RawProc.table ln true args))
+      | "private" :: "foreign" :: args =>
+        let decl ← problemAt loc (RawProc.foreign ln args)
+        doc := { doc with procs := doc.procs ++ [decl] }
       | "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := false }
       | "private" :: "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := true }
-      | _ => throw s!"{loc}: expected an import, type, record, resource, procedure, table or map declaration"
+      | _ => throw s!"{loc}: {Syntax.expectedDeclaration}"
   if let some p := current then
     let kind := if p.tableWidth.isSome then "table" else "procedure"
     throw s!"{p.header.location}: {kind} '{p.name}' has no 'end'"
@@ -391,7 +351,7 @@ private def parseLinked (mapProcedure : MapProcedure) (sources : SourceTexts) : 
     let procs ← files.flatMapM fun f => do
       let raw ← f.procs.flatMapM fun d => do
         if let some args := d.mapArgs then
-          problemAt d.header.location (rawMaps sets d.header d.isPrivate args)
+          problemAt d.header.location (RawProc.expandMap sets d.header d.isPrivate args)
         else pure [d]
       raw.mapM (procedure mapProcedure resolve fields f.path)
     ProcedureScope.checkNames procs
