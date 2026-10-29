@@ -10,6 +10,10 @@ The Core declaration command distinguishes rejected source (65), file or import 
 
 Core VC-007 admits a checked move of occupied cells within one sparse backing. Wrapped deques use it after exact reservation to relocate their shorter run while retaining every resident. The operation accepts overlap, refuses a hole in its source or a new occupied destination, and preserves storage on refusal. Its exclusive input follows the existing resident-loan rule. [Core storage](../../core/spec/SPEC.md#vc-007)
 
+## Paired immutable slice positions
+
+Core VC-005 admits a private cursor with two immutable typed slice roots. Each root retains its ordered descriptor identity on both exits. The slice join provider uses the pair to expose one clone source at a time, with custody of the partially constructed vector. [Reference and native cases](../../core/bench/slice-join/README.md)
+
 ## 0.1-draft.60 - contract revision 59
 
 Surface S-OWNER-011 admits explicit checked incoming roles and terminal handler
@@ -1212,3 +1216,5 @@ Interface review at `3faf84c28a2449b99ab4c7b87533b4c60abb44b5`: Reviewed scalar-
 Interface review at `7a90987238c92fe0d714c2070837fa61582914bf`: Reviewed named borrowed-byte fields and their query metadata, per-access failure and partial writes, and declaration exit statuses for invalid source, I/O and usage.
 
 Interface review at `b9d273991e69f3c307e144d79efaef5382f2a937`: Reviewed the exclusive sparse move, its ordered original residents on overlap, refusal frame, and wrapped deque admission on public exact reserve.
+
+Interface review at `8022b5b9206725efc42aca2b357c276ed6cd6d88`: paired typed slice admission and ordered descriptor protection; single-root concat and two-root join.
