@@ -11,7 +11,7 @@ import Vive.Values.Optimize.Compaction.Vacancy
 import Vive.Values.Optimize.BoundedCopy
 import Vive.Values.Optimize.StructuredLoop
 import Vive.Std.WordBlocks
-import Vive.Values.Native.RecordFields
+import Vive.Values.Native.RecordFields.Transfer
 import Vive.Values.Native.Inputs
 import Vive.Values.Optimize.FiniteFma
 
