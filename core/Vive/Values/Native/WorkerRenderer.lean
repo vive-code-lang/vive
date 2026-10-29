@@ -114,7 +114,7 @@ private def Emitter.indexedFill (e : Emitter) (loop : IndexedFill.Loop p head) (
     eight input bytes before its limit. -/
 private def boundedCopyHelper (name : String) := String.intercalate "\n" [
   "#if " ++ Target.boundedCopySpeed,
-  "static __attribute__((noinline)) size_t " ++ name ++ "(const uint8_t *src, size_t size, uint64_t i, uint64_t read_stop,",
+  "static size_t " ++ name ++ "(const uint8_t *src, size_t size, uint64_t i, uint64_t read_stop,",
   "    uint8_t *dst, size_t capacity, uint64_t j, uint64_t write_stop, bool check_overlap) {",
   "  uint64_t src_end = read_stop < size ? read_stop : size;",
   "  uint64_t dst_end = write_stop < capacity ? write_stop : capacity;",
