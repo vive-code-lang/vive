@@ -56,12 +56,11 @@ with (out/"reference.tsv").open("w") as refs:
         pos,found=divmod(packed>>16,2)
         assert pos<=n and (not found or pos<n) and all(0<token<=4*n for token in trace)
         keys=[(i//4)*2 for i in range(n)]
-        raw=[maximum-k for k in keys] if mode==1 else keys
         if mode!=5:
             ranks=[v>>1 for v in keys] if mode==2 else keys
             if found:assert mode!=3 and ranks[pos]==needle
             else:assert pos==sum(v<needle for v in ranks)
-        assert attempts==n+int(n!=0) and Counter(h for _,_,h in events)==Counter(raw)
+        assert attempts==n+int(n!=0) and Counter(h for _,_,h in events)==Counter(range(n))
         if back:
             assert front==pivot and (trace[0]-1)//4==pivot
             wrapped+=1
@@ -73,10 +72,10 @@ with (out/"reference.tsv").open("w") as refs:
         if n in (1,8,65) and pivot in (0,1,n) and needle==2 and mode in (0,2,3,4,5):
             build_ids=list(reversed(range(pivot)))+list(range(pivot,n))
             for deny in range(attempts):
-                refused.append((*c,512,deny));expected.append((deny+1,[raw[i] for i in build_ids[:max(0,deny-1)]],[]))
+                refused.append((*c,512,deny));expected.append((deny+1,build_ids[:max(0,deny-1)],[]))
             if trace:
                 for size in sorted({0,8*len(trace)-1}):
-                    refused.append((*c,size,-1));expected.append((attempts,raw,trace[:size//8]))
+                    refused.append((*c,size,-1));expected.append((attempts,list(range(n)),trace[:size//8]))
 denied=run([out/"sanitized"],tape(refused))
 (out/"refused.tsv").write_text(denied)
 assert run([out/"release"],tape(refused))==denied

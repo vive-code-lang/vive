@@ -2,8 +2,10 @@ import ../../std/deque_search.vive
 
 # Store each original index alongside its key so the trace identifies the
 # resident, including when several residents have the same key.
-private proc fill_by in ring:Deque<owner> n:word pivot:word mode:word ok = err =
-  locals i:word id:word raw:word item:owner
+private record SearchItem key:word payload:owner
+
+private proc fill_by in ring:Deque<SearchItem> n:word pivot:word mode:word ok = err =
+  locals i:word id:word raw:word tail:word item:SearchItem box:owner
   set i 0
 next:
   lt i n else done
@@ -19,12 +21,14 @@ make:
 reverse:
   sub raw 18446744073709551615 raw
 allocate:
-  owner.from item raw id else refused
+  xor tail id 90
+  owner.from box id tail else refused
+  pack item raw box
   lt i pivot -> front back
 front:
-  call deque_push_front<owner> ring item -> placed discard
+  call deque_push_front<SearchItem> ring item -> placed discard
 back:
-  call deque_push_back<owner> ring item else discard
+  call deque_push_back<SearchItem> ring item else discard
 placed:
   add i i 1
   jump next
@@ -58,14 +62,18 @@ done:
   return ok
 end
 
-private proc probe_by in data:ref<Deque<owner>> out:mutbytes needle:word mode:word result?:word ok = result err =
-  locals scan:DequeSearch<owner>@data pending:DequeSearchProbe<owner>@data item:ref<owner> raw:word id:word order:word step:word token:word offset:word bad:word before:word pos:word found:word
-  call deque_binary_search_by<owner> data scan else refused
+private proc probe_by in data:ref<Deque<SearchItem>> out:mutbytes needle:word mode:word result?:word ok = result err =
+  locals scan:DequeSearch<SearchItem>@data pending:DequeSearchProbe<SearchItem>@data item:ref<SearchItem> key:ref<word> payload:ref<owner> raw:word id:word order:word step:word token:word offset:word bad:word before:word pos:word found:word
+  call deque_binary_search_by<SearchItem> data scan else refused
   set step 0
 probe:
-  call deque_search_probe<owner> data scan pending item else finish
-  ref.load raw item 0 else bad_item
-  ref.load id item 1 else bad_item
+  call deque_search_probe<SearchItem> data scan pending item else finish
+  ref.field key item key
+  ref.word raw key
+  drop key
+  ref.field payload item payload
+  ref.load id payload 0 else bad_payload
+  drop payload
   drop item
   call compare_by raw needle mode step order else bad_pending
   shl token id 2
@@ -77,25 +85,26 @@ probe:
   eq mode 4 -> retry choose
 retry:
   set bad 3
-  call deque_search_answer<owner> data pending bad scan -> bad_scan choose
+  call deque_search_answer<SearchItem> data pending bad scan -> bad_scan choose
 choose:
   eq mode 3 -> partition ordered
 partition:
   select.eq before order 0 1 0
   drop order
-  call deque_partition_answer<owner> data pending before scan -> probe bad_pending
+  call deque_partition_answer<SearchItem> data pending before scan -> probe bad_pending
 ordered:
-  call deque_search_answer<owner> data pending order scan else bad_pending
+  call deque_search_answer<SearchItem> data pending order scan else bad_pending
   drop order
   jump probe
 finish:
-  call deque_search_result<owner> data scan pos found else bad_scan
+  call deque_search_result<SearchItem> data scan pos found else bad_scan
   shl result pos 1
   or result result found
   shl result result 16
   or result result step
   return ok
-bad_item:
+bad_payload:
+  drop payload
   drop item
 bad_pending:
   drop pending
@@ -107,9 +116,9 @@ refused:
 end
 
 proc by_trace in out:mutbytes n:word pivot:word needle:word mode:word result?:word ok = result err =
-  locals ring:Deque<owner> data:ref<Deque<owner>>
+  locals ring:Deque<SearchItem> data:ref<Deque<SearchItem>>
   le pivot n else refused
-  call deque_init<owner> ring n else refused
+  call deque_init<SearchItem> ring n else refused
   call fill_by ring n pivot mode else release
   ref.local data ring
   call probe_by data out needle mode result else bad_data

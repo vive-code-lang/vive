@@ -1,5 +1,7 @@
 use std::{cmp::Ordering, collections::VecDeque, io::{self, BufRead}};
 
+struct Entry { key: u64, payload: Box<[u64]> }
+
 fn main() {
     for line in io::stdin().lock().lines() {
         let args: Vec<u64> = line.unwrap().split_whitespace().map(|s| s.parse().unwrap()).collect();
@@ -8,7 +10,7 @@ fn main() {
         let mut ring = VecDeque::with_capacity(cap);
         let item = |id: u64| {
             let key = (id >> 2) << 1;
-            Box::new([if mode == 1 { u64::MAX - key } else { key }, id])
+            Entry { key: if mode == 1 { u64::MAX - key } else { key }, payload: vec![id,id^90].into_boxed_slice() }
         };
         for id in (0..pivot).rev() { ring.push_front(item(id)); }
         for id in pivot..n { ring.push_back(item(id)); }
@@ -21,26 +23,26 @@ fn main() {
         };
         let result = match mode {
             2 => ring.binary_search_by_key(&needle, |v| {
-                let key = v[0] >> 1;
-                record(v[1], key.cmp(&needle));
+                let key = v.key >> 1;
+                record(v.payload[0], key.cmp(&needle));
                 key
             }),
             3 => Err(ring.partition_point(|v| {
-                let before = v[0] < needle;
-                record(v[1], if before { Ordering::Less } else { Ordering::Greater });
+                let before = v.key < needle;
+                record(v.payload[0], if before { Ordering::Less } else { Ordering::Greater });
                 before
             })),
             _ => {
                 let mut calls = 0;
                 ring.binary_search_by(|v| {
                     let order = match mode {
-                        1 => (u64::MAX - needle).cmp(&v[0]),
+                        1 => (u64::MAX - needle).cmp(&v.key),
                         5 if calls % 2 == 0 => Ordering::Greater,
                         5 => Ordering::Less,
-                        _ => v[0].cmp(&needle),
+                        _ => v.key.cmp(&needle),
                     };
                     calls += 1;
-                    record(v[1], order);
+                    record(v.payload[0], order);
                     order
                 })
             }
