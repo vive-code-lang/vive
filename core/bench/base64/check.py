@@ -21,7 +21,7 @@ def build(directory, native, runtime, cc):
     files = []
     source = CORE / "std/base64.vive"
     env = os.environ | {"VIVE_STD": str(runtime.parent / "std")}
-    for procedure in ("base64_encode", "base64_decode_prefix"):
+    for procedure in ("base64_encode", "base64_decode_prefix", "base64_write_quad"):
         path = directory / (procedure + ".c")
         with path.open("w") as generated:
             subprocess.run([native, "export", source, procedure, "vive_" + procedure],
@@ -35,7 +35,10 @@ def build(directory, native, runtime, cc):
     for function, outputs in ((encode, 1), (decode, 2)):
         function.argtypes = BUFFER * 3 + [C.POINTER(WORD)] * outputs
         function.restype = C.c_bool
-    return encode, decode
+    quad = library.vive_base64_write_quad
+    quad.argtypes = BUFFER + [WORD] + BUFFER + [WORD]
+    quad.restype = C.c_bool
+    return encode, decode, quad
 
 
 def encode_case(encode, data, alphabet, expected, size):
@@ -58,7 +61,23 @@ def decode_case(decode, text, table, expected, size):
     assert bytes(dst) == expected[:size] + bytes([0x6a]) * (len(dst) - written.value)
 
 
-def check(encode, decode):
+def check_quad(quad):
+    alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    cases = 0
+    for data in (b"abc", bytes(3), bytes([255, 238, 222])):
+        for at, capacity in ((0, 4), (1, 5), (0, 1), (2, 5), (2**64 - 1, 5)):
+            initial = b"??????"
+            dst = view(initial)
+            fits = at + 4 <= capacity
+            assert quad(dst, capacity, at, view(alphabet), len(alphabet),
+                        int.from_bytes(data, "big")) == fits
+            expected = initial[:at] + base64.b64encode(data) + initial[at + 4:] if fits else initial
+            assert bytes(dst) == expected
+            cases += 1
+    return cases
+
+
+def check(encode, decode, quad):
     cases = refusals = 0
     inputs = [b"", b"f", b"fo", b"foo", b"foob", b"fooba", b"foobar",
               bytes(range(256)), bytes([255, 255, 224, 251, 239, 190]),
@@ -98,7 +117,7 @@ def check(encode, decode):
                               C.byref(consumed), C.byref(written))
             assert bytes(dst) == b"???" and (consumed.value, written.value) == (92, 91)
             refusals += 1
-    return cases, refusals
+    return cases + check_quad(quad), refusals
 
 
 if __name__ == "__main__":
@@ -108,6 +127,6 @@ if __name__ == "__main__":
     parser.add_argument("--cc", default=os.environ.get("CC", "clang"))
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        encoder, decoder = build(Path(tmp), args.native.resolve(), args.runtime.resolve(), args.cc)
-        cases, refusals = check(encoder, decoder)
+        procedures = build(Path(tmp), args.native.resolve(), args.runtime.resolve(), args.cc)
+        cases, refusals = check(*procedures)
     print(f"{cases} Base64 cases and {refusals} short-alphabet or table refusals passed")
