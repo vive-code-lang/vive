@@ -1,0 +1,37 @@
+#define VIVE_OWNER_TRACE_CAPACITY 2048
+#include "../owned-vector/owner_trace.h"
+static unsigned begin, parked, phase, original[trace_capacity];
+static void release_at_end(void *p) {
+    if (p && live[index_of(p)].client) assert(phase==2);
+    release(p);
+}
+#undef VV_FREE
+#define VV_FREE release_at_end
+#include "unit.c"
+
+bool sort_owner_phase(uint64_t point) {
+    phase=(unsigned)point;
+    if(point==1) {
+        begin=attempts;parked=0;
+        for(unsigned i=0;i<count;++i) if(live[i].client) {
+            uint64_t id=((uint64_t *)live[i].ptr)[0];
+            assert(id>0 && id<trace_capacity);
+            original[id]=live[i].attempt;++parked;
+        }
+    } else assert(begin==attempts);
+    return true;
+}
+int main(void) {
+    uint64_t n,cut,half,shape,rev,block,h;
+    while(scanf("%" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64,&n,&cut,&half,&shape,&rev,&block)==6) {
+        trace_begin(-1);phase=0;parked=0;
+        assert(vive_owned_sort(n,cut,half,shape,rev,block,&h));
+        assert(phase==2 && !count && parked==n && n_events==n);
+        printf("%" PRIu64 " %u",h,attempts-begin);
+        for(unsigned i=0;i<n_events;++i) {
+            assert(original[events[i].head]==events[i].attempt);
+            printf(" %u:%" PRIu64,events[i].attempt,events[i].head);
+        }
+        putchar('\n');
+    }
+}

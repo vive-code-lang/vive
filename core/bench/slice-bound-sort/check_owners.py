@@ -1,0 +1,54 @@
+"""Check original allocations, the untouched sibling and comparator refusal for both directions."""
+import argparse,itertools,json,os
+from pathlib import Path
+from check_words import HERE,CORE,run
+
+
+def qualify(issuer,out):
+    out.mkdir();src=HERE/'owners.vive';bind=issuer/'.lake/build/bin';cc=os.environ['CC'];rust=os.environ['RUSTC']
+    version=run([rust,'--version']).strip();assert version.startswith('rustc 1.88.0 ')
+    (out/'unit.c').write_text(run([bind/'nativeC','export',src,'sort_residents','vive_owned_sort','--trust-foreign-module',src]));binaries=[]
+    for name,opts in [('release',['-O3','-march=x86-64-v3']),('fatal',['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all'])]:
+        exe=out/name;run([cc,'-std=c11',*opts,'-I',out,'-I',issuer/'runtime',HERE/'owner_host.c','-o',exe]);binaries.append(exe)
+    stock=out/'stock';run([rust,'--edition=2021','-Copt-level=3',HERE/'owner_stock.rs','-o',stock]);cases=[]
+    for n in (0,1,2,7,15,16,17,33,64,127):
+        cuts=sorted({0,1,n//2,n,n+1});target=sorted({0,1,n//2+1,n,n+1})
+        cases.extend((n,*row) for row in itertools.product(cuts,(0,1),range(4),(0,1),target))
+    tape=''.join(' '.join(map(str,r))+'\n' for r in cases);(out/'cases.tsv').write_text(tape)
+    gold=run([stock],tape);(out/'rust.tsv').write_text(gold)
+    current=[run([exe],tape) for exe in binaries];assert current[0]==current[1];(out/'native.tsv').write_text(current[0]);refs=[]
+    stats=dict(histories=len(cases),sorted=0,refused=0,invalid_cut=0,changed_on_refusal=0,original_owner_observations=0,allocations_during_sort=0)
+    for case,left,right in zip(cases,current[0].splitlines(),gold.splitlines(),strict=True):
+        n,cut,half,shape,rev,block=case;h,delta,*events=left.split();h=int(h);assert int(delta)==0
+        original=list(range(1,n+1));pairs=[tuple(map(int,e.split(':'))) for e in events];assert len({i for i,_ in pairs})==n
+        actual=[tag for _,tag in pairs][::-1];ok,*stock_values=map(int,right.split());assert sorted(actual)==original and sorted(stock_values)==original
+        def rank(tag):
+            i=tag-1;return (i,n-i,(i*11939+17)%23,1)[shape]
+        seed=7+ok
+        for tag in reversed(actual):seed=(seed*33+tag)&((1<<64)-1)
+        assert seed==h,(case,ok,actual,h)
+        start,stop=(0,cut) if half==0 else (cut,n)
+        if cut>n:
+            assert not ok and actual==stock_values==original;stats['invalid_cut']+=1
+        else:
+            for vals in (actual,stock_values):
+                assert vals[:start]==original[:start] and vals[stop:]==original[stop:]
+                if ok:
+                    ranks=list(map(rank,vals[start:stop]));assert ranks==sorted(ranks,reverse=bool(rev))
+            if ok:stats['sorted']+=1
+            else:
+                assert 1<=block<=n and block in original[start:stop] and stop-start>=2
+                stats['refused']+=1;stats['changed_on_refusal']+=actual!=original
+        stats['original_owner_observations']+=n
+        if n in (0,2,7,17) and cut in {n//2,n+1} and shape in (0,2) and block in (0,n//2+1):refs.append(('sort_residents',*case,1,h))
+    assert stats['changed_on_refusal']>0
+    lines=[]
+    for line in src.read_text().splitlines():
+        if line.startswith('import '):line='import '+os.path.relpath(HERE/line[7:],out)
+        elif line.startswith('private foreign trusted nounwind proc phase '):line='private proc phase in point:word ok = err =\n  return ok\nend'
+        lines.append(line)
+    plain=out/'reference.vive';plain.write_text('\n'.join(lines)+'\n');t=out/'reference.tsv';t.write_text(''.join(' '.join(map(str,row))+'\n' for row in refs));stats['reference']=run(['lean','--run',HERE/'Reference.lean',plain,t]).strip()
+    stats.update(source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),rust=version);(out/'qualification.json').write_text(json.dumps(stats,indent=2)+'\n');print(stats,flush=True)
+
+if __name__=='__main__':
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--issuer',type=Path,required=True);ap.add_argument('--out',type=Path,required=True);args=ap.parse_args();qualify(args.issuer,args.out)
