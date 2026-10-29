@@ -1,4 +1,4 @@
-from aiff.build import metadata_library
+from aiff.build import install_metadata
 from . import Package
 
 package = Package(
@@ -6,6 +6,6 @@ package = Package(
     patch="aiff/metadata.patch",
     caller="libavformat/aiffenc",
     roots=("aiff_write_metadata",),
-    library=metadata_library,
+    library=install_metadata,
     native_options=("--enable-muxer=aiff", "--enable-demuxer=aiff"),
 )

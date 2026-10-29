@@ -16,14 +16,10 @@ done:
   return ok
 end
 
-proc aiff_write_metadata in format:word count:word ok = err =
-  locals which:word
-  set which 0
-next:
-  lt which count else done
-  call write_field format which ?
-  add which which 1
-  jump next
-done:
+proc aiff_write_metadata in format:word ok = err =
+  call write_field format 0 ?
+  call write_field format 1 ?
+  call write_field format 2 ?
+  call write_field format 3 ?
   return ok
 end

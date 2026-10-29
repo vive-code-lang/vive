@@ -8,53 +8,44 @@
  
 +EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_aiff_metadata"
  HWACCEL_LIBRARY_NONFREE_LIST="
-@@ -7618,2 +7620,5 @@
+@@ -7618,2 +7620,4 @@
  
-+enabled libvive_aiff_metadata && { require libvive_aiff_metadata aiff_metadata.h vive_aiff_metadata_fields -lvive_aiff_metadata;
-+                                   avformat_extralibs="$avformat_extralibs libvive_aiff_metadata_extralibs"; }
++enabled libvive_aiff_metadata && require_headers "aiff_metadata.h vive_aiff_metadata/write.h"
 +
  if enabled libcdio; then
+--- a/libavformat/Makefile
++++ b/libavformat/Makefile
+@@ -104,6 +104,7 @@
+ OBJS-$(CONFIG_AFC_DEMUXER)               += afc.o
+ OBJS-$(CONFIG_AIFF_DEMUXER)              += aiffdec.o aiff.o pcm.o \
+                                             mov_chan.o replaygain.o
++OBJS-$(CONFIG_LIBVIVE_AIFF_METADATA)     += vive_aiff_metadata.o
+ OBJS-$(CONFIG_AIFF_MUXER)                += aiffenc.o aiff.o id3v2enc.o
+ OBJS-$(CONFIG_AIX_DEMUXER)               += aixdec.o
+ OBJS-$(CONFIG_ALP_DEMUXER)               += alp.o
 --- a/libavformat/aiffenc.c
 +++ b/libavformat/aiffenc.c
-@@ -21,6 +21,7 @@
+@@ -21,6 +21,11 @@
  
  #include <stdint.h>
  
 +#include "config.h"
++#if CONFIG_LIBVIVE_AIFF_METADATA
++#include <aiff_metadata.h>
++#endif
++
  #include "libavutil/intfloat.h"
  #include "libavutil/opt.h"
  #include "libavcodec/packet_internal.h"
-@@ -81,6 +82,29 @@
+@@ -81,6 +86,7 @@
      return 0;
  }
  
-+#if CONFIG_LIBVIVE_AIFF_METADATA
-+#include <aiff_metadata.h>
-+
-+static const char *const aiff_metadata_keys[] = { "title", "author", "copyright", "comment" };
-+
-+bool ff_vive_aiff_lookup(uint64_t format, uint64_t which, uint64_t *value, uint64_t *length)
-+{
-+    AVFormatContext *s = (AVFormatContext *)(uintptr_t)format;
-+    const AVDictionaryEntry *tag = av_dict_get(s->metadata, aiff_metadata_keys[which], NULL, 0);
-+    *value = tag ? (uintptr_t)tag->value : 0;
-+    *length = tag ? strlen(tag->value) : 0;
-+    return true;
-+}
-+
-+bool ff_vive_aiff_write_chunk(uint64_t format, uint64_t tag, uint64_t value, uint64_t stored)
-+{
-+    AVIOContext *pb = ((AVFormatContext *)(uintptr_t)format)->pb;
-+    avio_wb32(pb, tag);
-+    avio_wb32(pb, (size_t)stored);
-+    avio_write(pb, (const unsigned char *)(uintptr_t)value, (size_t)stored);
-+    return true;
-+}
-+#else
++#if !CONFIG_LIBVIVE_AIFF_METADATA
  static void put_meta(AVFormatContext *s, const char *key, uint32_t id)
  {
      AVDictionaryEntry *tag;
-@@ -98,6 +122,7 @@
+@@ -98,6 +104,7 @@
          avio_write(pb, tag->value, size);
      }
  }
@@ -62,12 +53,12 @@
  
  static int aiff_write_header(AVFormatContext *s)
  {
-@@ -153,10 +178,15 @@
+@@ -153,10 +160,15 @@
          ff_mov_write_chan(pb, par->ch_layout.u.mask);
      }
  
 +#if CONFIG_LIBVIVE_AIFF_METADATA
-+    if (!vive_aiff_write_metadata((uintptr_t)s, FF_ARRAY_ELEMS(aiff_metadata_keys)))
++    if (s->metadata && !vive_aiff_write_metadata((uintptr_t)s))
 +        return AVERROR_BUG;
 +#else
      put_meta(s, "title",     MKBETAG('N', 'A', 'M', 'E'));
@@ -78,3 +69,33 @@
  
      /* Common chunk */
      ffio_wfourcc(pb, "COMM");
+--- /dev/null
++++ b/libavformat/vive_aiff_metadata.c
+@@ -0,0 +1,27 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <string.h>
++#include "avformat.h"
++#include <aiff_metadata.h>
++
++static const char *const aiff_metadata_keys[] = { "title", "author", "copyright", "comment" };
++
++static bool ff_vive_aiff_lookup(uint64_t format, uint64_t which, uint64_t *value, uint64_t *length)
++{
++    AVFormatContext *s = (AVFormatContext *)(uintptr_t)format;
++    const AVDictionaryEntry *tag = av_dict_get(s->metadata, aiff_metadata_keys[which], NULL, 0);
++    *value = tag ? (uintptr_t)tag->value : 0;
++    *length = tag ? strlen(tag->value) : 0;
++    return true;
++}
++
++static bool ff_vive_aiff_write_chunk(uint64_t format, uint64_t tag, uint64_t value, uint64_t stored)
++{
++    AVIOContext *pb = ((AVFormatContext *)(uintptr_t)format)->pb;
++    avio_wb32(pb, tag);
++    avio_wb32(pb, (size_t)stored);
++    avio_write(pb, (const unsigned char *)(uintptr_t)value, (size_t)stored);
++    return true;
++}
++
++/* Keep the checked writer and its FFmpeg calls in one translation unit. */
++#include <vive_aiff_metadata/write.h>
