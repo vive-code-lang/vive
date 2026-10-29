@@ -21,6 +21,7 @@ def main():
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--public-source', action='store_true', help='require actual normal CLI refusals')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute()
@@ -32,7 +33,7 @@ def main():
     corpus = json.loads((HERE / 'cases.json').read_text())
     base = (ROOT / corpus['provider']).read_text()
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
-                  working_changes=[], route='modules.load(experimental_nested=True)', commands=[], refusals=[],
+                  working_changes=[], route='normal public CLI' if args.public_source else 'modules.load(experimental_nested=True)', commands=[], refusals=[],
                   public_admission=False, native_execution=False, desired_outcomes_executed=False)
 
     def save():
@@ -61,13 +62,24 @@ def main():
                 names = {p['name'] for p in interface['procedures']}
                 assert not {'fixture_ready', 'decode_target', 'decode_ack'} & names
                 assert ('fixture_target_with_ack' in names) == case['wrapper']
-                try:
-                    load(client, CoreLibrary(provider, interface, directory), experimental_nested=True)
-                except Diagnostic as error:
-                    assert error.code == case['code'] and case['message_contains'] in error.message
-                    report['refusals'].append(dict(engine=engine, case=case['id'], diagnostic=error.record()))
+                if args.public_source:
+                    argv = [ROOT / 'surface/vive', 'check', client, '--core-library', provider,
+                            '--core-query', engine, '--lake', lake]
+                    proc = subprocess.run(list(map(str, argv)), cwd=ROOT, text=True, capture_output=True, timeout=180)
+                    report['commands'].append(dict(label=engine + '-' + case['id'] + '-public-refusal',
+                        argv=[norm(str(a)) for a in argv], exit_code=proc.returncode,
+                        stdout=norm(proc.stdout), stderr=norm(proc.stderr)))
+                    save(); assert proc.returncode == 2 and not proc.stdout, proc.stderr
+                    diagnostic = json.loads(proc.stderr)['diagnostic']
                 else:
-                    raise AssertionError('unsupported whole client unexpectedly admitted: ' + case['id'])
+                    try:
+                        load(client, CoreLibrary(provider, interface, directory), experimental_nested=True)
+                    except Diagnostic as error:
+                        diagnostic = error.record()
+                    else:
+                        raise AssertionError('unsupported whole client unexpectedly admitted: ' + case['id'])
+                assert diagnostic['code'] == case['code'] and case['message_contains'] in diagnostic['message']
+                report['refusals'].append(dict(engine=engine, case=case['id'], diagnostic=diagnostic))
                 save()
         for case in corpus['refusals']:
             assert interfaces['interpreted', case['id']] == interfaces['compiled', case['id']]
