@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b728584090b75bf14b57a75e95706a3f4c767c56",
+  "reviewed_commit": "663bb0b055c181f122bf744cd512274d8dd772a4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -977,7 +977,13 @@
     },
     {
       "path": "core/bench/concurrency/owned-channel/Reference.lean"
+    },
+    {
+      "path": "core/Vive/Values/Reference/Primitive.lean"
+    },
+    {
+      "path": "core/std/slice_range_transfer.vive"
     }
   ],
-  "review_reason": "Reviewed typed storage worker admission, disjoint captures, generic mobility and transfer ABI, protected pthread dispatch, and the ordinary channel and heterogeneous session library on the public declaration and call-access refactors."
+  "review_reason": "Reviewed the call checker and checked host bounds for a literal empty mutable window beside a whole parent, and checked scalar buffer copies from resolution through Reference and native execution."
 }

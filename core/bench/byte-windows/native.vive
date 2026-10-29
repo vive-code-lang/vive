@@ -70,6 +70,14 @@ proc empty_siblings in dst:mutbytes result?:word ok = result err =
   return ok
 end
 
+proc empty_whole in dst:mutbytes offset:word result?:word ok = result err =
+  locals a:word b:word
+  call lengths dst[offset,0] dst a ?
+  call lengths dst dst[offset,0] b ?
+  add result a b
+  return ok
+end
+
 private proc read_pair<T> in a:bytes b:bytes sum?:word ok = sum err =
   locals x:word y:word
   bytes.load x a 0 ?
