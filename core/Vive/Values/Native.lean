@@ -25,6 +25,7 @@ import Vive.Values.Optimize.IndexedFill
 import Vive.Values.SlotUse
 import Vive.Values.Optimize.LiteralBranches
 import Vive.Values.Optimize.WordProducts
+import Vive.Values.Optimize.MaskedRotate
 import Vive.Values.Optimize.CounterCycles
 import Vive.Values.Optimize.LoadRuns
 import Vive.Values.CallBounds.Plan
@@ -207,6 +208,29 @@ private def Emitter.joined (e : Emitter) (s : Parallel.Site) : Statement :=
     "  if (frame.ok) { " ++ cond "right_ok" s.both s.leftOnly ++ " }",
     "  " ++ cond "right_ok" s.rightOnly s.neither, "}"]
 
+/-- Keep observable intermediate words, including aliases with the result.
+    The scalar path costs less when the shift count and the upper bits are unknown. -/
+private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
+    (run : MaskedRotate.Run) : Statement :=
+  let width := run.width.bits
+  let mask := s!"UINT32_C({2^width-1})"
+  let r := e.place
+  let (firstOp, secondOp) := if run.leftFirst then ("<<", ">>") else (">>", "<<")
+  let rightShift := if run.leftFirst then s!"({width}u - incoming) & 63" else "incoming"
+  let lines := ["{", "const uint64_t value = " ++ e.arg x ++ ", count = " ++ e.arg n ++ ";",
+    "const unsigned incoming = (unsigned)count & 63;", s!"const unsigned shift = {rightShift};",
+    s!"if (__builtin_constant_p(count) && (shift > {width} || __builtin_constant_p(value >> {width}))) " ++ "{",
+    s!"{r first} = value {firstOp} incoming;", s!"{r run.complement} = UINT64_C({width}) - count;",
+    s!"{r run.second} = value {secondOp} ({r run.complement} & 63);",
+    s!"{r run.merged} = {r first} | {r run.second};",
+    s!"if (shift <= {width}) " ++ "{",
+    s!"  const uint32_t low = (uint32_t)value & {mask};",
+    s!"  const unsigned k = shift & {width-1};",
+    s!"  const uint32_t rotated = (low >> k) | (low << ((0u - k) & {width-1}));",
+    s!"  {r run.result} = (rotated | (uint32_t)((value >> {width}) << ({width} - shift))) & {mask};",
+    "} else " ++ s!"{r run.result} = (value >> shift) & {mask};"]
+  Statement.text (String.intercalate "\n" lines ++ "\n") ++ go run.finish ++ " }\n}\n"
+
 private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
     (precheckedByte : Bool := false) : Result Statement := do
@@ -242,7 +266,13 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
           | .word32 n => "(uint32_t)(" ++ r j ++ ") >> " ++ toString n
           | .zero => "UINT64_C(0)"
         return success (r i ++ " = " ++ expr ++ ";")
-    return success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
+    let scalar := success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
+    if let some rotate := MaskedRotate.afterShift? e.proc f i x y yes then
+      let fast := Statement.whenTarget
+        "defined(__OPTIMIZE__) && (defined(__clang__) || (defined(__GNUC__) && !defined(__OPTIMIZE_SIZE__)))"
+        (e.maskedRotate i x y rotate)
+      return fast ++ "\n" ++ scalar
+    return scalar
   | .divmod q rem x y =>
     if y == .lit 0 then return go no
     let writes := [(q, "n / d"), (rem, "n % d")].filterMap fun (dst, expr) =>
