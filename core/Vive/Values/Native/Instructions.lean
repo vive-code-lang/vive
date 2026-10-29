@@ -223,11 +223,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     return success assign
   | .set i x =>
     if e.discardedDivResults.contains i then return go yes
-    let copy := success (r i ++ " = " ++ a x ++ ";")
-    if let .reg src := x then
-      if e.storedWords.narrowsCopy pc yes i src then
-        return .target Target.gccX86Speed (success (r i ++ " = (uint32_t)(" ++ a x ++ ");")) copy
-    return copy
+    return success (r i ++ " = " ++ a x ++ ";")
   | .countZeros side i x =>
     let expr := match x with
       | .lit v => a (.lit (side.count v))
@@ -424,6 +420,9 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
   | .extendWithin i first stop =>
     let elem := e.layout.ctype (← elemType e i)
     return cond (s!"vv_buffer_extend_within(&{r i}, {a first}, {a stop}, sizeof({elem}))") yes no
+  | .appendSlice i src =>
+    let elem := e.layout.ctype (← elemType e i)
+    return cond (s!"vv_buffer_append_slice(&{r i}, &{r src}, sizeof({elem}))") yes no
   | .releaseEmpty i =>
     let free ← match ← e.typeAt i with
       | .buf elem => pure (e.layout.storeFree elem false ("&" ++ r i))

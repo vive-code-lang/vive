@@ -10,7 +10,7 @@ The mandatory-element corpus calls Rust's real clone implementations, checks ori
 
 The Rust method inventory marks concat, join and its deprecated connect alias limited. These procedures accept nested vectors and borrowed typed separators. Other Rust `Borrow` receivers and string joins need separate providers.
 
-## Native instructions
+## Original join instructions
 
 Clang 18.1.3 compiled the word provider, the generic clone cursor instantiated at word, and the matched C++ provider with O3 and x86-64-v3. Rust used 1.88.0 at the same target. Each caller constructs the same nested rows, enters its actual join worker, then independently drains and checks the complete result. The inclusive Callgrind region starts at the named worker and includes result allocation. Input construction and output verification are outside that worker. [Instruction counts](results/instructions.tsv) · [Worker binding and replay](profile.py)
 
@@ -21,4 +21,14 @@ Clang 18.1.3 compiled the word provider, the generic clone cursor instantiated a
 | 4,096 × 16, gap 1 | 991,618 | 1,810,801 | 283,812 | 655,808 |
 | 4,096 empty rows, gap 1 | 127,191 | 172,226 | 246,777 | 401,685 |
 
-The word provider currently copies each resident through a separate borrow and put. The comparisons count instructions in the original `590a8fd1` workers. They do not measure elapsed time.
+The original word provider copied each resident through a separate borrow and put. The comparisons count instructions in the original `590a8fd1` workers. They do not measure elapsed time.
+
+## Bulk word join
+
+The checked word provider copies complete rows and separators from immutable slices into a reserved destination. A join whose output consists only of repeated one-word separators reads that word once. The generic clone cursor still visits every original element and handles a fallible clone individually.
+
+On a Xeon Platinum 8573C, `64e489ec` with the `6ad9f112` native issuer used 73,298 instructions for 256 × 256 words with a four-word separator. The original word provider used 869,473, Rust 68,789 and matched Clang++ 95,125. For 4,096 empty rows and a one-word separator, the word provider used 22,625 instructions, down from 127,191. [All seven shapes and four workers](results/bulk-instructions.tsv)
+
+The complete join with result allocation took 16.19/16.30 µs across two link layouts for the 256 × 256 case, versus 65.62/65.69 µs in its paired original provider. In separately paired cells, the new provider took 16.13/16.26 µs versus Rust's 15.78/15.77, and 16.22/16.21 µs versus Clang++'s 16.91/16.87. The repeated one-word separator case took 2.25/2.28 µs versus the original 9.48/7.27. The one-row case remained close to stock Rust and Clang++.
+
+The complete run admitted 336 pairs across 42 cells. Each arm's pilot ran for at least 30 ms of child CPU time before calibration. Minimum admitted CPU/wall was 0.9934 and the parked sibling took zero ticks. A preliminary 64-call pilot was dominated by startup on the no-row case. Its incomplete cohort is separate. Input construction, output verification and destruction are outside the operation clock. [Paired medians and quartiles](results/bulk-elapsed.tsv) · [Executable bindings](clock_products.py)

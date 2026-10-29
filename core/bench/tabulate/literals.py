@@ -61,22 +61,28 @@ def check(bins):
         src, lib = d / "client.vive", d / "data.vive"
         lib.write_text("import storage\nprivate table hidden u8\n  7\nend\n")
         invalid(bins, src, "import storage\nimport data.vive\n" + wrapper("hidden"), 4, "is private")
-        for width in (8, 16, 32, 64):
+        for width, spelling, packed in [
+            (8, r'be"\0"', 0),
+            (16, 'be"é"', 0xC3A9),
+            (32, 'be"(c) "', 0x28632920),
+            (64, r'be"ID\x00#tag "', 0x4944002374616720),
+        ]:
             high = (1 << width) - 1
-            lib.write_text(f"import storage\ntable values u{width}\n  7 0x0  # a valid zero\n  0X{high:X}\nend\n")
+            lib.write_text(f"import storage\ntable values u{width}\n  7 0x0  # a valid zero\n  0X{high:X} {spelling}\nend\n")
             lookup, recover = f"lookup{width}", f"recover{width}"
             src.write_text("import storage\nimport data.vive\n" + wrapper("values", lookup) +
                            wrapper("values", recover, True))
             for name in (lookup, recover):
                 run = native(bins, src, name, d)
-                for x in (0, 1, 2, 3, MAX):
-                    found = x < 3 or name == recover
-                    word = (7, 0, high)[x] if x < 3 else x if found else None
+                for x in (0, 1, 2, 3, 4, MAX):
+                    found = x < 4 or name == recover
+                    word = (7, 0, high, packed)[x] if x < 4 else x if found else None
                     expected = {"status": "ok" if found else "err", "result": word}
                     assert observe(bins, src, name, x) == expected == run(x), (width, x, name)
 
         # Only the cached prefix must fit u8. The ordinary fallback at index 2
         # still returns the full u64 from the public literal declaration.
+        lib.write_text(f"import storage\ntable values u64\n  7 0 {MAX}\nend\n")
         src.write_text("import storage\nimport data.vive\n" + """
 private proc mixed in x:word ok = err =
   tabulate u8 2
@@ -94,7 +100,9 @@ end
         invalid(bins, src, "import storage\ntable bad u24\n  1\nend", 2, "unsupported table width")
         invalid(bins, src, "import storage\ntable bad u8\nend", 2, "at least one entry")
         for token, reason in [("256", "does not fit in u8"), ("0xGG", "malformed hexadecimal"),
-                              ("word", "expected a word literal"), ("0x10000000000000000", "out of range")]:
+                              ("word", "expected a word literal"), ("0x10000000000000000", "out of range"),
+                              ('be""', "0 bytes, expected 1"), ('be"é"', "2 bytes, expected 1"),
+                              (r'be"\xGG"', "expected two hex digits"), ('"A"', "expected a word literal")]:
             invalid(bins, src, f"import storage\nprivate table bad u8\n  1 2\n  3 {token}\nend", 4, reason)
 
         size = 65536

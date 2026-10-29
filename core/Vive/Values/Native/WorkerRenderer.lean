@@ -2,7 +2,7 @@ import Vive.Values.CLayout
 import Vive.Values.Native.Workers
 import Vive.Values.Native.Instructions
 import Vive.Values.Native.LinearByteFold
-import Vive.Values.Native.CSignatures
+import Vive.Values.Native.WorkerPrototype
 import Vive.Values.Native.Target
 import Vive.Values.Native.Statement
 import Vive.Values.Native.ForeignWorker
@@ -36,7 +36,6 @@ import Vive.Values.Optimize.Compaction.Vacancy
 namespace Vive.Values
 namespace Native
 
-open HostABI (cParameters)
 open Instructions
 open Target (clangX86Speed gccX86Speed)
 
@@ -52,22 +51,6 @@ private def Sha256Plan.entry (plan : Sha256Plan) (view : String) : Statement :=
   .whenTarget clangX86Speed <| Statement.text <| "  if (" ++ view ++ ".len >= 104) {\n" ++
     "    static const uint32_t constants[64] = {" ++ words ++ "};\n" ++
     "    if (" ++ plan.attempt ++ "(" ++ view ++ ".data, constants)) return true;\n  }"
-
-private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false)
-    (inlineRoot : Bool := false) (outlineTargets : List String := []) : String :=
-  let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
-    if e.valueInputs.contains i then
-      (if s.ty.isByteView then "const " else "") ++ e.layout.ctype s.ty ++ " a" ++ toString i else
-    (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
-      (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
-  let qualifier := if outlined then "static __attribute__((noinline)) "
-    else if !e.strips.isEmpty then "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline,optimize(\"tree-loop-vectorize\",\"vect-cost-model=very-cheap\")))\n#else\ninline\n#endif\n"
-    else if inlineRoot then "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n__attribute__((always_inline))\n#endif\n"
-    else if !outlineTargets.isEmpty then "static\n#if " ++ String.intercalate " || " outlineTargets ++
-      "\n__attribute__((noinline))\n#else\ninline\n#endif\n"
-    else "static inline "
-  qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
-    cParameters params ++ ")"
 
 private def Emitter.tabulation (e : Emitter) (tableWords : TableWords) : Result (List String) := do
   let some spec := e.proc.decl.tabulate | return []
@@ -558,37 +541,12 @@ private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.Read
   let symbols := if folds.any (·.kernel.usesProducts) then some e.foldSymbols.get else none
   return (← e.emitWorker p read prototype code folds, symbols)
 
-/-- Keep the capacity test inline when a worker can succeed without reserving. -/
-private def Emitter.relocatesStorage (e : Emitter) : Bool := Id.run do
-  let some (.step (.reserve store _) _ _) := (e.proc.code[0]? : Option Instr) | return false
-  let some arg := e.proc.decl.args[store]? | return false
-  return arg.live && (arg.ty matches .buf _ | .slots _) && e.proc.code.any fun
-    | .step (.copyWithin dst ..) .. | .step (.smoveWithin dst ..) .. => dst == store
-    | .step (.smove src _ dst _) .. => src == store && dst == store
-    | _ => false
-
 def renderWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
     (inlineRoot : Option String) (admittedByteLoans : Bool) (tableWords : TableWords)
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) : Result (List String) := do
   let emitters := Emitter.plan p layout names faulty fpEnvironment admittedByteLoans workers inputsByName
-  -- A large block handler runs only after the destination fills. Keeping it
-  -- separate avoids carrying its register pressure into a GCC x86 copy loop.
-  let boundaries : List String := emitters.flatMap fun (e : Emitter) => e.boundedCopies.filterMap fun site =>
-    match (e.proc.code[site.loop.writeExit]? : Option Instr) with
-    | some (.step (.call name _ _ _) _ _) => some name
-    | _ => none
-  -- The specialization contains only this root and its dependencies. A call back
-  -- to the root could recurse, which GCC cannot promise to inline.
-  let selected := inlineRoot.filter fun root => !p.procs.any fun proc => proc.code.any fun
-    | .step (.call name ..) .. => name == root
-    | _ => false
-  let signatures := emitters.map fun e =>
-    let copyBoundary := boundaries.contains e.proc.decl.name && BoundedCopy.outlineBoundary e.proc
-    let targets := (if e.relocatesStorage then [clangX86Speed] else []) ++
-      (if copyBoundary then [gccX86Speed] else [])
-    (e, e.prototype (inlineRoot := selected == some e.proc.decl.name && e.proc.decl.foreignSymbol.isNone)
-      (outlineTargets := targets))
+  let signatures := workerPrototypes p emitters inlineRoot
   let declarations := signatures.flatMap fun (e, prototype) =>
     [prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else []) ++
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype "_finite" ++ ";\n#endif"] else [])
