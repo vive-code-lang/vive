@@ -276,8 +276,66 @@
         "allocation_and_io": [0, 0, 0, 0, 0, 0, 0, 0, 0],
         "events": []
       }
+    },
+    {
+      "id": "invalid-entry-first-word",
+      "input": [0, 1, 256, 11, 0, -1, 0, 0],
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "events": []
+      }
+    },
+    {
+      "id": "invalid-entry-second-word",
+      "input": [0, 1, 7, 256, 0, -1, 0, 0],
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "events": []
+      }
+    },
+    {
+      "id": "invalid-consumed-second-value",
+      "provider_variant": "second-value-256",
+      "input": [0, 1, 7, 11, 0, -1, 0, 0],
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:256:ok", "release:1:7:ok"]
+      }
+    },
+    {
+      "id": "invalid-consumed-value-cleanup-refuses",
+      "provider_variant": "second-value-256",
+      "input": [0, 1, 7, 11, 0, -1, 0, 2],
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:256:ok", "release:1:7:refused"]
+      }
+    },
+    {
+      "id": "consumed-second-ordinary-refusal",
+      "provider_variant": "second-refuses",
+      "input": [0, 1, 7, 11, 0, -1, 0, 0],
+      "expected": {
+        "kind": "err",
+        "payload": 2,
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:refused", "release:1:7:ok"]
+      }
     }
   ],
   "observer_contract": ["Call the public tag/payload Surface ABI directly; no lossy boolean Result adapter", "Trap preserves both output sentinels; ordinary error0 has tag1 and payload0; successful value0 has tag0 and payload0", "Record the order and ordinary result of each consuming release call independently from each physical descriptor close", "Record primary-error events before cleanup and each actual owner acquisition ordinal/value, independently of the selected error payload", "Release refusal is injected after successful physical close; its declared ordinary error consumes the payload", "Mirror Core guards/error policy explicitly and execute a scripted Reference twin separately", "Timeout is recorded distinctly and fails qualification; no timeout is expected in these well-formed histories"],
-  "limits": "Prospective independent expectations, no execution claimed. Finite Linux descriptor adapter cases and scripted Reference observations are separate. No general using admission, native-fault recovery, real failed-close retry guarantee, dependency pinning or efficiency result."
+  "limits": "Prospective independent expectations, no execution claimed. Finite Linux descriptor adapter cases and scripted Reference observations are separate. No general using admission, native-fault recovery, real failed-close retry guarantee, dependency pinning or efficiency result.",
+  "provider_variants": {
+    "original": "Selected release mask controls post-settlement refusal",
+    "second-value-256": "The second acquired resource publishes256 after successful consumption",
+    "second-refuses": "The second acquired resource consumes and returns ordinary refusal regardless of release mask"
+  }
 }
