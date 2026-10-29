@@ -1,0 +1,18 @@
+private proc join_generic in rows:slice<Vector<word>> sep:slice<word> dest?:Vector<word> ok = dest err =
+  locals scan:SliceJoin<word>@rows&sep slot:SliceJoinSlot<word>@rows&sep item:ref<word> value:word
+  call slice_join<word> rows sep scan ?
+next:
+  call slice_join_next<word> rows sep scan slot item else finish
+  ref.word value item
+  drop item
+  call slice_join_put<word> rows sep slot value scan -> next failed
+finish:
+  call slice_join_finish<word> rows sep scan dest -> done partial
+partial:
+  call slice_join_into_partial<word> rows sep scan dest -> done partial
+done:
+  return ok
+failed:
+  drop slot
+  return err
+end
