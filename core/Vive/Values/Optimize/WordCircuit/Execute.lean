@@ -152,18 +152,43 @@ private def execute (program : Checked) (proc : CheckedProc) (memory : Array Wor
 def agrees (actual expected : Array Word) : Bool :=
   actual.all Word.narrow && decide (actual.map Word.low = expected.map Word.low)
 
-def matchTableKernel? (program : Checked) (proc : CheckedProc) (cells tableSize fuel : Nat)
-    (spec : Array Word → Build (Array Word)) : Option (Array UInt64) := do
-  let build : Build (Array UInt64) := do
+/-- Cheaply classify possible word workers before tracing them. The trace
+    still checks every operation and compares the entire observable view. -/
+def initialWordLoads (proc : CheckedProc) : Nat := Id.run do
+  let [arg] := proc.decl.args | return 0
+  unless arg.ty == .mutbytes && arg.live && proc.decl.foreignSymbol.isNone do return 0
+  let first := proc.code.findIdx fun ins => match ins with
+    | .step (.set _ (.lit _)) .. => false
+    | _ => true
+  let mut words := 0
+  for pc in [first:proc.code.size] do
+    let .step (.byteLoad _ 0 (.lit pos) .u32be) .. := proc.code[pc]! | break
+    unless pos.toNat == 4 * words do break
+    words := words + 1
+  return words
+
+/-- Match a complete state transformation with an optional table of word
+    parameters. A zero table size admits only workers without lookups. -/
+private def matchKernel? (program : Checked) (proc : CheckedProc) (cells tableSize fuel : Nat)
+    (spec : Array Word → Build (Array Word)) : Option (Option (Array UInt64)) := do
+  let build : Build (Option (Array UInt64)) := do
     let mut initial := #[]
     for i in [:cells] do initial := initial.push (← input i)
     let actual ← execute program proc initial tableSize fuel
-    let some table := actual.table | failure
+    guard (tableSize == 0 || actual.table.isSome)
     let expected ← spec initial
     guard (agrees actual.memory expected)
-    return table
+    return actual.table
   let (table,_) ← build.run {}
   return table
+
+def matchTableKernel? (program : Checked) (proc : CheckedProc) (cells tableSize fuel : Nat)
+    (spec : Array Word → Build (Array Word)) : Option (Array UInt64) :=
+  (matchKernel? program proc cells tableSize fuel spec).join
+
+def matchesFixedKernel (program : Checked) (proc : CheckedProc) (cells fuel : Nat)
+    (spec : Array Word → Build (Array Word)) : Bool :=
+  (matchKernel? program proc cells 0 fuel spec).isSome
 
 end Vive.Values.WordCircuit
 

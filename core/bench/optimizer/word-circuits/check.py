@@ -21,12 +21,12 @@ def native_entries(tmp, file, worker, compiler, cc):
         yield opt, getattr(ctypes.CDLL(str(image)), symbol)
 
 
-def check_variant(tmp, name, source, worker, expected_constant, compiler, cc):
+def check_variant(tmp, name, source, worker, expected_constant, compiler, cc, family=()):
     file = tmp / (name + ".vive")
     source += f"\nproc run_block in data:mutbytes ok = err =\n  call {worker} data ?\n  return ok\nend\n"
     file.write_text(source)
     reference = subprocess.check_output(
-        ["lake", "env", "lean", "--run", HERE / "Reference.lean", file, worker], cwd=CORE, text=True
+        ["lake", "env", "lean", "--run", HERE / "Reference.lean", file, worker, *family], cwd=CORE, text=True
     ).splitlines()
     assert reference[0] == expected_constant, (name, reference[0])
     for opt, invoke in native_entries(tmp, file, "run_block", compiler, cc):
@@ -90,6 +90,15 @@ def main():
             ("high-shift", high, "sha256_compress", "scalar"),
         ):
             check_variant(tmp, variant, source, worker, constant, args.native_c.resolve(), args.cc)
+        sha1 = (CORE.parent / "ports/defradb/sha1/sha1.vive").read_text()
+        finish = "  call sha1_accumulate context 16 e ?\n"
+        for name, source, worker, tag in (
+            ("sha1", sha1, "sha1_compress", "sha1"),
+            ("sha1-renamed", sha1.replace("sha1_", "mix_"), "mix_compress", "sha1"),
+            ("sha1-constant", sha1.replace("0x6ed9eba1", "0x6ed9eba0"), "sha1_compress", "scalar"),
+            ("sha1-count", sha1.replace(finish, finish + "  bytes.write context 20 u32be 7 ?\n"), "sha1_compress", "scalar"),
+        ):
+            check_variant(tmp, name, source, worker, tag, args.native_c.resolve(), args.cc, ("sha1",))
         reset = "  call sha256_compress context ?\n  set pos 40\n"
         for name, source in (
             ("stream", original),
@@ -97,7 +106,7 @@ def main():
             ("observable-write", original.replace(reset, reset + "  bytes.write context 32 u32be 235 ?\n")),
         ):
             check_stream(tmp, name, source, args.native_c.resolve(), args.cc)
-    print("Four circuit decisions, 96 complete reference frames and 192 native return/region/canary comparisons.")
+    print("Eight circuit decisions, 192 complete reference frames and 384 native return/region/canary comparisons.")
     print("Three block-consumer variants matched the reference on 48 complete native updates.")
 
 
