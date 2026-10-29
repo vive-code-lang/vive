@@ -102,7 +102,7 @@ end
 proc slice_clone_from_next<T> in source:slice<T> scan:CloneFrom<T>@source visit?:CloneFromVisit<T>@source old?:T item?:ref<T>@source ok source visit old item err source scan
   locals fill:SliceFill<T> current:SliceFillVisit<T> at:word
   unpack scan fill at
-  slice.borrow item source at else exhausted
+  slice.get item source at else exhausted
   call slice_fill_visit<T> fill current old else close_read
   pack visit current at
   return ok
