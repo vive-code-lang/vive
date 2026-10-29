@@ -23,13 +23,16 @@ private def lookup? : Op → Option (Nat × Source)
 private def pair (x y a b : Nat) : Bool :=
   (x == a && y == b) || (x == b && y == a)
 
+private def guard? : Option Instr → Option (Nat × Arg × Nat)
+  | some (.step (.cmp .eq (.reg i) limit) _ again) => some (i,limit,again)
+  | some (.step (.cmp .lt (.reg i) limit) again _) => some (i,limit,again)
+  | _ => none
+
 /-- Follow only the successful successors. The block guard proves the read
     in bounds, and a materialized table accepts every masked lookup index. -/
 def find? (p : CheckedProc) (head : Nat) : Option Loop := do
-  let (index, bound, first) ← match p.code[head]? with
-    | some (.step (.cmp .eq (.reg i) limit) _ first) => some (i,limit,first)
-    | some (.step (.cmp .lt (.reg i) limit) first _) => some (i,limit,first)
-    | _ => none
+  let entry := guard? p.code[head]?
+  let first := (entry.map (·.2.2)).getD head
   let .step (.byteLoad octet view (.reg read) .u8) mix _ ← p.code[first]? | none
   let .step (.bin .xor key (.reg left) (.reg right)) mask _ ← p.code[mix]? | none
   let .step (.bin .band masked (.reg original) (.lit byteMask)) lookup _ ← p.code[mask]? | none
@@ -38,9 +41,17 @@ def find? (p : CheckedProc) (head : Nat) : Option Loop := do
   let .step (.bin .shr state (.reg previous) (.lit bits)) combine _ ← p.code[shift]? | none
   let .step (.bin .xor dst (.reg a) (.reg b)) bump _ ← p.code[combine]? | none
   let .step (.bin .add pos (.reg posIn) (.lit stride)) back _ ← p.code[bump]? | none
-  let .jump target ← p.code[back]? | none
+  let (index, bound) ← match entry with
+    | some (i,limit,_) => do
+      let .jump target ← p.code[back]? | none
+      guard (target == head)
+      pure (i,limit)
+    | none => do
+      let (i,limit,again) ← guard? p.code[back]?
+      guard (again == head)
+      pure (i,limit)
   let changed := [index,state,octet,key]
-  guard (target == head && index == read && index == pos && pos == posIn && stride == 1 &&
+  guard (index == read && index == pos && pos == posIn && stride == 1 &&
     pair left right state octet && masked == key && original == key && actual == key &&
     byteMask == 255 && bits == 8 && previous == state && dst == state && pair a b state key &&
     (view :: changed).Nodup && changed.all (fun i => bound != .reg i) &&
@@ -97,7 +108,7 @@ def width := 16
 def plans (p : Checked) (read : ReadTable) (proc : CheckedProc) (code : List (Instr × Nat)) : List Plan :=
   code.filterMap fun (ins, pc) => do
     match ins with
-    | .step (.cmp .eq ..) .. | .step (.cmp .lt ..) .. => pure ()
+    | .step (.cmp .eq ..) .. | .step (.cmp .lt ..) .. | .step (.byteLoad _ _ _ .u8) .. => pure ()
     | _ => none
     let loop ← find? proc pc
     let words ← loop.source.words? p read

@@ -8,20 +8,21 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 check = runpy.run_path(str(HERE.parent / "fixed-byte-bounds/check.py"))["check"]
 
-def frames(transform):
+def frames(transform, post_test=False):
     rng = random.Random(84710)
     for size in (0, 1, 15, 16, 17, 31, 32, 33, 48, 63, 64, 81):
         for stop in sorted({0, size // 2, size, size + 1}):
             for seed in (0, 0xAF3312F1, 0x400000012, (1 << 64) - 1):
                 data = rng.randbytes(size)
                 state, octet, key = seed, 0, 0
-                for octet in data[:stop]:
+                limit = max(stop, 1) if post_test else stop
+                for octet in data[:limit]:
                     key = transform((state ^ octet) & 255)
                     state = (state >> 8) ^ key
                 after = bytearray(data)
-                if size < stop and size:
+                if size < limit and size:
                     after[0] = state & 255
-                result = state ^ octet ^ key if stop <= size else None
+                result = state ^ octet ^ key if limit <= size else None
                 yield "fold", data, stop, seed, result, bytes(after)
 
 def main():
@@ -33,12 +34,16 @@ def main():
     linear = lambda x: x ^ (x << 13)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        def run(source, transform):
+        def run(source, transform, post_test=False):
             build = work / source.stem
             build.mkdir()
-            check(core, args.cc, build, source, list(frames(transform)))
+            check(core, args.cc, build, source, list(frames(transform, post_test)))
 
         run(HERE/"fold.vive", linear)
+        post = work/"post.vive"
+        post.write_text(source.replace("scan:\n  lt at stop -> read done\nread:", "scan:")
+                        .replace("jump scan", "lt at stop -> scan done"))
+        run(post, linear, post_test=True)
         literal = work/"literal.vive"
         literal.write_text("import storage\nprivate table transform u32\n  " +
             " ".join(str(linear(x)) for x in range(256)) + "\nend\n\nproc fold" + source.split("\nproc fold",1)[1])
