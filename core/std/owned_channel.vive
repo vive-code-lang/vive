@@ -7,6 +7,8 @@ mobile resource BufferReceiver<T> id:word
 private foreign trusted threadsafe nounwind proc channel_new_raw c vv_owned_channel_new in id?:word ok id err -
 private foreign trusted transfer nounwind proc channel_send_raw<T> c vv_owned_channel_send in id:word data:buffer<T> wait:word ok id wait err =
 private foreign trusted transfer nounwind proc channel_receive_raw<T> c vv_owned_channel_receive in id:word data?:buffer<T> wait:word ok = data err =
+private foreign trusted threadsafe nounwind proc channel_select_raw c vv_owned_channel_select in id:word right:word wait:word ok = err =
+private foreign trusted threadsafe nounwind proc channel_offer_raw c vv_owned_channel_offer in id:word right?:word wait:word ok = right err =
 private foreign trusted threadsafe nounwind proc channel_end_send_raw c vv_owned_channel_end_send in id:word ok = err =
 private foreign trusted threadsafe nounwind proc channel_end_receive_raw c vv_owned_channel_end_receive in id:word ok = err =
 
@@ -66,8 +68,10 @@ end
 # named at its current step. The one-slot provider never inspects an element.
 record WireEnd
 record WireStep<Tag,Element,Tail>
+record WireChoice<L,R>
 mobile resource WireSender<P> id:word
 mobile resource WireReceiver<P> id:word
+mobile resource WireOffered<L,R> id:word right:word
 
 proc wire_open<P> in tx?:WireSender<P> rx?:WireReceiver<P> ok tx rx err -
   locals id:word other:word
@@ -97,6 +101,55 @@ proc wire_receive<Tag,Element,Tail> in rx:WireReceiver<WireStep<Tag,Element,Tail
   return ok
 refused:
   pack rx id
+  return err
+end
+
+proc wire_left<L,R> in tx:WireSender<WireChoice<L,R>> wait:word next?:WireSender<L> ok wait next err =
+  locals id:word right:word
+  unpack tx id
+  set right 0
+  call channel_select_raw id right wait else refused
+  pack next id
+  return ok
+refused:
+  pack tx id
+  return err
+end
+
+proc wire_right<L,R> in tx:WireSender<WireChoice<L,R>> wait:word next?:WireSender<R> ok wait next err =
+  locals id:word right:word
+  unpack tx id
+  set right 1
+  call channel_select_raw id right wait else refused
+  pack next id
+  return ok
+refused:
+  pack tx id
+  return err
+end
+
+# Refusal leaves the unselected receiver live. Only a received label can produce an offer.
+proc wire_offer<L,R> in rx:WireReceiver<WireChoice<L,R>> wait:word offered?:WireOffered<L,R> ok wait offered err =
+  locals id:word right:word
+  unpack rx id
+  call channel_offer_raw id right wait else refused
+  pack offered id right
+  return ok
+refused:
+  pack rx id
+  return err
+end
+
+# Both exits consume the offer. The chosen continuation owns the same receiving endpoint.
+proc wire_match<L,R> in offered:WireOffered<L,R> left?:WireReceiver<L> right?:WireReceiver<R> ok left err right
+  locals id:word tag:word
+  unpack offered id tag
+  eq tag 0 -> take_left take_right
+take_left:
+  pack left id
+  return ok
+take_right:
+  pack right id
   return err
 end
 

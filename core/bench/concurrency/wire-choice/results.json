@@ -1,0 +1,92 @@
+{
+  "compiler_source": "07792f6db13fe13dd6ad50cdb73853e8dcd395a9",
+  "library_and_provider_source": "9650898dcc530157b77d82f314136f71a684839d",
+  "proof_source": "41c23e1a2421407d05ceca2edf4732eacc0f1216",
+  "environment": {
+    "cpu": "x86-64 Linux, f89 CPU12, SMT sibling13 unused by the group",
+    "compiler": "Clang 18.1.3 with its installed compiler-rt resource directory",
+    "rust": "1.95.0, -C panic=abort -C opt-level=2",
+    "lean": "4.19.0"
+  },
+  "new_source_refusals": [
+    "forge-offer",
+    "drop-offer",
+    "receive-before-offer",
+    "poll-as-no-transfer",
+    "lose-unsent-owner"
+  ],
+  "foreign_authority_refusals": [
+    "branch_run-untrusted",
+    "branch_run-channel-only",
+    "branch_cut-untrusted",
+    "branch_nested-untrusted"
+  ],
+  "native": {
+    "optimized": "9 joined decisions, 2 closed selections, 6 full-slot refusals, 3 cross-thread transfers, 3 unsent cursor cleanups, 1 delayed nested match, 0 live",
+    "sanitized": "9 joined decisions, 2 closed selections, 6 full-slot refusals, 3 cross-thread transfers, 3 unsent cursor cleanups, 1 delayed nested match, 0 live"
+  },
+  "previous_duplex": {
+    "generated_c_equal_to_0779": [
+      "dialog_roundtrip",
+      "dialog_ordered"
+    ],
+    "optimized": [
+      "reply 0 stopped=2 close_refused=5 received=6 closed=7",
+      "reply 713 stopped=2 close_refused=5 received=6 closed=7",
+      "reply 18446744073709551615 stopped=2 close_refused=5 received=6 closed=7",
+      "15 roots, 12 cursors closed, 8 close retries, 6 early polls, 3 close refusals with resident replies, 3 refused replies, 0 live"
+    ],
+    "sanitized": [
+      "reply 0 stopped=2 close_refused=5 received=6 closed=7",
+      "reply 713 stopped=2 close_refused=5 received=6 closed=7",
+      "reply 18446744073709551615 stopped=2 close_refused=5 received=6 closed=7",
+      "15 roots, 12 cursors closed, 8 close retries, 6 early polls, 3 close refusals with resident replies, 3 refused replies, 0 live"
+    ]
+  },
+  "lean": [
+    "'OwnedChannel.Choice.reachable' depends on axioms: [propext]",
+    "'OwnedChannel.Choice.offered' does not depend on any axioms",
+    "'OwnedChannel.Choice.data_resident' does not depend on any axioms",
+    "'OwnedChannel.Choice.delayed_match' depends on axioms: [propext]",
+    "'OwnedChannel.Choice.retained' depends on axioms: [propext, Quot.sound]"
+  ],
+  "data_only_sizes": [
+    {
+      "source": "0779",
+      "optimization": "-O3",
+      "file_bytes": "14432",
+      "text_bytes": "1053",
+      "queue_bytes": "120",
+      "slot_offset": "96",
+      "slot_bytes": "24"
+    },
+    {
+      "source": "0779",
+      "optimization": "-Oz",
+      "file_bytes": "14432",
+      "text_bytes": "923",
+      "queue_bytes": "120",
+      "slot_offset": "96",
+      "slot_bytes": "24"
+    },
+    {
+      "source": "choice",
+      "optimization": "-O3",
+      "file_bytes": "14432",
+      "text_bytes": "1053",
+      "queue_bytes": "120",
+      "slot_offset": "96",
+      "slot_bytes": "24"
+    },
+    {
+      "source": "choice",
+      "optimization": "-Oz",
+      "file_bytes": "14432",
+      "text_bytes": "985",
+      "queue_bytes": "120",
+      "slot_offset": "96",
+      "slot_bytes": "24"
+    }
+  ],
+  "scope": "The proof uses the abstract capacity-one queue and dual sessions. Native observations use the trusted Linux pthread provider. The tracked Rust cursor is not a bound DefraDB transaction. Sizes use Clang O3/Oz and section garbage collection; this run has no traversal or timing measurement."
+}
