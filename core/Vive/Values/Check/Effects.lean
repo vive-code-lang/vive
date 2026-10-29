@@ -106,6 +106,8 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
     if let some root := (slotAt d dst).loanFrom then
       let parent ← slotIndex d root
       read parent
+      if (slotAt d dst).ty.scopeRoot? p.records == some .mutbytes && SlotState.hasLoan moved parent then
+        throw "mutable record position requires sole access to its descriptor"
       if let some name := (slotAt d dst).secondView then
         let second ← slotIndex d name
         read second
@@ -181,10 +183,16 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .call name _ args windows => do
     for w in windows do word w.start; word w.count
     let callee ← findProc p name
+    let bindings := args.zip callee.args
     let mut yes := s
     let mut no := s
-    for (actual, formal) in args.zip callee.args do
+    for (actual, formal) in bindings do
       requireState d s actual formal.live
+      if formal.ty == .mutbytes && SlotState.hasLoan s actual then
+        let passed := bindings.filterMap fun (i, arg) =>
+          if arg.live && arg.ty.scopeRoot? p.records == some .mutbytes then some i else none
+        unless ScopedRecords.coversMutableLoans s actual passed do
+          throw "mutable byte call would bypass a live record position"
       if let some source := formal.loanFrom then
         let parent := args[← slotIndex callee source]!
         if let some nextView := formal.secondView then
