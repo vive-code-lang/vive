@@ -17,10 +17,15 @@ theorem borrow_original (base tail : Array Value) (pos : UInt64) (stop : Nat)
     simp [inBase, source]
   simp [runOp, liveAt, readArg, selected, bind, Except.bind, pure, Except.pure]
 
-/-- An empty source does not become nonempty merely because the backing grows. -/
-theorem remaining (first stop appended : Nat) (valid : first ≤ stop) (done : appended ≤ stop-first) :
-    stop - (first+appended) = (stop-first) - appended := by omega
+/-- Refusing a full destination leaves the proposed clone with its caller
+    and releases no value from the original vector. -/
+theorem full_put_keeps_clone (cells : Array Value) (full : cap ≤ cells.size) :
+    runOp policy #[some (.buffer cap cells), some clone] mem (.put 0 1) =
+        .ok ⟨false, #[some (.buffer cap cells), some clone], mem⟩ := by
+  change (if cap ≤ cells.size then _ else _) = _
+  rw [if_pos full]
+  rfl
 
 #print axioms borrow_original
-#print axioms remaining
+#print axioms full_put_keeps_clone
 end Vive.Std.ExtendWithin

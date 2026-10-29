@@ -9,7 +9,7 @@ here=Path(__file__).resolve().parent
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
 lib=here.parents[1]/"std/vector_extend_within.vive"
 cases={
-"other_edit":("different", """proc bad in a:ref<VectorExtendWithin<owner>> b:ref<VectorExtendWithin<owner>> item?:ref<owner>@b ok a b item err a b
+"other_edit":("must derive from 'b'", """proc bad in a:ref<VectorExtendWithin<owner>> b:ref<VectorExtendWithin<owner>> item?:ref<owner>@b ok a b item err a b
   call vector_extend_within_source<owner> a item ?
   return ok
 end"""),
