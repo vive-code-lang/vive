@@ -22,6 +22,24 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+**Active checkpoint:** The stored-owner model passes 12 histories, 27 checkpoints
+and 13 misuses, detecting nine incorrect policies. Its ordinary Core native
+control passes 18 observations plus 18 wrong-value control calls at `bbe75b8d`;
+fresh `fd5d77fb` tools preserve all receipts after incoming Core changes.
+The [status integration](../docs/research/results/declaration-status.json) also
+passes 31 real Core/Surface/context commands at `a2b606b8`. Checked-source
+rejection now reports `S_CORE_REJECTED`; build/I/O/crash failures retain their
+tool category. Last full suite: 657 tests; two additional evidence checks pass.
+
+Core owns the paired specs/HTML, manifest, changelog and atlas after the accepted
+`abd76225` handback; its incoming D61/D62 changes are merged. The root AGENTS.md
+now requires every agent and publishing checkout to inspect new commit subjects,
+including delegated implementations. Publish and broadcast this checkpoint,
+then qualify a prospective stored-owner Surface control using the existing
+opaque-owner profile before adopting richer syntax. No stored owning sum has
+been admitted in Surface. Preserve exact evidence pins and complete-cost gates.
+
+
 **Latest checkpoint:** D60/C59 normal lexical admission is qualified at
 `bb7619c0`, replayed at `462e9907`, then rechecked at `2444a087` after Core's
 shared tables, scalar-call loops and signature extraction. Both 320/960
@@ -36,8 +54,14 @@ Browser checks pass 16 spec and 48 atlas layouts; static checks cover 317 pages
 and 55,676 links. The two stale Rust-local rejection diagnostics and one fixture
 include link are repaired. Source review covers 337 paths at `3faf84c2`.
 
-Publish this focused checkpoint and return paired specs/atlas to Core, then
-continue the [stored-owner research gate](../docs/research/stored-resource-outcomes.md).
+Published at `abd76225`; Core accepted the paired specs/atlas handback.
+Continue the [stored-owner research gate](../docs/research/stored-resource-outcomes.md).
+The [new corpus](tests/resources/stored-choice/README.md) was frozen before its
+independent oracle: 12 histories, 27 checkpoints and 13 misuses. The oracle now
+passes those cases and detects nine incorrect policies; all 648 Surface tests
+pass. Its inline profile is a proposal model, not production Core behavior.
+Next qualify the applicable library cases against actual Core declarations,
+Reference and native observations before designing a Surface storage connector.
 Surface syntax for stored alternatives remains unimplemented; physical I/O and
 whole-agent cost gates remain open. Preserve all original evidence pins.
 

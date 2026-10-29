@@ -1,4 +1,5 @@
 import Vive.Values.Optimize.WordCircuit
+import Vive.Values.CallSlots
 
 /-! Trace a checked worker on symbolic 32-bit inputs in a bounded mutable
     view. Only concrete branches and offsets can advance. Unsupported effects,
@@ -18,21 +19,21 @@ inductive Value where
 
 abbrev Slots := Array Value
 
-private def wordArg (slots : Slots) : Arg → Build Word
-  | .lit n => literal n
+private def wordArg (slots : Slots) : Arg → Option Word
+  | .lit n => some (.constant n)
   | .reg i => do
     let .word w := slots[i]! | failure
     return w
 
-private def natural (slots : Slots) (arg : Arg) : Build Nat := do
+private def natural (slots : Slots) (arg : Arg) : Option Nat := do
   let some n := (← wordArg slots arg).exact | failure
   return n.toNat
 
-private def childView (view : View) (start size : Nat) : Build View := do
+private def childView (view : View) (start size : Nat) : Option View := do
   guard (start + size ≤ view.size)
   return ⟨if size == 0 then view.start else view.start + start, size⟩
 
-private def cell (slots : Slots) (slot : Nat) (index : Arg) : Build Nat := do
+private def cell (slots : Slots) (slot : Nat) (index : Arg) : Option Nat := do
   let .view view := slots[slot]! | failure
   let offset ← natural slots index
   guard (offset + 4 ≤ view.size && (view.start + offset) % 4 == 0)
@@ -63,8 +64,8 @@ private def ordinary (p : CheckedProc) : Bool :=
     p.decl.locals.all (·.byteLiteral.isNone)
 
 private def arguments (slots : Slots) (args : List Nat) (windows : List CallWindow) :
-    Build (Slots × List (Nat × View)) := do
-  let mut values := (args.map (fun i => slots[i]!)).toArray
+    Option (Slots × List (Nat × View)) := do
+  let mut values := CallSlots.gather slots args
   let mut parents := []
   for w in windows do
     let .view v := slots[args[w.position]!]! | failure
@@ -75,7 +76,7 @@ private def arguments (slots : Slots) (args : List Nat) (windows : List CallWind
 
 private def restore (caller : Caller) (slots : Slots) (ok : Bool) : Frame :=
   let slots := caller.parents.foldl (fun s (i,v) => s.set! i (.view v)) slots
-  let saved := caller.args.zipIdx.foldl (fun (s : Slots) (i,j) => s.set! i slots[j]!) caller.frame.slots
+  let saved := CallSlots.restore caller.frame.slots caller.args slots
   {caller.frame with slots := saved, pc := if ok then caller.yes else caller.no}
 
 private def step (data : Output) (slots : Slots) (op : Op) : Build (Bool × Slots × Output) := do

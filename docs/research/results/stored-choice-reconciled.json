@@ -1,0 +1,6 @@
+{
+  "status": "passed",
+  "source_and_tools": "fd5d77fbdb269138827d5cec76f9b6c26d168e3f",
+  "base_report": "docs/research/results/stored-choice-native.json",
+  "limits": "Actual fresh Core query and native replay after D61/D62 and published custody/optimizer changes. All19command receipts and36native/control calls match the base apart from source/tool pins; older evidence is preserved. No Surface storage admission or Reference execution is added."
+}

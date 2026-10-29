@@ -427,3 +427,27 @@ format treats its source revision as a provider/compiler pin. Ordinary public
 `api`, standalone execution and host exports stay closed to these private units.
 The [source and receiver guide](tests/operations/split/README.md#private-source-forwarding)
 keeps source admission, native behavior and external-completion guarantees distinct.
+
+### Distinguishing declaration rejection from tool failure
+
+The coordinated query status contract reserves **65** for parsing or checking
+that rejects an already loaded Core program. Surface consumes that status only
+from the declaration execution stage, after a successful dependency build. It
+reports `status: rejected` with `S_CORE_REJECTED`, the queried dependency path and
+the bounded original Core output. It does not invent a Surface line or column.
+Normal Surface CLI rejection exits with 2; context inspection retains its existing
+error exit convention and now reports the rejection category explicitly.
+
+A failed Lake build, even if it exits 65, remains a tool failure. File/import I/O,
+usage, signals, unknown exit codes, timeouts and malformed success JSON cannot
+publish checked declarations. The ordinary Surface CLI keeps exit 3 for these
+failures. Earlier Core tools that return 1 for every error retain the conservative
+tool-failure classification. No diagnostic-text heuristic upgrades them to a
+source rejection. This changes no source admission, custody or host ABI.
+
+The Surface transport and CLI controls are implemented in
+[test_core_rejections.py](tests/test_core_rejections.py). The [actual combined qualification](../docs/research/results/declaration-status.json)
+now passes 31 Core/Surface/context receipts at matching `a2b606b8` tools,
+including the unsafe pre-settlement LateAck provider, both query engines,
+missing input/import and preservation of previous output/map artifacts.
+The unit failure controls remain separate from those process observations.

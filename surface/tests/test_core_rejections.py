@@ -1,0 +1,105 @@
+"""Only the query process's explicit source status can become a rejection."""
+from contextlib import redirect_stderr, redirect_stdout
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from surface.compiler import cli, core_interface
+from surface.tools import context
+
+
+class CoreRejections(unittest.TestCase):
+    def invoke(self, status, stdout='', stderr='', engine='interpreted', build_status=0):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'provider.vive'
+            source.write_text('import storage\n')
+            results = [subprocess.CompletedProcess([], build_status, '', 'build detail' if build_status else ''),
+                       subprocess.CompletedProcess([], status, stdout, stderr)]
+            with patch.object(core_interface.subprocess, 'run', side_effect=results) as process:
+                try:
+                    return core_interface.query(source, lake=sys.executable, engine=engine)
+                finally:
+                    self.assertEqual(process.call_count, 1 if build_status else 2)
+
+    def test_explicit_source_status_in_both_engines_preserves_cause(self):
+        for engine in ('interpreted', 'compiled'):
+            with self.subTest(engine=engine), self.assertRaises(core_interface.CoreSourceRejected) as caught:
+                self.invoke(65, stderr='provider.vive:7: live LateAck has no disposer', engine=engine)
+            record = caught.exception.record()
+            self.assertEqual(record['code'], 'S_CORE_REJECTED')
+            self.assertEqual(record['phase'], 'core-declarations')
+            self.assertTrue(record['source'].endswith('/provider.vive'))
+            self.assertEqual(record['message'], 'stderr:\nprovider.vive:7: live LateAck has no disposer')
+            self.assertNotIn('line', record)
+            self.assertNotIn('column', record)
+
+    def test_partial_success_json_is_never_published_on_rejection(self):
+        with self.assertRaises(core_interface.CoreSourceRejected) as caught:
+            self.invoke(65, '{"procedures":[],"nominals":[]}', 'source rejected')
+        self.assertIn('stdout:', caught.exception.detail)
+        self.assertIn('source rejected', caught.exception.detail)
+
+    def test_build_exit_65_is_still_a_tool_failure(self):
+        for engine in ('interpreted', 'compiled'):
+            with self.subTest(engine=engine), self.assertRaises(RuntimeError) as caught:
+                self.invoke(0, build_status=65, engine=engine)
+            self.assertNotIsInstance(caught.exception, core_interface.CoreSourceRejected)
+            self.assertIn('dependency build failed', str(caught.exception))
+
+    def test_io_usage_unknown_and_crash_exits_are_not_source_errors(self):
+        for code in (1, 2, 3, 64, 66, 127, -11):
+            with self.subTest(code=code), self.assertRaises(RuntimeError) as caught:
+                self.invoke(code, stderr='provider.vive:7: could resemble a source message')
+            self.assertNotIsInstance(caught.exception, core_interface.CoreSourceRejected)
+
+    def test_bounded_diagnostic_keeps_both_stream_tails(self):
+        with self.assertRaises(core_interface.CoreSourceRejected) as caught:
+            self.invoke(65, 'a'*5000 + 'stdout end', 'b'*5000 + 'stderr end')
+        self.assertLess(len(caught.exception.detail), 6100)
+        self.assertIn('stdout end', caught.exception.detail)
+        self.assertIn('stderr end', caught.exception.detail)
+
+    def test_cli_and_context_publish_rejection_without_partial_artifacts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'main.vive'
+            source.write_text('module sample;\ndomain Word=0..9;\nmain()->Word { return 7; }\n')
+            provider = root / 'provider.vive'
+            provider.write_text('import storage\n')
+            output = root / 'output.vive'
+            output.write_text('previous artifact')
+            error = core_interface.CoreSourceRejected(provider, 'Core provider refused')
+            calls = [(cli.main, ['core-api', str(provider)]),
+                     (cli.main, ['check', str(source), '--core-library', str(provider)]),
+                     (cli.main, ['emit-core-unit', str(source), '--entry', 'main',
+                                 '--core-library', str(provider), '--output', str(output)]),
+                     (context.main, [str(source), '--entry', 'main', '--core-library', str(provider)])]
+            for entry, args in calls:
+                stdout, stderr = io.StringIO(), io.StringIO()
+                with self.subTest(args=args), patch.object(core_interface, 'query', side_effect=error), \
+                        redirect_stdout(stdout), redirect_stderr(stderr):
+                    code = entry(args)
+                self.assertEqual(code, 2)
+                self.assertEqual(stdout.getvalue(), '')
+                self.assertEqual(json.loads(stderr.getvalue()), dict(status='rejected', diagnostic=error.record()))
+                self.assertEqual(output.read_text(), 'previous artifact')
+
+    def test_cli_keeps_genuine_tool_error_category_and_exit(self):
+        for error in (RuntimeError('build failed'), OSError('missing import'),
+                      subprocess.TimeoutExpired('query', 1)):
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with self.subTest(error=error), patch.object(core_interface, 'query', side_effect=error), \
+                    redirect_stdout(stdout), redirect_stderr(stderr):
+                code = cli.main(['core-api', 'provider.vive'])
+            self.assertEqual(code, 3)
+            self.assertEqual(stdout.getvalue(), '')
+            self.assertEqual(json.loads(stderr.getvalue())['status'], 'tool-error')
+
+
+if __name__ == '__main__':
+    unittest.main()

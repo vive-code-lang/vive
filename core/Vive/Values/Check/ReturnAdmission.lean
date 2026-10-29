@@ -1,7 +1,7 @@
 import Vive.Values.Check.Effects
 import Vive.Values.Reference.Primitive
 
-/-! What successful return checking requires of ordinary callee locals. -/
+/-! What successful return checking requires of formal arguments and ordinary locals. -/
 
 namespace Vive.Values.Check.ReturnAdmission
 open Reference
@@ -34,16 +34,23 @@ private theorem visit {items : List α} {start stop : Nat} {body : α → Nat �
         have atJ' : rest[j]? = some x := by simpa using atJ
         simpa [Nat.add_assoc, Nat.add_comm 1 j] using duties j x atJ'
 
-/-- A non-scalar local without a byte literal must be vacant at either admitted return. -/
-theorem local_vacant {j : Nat} {slot : Slot} (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ())
-    (slotAt : d.locals[j]? = some slot) (owning : slot.ty.isScalar = false) (literal : slot.byteLiteral.isSome = false) :
-    s[d.args.length + j]! = .vacant := by
+private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ()) :
+    (∀ (j : Nat) (arg : Slot), d.args[j]? = some arg → s[j]!.present = some (d.liveOnExit ok arg)) ∧
+    (∀ (j : Nat) (slot : Slot), d.locals[j]? = some slot → slot.ty.isScalar = false → slot.byteLiteral.isSome = false →
+      s[d.args.length + j]!.present = some false) := by
   unfold checkReturn at accepted
   obtain ⟨base, args, rest⟩ := bind_ok accepted
   obtain ⟨finish, locals, _⟩ := bind_ok rest
-  have ⟨nArgs, _⟩ := visit (duty := fun _ _ => True) (ran := args) (by
+  have ⟨nArgs, formals⟩ := visit (duty := fun arg i => s[i]!.present = some (d.liveOnExit ok arg))
+      (ran := args) (by
     intro arg i next ran
-    obtain ⟨_,_,ran⟩ := bind_ok ran
+    obtain ⟨u, required, ran⟩ := bind_ok ran
+    have present : s[i]!.present = some (d.liveOnExit ok arg) := by
+      by_cases known : s[i]!.present = some (d.liveOnExit ok arg)
+      · exact known
+      · change ((if s[i]!.present == some (d.liveOnExit ok arg) then pure () else throw _) : Result Unit) = .ok u at required
+        simp [known] at required
+    refine ⟨?_, present⟩
     cases root : arg.loanFrom with
     | none => simpa [root, bind, Except.bind, pure, Except.pure] using ran.symm
     | some name =>
@@ -70,8 +77,21 @@ theorem local_vacant {j : Nat} {slot : Slot} (d : Proc) (s : Live) (ok : Bool) (
         · exact known
         · change ((if s[i]!.present == some false then pure () else throw _) : Result Unit) = .ok u at required
           simp [known] at required)
-  have absent : s[d.args.length+j]!.present = some false := by
-    simpa [nArgs] using duties j slot slotAt owning literal
+  constructor
+  · simpa using formals
+  · simpa [nArgs] using duties
+
+/-- At either admitted return, every formal has the occupancy declared for that exit. -/
+theorem formal_present {j : Nat} {arg : Slot} (d : Proc) (s : Live) (ok : Bool)
+    (accepted : checkReturn d s ok = .ok ()) (formal : d.args[j]? = some arg) :
+    s[j]!.present = some (d.liveOnExit ok arg) :=
+  (checked_slots d s ok accepted).1 j arg formal
+
+/-- A non-scalar local without a byte literal must be vacant at either admitted return. -/
+theorem local_vacant {j : Nat} {slot : Slot} (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ())
+    (slotAt : d.locals[j]? = some slot) (owning : slot.ty.isScalar = false) (literal : slot.byteLiteral.isSome = false) :
+    s[d.args.length + j]! = .vacant := by
+  have absent := (checked_slots d s ok accepted).2 j slot slotAt owning literal
   cases state : s[d.args.length+j]! <;> simp [state, SlotState.present] at absent ⊢
 
 end Vive.Values.Check.ReturnAdmission

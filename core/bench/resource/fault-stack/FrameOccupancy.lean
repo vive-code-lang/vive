@@ -53,6 +53,38 @@ def main (args : List String) : IO Unit := do
           mem.held == 0 && mem.released == (if deny then #[] else #[0]) do
         throw (IO.userError s!"joined scalar {choice}/{deny}: wrong value, owner, or exit")
       IO.println s!"joined scalar {choice}/{deny}: returned={edge}, maybe={repr scalar}, owner empty"
+  let caller ← IO.ofExcept (Machine.findProc program "call_route")
+  for choice in [0,1] do
+    let (edge,slots,mem) ← run program caller
+      #[some (.opaque "File" 73), some (.opaque "File" 41), some (.word choice), none] {}
+    let sent := choice != 0
+    let live := if sent then 3 else 1
+    let absent := if sent then 1 else 3
+    let some (Value.opaque keeperFamily keeper) := slots[0]?.join | throw (IO.userError "unpassed file disappeared")
+    let some (Value.opaque fileFamily file) := slots[live]?.join | throw (IO.userError "returned file disappeared")
+    unless edge == sent && keeperFamily == "File" && keeper == 73 && fileFamily == "File" && file == 41 &&
+        slots[absent]?.join.isNone && mem.hostReleased.isEmpty do
+      throw (IO.userError s!"file caller {choice}: wrong edge or custody")
+    IO.println s!"file caller {choice}: returned={edge}, kept File/{keeper}, restored File/{file} in slot {live}"
+  let relay ← IO.ofExcept (Machine.findProc program "call_transfer")
+  for deny in [false,true] do
+    let policy : RunPolicy := { denyAttempt := if deny then some 0 else none }
+    let (edge,slots,mem) ← run program relay #[some (.word 17),some (.word 73),none] policy
+    let some (Value.word receipt) := slots[1]?.join | throw (IO.userError "unpassed scalar disappeared")
+    let some (Value.word observed) := slots[2]?.join | throw (IO.userError "scalar output disappeared")
+    unless edge == !deny && receipt == 73 && observed == 73 && mem.held == 0 &&
+        mem.released == (if deny then #[] else #[0]) do
+      throw (IO.userError s!"owner caller {deny}: wrong edge, unpassed word or releases")
+    IO.println s!"owner caller deny={deny}: returned={edge}, kept word 73, releases={repr mem.released}"
+  let observer ← IO.ofExcept (Machine.findProc program "observe_transfer")
+  for receipt in [0,73,UInt64.ofNat (2^64 - 1)] do
+    for deny in [false,true] do
+      let policy : RunPolicy := { denyAttempt := if deny then some 0 else none }
+      let (edge,slots,_) ← run program observer #[some (.word 17),some (.word receipt),none] policy
+      let some (Value.word result) := slots[2]?.join | throw (IO.userError "observer lost its result")
+      unless edge && result == (if deny then receipt + 1 else receipt) do
+        throw (IO.userError s!"observed caller {receipt}/{deny}: got {result}")
+      IO.println s!"observer {receipt}/{deny}: output={result}"
   let other ← readProgram outside
   let callee ← IO.ofExcept ((check other).bind (Machine.findProc · "main"))
   unless (FrameOccupancy.certify? other callee).isNone do
