@@ -57,6 +57,9 @@ def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
   for s in d.locals do
+    if s.byteLiteral.isSome then
+      unless s.ty == .bytes && s.live do throw "a byte literal requires a live immutable view"
+      continue
     if s.loanFrom.isSome && (s.ty.scopedRoots? p.records).isNone then
       throw "only borrowed results or scoped records can declare a borrow source"
     if s.ty.isByteView then throw s!"byte view '{s.name}' must be a borrowed parameter"

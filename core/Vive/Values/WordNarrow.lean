@@ -463,9 +463,7 @@ theorem reference_shift (reach : Reachable p policy root args initial proc pc s)
   have start : Holds (entrySlots proc argv) (plan p proc).slots := by
     intro j hj w seen
     have localSlot := (plan p proc).localSlot j hj
-    rw [entrySlots,Array.getElem?_append_right (by omega)] at seen
-    simp only [Array.getElem?_replicate] at seen
-    split at seen <;> simp at seen
+    exact False.elim (entry_local_not_word proc argv j (by omega) w seen)
   have fit := arg_fits (history trace (plan p proc).closed start)
     (by simpa [arg,List.contains_iff_mem] using selected : arg (plan p proc).slots (.reg i) = true) read
   dsimp only at hit
