@@ -170,9 +170,32 @@ def moveWithin (cells : Array (Option α)) (first stop dest : Nat) : Option (Arr
     cells[first + i]!.isSome &&
       (decide (first ≤ dest + i ∧ dest + i < stop) || cells[dest + i]!.isNone)
   guard usable
-  return Array.ofFn fun (j : Fin cells.size) =>
-    if dest ≤ j.val ∧ j.val < dest + count then cells[first + (j.val - dest)]!
-    else if first ≤ j.val ∧ j.val < stop then none
-    else cells[j]
+  let positions := List.range count
+  let order := if first < dest then positions.reverse else positions
+  return order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells
+
+private theorem moveRun_perm (order : List Nat) (first dest : Nat) (cells : Array α) :
+    (order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells).Perm cells := by
+  induction order generalizing cells with
+  | nil => exact Array.Perm.refl _
+  | cons offset rest ih =>
+    apply (ih (cells.swapIfInBounds (first + offset) (dest + offset))).trans
+    unfold Array.swapIfInBounds
+    split
+    · split
+      · apply Array.swap_perm
+      · exact Array.Perm.refl _
+    · exact Array.Perm.refl _
+
+/-- Includes vacancies and opaque residents. No original occurrence can be
+    created or destroyed by a successful range transfer. -/
+theorem moveWithin_perm {cells moved : Array (Option α)} {first stop dest : Nat}
+    (ok : moveWithin cells first stop dest = some moved) : moved.Perm cells := by
+  unfold moveWithin at ok
+  simp only [guard, bind, Option.bind, pure, Option.pure] at ok
+  split at ok <;> simp only at ok <;> try contradiction
+  split at ok <;> simp only at ok <;> try contradiction
+  cases ok
+  apply moveRun_perm
 
 end Vive.Values.IndexedBuffer
