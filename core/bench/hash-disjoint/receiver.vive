@@ -1,0 +1,258 @@
+import ../../std/owned_hash_map.vive
+
+private proc key_of in rank:word key?:word ok = key err =
+  mul key rank 41
+  sub key key 1
+  return ok
+end
+
+private proc fixture in n:word reverse:word map?:HashMap<word,owner> ok = map err =
+  locals i:word rank:word key:word value:owner tag:word check:word inserted:word
+  call map_init<word,owner> map n ?
+  set i 0
+fill:
+  lt i n else done
+  eq reverse 0 -> ascending descending
+ascending:
+  set rank i
+  jump insert
+descending:
+  sub rank n i
+  sub rank rank 1
+insert:
+  call key_of rank key else failed
+  add tag rank 700
+  xor check tag 90
+  owner.from value tag check else failed
+  call map_insert<word,owner> map key value inserted else bad_item
+  drop inserted
+  add i i 1
+  jump fill
+done:
+  return ok
+bad_item:
+  drop value
+failed:
+  call map_drop<word,owner> map -> fail fail
+fail:
+  return err
+end
+
+private proc make_queries in width:word code:word root?:buffer<word> ok = root err =
+  locals i:word shift:word rank:word key:word
+  buffer.init root width ?
+  set i 0
+fill:
+  lt i width else done
+  shl shift i 2
+  shr rank code shift
+  and rank rank 15
+  call key_of rank key else bad
+  buffer.put root key else bad
+  add i i 1
+  jump fill
+done:
+  return ok
+bad:
+  drop root
+  return err
+end
+
+# The two original owners coexist outside the projection before either returns.
+private proc swap_pair in values:slots<owner> ok = err =
+  locals a:owner b:owner
+  slots.take values 0 a else done
+  slots.take values 1 b else restore
+put_b:
+  slots.put values 0 b else put_b
+put_a:
+  slots.put values 1 a else put_a
+done:
+  return ok
+restore:
+  slots.put values 0 a else restore
+  return ok
+end
+
+# Refuse a missing returned value or a return with the same number of values
+# at the wrong positions. Then correct the projection and use the same batch.
+private proc refused_shape in held:MapDisjoint<word,owner> values:slots<owner> width:word which:word checked:word ok = err =
+  locals item:owner unexpected:HashMap<word,owner> i:word hole:word
+  set i 0
+find:
+  lt i width else done
+  slots.take values i item -> choose advance
+advance:
+  add i i 1
+  jump find
+choose:
+  eq which 4 -> reject hole_start
+hole_start:
+  set hole 0
+scan:
+  lt hole width else restore
+  eq hole i -> more inspect
+inspect:
+  slots.has values hole -> more displace
+more:
+  add hole hole 1
+  jump scan
+displace:
+  slots.put values hole item else displace
+  call map_disjoint_close<word,owner> held values unexpected -> impossible corrected_hole
+corrected_hole:
+  set checked 1
+retrieve:
+  slots.take values hole item else retrieve
+  jump restore
+reject:
+  call map_disjoint_close<word,owner> held values unexpected -> impossible_item corrected
+corrected:
+  set checked 1
+restore:
+  slots.put values i item else restore
+done:
+  return ok
+impossible_item:
+  drop item
+impossible:
+  call map_drop<word,owner> unexpected -> stopped stopped
+stopped:
+  fault
+end
+
+private proc visit in values:slots<owner> width:word mode:word image:owner ok = err =
+  locals i:word tag:word check:word fresh:owner item:owner at:word
+  set i 0
+next:
+  lt i width else done
+  slots.take values i item else advance
+  owner.load tag item 0 else broken
+  add at i 3
+  owner.store image at tag else broken
+  eq mode 1 -> change replace_test
+change:
+  add tag tag i
+  add tag tag 17
+  xor check tag 90
+  owner.store item 0 tag else broken
+  owner.store item 1 check else broken
+  jump put
+replace_test:
+  eq mode 3 -> replace put
+replace:
+  xor check tag 90
+  owner.from fresh tag check else put
+  drop item
+  move fresh item
+put:
+  slots.put values i item else put
+advance:
+  add i i 1
+  jump next
+done:
+  return ok
+broken:
+  slots.put values i item else broken
+  return err
+end
+
+private proc final_values in map:HashMap<word,owner> n:word width:word image:owner ok n width image err n width image
+  locals i:word key:word item:owner tag:word check:word other:word at:word
+  set i 0
+next:
+  lt i n else done
+  call key_of i key else broken
+  call map_remove<word,owner> map key item else broken
+  drop key
+  owner.load tag item 0 else bad_item
+  owner.load check item 1 else bad_item
+  xor other tag 90
+  eq check other else bad_item
+  add at width 3
+  add at at i
+  owner.store image at tag else bad_item
+  drop item
+  add i i 1
+  jump next
+done:
+  call map_release_empty<word,owner> map -> end broken
+end:
+  return ok
+bad_item:
+  drop item
+broken:
+  call map_drop<word,owner> map -> fail fail
+fail:
+  return err
+end
+
+private proc batch_history in n:word reverse:word width:word code:word mode:word image?:owner ok = image err =
+  locals map:HashMap<word,owner> root:buffer<word> queries:slice<word> held:MapDisjoint<word,owner> values:slots<owner> checked:word matched:word length:word
+  call fixture n reverse map ?
+  call make_queries width code root else bad_map
+  add length n width
+  add length length 3
+  owner.new image length else bad_root
+  slice.open queries root 0 width else bad_image
+  call map_get_disjoint_mut<word,owner> map queries held values else rejected
+  drop queries
+  drop root
+  set checked 0
+  slots.len matched values
+  owner.store image 0 1 else bad_held
+  owner.store image 2 matched else bad_held
+  lt mode 4 -> visit mismatched
+mismatched:
+  call refused_shape held values width mode checked else bad_held
+  owner.store image 1 checked else bad_held
+visit:
+  call visit values width mode image else bad_held
+  eq mode 2 -> swap close
+swap:
+  call swap_pair values else bad_held
+close:
+  call map_disjoint_close<word,owner> held values map -> drain close
+rejected:
+  drop queries
+  drop root
+drain:
+  call final_values map n width image else fail_image
+  return ok
+bad_held:
+  call map_disjoint_close<word,owner> held values map -> fail_map_image bad_held
+fail_map_image:
+  call map_drop<word,owner> map -> fail_image fail_image
+fail_image:
+  drop image
+  return err
+bad_image:
+  drop image
+bad_root:
+  drop root
+bad_map:
+  call map_drop<word,owner> map -> fail fail
+fail:
+  return err
+end
+
+proc disjoint_image in n:word reverse:word width:word code:word mode:word out:mutbytes written?:word ok = written err =
+  locals image:owner size:word i:word tag:word at:word
+  call batch_history n reverse width code mode image ?
+  owner.len size image
+  set i 0
+next:
+  lt i size else done
+  owner.load tag image i else failed
+  shl at i 3
+  bytes.write out at u64le tag else failed
+  add i i 1
+  jump next
+done:
+  set written size
+  drop image
+  return ok
+failed:
+  drop image
+  return err
+end
