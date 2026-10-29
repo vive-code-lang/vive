@@ -6,16 +6,16 @@
 #include <stdint.h>
 #ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
 bool vive_realtext_chunk(const uint8_t *text, size_t n, uint64_t *kind);
-bool vive_realtext_header(uint64_t job, const uint8_t *default_text, size_t n, uint64_t max,
+bool vive_realtext_header(uint64_t job, uint64_t max,
                           uint64_t invalid, uint64_t nomem, uint64_t *result);
 bool vive_realtext_clock(const uint8_t *src, size_t n, uint64_t unsigned_max, uint64_t *stamp, uint64_t *effect);
-bool vive_realtext_detect(const uint8_t *src, size_t n, const uint8_t *pattern, size_t width, uint64_t *score);
+bool vive_realtext_detect(const uint8_t *src, size_t n, uint64_t *score);
 bool vive_subviewer_line(const uint8_t *text, size_t n, uint64_t max,
                          uint64_t *count, uint64_t *kind, uint64_t *pts, uint64_t *span, uint64_t *effect);
 bool vive_subviewer_metadata(const uint8_t *text, size_t n, uint8_t *key, size_t nk, uint8_t *value, size_t nv);
 bool vive_subviewer_header(uint64_t job, uint64_t invalid, uint64_t nomem, uint64_t *result);
 bool vive_subviewer_event_clock(const uint8_t *src, size_t n, uint64_t unsigned_max, uint64_t *pts, uint64_t *duration, uint64_t *matched, uint64_t *effect);
-bool vive_subviewer_detect(const uint8_t *src, size_t n, const uint8_t *pattern, size_t width, uint64_t unsigned_max, uint64_t *score, uint64_t *effect);
+bool vive_subviewer_detect(const uint8_t *src, size_t n, uint64_t unsigned_max, uint64_t *score, uint64_t *effect);
 #endif
 bool ff_vive_rt_stream(uint64_t job, uint64_t *made);
 bool ff_vive_rt_scan_state(uint64_t effect);

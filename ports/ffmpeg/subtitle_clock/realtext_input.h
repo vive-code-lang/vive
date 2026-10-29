@@ -122,12 +122,11 @@ bool ff_vive_rt_free(uint64_t job)
 
 static int realtext_read_header(AVFormatContext *s)
 {
-    static const uint8_t def[] = "60";
     RealTextInput rt;
     uint64_t code;
     rt.format = s;
     rt.cached = 0;
-    return vive_realtext_header((uintptr_t)&rt, def, sizeof(def)-1, ULONG_MAX,
+    return vive_realtext_header((uintptr_t)&rt, ULONG_MAX,
                                (int64_t)AVERROR_INVALIDDATA, (int64_t)AVERROR(ENOMEM), &code)
            ? (int)code : AVERROR_INVALIDDATA;
 }
