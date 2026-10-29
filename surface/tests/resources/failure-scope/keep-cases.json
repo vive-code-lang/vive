@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "status": "frozen before failure-scope implementation; unrun",
+  "policy": "keep",
+  "provider": "The existing lossless native provider and separately scripted twin; the first scalar error survives admitted cleanup refusals",
+  "baseline": "surface/tests/resources/stored-choice/lossless/cases.json",
+  "cases": [
+    {"baseline_id": "primary-error", "kind": "err", "payload": 2},
+    {"baseline_id": "second-finalizer-refuses", "kind": "err", "payload": 2},
+    {"baseline_id": "first-finalizer-refuses", "kind": "err", "payload": 2},
+    {"baseline_id": "both-finalizers-refuse-last-wins", "kind": "err", "payload": 2},
+    {"baseline_id": "zero-primary-error", "kind": "err", "payload": 0},
+    {"baseline_id": "zero-primary-cleanup-refuses", "kind": "err", "payload": 0},
+    {"baseline_id": "zero-value-is-success", "kind": "ok", "payload": 0},
+    {"baseline_id": "trap-remains-trap-after-cleanup-refusals", "kind": "trap", "payload": null},
+    {"baseline_id": "second-acquisition-and-cleanup-refuse", "kind": "err", "payload": 1},
+    {"baseline_id": "take-second-and-first-cleanup-refuse", "kind": "err", "payload": 2}
+  ],
+  "events_and_physical_observations": "Exactly the named baseline history; these cases change only the selected scalar error policy, never resource identity, order, consumption or trap publication",
+  "limits": "Prospective expectations, not execution evidence or a public grammar. Broader resource families, mixed policies, async settlement and complete task efficiency remain separate."
+}

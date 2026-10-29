@@ -807,7 +807,8 @@ event and allocation-attempt fields agree. Scripted leaves remain separate from
 real descriptor effects. All 668 Surface tests pass; broader profile, native
 refinement and agent-efficiency gates remain open.
 
-After G0 qualifies, evaluate an explicitly marked lexical acquisition that cleans
+The [frozen experiment](tests/resources/failure-scope/PROPOSAL.md) proposes an
+explicitly marked lexical acquisition that cleans
 up on failure exits. Require a selected error-precedence policy with no default,
 continue admitted cleanup after finalizer refusal, preserve traps, and keep success
 consumption explicit. Desugar into existing owner matches before custody checks;

@@ -22,7 +22,7 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Published checkpoint: `fc20f9a7`. The existing opaque-owner Surface control
+Published checkpoint: `cfccd317`. The existing opaque-owner Surface control
 passes 108 native observations, two lowering strategies and four source refusals
 at `86bb5764`. Complete authored source costs 812/811 tokens versus 404 Core;
 full semantic and whole-agent efficiency gates remain open.
@@ -61,7 +61,11 @@ C files remain byte-identical; 668 full-suite checks and two additional replay
 checks pass. [Reconciled receipts](../docs/research/results/stored-choice-lossless-reconciled.json).
 
 The manual lossless G0 baseline is now qualified for these finite histories.
-Next freeze an opt-in failure-scope experiment before implementation. Retain
+The [failure-scope proposal](tests/resources/failure-scope/PROPOSAL.md) now freezes
+14 source neighbors and ten literal `keep`-policy histories before implementation.
+Two added gate checks confirm every candidate remains closed in the ordinary
+loader. Next implement the isolated experiment, reusing checked binding identity
+and existing custody analysis rather than adding a parallel resource checker. Retain
 explicit error policy, success consumption, exact source spans and all unmarked
 source behavior; keep loops and nested expression propagation outside the first
 slice. No `using` spelling or new admission is adopted. The peer's

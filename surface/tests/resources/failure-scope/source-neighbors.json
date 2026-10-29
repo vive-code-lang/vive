@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "status": "frozen proposed source decisions before experimental implementation; unrun",
+  "base": "client.vive.in",
+  "cases": [
+    {
+      "id": "explicit-replacement", "edits": [], "experimental": "admit",
+      "runtime": "All 31 unchanged lossless baseline histories"
+    },
+    {
+      "id": "explicit-preservation", "edits": [["using replace", "using keep"]], "experimental": "admit",
+      "runtime": "The ten literal keep-cases.json histories with unchanged events"
+    },
+    {
+      "id": "missing-policy", "edits": [["using replace first", "using first"]], "experimental": "refuse",
+      "reason": "No inferred error-precedence policy"
+    },
+    {
+      "id": "unknown-policy", "edits": [["using replace first", "using later first"]], "experimental": "refuse",
+      "reason": "A policy name must select an implemented checked contract"
+    },
+    {
+      "id": "mixed-policies", "edits": [["using replace first", "using keep first"]], "experimental": "refuse",
+      "reason": "Mixed policies require a separate independent corpus"
+    },
+    {
+      "id": "success-with-live-owners", "edits": [["right := take_choice(second)?;\n  left := take_choice(first)?;\n  return Ok(Total(left)*257+Total(right));", "return Ok(0);"]], "experimental": "refuse",
+      "reason": "Failure scopes do not consume live owners on success"
+    },
+    {
+      "id": "consumed-owner-used-again", "edits": [["left := take_choice(first)?;", "left := take_choice(second)?;"]], "experimental": "refuse",
+      "reason": "Consumption happens before both outcome edges; no duplicated owner"
+    },
+    {
+      "id": "unmarked-acquisition", "edits": [["using replace first", "first"]], "experimental": "refuse",
+      "reason": "An ordinary owner-valued binding does not opt into cleanup"
+    },
+    {
+      "id": "wrong-enclosing-error", "edits": [["pub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code]", "pub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Flow]"]], "experimental": "refuse",
+      "reason": "Acquisition, finalizers and enclosing errors require identical contracts"
+    },
+    {
+      "id": "loop-acquisition", "edits": [["using replace second := make_choice(b,y,4);", "while true { using replace second := make_choice(b,y,4); }"]], "experimental": "refuse",
+      "reason": "Loops are excluded before any emission or execution"
+    },
+    {
+      "id": "expression-nested-propagation", "edits": [["right := take_choice(second)?;", "right := Value(take_choice(second)?);"]], "experimental": "refuse",
+      "reason": "Initial propagation must occupy the whole binding operand"
+    },
+    {
+      "id": "dynamic-result-return-with-owners", "edits": [["right := take_choice(second)?;\n  left := take_choice(first)?;\n  return Ok(Total(left)*257+Total(right));", "answer:Result[Total,Code] := Err(2);\n  return answer;"]], "experimental": "refuse",
+      "reason": "Do not guess whether a dynamic return requires failure cleanup"
+    },
+    {
+      "id": "duplicate-acquisition-propagation", "edits": [["using replace first := make_choice(a,x,3);", "using replace first := make_choice(a,x,3)?;"]], "experimental": "refuse",
+      "reason": "The marker itself selects owner-free acquisition refusal propagation"
+    },
+    {
+      "id": "authored-temporary-name", "edits": [["  using replace first", "  __vive_scope_0:Done := 0;\n  using replace first"], ["return Ok(Total(left)*257+Total(right));", "return Ok(Total(left)*257+Total(right)+Total(__vive_scope_0));"]], "experimental": "admit",
+      "runtime": "All 31 baseline histories; zero-valued authored name must survive without capture"
+    }
+  ],
+  "default_loader": "Every candidate remains refused by the normal loader until separate public admission; exact diagnostic code/message retained by tests",
+  "additional_behavior_gates": [
+    "A refusal carrying an owner requires an explicit exhaustive match",
+    "An unmarked live owner is never implicitly settled or crossed during cleanup",
+    "Out-of-domain finalizer error traps under both keep and replace policies",
+    "Innermost owner is removed before a consuming refusal; remaining cleanup runs once",
+    "Old positive programs, refusal diagnostics and emitted programs retain their behavior"
+  ]
+}

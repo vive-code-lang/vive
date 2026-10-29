@@ -1,0 +1,29 @@
+module failure_scope_candidate;
+domain Arm = 0..1;
+domain Value = 0..255;
+domain Total = 0..65790;
+domain Flow = 0..3;
+domain Tiny = 0..0;
+domain Code = 0..4;
+domain Done = 0..0;
+resource HeldChoice using close_choice;
+make_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];
+take_choice(take owner:HeldChoice) -> Result[Value,Code];
+close_choice(take owner:HeldChoice) -> Result[Done,Code];
+fail_work(code:Code) -> Result[Code,Code];
+pub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {
+  using replace first := make_choice(a,x,3);
+  using replace second := make_choice(b,y,4);
+  if flow == 1 || flow == 3 {
+    code:Code := 2;
+    if flow == 3 { code = 0; }
+    work := fail_work(code)?;
+    second_done := close_choice(second)?;
+    first_done := close_choice(first)?;
+    return Ok(Total(work));
+  }
+  if flow == 2 { guard := Tiny(x); }
+  right := take_choice(second)?;
+  left := take_choice(first)?;
+  return Ok(Total(left)*257+Total(right));
+}

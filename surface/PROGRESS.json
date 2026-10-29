@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "lossless-manual-baseline-qualified-failure-scope-experiment-next",
-    "summary": "The manual lossless baseline passes 279 native observations at 5393ff1c and 93 separately labeled scripted Core Reference observations at 4b084b83; shared outcomes, payloads, events and allocation attempts agree. All 668 Surface tests pass. Next freeze the opt-in failure-scope experiment before implementation; complete-cost and whole-agent gates remain open.",
+    "status": "lossless-manual-baseline-qualified-failure-scope-cases-frozen",
+    "summary": "The manual lossless baseline passes 279 native observations and 93 scripted Core Reference observations, with a fresh ff721ed0 replay. All 670 Surface tests pass; two additional normal-loader gate checks pass. The opt-in failure-scope proposal freezes 14 source neighbors and ten keep-policy expectations before implementation; normal syntax remains closed and complete-agent efficiency remains open.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -305,12 +305,13 @@
       "docs/research/stored-resource-outcomes.md"
     ],
     "next": [
-      "Freeze explicit failure-scope acquisition and error-policy cases, preserving success consumption, source spans and unmarked source behavior",
-      "Prototype only behind an opt-in experimental path; coordinate paired spec admission with Core before public syntax"
+      "Implement the isolated failure-scope experiment using checked binding identity and existing custody analysis, preserving all unmarked diagnostics/output",
+      "Qualify both policies and source refusals through actual Surface to Core to scripted Reference/native execution, including malformed cleanup error payloads",
+      "Coordinate paired spec admission with Core before public source syntax; measure complete authoring/context costs after behavior qualifies"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "fc20f9a70c29872930068ff77e3ef50377d5ae34",
+    "published_checkpoint": "cfccd3176a81240cf31d46dbe80ea0657f301802",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -917,6 +918,17 @@
       "backend_replay": "docs/research/results/stored-choice-lossless-reconciled.json",
       "reconciled_source_and_tools": "ff721ed0721ffb26cd69ba47740df52e188fec3d",
       "additional_replay_tests": 2
+    },
+    "failure_scope_experiment": {
+      "status": "proposed-cases-frozen-normal-loader-closed",
+      "proposal": "surface/tests/resources/failure-scope/PROPOSAL.md",
+      "candidate": "surface/tests/resources/failure-scope/client.vive.in",
+      "source_cases": 14,
+      "keep_policy_histories": 10,
+      "implementation": false,
+      "public_admission": false,
+      "normal_loader_tests": 2,
+      "companion_compatibility": "No grammar, type, ABI or admission change. Existing paired Surface/Core contracts remain unchanged; Core owns shared specs and compatibility review before any future public admission."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
