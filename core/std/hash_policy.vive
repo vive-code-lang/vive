@@ -376,6 +376,17 @@ invalid:
   fault
 end
 
+proc policy_set_capacity<K,P> in set:ref<PolicySet<K,P>> cap?:word ok = cap err =
+  locals map:ref<PolicyMap<K,SetMember,P>>
+  ref.field map set map
+  call policy_map_capacity<K,SetMember,P> map cap else failed
+  drop map
+  return ok
+failed:
+  drop map
+  return err
+end
+
 proc policy_set_reserve<K,P> in set:PolicySet<K,P> extra:word ok = err =
   locals map:PolicyMap<K,SetMember,P>
   unpack set map
