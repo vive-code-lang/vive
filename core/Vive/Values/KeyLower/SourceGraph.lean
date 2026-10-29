@@ -25,7 +25,8 @@ def concreteInstances (p : Checked) (entry : String) : Result (List ProcInstance
   unless root.decl.params.isEmpty do throw "execution requires a concrete entry procedure"
   instances p entry
 
-def sourceGraph? (p : Checked) (all : List ProcInstance) : Result (Option Checked) := do
+private def sourceGraphWith (p : Checked) (allReachable : CheckedProc → Result Bool)
+    (all : List ProcInstance) : Result (Option Checked) := do
   let mut reversed := []
   for inst in all do
     if !inst.types.isEmpty then return none
@@ -37,7 +38,18 @@ def sourceGraph? (p : Checked) (all : List ProcInstance) : Result (Option Checke
     reversed := proc :: reversed
   let procs := reversed.reverse
   for proc in procs do
-    unless ← proc.allReachable do return none
+    unless ← allReachable proc do return none
   return some {p with procs}
+
+def sourceGraph? (p : Checked) (all : List ProcInstance) : Result (Option Checked) :=
+  sourceGraphWith p CheckedProc.allReachable all
+
+/-- In a batch, a shared procedure has the same reachable PCs under every entry. -/
+def withSourceGraphs (p : Checked) (finish : (List ProcInstance → Result (Option Checked)) → α) : α :=
+  let coverage := p.procs.foldr (init := ({} : Std.HashMap String (Thunk (Result Bool)))) fun proc known =>
+    known.insert proc.decl.name (Thunk.mk fun _ => proc.allReachable)
+  finish <| sourceGraphWith p fun proc => match coverage[proc.decl.name]? with
+    | some result => result.get
+    | none => proc.allReachable
 
 end Vive.Values.KeyLower
