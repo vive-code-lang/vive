@@ -1,0 +1,15 @@
+{
+  "status": "named result clients mapped to unchanged independent forced-exit expectations before receiver extension",
+  "independent_expectations": "../continuations.json",
+  "baseline_clients": {
+    "settlement": "inferred.vive",
+    "generation": "generation.vive"
+  },
+  "mutation_clients": {
+    "wrong-close-refusal-result": "wrong-close-refusal.vive",
+    "erase-observer-refusal-word": "wrong-observer-refusal.vive"
+  },
+  "ambient_source": "ambient.vive",
+  "ambient_expected": "Both real helper exits keep Settled live until recycle. Source then matches the unchanged settlement receiver, including policy controls and allocation denial.",
+  "limits": "Force ordinary exits only by actual copied-provider source edits. Preserve original independent inputs, observations and mutant difference sets. Parsed experiments remain outside the public loader and do not establish physical I/O quiescence."
+}
