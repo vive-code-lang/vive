@@ -1,0 +1,524 @@
+{
+  "status": "passed",
+  "source_revision": "5393ff1c7940c877e99678223798fe3bde71d084",
+  "core_tools_built_from": "5393ff1c7940c877e99678223798fe3bde71d084",
+  "working_changes": [],
+  "commands": [
+    {
+      "label": "clang-version",
+      "argv": [
+        "clang-18",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n"
+    },
+    {
+      "label": "surface-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 5, \"core_admission\": \"not-run\"}\n"
+    },
+    {
+      "label": "inline-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/inline/emitted.vive",
+        "--map",
+        "$RUNS/inline/mapping.json"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "inline-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/inline/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "label": "inline-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/inline/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 25447
+    },
+    {
+      "label": "inline-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/inline",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/inline/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "inline-O0-run",
+      "argv": [
+        "$RUNS/inline/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 1810 2 2 8 8 2 2 21 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 8 3 3 312 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 16 4 4 3412 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:ok\n1 1 4 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:refused\n1 1 1 0 0 0 0 0 0 0 1 0 open:1:refused\n1 1 1 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:ok\n1 1 3 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:refused\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:ok\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:refused\n1 1 1 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 3 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 0 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:0:ok,release:1:0:ok\n1 0 11 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:0:ok\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stdin": "0 0 7 11 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 0\n1 0 7 11 0 -1 0 0 0\n1 1 7 11 0 -1 0 0 0\n0 1 7 11 1 -1 0 0 0\n0 1 7 11 1 -1 0 1 0\n0 1 7 11 1 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 0 0\n0 1 7 11 3 -1 0 3 0\n0 1 7 11 2 -1 0 0 0\n0 1 7 11 2 -1 0 3 0\n0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n0 1 7 11 0 -1 0 2 0\n0 1 7 11 0 -1 1 0 0\n0 1 7 11 0 -1 2 0 0\n0 1 7 11 0 -1 2 1 0\n0 1 7 11 0 0 0 0 0\n0 1 7 11 0 0 0 1 0\n0 1 7 11 0 1 0 0 0\n0 1 7 11 0 1 0 3 0\n0 1 0 0 0 -1 0 0 0\n0 1 0 11 2 -1 0 0 0\n0 1 7 11 4 -1 0 0 0\n2 1 7 11 0 -1 0 0 0\n0 1 256 11 0 -1 0 0 0\n0 1 7 256 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 1\n0 1 7 11 0 -1 0 2 1\n0 1 7 11 0 -1 0 0 2\n"
+    },
+    {
+      "label": "inline-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/inline",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/inline/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "inline-O2-run",
+      "argv": [
+        "$RUNS/inline/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 1810 2 2 8 8 2 2 21 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 8 3 3 312 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 16 4 4 3412 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:ok\n1 1 4 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:refused\n1 1 1 0 0 0 0 0 0 0 1 0 open:1:refused\n1 1 1 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:ok\n1 1 3 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:refused\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:ok\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:refused\n1 1 1 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 3 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 0 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:0:ok,release:1:0:ok\n1 0 11 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:0:ok\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stdin": "0 0 7 11 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 0\n1 0 7 11 0 -1 0 0 0\n1 1 7 11 0 -1 0 0 0\n0 1 7 11 1 -1 0 0 0\n0 1 7 11 1 -1 0 1 0\n0 1 7 11 1 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 0 0\n0 1 7 11 3 -1 0 3 0\n0 1 7 11 2 -1 0 0 0\n0 1 7 11 2 -1 0 3 0\n0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n0 1 7 11 0 -1 0 2 0\n0 1 7 11 0 -1 1 0 0\n0 1 7 11 0 -1 2 0 0\n0 1 7 11 0 -1 2 1 0\n0 1 7 11 0 0 0 0 0\n0 1 7 11 0 0 0 1 0\n0 1 7 11 0 1 0 0 0\n0 1 7 11 0 1 0 3 0\n0 1 0 0 0 -1 0 0 0\n0 1 0 11 2 -1 0 0 0\n0 1 7 11 4 -1 0 0 0\n2 1 7 11 0 -1 0 0 0\n0 1 256 11 0 -1 0 0 0\n0 1 7 256 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 1\n0 1 7 11 0 -1 0 2 1\n0 1 7 11 0 -1 0 0 2\n"
+    },
+    {
+      "label": "inline-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/inline",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/inline/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "inline-sanitized-run",
+      "argv": [
+        "$RUNS/inline/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 1810 2 2 8 8 2 2 21 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 8 3 3 312 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 16 4 4 3412 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:ok\n1 1 4 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:refused\n1 1 1 0 0 0 0 0 0 0 1 0 open:1:refused\n1 1 1 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:ok\n1 1 3 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:refused\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:ok\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:refused\n1 1 1 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 3 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 0 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:0:ok,release:1:0:ok\n1 0 11 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:0:ok\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stdin": "0 0 7 11 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 0\n1 0 7 11 0 -1 0 0 0\n1 1 7 11 0 -1 0 0 0\n0 1 7 11 1 -1 0 0 0\n0 1 7 11 1 -1 0 1 0\n0 1 7 11 1 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 0 0\n0 1 7 11 3 -1 0 3 0\n0 1 7 11 2 -1 0 0 0\n0 1 7 11 2 -1 0 3 0\n0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n0 1 7 11 0 -1 0 2 0\n0 1 7 11 0 -1 1 0 0\n0 1 7 11 0 -1 2 0 0\n0 1 7 11 0 -1 2 1 0\n0 1 7 11 0 0 0 0 0\n0 1 7 11 0 0 0 1 0\n0 1 7 11 0 1 0 0 0\n0 1 7 11 0 1 0 3 0\n0 1 0 0 0 -1 0 0 0\n0 1 0 11 2 -1 0 0 0\n0 1 7 11 4 -1 0 0 0\n2 1 7 11 0 -1 0 0 0\n0 1 256 11 0 -1 0 0 0\n0 1 7 256 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 1\n0 1 7 11 0 -1 0 2 1\n0 1 7 11 0 -1 0 0 2\n"
+    },
+    {
+      "label": "shared-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/shared/emitted.vive",
+        "--map",
+        "$RUNS/shared/mapping.json"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "shared-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/shared/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "label": "shared-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/shared/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 25447
+    },
+    {
+      "label": "shared-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/shared",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/shared/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "shared-O0-run",
+      "argv": [
+        "$RUNS/shared/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 1810 2 2 8 8 2 2 21 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 8 3 3 312 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 16 4 4 3412 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:ok\n1 1 4 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:refused\n1 1 1 0 0 0 0 0 0 0 1 0 open:1:refused\n1 1 1 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:ok\n1 1 3 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:refused\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:ok\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:refused\n1 1 1 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 3 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 0 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:0:ok,release:1:0:ok\n1 0 11 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:0:ok\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stdin": "0 0 7 11 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 0\n1 0 7 11 0 -1 0 0 0\n1 1 7 11 0 -1 0 0 0\n0 1 7 11 1 -1 0 0 0\n0 1 7 11 1 -1 0 1 0\n0 1 7 11 1 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 0 0\n0 1 7 11 3 -1 0 3 0\n0 1 7 11 2 -1 0 0 0\n0 1 7 11 2 -1 0 3 0\n0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n0 1 7 11 0 -1 0 2 0\n0 1 7 11 0 -1 1 0 0\n0 1 7 11 0 -1 2 0 0\n0 1 7 11 0 -1 2 1 0\n0 1 7 11 0 0 0 0 0\n0 1 7 11 0 0 0 1 0\n0 1 7 11 0 1 0 0 0\n0 1 7 11 0 1 0 3 0\n0 1 0 0 0 -1 0 0 0\n0 1 0 11 2 -1 0 0 0\n0 1 7 11 4 -1 0 0 0\n2 1 7 11 0 -1 0 0 0\n0 1 256 11 0 -1 0 0 0\n0 1 7 256 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 1\n0 1 7 11 0 -1 0 2 1\n0 1 7 11 0 -1 0 0 2\n"
+    },
+    {
+      "label": "shared-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/shared",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/shared/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "shared-O2-run",
+      "argv": [
+        "$RUNS/shared/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 1810 2 2 8 8 2 2 21 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 8 3 3 312 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 16 4 4 3412 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:ok\n1 1 4 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:refused\n1 1 1 0 0 0 0 0 0 0 1 0 open:1:refused\n1 1 1 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:ok\n1 1 3 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:refused\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:ok\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:refused\n1 1 1 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 3 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 0 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:0:ok,release:1:0:ok\n1 0 11 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:0:ok\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stdin": "0 0 7 11 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 0\n1 0 7 11 0 -1 0 0 0\n1 1 7 11 0 -1 0 0 0\n0 1 7 11 1 -1 0 0 0\n0 1 7 11 1 -1 0 1 0\n0 1 7 11 1 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 0 0\n0 1 7 11 3 -1 0 3 0\n0 1 7 11 2 -1 0 0 0\n0 1 7 11 2 -1 0 3 0\n0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n0 1 7 11 0 -1 0 2 0\n0 1 7 11 0 -1 1 0 0\n0 1 7 11 0 -1 2 0 0\n0 1 7 11 0 -1 2 1 0\n0 1 7 11 0 0 0 0 0\n0 1 7 11 0 0 0 1 0\n0 1 7 11 0 1 0 0 0\n0 1 7 11 0 1 0 3 0\n0 1 0 0 0 -1 0 0 0\n0 1 0 11 2 -1 0 0 0\n0 1 7 11 4 -1 0 0 0\n2 1 7 11 0 -1 0 0 0\n0 1 256 11 0 -1 0 0 0\n0 1 7 256 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 1\n0 1 7 11 0 -1 0 2 1\n0 1 7 11 0 -1 0 0 2\n"
+    },
+    {
+      "label": "shared-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/shared",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/shared/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "shared-sanitized-run",
+      "argv": [
+        "$RUNS/shared/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 1810 2 2 8 8 2 2 21 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 8 3 3 312 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 16 4 4 3412 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:ok\n1 1 4 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:refused\n1 1 1 0 0 0 0 0 0 0 1 0 open:1:refused\n1 1 1 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:ok\n1 1 3 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:refused\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:ok\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:refused\n1 1 1 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 3 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 0 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:0:ok,release:1:0:ok\n1 0 11 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:0:ok\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stdin": "0 0 7 11 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 0\n1 0 7 11 0 -1 0 0 0\n1 1 7 11 0 -1 0 0 0\n0 1 7 11 1 -1 0 0 0\n0 1 7 11 1 -1 0 1 0\n0 1 7 11 1 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 0 0\n0 1 7 11 3 -1 0 3 0\n0 1 7 11 2 -1 0 0 0\n0 1 7 11 2 -1 0 3 0\n0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n0 1 7 11 0 -1 0 2 0\n0 1 7 11 0 -1 1 0 0\n0 1 7 11 0 -1 2 0 0\n0 1 7 11 0 -1 2 1 0\n0 1 7 11 0 0 0 0 0\n0 1 7 11 0 0 0 1 0\n0 1 7 11 0 1 0 0 0\n0 1 7 11 0 1 0 3 0\n0 1 0 0 0 -1 0 0 0\n0 1 0 11 2 -1 0 0 0\n0 1 7 11 4 -1 0 0 0\n2 1 7 11 0 -1 0 0 0\n0 1 256 11 0 -1 0 0 0\n0 1 7 256 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 1\n0 1 7 11 0 -1 0 2 1\n0 1 7 11 0 -1 0 0 2\n"
+    },
+    {
+      "label": "core-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/control.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "label": "core-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/control.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 12625
+    },
+    {
+      "label": "core-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/core",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/core/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "core-O0-run",
+      "argv": [
+        "$RUNS/core/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 1810 2 2 8 8 2 2 21 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 8 3 3 312 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 16 4 4 3412 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:ok\n1 1 4 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:refused\n1 1 1 0 0 0 0 0 0 0 1 0 open:1:refused\n1 1 1 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:ok\n1 1 3 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:refused\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:ok\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:refused\n1 1 1 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 3 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 0 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:0:ok,release:1:0:ok\n1 0 11 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:0:ok\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stdin": "0 0 7 11 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 0\n1 0 7 11 0 -1 0 0 0\n1 1 7 11 0 -1 0 0 0\n0 1 7 11 1 -1 0 0 0\n0 1 7 11 1 -1 0 1 0\n0 1 7 11 1 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 0 0\n0 1 7 11 3 -1 0 3 0\n0 1 7 11 2 -1 0 0 0\n0 1 7 11 2 -1 0 3 0\n0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n0 1 7 11 0 -1 0 2 0\n0 1 7 11 0 -1 1 0 0\n0 1 7 11 0 -1 2 0 0\n0 1 7 11 0 -1 2 1 0\n0 1 7 11 0 0 0 0 0\n0 1 7 11 0 0 0 1 0\n0 1 7 11 0 1 0 0 0\n0 1 7 11 0 1 0 3 0\n0 1 0 0 0 -1 0 0 0\n0 1 0 11 2 -1 0 0 0\n0 1 7 11 4 -1 0 0 0\n2 1 7 11 0 -1 0 0 0\n0 1 256 11 0 -1 0 0 0\n0 1 7 256 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 1\n0 1 7 11 0 -1 0 2 1\n0 1 7 11 0 -1 0 0 2\n"
+    },
+    {
+      "label": "core-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/core",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/core/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "core-O2-run",
+      "argv": [
+        "$RUNS/core/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 1810 2 2 8 8 2 2 21 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 8 3 3 312 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 16 4 4 3412 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:ok\n1 1 4 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:refused\n1 1 1 0 0 0 0 0 0 0 1 0 open:1:refused\n1 1 1 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:ok\n1 1 3 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:refused\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:ok\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:refused\n1 1 1 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 3 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 0 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:0:ok,release:1:0:ok\n1 0 11 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:0:ok\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stdin": "0 0 7 11 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 0\n1 0 7 11 0 -1 0 0 0\n1 1 7 11 0 -1 0 0 0\n0 1 7 11 1 -1 0 0 0\n0 1 7 11 1 -1 0 1 0\n0 1 7 11 1 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 0 0\n0 1 7 11 3 -1 0 3 0\n0 1 7 11 2 -1 0 0 0\n0 1 7 11 2 -1 0 3 0\n0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n0 1 7 11 0 -1 0 2 0\n0 1 7 11 0 -1 1 0 0\n0 1 7 11 0 -1 2 0 0\n0 1 7 11 0 -1 2 1 0\n0 1 7 11 0 0 0 0 0\n0 1 7 11 0 0 0 1 0\n0 1 7 11 0 1 0 0 0\n0 1 7 11 0 1 0 3 0\n0 1 0 0 0 -1 0 0 0\n0 1 0 11 2 -1 0 0 0\n0 1 7 11 4 -1 0 0 0\n2 1 7 11 0 -1 0 0 0\n0 1 256 11 0 -1 0 0 0\n0 1 7 256 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 1\n0 1 7 11 0 -1 0 2 1\n0 1 7 11 0 -1 0 0 2\n"
+    },
+    {
+      "label": "core-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/core",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/core/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "core-sanitized-run",
+      "argv": [
+        "$RUNS/core/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 1810 2 2 8 8 2 2 21 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 8 3 3 312 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 0 1810 2 2 16 16 4 4 3412 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:ok\n1 1 4 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:refused\n1 1 1 0 0 0 0 0 0 0 1 0 open:1:refused\n1 1 1 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:ok\n1 1 3 1 1 8 0 1 1 1 2 1 open:1:ok,open:2:refused,release:1:7:refused\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:ok\n1 1 1 1 0 8 0 1 1 1 1 1 open:1:ok,release:1:7:refused\n1 1 1 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:7:ok\n1 1 3 2 1 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n1 0 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:0:ok,release:1:0:ok\n1 0 11 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:0:ok\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 0 0 0 0 0 0 0 0 0 -\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:256:ok,release:1:7:refused\n1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stdin": "0 0 7 11 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 0\n1 0 7 11 0 -1 0 0 0\n1 1 7 11 0 -1 0 0 0\n0 1 7 11 1 -1 0 0 0\n0 1 7 11 1 -1 0 1 0\n0 1 7 11 1 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 0 0\n0 1 7 11 3 -1 0 3 0\n0 1 7 11 2 -1 0 0 0\n0 1 7 11 2 -1 0 3 0\n0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n0 1 7 11 0 -1 0 2 0\n0 1 7 11 0 -1 1 0 0\n0 1 7 11 0 -1 2 0 0\n0 1 7 11 0 -1 2 1 0\n0 1 7 11 0 0 0 0 0\n0 1 7 11 0 0 0 1 0\n0 1 7 11 0 1 0 0 0\n0 1 7 11 0 1 0 3 0\n0 1 0 0 0 -1 0 0 0\n0 1 0 11 2 -1 0 0 0\n0 1 7 11 4 -1 0 0 0\n2 1 7 11 0 -1 0 0 0\n0 1 256 11 0 -1 0 0 0\n0 1 7 256 0 -1 0 0 0\n0 1 7 11 0 -1 0 0 1\n0 1 7 11 0 -1 0 2 1\n0 1 7 11 0 -1 0 0 2\n"
+    }
+  ],
+  "runs": [
+    {
+      "strategy": "inline",
+      "mode": "O0",
+      "receipt": "inline-O0-run"
+    },
+    {
+      "strategy": "inline",
+      "mode": "O2",
+      "receipt": "inline-O2-run"
+    },
+    {
+      "strategy": "inline",
+      "mode": "sanitized",
+      "receipt": "inline-sanitized-run"
+    },
+    {
+      "strategy": "shared",
+      "mode": "O0",
+      "receipt": "shared-O0-run"
+    },
+    {
+      "strategy": "shared",
+      "mode": "O2",
+      "receipt": "shared-O2-run"
+    },
+    {
+      "strategy": "shared",
+      "mode": "sanitized",
+      "receipt": "shared-sanitized-run"
+    },
+    {
+      "strategy": "core",
+      "mode": "O0",
+      "receipt": "core-O0-run"
+    },
+    {
+      "strategy": "core",
+      "mode": "O2",
+      "receipt": "core-O2-run"
+    },
+    {
+      "strategy": "core",
+      "mode": "sanitized",
+      "receipt": "core-sanitized-run"
+    }
+  ],
+  "source_files": [
+    "surface/tests/resources/stored-choice/lossless/cases.json",
+    "surface/tests/resources/stored-choice/lossless/client.vive",
+    "surface/tests/resources/stored-choice/lossless/provider.vive",
+    "surface/tests/resources/stored-choice/lossless/control.vive",
+    "surface/tests/resources/stored-choice/lossless/host.c",
+    "surface/tests/resources/stored-choice/lossless/provider.c"
+  ],
+  "route": "public Surface CLI and independent manual Core control; direct tag/payload ABI",
+  "native_execution": true,
+  "reference_execution": false,
+  "new_syntax_admission": false,
+  "cases": 31,
+  "native_observations": 279,
+  "ordinary_errors_observed": true,
+  "zero_error_distinguished": true,
+  "traps_unpublished": true,
+  "format": "lossless-native-receipt-views-v1",
+  "frozen_corpus_limits": "Prospective independent expectations, no execution claimed. Finite Linux descriptor adapter cases and scripted Reference observations are separate. No general using admission, native-fault recovery, real failed-close retry guarantee, dependency pinning or efficiency result.",
+  "limits": "Actual finite direct-ABI native observations with the manual Core control. Scripted Reference execution and cleanup syntax remain pending. Physical close succeeds before injected consuming refusal; no native-fault or failed-OS-close retry guarantee, timing or efficiency result."
+}
