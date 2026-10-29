@@ -121,8 +121,10 @@ bool vbsf_allocate(uint64_t handle, uint64_t size, uint64_t *allocated, uint64_t
     AVPacket *out = ((struct ViveBsfCall *)(uintptr_t)handle)->output;
     int ret = av_new_packet(out, size);
     BSF_EVENT("allocate", ret);
-    if (!vbsf_result(ret, why))
+    if (!vbsf_result(ret, why)) {
+        av_packet_unref(out);
         return false;
+    }
     *allocated = (uintptr_t)out;
     return true;
 }
@@ -163,6 +165,15 @@ bool vbsf_forward(uint64_t handle)
     av_packet_move_ref(call->output, call->input);
     BSF_EVENT("forward", 0);
     return true;
+}
+
+bool vbsf_imx_fill(uint64_t handle, uint64_t allocated, uint64_t *why)
+{
+    const AVPacket *in = ((struct ViveBsfCall *)(uintptr_t)handle)->input;
+    AVPacket *out = (void *)(uintptr_t)allocated;
+    bool ok = vive_bsf_imx_write(in->data, in->size, out->data, out->size);
+    BSF_EVENT("imxdump", ok ? 0 : AVERROR_INVALIDDATA);
+    return vbsf_result(ok ? 0 : AVERROR_INVALIDDATA, why);
 }
 
 bool vbsf_unref_input(uint64_t handle)

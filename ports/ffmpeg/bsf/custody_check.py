@@ -75,8 +75,9 @@ def probe(exe, case, trace=False):
 
 def registered_imports(build):
     symbols = {}
-    for unit, expected in (("bsf", ("bsf_chomp", "bsf_prefix", "bsf_prepend", "bsf_movtext_slice", "bsf_textmov_write")),
+    for unit, expected in (("bsf", ("bsf_chomp", "bsf_prefix", "bsf_prepend", "bsf_movtext_slice", "bsf_textmov_write", "bsf_imx_write")),
                            ("bsf/chomp", ("bsf_filter_chomp",)), ("bsf/dump_extradata", ("bsf_filter_dump",)),
+                           ("bsf/imx_dump_header", ("bsf_filter_imx",)),
                            ("bsf/movsub", ("bsf_filter_mov2text", "bsf_filter_text2mov"))):
         nm = subprocess.check_output(["nm", "-u", build / "libavcodec" / (unit + ".o")], text=True)
         names = sorted(word for line in nm.splitlines() if (word := line.split()[-1].lstrip("_")).startswith("vive_"))
