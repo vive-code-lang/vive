@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_copy.vive
+import ../../../core/std/strided_disjoint.vive
+import ../../../core/std/strided_range.vive
+
+# Both original registrations require a multiple of four.
+proc cyuv_width in width:word ok = err =
+  locals rest:word
+  and rest width 3
+  eq rest 0 ?
+  return ok
+end
+
+# Mode 0 is planar prediction, mode 1 is packed bottom-up UYVY, and mode 2
+# reports the original compressed-size diagnostic. The AVPacket size is
+# signed, while its backing AVBufferRef supplies an independent byte extent.
+proc cyuv_layout in width:word height:word size:word available:word mode?:word expected?:word luma?:word chroma?:word ok = mode expected luma chroma err =
+  locals groups:word row:word packed:word
+  le width 0x7fffffff ?
+  le height 0x7fffffff ?
+  lt 0 width ?
+  lt 0 height ?
+  call cyuv_width width ?
+  shr groups width 2
+  mul row groups 3
+  mul expected row height
+  add expected expected 48
+  le size 0x7fffffff else invalid
+  le size available else invalid
+  eq size expected -> compressed maybe_raw
+maybe_raw:
+  mul packed width height
+  shl packed packed 1
+  eq size packed -> raw invalid
+compressed:
+  set mode 0
+  set luma width
+  set chroma groups
+  return ok
+raw:
+  set mode 1
+  shl luma width 1
+  set chroma 0
+  return ok
+invalid:
+  set mode 2
+  set luma 0
+  set chroma 0
+  return ok
+end
+
+# Prove a complete writable row grid in one original AVBufferRef. The
+# packet may use inactive padding between rows in a shared allocation.
+proc cyuv_plane in extent:word first:word pitch:word width:word rows:word base:word packet:word readable:word low?:word step?:word ok = low step err =
+  locals fits?:word travel:word relation?:word first_byte:word stride:word
+  lt 0 rows ?
+  lt 0 width ?
+  call byte_rows_within first extent width rows pitch fits ?
+  eq fits 1 ?
+  add first_byte base first
+  le base first_byte ?
+  set stride pitch
+  lt pitch 0x8000000000000000 -> extent_check descending
+descending:
+  sub stride 0 pitch
+  sub travel rows 1
+  mul travel travel stride
+  sub first_byte first_byte travel
+extent_check:
+  call byte_rows_relation first_byte width rows stride packet readable 1 0 relation ?
+  lt relation 2 ?
+  set low first_byte
+  set step stride
+  return ok
+end
+
+proc cyuv_disjoint in left:word lwidth:word lpitch:word right:word rwidth:word rpitch:word rows:word ok = err =
+  locals relation?:word
+  call byte_rows_relation left lwidth rows lpitch right rwidth rows rpitch relation ?
+  lt relation 2 ?
+  return ok
+end
+
+# The tables contain signed deltas. Addition followed by truncation to
+# eight bits gives the same byte for each original signed representation.
+private proc cyuv_delta in table:bytes index:word pred:word ok = err =
+  locals delta:word
+  bytes.read delta table index u8 ?
+  add pred pred delta
+  and pred pred 255
+  return ok
+end
+
+private proc cyuv_planar in packed:bytes yt:bytes ut:bytes vt:bytes y:mutbytes u:mutbytes v:mutbytes groups:word ok = err =
+  locals group:word at:word ly:word triple:word first:word second:word third:word ypred:word upred:word vpred:word nibble:word pixels:word shifted:word
+  set at 0
+  set ly 0
+  set group 0
+  set ypred 0
+  set upred 0
+  set vpred 0
+read_group:
+  bytes.read triple packed at u24le ?
+  add at at 3
+  and first triple 255
+  shr second triple 8
+  and second second 255
+  shr third triple 16
+  eq group 0 -> reset accumulate
+reset:
+  and upred first 240
+  and vpred second 240
+  and ypred first 15
+  shl ypred ypred 4
+  jump write_first
+accumulate:
+  shr nibble first 4
+  call cyuv_delta ut nibble upred ?
+  shr nibble second 4
+  call cyuv_delta vt nibble vpred ?
+  and nibble first 15
+  call cyuv_delta yt nibble ypred ?
+write_first:
+  bytes.write u group u8 upred ?
+  bytes.write v group u8 vpred ?
+  set pixels ypred
+  and nibble second 15
+  call cyuv_delta yt nibble ypred ?
+  shl shifted ypred 8
+  or pixels pixels shifted
+  and nibble third 15
+  call cyuv_delta yt nibble ypred ?
+  shl shifted ypred 16
+  or pixels pixels shifted
+  shr nibble third 4
+  call cyuv_delta yt nibble ypred ?
+  shl shifted ypred 24
+  or pixels pixels shifted
+  bytes.write y ly u32le pixels ?
+  add ly ly 4
+  add group group 1
+  lt group groups -> read_group done
+done:
+  return ok
+end
+
+proc cyuv_row in packet:bytes y:mutbytes u:mutbytes v:mutbytes width:word height:word line:word mode:word aura:word ok = err =
+  locals groups:word row:word at:word ytable:word utable:word len:word copied?:word
+  lt 0 width ?
+  le width 0x7fffffff ?
+  call cyuv_width width ?
+  le height 0x7fffffff ?
+  lt line height ?
+  eq mode 1 -> raw planar
+raw:
+  shl row width 1
+  bytes.len len y
+  eq len row ?
+  sub at height 1
+  sub at at line
+  mul at at row
+  call byte_copy_bulk packet[at,row] y copied ?
+  return ok
+planar:
+  eq mode 0 ?
+  bytes.len len y
+  eq len width ?
+  shr groups width 2
+  bytes.len len u
+  eq len groups ?
+  bytes.len len v
+  eq len groups ?
+  mul row groups 3
+  mul at line row
+  add at at 48
+  eq aura 0 -> creative auravision
+creative:
+  set ytable 0
+  set utable 16
+  jump expand
+auravision:
+  eq aura 1 ?
+  set ytable 16
+  set utable 32
+expand:
+  call cyuv_planar packet[at,row] packet[ytable,16] packet[utable,16] packet[32,16] y u v groups ?
+  return ok
+end
