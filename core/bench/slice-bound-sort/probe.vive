@@ -4,14 +4,14 @@ import ../../std/owned_vector.vive
 private record Ascending
 private record Descending
 
-private proc word_asc in policy:ref<Ascending> left:ref<word> right:ref<word> order?:word ok = order err =
-  ref.cmp order left right
+private proc word_asc in policy:ref<Ascending> left:ref<word> right:ref<word> order?:Ordering ok = order err =
+  call order_refs<word> left right order ?
   return ok
 end
 bind compare_by<Ascending,word> word_asc
 
-private proc word_desc in policy:ref<Descending> left:ref<word> right:ref<word> order?:word ok = order err =
-  ref.cmp order right left
+private proc word_desc in policy:ref<Descending> left:ref<word> right:ref<word> order?:Ordering ok = order err =
+  call order_refs<word> right left order ?
   return ok
 end
 bind compare_by<Descending,word> word_desc
