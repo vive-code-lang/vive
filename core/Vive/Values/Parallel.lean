@@ -6,6 +6,7 @@ namespace Vive.Values.Parallel
 structure Arm where
   name : String
   slots : List Nat
+  types : List Ty := []
 
 structure Site where
   gate : Nat
@@ -35,14 +36,14 @@ private def callAt (q : CheckedProc) (pc : Nat) : Result (String × List Ty × L
 /-- Read the ordinary call checker’s four worker exit edges and the separate dispatch edge. -/
 def site (q : CheckedProc) (pc : Nat) : Result Site := do
   let some (.step .joinStart leftPC unstarted) := q.code[pc]? | throw "expected parallel dispatch"
-  let (left, _, xs, ry, rn) ← callAt q leftPC
+  let (left, ls, xs, ry, rn) ← callAt q leftPC
   let (right, ts, ys, both, leftOnly) ← callAt q ry
   let (again, us, zs, rightOnly, neither) ← callAt q rn
   unless right == again && ts == us && ys == zs do throw "parallel exits disagree on the right worker"
   unless [pc, leftPC, ry, rn].Nodup do throw "parallel dispatch overlaps a worker entry"
   if [leftPC, ry, rn].contains 0 then throw "parallel worker call overlaps procedure entry"
   let s : Site ← if h : (xs ++ ys).Nodup then
-    pure ⟨pc, ⟨left, xs⟩, ⟨right, ys⟩, leftPC, ry, rn, both, leftOnly, rightOnly, neither, unstarted, h⟩
+    pure ⟨pc, ⟨left, xs, ls⟩, ⟨right, ys, ts⟩, leftPC, ry, rn, both, leftOnly, rightOnly, neither, unstarted, h⟩
     else throw "parallel workers require disjoint actual slots"
   if [both,leftOnly,rightOnly,neither,unstarted].any s.inside then throw "parallel exit reenters a private worker call"
   for (ins, i) in q.code.toList.zipIdx do
@@ -73,9 +74,9 @@ def gates (q : CheckedProc) : List Nat := if !hasGate q then [] else
     | .step .joinStart .. => some pc
     | _ => none
 
-private def checkWorker (p : Checked) (excluded : List String) (arm : Arm) : Result Unit := do
+private def checkWorker (p : Checked) (excluded : CallRestrictions) (arm : Arm) : Result Unit := do
   unless (p.findProc? arm.name).isSome do throw s!"unknown parallel worker '{arm.name}'"
-  if excluded.contains arm.name then
+  if excluded.contains arm.name arm.types then
     throw s!"parallel worker '{arm.name}' can fault or reach a foreign provider without the threadsafe contract"
 
 private structure DemandCall where
@@ -128,7 +129,7 @@ theorem required_actual_mobile (accepted : collectMobile rs (calledDemands label
   apply collected_mobile accepted (label := label)
   exact List.mem_filterMap.mpr ⟨(param,t), arg, by simp [List.contains_iff_mem, used]⟩
 
-private def node (p : Checked) (excluded : List String) (q : CheckedProc) : Result DemandNode := do
+private def node (p : Checked) (excluded : CallRestrictions) (q : CheckedProc) : Result DemandNode := do
   let mut direct := []
   if q.decl.foreignMode == .transport then
     for a in q.decl.args do
@@ -162,17 +163,9 @@ private def forward (rs : List Record) (known : Requirements) (n : DemandNode) :
 
 /-- A mobility requirement is introduced at each worker capture and at each parametric transport
     boundary, even in a purely synchronous caller. Ordinary calls propagate only those requirements. -/
-def check (p : Checked) : Result Unit := do
+def check (p : Checked) (instances : List ProcInstance := []) : Result Unit := do
   unless p.procs.any (fun q => hasGate q || q.decl.foreignMode == .transport) do return ()
-  let mut excluded := (← p.faultingProcs) ++ (p.procs.filter fun q =>
-    q.decl.foreignSymbol.isSome && !q.decl.threadSafeForeign).map (·.decl.name)
-  for _ in [:p.procs.length] do
-    let before := excluded.length
-    for q in p.procs do
-      if !excluded.contains q.decl.name && q.code.any (fun
-        | .step (.call name ..) .. => excluded.contains name
-        | _ => false) then excluded := q.decl.name :: excluded
-    if excluded.length == before then break
+  let excluded ← p.callRestrictions instances true
   let nodes ← p.procs.mapM (node p excluded)
   if nodes.all (·.direct.isEmpty) then return ()
   let size := p.procs.foldl (fun n q => n + q.decl.params.length) 1

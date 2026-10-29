@@ -25,7 +25,7 @@ def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Nat) : Res
       if (← proc.reachable).any (fun | (.step .joinStart .., _) => true | _ => false) then
         throw s!"tabulate cannot evaluate runtime parallel dispatch in '{name}'"
     -- Later source calls have diagnostic priority when multiple helpers are impure.
-    return (← proc.calleesAt bindings).reverse
+    return (← p.selectCallees (← proc.calleesAt bindings)).reverse
 
 def checkTables (p : Checked) : Result Unit := do
   for proc in p.procs do

@@ -1,0 +1,46 @@
+import scan.vive
+
+private record Ascending pivot:word reject:word
+private proc rank in policy:ref<Ascending> previous:ref<word> item:ref<word> order?:word ok = order err =
+  locals a:word b:word pivot:word reject:word
+  ref.word a previous
+  ref.word b item
+  set reject policy.reject
+  eq a reject -> refused ready
+ready:
+  set pivot policy.pivot
+  xor a a pivot
+  xor b b pivot
+  eq a b -> equal otherwise
+otherwise:
+  lt a b -> smaller greater
+smaller:
+  set order 0
+  return ok
+greater:
+  set order 2
+  return ok
+equal:
+  set order 1
+  return ok
+refused:
+  return err
+end
+
+bind compare_by<Ascending,word> rank
+
+proc scan_ascending in count:word a:word b:word c:word pivot:word reject:word out?:word ok = out err =
+  locals state:Ascending policy:ref<Ascending> p:word q:word
+  set p pivot
+  set q reject
+  pack state p q
+  ref.local policy state
+  call scan_with policy count a b c out else refused
+  drop policy
+  drop state
+  return ok
+refused:
+  drop policy
+  drop state
+  return err
+end

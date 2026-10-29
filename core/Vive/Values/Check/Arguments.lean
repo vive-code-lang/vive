@@ -256,7 +256,7 @@ private partial def inferCallBinding (name : String) (bindings : List (String ×
   | .ref f, .ref a | .slice f, .slice a => inferCallBinding name bindings f a
   | _, _ => return bindings
 
-def Check.resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec : String) (names : List String)
+def Check.resolveCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (spec : String) (names : List String)
     (resolved : Option (List Ty)) : Result Op := do
   let (name, spellings) ← nameArg spec
   let callee ← scope.resolve d.origin name
@@ -298,6 +298,11 @@ def Check.resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec : 
   if callee.floatFamily then
     let [Ty.fp precision] := types | throw s!"'{name}' requires one concrete f32 or f64 argument"
     return .call (callee.floatInstanceName precision) [] indices windows
+  -- Binding tuples are concrete. A known implementation gives flow and fault
+  -- checking its exact effects; open calls are resolved at reachable instances.
+  if callee.isMethod then
+    if let some target := (methods.lookup callee.name).bind (·.lookup types) then
+      return .call target [] indices windows
   return .call callee.name types indices windows
 
 end Vive.Values

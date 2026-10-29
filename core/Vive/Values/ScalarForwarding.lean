@@ -183,7 +183,7 @@ theorem retainsFormal_slot (found : p.procs.find? (·.decl.name == name) = some 
     (retained : retainsFormal p proc i = true) (path : History p policy proc start pc s) :
     s[i]? = start[i]? := by
   rcases Bool.or_eq_true_iff.mp retained with localKept | forwarded
-  · exact WordInputs.reference_kept localKept (Range.history_visit path)
+  · exact WordInputs.reference_kept (Bool.and_eq_true_iff.mp localKept).2 (Range.history_visit path)
   · exact preserves_slot found (Bool.and_eq_true_iff.mp forwarded).2 path
 
 end Vive.Values.ScalarInputs

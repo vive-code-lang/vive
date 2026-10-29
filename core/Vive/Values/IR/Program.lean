@@ -152,6 +152,7 @@ structure Checked where
   records : List Record
   procs : List CheckedProc
   byteData : Array (Array UInt8) := #[]
+  methods : MethodTable := []
   deriving Repr, Inhabited
 
 /-- Find the first named declaration in source order. The concrete name projection

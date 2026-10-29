@@ -7,7 +7,7 @@ namespace Vive.Values.Syntax
 open Vive.SourceSlots (identifier)
 
 def expectedDeclaration : String :=
-  "expected an import, type, record, resource, procedure, table or map declaration"
+  "expected an import, type, record, resource, procedure, method, binding, table or map declaration"
 
 structure RawProc where
   header : Line
@@ -20,6 +20,7 @@ structure RawProc where
   tableWidth : Option WordWidth := none
   foreignSymbol : Option String := none
   foreignMode : ForeignMode := .localCall
+  isMethod : Bool := false
   deriving Inhabited
 
 def RawProc.expandMap (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
