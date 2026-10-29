@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "format": "lossless normalized command/observation replay",
+  "base_report": "docs/research/results/operation-lexical-plan.json",
+  "replace_top_level": {
+    "source_revision": "7308536949d07569242b23071ed6fc5f5bf86780",
+    "core_tools_built_from": "7308536949d07569242b23071ed6fc5f5bf86780"
+  },
+  "emitted_c_equal_bytes": {
+    "baseline": 16585,
+    "hand-core": 15799,
+    "late-refuses": 16650,
+    "mislabel-retirement": 16585,
+    "pending-refuses": 16650,
+    "ready-refuses": 16650,
+    "retired-refuses": 16642,
+    "write-before-target-validation": 16961
+  },
+  "limits": "Actual fresh replay after native instruction renderer extraction through44d985e5 and library merge3753275b. All normalized receipts differ only in revision pins; all eight emitted C files compare byte-identical. No native correctness proof, physical adapter, timing or public source admission claim."
+}

@@ -1,0 +1,287 @@
+{
+  "status": "frozen before internal lexical-plan implementation; no public source admission",
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "handlers": "core/bench/resource/read-continuations/fixture.vive.in",
+  "baseline": "core/bench/resource/read-continuations/finish.vive.in",
+  "plan": {
+    "operation": "target_first",
+    "literals": {
+      "value": 0
+    },
+    "extra_inputs": [
+      {
+        "name": "ack",
+        "operation": "late_ack",
+        "formal": "notice",
+        "anchor": "slot"
+      }
+    ],
+    "result_words": [
+      "kind",
+      "payload",
+      "identity",
+      "receipt"
+    ],
+    "arms": {
+      "ok": [
+        {
+          "call": "late_ack",
+          "actuals": {
+            "slot": "slot",
+            "late": "late",
+            "notice": "ack",
+            "done": "done"
+          },
+          "ok": [
+            {
+              "call": "recycle",
+              "actuals": {
+                "slot": "slot",
+                "done": "done",
+                "next": "next"
+              },
+              "ok": [
+                {
+                  "call": "on_ready",
+                  "actuals": {
+                    "slot": "slot",
+                    "data": "data",
+                    "next": "next",
+                    "kind": "kind",
+                    "payload": "payload",
+                    "identity": "identity",
+                    "receipt": "receipt"
+                  },
+                  "ok": [
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "kind",
+                        "payload",
+                        "identity",
+                        "receipt"
+                      ]
+                    }
+                  ],
+                  "err": [
+                    {
+                      "return": "err",
+                      "roles": []
+                    }
+                  ]
+                }
+              ],
+              "err": [
+                {
+                  "call": "on_retired",
+                  "actuals": {
+                    "slot": "slot",
+                    "data": "data",
+                    "kind": "kind",
+                    "payload": "payload",
+                    "identity": "identity",
+                    "receipt": "receipt"
+                  },
+                  "ok": [
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "kind",
+                        "payload",
+                        "identity",
+                        "receipt"
+                      ]
+                    }
+                  ],
+                  "err": [
+                    {
+                      "return": "err",
+                      "roles": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "err": [
+            {
+              "call": "on_late",
+              "actuals": {
+                "slot": "slot",
+                "data": "data",
+                "late": "late",
+                "kind": "kind",
+                "payload": "payload",
+                "identity": "identity",
+                "receipt": "receipt"
+              },
+              "ok": [
+                {
+                  "return": "ok",
+                  "roles": [
+                    "kind",
+                    "payload",
+                    "identity",
+                    "receipt"
+                  ]
+                }
+              ],
+              "err": [
+                {
+                  "return": "err",
+                  "roles": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "err": [
+        {
+          "call": "on_pending",
+          "actuals": {
+            "slot": "slot",
+            "both": "both",
+            "ack": "ack",
+            "kind": "kind",
+            "payload": "payload",
+            "identity": "identity",
+            "receipt": "receipt"
+          },
+          "ok": [
+            {
+              "return": "ok",
+              "roles": [
+                "kind",
+                "payload",
+                "identity",
+                "receipt"
+              ]
+            }
+          ],
+          "err": [
+            {
+              "return": "err",
+              "roles": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expected": {
+    "entry": [
+      "slot",
+      "both",
+      "notice",
+      "ack"
+    ],
+    "ok": [
+      "slot",
+      "kind",
+      "payload",
+      "identity",
+      "receipt"
+    ],
+    "err": [
+      "slot"
+    ],
+    "extra": {
+      "name": "ack",
+      "core_type": "Receipt<Ack>",
+      "anchor": "slot",
+      "entry": true,
+      "ok": false,
+      "err": false
+    }
+  },
+  "required_observations": "The same eight frozen staged outcomes plus the independent Core control 20 ordinary/20 denied inputs. Observe handler entry before cleanup, not only compatible scalar returns.",
+  "negative": [
+    {
+      "id": "missing-extra-input",
+      "reason": "later input cannot be invented"
+    },
+    {
+      "id": "misspelled-selector",
+      "reason": "selected formal must exist"
+    },
+    {
+      "id": "output-selected-as-input",
+      "reason": "selected formal must be live on entry"
+    },
+    {
+      "id": "shadow-initial-role",
+      "reason": "additional inputs cannot alias initial roles or hidden literals"
+    },
+    {
+      "id": "duplicate-extra-input",
+      "reason": "each incoming slot is declared once"
+    },
+    {
+      "id": "wrong-root",
+      "reason": "the declared anchor must be the exact retained root"
+    },
+    {
+      "id": "fresh-foreign-root",
+      "reason": "additional slice roots require a separate profile"
+    },
+    {
+      "id": "leftover-ack",
+      "reason": "unused acknowledgement must survive or be consumed"
+    },
+    {
+      "id": "recycle-late-duty",
+      "reason": "LateAck is not Settled"
+    },
+    {
+      "id": "handler-refusal-keeps-success",
+      "reason": "handler outputs absent on refusal cannot escape"
+    },
+    {
+      "id": "handler-new-duty",
+      "reason": "new provider obligations must not disappear"
+    },
+    {
+      "id": "frame-budget",
+      "reason": "additional incoming slots count toward the256-slot limit"
+    }
+  ],
+  "limits": "An internal structured plan first, not a new accepted Surface grammar. Same public provider and test-only handler authority; no private receipt issuers in the client, stored sum, captured continuation, implicit finalizer, new ABI or physical completion guarantee.",
+  "receiver_variants": [
+    {
+      "id": "baseline",
+      "handler_refuses": null
+    },
+    {
+      "id": "pending-refuses",
+      "handler_refuses": "on_pending"
+    },
+    {
+      "id": "late-refuses",
+      "handler_refuses": "on_late"
+    },
+    {
+      "id": "ready-refuses",
+      "handler_refuses": "on_ready"
+    },
+    {
+      "id": "retired-refuses",
+      "handler_refuses": "on_retired"
+    },
+    {
+      "id": "mislabel-retirement",
+      "handler_refuses": null,
+      "policy_control": "Retired handler reports kind2 instead of3; original baseline oracle must detect it."
+    },
+    {
+      "id": "write-before-target-validation",
+      "handler_refuses": null,
+      "policy_control": "On stale target, pending backing and observed/released word change from99 to0 before receipt validation; original baseline oracle must detect it."
+    }
+  ],
+  "refusal_behavior": {
+    "after": "Observe and discharge duties using the original handler, then drop its four scalar results and return err.",
+    "reference": "Retain the selected handler entry observation; return false with no scalar result. Final held memory is zero.",
+    "native": "Return false and preserve four host sentinels29. One original allocation is released once; released word retains the original handler policy."
+  }
+}

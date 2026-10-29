@@ -19,11 +19,9 @@ def noWrite (i : Nat) (ok : Bool) (op : Op) :=
     scalar destination. A forwarded slot needs the callee's same guarantee at
     every matching position, including repeated shared actuals. -/
 def retains (plan : Plan) (i : Nat) : Instr → Bool
-  | .step (.byteStore ..) .. => true
-  | .step (.byteLoad d ..) .. => d != i
   | .step (.call name _ args _) .. =>
     args.zipIdx.all fun (a, j) => a != i || contains plan name j
-  | .step op .. => noWrite i true op && noWrite i false op
+  | .step op .. => Range.preservesSlot i op
   | _ => true
 
 open FormalPlan (Edge Rules Summaries accepted prune index_lookup)

@@ -700,6 +700,45 @@ absent:
   return err
 end
 
+# A repeated word can be written directly into the reserved tail. The head
+# still determines both physical runs if the tail crosses the allocation end.
+proc deque_resize_words in deq:Deque<word> target:word value:word ok = err =
+  locals cells:slots<word> head:word len:word need:word cap:word mask:word pos:word item:word
+  call deque_len<word> deq len else refused
+  lt len target -> grow shorten
+grow:
+  sub need target len
+  call deque_reserve<word> deq need else refused
+  unpack deq cells head
+  slots.capacity cap cells
+  sub mask cap 1
+  add pos head len
+  and pos pos mask
+write:
+  set item value
+  slots.put cells pos item else no_slot
+  sub need need 1
+  eq need 0 -> pack advance
+advance:
+  add pos pos 1
+  and pos pos mask
+  jump write
+pack:
+  pack deq cells head
+  return ok
+shorten:
+  eq len target -> done truncate
+truncate:
+  call deque_truncate<word> deq target else refused
+done:
+  return ok
+no_slot:
+  drop item
+  pack deq cells head
+refused:
+  return err
+end
+
 proc deque_clear<T> in deq:Deque<T> ok = err =
   locals zero:word cells:slots<T> head:word
   set zero 0
@@ -1132,5 +1171,121 @@ next:
   jump next
 empty:
   call deque_drain_finish_empty<T> drain deq ?
+  return ok
+end
+
+private record DequeSearch<T> anchored Deque<T> base:word size:word back:word found:word start:word offset:word
+private record DequeSearchProbe<T> anchored Deque<T> base:word middle:word remaining:word back:word start:word offset:word
+
+# When the ring wraps, Rust compares the first resident of the back run
+# before choosing a run. Keep that probe visible to a stateful caller.
+proc deque_binary_search_by<T> in data:ref<Deque<T>> scan?:DequeSearch<T>@data ok = scan err =
+  locals cells:ref<slots<T>> head:ref<word> start:word offset:word size:word back:word found:word len:word cap:word base:word
+  ref.field cells data cells
+  slots.len len cells
+  slots.capacity cap cells
+  drop cells
+  ref.field head data head
+  ref.word start head
+  drop head
+  sub size cap start
+  select.lt size len size len size
+  sub back len size
+  set offset 0
+  set found 0
+  set base start
+  pack scan base size back found start offset
+  return ok
+end
+
+proc deque_search_probe<T> in data:ref<Deque<T>> scan:DequeSearch<T>@data pending?:DequeSearchProbe<T>@data item?:ref<T>@data ok data pending item err data scan
+  locals base:word size:word back:word found:word middle:word half:word remaining:word start:word offset:word cells:ref<slots<T>>
+  unpack scan base size back found start offset
+  eq back 0 -> range boundary
+boundary:
+  set middle 0
+  set remaining size
+  jump read
+range:
+  eq size 0 -> finished narrow
+narrow:
+  shr half size 1
+  add middle base half
+  sub remaining size half
+  select.eq remaining half 0 0 remaining
+read:
+  ref.field cells data cells
+  slots.borrow item cells middle else vacant
+  drop cells
+  pack pending base middle remaining back start offset
+  return ok
+vacant:
+  drop cells
+finished:
+  pack scan base size back found start offset
+  return err
+end
+
+# The boundary comparison can finish immediately. Within the selected run,
+# keep the midpoint on Less or Equal until the final comparison.
+proc deque_search_answer<T> in data:ref<Deque<T>> pending:DequeSearchProbe<T>@data order:word scan?:DequeSearch<T>@data ok data order scan err =
+  locals base:word middle:word remaining:word back:word found:word start:word offset:word
+  le order 2 else invalid
+  unpack pending base middle remaining back start offset
+  set found 0
+  eq back 0 -> range boundary
+boundary:
+  eq order 1 -> hit choose
+hit:
+  set offset remaining
+  set start 0
+  set base 0
+  set remaining 0
+  set found 1
+  jump selected
+choose:
+  eq order 0 -> right selected
+right:
+  set offset remaining
+  set start 0
+  set base 0
+  set remaining back
+selected:
+  set back 0
+  jump ready
+range:
+  eq remaining 0 -> last narrow
+narrow:
+  select.lt base order 2 middle base
+  jump ready
+last:
+  select.eq found order 1 1 0
+  add middle base 1
+  select.eq base order 0 middle base
+ready:
+  pack scan base remaining back found start offset
+  return ok
+invalid:
+  return err
+end
+
+proc deque_partition_answer<T> in data:ref<Deque<T>> pending:DequeSearchProbe<T>@data before:word scan?:DequeSearch<T>@data ok data before scan err =
+  locals order:word
+  select.eq order before 0 2 0
+  call deque_search_answer<T> data pending order scan ?
+  return ok
+end
+
+proc deque_search_result<T> in data:ref<Deque<T>> scan:DequeSearch<T>@data pos?:word found?:word ok data pos found err data scan
+  locals base:word remaining:word back:word pending:word start:word offset:word
+  unpack scan base remaining back found start offset
+  or pending remaining back
+  eq pending 0 -> done incomplete
+incomplete:
+  pack scan base remaining back found start offset
+  return err
+done:
+  sub pos base start
+  add pos pos offset
   return ok
 end

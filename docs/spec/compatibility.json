@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.58",
+  "edition": "0.1-draft.59",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 57,
-  "core_reviewed_commit": "64c40a5e17967067126bb8143ea616497975cce9",
+  "contract_revision": 58,
+  "core_reviewed_commit": "71d5f7528d990368c4f5d6513cd1e76e2281f192",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -103,7 +103,7 @@
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "private-incoming-view-duty-and-operation-continuations",
-      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Dispatch requires disjoint lists of whole mobile slots and excludes borrowed captures. A mutable byte parent can share a call with its own literal zero-count window in either argument order. The offset still has to fit the parent. An immutable byte descriptor can anchor a private position. Its exact bare root must cross every call where the position enters or leaves. The rule applies to both roots of a pair.",
+      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Dispatch requires disjoint lists of whole mobile slots and excludes borrowed captures. A mutable byte parent can share a call with its own literal zero-count window in either argument order. The offset still has to fit the parent. An immutable byte descriptor can anchor a private position. Its exact bare root must cross every call where the position enters or leaves. The rule applies to both roots of a pair. An ordinary typed-storage call can borrow the exact bytes of a quoted argument synchronously. A mutable formal rejects the literal.",
       "connector_status": "private-typed-unit-only",
       "profiles": [
         "system",
@@ -140,7 +140,8 @@
       "nested_operation_edits_evidence": "docs/spec/results/nested-public/edits.json",
       "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
       "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
-      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json"
+      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json",
+      "quoted_byte_example": "core/bench/byte-inputs/aliases.vive"
     },
     {
       "id": "VC-006",
@@ -2137,6 +2138,27 @@
       "diagnostic": "borrowed Rust export needs word locals",
       "contracts": [
         "VC-013"
+      ]
+    },
+    {
+      "id": "quoted-byte-call",
+      "path": "core/bench/byte-inputs/aliases.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "quoted-byte-write",
+      "path": "core/spec/examples/immutable-byte-literal-write.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected mutbytes, found bytes",
+      "contracts": [
+        "VC-005"
       ]
     }
   ],

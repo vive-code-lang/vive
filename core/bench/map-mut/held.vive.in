@@ -1,0 +1,47 @@
+proc held_mut in n:word limit:word replace:word result?:word ok = result err =
+  locals map:HashMap<word,Duty> iter:HashMapIterMut<word,Duty,MapOnlyValues> visit:HashMapMutEntry<word,Duty,MapOnlyValues> item:Duty fresh:Duty key:word i:word total:word seen:word cap:word
+  set total 0
+  set cap 0
+  call map_init<word,Duty> map cap else refused
+  set i 0
+fill:
+  lt i n else open
+  set key i
+  call make_duty key item else discard
+  call insert_new map key item else discard_item
+  add i i 1
+  jump fill
+open:
+  call map_values_mut<word,Duty> map iter else discard
+  set seen 0
+next:
+  lt seen limit else close
+  call map_iter_mut_next<word,Duty,MapOnlyValues> iter visit item else close
+  eq replace 0 -> keep change
+change:
+  add key seen 64
+  call make_duty key fresh else interrupted
+replace_value:
+  call map_iter_mut_put<word,Duty,MapOnlyValues> visit fresh iter else replace_value
+  call settle item total -> visited visited
+keep:
+  call map_iter_mut_put<word,Duty,MapOnlyValues> visit item iter else keep
+visited:
+  add seen seen 1
+  jump next
+interrupted:
+  call map_iter_mut_put<word,Duty,MapOnlyValues> visit item iter else interrupted
+close:
+  call map_iter_mut_close<word,Duty,MapOnlyValues> iter map else close
+  call settle_map map total -> done done
+done:
+  mul total total 257
+  add result total seen
+  return ok
+discard_item:
+  call settle item total -> discard discard
+discard:
+  call settle_map map total -> refused refused
+refused:
+  return err
+end

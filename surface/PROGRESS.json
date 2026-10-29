@@ -45,7 +45,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "64c40a5e17967067126bb8143ea616497975cce9",
+  "reviewed_core_revision": "71d5f7528d990368c4f5d6513cd1e76e2281f192",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Experimental ordinary opaque synchronous owners support explicit finalization and modeled Surface-trap cleanup. Core owning-host, richer typed storage, Rust-host views and traversal retain separate profiles; their Surface connectors remain pending. No general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
@@ -215,15 +215,15 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.58",
-    "contract_revision": 57,
+    "edition": "0.1-draft.59",
+    "contract_revision": 58,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage",
-    "reviewed_core_revision": "64c40a5e17967067126bb8143ea616497975cce9",
+    "reviewed_core_revision": "71d5f7528d990368c4f5d6513cd1e76e2281f192",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -294,23 +294,24 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "nested-public-qualified-preparing-publication",
-    "summary": "Bounded nested continuations pass actual normal CLI/Core/Reference/native gates at345647e9 with D58/C57. Next: publish checkpoint, then explicit staged whole-client holdout.",
+    "status": "internal-lexical-plan-qualified-source-experiment-next",
+    "summary": "D58/C57 remains public. Complete staged accounting loses3.8%; an explicit-input internal lexical plan now passes actual Core/reference/native receivers. Source grammar experiments are next.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
       "surface/STATE.md",
-      "surface/PROGRESS.json"
+      "surface/PROGRESS.json",
+      "surface/compiler/operation_trees.py",
+      "surface/authoring/operations/staged_count.py"
     ],
     "next": [
-      "Finish paired publication, fetch/reconcile main, push and notify; hand shared references back to Core",
-      "Freeze a staged whole-client driver with separate target/ack/recycle outcomes and explicit later receipt input",
-      "Exercise real roles/labels with Core review; preserve both original whole-client refusals",
-      "Compare complete generated Surface-unit/Core client and context cost before choosing broader syntax"
+      "Freeze source diagnostics and provider-edit expectations for explicit selectors versus declared-name inference",
+      "Prototype terminal handler forwarding without changing existing nested return semantics or public admission",
+      "Measure complete client/wrapper/handler/context cost against the independently authored Core control"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "ac3efd56",
+    "published_checkpoint": "de316a58",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -325,7 +326,7 @@
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48
     },
-    "incoming_reconciliation": "D57/C56 atcc1dad12 merged; reviewed64c40a5e inventory preserved. All new public gates qualify against its Core source.",
+    "incoming_reconciliation": "Fresh tools at 3ac27ee9 include Core checker/native changes through fe576dfb. Fourteen actual receiver replays preserve normalized receipts except pins. Core retains paired references and reviewed64c40a5e inventory; no automatic source-lock refresh.",
     "selection_qualification": {
       "source": "a2d104185486afcabb5f4b09de73e62f33d141a2",
       "report": "docs/spec/results/surface-query-selection.json",
@@ -371,7 +372,7 @@
       ],
       "public_source_admitted": false,
       "review": "Read-only Claude Opus5.5 max; recommendations evaluated in the guide, no proof or blanket adoption",
-      "paired_paths": "Handed back atcc1dad12; Surface currently holds for D58/C57 publication",
+      "paired_paths": "Returned to Core after D58/C57 publication; handback message1565232078747082864",
       "refusal_followup": {
         "source_and_tools": "e5767a163fc5593c506cd696abeb0c4b7d6029ed",
         "report": "docs/spec/results/surface-nested-operation-refusals.json",
@@ -671,6 +672,60 @@
       "subsequent_evidence_checks": 3,
       "limits": "Finite fixture observations; whole-client, aggregate token, application parity and physical adapter gates remain open",
       "full_unit_tests": 583
+    },
+    "staged_whole_client": {
+      "guide": "surface/tests/operations/whole_read/staged/README.md",
+      "corpus": "surface/tests/operations/whole_read/staged/cases.json",
+      "status": "both-staged-routes-qualified",
+      "cases": 8,
+      "policy_controls": 2,
+      "native_execution": true,
+      "hand_core_source_and_tools": "e9a4ddda",
+      "surface_units_source_and_tools": "c9c6c975",
+      "reconciled_source_and_tools": "3ac27ee9",
+      "reconciliation": "docs/research/results/operation-stages-reconciled.json",
+      "core_report": "docs/research/results/staged-whole-read-core.json",
+      "surface_units_report": "docs/research/results/staged-whole-read-surface-units.json",
+      "reference_observations_per_route": 8,
+      "native_observations_per_route": 48,
+      "policy_reference_observations_per_route": 16,
+      "policy_native_observations_per_route": 48,
+      "misuse_refusals_per_route": 3,
+      "single_composed_surface_program": false,
+      "peer_control": "core/bench/resource/read-continuations/README.md",
+      "peer_replay": "docs/research/results/core-read-continuations-replayed.json",
+      "limits": "Finite scripted provider; exact branch frames observed before cleanup. No stored linear sum, physical completion guarantee, or whole-agent token gate.",
+      "public_source_boundary_report": "docs/research/results/operation-composition-public-boundaries.json",
+      "source_accounting": {
+        "report": "docs/research/results/staged-operation-source-counts.json",
+        "study_revision": "337b9aee",
+        "surface_cl100k": 1112,
+        "core_cl100k": 1071,
+        "surface_o200k": 1108,
+        "core_o200k": 1067,
+        "minimum_gate_established": false,
+        "conclusion": "The current Surface-unit route retains its Core driver and adapters; complete authored client costs about3.8% more than this existing Core control."
+      }
+    },
+    "current_validation": {
+      "full_unit_tests": 595,
+      "paired_static": "passed",
+      "qualification_source_and_tools": "3ae896b70f8b0623a12c3a9d70864beb745bd3e5",
+      "no_reader_changes": true
+    },
+    "lexical_plan": {
+      "guide": "surface/tests/operations/whole_read/lexical/README.md",
+      "source_and_tools": "3ae896b70f8b0623a12c3a9d70864beb745bd3e5",
+      "record": "docs/research/results/operation-lexical-plan.json",
+      "public_regression": "docs/research/results/operation-lexical-public-regression.json",
+      "internal_plan": true,
+      "public_source_admission": false,
+      "variants": 8,
+      "inputs_per_variant": 40,
+      "reference_observations": 320,
+      "native_observations": 960,
+      "malformed_neighbors": 12,
+      "limits": "Static caller handlers and explicit existing-entry roles only. Same40 inputs repeat across variants. No stored linear sum, physical adapter or source/token acceptance claim."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

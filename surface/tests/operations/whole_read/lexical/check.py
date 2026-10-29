@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Execute the explicit-input internal plan against independent Core observations."""
+import argparse
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[4]
+CORE = ROOT / 'core'
+PEER = CORE / 'bench/resource/read-continuations'
+sys.path.insert(0, str(ROOT))
+from surface.compiler.core_calls import CoreLibrary
+from surface.compiler.operation_trees import derive, emit_private
+
+PROFILES = {'clang_O0': ['-O0'], 'clang_O2': ['-O2'],
+    'sanitized': ['-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all']}
+ENVIRONMENT = {'ASAN_OPTIONS': 'detect_leaks=1', 'UBSAN_OPTIONS': 'halt_on_error=1'}
+
+
+def expected_rows(base, variant):
+    """Transform only the separately frozen refusal/policy observations."""
+    reference = [line.split('\t') for line in base['reference'].splitlines()]
+    native = [line.split() for line in base['native'].splitlines()]
+    differences = 0
+    for ref, nat in zip(reference, native, strict=True):
+        if ref[3] == '1': continue
+        handler = ref[4].split()[0]
+        if handler == variant.get('handler_refuses'):
+            ref[5:7] = ['false', '']
+            nat[:5] = ['0', '29', '29', '29', '29']
+            differences += 1
+        elif variant['id'] == 'mislabel-retirement' and handler == 'on_retired':
+            words = ref[6].split(); words[0] = '2'; ref[6] = ' '.join(words)
+            nat[1] = '2'; differences += 1
+        elif variant['id'] == 'write-before-target-validation' and handler == 'on_pending':
+            assert ',99)' in ref[4]
+            ref[4] = ref[4].replace(',99)', ',0)')
+            words = ref[6].split(); words[1] = '0'; ref[6] = ' '.join(words)
+            nat[2] = nat[7] = '0'; differences += 1
+    assert differences > 0 if variant['id'] not in ('baseline', 'hand-core') else differences == 0
+    return '\n'.join('\t'.join(row) for row in reference) + '\n', '\n'.join(' '.join(row) for row in native) + '\n'
+
+
+def main():
+    assert __debug__, 'qualification requires assertions'
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--artifacts', type=Path, required=True)
+    parser.add_argument('--lake', type=Path, required=True)
+    parser.add_argument('--core-tools-built-from', required=True)
+    args = parser.parse_args()
+    out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
+    lake = args.lake.absolute(); lean = lake.with_name('lean')
+    revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    tools = subprocess.check_output(['git', 'rev-parse', args.core_tools_built_from], cwd=ROOT, text=True).strip()
+    assert revision == tools
+    assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'surface/compiler',
+        str(HERE.relative_to(ROOT)), 'core'], cwd=ROOT, text=True).strip()
+    corpus = json.loads((HERE / 'cases.json').read_text())
+    base = json.loads((ROOT / 'docs/research/results/core-read-continuations-replayed.json').read_text())['runs'][0]
+    report = dict(status='running', source_revision=revision, core_tools_built_from=tools, working_changes=[],
+        route='internal explicit-input plan; not public Surface source', public_admission=False,
+        physical_adapter=False, commands=[], contracts={}, variants=corpus['receiver_variants'],
+        environment=ENVIRONMENT, counts=dict(reference=0, native=0), limits=corpus['limits'])
+
+    def save():
+        tmp = out / 'report.tmp'; tmp.write_text(json.dumps(report, indent=2) + '\n'); tmp.replace(out / 'report.json')
+
+    def run(label, argv, *, stdin=None, export=False):
+        process = subprocess.run(list(map(str, argv)), input=stdin, cwd=ROOT, text=True, capture_output=True,
+            timeout=180, env={**os.environ, **ENVIRONMENT, 'LEAN_PATH': str(CORE / '.lake/build/lib/lean')})
+        norm = lambda s: s.replace(str(out), '$RUNS').replace(str(lake), '$LAKE').replace(str(lean), '$LEAN').replace(str(ROOT), '$VIVE_ROOT')
+        row = dict(label=label, argv=[norm(str(a)) for a in argv], exit_code=process.returncode,
+                   stdout=norm(process.stdout), stderr=norm(process.stderr))
+        if stdin is not None: row['stdin'] = stdin
+        if export: row.update(stdout='Generated C remains outside Git.', stdout_bytes=len(process.stdout.encode()))
+        report['commands'].append(row); save()
+        assert process.returncode == 0 and not process.stderr, (label, process.stdout, process.stderr)
+        return process.stdout
+
+    save()
+    try:
+        run('clang-version', ['clang-18', '--version'])
+        variants = [dict(id='hand-core', handler_refuses=None), *corpus['receiver_variants']]
+        for variant in variants:
+            key = variant['id']; directory = out / key; directory.mkdir()
+            provider = (CORE / corpus['provider'].removeprefix('core/')).read_text()
+            handlers = (PEER / 'fixture.vive.in').read_text()
+            if key == 'write-before-target-validation':
+                old = '  unpack source p data\n  call matches p n else wrong'
+                assert provider.count(old) == 1
+                provider = provider.replace(old, '  unpack source p data\n  set written value\n'
+                    '  buffer.exchange data 0 written else wrong\n  call matches p n else wrong')
+            if key == 'mislabel-retirement':
+                assert handlers.count('  set kind 3') == 1
+                handlers = handlers.replace('  set kind 3', '  set kind 2')
+            if variant.get('handler_refuses'):
+                marker = 'proc ' + variant['handler_refuses'] + ' '
+                start = handlers.index(marker); end = handlers.index('\nend', start)
+                body = handlers[start:end]; assert body.count('  return ok') == 1
+                body = body.replace('  return ok', '\n'.join('  drop ' + n for n in corpus['plan']['result_words']) + '\n  return err')
+                handlers = handlers[:start] + body + handlers[end:]
+            path = directory / 'provider.vive'; path.write_text(provider + handlers)
+            if key == 'hand-core':
+                client = 'import provider.vive\n' + (PEER / 'finish.vive.in').read_text()
+            else:
+                query = json.loads(run(key + '-query', [ROOT / 'surface/vive', 'core-api', path,
+                    '--core-query', 'compiled', '--lake', lake]))
+                assert not {'fixture_ready', 'decode_ack', 'decode_target'} & {p['name'] for p in query['procedures']}
+                plan = derive(CoreLibrary(path, query), **deepcopy(corpus['plan']))
+                for edge in ('entry', 'ok', 'err'):
+                    assert list(plan.boundary.roles(edge)) == corpus['expected'][edge]
+                report['contracts'][key] = [vars(f) for f in plan.boundary.formals]
+                client = 'import storage\nimport provider.vive\n' + emit_private(plan, 'finish_read')
+                client += '\n' + (HERE / 'wrapper.vive.inc').read_text()
+            (directory / 'client.vive').write_text(client)
+            entry = directory / 'entry.vive'
+            entry.write_text('import provider.vive\nimport client.vive\n' + (PEER / 'entry.vive.in').read_text())
+            run(key + '-check', [CORE / '.lake/build/bin/vive', 'check', entry])
+            trace = (PEER / 'Trace.lean').read_text()
+            if key != 'hand-core':
+                assert trace.count('findProc checked "finish_read"') == 1
+                trace = trace.replace('findProc checked "finish_read"', 'findProc checked "surface_finish_read"')
+            (directory / 'Trace.lean').write_text(trace)
+            want_reference, want_native = expected_rows(base, variant)
+            reference = run(key + '-reference', [lean, '--run', directory / 'Trace.lean', entry])
+            assert reference == want_reference, key
+            report['counts']['reference'] += len(reference.splitlines())
+            generated = run(key + '-export', [CORE / '.lake/build/bin/nativeC', 'export', entry, 'probe', 'vive_finish_probe'], export=True)
+            (directory / 'generated.c').write_text(generated)
+            for profile, flags in PROFILES.items():
+                binary = directory / profile
+                run(key + '-' + profile + '-build', ['clang-18', '-std=c11', *flags,
+                    '-I', CORE / 'runtime', '-I', directory, PEER / 'host.c', '-o', binary])
+                native = run(key + '-' + profile + '-run', [binary], stdin=base['inputs'])
+                assert native == want_native, (key, profile)
+                report['counts']['native'] += len(native.splitlines())
+        assert all(contract == report['contracts']['baseline'] for contract in report['contracts'].values())
+        report['status'] = 'passed'; save(); print('PASS internal lexical plan:', report['counts'])
+    except BaseException:
+        report['status'] = 'failed'; save(); raise
+
+
+if __name__ == '__main__':
+    main()

@@ -88,6 +88,17 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .call _ _ args _ => some args
   | _ => none
 
+/-- A known success footprint excludes a slot on both ordinary returns. -/
+abbrev preservesSlot (i : Nat) (op : Op) :=
+  (writtenSlots true op).any fun changed => !changed.contains i
+
+@[simp] theorem preservesSlot_call (i name types args windows) :
+    preservesSlot i (.call name types args windows) = !args.contains i := rfl
+
+theorem preservesSlot_on_edge {op : Op} {i : Nat} (kept : preservesSlot i op = true) (ok : Bool) :
+    ∃ changed, writtenSlots ok op = some changed ∧ i ∉ changed := by
+  cases op <;> cases ok <;> simp_all [preservesSlot,writtenSlots,List.contains_iff_mem]
+
 def Rule.effect (r : Rule) (ok : Bool) (op : Op) : Effect :=
   let base := ((writtenSlots ok op).map r.writes).getD {}
   match op with

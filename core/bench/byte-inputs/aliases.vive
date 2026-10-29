@@ -37,6 +37,16 @@ proc window_at in src:bytes offset:word result?:word ok = result err =
   return ok
 end
 
+private proc read_word in data:bytes offset:word result?:word ok = result err =
+  bytes.read result data offset u64le ?
+  return ok
+end
+
+proc literal_at in offset:word result?:word ok = result err =
+  call read_word "< #\0\xffé\"\\" offset result ?
+  return ok
+end
+
 private proc loan in src:bytes parent:slice<word> first:word count:word child?:slice<word>@parent width?:word ok = child width err =
   slice.open child parent first count else miss
   bytes.len width src

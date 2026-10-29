@@ -1,6 +1,7 @@
 # Composing a complete operation without erasing its outcomes
 
-Status: next independent source-boundary holdout, not a new language feature.
+Status: source-boundary refusals and staged execution qualified; a single
+composed Surface client remains the next experiment.
 This extends the [owned-read contract](operation-contracts.md) and
 [reviewed callable boundary](operation-source-boundary.md). It does not replace
 their histories, weaken the other resource profiles or reopen SSH as the sole
@@ -62,6 +63,100 @@ The diagnostic identifies both locations and the differing typed obligations;
 it does not recommend dropping a duty. This is experimental repair context, not
 evidence of lower agent cost or a newly supported outcome representation.
 
+Normal public-tool replay at `4ae2c4a5` now preserves these same two refusals in
+both query engines. Its [command receipts](results/operation-composition-public-boundaries.json)
+exercise the actual CLI; they are not an internal parser substitute. The
+independent client below solves the execution problem by keeping stages explicit,
+without pretending that this rejected source has become supported.
+
+## Executed staged clients
+
+The [eight-case staged corpus](../../surface/tests/operations/whole_read/staged/README.md)
+adds zero, the last reusable generation and stale receipts at the maximum
+generation to the four original outcomes. Expectations were frozen before its
+driver. An independent hand-Core client at `e9a4ddda` and the same driver using
+three normal-tool Surface forwarding units at `c9c6c975` each retain eight
+Reference/48 native observations plus 16/48 policy-control observations. They
+agree on path, backing contents, identity generation and unused acknowledgement.
+Native allocation denial preserves output sentinels. All ordinary paths release
+the single original allocation exactly once, after observing their live frame.
+Three ownership misuses reject at both Core checking and native export.
+
+Core independently authored a
+[four-continuation control](../../core/bench/resource/read-continuations/README.md),
+published at `1aace7b9`. Its client dispatches to separate statically named caller
+procedures for pending, late-ack, reusable and retired states. Those procedures
+consume their distinct obligations before their scalar observations join. A
+Lean observer reads the actual incoming live slots before cleanup. Its
+`Retained.enter` and `Retained.resume` lemmas witness that an actual checked call
+preserves a caller slot excluded from its arguments, across entry and ordinary
+return. They use `propext` and `Quot.sound`; they are not native refinement or
+physical completion proofs.
+
+After merging checker/native work through `fe576dfb`, fresh tools at `3ac27ee9`
+pass both staged routes, all eleven normal nested receivers and the two original
+source refusals. Their [lossless replay](results/operation-stages-reconciled.json)
+changes only revision pins. A separate [local Core replay](results/core-read-continuations-replayed.json)
+passes 20 ordinary and 20 allocation-denied inputs in Reference, Clang 18 `-O2`
+and fatal ASan/UBSan, including live frame observations and three misuse refusals.
+Earlier reports keep their own pins and are not relabeled as these new runs.
+
+This establishes a useful implementation direction: immediate branch handling
+can preserve distinct resource frames without storing them in a general sum.
+It does not yet establish concise whole-client Surface syntax. The current
+Surface-unit route still needs the complete Core caller and adapters; count
+them, shared handlers and context before claiming a source or task-cost saving.
+Both receipts are supplied at this client's entry. An acknowledgement that
+arrives later still requires a later invocation with retained state.
+
+## Complete staged source cost
+
+The [clean source inventory](results/staged-operation-source-counts.json) at
+`337b9aee` counts the actually qualified `3ac27ee9` artifacts. The three Surface
+declarations cost only 38 tokens, but they still need the Core adapters and
+driver. Counting those gives **1,112 / 1,108** Surface-route tokens versus
+**1,071 / 1,067** for the existing Core control (`cl100k` / `o200k`): about 3.8%
+more. The same selected three-operation context adds 956 / 966 to both sides.
+Provider, observer, oracle and generated-unit costs are disclosed separately;
+all listed source plus selected context totals 4,954 / 4,939 versus 4,913 / 4,898.
+
+This control is useful integration evidence, not an efficiency win or a claim
+to be the shortest possible Core client. It identifies the next concrete work:
+remove the authored caller glue through checked Surface composition. Retain the
+distinct frames and observations while doing so. A short forwarding declaration
+alone cannot meet the minimum gate. Source maps, retrieval envelopes, teaching,
+repairs and actual agent usage remain outside this offline count.
+
+## Qualified internal lexical plan
+
+The next [explicit-input plan](../../surface/tests/operations/whole_read/lexical/README.md)
+now emits one private client that calls the four static handlers. A declared
+extra `ack` selects the incoming type of checked `late_ack.notice` and binds it
+to the original exact root. This is a caller input, not a receipt constructor.
+The planner preserves it across calls that do not take it. Each handler's
+success/refusal transfers its complete frame before an explicit outer return.
+
+At `3ae896b7`, actual provider queries, Core admission, Reference traces and
+Clang 18 `-O0`, `-O2` and fatal sanitizers qualify this plan against Core's
+independent client. The 40-input matrix repeats across eight variants: the
+independent control, generated baseline, four forced handler refusals and two
+wrong-policy controls. The [record](results/operation-lexical-plan.json) retains
+320 Reference and 960 native observations. Live handler-entry frames are observed
+before cleanup; allocation denial preserves output sentinels. Twelve frozen
+input/ownership misuses and a changed-provider type remain rejected by the
+internal planner. Existing public source, generation and forced-exit receivers
+have a separate [unchanged replay](results/operation-lexical-public-regression.json).
+
+This removes the three staged forwarding units in the internal representation,
+but source parsing is still pending and the test-entry wrapper remains counted
+work. It establishes neither a compact-source ratio nor a public grammar feature.
+Next compare explicit checked-formal selectors against inference constrained by
+a declared list of incoming names. A terminal handler-call form could forward
+both ordinary exits without spelling duplicate returns; it must preserve every
+ambient duty and keep explicit outer outcomes distinct from the current nested
+return rule. Neither option should require a synthetic provider, hidden wrapper
+or stored runtime continuation.
+
 ## Decisions to test before notation
 
 - Compare explicit outer incoming roles inferred from checked uses with a typed
@@ -73,9 +168,9 @@ evidence of lower agent cost or a newly supported outcome representation.
   A lexical continuation could be expanded into a caller's checked graph without
   storing a linear sum, but this is a hypothesis: quantify code duplication,
   recursion/module restrictions and complete caller obligations before adopting it.
-- Ask Core's owners which existing checked representation can preserve those
-  alternatives. Its ordinary two-exit call profile, separate System models and
-  fork studies must not be treated as interchangeable ABIs.
+- Use the independently checked static-continuation control as the next baseline.
+  Keep ordinary two-exit calls, separate System models and fork studies distinct;
+  their success does not grant an arbitrary multi-exit ABI or captured region.
 - First qualify a concise, independently authored Core control and the actual
   Surface-to-Core path. Include all wrappers, dispatch, helpers, result handling,
   source maps and context in both counts. Compare retained deployment bytes and
@@ -84,7 +179,7 @@ evidence of lower agent cost or a newly supported outcome representation.
   reuse counterexamples. A positive path must also demonstrate progress; rejecting
   every operation is not success. Physical I/O and quiescence remain adapter work.
 
-This is S1/S5 follow-up, with S3 token and reliability gates still open. It does
-not block the already bounded nested-admission work, authorize a new runtime or
-grant permission to modify Core's active implementation. The current public
-specs and the coordinated admission proposal remain the authority.
+This is S1/S5 follow-up, with S3 token and reliability gates still open. Bounded
+nested admission is already published in D58/C57; these experiments neither
+extend it nor authorize a new runtime or changes to Core's active implementation.
+The paired public specs remain the authority.

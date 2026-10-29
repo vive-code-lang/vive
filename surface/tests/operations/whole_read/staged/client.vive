@@ -1,0 +1,17 @@
+import storage
+import protocol.vive
+
+proc fixture_target in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:LateAck@slot ok slot data late err slot both
+  call target_first slot both notice 0 data late ?
+  return ok
+end
+
+proc fixture_ack in slot:slice<word> late:LateAck@slot notice:Receipt<Ack>@slot done?:Settled@slot ok slot done err slot late
+  call late_ack slot late notice done ?
+  return ok
+end
+
+proc fixture_recycle in slot:slice<word> done:Settled@slot next?:Ready@slot ok slot next err slot
+  call recycle slot done next ?
+  return ok
+end

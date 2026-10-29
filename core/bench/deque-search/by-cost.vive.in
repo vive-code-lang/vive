@@ -1,0 +1,100 @@
+import @LIB@
+
+private proc prepare in ring:Deque<@T@> n:word pivot:word ok = err =
+  locals i:word id:word key:word tail:word item:@T@
+  set i 0
+next:
+  lt i n else done
+  set id i
+  lt i pivot -> prepend build
+prepend:
+  sub id pivot i
+  sub id id 1
+build:
+  shl key id 1
+  @MAKE@
+  lt i pivot -> front back
+front:
+  call deque_push_front<@T@> ring item -> placed discard
+back:
+  call deque_push_back<@T@> ring item else discard
+placed:
+  add i i 1
+  jump next
+done:
+  return ok
+discard:
+  drop item
+refused:
+  return err
+end
+
+private proc queries in data:ref<Deque<@T@>> n:word rounds:word mode:word total:word ok = err =
+  locals scan:DequeSearch<@T@>@data pending:DequeSearchProbe<@T@>@data item:ref<@T@> i:word mask:word needle:word key:word part:word order:word before:word pos:word found:word
+  shl mask n 1
+  sub mask mask 1
+  set i 0
+next:
+  lt i rounds else done
+  mul needle i 2654435761
+  add needle needle 17
+  and needle needle mask
+  call deque_binary_search_by<@T@> data scan else refused
+probe:
+  call deque_search_probe<@T@> data scan pending item else finish
+  @READ@
+  drop item
+  eq mode 1 -> project classify
+project:
+  shr key key 1
+  mul key key 3
+classify:
+  eq mode 2 -> partition compare
+partition:
+  select.lt before key needle 1 0
+  call deque_partition_answer<@T@> data pending before scan -> probe bad_pending
+compare:
+  select.eq order key needle 1 2
+  select.lt order key needle 0 order
+  call deque_search_answer<@T@> data pending order scan -> probe bad_pending
+finish:
+  call deque_search_result<@T@> data scan pos found else bad_scan
+  shl part pos 1
+  or part part found
+  mul total total 257
+  add total total part
+  # pos and found are result slots again in the next completed search.
+  drop pos
+  drop found
+  add i i 1
+  jump next
+done:
+  return ok
+@READ_FAILURE@
+bad_pending:
+  drop pending
+  return err
+bad_scan:
+  drop scan
+refused:
+  return err
+end
+
+proc searching in n:word pivot:word rounds:word mode:word result?:word ok = result err =
+  locals ring:Deque<@T@> data:ref<Deque<@T@>> total:word
+  call deque_init<@T@> ring n else refused
+  call prepare ring n pivot else discard
+  ref.local data ring
+  set total 0
+  call queries data n rounds mode total else bad_data
+  set result total
+  drop data
+  drop ring
+  return ok
+bad_data:
+  drop data
+discard:
+  drop ring
+refused:
+  return err
+end
