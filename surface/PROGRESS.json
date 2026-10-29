@@ -294,7 +294,7 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "whole-operation-stages-qualified",
+    "status": "whole-operation-lexical-client-planning",
     "summary": "D58/C57 is published. Both explicit staged routes and Core independent handler control qualify; next complete source accounting and one lexical client experiment. Original unsupported whole-source forms still reject.",
     "paths": [
       "surface/tests/operations/whole_read",
@@ -303,13 +303,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Count complete staged clients, caller adapters, handlers and context; do not claim a whole-Surface or whole-agent win",
+      "Freeze independent lexical-client expectations using the staged accounting loss and Core static-handler control",
       "Freeze independent lexical-client inputs, outcomes and misuse expectations before a private prototype",
       "Coordinate exact explicit incoming-role and branch-handler contracts with Core; keep shared references with their owner"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "79a79d79",
+    "published_checkpoint": "de316a58",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -693,7 +693,17 @@
       "peer_control": "core/bench/resource/read-continuations/README.md",
       "peer_replay": "docs/research/results/core-read-continuations-replayed.json",
       "limits": "Finite scripted provider; exact branch frames observed before cleanup. No stored linear sum, physical completion guarantee, or whole-agent token gate.",
-      "public_source_boundary_report": "docs/research/results/operation-composition-public-boundaries.json"
+      "public_source_boundary_report": "docs/research/results/operation-composition-public-boundaries.json",
+      "source_accounting": {
+        "report": "docs/research/results/staged-operation-source-counts.json",
+        "study_revision": "337b9aee",
+        "surface_cl100k": 1112,
+        "core_cl100k": 1071,
+        "surface_o200k": 1108,
+        "core_o200k": 1067,
+        "minimum_gate_established": false,
+        "conclusion": "The current Surface-unit route retains its Core driver and adapters; complete authored client costs about3.8% more than this existing Core control."
+      }
     },
     "current_validation": {
       "full_unit_tests": 587,

@@ -1,0 +1,478 @@
+{
+  "status": "counted-after-matched-finite-receivers",
+  "study_revision": "337b9aeeaae527db57adc1dc1ce24bbf8fe78706",
+  "receiver_source_and_tools": "3ac27ee90a5e54574cceef93f71f0a3885b7bae1",
+  "tiktoken": "0.12.0",
+  "shared_paths": {
+    "provider": "core/bench/resource/owned-read/protocol.vive",
+    "driver": "surface/tests/operations/whole_read/staged/driver.vive.inc",
+    "observer": "surface/tests/operations/whole_read/staged/observer.c",
+    "oracle": "surface/tests/operations/whole_read/staged/cases.json"
+  },
+  "authored_core": "surface/tests/operations/whole_read/staged/client.vive",
+  "authored_surface": [
+    "surface/tests/operations/whole_read/staged/target.vive",
+    "surface/tests/operations/whole_read/staged/ack.vive",
+    "surface/tests/operations/whole_read/staged/recycle.vive"
+  ],
+  "adapter_replacements": [
+    {
+      "old": "call target_first slot both notice 0 data late",
+      "new": "call surface_finish_target slot both notice data late"
+    },
+    {
+      "old": "call late_ack slot late notice done",
+      "new": "call surface_finish_ack slot late notice done"
+    },
+    {
+      "old": "call recycle slot done next",
+      "new": "call surface_finish_recycle slot done next"
+    }
+  ],
+  "context": {
+    "request": {
+      "operations": [
+        "target_first",
+        "late_ack",
+        "recycle"
+      ]
+    },
+    "reply": {
+      "limits": "Checked ordinary custody declarations only. No event authentication, fault freedom, disposal policy, host grant or behavior equivalence is inferred. Provider implementation and independent tests remain separate evidence.",
+      "declarations": {
+        "procedures": [
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "target_first",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "kind": "slice",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": true,
+                "name": "slot",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Read",
+                  "kind": "nominal",
+                  "arguments": [
+                    {
+                      "name": "Both",
+                      "kind": "nominal",
+                      "arguments": []
+                    }
+                  ]
+                },
+                "ok": false,
+                "name": "both",
+                "loanFrom": "slot",
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Receipt",
+                  "kind": "nominal",
+                  "arguments": [
+                    {
+                      "name": "Target",
+                      "kind": "nominal",
+                      "arguments": []
+                    }
+                  ]
+                },
+                "ok": false,
+                "name": "notice",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "value",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "buffer",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": true,
+                "name": "data",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "name": "LateAck",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "late",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "late_ack",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "kind": "slice",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": true,
+                "name": "slot",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "LateAck",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "late",
+                "loanFrom": "slot",
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Receipt",
+                  "kind": "nominal",
+                  "arguments": [
+                    {
+                      "name": "Ack",
+                      "kind": "nominal",
+                      "arguments": []
+                    }
+                  ]
+                },
+                "ok": false,
+                "name": "notice",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Settled",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "done",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "recycle",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "kind": "slice",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": true,
+                "name": "slot",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Settled",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "done",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Ready",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "next",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": false
+              }
+            ]
+          }
+        ],
+        "nominals": [
+          {
+            "resource": false,
+            "params": [],
+            "name": "Both",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": true,
+            "anchor": null
+          },
+          {
+            "resource": false,
+            "params": [],
+            "name": "Target",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": true,
+            "anchor": null
+          },
+          {
+            "resource": false,
+            "params": [],
+            "name": "Ack",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": true,
+            "anchor": null
+          },
+          {
+            "resource": false,
+            "params": [],
+            "name": "Ready",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchorView": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "anchor": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            }
+          },
+          {
+            "resource": false,
+            "params": [
+              "P"
+            ],
+            "name": "Read",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchorView": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "anchor": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            }
+          },
+          {
+            "resource": false,
+            "params": [],
+            "name": "LateAck",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchorView": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "anchor": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            }
+          },
+          {
+            "resource": false,
+            "params": [],
+            "name": "Settled",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchorView": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "anchor": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            }
+          },
+          {
+            "resource": false,
+            "params": [
+              "K"
+            ],
+            "name": "Receipt",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchorView": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "anchor": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "counts": {
+    "cl100k_base": {
+      "entry": {
+        "core": 163,
+        "surface_units": 38,
+        "surface_core_glue": 166
+      },
+      "surface_units": {
+        "target": 14,
+        "ack": 12,
+        "recycle": 12
+      },
+      "shared": {
+        "provider": 1331,
+        "driver": 908,
+        "observer": 468,
+        "oracle": 1087
+      },
+      "complete_authored_client": {
+        "core": 1071,
+        "surface": 1112
+      },
+      "surface_over_core": 1.0382819794584501,
+      "shared_selected_context": 956,
+      "plus_context": {
+        "core": 2027,
+        "surface": 2068
+      },
+      "plus_provider": {
+        "core": 2402,
+        "surface": 2443
+      },
+      "all_listed_source_and_context": {
+        "core": 4913,
+        "surface": 4954
+      },
+      "generated_core_units": [
+        117,
+        79,
+        64
+      ],
+      "generated_core_note": "Execution artifact, separately disclosed; not the independent authored Core baseline."
+    },
+    "o200k_base": {
+      "entry": {
+        "core": 162,
+        "surface_units": 38,
+        "surface_core_glue": 165
+      },
+      "surface_units": {
+        "target": 14,
+        "ack": 12,
+        "recycle": 12
+      },
+      "shared": {
+        "provider": 1312,
+        "driver": 905,
+        "observer": 468,
+        "oracle": 1085
+      },
+      "complete_authored_client": {
+        "core": 1067,
+        "surface": 1108
+      },
+      "surface_over_core": 1.0384254920337395,
+      "shared_selected_context": 966,
+      "plus_context": {
+        "core": 2033,
+        "surface": 2074
+      },
+      "plus_provider": {
+        "core": 2379,
+        "surface": 2420
+      },
+      "all_listed_source_and_context": {
+        "core": 4898,
+        "surface": 4939
+      },
+      "generated_core_units": [
+        118,
+        80,
+        66
+      ],
+      "generated_core_note": "Execution artifact, separately disclosed; not the independent authored Core baseline."
+    }
+  },
+  "minimum_gate_established": false,
+  "limits": [
+    "One existing staged development control; not a strongest-Core or held-out acceptance comparison.",
+    "Every authored byte, comment and import is counted; files are tokenized separately.",
+    "Both routes still require the same Core driver. Surface additionally needs its retained adapters.",
+    "Shared handlers/inspection/cleanup remain in the counted driver; no free prelude or reuse assumption.",
+    "Provider source and selected custody context are disclosed equally; neither proves provider behavior.",
+    "The selected context covers three stage calls only, not every fixture/helper; their source declarations remain in the counted driver/provider.",
+    "Source maps, generated-unit retrieval, envelopes, teaching, repairs, reasoning and model usage are unmeasured.",
+    "This is not a single composed Surface program, a binary/runtime comparison or a whole-agent saving."
+  ]
+}

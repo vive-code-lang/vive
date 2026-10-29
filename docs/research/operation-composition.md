@@ -109,6 +109,24 @@ them, shared handlers and context before claiming a source or task-cost saving.
 Both receipts are supplied at this client's entry. An acknowledgement that
 arrives later still requires a later invocation with retained state.
 
+## Complete staged source cost
+
+The [clean source inventory](results/staged-operation-source-counts.json) at
+`337b9aee` counts the actually qualified `3ac27ee9` artifacts. The three Surface
+declarations cost only 38 tokens, but they still need the Core adapters and
+driver. Counting those gives **1,112 / 1,108** Surface-route tokens versus
+**1,071 / 1,067** for the existing Core control (`cl100k` / `o200k`): about 3.8%
+more. The same selected three-operation context adds 956 / 966 to both sides.
+Provider, observer, oracle and generated-unit costs are disclosed separately;
+all listed source plus selected context totals 4,954 / 4,939 versus 4,913 / 4,898.
+
+This control is useful integration evidence, not an efficiency win or a claim
+to be the shortest possible Core client. It identifies the next concrete work:
+remove the authored caller glue through checked Surface composition. Retain the
+distinct frames and observations while doing so. A short forwarding declaration
+alone cannot meet the minimum gate. Source maps, retrieval envelopes, teaching,
+repairs and actual agent usage remain outside this offline count.
+
 ## Decisions to test before notation
 
 - Compare explicit outer incoming roles inferred from checked uses with a typed

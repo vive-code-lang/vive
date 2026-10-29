@@ -72,8 +72,13 @@ pass; two additional retained-replay tests pass. Earlier receipts keep their
 original revisions. Preserve reviewed `64c40a5e` metadata until Core's deliberate
 interface review, rather than automatically refreshing it after a merge.
 
-Next measure the complete staged source inventory, then freeze independent
-single-client expectations before implementing broader syntax. Explicit later
+Complete staged accounting at `337b9aee` now counts 1,112/1,108 Surface-route
+tokens versus 1,071/1,067 for the existing Core control (cl100k/o200k). The 38-token
+Surface units still require adapters and the full driver; this is a 3.8% loss,
+not a minimum-gate pass. Equal selected-context and full source costs are retained
+in `docs/research/results/staged-operation-source-counts.json`.
+
+Next freeze independent single-client expectations before implementing broader syntax. Explicit later
 inputs and separate branch handlers are the leading experiment; do not silently
 change the existing initial-outcome return rules or add automatic duty cleanup.
 
