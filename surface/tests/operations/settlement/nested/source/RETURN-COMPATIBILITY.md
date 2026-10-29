@@ -11,6 +11,16 @@ This source/contract comparison identifies a compatibility conflict. It is not
 a new native execution result. The public loader has never been switched to
 the experimental route, so the public behavior remains intact.
 
+The subsequent independent `ordering/` receiver is frozen at `7bd90110` with
+reference/native refusal distinctions added at `27d54623`. Matching source and
+tools `a1a46483` qualify the actual public CLI, Core reference and native C:
+baseline and return-list permutation both produce `[1,2]`; a genuine callee
+refusal returns no reference results and leaves native sentinels `[17,29]`
+untouched. The admitted wrong-value source instead produces `[2,1]` and is
+detected. This is three normal Reference/nine native observations and one/three
+negative observations, across Clang O0/O2 and fatal ASan/UBSan with leak checks.
+The retained report is `docs/spec/results/surface-legacy-return-order.json`.
+
 Do not select these two meanings based on whether an unrelated nested call or
 literal happens to appear in the body. A harmless refactor must not silently
 reorder output values. Do not repair the discrepancy by changing independent
