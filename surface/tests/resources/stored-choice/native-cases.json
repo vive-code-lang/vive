@@ -1,0 +1,23 @@
+{
+  "status": "frozen before native receiver; ordinary Core control only",
+  "control": "core/bench/resource/escaping-choice/client.vive",
+  "host": "core/bench/resource/escaping-choice/host.c",
+  "input_columns": ["first_arm", "second_arm", "first_word", "second_word", "denied_carrier_allocation"],
+  "output_columns": ["ok", "result_or_sentinel", "allocation_attempts", "frees", "first_requested_bytes", "second_requested_bytes", "acquired_descriptors", "closed_descriptors", "close_order_by_acquisition"],
+  "cases": [
+    {"id": "two-held-00", "input": [0, 0, 7, 11, -1], "expected": [1, 1810, 2, 2, 8, 8, 2, 2, 21]},
+    {"id": "two-held-01", "input": [0, 1, 7, 11, -1], "expected": [1, 1810, 2, 2, 8, 16, 3, 3, 231]},
+    {"id": "two-held-10", "input": [1, 0, 7, 11, -1], "expected": [1, 1810, 2, 2, 16, 8, 3, 3, 312]},
+    {"id": "two-held-11", "input": [1, 1, 7, 11, -1], "expected": [1, 1810, 2, 2, 16, 16, 4, 4, 3412]},
+    {"id": "first-carrier-refuses", "input": [0, 0, 7, 11, 0], "expected": [0, 18446744073709551615, 1, 0, 8, 0, 1, 1, 1]},
+    {"id": "second-carrier-refuses", "input": [0, 1, 7, 11, 1], "expected": [0, 18446744073709551615, 2, 1, 8, 16, 3, 3, 231]}
+  ],
+  "mutation": {
+    "id": "same-type-wrong-value",
+    "old": "mul x x 257",
+    "new": "mul x x 256",
+    "changed_cases": ["two-held-00", "two-held-01", "two-held-10", "two-held-11"],
+    "unchanged_cases": ["first-carrier-refuses", "second-carrier-refuses"]
+  },
+  "limits": "These six final native observations project the matching library histories only. Pair settlement expands into two actual descriptor closes. Intermediate model frames, Reference execution, ordinary-refusal call preservation, anchored misuses and inline-model cases require separate receivers. No generated Surface storage source, ABI grant, timing or deployment-size claim."
+}
