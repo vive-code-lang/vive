@@ -1,0 +1,18 @@
+{
+  "status": "frozen-before-receiver",
+  "baseline": "docs/research/results/core-read-continuations-replayed.json",
+  "inputs": "original forty input rows, including allocation denial and full-width generations",
+  "cases": [
+    {"id": "baseline", "edit": "none", "source": "original", "expect": "original"},
+    {"id": "reorder-fresh", "edit": "reverse on_ready word-output formals", "source": "original", "expect": "original"},
+    {"id": "reorder-stale", "edit": "reverse on_ready word-output formals", "source": "original", "emit": "reuse baseline Core without regeneration", "expect": "ready outputs receipt, identity, payload, kind"},
+    {"id": "rename-unrepaired", "edit": "rename on_ready identity to generation", "source": "original", "refusal": "S_LEX_RETURN"},
+    {"id": "rename-repaired", "edit": "rename on_ready identity to generation", "source": "on_ready(generation:identity)", "expect": "original"},
+    {"id": "ambient-input", "edit": "late_ack takes context:buffer<word> and returns it on both exits; repair its fixture caller with data", "source": "original", "expect": "original", "context": "late_ack.context selects data; unchanged outer types must not hide this dependency"},
+    {"id": "swap-source-outputs", "edit": "none", "source": "on_ready(identity:payload,payload:identity)", "expect": "ready outputs kind, identity, payload, receipt"},
+    {"id": "retained-unhandled", "edit": "on_late settles phase, drops four word results and returns err retaining data", "source": "original", "refusal": "S_LEX_RETURN"},
+    {"id": "retained-handled", "edit": "on_late settles phase, drops four word results and returns err retaining data", "source": "on_late() { return ok(kind,payload,identity,receipt); } else { return on_retired(); }", "expect": "late path observes on_late then on_retired; returns kind=3, payload=0, identity=0, receipt=0; other paths unchanged"}
+  ],
+  "native_profiles": ["clang_O0", "clang_O2", "sanitized"],
+  "limits": "Scripted provider edits in an ignored copy; no Core source edits, physical adapter, independent second permit or public Surface admission. Existing peer observations remain unchanged. The retained-handler control is an explicit recovery policy, not evidence that the resource actually retired. Same-typed wrong results must be observed, not mislabeled as type refusals."
+}
