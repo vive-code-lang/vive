@@ -7,7 +7,8 @@ import subprocess
 import sys
 
 here = Path(__file__).resolve().parent
-issuer, evidence, out = map(Path,sys.argv[1:])
+issuer, evidence, out = map(Path,sys.argv[1:4])
+library = Path(sys.argv[4]) if len(sys.argv)>4 else here.parents[1]
 out.mkdir()
 bins = issuer/'.lake/build/bin'
 def run(argv,cwd=None):
@@ -18,7 +19,7 @@ def run(argv,cwd=None):
 def write(name,value):
     (out/(name+'.json')).write_text(json.dumps(value,indent=2)+'\n')
 
-source = here/'borrowed.vive'
+source = library/'bench/mutable-records/borrowed.vive'
 unit = run([bins/'nativeC','export',source,'borrowed_sort','vive_record_sort','--trust-foreign-module',source])
 (out/'unit.c').write_text(unit)
 cc=os.environ['CC']
@@ -36,8 +37,13 @@ for label in ('natural','reversed','equal','high'):
     samples[label]=bytes.fromhex(p['before_with_eight_byte_neighbors'])[8:-8]
 for label,n in [('heap-17',17),('heap-256',256)]:
     samples[label]=b''.join(struct.pack('<B3sI',i,bytes([i^17, i^85, i^240]),n-i+0x80000000) for i in range(n))
+for name,keys in [('ascending-256', list(range(256))),
+                  ('scrambled-256', [(i*137)%256 for i in range(256)]),
+                  ('almost-256', list(range(256)))]:
+    if name=='almost-256': keys[16],keys[231]=keys[231],keys[16]
+    samples[name]=b''.join(struct.pack('<B3sI',i,bytes([i^17, i^85, i^240]),k+0x80000000) for i,k in enumerate(keys))
 counts=[len(v)//8 for v in samples.values()]
-assert counts==[6,6,6,6,17,256]
+assert counts==[6,6,6,6,17,256,256,256,256]
 (out/'record_images.h').write_text('static const size_t record_counts[]={' + ','.join(map(str,counts)) + '};\nstatic const uint8_t record_images[][2048]={\n' +
     ',\n'.join('{'+','.join(map(str,raw))+'}' for raw in samples.values())+'\n};\n')
 def digest(raw):
@@ -76,7 +82,7 @@ config=dict(candidate='vive',baselines=['libc','rust'],layouts=['clock-first','c
             stage='mutable-record-clock',samples='mutable-record-samples',
             region='In-place record sort with the original compiled FFmpeg sort_offsets. Restore complete preimage and read complete digest outside each timed call.')
 for key,v in [('subjects',subjects),('bindings',bindings),('digests',gold),('controls',controls),('clock-config',config)]:write(key,v)
-write('profile',dict(source=run(['git','-C',here,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
+write('profile',dict(source=run(['git','-C',library,'rev-parse','HEAD']).strip(),fixture=run(['git','-C',here,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
     rust=run([rust,'--version']).strip(),compiler=run([cc,'--version']).splitlines()[0],object=str(original),actor=link['actor'],
     records={k:v.hex() for k,v in samples.items()}))
 print(len(controls),'complete record sort observations')
