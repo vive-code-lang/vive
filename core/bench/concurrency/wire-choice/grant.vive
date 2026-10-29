@@ -1,0 +1,185 @@
+import ../../../std/owned_channel.vive
+import ../mobile-buffer/cursor.vive
+
+record Granted
+type Grant = WireStep<Granted,DbCursor,WireEnd>
+type Decision = WireChoice<Grant,WireEnd>
+
+private proc end_sender<P> in tx:WireSender<P> ok - err -
+again:
+  call wire_abort_sender<P> tx else again
+  return ok
+end
+
+private proc end_receiver<P> in rx:WireReceiver<P> ok - err -
+again:
+  call wire_abort_receiver<P> rx else again
+  return ok
+end
+
+private proc make_grant in seed:word batch?:buffer<DbCursor> ok seed batch err seed
+  locals cursor:DbCursor count:word
+  buffer.init batch 1 ?
+  set count 1
+  call new_cursor seed count cursor else empty
+  buffer.put batch cursor else close
+  return ok
+close:
+  call close_cursor cursor else close
+empty:
+  buffer.release_empty batch else recover
+  return err
+recover:
+  buffer.take batch cursor -> close empty
+end
+
+private proc settle in batch:buffer<DbCursor> sample?:word ok sample err sample
+  locals cursor:DbCursor word:word
+  set sample 0
+take:
+  buffer.take batch cursor else empty
+read:
+  call next_cursor cursor word else close
+  xor sample sample word
+  drop word
+  jump read
+close:
+  call close_cursor cursor else close
+  jump take
+empty:
+  buffer.release_empty batch else take
+  return ok
+end
+
+# Mode 0 selects NoTransfer. Modes 1 and 2 select Granted with an owned cursor.
+# Mode 2 gives up after a refused payload send and settles the unsent cursor here.
+private proc service in tx:WireSender<Decision> mode:word seed:word ok mode seed err mode seed
+  locals grant:WireSender<Grant> done:WireSender<WireEnd> batch:buffer<DbCursor> wait:word unused:word
+  set wait 0
+  eq mode 0 -> no_transfer prepare
+no_transfer:
+  call wire_right<Grant,WireEnd> tx wait done else unselected
+  jump finished
+prepare:
+  call make_grant seed batch else unselected
+  call wire_left<Grant,WireEnd> tx wait grant else unsent_choice
+  call wire_send<Granted,DbCursor,WireEnd> grant batch wait done else full
+  jump finished
+full:
+  eq mode 2 -> stop retry
+retry:
+  set wait 1
+  call wire_send<Granted,DbCursor,WireEnd> grant batch wait done else stop
+finished:
+  call end_sender<WireEnd> done ?
+  return ok
+stop:
+  call end_sender<Grant> grant -> settle_local settle_local
+settle_local:
+  call settle batch unused -> refused refused
+unsent_choice:
+  call settle batch unused -> unselected unselected
+unselected:
+  call end_sender<Decision> tx -> refused refused
+refused:
+  return err
+end
+
+private proc client in rx:WireReceiver<Decision> sample?:word ok sample err -
+  locals offered:WireOffered<Grant,WireEnd> grant:WireReceiver<Grant> none:WireReceiver<WireEnd> done:WireReceiver<WireEnd> batch:buffer<DbCursor> wait:word
+  set wait 0
+  call wire_offer<Grant,WireEnd> rx wait offered else empty
+  jump selected
+empty:
+  set wait 1
+  call wire_offer<Grant,WireEnd> rx wait offered else cut
+selected:
+  call wire_match<Grant,WireEnd> offered grant none -> granted no_transfer
+no_transfer:
+  call end_receiver<WireEnd> none ?
+  set sample 0
+  return ok
+granted:
+  set wait 1
+  call wire_receive<Granted,DbCursor,WireEnd> grant wait done batch else unsent
+  call settle batch sample -> finish finish
+finish:
+  call end_receiver<WireEnd> done -> received received
+received:
+  return ok
+cut:
+  call end_receiver<Decision> rx -> refused refused
+unsent:
+  call end_receiver<Grant> grant -> refused refused
+refused:
+  return err
+end
+
+proc branch_run in mode:word seed:word sample?:word ok = sample err =
+  locals tx:WireSender<Decision> rx:WireReceiver<Decision>
+  call wire_open<Decision> tx rx ?
+  parallel service tx mode seed | client rx sample -> both refused only_client refused unstarted
+both:
+  return ok
+only_client:
+  drop sample
+refused:
+  return err
+unstarted:
+  call end_sender<Decision> tx -> stop_rx stop_rx
+stop_rx:
+  call end_receiver<Decision> rx -> refused refused
+end
+
+# Refusal to select either alternative returns the original unselected sender.
+proc branch_cut in which:word sample?:word ok = sample err =
+  locals tx:WireSender<Decision> rx:WireReceiver<Decision> left:WireSender<Grant> right:WireSender<WireEnd> wait:word
+  call wire_open<Decision> tx rx ?
+  call end_receiver<Decision> rx -> choose choose
+choose:
+  set wait 0
+  eq which 0 -> choose_right choose_left
+choose_right:
+  call wire_right<Grant,WireEnd> tx wait right else retained
+  call end_sender<WireEnd> right -> unexpected unexpected
+choose_left:
+  call wire_left<Grant,WireEnd> tx wait left else retained
+  call end_sender<Grant> left -> unexpected unexpected
+retained:
+  call end_sender<Decision> tx -> closed closed
+closed:
+  set sample 1
+  return ok
+unexpected:
+  return err
+end
+
+# The second label occupies the same slot before the first sealed offer is matched.
+type Inner = WireChoice<WireEnd,WireEnd>
+type Outer = WireChoice<Inner,WireEnd>
+proc branch_nested in sample?:word ok sample err -
+  locals tx:WireSender<Outer> rx:WireReceiver<Outer> inner_tx:WireSender<Inner> inner_rx:WireReceiver<Inner> done_tx:WireSender<WireEnd> done_rx:WireReceiver<WireEnd> outer_offer:WireOffered<Inner,WireEnd> inner_offer:WireOffered<WireEnd,WireEnd> wrong:WireReceiver<WireEnd> wait:word
+  call wire_open<Outer> tx rx ?
+  set wait 0
+left:
+  call wire_left<Inner,WireEnd> tx wait inner_tx else left
+first:
+  call wire_offer<Inner,WireEnd> rx wait outer_offer else first
+right:
+  call wire_right<WireEnd,WireEnd> inner_tx wait done_tx else right
+  call end_sender<WireEnd> done_tx -> match_outer match_outer
+match_outer:
+  call wire_match<Inner,WireEnd> outer_offer inner_rx wrong -> second unexpected
+second:
+  call wire_offer<WireEnd,WireEnd> inner_rx wait inner_offer else second
+  call wire_match<WireEnd,WireEnd> inner_offer wrong done_rx -> unexpected correct
+correct:
+  call end_receiver<WireEnd> done_rx -> received received
+received:
+  set sample 12
+  return ok
+unexpected:
+  call end_receiver<WireEnd> wrong -> refused refused
+refused:
+  return err
+end
