@@ -1,4 +1,4 @@
-import Vive.Values.CLayout
+import Vive.Values.CLayout.Types
 import Vive.Values.RemainingPlan
 import Vive.Values.FixedBytePlan
 import Vive.Values.Optimize.FixedGroups.Preflight

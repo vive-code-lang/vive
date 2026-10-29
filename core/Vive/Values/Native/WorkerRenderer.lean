@@ -1,5 +1,5 @@
 import Vive.Values.Native.WordBlocks
-import Vive.Values.CLayout
+import Vive.Values.CLayout.Types
 import Vive.Values.Native.Workers
 import Vive.Values.Native.Instructions
 import Vive.Values.Native.LinearByteFold
