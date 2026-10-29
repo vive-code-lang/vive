@@ -739,7 +739,7 @@ end
 # A repeated word can be written directly into the reserved tail. The head
 # still determines both physical runs if the tail crosses the allocation end.
 proc deque_resize_words in deq:Deque<word> target:word value:word ok = err =
-  locals cells:slots<word> head:word len:word need:word cap:word mask:word pos:word item:word
+  locals cells:slots<word> head:word len:word need:word cap:word pos:word item:word
   call deque_len<word> deq len else refused
   lt len target -> grow shorten
 grow:
@@ -747,9 +747,8 @@ grow:
   call deque_reserve<word> deq need else refused
   unpack deq cells head
   slots.capacity cap cells
-  sub mask cap 1
   add pos head len
-  and pos pos mask
+  call deque_wrap pos cap -> write write
 write:
   set item value
   slots.put cells pos item else no_slot
@@ -757,7 +756,7 @@ write:
   eq need 0 -> pack advance
 advance:
   add pos pos 1
-  and pos pos mask
+  select.eq pos pos cap 0 pos
   jump write
 pack:
   pack deq cells head
