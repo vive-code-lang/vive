@@ -1,0 +1,25 @@
+import storage
+
+# Copy [0,2) one position to the right. The last element comes from the original middle.
+proc main in result?:word ok result err -
+  locals values:buffer<word> item:word
+  buffer.init values 3 ?
+  set item 5
+  buffer.put values item else failed
+  set item 11
+  buffer.put values item else failed
+  set item 17
+  buffer.put values item else failed
+  buffer.copy_within values 0 2 1 else failed
+  buffer.copy_within values 3 3 3 else failed
+  buffer.copy_within values 3 3 4 else inspect
+  jump failed
+inspect:
+  buffer.take values item else failed
+  set result item
+  drop values
+  return ok
+failed:
+  drop values
+  return err
+end

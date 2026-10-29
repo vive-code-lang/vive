@@ -5,6 +5,7 @@
 
 typedef bool shift_fn(uint64_t, uint64_t, uint64_t, uint64_t *);
 extern shift_fn vive_shift8, vive_shift16, vive_shift32, vive_shift64;
+extern bool vive_i64_clamp(uint64_t, uint64_t, uint64_t, uint64_t *);
 
 /* Fill high bits explicitly; the shift amount is always smaller than 64. */
 static uint64_t expected(uint64_t value, unsigned width, unsigned shift) {
@@ -25,6 +26,23 @@ static void check(shift_fn *run, unsigned width, uint64_t value) {
     }
 }
 
+static void check_clamp(void) {
+    const int64_t values[] = {INT64_MIN, -1, 0, 1, INT64_MAX};
+    size_t count = sizeof values / sizeof values[0];
+    for (size_t i = 0; i < count; ++i) {
+        for (size_t j = 0; j < count; ++j) {
+            for (size_t k = 0; k < count; ++k) {
+                int64_t value = values[i], lower = values[j], upper = values[k];
+                uint64_t result = 42;
+                bool ok = vive_i64_clamp(value, lower, upper, &result);
+                assert(ok == (lower <= upper));
+                int64_t expected = value < lower ? lower : value > upper ? upper : value;
+                assert(result == (ok ? (uint64_t)expected : 42));
+            }
+        }
+    }
+}
+
 int main(void) {
     shift_fn *run[] = {vive_shift8, vive_shift16, vive_shift32, vive_shift64};
     uint64_t rng = 17;
@@ -40,4 +58,6 @@ int main(void) {
         for (size_t j = 0; j < sizeof edges / sizeof edges[0]; ++j) check(run[i], width, edges[j]);
     }
     puts("3,150,336 native signed operation checks passed");
+    check_clamp();
+    puts("125 signed clamp cases passed");
 }

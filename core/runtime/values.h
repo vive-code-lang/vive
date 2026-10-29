@@ -304,6 +304,19 @@ static inline void vv_buffer_free(vv_buffer *buf) {
     buf->len = buf->cap = 0;
 }
 
+/* Only scalar elements may be copied. Validate both extents even for a no-op. */
+static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
+                                         uint64_t stop, uint64_t dest, size_t stride) {
+    if (first > stop || stop > buf->len || dest > buf->len || stop - first > buf->len - dest)
+        return false;
+    if (first != stop && first != dest) {
+        unsigned char *bytes = buf->data;
+        memmove(bytes + (size_t)dest * stride, bytes + (size_t)first * stride,
+                (size_t)(stop - first) * stride);
+    }
+    return true;
+}
+
 /* The live prefix owns every element. The floor never enlarges the buffer. */
 static inline size_t vv_buffer_shrink_target(const vv_buffer *buf, uint64_t floor) {
     if (floor >= buf->cap) return buf->cap;

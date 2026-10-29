@@ -50,6 +50,11 @@ def main():
                         ref = subprocess.check_output([native, "reference", source, "shift", str(value), str(count),
                                                        str(extend)], text=True)
                         assert json.loads(ref) == {"status": "ok", "result": expected}, (value, width, count, ref)
+        clamp = work / "clamp.c"
+        with clamp.open("w") as output:
+            subprocess.run([native, "export", CORE / "std/signed_arithmetic.vive", "i64_clamp", "vive_i64_clamp"],
+                           stdout=output, check=True)
+        units.append(clamp)
         flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if args.sanitize else []
         for portable in (False, True):
             exe = work / ("portable" if portable else "native")

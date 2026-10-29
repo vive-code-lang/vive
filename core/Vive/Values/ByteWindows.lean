@@ -115,6 +115,18 @@ theorem supplied_guard {w : CallWindow} {args : List Nat} {windows : List CallWi
       simpa [← hs, Except.ok.inj rv] using (show (0 : UInt64) ≤ cap ∧ atPos ≤ cap from ⟨by simp, bound⟩)
   · simp [CallWindow.needsBounds, zero] at skip
 
+/-- A statically empty window shares no byte with a whole view in either argument order. -/
+theorem empty_whole {w : CallWindow} {slots : Slots} {n off : UInt64} (parent whole : View) (mode : Mode)
+    (admitted : windowsApart (some w) none = true ∨ windowsApart none (some w) = true)
+    (count : readArg slots w.count = .ok n) :
+    (child parent off n mode).loan.compatible whole.loan ∧
+      whole.loan.compatible (child parent off n mode).loan := by
+  have zero : w.count = .lit 0 := by simpa [windowsApart] using admitted
+  rw [zero] at count
+  have value : (0 : UInt64) = n := Except.ok.inj count
+  subst n
+  constructor <;> apply Or.inl <;> simp [child, View.loan, Span.disjoint]
+
 /-- Two positions admitted by the projected-call checker may simultaneously
     reborrow one parent. The descriptor bounds are the emitter's existing
     preflight conditions, checked before either callee can access the bytes. -/

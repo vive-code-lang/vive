@@ -1,0 +1,102 @@
+{
+  "reviewed_implementation": "663bb0b055c181f122bf744cd512274d8dd772a4",
+  "surface_checkpoint": "4247ff6c365ff51c4c4e308f3beccdc626bfa18e",
+  "window_implementation": "2be5f4a07836dc1da783a65ceefa539e746cb9af",
+  "scalar_implementation": "596808e44e0cc31e9d65dba4376c4be029e7e68a",
+  "toolchain": {
+    "language": "Lean 4.19.0",
+    "native_client": "Clang 18.1.3, ASan and UBSan with nonrecovering failures",
+    "scalar_oracle": "rustc 1.88.0 (6b00bc388 2025-06-23)"
+  },
+  "byte_windows": {
+    "source": "core/bench/byte-windows/native.vive",
+    "reference": "byte windows: shared reads, nested write/refusal/fault, scoped restoration, preflight and affine custody passed",
+    "native": "native byte windows: guarded ranges, full parent restoration, retained effects on refusal/fault, ownership and invalid actuals passed",
+    "whole_empty": {
+      "reference_parent_bytes": 5,
+      "reference_accepted_offsets": [
+        0,
+        2,
+        5
+      ],
+      "reference_refused_offsets": [
+        6,
+        "UINT64_MAX"
+      ],
+      "native_parent_bytes": 8,
+      "native_accepted_offsets": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "native_refused_offsets": [
+        9,
+        "UINT64_MAX"
+      ],
+      "empty_null_parent": "offset 0 succeeds",
+      "argument_orders": 2
+    }
+  },
+  "scalar_copy": {
+    "example": "core/spec/examples/storage-scalar-copy.vive",
+    "word_result": 11,
+    "rust_range_inputs": 4648,
+    "range_suite": {
+      "word": {
+        "native": 4648,
+        "histories": 4702,
+        "original_positions": 33224,
+        "original_releases": 0,
+        "setup_denials": 36,
+        "range_refusals": 2520,
+        "reference": 26
+      },
+      "owner": {
+        "native": 3094,
+        "histories": 3274,
+        "original_positions": 24434,
+        "original_releases": 32326,
+        "setup_denials": 168,
+        "range_refusals": 2076,
+        "reference": 23
+      }
+    },
+    "wide_word_bounds": {
+      "cases": 36,
+      "accepted": 10,
+      "reference": 36
+    },
+    "misuse_commands": 10,
+    "float_bits": {
+      "32": {
+        "inspections": 8241,
+        "accepted": 204,
+        "refused": 1365,
+        "reference": 29
+      },
+      "64": {
+        "inspections": 8241,
+        "accepted": 204,
+        "refused": 1365,
+        "reference": 29
+      }
+    },
+    "reference_fuel": {
+      "baseline": 5,
+      "accepted_copy": 6,
+      "refused_copy": 6
+    },
+    "reference_theorems": [
+      "'Vive.Std.ScalarCopy.preserves_size' depends on axioms: [propext, Quot.sound]",
+      "'Vive.Std.ScalarCopy.accepted' depends on axioms: [propext, Quot.sound]",
+      "'Vive.Std.ScalarCopy.refused' depends on axioms: [propext, Quot.sound]"
+    ]
+  },
+  "scope": "The range suite also exercises adjacent generic swap and move operations. Its owner observations concern those operations. Scalar copy only admits word, f32 and f64. The Lean statements describe Reference admission or execution. The C compiler, physical memory and host providers have separate trust boundaries. These are functional observations; no elapsed benchmark was run for this edition."
+}

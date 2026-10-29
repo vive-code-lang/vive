@@ -29,7 +29,7 @@ def main():
     opts = parser.parse_args(); native = opts.bin_dir/'nativeC'
     with TemporaryDirectory() as name:
         tmp = Path(name); src = HERE/'native.vive'; generated = []
-        for proc in ['projected','measure','shared','captured','custody','siblings','empty_siblings']:
+        for proc in ['projected','measure','shared','captured','custody','siblings','empty_siblings','empty_whole']:
             unit = tmp/(proc+'.c')
             with unit.open('w') as output:
                 subprocess.run([native,'export',src,proc,'vive_'+proc],stdout=output,check=True)
@@ -47,7 +47,7 @@ def main():
             ((HERE/'split-at.vive').read_text().replace('buf[width,width] width ?', 'buf[0,width] width ?', 1),
              'cannot prove buf[0,width] and buf[0,width] disjoint'),
             *((source.replace('call lengths src[a,n] dst[b,m]', 'call lengths ' + views), 'duplicate slot in call')
-              for views in ('dst[0,2] dst[1,1]', 'dst[a,2] dst[3,2]', 'dst dst[3,2]',
+              for views in ('dst[0,2] dst[1,1]', 'dst[a,2] dst[3,2]', 'dst dst[3,2]', 'dst[3,2] dst', 'dst[0,n] dst',
                             'dst[18446744073709551615,2] dst[18446744073709551614,2]')),
             (source.replace('proc measure in src:bytes dst:mutbytes', 'proc measure in src:bytes dst:bytes'), 'mutbytes'),
             (source.replace('dst[start,width]', 'start[start,width]'), 'not a byte view'),

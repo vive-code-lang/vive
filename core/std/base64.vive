@@ -2,8 +2,8 @@
 # Decode tables map each input byte to a sextet or any value above 63.
 import storage
 
-proc base64_write_quad in dst:mutbytes at:word alphabet:bytes value:word ok = err =
-  locals i:word a:word b:word c:word d:word packed:word
+proc base64_write_span in dst:mutbytes alphabet:bytes value:word ok = err =
+  locals i:word a:word b:word c:word d:word
   shr i value 18
   and i i 63
   bytes.load a alphabet i ?
@@ -15,13 +15,35 @@ proc base64_write_quad in dst:mutbytes at:word alphabet:bytes value:word ok = er
   bytes.load c alphabet i ?
   and i value 63
   bytes.load d alphabet i ?
-  shl packed a 8
-  or packed packed b
-  shl packed packed 8
-  or packed packed c
-  shl packed packed 8
-  or packed packed d
-  bytes.write dst at u32be packed ?
+  bytes.len i dst
+  le 4 i ?
+  bytes.store dst 0 a ?
+  bytes.store dst 1 b ?
+  bytes.store dst 2 c ?
+  bytes.store dst 3 d ?
+  return ok
+end
+
+proc base64_write_quad in dst:mutbytes at:word alphabet:bytes value:word ok = err =
+  call base64_write_span dst[at,4] alphabet value ?
+  return ok
+end
+
+# Twelve source bytes produce sixteen encoded bytes in four complete quanta.
+proc base64_encode_four in src:bytes dst:mutbytes alphabet:bytes ok = err =
+  locals value:word
+  bytes.read value src 0 u32be ?
+  shr value value 8
+  call base64_write_span dst[0,4] alphabet value ?
+  bytes.read value src 3 u32be ?
+  shr value value 8
+  call base64_write_span dst[4,4] alphabet value ?
+  bytes.read value src 6 u32be ?
+  shr value value 8
+  call base64_write_span dst[8,4] alphabet value ?
+  # The last three bytes are the low 24 bits of the word ending at byte 12.
+  bytes.read value src 8 u32be ?
+  call base64_write_span dst[12,4] alphabet value ?
   return ok
 end
 
@@ -40,6 +62,14 @@ capacity:
   le groups fit ?
   set pos 0
   set out 0
+bulk:
+  sub left n pos
+  lt left 12 -> quantum fast_four
+fast_four:
+  call base64_encode_four src[pos,12] dst[out,16] alphabet[0,64] ?
+  add pos pos 12
+  add out out 16
+  jump bulk
 quantum:
   sub left n pos
   lt 3 left -> wide tail
