@@ -45,6 +45,10 @@ def validate(record, *, candidate=None):
             close=next(p for p in procs if p['name']=='close_ready')
             assert [(f['name'],f['entry'],f['ok'],f['err']) for f in close['formals']]==[
                 ('slot',True,True,True),('ready',True,False,False)]
+            if branching:
+                choice=next(p for p in procs if p['name']=='fixture_choice')
+                assert choice==dict(name='fixture_choice',params=[],keyParams=[],orderParams=[],formals=[
+                    dict(name='slot',ty={'kind':'slice','element':{'kind':'word'}},entry=True,ok=True,err=True,loanFrom=None)])
         else:
             emission=row(variant+'-surface',['$VIVE_ROOT/surface/vive','emit-core-unit',directory+'/legacy.vive',
                 '--entry','finish','--core-library',path,'--core-query','compiled','--lake','$LAKE',
