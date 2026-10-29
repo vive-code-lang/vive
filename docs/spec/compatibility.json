@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.60",
+  "edition": "0.1-draft.61",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 59,
-  "core_reviewed_commit": "3faf84c28a2449b99ab4c7b87533b4c60abb44b5",
+  "contract_revision": 60,
+  "core_reviewed_commit": "7a90987238c92fe0d714c2070837fa61582914bf",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -189,7 +189,13 @@
       "surface": "surface/spec/SPEC.md#vc-007",
       "core": "core/spec/SPEC.md#vc-007",
       "buffer_contraction_evidence": "docs/spec/results/core-buffer-contraction.json",
-      "byte_position_evidence": "core/bench/utf8/results/byte-positions.json"
+      "byte_position_evidence": "core/bench/utf8/results/byte-positions.json",
+      "named_byte_fields": {
+        "source": "core/spec/examples/named-byte-fields.vive",
+        "profile": "Core typed storage",
+        "access": "Each named byte read or write elaborates to its declared offset and encoding. The view supplies authority and each instruction keeps its own failure edge.",
+        "surface": "Providers can carry field metadata. Named field access is Core source syntax."
+      }
     },
     {
       "id": "VC-008",
@@ -2209,6 +2215,17 @@
       "diagnostic": "expected mutbytes, found bytes",
       "contracts": [
         "VC-005"
+      ]
+    },
+    {
+      "id": "named-byte-fields",
+      "path": "core/spec/examples/named-byte-fields.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007"
       ]
     }
   ],
