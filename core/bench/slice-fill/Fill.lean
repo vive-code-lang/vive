@@ -33,6 +33,7 @@ theorem close_partial (kept : Array Value) (tail : List Value) :
     let cur := Compaction.mk kept 0 tail
     runOp policy #[some (.compact cap cur), none] mem (.compactClose 1 0) =
       .ok ⟨true, #[none, some (.buffer cap (kept.toList ++ tail).toArray)], mem⟩ := by
+  dsimp only
   rw [close_step]
   simp [Compaction.close, Compaction.finish, Compaction.contents] <;> rfl
 
