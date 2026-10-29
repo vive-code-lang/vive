@@ -18,10 +18,10 @@ def Ty.scopeRoot? (ty : Ty) (records : List Record) : Option Ty :=
     r.singleRoot? args
   | _ => none
 
-/-- A slice anchor names the descriptor itself. Every other anchor names the
-    referent of an immutable reference. Neither form adds a field to the position. -/
+/-- A shared slice or byte-view anchor names the descriptor itself. Other
+    anchors name the referent of an immutable reference. The position stores no view. -/
 def Ty.anchorView (root : Ty) : Ty := match root with
-  | .slice _ => root
+  | .slice _ | .bytes => root
   | _ => .ref root
 
 def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isSome

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "663bb0b055c181f122bf744cd512274d8dd772a4",
+  "reviewed_commit": "64c40a5e17967067126bb8143ea616497975cce9",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -985,5 +985,5 @@
       "path": "core/std/slice_range_transfer.vive"
     }
   ],
-  "review_reason": "Reviewed the call checker and checked host bounds for a literal empty mutable window beside a whole parent, and checked scalar buffer copies from resolution through Reference and native execution."
+  "review_reason": "Reviewed immutable byte anchors, root identity on entry and both exits, and argument preparation for projected calls."
 }

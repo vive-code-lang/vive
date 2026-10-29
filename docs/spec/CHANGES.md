@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.57 - contract revision 56
+
+A private Core record can depend on an incoming immutable byte descriptor. A checked library can validate that view and return metadata on either ordinary exit. When a position crosses a call, its byte root must be a bare argument. This protects both roots of a pair and distinguishes validating a parent from validating one of its windows. Helpers can work on a projected window locally and return words. [Core rule](../../core/spec/SPEC.md#positions-in-immutable-bytes) · [Native and interpreter results](../../core/bench/utf8/positions.md)
+
+A provider can use the rule today in ordinary Core. Surface S0 retains its existing source profile. Its frontend reference identifies how to preserve a validated descriptor across a call. Previously admitted source needs no migration. [Surface provider rule](../../surface/spec/SPEC.md#vc-005)
+
 ## 0.1-draft.56 - contract revision 55
 
 A Core call can pass a literal zero-count byte window beside its whole mutable parent in either argument order. The window can start at the end of the parent. An out-of-bounds offset refuses before entering the callee. A dynamic count does not establish this form of disjointness. [Core loan rule](../../core/spec/SPEC.md#vc-005) · [Both argument orders](../../core/bench/byte-windows/native.vive)
@@ -1148,3 +1154,5 @@ Interface review at `9d34bbe4d2cc7e374c549c639e34e00d26806089`: Reviewed checked
 Interface review at `b728584090b75bf14b57a75e95706a3f4c767c56`: Reviewed typed storage worker admission, disjoint captures, generic mobility and transfer ABI, protected pthread dispatch, and the ordinary channel and heterogeneous session library on the public declaration and call-access refactors.
 
 Interface review at `663bb0b055c181f122bf744cd512274d8dd772a4`: Reviewed the call checker and checked host bounds for a literal empty mutable window beside a whole parent, and checked scalar buffer copies from resolution through Reference and native execution.
+
+Interface review at `64c40a5e17967067126bb8143ea616497975cce9`: Reviewed immutable byte anchors, root identity on entry and both exits, and argument preparation for projected calls.
