@@ -105,7 +105,7 @@ end
 
 # A separator is inserted between adjacent rows, even when either row is empty.
 proc slice_join_words in rows:slice<Vector<word>> sep:slice<word> dest?:Vector<word> ok = dest err =
-  locals count:word size:word gap:word row:word length:word inner:ref<Vector<word>> contents:slice<word>
+  locals count:word size:word gap:word row:word length:word value:word item:word scalar:ref<word> inner:ref<Vector<word>> contents:slice<word>
   slice.len gap sep
   call joined_length<word> rows gap size ?
   buffer.init dest size ?
@@ -114,7 +114,20 @@ nonempty:
   slice.len count rows
   sub row count 1
   mul length row gap
-  eq size length -> gaps start
+  eq size length -> only_gaps start
+only_gaps:
+  eq gap 1 -> one_word gaps
+one_word:
+  slice.get scalar sep 0 else discard
+  ref.word value scalar
+  drop scalar
+repeat_word:
+  eq row 0 -> done put_word
+put_word:
+  set item value
+  buffer.put dest item else discard
+  sub row row 1
+  jump repeat_word
 gaps:
   eq row 0 -> done copy_gap
 copy_gap:
@@ -131,12 +144,9 @@ separator:
 open:
   slice.get inner rows row else discard
   buffer.len length inner
-  eq length 0 -> next_row copy_row
-copy_row:
   slice.open contents inner 0 length else bad_inner
   buffer.extend_from_slice dest contents else bad_contents
   drop contents
-next_row:
   drop inner
   add row row 1
   jump next
