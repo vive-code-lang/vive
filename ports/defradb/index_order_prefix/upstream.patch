@@ -381,32 +381,6 @@
  }
  
  /// Select the best index for a filter from available indexes.
-@@ -353,6 +368,15 @@
-     indexes: &'a [IndexDescription],
-     estimates: &IndexEstimates,
- ) -> Option<&'a IndexDescription> {
-+    ranked_index_and_conditions(filter, indexes, estimates).map(|(index, _)| index)
-+}
-+
-+/// Retain the ranker's lazy filter extraction for scans built from its winner.
-+pub(crate) fn ranked_index_and_conditions<'a>(
-+    filter: &Filter,
-+    indexes: &'a [IndexDescription],
-+    estimates: &IndexEstimates,
-+) -> Option<(&'a IndexDescription, Vec<FieldCondition>)> {
-     if filter.is_empty() {
-         return None;
-     }
-@@ -368,7 +392,8 @@
-         };
-         ranker.observe(ordinal, score, estimates.get(&index.name).copied());
-     }
--    ranker.finish().map(|ordinal| &indexes[ordinal])
-+    let ordinal = ranker.finish()?;
-+    Some((&indexes[ordinal], parsed?))
- }
- 
- /// Score an index for a filter (higher is better).
 --- a/crates/query/src/planner/index_selection/filter_to_scan.rs
 +++ b/crates/query/src/planner/index_selection/filter_to_scan.rs
 @@ -7,10 +7,10 @@

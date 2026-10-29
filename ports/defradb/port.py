@@ -115,8 +115,7 @@ def install_native_query(checkout: Path, core: Path) -> None:
     for module, procedure, symbol in [
         (borrowed, "limit_action", "vive_limit_action"),
         (borrowed, "backward_next", "vive_backward_next"),
-        (ranker, "rank_step", "vive_rank_step"),
-        (ranker, "rank_finish", "vive_rank_finish"),
+        (ranker, "rank_select", "vive_rank_select"),
     ]:
         generated = native / f"{symbol}.c"
         with generated.open("w") as output:
@@ -130,6 +129,7 @@ def install_native_query(checkout: Path, core: Path) -> None:
 
     selection = query / "src/planner/index_selection"
     shutil.copyfile(HERE / "index_ranker/binding.rs", selection / "vive_index_ranker_binding.rs")
+    shutil.copyfile(HERE / "index_ranker/selector.rs", query / "tests/vive_index_selector.rs")
     subprocess.run(["git", "apply", HERE / "index_ranker/upstream.patch"], cwd=checkout, check=True)
     subprocess.run(["git", "apply", HERE / "index_order_prefix/upstream.patch"], cwd=checkout, check=True)
     runtime = core / "runtime"

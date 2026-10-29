@@ -1,16 +1,18 @@
+diff --git a/crates/query/src/planner/index_selection/conditions.rs b/crates/query/src/planner/index_selection/conditions.rs
+index 6257b89..789831e 100644
 --- a/crates/query/src/planner/index_selection/conditions.rs
 +++ b/crates/query/src/planner/index_selection/conditions.rs
-@@ -9,6 +9,9 @@
- 
+@@ -10,6 +10,9 @@ use crate::mapper::{Filter, FilterOp, OrderBy, OrderDirection};
  use super::estimate::IndexEstimates;
  use super::types::{ConditionValue, FieldCondition};
-+
+ 
 +#[path = "vive_index_ranker_binding.rs"]
 +mod vive_index_ranker_binding;
- 
++
  /// Determines if a filter condition should force a fallback to full scan instead of using the index.
  /// Matches Go's `shouldFallbackToFullScan` in indexer_iterators.go.
-@@ -146,18 +149,20 @@
+ pub(super) fn should_fallback_to_full_scan(
+@@ -146,18 +149,20 @@ fn extract_conditions_recursive(
  /// - `_all` with `_eq` - CAN use index (but may need post-filtering)
  /// - `_none` - CANNOT use index efficiently (requires full scan)
  pub fn can_use_index(filter: &Filter, index: &IndexDescription) -> bool {
@@ -18,31 +20,28 @@
 +    let Some(field) = first_scalar_index_field(index) else {
          return false;
 -    }
--
--    let conditions = extract_field_conditions(filter);
--    if conditions.is_empty() {
--        return false;
--    }
--
--    // Check if any condition matches the first field of the index
--    let first_field = &index.fields[0].name;
--
 +    };
 +    !filter.is_empty() && matches_index_field(&extract_field_conditions(filter), field)
 +}
-+
+ 
+-    let conditions = extract_field_conditions(filter);
+-    if conditions.is_empty() {
+-        return false;
 +fn first_scalar_index_field(index: &IndexDescription) -> Option<&str> {
 +    if index.is_vector() {
 +        return None;
-+    }
+     }
 +    index.fields.first().map(|field| field.name.as_str())
 +}
-+
+ 
+-    // Check if any condition matches the first field of the index
+-    let first_field = &index.fields[0].name;
+-
 +fn matches_index_field(conditions: &[FieldCondition], first_field: &str) -> bool {
      // For composite indexes, we can use the index if:
      // 1. The first field has a compatible condition (not _none)
      // 2. Other fields with _none are handled via residual filter
-@@ -165,13 +170,8 @@
+@@ -165,13 +170,8 @@ pub fn can_use_index(filter: &Filter, index: &IndexDescription) -> bool {
      // Example: {name: {_eq: "X"}, numbers: {_none: {_eq: 3}}}
      // - first field "name" has _eq (compatible) → use index
      // - second field "numbers" has _none → handled by residual filter
@@ -58,7 +57,7 @@
          // Check if the operator is index-compatible.
          // Go DefraDB uses indexes for _ne/_like too (full scan + matcher),
          // not just narrowing operators. This matches Go's behavior.
-@@ -353,42 +353,36 @@
+@@ -353,92 +353,23 @@ pub fn select_best_index_with_estimates<'a>(
      indexes: &'a [IndexDescription],
      estimates: &IndexEstimates,
  ) -> Option<&'a IndexDescription> {
@@ -67,15 +66,8 @@
 -    let mut all_counted = true;
 -    for index in indexes {
 -        let Some(score) = score_index_for_filter(filter, index) else {
-+    if filter.is_empty() {
-+        return None;
-+    }
-+    let mut parsed = None;
-+    let mut ranker = vive_index_ranker_binding::IndexRanker::new();
-+    for (ordinal, index) in indexes.iter().enumerate() {
-+        let Some(first_field) = first_scalar_index_field(index) else {
-             continue;
-         };
+-            continue;
+-        };
 -        if best_shape.is_none_or(|(_, current_score)| score > current_score) {
 -            best_shape = Some((index, score));
 -        }
@@ -94,30 +86,81 @@
 -    } else {
 -        best_shape.map(|(index, _)| index)
 -    }
-+        let conditions = parsed.get_or_insert_with(|| extract_field_conditions(filter));
-+        let Some(score) = score_index_for_conditions(conditions, index, first_field) else {
-+            continue;
-+        };
-+        ranker.observe(ordinal, score, estimates.get(&index.name).copied());
-+    }
-+    ranker.finish().map(|ordinal| &indexes[ordinal])
++    ranked_index_and_conditions(filter, indexes, estimates).map(|(index, _)| index)
  }
  
- /// Score an index for a filter (higher is better).
- ///
- /// Returns None if the index cannot be used.
+-/// Score an index for a filter (higher is better).
+-///
+-/// Returns None if the index cannot be used.
 -fn score_index_for_filter(filter: &Filter, index: &IndexDescription) -> Option<u32> {
 -    if !can_use_index(filter, index) {
-+fn score_index_for_conditions(
-+    conditions: &[FieldCondition],
-+    index: &IndexDescription,
-+    first_field: &str,
-+) -> Option<u32> {
-+    if !matches_index_field(conditions, first_field) {
++/// Keep the original parsed values for scan construction after selecting an ordinal.
++pub(crate) fn ranked_index_and_conditions<'a>(
++    filter: &Filter,
++    indexes: &'a [IndexDescription],
++    estimates: &IndexEstimates,
++) -> Option<(&'a IndexDescription, Vec<FieldCondition>)> {
++    if filter.is_empty() {
          return None;
      }
- 
+-
 -    let conditions = extract_field_conditions(filter);
-     let mut score = 0;
- 
-     // Check how many index fields are covered by filter conditions
+-    let mut score = 0;
+-
+-    // Check how many index fields are covered by filter conditions
+-    for (i, field) in index.fields.iter().enumerate() {
+-        let field_covered = conditions.iter().any(|c| c.field_name == field.name);
+-        if field_covered {
+-            // Earlier fields in index are more valuable
+-            score += 10 - i as u32;
+-
+-            // Exact match is most valuable (including through _any/_all)
+-            if conditions.iter().any(|c| {
+-                c.field_name == field.name
+-                    && c.op == FilterOp::Eq
+-                    && c.array_op != Some(FilterOp::None)
+-            }) {
+-                score += 5;
+-            }
+-
+-            // _in is multi-exact-match (better than range, worse than single eq)
+-            if conditions
+-                .iter()
+-                .any(|c| c.field_name == field.name && c.op == FilterOp::In)
+-            {
+-                score += 4;
+-            }
+-
+-            // Range operators narrow the scan (better than full-scan like _like/_ne)
+-            if conditions.iter().any(|c| {
+-                c.field_name == field.name
+-                    && matches!(
+-                        c.op,
+-                        FilterOp::Gt | FilterOp::Gte | FilterOp::Lt | FilterOp::Lte
+-                    )
+-            }) {
+-                score += 3;
+-            }
+-        } else {
+-            // Stop if we hit a gap in field coverage
+-            break;
+-        }
+-    }
+-
+-    // Bonus for unique indexes (single lookup vs scan)
+-    if index.unique {
+-        score += 3;
+-    }
+-
+-    if score > 0 {
+-        Some(score)
++    let conditions = if indexes.iter().any(|index| first_scalar_index_field(index).is_some()) {
++        extract_field_conditions(filter)
+     } else {
+-        None
+-    }
++        Vec::new()
++    };
++    let ordinal = vive_index_ranker_binding::select(indexes, &conditions, estimates)?;
++    Some((&indexes[ordinal], conditions))
+ }
