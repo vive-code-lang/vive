@@ -59,7 +59,7 @@ private abbrev Targets := Std.HashMap String Condition
 
 private def collect (scope : Condition) (uses : Targets) : Statement → Targets
   | .text _ | .mark _ => uses
-  | .jump name => uses.insert name ((uses[name]?).elim scope (Condition.union · scope))
+  | .jump name => uses.alter name fun prior => some (prior.elim scope (Condition.union · scope))
   | .append l r => collect scope (collect scope uses l) r
   | .whenTarget test y => collect (scope.under test true) uses y
   | .target test y n =>
@@ -145,7 +145,7 @@ private theorem collect_correct (features : String → Bool) (name : String) (s 
     by_cases eq : name = dest
     · subst dest
       cases prior : m[name]? <;> simp [collect,enabled,prior,hasJump,holds_union,Bool.or_comm]
-    · simp [collect,enabled,Std.HashMap.getElem?_insert,hasJump,eq,Ne.symm eq]
+    · simp [collect,enabled,Std.HashMap.getElem?_alter,hasJump,eq,Ne.symm eq]
   | append l r il ir =>
     simp only [collect,ir,il,hasJump]
     cases enabled features m name <;> cases scope.holds features <;> simp
