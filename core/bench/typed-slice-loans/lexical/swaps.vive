@@ -1,0 +1,27 @@
+import ../../../std/mutable_slice.vive
+
+# 0 and 1 swap within one child. 2 reverses both children independently.
+# For 3, refusal in the right child preserves an earlier swap on the left.
+proc mutate_halves<T> in left:mutslice<T> right:mutslice<T> i:word j:word mode:word status:word ok = err =
+  eq mode 2 -> reverse choose
+choose:
+  eq mode 1 -> right_only left_first
+left_first:
+  slice.swap left i j else left_refused
+  eq mode 3 -> right_only done
+right_only:
+  slice.swap right i j else right_refused
+  jump done
+reverse:
+  call slice_reverse_mut<T> left else left_refused
+  call slice_reverse_mut<T> right else right_refused
+done:
+  set status 0
+  return ok
+left_refused:
+  set status 2
+  return err
+right_refused:
+  set status 3
+  return err
+end

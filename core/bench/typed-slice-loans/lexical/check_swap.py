@@ -1,0 +1,75 @@
+"""Replay checked child swaps with original owning values and Rust 1.88 slices."""
+import json
+import os
+from itertools import product
+from pathlib import Path
+import subprocess
+import sys
+
+here = Path(__file__).resolve().parent
+core = here.parents[2]
+bins = core / ".lake/build/bin"
+out = Path(sys.argv[1])
+out.mkdir()
+
+def run(argv, data=None):
+    p = subprocess.run(argv, input=data, text=True, capture_output=True)
+    if p.returncode:
+        raise RuntimeError((list(map(str,argv)),p.returncode,p.stderr[-1800:]))
+    return p.stdout
+
+def encode(rows):
+    return "".join(" ".join(map(str,row))+"\n" for row in rows)
+
+source = out / "witness.vive"
+base = here.parent / "witness.vive"
+imports = [here.parent / "owned_halves.vive", here / "swaps.vive"]
+source.write_text(base.read_text().replace("import owned_halves.vive",
+    "\n".join("import "+os.path.relpath(p,out) for p in imports))
+    + "\n" + (here / "swap_witness.vive.in").read_text())
+front = run([bins/"vive","check",source]).strip()
+(out/"unit.c").write_text(run([bins/"nativeC","export",source,"swap_witness","vive_shift"]))
+run([os.environ["CC"],"-O2","-std=c11","-fsanitize=address,undefined","-fno-sanitize-recover=all",
+    "-I",core/"runtime","-I",out,core/"bench/vector-shifts/audit.c","-o",out/"fatal"])
+rust = os.environ["RUSTC"]
+version = run([rust,"--version"]).strip()
+assert version.startswith("rustc 1.88.0 ")
+run([rust,"--edition=2021","-O",here/"swap_stock.rs","-o",out/"stock"])
+maximum = (1<<64)-1
+cases = [(cut,i,j,8*mode+ordinal) for cut,i,j,mode,ordinal in
+         product((0,1,2,3,4,5,maximum),(0,1,3,4,maximum),(0,1,3,4,maximum),range(4),range(5))]
+stock = run([out/"stock"], encode(cases)).splitlines()
+native = run([out/"fatal"], encode([(*c,-1) for c in cases])).splitlines()
+(out/"cases.tsv").write_text(encode(cases))
+(out/"stock.tsv").write_text("\n".join(stock)+"\n")
+(out/"native.tsv").write_text("\n".join(native)+"\n")
+
+def events(fields):
+    return [tuple(map(int,x.split(","))) for x in fields]
+
+for case, rust_row, native_row in zip(cases,stock,native,strict=True):
+    value,*tags = map(int,rust_row.split())
+    ok,observed,allocs,*freed = native_row.split()
+    assert (int(ok),int(observed),int(allocs)) == (1,value,5), (case,rust_row,native_row)
+    thawed=events(freed)
+    assert [(i,tag) for i,_size,tag in thawed] == [(tag//11,tag) for tag in reversed(tags)], (case,native_row)
+
+probe=(2,0,1,24)
+denials=run([out/"fatal"],encode([(*probe,i) for i in range(6)])).splitlines()
+for deny,line in enumerate(denials[:5]):
+    ok,result,count,*freed=line.split()
+    assert (int(ok),int(result),int(count)) == (0,0,deny+1)
+    assert [tag for _,_,tag in events(freed)] == [11*x for x in range(deny-1,0,-1)]
+assert denials[5] == native[cases.index(probe)]
+(out/"denials.tsv").write_text("\n".join(denials)+"\n")
+reference=[]
+for idx in range(0,len(cases),79):
+    case=cases[idx]
+    result=json.loads(run([bins/"nativeC","reference",source,"swap_witness",*map(str,case)]))
+    assert result == {"status":"ok","result":int(stock[idx].split()[0])}, (case,result)
+    reference.append({"case":case,"result":result})
+(out/"reference.json").write_text(json.dumps(reference,indent=2)+"\n")
+summary=dict(source=run(["git","-C",core,"rev-parse","HEAD"]).strip(), rust=version, frontend=front,
+    histories=len(cases), references=len(reference), original_releases=4*len(cases), setup_refusals=5)
+(out/"qualification.json").write_text(json.dumps(summary,indent=2)+"\n")
+print(summary)
