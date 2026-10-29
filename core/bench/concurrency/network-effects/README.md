@@ -29,3 +29,26 @@ python3 bench/concurrency/network-effects/replay.py /tmp/vive-network-gcc --cc g
 python3 bench/concurrency/network-effects/replay.py /tmp/vive-network-clang --cc clang-18
 python3 bench/concurrency/network-effects/replay.py /tmp/vive-network-san --cc gcc --sanitize
 ```
+
+## Inferring a worker's ordered interactions
+
+A frontend can call `Vive.Values.FiniteWorker.infer` on a specialized, checked Values procedure. The library assigns labels to its trusted foreign leaves. The checker follows ordinary calls, returns, jumps and both successors of each data-dependent instruction. It returns a word only if all explored branches return successfully with the same interactions within the instruction budget. An inconclusive result leaves the procedure eligible for ordinary compilation. The checker runs during analysis and introduces no runtime operation. [Inference](../../../Vive/Values/FiniteWorker.lean)
+
+Lean proves that each successful ordinary step of the original Values reference machine extends the checked path, with arbitrary slots, memory, allocation policy and suspended callers. A committed provider call advances to its declared success continuation. Every such history is shorter than the accepted budget, and an actual machine stop has exactly the inferred word and successful return. The provider relation supplies its own result slots and memory. Liveness of a blocked provider, general machine totality and native scheduling need separate arguments. [Machine history and return proofs](../../../Vive/Values/Reference/FiniteWorker.lean)
+
+The two-queue example reads the actual checked dispatch, the two preceding standard opens and each worker's captured slots. Each example worker has one sender and one receiver. The channel identities come from those opens. This is a fixture-specific binding of local interactions to the finite network. [Wire projection](WireTrace.lean)
+
+| Ordinary checked source | Inferred result | Native observation on Linux |
+| --- | --- | --- |
+| Alternating server | A completing eight-operation schedule | Both workers returned and all four payloads were freed. |
+| Server sends twice before receiving | Both local words are finite. The network has no completing order. | Both second sends waited on full queues. |
+| Two channels with the same message type | Connecting the endpoints across workers admits the same schedule. Connecting each worker to its own receiver has no completing order. | Across GCC and Clang, all six cross-connected cases returned. All six self-connected cases waited on one full and one empty queue. |
+| A receive helper spins on zero | Both workers are inconclusive. | Zero on either side reached an unconditional jump back to the same native instruction. Nonzero inputs returned under both GCC builds. |
+| Server changes its read order on zero | The requester has one word. The server is inconclusive. | The server executed `RRSS` on zero and `RSRS` on nonzero. All six GCC and Clang runs returned. |
+
+For the two complete local words the smallest accepted budget was 64 instructions. The bound counts actual ordinary steps and committed provider events. It excludes time spent waiting. The probe below also emits the native C for the two wiring variants and the two data-dependent workers.
+
+```sh
+lake build nativeC vive Vive.Values.Reference.FiniteWorker Vive.Deadlock.Effects
+python3 bench/concurrency/network-effects/workers.py /tmp/vive-worker-words
+```
