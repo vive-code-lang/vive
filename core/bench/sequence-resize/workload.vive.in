@@ -110,7 +110,7 @@ refused:
 end
 
 proc resize_trace in out:mutbytes n:word cap:word pivot:word target:word stop:word method:word result?:word ok = result err =
-  locals seq:@C@ item:@T@ calls:word phase:word length:word index:word offset:word tag:word
+  locals seq:@C@ item:@T@ calls:word phase:word length:word index:word offset:word tag:word@DRAIN_LOCALS@
   @INIT@
   call fill seq n pivot else discard
   set calls 0

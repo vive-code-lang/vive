@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <deque>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #ifdef VIVE_CLOCK
@@ -15,15 +16,20 @@ struct Item {
     std::unique_ptr<Word[]> data;
     std::size_t size;
     explicit Item(Word key) : data(new Word[2]{key, key ^ 90}), size(2) {}
-    Item(const Item& other) : Item(other.data[0]) {}
-    Item& operator=(const Item& other) {
+    Item(const Item& other) : data(new Word[other.size]), size(other.size) {
         std::copy_n(other.data.get(), size, data.get());
-        return *this;
     }
     Item(Item&&) noexcept = default;
-    Item& operator=(Item&&) noexcept = default;
+    Item& operator=(Item other) noexcept {
+        data.swap(other.data);
+        std::swap(size, other.size);
+        return *this;
+    }
 };
-static Word value(const Item& item) { return item.data[0]; }
+static Word value(const Item& item) {
+    assert((item.data[0] ^ item.data[1]) == 90);
+    return item.data[0];
+}
 #else
 using Item = Word;
 static Word value(Item item) { return item; }
