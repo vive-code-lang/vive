@@ -14,17 +14,17 @@ theorem agrees_low (same : agrees narrow x y) : x.toUInt32 = y.toUInt32 := by
   · rw [same]
   · exact same
 
-private theorem modular_congr (op : modular f = true) (a : x.toUInt32 = u.toUInt32)
+theorem modular_congr (op : modular f = true) (a : x.toUInt32 = u.toUInt32)
     (b : y.toUInt32 = v.toUInt32) : (f.eval x y).toUInt32 = (f.eval u v).toUInt32 := by
   cases f <;> simp_all [modular,Bin.eval]
 
-private theorem mod_congr (h : x.toUInt32 = y.toUInt32) {n : Nat} (dvd : n ∣ 2^32) :
+theorem mod_congr (h : x.toUInt32 = y.toUInt32) {n : Nat} (dvd : n ∣ 2^32) :
     x.toNat % n = y.toNat % n := by
   have eq := congrArg UInt32.toNat h
   simp only [UInt64.toNat_toUInt32] at eq
   simpa only [Nat.mod_mod_of_dvd _ dvd] using congrArg (· % n) eq
 
-private theorem shift_congr (small : signedLow (.ashr width) = true)
+theorem shift_congr (small : signedLow (.ashr width) = true)
     (a : x.toUInt32 = u.toUInt32) (b : y.toUInt32 = v.toUInt32) :
     width.signedShift x y = width.signedShift u v := by
   have divisors : 2^width.bits ∣ 2^32 ∧ width.bits ∣ 2^32 := by
@@ -33,7 +33,7 @@ private theorem shift_congr (small : signedLow (.ashr width) = true)
   have count := mod_congr b divisors.2
   simp only [WordWidth.signedShift,Id.run, value, count]
 
-private theorem mask_congr (h : x.toUInt32 = y.toUInt32) (small : mask.toNat < 2^32) :
+theorem mask_congr (h : x.toUInt32 = y.toUInt32) (small : mask.toNat < 2^32) :
     x &&& mask = y &&& mask := by
   calc
     x &&& mask = (x &&& mask).toUInt32.toUInt64 := by

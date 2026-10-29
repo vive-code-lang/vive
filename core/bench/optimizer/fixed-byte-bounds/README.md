@@ -1,5 +1,9 @@
 # Fixed byte offsets after a length test
 
+`read_or_high` checks that a refused 24-bit read preserves a previous 64-bit value. `mix_words` combines big- and little-endian loads with modular arithmetic, a shift count greater than 63, and a full-width input. Both run against the reference machine and the normal native export path.
+
+For speed-optimized x86-64 GCC, the compiler can store a group of private word locals in 32 bits. A comparison or byte address keeps its native width. An operation that needs the high bits keeps its input wide unless the compiler proves those bits are zero at that instruction. Calls and unsupported operations keep the existing lowering. The proof covers the selected primitives on both outcomes, their memory effects, frame entry and returned arguments. [Analysis](../../../Vive/Values/WordDemand.lean) · [Proof](../../../Vive/Values/WordDemandBounds.lean)
+
 A parser often checks that an entire header fits and then reads several fields at fixed offsets. Core uses the minimum length established on each incoming edge. For example, after `le 9 n` succeeds for `n = bytes.len src`, reading a little-endian word at offset one cannot take the short-input exit. The same reasoning applies to a checked field store. A value too large for its field still refuses before writing that field.
 
 The analysis follows copies of the measured word, handles both outcomes of unsigned comparisons, and takes the smaller minimum at a join. A path that bypasses the test keeps the check. An operation that changes a relevant slot discards its fact, including a call returning through its refusal edge. The reference proof covers executions that enter a procedure from a caller. It establishes the actual length at the access and the byte effects of successful stores and oversized refusals. [Analysis](../../../Vive/Values/FixedBytePlan.lean) · [Proof](../../../Vive/Values/FixedByteBounds.lean)

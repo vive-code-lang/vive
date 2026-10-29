@@ -19,6 +19,8 @@ class Source:
     inputs: tuple
     literals: dict
     arms: dict
+    start: object
+    end: object
 
 
 @dataclass
@@ -41,17 +43,35 @@ class LexicalProbe:
     def emit(self):
         origins = {}
         body = emit_private(self.plan, self.source.name.text, origins=origins)
+        prefix = 'import storage\nimport ' + self.library.import_path + '\n\n'
         rows = []
         for line, path in origins.items():
-            token = self.positions.get(path, self.source.target)
-            rows.append(dict(core_line=line + 3, line=token.line, column=token.column,
+            # Every generated instruction has an explicit authored origin,
+            # including synthetic cleanup of initial literal operands.
+            token = self.positions[path]
+            rows.append(dict(core_line=line + prefix.count('\n'), line=token.line, column=token.column,
                              **({'source': token.source} if token.source else {})))
-        return 'import storage\nimport ' + self.library.import_path + '\n\n' + body, rows
+        return prefix + body, rows
+
+    def locations(self):
+        def at(token):
+            return dict(line=token.line, column=token.column,
+                        **({'source': token.source} if token.source else {}))
+        return dict(inputs=[dict(name=item['name'], **at(item['token'])) for item in self.source.inputs],
+                    calls=[dict(path=item['path'], operation=item['operation'],
+                                **at(self.positions[tuple(item['path'])])) for item in self.dependencies])
 
 
 def parse(text, *, source_name=None):
     p = Parser(text, allow_imports=True, source_name=source_name)
     p.take('module'); module = p.reference().text; p.take(';'); name = p.name()
+    source = parse_declaration(p, module, name)
+    if p.token.text != '<eof>': fail('S_LEX_SCOPE', 'one private lexical declaration is supported', p.token)
+    return source
+
+
+def parse_declaration(p, module, name, *, start=None):
+    """Consume one declaration from a module's existing provider-free token stream."""
     p.take('('); inputs, names = [], set()
     if p.token.text != ')':
         while True:
@@ -115,8 +135,8 @@ def parse(text, *, source_name=None):
     arms = dict(ok=block(0))
     if not p.accept('else'): fail('S_LEX_POLICY', 'the initial operation requires both continuations', target)
     arms['err'] = block(0)
-    if p.token.text != '<eof>': fail('S_LEX_SCOPE', 'one private lexical declaration is supported', p.token)
-    return Source(module, name, target, tuple(inputs), literals, arms)
+    return Source(module, name, target, tuple(inputs), literals, arms,
+                  name if start is None else start, p.tokens[p.pos - 1])
 
 
 def elaborate(source, library):
@@ -150,7 +170,9 @@ def elaborate(source, library):
     slots = {s.name: s for s in seed.slots}; root = slots[initial.root]
     seed_names = frozenset(slots); hidden = frozenset(source.literals)
     entry = frozenset(slots[n] for n in seed.boundary.roles('entry'))
-    positions, returned, previous, dependencies = {(): source.target}, {}, {}, []
+    # Initial call and both literal-cleanup edges belong to the initial selector.
+    positions = {path: source.target for path in ((), ('ok',), ('err',))}
+    returned, previous, dependencies = {}, {}, []
 
     def declare(name, kind, anchor, token):
         if name in hidden: fail('S_LEX_BIND', 'cannot capture a hidden literal operand', token)
