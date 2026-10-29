@@ -57,8 +57,13 @@ allowed:
   set high 191
   lt byte 224 -> two wider
 two:
-  set width 2
-  jump second
+  add pos valid 1
+  lt pos n else truncated
+  bytes.load byte src pos else truncated
+  and mask byte 192
+  eq mask 128 else malformed
+  add valid pos 1
+  jump scan
 wider:
   lt byte 240 -> three four_or_invalid
 three:
