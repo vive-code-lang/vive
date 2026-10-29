@@ -71,17 +71,18 @@ def parse_branches(p, name, *, syntax='continuation', allow_nested=False):
     if allow_nested and syntax != 'continuation':
         raise ValueError('nested bodies use the direct continuation form')
     arms, positions, arm_tokens, tree_arms = {}, {}, {}, {}
+    blocks = []
     has_nested, count, start = False, 0, p.pos
 
     def parse_actions(path, depth=0):
         nonlocal has_nested, count
         if allow_nested and depth > 32:
-            fail('S_LIMIT', 'at most 32 nested calls are supported', p.token)
+            fail('S_LIMIT', 'nested call depth must not exceed 32', p.token)
         p.take('{'); actions, trees, locals_ = [], [], set()
         while p.token.text != '}':
             token = p.token
             count += 1
-            if allow_nested and count > 256:
+            if allow_nested and has_nested and count > 256:
                 fail('S_LIMIT', 'at most 256 authored actions are supported', token)
             tree = None
             if p.accept('return'):
@@ -155,7 +156,9 @@ def parse_branches(p, name, *, syntax='continuation', allow_nested=False):
             positions[path+(len(actions),)] = token
             actions.append(action)
             if allow_nested: trees.append(tree)
-        p.take('}')
+        end = p.take('}')
+        if allow_nested:
+            blocks.append((trees, end))
         return actions, tuple(trees)
 
     def parse_arm(edge, arm):
@@ -178,6 +181,17 @@ def parse_branches(p, name, *, syntax='continuation', allow_nested=False):
 
     if not arms:
         fail('S_BODY_SCOPE', 'the probe requires at least one explicit body', p.token)
+    if has_nested:
+        if count > 256:
+            fail('S_LIMIT', 'at most 256 authored actions are supported', p.tokens[p.pos-1])
+        # Validate the syntax before querying a provider, but leave legacy flat
+        # diagnostics with their original checker. Shared both bodies occur once.
+        for actions, end in blocks:
+            for index, action in enumerate(actions[:-1]):
+                if action['kind'] in ('call', 'return'):
+                    fail('S_BODY_SCOPE', 'calls and returns terminate their sequence', actions[index+1]['token'])
+            if not actions or actions[-1]['kind'] not in ('call', 'return'):
+                fail('S_BODY_SCOPE', 'each body needs a terminal call or return', end)
     return ParsedBranches(arms, positions, arm_tokens, syntax, p.tokens[p.pos-1], has_nested,
                           tree_arms if allow_nested else None,
                           frozenset(t.text for t in p.tokens[start:p.pos]) if allow_nested else frozenset())

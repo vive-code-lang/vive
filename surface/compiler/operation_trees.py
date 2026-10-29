@@ -74,7 +74,7 @@ def derive(library, operation, arms, *, result_words=(), local_words_first=False
     def sequence(actions, live, depth):
         nonlocal count
         if depth > 32:
-            raise ValueError('operation tree requires at most 32 nested calls')
+            raise ValueError('operation tree nested call depth must not exceed 32')
         if not isinstance(actions, list) or not actions:
             raise ValueError('every continuation needs an explicit terminal call or return')
         live = set(live)

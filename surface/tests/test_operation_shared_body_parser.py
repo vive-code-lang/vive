@@ -81,7 +81,7 @@ class OperationSharedBodyParser(unittest.TestCase):
     def test_parse_limits_precede_provider_lookup_or_shared_branch_expansion(self):
         body='return ();'
         for _ in range(34):body='inspect() both { '+body+' }'
-        for source in ('finish { '+body+' }','finish { '+' '.join('n'+str(i)+' := 0;' for i in range(256))+' return (); }'):
+        for source in ('finish { '+body+' }','finish { '+' '.join('n'+str(i)+' := 0;' for i in range(256))+' return (answer:0); }'):
             p=Parser(source);name=p.name()
             with self.assertRaises(Diagnostic) as caught:parse_branches(p,name,allow_nested=True)
             self.assertEqual(caught.exception.code,'S_LIMIT')

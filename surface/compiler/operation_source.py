@@ -108,7 +108,7 @@ def parse(source, *, source_name=None, result_mode='named'):
     def block(depth):
         nonlocal count
         if depth > 32:
-            fail('S_LIMIT', 'at most 32 nested calls are supported', p.token)
+            fail('S_LIMIT', 'nested call depth must not exceed 32', p.token)
         p.take('{'); actions = []
         while p.token.text != '}':
             token = p.token
@@ -270,7 +270,9 @@ def elaborate(parsed, library):
     reserved = set(parsed.names) | {f['name'] for proc in library.interface['procedures'] for f in proc['formals']}
     results = {i: slots[t.text] for i, t in enumerate(parsed.result_words)}
     positions, returned = {(): parsed.target}, {}
-    expanded = 0
+    identity = tuple(edge for edge in ('ok', 'err') if edge not in parsed.arms)
+    # Omitted arms generate real returns and share the expanded-work budget.
+    expanded = len(identity)
 
     def declare(name, kind, anchor=None):
         if name in hidden:
@@ -416,7 +418,7 @@ def elaborate(parsed, library):
 
     bound = selected.bind({f.name: slots[f.name] for f in selected.boundary.formals})
     entry = frozenset(slots[n] for n in selected.boundary.roles('entry'))
-    arms = {}; identity = tuple(edge for edge in ('ok', 'err') if edge not in parsed.arms)
+    arms = {}
     for edge in ('ok', 'err'):
         after = bound.advance(entry, edge); positions[(edge,)] = parsed.target
         if edge in parsed.arms:

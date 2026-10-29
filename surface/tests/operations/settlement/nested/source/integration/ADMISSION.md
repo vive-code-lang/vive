@@ -65,7 +65,8 @@ cancellation, event authentication or trap-based cleanup is introduced.
 
 Both authored and expanded work are bounded: 256 authored actions, 256 expanded
 actions including generated returns/transfers, 256 complete frame slots including
-hidden operands, and 32 nested calls. Shared `both` syntax does not expand during
+hidden operands, and nested-call depth 32. The call limit is depth, not a total
+call count; the expanded-action budget independently bounds total work. Shared `both` syntax does not expand during
 parsing; checking still enforces the expanded-work bound. Existing source, token
 and module budgets remain. These are compiler limits, not termination proofs.
 

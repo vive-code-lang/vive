@@ -128,7 +128,7 @@ class OperationTrees(unittest.TestCase):
             arm = [{'call':'inspect','actuals':{'slot':'slot'},'ok':arm,
                     'err':[{'return':'ok','roles':['done']}]}]
         source['arms']['ok'] = arm
-        with self.assertRaisesRegex(ValueError, '32 nested calls'):
+        with self.assertRaisesRegex(ValueError, 'depth must not exceed 32'):
             self.plan(source=source, interface=interface)
         initial = next(p for p in interface['procedures'] if p['name'] == 'late_ack')
         initial['formals'] += [dict(name='extra'+str(i),ty={'kind':'word'},entry=False,
