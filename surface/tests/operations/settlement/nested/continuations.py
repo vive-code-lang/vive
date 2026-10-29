@@ -32,12 +32,15 @@ def groups(corpus, *, source=False):
         yield next(p for p in corpus['profiles'] if p['id']==mutant['profile']),('experimental-source' if source else mutant['client']),mutant
 
 
-def validate(record, *, source=False):
+def validate(record, *, source=False, named_results=False):
     """Check every command against preimplementation behavior, without planning."""
     assert __debug__ and record['status']=='passed' and not record['working_changes']
     assert record['source_revision']==record['core_tools_built_from']
-    assert record['scope']==('parsed experimental source forced ordinary exits; no public Surface nesting' if source else
-                             'internal-plan and hand-Core forced ordinary exits; no public Surface nesting')
+    assert not named_results or source
+    expected_scope=('parsed experimental source forced ordinary exits; no public Surface nesting' if source else
+                    'internal-plan and hand-Core forced ordinary exits; no public Surface nesting')
+    if named_results:expected_scope='named result source forced ordinary exits; no public Surface nesting'
+    assert record['scope']==expected_scope
     assert record['environment']==ENVIRONMENT
     corpus=json.loads((HERE/'continuations.json').read_text())
     receipts=commands(record,'label'); wanted=set()
@@ -101,7 +104,9 @@ def main():
     parser.add_argument('--lake',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
     parser.add_argument('--source',action='store_true',help='run parsed frozen sources and source mutations against the original receiver')
+    parser.add_argument('--named-results',action='store_true',help='run the explicit named-result control sources')
     args=parser.parse_args()
+    if args.named_results and not args.source:parser.error('--named-results requires --source')
     out=args.artifacts.resolve(); out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
@@ -113,11 +118,13 @@ def main():
     assert not changes,'commit the receiver and planner first'
     corpus=json.loads((HERE/'continuations.json').read_text())
     frozen=json.loads((HERE/'cases.json').read_text())
-    source_corpus=json.loads((HERE/'source/continuations.json').read_text())
+    sources=HERE/'source/named' if args.named_results else HERE/'source'
+    source_corpus=json.loads((sources/'continuations.json').read_text())
     report=dict(status='running',source_revision=revision,core_tools_built_from=tools,
         working_changes=changes,scope='internal-plan and hand-Core forced ordinary exits; no public Surface nesting',
         environment=ENVIRONMENT,commands=[],counts={'reference':0,'native':0,'mutant_reference':0,'mutant_native':0})
     if args.source:report['scope']='parsed experimental source forced ordinary exits; no public Surface nesting'
+    if args.named_results:report['scope']='named result source forced ordinary exits; no public Surface nesting'
 
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
@@ -169,13 +176,12 @@ def main():
                 client='import protocol.vive\n\n'+emit_private(derive(CoreLibrary(path,interface),tree['operation'],tree['arms']),'finish')
             elif mode=='experimental-source':
                 from surface.compiler.operation_source import probe
-                from functools import partial
-                probe = partial(probe, result_mode="positional-control")
                 filename=(source_corpus['mutation_clients'][mutant['id']] if mutant else
                           source_corpus['baseline_clients']['generation' if profile['generation'] else 'settlement'])
-                candidate=HERE/'source'/filename
+                candidate=sources/filename
                 unit=probe(candidate.read_text(),CoreLibrary(path,interface,output_directory=directory),
-                           source_name=str(candidate.relative_to(ROOT)))
+                           source_name=str(candidate.relative_to(ROOT)),
+                           result_mode='named' if args.named_results else 'positional-control')
                 client,mappings=unit.emit()
                 (directory/'client.map.json').write_text(json.dumps(mappings,indent=2)+'\n')
             if mode!='hand-Core':
@@ -197,7 +203,7 @@ def main():
                         report['counts']['mutant_native' if mutant else 'native']+=1
         assert subprocess.check_output(status,cwd=ROOT,text=True).splitlines()==changes
         assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==revision
-        report['status']='passed';validate(report,source=args.source);save();print('PASS:',report['counts'])
+        report['status']='passed';validate(report,source=args.source,named_results=args.named_results);save();print('PASS:',report['counts'])
     except BaseException:
         report['status']='failed';save();raise
 

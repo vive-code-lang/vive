@@ -1,6 +1,6 @@
 {
   "status": "named result clients mapped to unchanged independent forced-exit expectations before receiver extension",
-  "independent_expectations": "../continuations.json",
+  "independent_expectations": "../../continuations.json",
   "baseline_clients": {
     "settlement": "inferred.vive",
     "generation": "generation.vive"
