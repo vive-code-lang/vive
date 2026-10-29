@@ -1,7 +1,8 @@
 # Returning a choice without losing its owners
 
 Status: Core has an executable library control and a separate inline prototype.
-Surface has immediate lexical continuations; a stored owning alternative remains
+Surface has immediate lexical continuations and a qualified existing opaque-owner
+control for a stored Core choice. First-class stored owning alternatives remain
 an unimplemented, separately gated extension. This study connects the layers
 without choosing new syntax or a production representation.
 
@@ -31,6 +32,35 @@ carrier allocation returns the original payload; it must still be settled.
 An anchored `LateAck@slot` can pass through ordinary calls with the same root,
 but cannot become this library's stored generic payload. Independent descriptor
 ownership and a lexical dependency are different contracts.
+
+## Surface control and the cost of the boundary
+
+The [existing-profile Surface control](../../surface/tests/resources/stored-choice/surface/README.md)
+hides Core's stored choice behind one opaque mandatory resource. A monomorphic
+Core facade explicitly settles a refused constructor's original payload and
+provides consuming take/close operations. Surface holds two such owners and
+consumes them in reverse order. This grants no first-class owning sum.
+
+Matching `86bb5764` tools pass 108 physical native observations across both
+lowering strategies: ordinary paths, allocation refusal, a same-type wrong-value
+control and modeled traps while both choices are held. The four source misuse
+neighbors refuse. Real file/socket closes and output sentinels remain observable;
+Reference/intermediate frames and physical async completion remain separate.
+[Retained receipts](results/stored-choice-surface.json).
+
+Complete authored source is 812 cl100k tokens (811 o200k) versus the original
+Core client's 404. The Surface client is 309; the mandatory facade and ABI adapter
+add 503/502. These are [offline inventories](results/stored-choice-source-counts.json),
+with equal shared libraries/observers charged. Selected runtime inputs match,
+but full numeric-domain and trap parity remains open. This comparison is not an
+efficiency acceptance result. It identifies required glue as the next target.
+
+Before extending source admission, compare private generic owner-transition
+bindings, immediate heterogeneous owning outcomes and consuming helper bodies
+against that glue. General lexical cleanup additionally needs an explicit policy
+for both a primary error and a fallible finalizer. Core's inline prototype is a
+separate representation dependency. A bounded read-only design consultation is
+pending; no reviewed recommendation or new syntax is adopted by this note.
 
 ## Four facts the contract must retain
 

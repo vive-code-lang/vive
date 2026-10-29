@@ -22,6 +22,23 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+**Next active slice:** The existing opaque-owner Surface control now passes
+108 actual native observations at `86bb5764`, both inline/shared lowering and
+four source refusals. It uses a monomorphic Core facade and an explicit scalar
+Result adapter. No compiler implementation changed. Its complete inventory is
+812/811 tokens versus 404 Core, before equally charged shared source; selected
+input parity is insufficient for the efficiency gate. See the
+[control guide](tests/resources/stored-choice/surface/README.md).
+
+Retained evidence and tamper checks are in `149cd668`; source accounting in
+`25f727e7`. The last full suite passed 659 tests; two new evidence checks pass.
+Publish this focused control and cost checkpoint, then evaluate the smallest
+binding/ownership experiment that can remove required glue. A read-only Opus
+consultation is running privately; do not treat it as a completed review or
+adopt a recommendation before reading its result. Keep provider/finalizer policy
+explicit and coordinate any paired-spec change with Core's owner.
+
+
 **Active checkpoint:** The stored-owner model passes 12 histories, 27 checkpoints
 and 13 misuses, detecting nine incorrect policies. Its ordinary Core native
 control passes 18 observations plus 18 wrong-value control calls at `bbe75b8d`;

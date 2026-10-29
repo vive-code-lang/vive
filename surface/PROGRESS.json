@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "stored-owner-native-and-declaration-status-qualified",
-    "summary": "Stored-owner oracle and ordinary Core native control qualify at their recorded pins; latest Core replay preserves every observation. Real declaration rejection integration passes31commands. Core owns paired specs and atlas. Next qualify an existing opaque-owner Surface control before broader stored-sum syntax.",
+    "status": "opaque-stored-choice-control-qualified-cost-reduction-next",
+    "summary": "Existing opaque-owner Surface control qualifies108native observations and4source refusals; complete authored source812/811tokens versus404Core is ineligible for the efficiency gate and needs less facade/ABI glue. Read-only design consultation pending; no new source admission.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -306,13 +306,13 @@
       "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Publish focused commits, including the strengthened all-agent Conventional Commit check, and confirm Discord receipts",
-      "Qualify a private Surface control through existing opaque-owner bindings; charge required provider wrappers and preserve constructor-refusal custody",
-      "Use current Core occupancy/call/return evidence in the proposed stored-owner boundary without extending its proof claims; whole-agent minimum2x remains open"
+      "Publish qualified existing-profile control and complete source inventory; no efficiency acceptance claim",
+      "Read and disposition the bounded design review, compare private generic transition bindings, heterogeneous immediate outcomes and consuming helpers before implementing a candidate",
+      "Preserve allocation refusal, finalizer-error policy, exact roots and whole-task costs; coordinate semantic changes and paired specs with Core"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "abd762259002465ad12e229579f45c73047a722f",
+    "published_checkpoint": "edd6256637d4aa5214632c2c4331c279bce6bb16",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -874,6 +874,28 @@
       "surface_rejection_exit": 2,
       "surface_tool_error_exit": 3,
       "artifact_preservation": true
+    },
+    "opaque_stored_choice_control": {
+      "source_and_tools": "86bb576437baef9ce5d32bdeb798a33b009d181c",
+      "guide": "surface/tests/resources/stored-choice/surface/README.md",
+      "evidence": "docs/research/results/stored-choice-surface.json",
+      "source_inventory": "docs/research/results/stored-choice-source-counts.json",
+      "actual_commands": 62,
+      "native_observations": 108,
+      "source_refusals": 4,
+      "surface_tokens": [
+        812,
+        811
+      ],
+      "core_tokens": [
+        404,
+        404
+      ],
+      "reference_execution": false,
+      "new_compiler_admission": false,
+      "full_unit_suite": 659,
+      "additional_evidence_tests": 2,
+      "consultation": "pending read-only Opus design review"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

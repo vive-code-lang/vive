@@ -22,3 +22,32 @@ foreign-provider module. Real Linux descriptors exercise this selected adapter;
 physical async completion, Reference/intermediate-frame coverage and general
 stored-owner syntax remain separate work. No compiler implementation changes
 are required by this experiment.
+
+
+## Qualified execution and complete cost
+
+Matching `86bb5764` tools pass 62 public-tool/Core/build/run receipts and 108
+native observations: 36 baseline calls, 36 wrong-value controls and 36 trap
+controls. The successful paths detect 24 wrong values and 24 two-held traps;
+refusals retain their original sentinel and acquisition-relative close order.
+Both lowering strategies pass all four source rejections.
+[Actual receipts](../../../../../docs/research/results/stored-choice-surface.json).
+
+```sh
+.venv/bin/python surface/tests/resources/stored-choice/surface/check.py \
+  --artifacts .local/stored-surface --lake /path/to/lake \
+  --core-tools-built-from HEAD
+```
+
+The [complete inventory](../../../../../docs/research/results/stored-choice-source-counts.json)
+is 812 cl100k tokens (811 o200k): 309 client, 403/402 facade, 100 adapter.
+The original Core client is 404 tokens. Equal shared source costs 1,938/1,943
+more on each side. This existing-feature control needs about twice the authored
+source. Its selected inputs agree, but its domain/trap contract has not been
+fully paired with the Core control, so it is ineligible for the efficiency gate.
+Retrieval, repairs, actual agent usage and deployment cost remain unmeasured.
+
+Next compare narrowly scoped binding improvements against these complete costs.
+A fallible constructor must preserve its returned input, and a reusable cleanup
+policy must still state what happens if finalization fails. A shorter client
+that shifts required work into a facade is insufficient.
