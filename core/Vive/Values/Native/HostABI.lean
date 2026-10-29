@@ -1,8 +1,9 @@
+import Vive.Values.ByteLayout
 import Vive.Values.ByteRanges.Guards
 import Vive.Values.CLayout
 import Vive.Values.Native.CSignatures
 import Vive.Values.Native.Target
-import Vive.Values.Optimize.LoadRuns
+import Vive.Values.Optimize.LoadRunPlan
 
 /-! Host signatures, argument checks and result publication for native value exports. -/
 namespace Vive.Values.Native
