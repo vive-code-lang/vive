@@ -3,7 +3,7 @@ import container.vive
 # FFmpeg includes the terminating NUL in an odd-length metadata string's
 # declared size, unlike the physical pad following an odd-length SSND.
 table aiff_text_tag u32
-  0x4e414d45 0x41555448 0x28632920 0x414e4e4f
+  be"NAME" be"AUTH" be"(c) " be"ANNO"
 end
 
 private proc aiff_copy in dst:mutbytes at:word src:bytes ok = err =
