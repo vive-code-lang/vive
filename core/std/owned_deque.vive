@@ -875,3 +875,125 @@ missing:
   pack deq cells head
   return err
 end
+
+# In logical ring order, kept originals precede a gap and the unvisited suffix.
+# Only the filter can access the backing while a gap exists.
+resource DequeFilter<T> cells:slots<T> head:word mask:word read:word write:word left:word
+resource DequeFilterVisit<T> scan:DequeFilter<T>
+
+proc deque_filter<T> in deq:Deque<T> scan?:DequeFilter<T> ok scan err deq
+  locals cells:slots<T> head:word mask:word read:word write:word left:word
+  unpack deq cells head
+  slots.capacity mask cells
+  sub mask mask 1
+  slots.len left cells
+  set read head
+  set write head
+  pack scan cells head mask read write left
+  return ok
+end
+
+# Read an original without taking it out of its resident ring slot.
+proc deque_filter_probe<T> in scan:ref<DequeFilter<T>> item?:ref<T>@scan ok = item err =
+  locals cells:ref<slots<T>> field:ref<word> left:word pos:word
+  ref.field field scan left
+  ref.word left field
+  drop field
+  eq left 0 -> exhausted borrow
+borrow:
+  ref.field field scan read
+  ref.word pos field
+  drop field
+  ref.field cells scan cells
+  slots.borrow item cells pos else missing
+  drop cells
+  return ok
+missing:
+  drop cells
+exhausted:
+  return err
+end
+
+# A kept prefix with no removals advances without moving its residents.
+proc deque_filter_keep_current<T> in scan:DequeFilter<T> ok = err =
+  locals cells:slots<T> head:word mask:word read:word write:word left:word
+  unpack scan cells head mask read write left
+  eq left 0 -> refused compare
+compare:
+  eq read write -> advance shift
+shift:
+  slots.move cells read cells write else refused
+advance:
+  add read read 1
+  and read read mask
+  add write write 1
+  and write write mask
+  sub left left 1
+  pack scan cells head mask read write left
+  return ok
+refused:
+  pack scan cells head mask read write left
+  return err
+end
+
+proc deque_filter_next<T> in scan:DequeFilter<T> visit?:DequeFilterVisit<T> item?:T ok visit item err scan
+  locals cells:slots<T> head:word mask:word read:word write:word left:word
+  unpack scan cells head mask read write left
+  eq left 0 -> refused take
+take:
+  slots.take cells read item else refused
+  add read read 1
+  and read read mask
+  sub left left 1
+  pack scan cells head mask read write left
+  pack visit scan
+  return ok
+refused:
+  pack scan cells head mask read write left
+  return err
+end
+
+# A mutable visit accepts the original or a separately produced replacement.
+proc deque_filter_put<T> in visit:DequeFilterVisit<T> item:T scan?:DequeFilter<T> ok scan err visit item
+  locals cells:slots<T> head:word mask:word read:word write:word left:word
+  unpack visit scan
+  unpack scan cells head mask read write left
+  slots.put cells write item else restore
+  add write write 1
+  and write write mask
+  pack scan cells head mask read write left
+  return ok
+restore:
+  pack scan cells head mask read write left
+  pack visit scan
+  return err
+end
+
+# The caller keeps the removed value and settles it independently.
+proc deque_filter_omit<T> in visit:DequeFilterVisit<T> scan?:DequeFilter<T> ok scan err visit
+  unpack visit scan
+  return ok
+end
+
+# Closing early moves only unvisited survivors across the existing gap.
+proc deque_filter_close<T> in scan:DequeFilter<T> deq?:Deque<T> ok deq err scan
+  locals cells:slots<T> head:word mask:word read:word write:word left:word
+  unpack scan cells head mask read write left
+  eq read write -> done remaining
+remaining:
+  eq left 0 -> done move_next
+move_next:
+  slots.move cells read cells write else restore
+  add read read 1
+  and read read mask
+  add write write 1
+  and write write mask
+  sub left left 1
+  jump remaining
+done:
+  pack deq cells head
+  return ok
+restore:
+  pack scan cells head mask read write left
+  return err
+end
