@@ -882,6 +882,23 @@
     ],
     "caller_count": 38
   },
+  "external_codegen": {
+    "source": "Both x86-64 objects were built from the same packed row under Clang 18. The c6 compiler passes the five scalar inputs of its row implementation by value. The 918b compiler passes pointers to those inputs. The exported FFmpeg interface is the same.",
+    "issuers": {
+      "918b011b": {
+        "static_archive_bytes": 9230,
+        "row_object_bytes": 3208,
+        "row_text_section_bytes": 1684,
+        "exported_row_symbol_bytes": 415
+      },
+      "c6a2bfdc": {
+        "static_archive_bytes": 8966,
+        "row_object_bytes": 3008,
+        "row_text_section_bytes": 1572,
+        "exported_row_symbol_bytes": 299
+      }
+    }
+  },
   "source_interventions": {
     "target": "Each isolated variant reissues only the public cyuv_row source and relinks the ordinary official external FFmpeg. The other four provider objects and all original FFmpeg inputs are shared with the positive build.",
     "aura": "The Auravision luma table moves from packet bytes 16\u201331 to 0\u201315.",
@@ -958,6 +975,8 @@
     "upstream_fate": 12,
     "fftools_commands": 72,
     "independent_decoded_bytes": 153446400,
+    "distinct_complete_film_pixel_bytes": 6393600,
+    "counted_bytes": "The six original programs each compare file and stdin output, both normally and with -xerror.",
     "registered_packet_frame_cases": 468,
     "actual_first_last_packet_cases": 48,
     "native_protected_signals": 12,
