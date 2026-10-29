@@ -1,12 +1,12 @@
 # Collection methods
 
-The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. Mutable hash-map iteration cites `0499782b`, hash drains cite `6c3e19c1`, map filtering cites `a7875a9c`, hash-set filtering cites `8db2f8b1`, other hash methods cite `9aa25596`, heap retain cites `bb221c1f`, the two heap shrink entries cite `d87d4b9a`, and the remaining entries cite `a9944a03`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms are outside this count. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
+The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. Mutable hash-map iteration cites `0499782b`, hash drains cite `6c3e19c1`, map filtering cites `a7875a9c`, hash-set filtering cites `8db2f8b1`, other hash methods cite `9aa25596`, ordered map retain cites `33310dfa`, heap retain cites `bb221c1f`, the two heap shrink entries cite `d87d4b9a`, and the remaining entries cite `a9944a03`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms are outside this count. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
 
 | Rust collection | Direct | Limited | Composable | Missing | Unsafe Rust only | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | LinkedList | 9 | 6 | 2 | 1 | 0 | 18 |
 | BinaryHeap | 12 | 9 | 2 | 0 | 0 | 23 |
-| BTreeMap | 7 | 11 | 6 | 6 | 0 | 30 |
+| BTreeMap | 7 | 12 | 6 | 5 | 0 | 30 |
 | HashMap | 4 | 18 | 6 | 4 | 1 | 33 |
 | HashSet | 5 | 21 | 1 | 3 | 0 | 30 |
 | Total | 37 | 65 | 17 | 14 | 1 | 134 |
