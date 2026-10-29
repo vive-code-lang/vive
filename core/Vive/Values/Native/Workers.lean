@@ -1,5 +1,6 @@
 import Vive.Values.Parallel
 import Vive.Values.Native.Emitter
+import Vive.Values.Native.RecordFields
 import Vive.Values.ReferenceHistory
 import Vive.Values.LowWordPlan
 import Vive.Values.WordDemand
