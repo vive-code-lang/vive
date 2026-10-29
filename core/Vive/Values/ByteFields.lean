@@ -60,15 +60,29 @@ private def field? (layouts : List ByteFields) (token : String) : Result (Option
 private def isExtent (token : String) : Bool :=
   token.utf8ByteSize > 7 && token.endsWith ".extent"
 
-private def extentWord (layouts : List ByteFields) (token : String) : Result String := do
+private def extentWord (layouts : List ByteFields) (recordReceiver : String → Bool) (token : String) : Result String := do
   if isExtent token then
-    if let [name, "extent"] := token.splitOn "." then return toString (← named layouts name).extent
+    if let [name, "extent"] := token.splitOn "." then
+      if recordReceiver name then
+        if layouts.any (·.name == name) then
+          throw s!"'{token}' is ambiguous between a record field and a byte-layout extent. Rename the local record or use ref.field"
+        return token
+      return toString (← named layouts name).extent
   return token
 
-private def instruction? (layouts : List ByteFields) (words : List String) : Result (Option (List String)) := do
+private def instruction? (layouts : List ByteFields) (recordReceiver : String → Bool)
+    (words : List String) : Result (Option (List String)) := do
   let command :: args := words | return none
   let usesExtent := args.any isExtent
-  let args ← if usesExtent then args.mapM (extentWord layouts) else pure args
+  let args ← if usesExtent then do
+    let resolve := extentWord layouts
+    match command, args with
+    | "set", [dst, src] => pure [dst, ← resolve recordReceiver src]
+    | "call", callee :: rest =>
+      let (actuals, edges) := rest.span fun arg => arg != "?" && arg != "else" && arg != "->"
+      pure (callee :: ((← actuals.mapM (resolve recordReceiver)) ++ edges))
+    | _, _ => args.mapM (resolve (fun _ => false))
+  else pure args
   match command, args with
   | "bytes.read", dst :: view :: token :: tail =>
     if let some f ← field? layouts token then
@@ -80,12 +94,12 @@ private def instruction? (layouts : List ByteFields) (words : List String) : Res
   return if usesExtent then some (command :: args) else none
 
 /-- Expand only the two byte-field positions and qualified extent literals. -/
-def resolveLine (layouts : List ByteFields) (line : Line) : Result Line := do
+def resolveLine (layouts : List ByteFields) (recordReceiver : String → Bool) (line : Line) : Result Line := do
   if let label :: body := line.words then
     if label.endsWith ":" then
-      let some expanded ← instruction? layouts body | return line
+      let some expanded ← instruction? layouts recordReceiver body | return line
       return { line with words := label :: expanded }
-  let some expanded ← instruction? layouts line.words | return line
+  let some expanded ← instruction? layouts recordReceiver line.words | return line
   return { line with words := expanded }
 
 end ByteFields

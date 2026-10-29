@@ -1,0 +1,18 @@
+import storage
+
+private record FieldSample read key:word tag:word
+
+proc make_field_sample in seed:word sample?:FieldSample ok = sample err =
+  locals key:word tag:word
+  set key seed
+  set tag 31
+  pack sample key tag
+  return ok
+end
+
+proc finish_field_sample in sample:FieldSample sum?:word ok sum err sample
+  locals key:word tag:word
+  unpack sample key tag
+  add sum key tag
+  return ok
+end

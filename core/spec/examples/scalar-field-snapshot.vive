@@ -1,0 +1,18 @@
+import storage
+import scalar-field-owner.vive
+
+private proc consume in sample:FieldSample key:word out?:word ok key out err sample key
+  locals original:word
+  call finish_field_sample sample original ?
+  add out key original
+  return ok
+end
+
+proc field_snapshot_sum in seed:word out?:word ok = out err =
+  locals sample:FieldSample
+  call make_field_sample seed sample ?
+  call consume sample sample.key out else release
+  return ok
+release: drop sample
+  return err
+end

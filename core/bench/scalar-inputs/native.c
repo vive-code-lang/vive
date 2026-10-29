@@ -14,6 +14,8 @@ bool vive_double_bits(uint64_t input, uint64_t *first, uint64_t *second);
 bool vive_windowed(const uint8_t *data, size_t length, uint64_t count, uint64_t *out);
 bool vive_byte_alias(uint8_t *data, size_t length, uint64_t value, uint64_t *out);
 bool vive_record_words(uint64_t input, uint64_t *out);
+bool vive_field_snapshot(uint64_t input, uint64_t *out);
+bool vive_layout_and_local(uint64_t input, uint64_t *out);
 bool vive_counted_prefix(uint64_t stop, uint64_t *out);
 bool vive_weight_sum(uint64_t count, uint64_t *out);
 bool vive_recover_state(uint64_t value, uint64_t *out);
@@ -50,6 +52,8 @@ int main(void) {
     const uint64_t sentinel = 19;
     for (size_t i = 0; i < sizeof words / sizeof *words; i++) {
         uint64_t n = words[i], out = sentinel;
+        assert(vive_field_snapshot(n, &out) && out == 3 * n + 3);
+        assert(vive_layout_and_local(n, &out) && out == 2 * n + 8);
         assert(vive_dynamic_state(n, &out) && out == 6 + 2 * n);
         out = sentinel;
         assert(vive_repeated(n, &out) == (n != 0));

@@ -163,11 +163,16 @@ private def resolveCall (resolve : Resolve) (params : List String) (ln : Line) (
   let (_, spellings) ← nameArg target
   return { ln with resolvedCall := some (← spellings.mapM (resolve params)) }
 
-private def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
+private def appendInstruction (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
   match ln.words with
   | "call" :: target :: args =>
     let line ← resolveCall resolve p.params ln target
-    Syntax.appendCall p line target args
+    Syntax.appendCall records p line target args
+  | ["set", dst, src] =>
+    if records.isEmpty then return { p with body := p.body.push ln }
+    if let some (root, fields) := FieldProjection.path? src then
+      FieldProjection.read records p ln root fields dst
+    else pure { p with body := p.body.push ln }
   | "split.call" :: target :: _ =>
     return { p with body := p.body.push (← resolveCall resolve p.params ln target) }
   | _ => return { p with body := p.body.push ln }
@@ -192,7 +197,7 @@ private def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : L
     else pure line
   return {p with body := p.body ++ lines.toArray, labels := p.labels ++ labels}
 
-private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
+private def appendLine (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
   match ln.words with
   | "parallel" :: rest => appendParallel resolve p ln rest
   | "tabulate" :: config =>
@@ -216,9 +221,9 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc 
       let p := { p with labels := p.labels ++ [(label, p.body.size)] }
       if rest.isEmpty then return p
       if let "parallel" :: ws := rest then return ← appendParallel resolve p ln ws
-      return ← appendInstruction resolve p { ln with words := rest }
+      return ← appendInstruction resolve records p { ln with words := rest }
     if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
-    return ← appendInstruction resolve p ln
+    return ← appendInstruction resolve records p ln
   | [] => return p
 
 private structure Source where
@@ -311,7 +316,7 @@ def readInput (path : System.FilePath) : IO SourceInput := do
 
 private abbrev MapProcedure := MapSpec → String → String → String → Bool → Proc
 
-private def procedure (mapProcedure : MapProcedure) (resolve : Resolve) (fields : List ByteFields)
+private def procedure (mapProcedure : MapProcedure) (resolve : Resolve) (records : List Record) (fields : List ByteFields)
     (file : String) (raw : RawProc) : Result Proc := do
   let loc := raw.header.location
   if let some spec := raw.byteMap then return mapProcedure spec raw.name file loc raw.isPrivate
@@ -320,10 +325,11 @@ private def procedure (mapProcedure : MapProcedure) (resolve : Resolve) (fields 
   if let some symbol := raw.foreignSymbol then
     return { p with foreignSymbol := some symbol, foreignMode := raw.foreignMode }
   if fields.isEmpty then
-    for ln in raw.body do p ← problemAt ln.location (appendLine resolve p ln)
+    for ln in raw.body do p ← problemAt ln.location (appendLine resolve records p ln)
   else
     for ln in raw.body do
-      p ← problemAt ln.location do appendLine resolve p (← ByteFields.resolveLine fields ln)
+      p ← problemAt ln.location do
+        appendLine resolve records p (← ByteFields.resolveLine fields (FieldProjection.recordReceiver p) ln)
   if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
   if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"
   return p
@@ -363,7 +369,7 @@ private def parseLinked (mapProcedure : MapProcedure) (sources : SourceTexts) : 
         if let some args := d.mapArgs then
           problemAt d.header.location (RawProc.expandMap sets d.header d.isPrivate args)
         else pure [d]
-      raw.mapM (procedure mapProcedure resolve fields f.path)
+      raw.mapM (procedure mapProcedure resolve records fields f.path)
     ProcedureScope.checkNames procs
     return ⟨{ records, procs }, fields⟩
 
