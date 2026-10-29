@@ -26,7 +26,8 @@ def qualify(issuer, out):
         build = out / name
         build.mkdir()
         unit = build / "churn_unit.c"
-        unit.write_text(run([tools / "nativeC", "export", src, name, "vive_churn"]))
+        unit.write_text(run([tools / "nativeC", "export", src, name, "vive_churn",
+                             "--trust-foreign-module", src]))
         gold = run([stock, str(mode)], tape)
         (build / "rust.tsv").write_text(gold)
         stock_rows = [tuple(map(int, line.split())) for line in gold.splitlines()]
