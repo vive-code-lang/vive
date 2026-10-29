@@ -31,7 +31,7 @@ The measured lifecycle builds 4,096 or 65,536 keys by alternating ends, executes
 
 From `core/`, run `python3 bench/btree-order/check_replace.py --sanitize` and `lake env lean bench/btree-order/Replace.lean`. To reproduce the release workloads, select Rust 1.88 with `RUSTC` and Clang 18 with `CC`, then run `python3 bench/btree-order/measure_replace.py --out /tmp/vive-set-replace --cpu <free-cpu>`. Omitting `--cpu` runs the digest and allocation controls alone.
 
-The Rust method census covers all 26 stable inherent `BTreeSet` methods in 1.88. It distinguishes directly implemented methods, methods with a narrower query or ownership interface, and operations expressible through another method. An explicit ascending predicate walk supports retain. Append and split at a key still lack direct implementations. Trait methods and methods on iterator types are outside this census. [Operation-by-operation comparison](results/rust-btreeset-1.88.tsv)
+The Rust method census covers all 26 stable inherent `BTreeSet` methods in 1.88. It distinguishes directly implemented methods, methods with a narrower query or ownership interface, and operations expressible through another method. An explicit ascending predicate walk supports retain. The checked set split accepts a borrowed key of the same type. Append is still missing at this revision. Trait methods and methods on iterator types are outside this census. [Operation-by-operation comparison](results/rust-btreeset-1.88.tsv)
 
 ## Splitting at a borrowed key
 
