@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../pnm/text.vive
+
+private foreign trusted nounwind proc set_scale c ff_vive_srt_scale in ctx:word scale:word ok = err =
+private foreign trusted nounwind proc invalid_codec c ff_vive_srt_invalid_codec in ctx:word codec:word ok = err =
+private foreign trusted nounwind proc warn_time c ff_vive_srt_warn_time in ctx:word ordinal:word ok = err =
+private foreign trusted nounwind proc write_piece c ff_vive_srt_write_piece in event:word start:word size:word ok = err =
+private foreign trusted nounwind proc write_data c ff_vive_srt_write_data in event:word ok = err =
+private foreign trusted nounwind proc live_index c ff_vive_srt_live_index in ctx:word ordinal?:word ok = ordinal err =
+private foreign trusted nounwind proc publish_index c ff_vive_srt_publish_index in ctx:word ordinal:word ok = err =
+
+# The ordinal belongs to this AVFormatContext and begins at one on each header.
+proc srt_header in ctx:word codec:word text:word subrip:word ok = err =
+  locals ordinal:word scale:word
+  eq codec text -> accepted sub
+sub: eq codec subrip -> accepted unsupported
+unsupported: call invalid_codec ctx codec ?
+  return err
+accepted: set ordinal 1
+  set scale 1000
+  call set_scale ctx scale ?
+  call publish_index ctx ordinal ?
+  return ok
+end
+
+# Signed division truncates toward zero. The remainder has the numerator's sign.
+private proc srt_div in value:word divisor:word rem:word ok = err =
+  locals sign:word
+  shr sign value 63
+  eq sign 0 -> divide negative
+negative:
+  sub value 0 value
+divide:
+  divmod value rem value divisor ?
+  eq sign 0 -> done restore
+restore:
+  sub value 0 value
+  sub rem 0 rem
+done:
+  return ok
+end
+
+# The registered format uses printf's signed int and widths 1, 2 and 3.
+# Width includes a negative sign and never truncates larger numbers.
+private proc srt_int in dst:mutbytes pos:word value:word width:word ok = err =
+  locals sign:word pad:word
+  sar value value 0 32
+  shr sign value 63
+  set pad width
+  eq sign 0 -> hundreds negative
+negative:
+  bytes.store dst pos 45 ?
+  add pos pos 1
+  sub value 0 value
+  sub pad pad 1
+hundreds:
+  le 3 pad else tens
+  lt value 100 else tens
+  bytes.store dst pos 48 ?
+  add pos pos 1
+tens:
+  le 2 pad else digits
+  lt value 10 else digits
+  bytes.store dst pos 48 ?
+  add pos pos 1
+digits:
+  call pnm_put_uint dst pos value ?
+  return ok
+end
+
+# Minutes and seconds undergo the pinned muxer's int32 narrowing before % 60.
+private proc srt_minsec in dst:mutbytes pos:word stamp:word divisor:word ok = err =
+  locals rem:word modulus:word width:word part:word
+  set part stamp
+  set rem 0
+  call srt_div part divisor rem ?
+  sar part part 0 32
+  set modulus 60
+  call srt_div part modulus rem ?
+  set width 2
+  call srt_int dst pos rem width ?
+  return ok
+end
+
+private proc srt_time in dst:mutbytes pos:word stamp:word ok = err =
+  locals part:word rem:word divisor:word width:word
+  set part stamp
+  set rem 0
+  set divisor 3600000
+  call srt_div part divisor rem ?
+  set width 2
+  call srt_int dst pos part width ?
+  bytes.store dst pos 58 ?
+  add pos pos 1
+  set divisor 60000
+  call srt_minsec dst pos stamp divisor ?
+  bytes.store dst pos 58 ?
+  add pos pos 1
+  set divisor 1000
+  call srt_minsec dst pos stamp divisor ?
+  bytes.store dst pos 44 ?
+  add pos pos 1
+  set part stamp
+  call srt_div part divisor rem ?
+  set width 3
+  call srt_int dst pos rem width ?
+  return ok
+end
+
+private table srt_axis u32
+  0x2058313a 0x2058323a 0x2059313a 0x2059323a # " X1:", " X2:", " Y1:", " Y2:"
+end
+
+private proc srt_position in dst:mutbytes pos:word side:bytes ok = err =
+  locals n:word i:word at:word axis:word lo:word hi:word value:word width:word
+  bytes.len n side
+  bytes.store dst pos 32 ?
+  add pos pos 1
+  set i 0
+  set width 3
+axes:
+  set axis i
+  call srt_axis axis else done
+  bytes.write dst pos u32be axis ?
+  add pos pos 4
+  eq n 16 -> read missing
+read:
+  and lo i 1
+  shl lo lo 3
+  shr hi i 1
+  shl hi hi 2
+  add at lo hi
+  bytes.read value side at u32le ?
+  jump write
+missing:
+  set value 0xffffffff
+write:
+  call srt_int dst pos value width ?
+  add i i 1
+  jump axes
+done:
+  return ok
+end
+
+# Leave the arbitrary packet payload in its existing AVPacket. The host writes
+# the checked prefix, the borrowed bytes verbatim, and the checked blank line.
+proc srt_packet in event:word ctx:word dst:mutbytes side:bytes present:word ordinal:word stamp:word duration:word ok = err =
+  locals pos:word width:word end:word at:word split:word n:word current?:word next:word
+  eq stamp 0x8000000000000000 -> skip duration_ok
+duration_ok:
+  lt 0x7fffffffffffffff duration -> skip emit
+emit:
+  set pos 0
+  set width 1
+  set at ordinal
+  call srt_int dst pos at width ?
+  bytes.store dst pos 10 ?
+  add pos pos 1
+  call srt_time dst pos stamp ?
+  bytes.write dst pos u32be 0x202d2d3e ?
+  add pos pos 4
+  bytes.store dst pos 32 ?
+  add pos pos 1
+  add end stamp duration
+  call srt_time dst pos end ?
+  set split pos
+  eq present 0 -> newline coordinates
+coordinates:
+  call srt_position dst pos side ?
+newline:
+  bytes.store dst pos 10 ?
+  add pos pos 1
+  bytes.write dst pos u16be 0x0a0a ?
+  call write_piece event 0 split ?
+  sub at pos 1
+  sub n at split
+  eq n 0 -> delimiter position
+position: call write_piece event split n ?
+delimiter: call write_piece event at 1 ?
+  call write_data event ?
+  call write_piece event pos 2 ?
+  # An AVIO callback can write another packet before this outer cue finishes.
+  call live_index ctx current ?
+  add next current 1
+  and next next 0xffffffff
+  call publish_index ctx next ?
+  return ok
+skip:
+  call warn_time ctx ordinal ?
+  return ok
+end

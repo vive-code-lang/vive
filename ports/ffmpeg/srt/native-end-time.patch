@@ -1,0 +1,11 @@
+--- a/libavformat/srtenc.c
++++ b/libavformat/srtenc.c
+@@ -73,7 +73,7 @@
+                "Insufficient timestamps in event number %d.\n", srt->index);
+         return 0;
+     }
+-    e = s + d;
++    e = (uint64_t)s + d;
+     avio_printf(avf->pb, "%d\n%02d:%02d:%02d,%03d --> %02d:%02d:%02d,%03d",
+                    srt->index,
+                    (int)(s / 3600000),      (int)(s / 60000) % 60,
