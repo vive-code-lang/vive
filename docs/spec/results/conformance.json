@@ -3,8 +3,8 @@
   "edition": "0.1-draft.62",
   "contract_revision": 64,
   "passed": true,
-  "git_base": "ad38ea5329326a1c1d3ad6d9239eae7e026cb2f6",
-  "reviewed_core_revision": "ad38ea5329326a1c1d3ad6d9239eae7e026cb2f6",
+  "git_base": "36fcf7a4b4f21ea0eb89d5e94bda7c2223911d9f",
+  "reviewed_core_revision": "36fcf7a4b4f21ea0eb89d5e94bda7c2223911d9f",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",

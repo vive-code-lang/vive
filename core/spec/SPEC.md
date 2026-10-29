@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.62 / contract 64.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ad38ea5329326a1c1d3ad6d9239eae7e026cb2f6`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.62 / contract 64.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `36fcf7a4b4f21ea0eb89d5e94bda7c2223911d9f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -485,12 +485,13 @@ Each fallible typed operation requires checked success/failure successors: `-> y
 
 On success the length, capacity and backing stay the same. Each destination element gets the source element’s original bits, including when the ranges overlap. Refusal leaves every element untouched. The checker rejects an active resident loan and all aggregate element types, including a record of words. Resource owners cannot be duplicated. The native implementation checks both extents and uses one `memmove` for a nonempty copy to a different start. One Core instruction has its own fuel cost. [Runnable overlap example](examples/storage-scalar-copy.vive) · [Reference rule and native comparisons](../bench/slice-range-transforms/README.md) · [Checked outcomes](../../docs/spec/results/core-checked-ranges.json)
 
-<a id="scalar-buffer-slice-append"></a>
-#### Appending a borrowed scalar slice
-
 <a id="scalar-buffer-copy-from"></a>
+#### Copying from a disjoint scalar slice
 
 `buffer.copy_from_slice dst first stop src` replaces the initialized interval `[first,stop)` with the complete contents of a disjoint, immutable slice of the same scalar type. It accepts words, f32 and f64. The interval must be in bounds and its length must equal the source length, including for an empty source. Success preserves the source, exterior elements, length, capacity and backing allocation. A refused copy makes no writes. Floating-point payloads are copied bit for bit. A source view of the destination keeps it borrowed, which prevents the exclusive access required by the copy.
+
+<a id="scalar-buffer-slice-append"></a>
+#### Appending a borrowed scalar slice
 
 `buffer.extend_from_slice dst src` appends the complete immutable `slice<T>` to the live prefix of an exclusive `buffer<T>` when its spare capacity suffices. Both operands must have the same scalar element type (`word`, `f32` or `f64`). Success copies the original bits in order, including floating-point payloads. A short destination refuses with its complete original contents. Neither outcome allocates or changes the source. A view of the destination keeps its root borrowed, so the checker rejects that destination even for an empty view. Owned elements and records use the library's element-wise cloning or transfer operations. [Executable example](examples/storage-scalar-slice-append.vive) · [Borrowed-root refusal](examples/storage-slice-append-alias.vive) · [Reference frame theorem](../Vive/Values/Reference/Primitive.lean) · [Scalar and loan probes](../bench/slice-join/bulk/check.py)
 
@@ -1635,6 +1636,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/typed-slice-loans/lexical/swaps.vive](../bench/typed-slice-loans/lexical/swaps.vive) |
 | [core/bench/typed-slice-loans/lexical/shared_swap.vive](../bench/typed-slice-loans/lexical/shared_swap.vive) |
 | [core/Vive/Values/Check/BufferOps.lean](../Vive/Values/Check/BufferOps.lean) |
+| [core/Vive/Values/IR/Declarations.lean](../Vive/Values/IR/Declarations.lean) |
 | [core/Vive/Values/IR/Program.lean](../Vive/Values/IR/Program.lean) |
 | [core/Vive/Values/ExclusiveSlices.lean](../Vive/Values/ExclusiveSlices.lean) |
 | [core/Vive/Values/ExclusiveSliceBounds.lean](../Vive/Values/ExclusiveSliceBounds.lean) |

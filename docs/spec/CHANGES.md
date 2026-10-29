@@ -1256,3 +1256,5 @@ Interface review at `90006b868734b5cebb9375f1af46140106c2e8d9`: Reviewed VC-005 
 Interface review at `ee7dadf2a9550129087f54a46ef66155d1bd12aa`: Reviewed foreign byte-view admission, C parameter mutability, scalar publication and range checks with the current record-position rules and Surface checkpoint.
 
 Interface review at `ad38ea5329326a1c1d3ad6d9239eae7e026cb2f6`: Reviewed disjoint scalar copy and mutable-child swap in the checker, reference machine, native lowering and library. The executable fixtures exercise refusal without writes and a sibling refusal after an earlier committed swap.
+
+Interface review at `36fcf7a4b4f21ea0eb89d5e94bda7c2223911d9f`: Reviewed disjoint scalar copy and checked mutable-child swap on the preserving source, including the raw C0 types, procedure exits and host-view declarations in IR/Declarations. The paired reference keeps the newer model and Surface provider boundaries.

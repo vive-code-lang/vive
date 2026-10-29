@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ad38ea5329326a1c1d3ad6d9239eae7e026cb2f6",
+  "reviewed_commit": "36fcf7a4b4f21ea0eb89d5e94bda7c2223911d9f",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1087,6 +1087,9 @@
       "path": "core/Vive/Values/Check/BufferOps.lean"
     },
     {
+      "path": "core/Vive/Values/IR/Declarations.lean"
+    },
+    {
       "path": "core/Vive/Values/IR/Program.lean"
     },
     {
@@ -1102,5 +1105,5 @@
       "path": "core/spec/examples/storage-mutable-child-swap.vive"
     }
   ],
-  "review_reason": "Reviewed disjoint scalar copy and mutable-child swap in the checker, reference machine, native lowering and library. The executable fixtures exercise refusal without writes and a sibling refusal after an earlier committed swap."
+  "review_reason": "Reviewed disjoint scalar copy and checked mutable-child swap on the preserving source, including the raw C0 types, procedure exits and host-view declarations in IR/Declarations. The paired reference keeps the newer model and Surface provider boundaries."
 }
