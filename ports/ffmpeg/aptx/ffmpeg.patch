@@ -1,0 +1,33 @@
+--- a/configure
++++ b/configure
+@@ -349,2 +349,4 @@
+ 
++  --enable-libvive-aptx-demux use checked raw aptX and aptX HD demuxers [no]
++
+   The following libraries provide various hardware acceleration features:
+@@ -2122,2 +2124,3 @@
+     vulkan_static
++    libvive_aptx_demux
+     whisper
+@@ -7534,2 +7537,4 @@
+ 
++enabled libvive_aptx_demux && { require libvive_aptx_demux aptx_demux.h vive_aptx_block_size -lvive_aptx_demux;
++                                avformat_extralibs="$avformat_extralibs libvive_aptx_demux_extralibs"; }
+ if enabled decklink; then
+--- a/libavformat/aptxdec.c
++++ b/libavformat/aptxdec.c
+@@ -22,2 +22,3 @@
+ 
++#include "config.h"
+ #include "config_components.h"
+@@ -39,2 +40,5 @@
+ 
++#if CONFIG_LIBVIVE_APTX_DEMUX
++#include <aptx_demux_callbacks.h>
++#else
+ static AVStream *aptx_read_header_common(AVFormatContext *s)
+@@ -91,2 +95,4 @@
+ 
++#endif
++
+ static const AVOption aptx_options[] = {

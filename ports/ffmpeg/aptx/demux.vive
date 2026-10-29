@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/aptxdec.c, Copyright (c) 2017 Aurelien Jacobs.
+import ../avformat/packet/read.vive
+
+private foreign trusted nounwind proc new_stream c ff_vive_aptx_new_stream in format:word stream?:word ok = stream err =
+private foreign trusted nounwind proc describe c ff_vive_aptx_describe in format:word stream:word codec:word channels:word block:word start:word ok = err =
+private foreign trusted nounwind proc set_flags c ff_vive_aptx_flags in packet:word flags:word ok = err =
+
+proc aptx_block_size in hd:word size?:word ok = size err =
+  eq hd 0 -> standard high
+standard: set size 4
+  return ok
+high: set size 6
+  return ok
+end
+
+proc aptx_read_header in format:word codec:word hd:word nomem:word status?:word ok = status err =
+  locals stream?:word block?:word channels:word start:word
+  call new_stream format stream ?
+  eq stream 0 -> failed publish
+publish:
+  call aptx_block_size hd block ?
+  set channels 2
+  set start 0
+  call describe format stream codec channels block start ?
+  set status 0
+  return ok
+failed: set status nomem
+  return ok
+end
+
+# av_get_packet marks a positive short read corrupt. A short last packet is
+# still complete when it contains a whole number of aptX blocks.
+private proc finish in item:PacketRead block:word corrupt:word result?:word ok block corrupt result err block corrupt
+  locals packet?:word status?:word flags?:word full:word remainder:word mask:word
+  call ff_packet_take item packet status flags ?
+  lt status 0x8000000000000000 -> received error
+received:
+  divmod full remainder status block ?
+  eq remainder 0 -> clean success
+clean:
+  xor mask corrupt 0xffffffffffffffff
+  and flags flags mask
+  call set_flags packet flags ?
+success: set result 0
+  return ok
+error: set result status
+  return ok
+end
+
+proc aptx_read_packet in io:word packet:word hd:word corrupt:word status?:word ok = status err =
+  locals block?:word size:word pending:PacketRead
+  call aptx_block_size hd block ?
+  shl size block 8
+  call ff_packet_receive io packet size pending ?
+  call finish pending block corrupt status ?
+  return ok
+end
