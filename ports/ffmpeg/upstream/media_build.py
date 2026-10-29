@@ -64,7 +64,7 @@ PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac"
            **{package.feature: package.upstream_patch for package in PACKAGES}}
 PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
 CODEC_PATCHES = ("qtrle_encode",)
-UPSTREAM_FIXES = ("img2dec-local-close", "../avformat/packet/ffmpeg", "subtitle-decoder-header")
+UPSTREAM_FIXES = ("img2dec-local-close", "../avformat/packet/ffmpeg", "subtitle-decoder-header", "srt-readorder", "sami-readorder")
 # Objects with actual calls, used also to refresh dependencies on the external archives.
 PCM_ENDIAN = "_l" if sys.byteorder == "little" else "_b"
 DISC_CALLERS = ("pcm-dvd", "pcm-dvdenc", "pcm-bluray", "pcm-blurayenc")

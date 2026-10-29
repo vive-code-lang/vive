@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../subtitles/scan.vive
+
+private foreign trusted nounwind proc scan_state c ff_vive_html_scan_state in status:word ok = err =
+
+# Return the next font attribute and its bounded value. FFmpeg owns the shared
+# color-name table and the output buffer.
+proc html_attr in text:bytes max:word next?:word kind?:word offset?:word width?:word number?:word ok = next kind offset width number err =
+  locals n:word scan:word p:word size:word code:word value:word magic:word ch:word quoted:word start:word count:word t:word status:word number_pos:word
+  bytes.len n text
+  lt 0 n ?
+  set p 0
+  set code 0
+  set start 0
+  set count 0
+  set value 0
+  set scan 0
+  bytes.read magic text 0 u32be else skip
+  or magic magic 0x20202020
+  eq magic 0x73697a65 -> size_eq face
+face: eq magic 0x66616365 -> face_eq color
+color: eq magic 0x636f6c6f else skip
+  bytes.read t text 4 u16be else skip
+  or t t 0x2000
+  eq t 0x723d else skip
+  set code 2
+  set p 6
+  jump quote
+size_eq: set code 1
+  jump eq_mark
+face_eq: set code 3
+eq_mark: bytes.load ch text 4 else value_bad
+  eq ch 61 else value_bad
+  set p 5
+quote: set quoted 0
+  lt p n else dispatch
+  bytes.load ch text p ?
+  eq ch 34 else dispatch
+  set quoted 1
+  add p p 1
+dispatch: set start p
+  set scan p
+  eq code 1 -> number_value color_value
+number_value: set number_pos p
+  set status 0
+  call subtitle_scan_decimal text number_pos 0 max 0 status value -> parsed refused
+parsed: call scan_state status ?
+  and value value 0xffffffff
+  jump skip
+refused: call scan_state status ?
+  jump value_bad
+value_bad: set code 0
+  jump skip
+color_value: eq code 2 else face_value
+color_sharp: lt p n else last_sharp
+  bytes.load ch text p ?
+  eq ch 35 else last_sharp
+  add p p 1
+  jump color_sharp
+last_sharp: eq p start -> color_tail keep_sharp
+keep_sharp: sub start p 1
+color_tail: lt p n else color_done
+  bytes.load ch text p ?
+  eq ch 34 -> color_done color_space
+color_space: eq ch 32 -> color_done color_gt
+color_gt: eq ch 62 -> color_done color_inc
+color_inc: add p p 1
+  jump color_tail
+color_done: sub count p start
+  jump skip
+face_value: lt p n else face_done
+  bytes.load ch text p ?
+  select.eq size quoted 0 32 34
+  eq ch size -> face_done face_inc
+face_inc: add p p 1
+  jump face_value
+face_done: sub count p start
+  le count 127 -> face_end cap_face
+cap_face: set count 127
+face_end: set scan p
+skip: lt scan n else done
+  bytes.load ch text scan ?
+  add scan scan 1
+  eq ch 32 -> done skip
+done: set next scan
+  set kind code
+  set offset start
+  set width count
+  set number value
+  return ok
+end
+
+# Closing a nested font restores only fields that changed since it opened.
+proc html_restore in face:bytes last:bytes size:word prior_size:word color:word prior_color:word action?:word ok = action err =
+  locals flags:word a:word b:word x:word y:word n:word m:word at:word
+  set flags 0
+  eq size 0 -> colors sz
+sz: eq prior_size 0 -> reset_size changed_size
+reset_size: set flags 1
+  jump colors
+changed_size: select.eq flags size prior_size 0 2
+colors: shr a color 24
+  eq a 0 -> faces last_color
+last_color: shr b prior_color 24
+  eq b 0 -> reset_color changed_color
+reset_color: or flags flags 4
+  jump faces
+changed_color: eq color prior_color -> faces color_value
+color_value: or flags flags 8
+faces: bytes.len n face
+  eq n 0 -> done last_face
+last_face: bytes.len m last
+  eq m 0 -> reset_face shape
+reset_face: or flags flags 16
+  jump done
+shape: eq n m else face_value
+  set at 0
+scan: eq at n -> done chars
+chars: bytes.load x face at ?
+  bytes.load y last at ?
+  eq x y else face_value
+  add at at 1
+  jump scan
+face_value: or flags flags 32
+done: set action flags
+  return ok
+end
