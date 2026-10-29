@@ -1,8 +1,8 @@
 {
   "format": "failure-scope-peer-holdouts-v1",
   "status": "passed",
-  "source_revision": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295",
-  "core_tools_built_from": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295",
+  "source_revision": "534f9b254b692e93ac6f6afe0b3bf1ca222737f9",
+  "core_tools_built_from": "534f9b254b692e93ac6f6afe0b3bf1ca222737f9",
   "native_observations": 72,
   "reference_observations": 36,
   "scope": "Six independent peer-authored histories replayed locally with GCC/Clang O2 and scripted Core Reference; no sanitizer, native-fault recovery, general provider equivalence or public syntax admission is implied by this additional packet.",

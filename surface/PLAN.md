@@ -35,6 +35,14 @@ before guard sharing. The current O2 Surface fixture still has 160 more text
 bytes than its manual Core counterpart. This is an investigation target, not an
 implemented optimization or a production deployment comparison.
 
+Core's incoming draft.66 adds static procedure bindings and declaration-query
+`methodBindings`. Evaluate them as a library reuse tool for the repeated
+provider/adapter part of Surface authoring, with no mandatory dynamic dispatch.
+This is a follow-up investigation: a method's word signature supplies neither
+Surface numeric domains nor a cleanup error policy. Preserve both custody exits,
+selected binding dependencies and provider guards in any closed summary/cache;
+qualify the resulting Surface connector before advertising new source features.
+
 The additional finalizer matrix crosses `keep`/`replace`, primary `Err(0)`/`Err(2)`
 and older cleanup success/refusal. A consuming inner finalizer returning `Err(5)`
 outside Code 0..4 must trap after consuming once, then settle the older owner

@@ -3,7 +3,7 @@
   "status": "passed",
   "base_report": "docs/research/results/failure-scope-experiment.json",
   "baseline_source_and_tools": "b298066ed5a0fe0842e4b2b4a34228be1e788b54",
-  "source_and_tools": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295",
+  "source_and_tools": "534f9b254b692e93ac6f6afe0b3bf1ca222737f9",
   "source_files": [
     "surface/tests/resources/failure-scope/ADMISSION.md",
     "surface/tests/resources/failure-scope/COSTS.md",

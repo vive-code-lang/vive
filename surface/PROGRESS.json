@@ -295,7 +295,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "failure-scope-qualified-costs-recorded-normal-admission-open",
-    "summary": "Both layer plans are updated; isolated failure scopes/shared joins pass 945 native/315 Reference observations, including a fresh merged-Core replay at 3507ed4d. Legacy 279/93 controls and all 24 scope C artifacts are unchanged. The independent six-case Core packet now also passes 72 GCC/Clang and 36 Reference observations locally. All 689 Surface tests pass. Costs and bounded admission review are retained; normal syntax/whole-agent gates stay open.",
+    "summary": "Both layer plans include the Bend findings. Matching draft.66 merged source/tools at 534f9b25 pass 945 native/315 Reference scope cases, legacy 279/93 controls, and all 72 GCC/Clang plus 36 Reference independent holdouts. All 24 scope and three legacy C artifacts are byte-identical; 689 Surface tests and paired spec checks pass. Complete costs and admission review are retained. Normal syntax and the whole-agent gate remain open.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -970,7 +970,7 @@
         "native_text_gain": false
       },
       "merged_core_replay": {
-        "source_and_tools": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295",
+        "source_and_tools": "534f9b254b692e93ac6f6afe0b3bf1ca222737f9",
         "evidence": "docs/research/results/failure-scope-core-reconciled.json",
         "native_observations": 945,
         "reference_observations": 315,
@@ -978,7 +978,9 @@
         "legacy_evidence": "docs/research/results/failure-scope-legacy-reconciled.json",
         "legacy_native_observations": 279,
         "legacy_reference_observations": 93,
-        "build_limit": "Bundled Clang 15 crashed once compiling declarations projection; unchanged-source retry succeeded. Initial local failure log retained."
+        "build_limit": "Latest draft.66 build passed; an earlier draft.65 bundled-Clang object crash recovered on an unchanged-source retry. Failed local log retained.",
+        "core_profile": "draft.66 / contract 68",
+        "legacy_source_and_tools": "534f9b254b692e93ac6f6afe0b3bf1ca222737f9"
       }
     },
     "cross_layer_research": {
@@ -1016,7 +1018,7 @@
         "reported_reference_observations": 36,
         "local_reproduction": true,
         "semantics_review": "Core supports both-exit consumption and invalid-error trapping in this bounded profile; cost and public admission remain separate",
-        "local_source_and_tools": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295",
+        "local_source_and_tools": "534f9b254b692e93ac6f6afe0b3bf1ca222737f9",
         "local_native_observations": 72,
         "local_reference_observations": 36,
         "evidence": "docs/research/results/failure-scope-peer-holdouts.json",

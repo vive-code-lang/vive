@@ -22,6 +22,30 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+The latest integrated Core is draft.66 / contract 68. Matching `534f9b25`
+source/tools pass 945 native and 315 scripted Reference scope observations,
+the legacy 279/93 control observations, and all 72 GCC/Clang plus 36 Reference
+independent holdouts. All 24 scope and three legacy emitted C artifacts remain
+byte-identical. All 689 Surface tests and paired static spec checks pass.
+
+The isolated `keep`/`replace` experiment and shared cleanup joins are qualified
+for those finite histories. Normal source admission remains closed. The complete
+cost inventory records about 2.09–2.18x comment-free main-client compression,
+while charging shared fixture source leaves ratios around 0.90. Whole-agent
+cost, compiler timing and general resource guarantees remain open.
+
+Next execute the positive admission-neighbor bodies, then coordinate the paired
+standalone loader/API/context admission with Core. Continue matched closed
+retrieval/edit measurements and the bounded numeric-fact pilot; never remove
+provider guards or change frozen expectations to improve a ratio.
+
+- [Qualified experiment and receipts](tests/resources/failure-scope/README.md)
+- [Complete cost inventory](tests/resources/failure-scope/COSTS.md)
+- [Admission review](tests/resources/failure-scope/ADMISSION.md)
+- [Independent holdouts](tests/resources/failure-scope/peer-holdouts/README.md)
+
+## Checkpoint lineage
+
 Published Surface checkpoint: `cdf7bb2c`. The existing opaque-owner Surface control
 passes 108 native observations, two lowering strategies and four source refusals
 at `86bb5764`. Complete authored source costs 812/811 tokens versus 404 Core;
