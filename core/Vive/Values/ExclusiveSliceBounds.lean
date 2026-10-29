@@ -52,4 +52,27 @@ theorem exchange_resident {first count i size : UInt64}
   rw [exchange_buffer_at root (show readArg slots (.lit (first+i)) = .ok (first+i) from rfl) incoming]
   simp [IndexedBuffer.exchange,exactIndex,show first.toNat+i.toNat < cells.size by omega]
 
+/-- Swapping two valid child offsets permutes the original residents. A cell
+    outside the child keeps its original value, including in a sibling. -/
+theorem swap_child_residents {first count i j size : UInt64} {cells : Array α}
+    (span : first.toNat + count.toNat ≤ size.toNat) (left : i < count) (right : j < count)
+    (length : cells.size = size.toNat) :
+    ∃ updated, IndexedBuffer.swap cells (first+i).toNat (first+j).toNat = some updated ∧
+      updated.Perm cells ∧ ∀ k, k < first.toNat ∨ first.toNat + count.toNat ≤ k →
+        updated[k]? = cells[k]? := by
+  obtain ⟨ei, hi⟩ := translated_index span left
+  obtain ⟨ej, hj⟩ := translated_index span right
+  have a : (first+i).toNat < cells.size := length ▸ hi
+  have b : (first+j).toNat < cells.size := length ▸ hj
+  let updated := cells.swap _ _ a b
+  have step : IndexedBuffer.swap cells (first+i).toNat (first+j).toNat = some updated := by
+    simp [IndexedBuffer.swap, a, b, updated]
+  refine ⟨updated, step, IndexedBuffer.swap_perm step, ?_⟩
+  intro k exterior
+  have ilt := UInt64.lt_iff_toNat_lt.mp left
+  have jlt := UInt64.lt_iff_toNat_lt.mp right
+  have ni : k ≠ (first+i).toNat := by omega
+  have nj : k ≠ (first+j).toNat := by omega
+  simp [updated, Array.getElem?_swap, ni, nj, Ne.symm ni, Ne.symm nj]
+
 end Vive.Values.ExclusiveSlices
