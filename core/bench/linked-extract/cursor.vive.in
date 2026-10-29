@@ -17,7 +17,7 @@ restore:
 decide:
   eq bit 0 -> keep take
 keep:
-  call list_cursor_step<word> cur 0 -> next bad
+  call list_cursor_step<word> cur 0 -> next close
 take:
   call list_cursor_remove<word> cur item else bad
   mul sum sum 33
