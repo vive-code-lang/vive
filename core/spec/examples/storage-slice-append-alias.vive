@@ -1,0 +1,16 @@
+import storage
+
+proc alias in dest:buffer<word> ok = err =
+  locals root:ref<buffer<word>> view:slice<word>
+  ref.local root dest
+  slice.open view root 0 0 else close_root
+  buffer.extend_from_slice dest view else close_view
+  drop view
+  drop root
+  return ok
+close_view:
+  drop view
+close_root:
+  drop root
+  return err
+end

@@ -461,7 +461,7 @@ The two members of a private `paired` position may each be anchored to an immuta
 | Word selection | `select.eq dst a b yes no`, `select.lt`, `select.le`; choose a word without a source branch. All operands must be live, and are read before an aliased destination is assigned. |
 | Structural moves | `move src dst`, `drop value`, `pack record fields...`, `unpack record fields...`; ownership moves rather than duplicates |
 | Owned words | `owner.new`, `owner.from`, `owner.grow`, `owner.store`, `owner.load`, `owner.len`; checked allocation/index outcomes and non-consuming length |
-| Initialized prefix | `buffer.init`, `buffer.reserve`, `buffer.shrink_to`, `buffer.len`, `buffer.capacity`, `buffer.put`, `buffer.take`, `buffer.exchange`, `buffer.swap`, `buffer.copy_within`, `buffer.extend_within`, `buffer.release_empty` |
+| Initialized prefix | `buffer.init`, `buffer.reserve`, `buffer.shrink_to`, `buffer.len`, `buffer.capacity`, `buffer.put`, `buffer.take`, `buffer.exchange`, `buffer.swap`, `buffer.copy_within`, `buffer.extend_within`, `buffer.extend_from_slice`, `buffer.release_empty` |
 | Compaction cursor | `compact.open`, `compact.len`, `compact.next`, `compact.next_back`, `compact.keep`, `compact.last`, `compact.close`; retain selected elements and close contiguous live storage |
 | Sparse owned slots | `slots.init`, `slots.reserve`, `slots.len`, `slots.capacity`, `slots.find`, `slots.mask`, `slots.has`, `slots.put`, `slots.take`, `slots.move`, `slots.move_within`, `slots.release_empty` |
 | Scoped access | `slice.open`, `slice.len`, `slice.get` for typed ranges; `span.open`, `span.len`, `span.load`, `bytes.len`, `bytes.load`, `bytes.read`, `bytes.store`, `bytes.write`; `ref.local`, `buffer.borrow`, `slots.borrow`, `ref.field`, `ref.word`, `ref.len`, `ref.load` under VC-005 |
@@ -476,6 +476,11 @@ Each fallible typed operation requires checked success/failure successors: `-> y
 `buffer.copy_within buf first stop dest` copies the original elements at indices `[first,stop)` to the range beginning at `dest`. It requires exclusive access to an initialized `buffer<word>`, `buffer<f32>` or `buffer<f64>`. `first`, `stop` and `dest` count elements. The operation succeeds when `first ≤ stop ≤ length`, `dest ≤ length` and `stop − first ≤ length − dest`. An empty copy can start or end at `length`. An out-of-range position refuses even when the copy would otherwise do nothing.
 
 On success the length, capacity and backing stay the same. Each destination element gets the source element’s original bits, including when the ranges overlap. Refusal leaves every element untouched. The checker rejects an active resident loan and all aggregate element types, including a record of words. Resource owners cannot be duplicated. The native implementation checks both extents and uses one `memmove` for a nonempty copy to a different start. One Core instruction has its own fuel cost. [Runnable overlap example](examples/storage-scalar-copy.vive) · [Reference rule and native comparisons](../bench/slice-range-transforms/README.md) · [Checked outcomes](../../docs/spec/results/core-checked-ranges.json)
+
+<a id="scalar-buffer-slice-append"></a>
+#### Appending a borrowed scalar slice
+
+`buffer.extend_from_slice dst src` appends the complete immutable `slice<T>` to the live prefix of an exclusive `buffer<T>` when its spare capacity suffices. Both operands must have the same scalar element type (`word`, `f32` or `f64`). Success copies the original bits in order, including floating-point payloads. A short destination refuses with its complete original contents. Neither outcome allocates or changes the source. A view of the destination keeps its root borrowed, so the checker rejects that destination even for an empty view. Owned elements and records use the library's element-wise cloning or transfer operations. [Executable example](examples/storage-scalar-slice-append.vive) · [Borrowed-root refusal](examples/storage-slice-append-alias.vive) · [Reference frame theorem](../Vive/Values/Reference/Primitive.lean) · [Scalar and loan probes](../bench/slice-join/bulk/check.py)
 
 <a id="buffer-contraction"></a>
 
