@@ -1,0 +1,60 @@
+import storage
+
+resource FillItem payload:owner
+
+proc make_item in tag:word item?:FillItem ok = item err =
+  locals data:owner tail:word
+  xor tail tag 90
+  owner.from data tag tail ?
+  pack item data
+  return ok
+end
+
+proc item_tag in item:ref<FillItem> tag:word ok = err =
+  locals data:ref<owner>
+  ref.field data item payload
+  ref.load tag data 0 else failed
+  drop data
+  return ok
+failed:
+  drop data
+  return err
+end
+
+# One clone_from reuses the original allocation; the other creates a replacement.
+proc assign_item in old:FillItem seed:ref<FillItem> kind:word ok = err =
+  locals tag:word tail:word data:owner other:FillItem
+  set tag 0
+  call item_tag seed tag else refused
+  eq kind 1 -> reuse replace
+reuse:
+  xor tail tag 90
+  unpack old data
+  owner.store data 0 tag else restore
+  owner.store data 1 tail else restore
+  pack old data
+  return ok
+replace:
+  call make_item tag other else refused
+  unpack old data
+  drop data
+  move other old
+  return ok
+restore:
+  pack old data
+refused:
+  return err
+end
+
+proc settle in item:FillItem h:word ok h err h
+  locals data:owner tag:word
+  unpack item data
+  owner.load tag data 0 else failed
+  mul h h 33
+  add h h tag
+  drop data
+  return ok
+failed:
+  drop data
+  return err
+end
