@@ -2,6 +2,7 @@ import Vive.Values.ByteLayout
 import Vive.Values.Aliases
 import Vive.Values.Check.ByteMap
 import Vive.Values.Check.Arguments
+import Vive.Values.FieldProjection
 import Vive.Values.Check.BufferOps
 import Vive.Values.Check.SparseOps
 import Vive.Values.Check.Parameters
@@ -177,14 +178,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     return .borrowLocal (← localRef d a (slotAt d src).ty) src
   | ["ref.field", a, b, field] =>
     let src ← i b
-    let .named name args ← refElem d src | throw "ref.field requires a reference to a record"
-    let record ← findRecord p name
-    if record.isHostOwned then throw s!"opaque host type '{name}' has no projected fields"
-    unless record.canReadFieldFrom (some d.origin) field do
-      throw s!"record '{name}' is private to its module"
-    let fields := record.fieldsAt args
-    let some index := fields.findIdx? (·.name == field) | throw s!"'{name}' has no field '{field}'"
-    return .borrowField (← localRef d a fields[index]!.ty) src index
+    let (index, ty) ← FieldProjection.field p.records d.origin (← refElem d src) field
+    return .borrowField (← localRef d a ty) src index
   | ["ref.word", a, b] => return .readRef (← dst a) (← typedSlot d b (.ref .word))
   | ["ref.len", a, b] => return .len (← dst a) (← typedSlot d b (.ref .owner))
   | ["ref.load", a, b, index] => return .load (← dst a) (← typedSlot d b (.ref .owner)) (← w index)
