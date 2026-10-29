@@ -179,9 +179,9 @@ refused:
   return err
 end
 
-# Extraction transfers the original item. The successor is also returned for
-# a cursor positioned at a removed node.
-private proc list_extract<T> in entries:slots<T> links:owner first:word last:word free:word node:word right:word item?:T ok = item err =
+# Unlink a live node and thread its handle into the free chain. The caller
+# transfers the element separately when it is still in the arena.
+private proc list_unlink in links:owner first:word last:word free:word node:word right:word ok = err =
   locals index:word at:word left:word
   eq node 0 -> absent choose
 choose:
@@ -192,6 +192,15 @@ choose:
   owner.load right links at else absent
   call list_connect links first last left right else absent
   owner.store links at free else absent
+  return ok
+absent:
+  return err
+end
+
+private proc list_extract<T> in entries:slots<T> links:owner first:word last:word free:word node:word right:word item?:T ok = item err =
+  locals index:word
+  call list_unlink links first last free node right else absent
+  sub index node 1
   slots.take entries index item else absent
   set free node
   return ok
@@ -351,6 +360,69 @@ retained:
   pack list entries links first last top free
   pack visit list node
   return err
+end
+
+# The extract walk suspends at one live element while the caller evaluates
+# its predicate. Keeping advances right; extraction returns the original
+# mutated item already held by the caller and unlinks that node.
+private record ListExtractIf<T> cursor:ListCursor<T>
+
+proc list_extract_if<T> in list:LinkedList<T> scan?:ListExtractIf<T> ok scan err list
+  locals cur:ListCursor<T>
+  call list_cursor<T> list 0 cur ?
+  pack scan cur
+  return ok
+end
+
+proc list_extract_next<T> in scan:ListExtractIf<T> visit?:ListVisit<T> item?:T ok visit item err scan
+  locals cur:ListCursor<T>
+  unpack scan cur
+  call list_cursor_open<T> cur visit item else end_of_list
+  return ok
+end_of_list:
+  pack scan cur
+  return err
+end
+
+proc list_extract_keep<T> in visit:ListVisit<T> item:T scan?:ListExtractIf<T> ok scan err visit item
+  locals list:LinkedList<T> entries:slots<T> links:owner first:word last:word top:word free:word node:word right:word index:word cur:ListCursor<T>
+  unpack visit list node
+  unpack list entries links first last top free
+  set right 0
+  call list_neighbor links node 1 right else retained
+  sub index node 1
+  slots.put entries index item else retained
+  pack list entries links first last top free
+  pack cur list right
+  pack scan cur
+  return ok
+retained:
+  pack list entries links first last top free
+  pack visit list node
+  return err
+end
+
+proc list_extract_take<T> in visit:ListVisit<T> scan?:ListExtractIf<T> ok scan err visit
+  locals list:LinkedList<T> entries:slots<T> links:owner first:word last:word top:word free:word node:word right:word cur:ListCursor<T>
+  unpack visit list node
+  unpack list entries links first last top free
+  set right 0
+  call list_unlink links first last free node right else retained
+  pack list entries links first last top node
+  pack cur list right
+  pack scan cur
+  return ok
+retained:
+  pack list entries links first last top free
+  pack visit list node
+  return err
+end
+
+proc list_extract_close<T> in scan:ListExtractIf<T> list?:LinkedList<T> ok list err scan
+  locals cur:ListCursor<T> node:word
+  unpack scan cur
+  unpack cur list node
+  return ok
 end
 
 private proc list_swap<T> in a:LinkedList<T> b:LinkedList<T> ok = err =

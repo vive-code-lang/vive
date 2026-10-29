@@ -1,0 +1,33 @@
+import @LIBRARY@
+
+@WORKER@
+
+proc measure_extract in n:word mask:word limit:word digest?:word ok = digest err =
+  locals list:LinkedList<word> i:word item:word
+  add i n 1
+  call list_init<word> list i ?
+  set i 0
+fill:
+  lt i n else extract
+  add item i 1
+  call list_push_back<word> list item else failed
+  add i i 1
+  jump fill
+extract:
+  set digest 0
+  call measure_walk list mask limit digest else bad_digest
+drain:
+  call list_pop_front<word> list item else done
+  mul digest digest 33
+  xor digest digest item
+  drop item
+  jump drain
+done:
+  drop list
+  return ok
+bad_digest:
+  drop digest
+failed:
+  drop list
+  return err
+end
