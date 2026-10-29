@@ -106,7 +106,13 @@ for name,(reason,body) in fixtures.items():
 proc=sp.run([bins/'nativeC','export',core/'std/utf8_borrow.vive','utf8_from_bytes','vive_raw'],text=True,capture_output=True)
 assert proc.returncode==1 and 'value entry needs a non-generic procedure' in proc.stderr,proc.stderr
 refusals['scoped_host']=proc.stderr.strip()
-q=dict(source=run(['git','-C',core,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
+programs={}
+for name in ('vive','nativeC'):
+    exe=bins/name
+    notes=run(['readelf','-n',exe]).splitlines()
+    build_id,=(line.split('Build ID:',1)[1].strip() for line in notes if 'Build ID:' in line)
+    programs[name]=dict(path=str(exe),build_id=build_id,bytes=exe.stat().st_size)
+q=dict(source=run(['git','-C',core,'rev-parse','HEAD']).strip(),issuer_checkout=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),issuer_programs=programs,
        rust=version,checked=checked,stock=stock,native=profiles,reference=reference,refusals=refusals)
 (out/'qualification.json').write_text(json.dumps(q,indent=2)+'\n')
 print(q)
