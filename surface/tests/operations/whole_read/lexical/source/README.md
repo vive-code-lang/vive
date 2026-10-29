@@ -32,3 +32,20 @@ controls, provider-edit repairs, original whole-source refusals and all earlier
 custody boundaries. Count the actual fixture wrapper and shared handlers; source
 compression is unmeasured until these parsed clients execute through the normal
 Core and native receivers. Shared public specs remain with Core's current owner.
+
+## Parser checkpoint
+
+`operation_lexical_source.py` implements this isolated parser and elaborator.
+Both frozen sources produce the same independently specified typed boundary and
+Core body. The seventeen source refusals pass; separate unit controls cover
+provider reorder/rename repair, a newly borrowed ambient buffer, divergent
+refusal retention, a common returned caller duty, same-type word swaps, source
+locations and authored/expanded limits. These are parser/metadata checks;
+actual parsed-source native qualification is the next receiver step.
+
+The header currently spells only additional roles anchored to the one exact
+root. A second root and unanchored extra inputs remain outside this spelling.
+Context records all resolved calls, formal order, local bindings, literals and
+untouched caller roles. Changes to those facts remain visible even when the
+outer API has identical types. This is not provider-implementation freshness.
+Read the [review disposition](REVIEW.md) before broadening inference or admission.

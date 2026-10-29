@@ -11,6 +11,13 @@ from .operation_calls import BoundOperation, Formal, NAME, Operation, Slot, proj
 from .operation_literals import specialize
 
 
+class InputPlanError(ValueError):
+    """Keep the failing selector index for a source-level diagnostic."""
+    def __init__(self, index, message):
+        super().__init__(message)
+        self.index = index
+
+
 @dataclass(frozen=True)
 class Call:
     bound: BoundOperation
@@ -52,24 +59,27 @@ def derive(library, operation, arms, *, result_words=(), local_words_first=False
     if not isinstance(extra_inputs, (tuple, list)) or len(extra_inputs) + len(slots) > 256:
         raise ValueError('additional inputs require a sequence within 256 frame slots')
     incoming = []
-    for item in extra_inputs:
-        if not isinstance(item, dict) or set(item) != {'name', 'operation', 'formal', 'anchor'}:
-            raise ValueError('an additional input requires a name, operation, formal and exact anchor')
-        name = identifier(item['name'])
-        if name in slots:
-            raise ValueError('additional input cannot shadow an existing frame role')
-        provider = project(library, identifier(item['operation']))
-        selected_formal = [f for f in provider.formals if f.name == identifier(item['formal'])]
-        if len(selected_formal) != 1 or not selected_formal[0].entry:
-            raise ValueError('additional input must select a checked incoming formal')
-        formal = selected_formal[0]
-        if formal.name == provider.root:
-            raise ValueError('additional slice roots require a separate profile')
-        anchor = root if formal.anchor else None
-        if item['anchor'] != (root.name if anchor else None):
-            raise ValueError('additional input must bind the exact retained root')
-        slots[name] = Slot(name, formal.core_type, anchor)
-        incoming.append(name)
+    for index, item in enumerate(extra_inputs):
+        try:
+            if not isinstance(item, dict) or set(item) != {'name', 'operation', 'formal', 'anchor'}:
+                raise ValueError('an additional input requires a name, operation, formal and exact anchor')
+            name = identifier(item['name'])
+            if name in slots:
+                raise ValueError('additional input cannot shadow an existing frame role')
+            provider = project(library, identifier(item['operation']))
+            selected_formal = [f for f in provider.formals if f.name == identifier(item['formal'])]
+            if len(selected_formal) != 1 or not selected_formal[0].entry:
+                raise ValueError('additional input must select a checked incoming formal')
+            formal = selected_formal[0]
+            if formal.name == provider.root:
+                raise ValueError('additional slice roots require a separate profile')
+            anchor = root if formal.anchor else None
+            if item['anchor'] != (root.name if anchor else None):
+                raise ValueError('additional input must bind the exact retained root')
+            slots[name] = Slot(name, formal.core_type, anchor)
+            incoming.append(name)
+        except ValueError as error:
+            raise InputPlanError(index, str(error)) from error
     if not isinstance(result_words, (tuple, list)):
         raise ValueError('declared word results require an ordered sequence')
     if len(result_words)+len(slots) > 256:
