@@ -577,7 +577,7 @@ failed:
 end
 
 # Distinct payloads survive comparisons that use only the projected rank.
-private proc split_rank in n:word shape:word i:word rank?:word ok = rank err =
+proc split_rank in n:word shape:word i:word rank?:word ok = rank err =
   locals at:word raw:word quotient:word
   eq shape 0 -> ascending other
 ascending:
