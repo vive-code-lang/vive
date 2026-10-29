@@ -1,0 +1,79 @@
+import storage
+
+private proc load_words in input:bytes offset:word n:word cap:word vec?:buffer<@T@> ok = vec err =
+  locals i:word at:word bits:word item:@T@
+  buffer.init vec cap ?
+  set i 0
+fill:
+  lt i n else done
+  add at offset i
+  shl at at 3
+  bytes.read bits input at u64le else discard
+  @FROM_BITS@
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+done:
+  return ok
+bad_item:
+  drop item
+discard:
+  drop vec
+  return err
+end
+
+private proc write_words in out:mutbytes offset:word vec:buffer<@T@> ok = err =
+  locals i:word at:word bits:word item:@T@
+  buffer.len i vec
+drain:
+  eq i 0 -> done take
+take:
+  buffer.take vec item else discard
+  @TO_BITS@
+  drop item
+  sub i i 1
+  add at offset i
+  shl at at 3
+  bytes.write out at u64le bits else discard
+  jump drain
+done:
+  drop vec
+  return ok
+discard:
+  drop vec
+  return err
+end
+
+proc append_case in input:bytes out:mutbytes n:word cap:word m:word first:word count:word result?:word ok = result err =
+  locals dst:buffer<@T@> backing:buffer<@T@> root:ref<buffer<@T@>> view:slice<@T@> length:word flag:word
+  call load_words input 0 n cap dst ?
+  call load_words input n m m backing else bad_dst
+  ref.local root backing
+  slice.open view root first count -> opened invalid
+opened:
+  buffer.extend_from_slice dst view -> copied refused
+copied:
+  set flag 1
+  jump end_view
+refused:
+  set flag 0
+end_view:
+  drop view
+  jump close_root
+invalid:
+  set flag 2
+close_root:
+  drop root
+  buffer.len length dst
+  call write_words out 0 dst else bad_backing
+  call write_words out cap backing ?
+  shl result length 2
+  or result result flag
+  return ok
+bad_backing:
+  drop backing
+  return err
+bad_dst:
+  drop dst
+  return err
+end
