@@ -1,0 +1,73 @@
+import @LIBRARY@
+
+# The native, Rust and C++ callers build the same nested rows outside the measured call.
+private proc cost_row in base:word width:word row?:Vector<word> ok = row err =
+  locals i:word value:word
+  buffer.init row width ?
+  set i 0
+fill:
+  lt i width else done
+  add value base i
+  add value value 1
+  buffer.put row value else failed
+  add i i 1
+  jump fill
+done:
+  return ok
+failed:
+  drop row
+  return err
+end
+
+@GENERIC@
+
+proc measure_join in count:word width:word gap:word digest?:word ok = digest err =
+  locals rows:Vector<Vector<word>> row:Vector<word> sep:Vector<word> dest:Vector<word> root:ref<Vector<Vector<word>>> sep_root:ref<Vector<word>> view:slice<Vector<word>> between:slice<word> i:word base:word value:word
+  buffer.init rows count ?
+  set i 0
+fill:
+  lt i count else separator
+  mul base i width
+  call cost_row base width row else bad_rows
+  buffer.put rows row else bad_row
+  add i i 1
+  jump fill
+separator:
+  mul base count width
+  call cost_row base gap sep else bad_rows
+  ref.local root rows
+  slice.open view root 0 count else bad_root
+  ref.local sep_root sep
+  slice.open between sep_root 0 gap else bad_sep
+  call @JOIN@ view between dest else absent
+  buffer.len digest dest
+drain:
+  buffer.take dest value else done
+  mul digest digest 33
+  xor digest digest value
+  drop value
+  jump drain
+done:
+  drop dest
+  drop between
+  drop sep_root
+  drop view
+  drop root
+  drop sep
+  drop rows
+  return ok
+absent:
+  drop between
+bad_sep:
+  drop sep_root
+  drop view
+bad_root:
+  drop root
+  drop sep
+  jump bad_rows
+bad_row:
+  drop row
+bad_rows:
+  drop rows
+  return err
+end

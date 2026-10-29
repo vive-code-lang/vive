@@ -1,0 +1,37 @@
+private proc @WORKER@ in rows:slice<Vector<Duty>> sep:slice<Duty> fail:word output?:Vector<Duty> report?:word ok = output report err =
+  locals scan:@SCAN@<Duty>@ORIGIN@ slot:@SLOT@<Duty>@ORIGIN@ item:ref<Duty> clone:Duty visits:word status:word settled:word
+  call @OPEN@<Duty> @ROOTS@ scan ?
+  set visits 0
+  set status 1
+  set settled 0
+next:
+  call @NEXT@<Duty> @ROOTS@ scan slot item else finish
+  eq visits fail -> interrupted copy
+copy:
+  add visits visits 1
+  call clone_duty item clone -> cloned alloc_failed
+cloned:
+  drop item
+  call @PUT@<Duty> @ROOTS@ slot clone scan -> next put_failed
+put_failed:
+  call settle_duty clone settled -> refused refused
+interrupted:
+  add visits visits 1
+  set status 2
+  drop item
+  jump cancel
+alloc_failed:
+  drop item
+refused:
+  set status 3
+cancel:
+  call @RETRY@<Duty> @ROOTS@ slot scan -> partial cancel
+finish:
+  call @FINISH@<Duty> @ROOTS@ scan output -> complete partial
+partial:
+  call @PARTIAL@<Duty> @ROOTS@ scan output -> complete partial
+complete:
+  shl report visits 3
+  or report report status
+  return ok
+end

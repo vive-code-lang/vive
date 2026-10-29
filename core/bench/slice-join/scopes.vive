@@ -1,0 +1,60 @@
+import ../../std/slice.vive
+
+private record Position anchored slice<word> i:word
+private record Cursor paired left right left:Position right:Position
+
+private proc start in a:slice<word> b:slice<word> pos?:Cursor@a&b ok = pos err =
+  locals left:Position@a right:Position@b i:word j:word
+  set i 0
+  set j 0
+  pack left i
+  pack right j
+  pack pos left right
+  return ok
+end
+
+private proc read_pair in a:slice<word> b:slice<word> pos:Cursor@a&b result?:word ok a b result err a b
+  locals left:Position@a right:Position@b i:word j:word x:ref<word> y:ref<word> first:word last:word
+  unpack pos left right
+  unpack left i
+  unpack right j
+  slice.get x a i else empty
+  ref.word first x
+  drop x
+  slice.get y b j else empty
+  ref.word last y
+  drop y
+  mul result first 100
+  add result result last
+  return ok
+empty:
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals vec:Vector<word> root:ref<Vector<word>> a:slice<word> b:slice<word> pos:Cursor@a&b v:word
+  buffer.init vec 2 ?
+  set v 5
+  buffer.put vec v else failed
+  set v 11
+  buffer.put vec v else failed
+  ref.local root vec
+  slice.open a root 0 1 else bad_root
+  slice.open b root 1 1 else bad_a
+  call start a b pos else bad_b
+  call read_pair a b pos result else bad_b
+  drop b
+  drop a
+  drop root
+  drop vec
+  return ok
+bad_b:
+  drop b
+bad_a:
+  drop a
+bad_root:
+  drop root
+failed:
+  drop vec
+  return err
+end

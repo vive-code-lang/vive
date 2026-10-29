@@ -33,12 +33,13 @@ def Record.pairIndices? (r : Record) : Option (Nat × Nat) := do
   guard (left != right)
   return (← r.fields.findIdx? (·.name == left), ← r.fields.findIdx? (·.name == right))
 
+/-- Each member retains its own exact view. A slice root names the descriptor
+    slot itself, as it does for a single position. -/
 def Record.pairRoots? (r : Record) (records : List Record) (args : List Ty) : Option (Ty × Ty) := do
   let (left, right) ← r.pairIndices?
   let fields := r.fieldsAt args
   let a ← fields[left]!.ty.scopeRoot? records
   let b ← fields[right]!.ty.scopeRoot? records
-  guard (!(a matches .slice _) && !(b matches .slice _))
   return (a, b)
 
 inductive ScopedRoots where

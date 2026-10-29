@@ -1,0 +1,152 @@
+import @LIBRARY@
+import @DUTY@
+import @ITER@
+
+private proc close_row in row:Vector<Duty> sum:word ok sum err sum
+  locals iter:VectorIntoIter<Duty> item:Duty
+start:
+  call vector_into_iter<Duty> row iter -> take start
+take:
+  call vector_into_next<Duty> iter item else release
+  call settle_duty item sum -> take take
+release:
+  call vector_into_release_empty<Duty> iter -> done take
+done:
+  return ok
+end
+
+private proc close_rows in rows:Vector<Vector<Duty>> sum:word ok sum err sum
+  locals iter:VectorIntoIter<Vector<Duty>> row:Vector<Duty>
+start:
+  call vector_into_iter<Vector<Duty>> rows iter -> take start
+take:
+  call vector_into_next<Vector<Duty>> iter row else release
+  call close_row row sum -> take take
+release:
+  call vector_into_release_empty<Vector<Duty>> iter -> done take
+done:
+  return ok
+end
+
+private proc owned_row in base:word length:word row?:Vector<Duty> ok = row err =
+  locals i:word tag:word item:Duty sum:word
+  buffer.init row length ?
+  set i 0
+  set sum 0
+fill:
+  lt i length else done
+  add tag base i
+  add tag tag 1
+  call open_duty tag item else failed
+  buffer.put row item else bad_item
+  add i i 1
+  jump fill
+done:
+  return ok
+bad_item:
+  call settle_duty item sum -> failed failed
+failed:
+  call close_row row sum -> refused refused
+refused:
+  return err
+end
+
+private proc owned_rows in shape:word n:word rows?:Vector<Vector<Duty>> ok = rows err =
+  locals i:word base:word shift:word length:word row:Vector<Duty> sum:word
+  buffer.init rows n ?
+  set i 0
+  set sum 0
+fill:
+  lt i n else done
+  shl shift i 1
+  shr length shape shift
+  and length length 3
+  add base i 1
+  shl base base 8
+  call owned_row base length row else failed
+  buffer.put rows row else bad_row
+  add i i 1
+  jump fill
+done:
+  return ok
+bad_row:
+  call close_row row sum -> failed failed
+failed:
+  call close_rows rows sum -> refused refused
+refused:
+  return err
+end
+
+@WORKERS@
+
+private proc write_owners in out:mutbytes vec:ref<Vector<Duty>> length?:word ok = length err =
+  locals index:word offset:word tag:word item:ref<Duty>
+  buffer.len length vec
+  set index 0
+write:
+  lt index length else done
+  buffer.borrow item vec index else bad
+  call duty_tag item tag else bad_item
+  drop item
+  shl offset index 3
+  bytes.write out offset u64le tag else bad
+  drop tag
+  add index index 1
+  jump write
+done:
+  return ok
+bad_item:
+  drop item
+bad:
+  drop length
+  return err
+end
+
+proc held_trace in out:mutbytes mode:word shape:word n:word first:word count:word gap:word fail:word result?:word ok = result err =
+  locals rows:Vector<Vector<Duty>> sep:Vector<Duty> dest:Vector<Duty> root:ref<Vector<Vector<Duty>>> sep_root:ref<Vector<Duty>> output:ref<Vector<Duty>> view:slice<Vector<Duty>> between:slice<Duty> total:word report:word size:word sum:word
+  set sum 0
+  call owned_rows shape n rows ?
+  add total gap 2
+  call owned_row 16384 total sep else bad_rows
+  ref.local root rows
+  slice.open view root first count else bad_root
+  ref.local sep_root sep
+  slice.open between sep_root 1 gap else bad_sep
+  eq mode 0 -> concat joined
+concat:
+  call clone_concat view between fail dest report -> ready failed
+joined:
+  call clone_join view between fail dest report -> ready failed
+ready:
+  ref.local output dest
+  call write_owners out output size else bad_output
+  drop output
+  shl result size 32
+  or result result report
+  call close_row dest sum -> good good
+good:
+  drop between
+  drop sep_root
+  drop view
+  drop root
+  call close_row sep sum -> good_rows good_rows
+good_rows:
+  call close_rows rows sum -> done done
+done:
+  return ok
+bad_output:
+  drop output
+  call close_row dest sum -> failed failed
+failed:
+  drop between
+bad_sep:
+  drop sep_root
+  drop view
+bad_root:
+  drop root
+  call close_row sep sum -> bad_rows bad_rows
+bad_rows:
+  call close_rows rows sum -> refused refused
+refused:
+  return err
+end

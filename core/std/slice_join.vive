@@ -1,0 +1,263 @@
+import slice.vive
+
+# Both states keep the source slice live until the destination is returned.
+# A pending slot accepts exactly one caller-provided clone of the borrowed item.
+private record SliceConcat<T> anchored slice<Vector<T>> dest:Vector<T> row:word index:word remaining:word
+private record SliceConcatSlot<T> anchored slice<Vector<T>> dest:Vector<T> row:word index:word remaining:word
+
+private proc joined_length<T> in rows:slice<Vector<T>> gap:word size?:word ok = size err =
+  locals count:word row:word length:word next:word high:word vec:ref<Vector<T>>
+  slice.len count rows
+  eq count 0 -> empty separators
+separators:
+  sub row count 1
+  mulhi high row gap
+  eq high 0 else refused
+  mul size row gap
+  set row 0
+scan:
+  lt row count else done
+  slice.get vec rows row else refused_size
+  buffer.len length vec
+  drop vec
+  add next size length
+  le size next else refused_size
+  set size next
+  add row row 1
+  jump scan
+empty:
+  set size 0
+done:
+  return ok
+refused_size:
+  drop size
+refused:
+  return err
+end
+
+proc slice_concat<T> in rows:slice<Vector<T>> scan?:SliceConcat<T>@rows ok = scan err =
+  locals dest:Vector<T> row:word index:word count:word gap:word
+  set gap 0
+  call joined_length<T> rows gap count ?
+  buffer.init dest count ?
+  set row 0
+  set index 0
+  pack scan dest row index count
+  return ok
+end
+
+proc slice_concat_next<T> in rows:slice<Vector<T>> scan:SliceConcat<T>@rows slot?:SliceConcatSlot<T>@rows item?:ref<T>@rows ok rows slot item err rows scan
+  locals dest:Vector<T> row:word index:word count:word vec:ref<Vector<T>>
+  unpack scan dest row index count
+  eq count 0 -> done next
+next:
+  slice.get vec rows row else done
+  buffer.borrow item vec index -> found advance
+advance:
+  drop vec
+  add row row 1
+  set index 0
+  jump next
+found:
+  drop vec
+  pack slot dest row index count
+  return ok
+done:
+  pack scan dest row index count
+  return err
+end
+
+proc slice_concat_put<T> in rows:slice<Vector<T>> slot:SliceConcatSlot<T>@rows clone:T scan?:SliceConcat<T>@rows ok rows scan err rows slot clone
+  locals dest:Vector<T> row:word index:word count:word
+  unpack slot dest row index count
+  buffer.put dest clone else refused
+  add index index 1
+  sub count count 1
+  pack scan dest row index count
+  return ok
+refused:
+  pack slot dest row index count
+  return err
+end
+
+proc slice_concat_retry<T> in rows:slice<Vector<T>> slot:SliceConcatSlot<T>@rows scan?:SliceConcat<T>@rows ok rows scan err rows slot
+  locals dest:Vector<T> row:word index:word count:word
+  unpack slot dest row index count
+  pack scan dest row index count
+  return ok
+end
+
+proc slice_concat_finish<T> in rows:slice<Vector<T>> scan:SliceConcat<T>@rows vec?:Vector<T> ok rows vec err rows scan
+  locals row:word index:word remaining:word
+  unpack scan vec row index remaining
+  eq remaining 0 else pending
+  return ok
+pending:
+  pack scan vec row index remaining
+  return err
+end
+
+proc slice_concat_into_partial<T> in rows:slice<Vector<T>> scan:SliceConcat<T>@rows vec?:Vector<T> ok rows vec err rows scan
+  locals row:word index:word remaining:word
+  unpack scan vec row index remaining
+  return ok
+end
+
+# A separator is inserted between adjacent rows, even when either row is empty.
+proc slice_join_words in rows:slice<Vector<word>> sep:slice<word> dest?:Vector<word> ok = dest err =
+  locals count:word size:word gap:word row:word i:word len:word inner:ref<Vector<word>> value:ref<word> word:word
+  slice.len gap sep
+  call joined_length<word> rows gap size ?
+  buffer.init dest size ?
+  slice.len count rows
+  set row 0
+next:
+  lt row count else done
+  set i 0
+  eq row 0 -> open separator
+separator:
+  lt i gap else open
+  slice.get value sep i else discard
+  ref.word word value
+  drop value
+  buffer.put dest word else bad_word
+  add i i 1
+  jump separator
+open:
+  slice.get inner rows row else discard
+  buffer.len len inner
+  set i 0
+copy:
+  lt i len else next_row
+  buffer.borrow value inner i else bad_inner
+  ref.word word value
+  drop value
+  buffer.put dest word else bad_inner_word
+  add i i 1
+  jump copy
+next_row:
+  drop inner
+  add row row 1
+  jump next
+done:
+  return ok
+bad_inner_word:
+  drop word
+bad_inner:
+  drop inner
+  jump discard
+bad_word:
+  drop word
+discard:
+  drop dest
+  return err
+end
+
+# The paired state keeps both original descriptors live, including an empty
+# separator. A borrowed item can come from either root.
+private record JoinRows<T> anchored slice<Vector<T>> row:word index:word
+private record JoinSeparator<T> anchored slice<T> index:word
+private record SliceJoin<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:Vector<T> remaining:word in_gap:word
+private record SliceJoinSlot<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:Vector<T> remaining:word in_gap:word
+
+proc slice_join<T> in rows:slice<Vector<T>> sep:slice<T> scan?:SliceJoin<T>@rows&sep ok = scan err =
+  locals left:JoinRows<T>@rows right:JoinSeparator<T>@sep dest:Vector<T> remaining:word gap:word row:word index:word offset:word in_gap:word
+  slice.len gap sep
+  call joined_length<T> rows gap remaining ?
+  buffer.init dest remaining ?
+  set row 0
+  set index 0
+  set offset 0
+  set in_gap 0
+  pack left row index
+  pack right offset
+  pack scan left right dest remaining in_gap
+  return ok
+end
+
+proc slice_join_next<T> in rows:slice<Vector<T>> sep:slice<T> scan:SliceJoin<T>@rows&sep slot?:SliceJoinSlot<T>@rows&sep item?:ref<T>@rows|sep ok rows sep slot item err rows sep scan
+  locals left:JoinRows<T>@rows right:JoinSeparator<T>@sep dest:Vector<T> remaining:word row:word index:word offset:word in_gap:word inner:ref<Vector<T>>
+  unpack scan left right dest remaining in_gap
+  unpack left row index
+  unpack right offset
+  eq remaining 0 -> done next
+next:
+  eq in_gap 0 -> from_row gap_item
+from_row:
+  slice.get inner rows row else done
+  buffer.borrow item inner index -> found end_row
+found:
+  drop inner
+  jump ready
+end_row:
+  drop inner
+  add row row 1
+  set index 0
+  set offset 0
+  set in_gap 1
+gap_item:
+  slice.get item sep offset -> ready end_gap
+end_gap:
+  set in_gap 0
+  jump from_row
+ready:
+  pack left row index
+  pack right offset
+  pack slot left right dest remaining in_gap
+  return ok
+done:
+  pack left row index
+  pack right offset
+  pack scan left right dest remaining in_gap
+  return err
+end
+
+proc slice_join_put<T> in rows:slice<Vector<T>> sep:slice<T> slot:SliceJoinSlot<T>@rows&sep clone:T scan?:SliceJoin<T>@rows&sep ok rows sep scan err rows sep slot clone
+  locals left:JoinRows<T>@rows right:JoinSeparator<T>@sep dest:Vector<T> remaining:word row:word index:word offset:word in_gap:word
+  unpack slot left right dest remaining in_gap
+  buffer.put dest clone else refused
+  sub remaining remaining 1
+  eq in_gap 0 -> advance_row advance_gap
+advance_row:
+  unpack left row index
+  add index index 1
+  pack left row index
+  jump ready
+advance_gap:
+  unpack right offset
+  add offset offset 1
+  pack right offset
+ready:
+  pack scan left right dest remaining in_gap
+  return ok
+refused:
+  pack slot left right dest remaining in_gap
+  return err
+end
+
+proc slice_join_retry<T> in rows:slice<Vector<T>> sep:slice<T> slot:SliceJoinSlot<T>@rows&sep scan?:SliceJoin<T>@rows&sep ok rows sep scan err rows sep slot
+  locals left:JoinRows<T>@rows right:JoinSeparator<T>@sep dest:Vector<T> remaining:word in_gap:word
+  unpack slot left right dest remaining in_gap
+  pack scan left right dest remaining in_gap
+  return ok
+end
+
+proc slice_join_finish<T> in rows:slice<Vector<T>> sep:slice<T> scan:SliceJoin<T>@rows&sep dest?:Vector<T> ok rows sep dest err rows sep scan
+  locals left:JoinRows<T>@rows right:JoinSeparator<T>@sep remaining:word in_gap:word
+  unpack scan left right dest remaining in_gap
+  eq remaining 0 else pending
+  drop left
+  drop right
+  return ok
+pending:
+  pack scan left right dest remaining in_gap
+  return err
+end
+
+proc slice_join_into_partial<T> in rows:slice<Vector<T>> sep:slice<T> scan:SliceJoin<T>@rows&sep dest?:Vector<T> ok rows sep dest err rows sep scan
+  locals left:JoinRows<T>@rows right:JoinSeparator<T>@sep remaining:word in_gap:word
+  unpack scan left right dest remaining in_gap
+  drop left
+  drop right
+  return ok
+end
