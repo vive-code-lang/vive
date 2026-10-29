@@ -5,6 +5,44 @@ import Vive.Values.Reference.Machine
 /-! A checked join gives the two workers independent caller slots. -/
 namespace Vive.Values.Reference.ParallelReturn
 
+private theorem whole_call_of_read (ins : Option Instr) (message : String)
+    (read : (do
+      let some (.step (.call n ts xs []) y f) := ins | throw message
+      return (n, ts, xs, y, f) : Result _) = .ok (name, types, slots, yes, no)) :
+    ins = some (.step (.call name types slots []) yes no) := by
+  split at read
+  next => cases read; rfl
+  next => contradiction
+
+private theorem successful_bind {x : Result α} {k : α → Result β} (done : (x >>= k) = .ok result) :
+    ∃ value, x = .ok value ∧ k value = .ok result := by
+  cases x with
+  | error _ => contradiction
+  | ok a => exact ⟨a, rfl, done⟩
+
+/-- Every accepted fork names one whole-argument left call and the same right call
+    on both left outcomes. The successors come directly from the checked procedure. -/
+theorem site_calls (q : CheckedProc) (pc : Nat) (s : Parallel.Site) (admitted : Parallel.site q pc = .ok s) :
+    s.gate = pc ∧ q.code[pc]? = some (.step .joinStart s.leftPC s.unstarted) ∧
+    (∃ types, q.code[s.leftPC]? = some (.step (.call s.left.name types s.left.slots []) s.rightYes s.rightNo)) ∧
+    (∃ types, q.code[s.rightYes]? = some (.step (.call s.right.name types s.right.slots []) s.both s.leftOnly) ∧
+      q.code[s.rightNo]? = some (.step (.call s.right.name types s.right.slots []) s.rightOnly s.neither)) := by
+  unfold Parallel.site at admitted
+  split at admitted
+  next _ leftPC unstarted gate =>
+    obtain ⟨⟨left, lt, xs, ry, rn⟩, leftCall, fromLeft⟩ := successful_bind admitted
+    obtain ⟨⟨right, ts, ys, both, leftOnly⟩, rightYes, fromRight⟩ := successful_bind fromLeft
+    obtain ⟨⟨again, us, zs, rightOnly, neither⟩, rightNo, accepted⟩ := successful_bind fromRight
+    simp only [bind, Except.bind, pure, Except.pure] at accepted
+    split at accepted <;> rename_i equal <;> try contradiction
+    simp only [Bool.and_eq_true, beq_iff_eq] at equal
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := equal
+    repeat (split at accepted <;> try contradiction)
+    cases accepted
+    exact ⟨rfl, gate, ⟨lt, whole_call_of_read (q.code[leftPC]?) _ leftCall⟩,
+      ⟨ts, whole_call_of_read (q.code[ry]?) _ rightYes, whole_call_of_read (q.code[rn]?) _ rightNo⟩⟩
+  next => contradiction
+
 private abbrev writes (slots : Slots) (updates : List (Nat × Option Value)) : Slots :=
   updates.foldl (fun state update => state.set! update.1 update.2) slots
 
@@ -55,6 +93,39 @@ theorem worker_machine_return (program : Checked) (policy : RunPolicy) (caller w
       .ok (.next {caller with pc := if ok then yes else no, slots} rest mem) := by
   simp [Machine.advance, returned, restoreParents, pure, Except.pure]
 
+/-- Entering a resolved ordinary worker creates the continuation that restores its
+    result on either exit. The worker may change memory before it returns. -/
+def WorkerFrame (program : Checked) (policy : RunPolicy) (caller : Machine.Frame)
+    (arm : Parallel.Arm) (yes no : Nat) : Prop :=
+  ∀ (callee : CheckedProc), Machine.findProc program arm.name = .ok callee →
+    callee.decl.foreignSymbol.isSome = false →
+    ∀ (stack : List Machine.Continuation) (mem : Memory), ∃ saved,
+      Machine.advance program policy caller stack mem =
+        .ok (.next (Machine.frame callee ((arm.slots.map fun i => caller.slots[i]!).toArray)) (saved :: stack) mem) ∧
+      ∀ (worker : Machine.Frame) (current : Memory) (ok : Bool), worker.proc.code[worker.pc]? = some (.ret ok) →
+        Machine.advance program policy worker (saved :: stack) current =
+          .ok (.next { caller with
+            pc := if ok then yes else no
+            slots := restoreArgs (moveArgs caller.slots arm.slots) arm.slots worker.slots } stack current)
+
+private theorem whole_worker_frame (caller : Machine.Frame)
+    (call : caller.proc.code[caller.pc]? = some (.step (.call arm.name types arm.slots []) yes no)) :
+    WorkerFrame program policy caller arm yes no := by
+  intro callee resolved ordinary stack mem
+  refine ⟨⟨{caller with slots := moveArgs caller.slots arm.slots}, arm.slots, [], yes, no⟩, ?_, ?_⟩
+  · simp [Machine.advance, call, prepare_empty, resolved, ordinary, bind, Except.bind, pure, Except.pure]
+  · intro worker current ok returned
+    exact worker_machine_return program policy caller worker arm stack current yes no returned
+
+/-- The checked site itself supplies all three source calls. Each actual call creates
+    its saved frame, including the right worker after either outcome from the left. -/
+theorem site_worker_frames (caller : Machine.Frame) (admitted : Parallel.site caller.proc gate = .ok site) :
+    WorkerFrame program policy {caller with pc := site.leftPC} site.left site.rightYes site.rightNo ∧
+    WorkerFrame program policy {caller with pc := site.rightYes} site.right site.both site.leftOnly ∧
+    WorkerFrame program policy {caller with pc := site.rightNo} site.right site.rightOnly site.neither := by
+  obtain ⟨_, _, ⟨_, left⟩, ⟨_, rightYes, rightNo⟩⟩ := site_calls _ _ _ admitted
+  exact ⟨whole_worker_frame _ left, whole_worker_frame _ rightYes, whole_worker_frame _ rightNo⟩
+
 /-- The caller slots are independent of the order in which a checked site's workers
     publish their results. Either may replace or consume any of its own captures. -/
 theorem worker_returns_commute (site : Parallel.Site) (caller left right : Slots) :
@@ -84,5 +155,15 @@ theorem unstarted (program : Checked) (policy : RunPolicy) (f : Machine.Frame)
     (site : f.proc.code[f.pc]? = some (.step .joinStart yes no)) (denied : policy.admitParallel = false) :
     Machine.advance program policy f stack mem = .ok (.next {f with pc := no} stack mem) := by
   simp [Machine.advance, site, runOp, denied, bind, Except.bind, pure, Except.pure]
+
+/-- Admission identifies the actual dispatch instruction, including both the
+    first worker and the untouched caller's unstarted continuation. -/
+theorem site_dispatch (program : Checked) (policy : RunPolicy) (caller : Machine.Frame)
+    (admitted : Parallel.site caller.proc caller.pc = .ok site) (stack : List Machine.Continuation) (mem : Memory) :
+    Machine.advance program policy caller stack mem =
+      .ok (.next {caller with pc := if policy.admitParallel then site.leftPC else site.unstarted} stack mem) := by
+  have gate := (site_calls _ _ _ admitted).2.1
+  cases allowed : policy.admitParallel <;>
+    simp [Machine.advance, gate, runOp, allowed, bind, Except.bind, pure, Except.pure]
 
 end Vive.Values.Reference.ParallelReturn
