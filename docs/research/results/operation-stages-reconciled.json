@@ -1,0 +1,79 @@
+{
+  "status": "passed",
+  "format": "lossless normalized command/observation replay",
+  "source_and_tools": "3ac27ee90a5e54574cceef93f71f0a3885b7bae1",
+  "working_changes": [],
+  "profiles": [
+    {
+      "profile": "staged-core",
+      "base_report": "docs/research/results/staged-whole-read-core.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "staged-units",
+      "base_report": "docs/research/results/staged-whole-read-surface-units.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "whole-boundary",
+      "base_report": "docs/research/results/operation-composition-public-boundaries.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "ambient",
+      "base_report": "docs/spec/results/nested-public/ambient.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "ambient-refusal",
+      "base_report": "docs/spec/results/nested-public/ambient-refusal.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "edits",
+      "base_report": "docs/spec/results/nested-public/edits.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "explicit",
+      "base_report": "docs/spec/results/nested-public/explicit.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "forced",
+      "base_report": "docs/spec/results/nested-public/forced.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "generation",
+      "base_report": "docs/spec/results/nested-public/generation.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "inferred",
+      "base_report": "docs/spec/results/nested-public/inferred.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "ordering",
+      "base_report": "docs/spec/results/nested-public/ordering.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "split",
+      "base_report": "docs/spec/results/nested-public/split.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "split-refusal",
+      "base_report": "docs/spec/results/nested-public/split-refusal.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "tools",
+      "base_report": "docs/spec/results/nested-public/tools.json",
+      "update_legacy_source": true
+    }
+  ],
+  "limits": "Actual fresh runs after Core checker/native changes through fe576dfb. Every normalized command and observation equals its retained base, with only the source/tool pins (and embedded legacy source pin) changed. No new grammar, source-lock refresh, whole-agent gate or physical I/O claim."
+}
