@@ -22,6 +22,7 @@ import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.ByteMoveRuns
 import Vive.Values.Optimize.RepeatedStores
 import Vive.Values.Optimize.IndexedFill
+import Vive.Values.Optimize.BytePredicateRun
 import Vive.Values.SlotUse
 import Vive.Values.Optimize.CounterCycles
 import Vive.Values.Optimize.LoadRunPlan
@@ -326,6 +327,20 @@ private def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : S
     String.intercalate " " (stores ++ advance) ++ " " ++ go row.finish ++ " } } "
   return fast ++ Statement.mark (label row.head ++ "_scalar") ++ " " ++ original
 
+private def Emitter.bytePredicateRun (e : Emitter) (p : BytePredicateRun.Plan) : Statement := Id.run do
+  let index := e.place p.index
+  let view := e.place p.view
+  let bound := e.arg p.limit
+  let packed := fun byte => "UINT64_C(" ++ toString (BytePredicateRun.broadcast byte).toNat ++ ")"
+  let test := "(word & " ++ packed p.mask.bits ++ ") != " ++ packed p.mask.value
+  return Statement.whenTarget countedSpeed (Statement.text (String.intercalate "\n" [
+    "{", "  const uint64_t stop = " ++ bound ++ " < " ++ view ++ ".len ? " ++ bound ++ " : " ++ view ++ ".len;",
+    "  while (" ++ index ++ " <= stop && stop - " ++ index ++ " >= 8) {",
+    "    uint64_t word; (memcpy)(&word, " ++ view ++ ".data + (size_t)" ++ index ++ ", sizeof word);",
+    "    if (" ++ test ++ ") break;",
+    "    " ++ index ++ " += 8; " ++ e.place p.byte ++ " = " ++ view ++ ".data[(size_t)" ++ index ++ " - 1];",
+    "  }", "}"]))
+
 private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWords) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := [])
@@ -371,7 +386,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
     let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
     let stmt := match ins with
       | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. =>
-        (IndexedFill.find? e.proc i).elim stmt fun loop => e.indexedFill loop stmt
+        let stmt := (IndexedFill.find? e.proc i).elim stmt fun loop => e.indexedFill loop stmt
+        (BytePredicateRun.find? e.proc i).elim stmt fun run => e.bytePredicateRun run ++ "\n" ++ stmt
       | _ => stmt
     let stmt := match packed with
       | some plan => if plan.head == i then e.packedPrefix plan.body plan.spec.input stmt else stmt

@@ -1,0 +1,73 @@
+"""Compare word scans with scalar Core, including live cursors, terminal bytes and short-view writes."""
+import argparse
+from pathlib import Path
+import runpy
+import tempfile
+
+here = Path(__file__).resolve().parent
+check = runpy.run_path(str(here.parent / "fixed-byte-bounds/check.py"))["check"]
+
+def source(name, test, bump_first):
+    predicate = f"  {test} -> {'head' if bump_first else 'bump'} done\n"
+    bump = "  add i i 1\n"
+    tail = bump + predicate if bump_first else predicate + "bump:\n" + bump + "  jump head\n"
+    return f"""proc {name} in data:mutbytes stop:word start:word out?:word ok = out err =
+  locals i:word byte:word value:word
+  set i start
+  set byte 231
+head:
+  lt i stop -> load done
+load:
+  bytes.load byte data i else short
+{tail}done:
+  shl out i 8
+  xor out out byte
+  return ok
+short:
+  and value i 255
+  bytes.store data 0 value ?
+  return err
+end
+"""
+
+def cases(name, seed, accepts, bump_first):
+    for size in (0,7,8,9,16,25):
+        for miss in (*range(size),size):
+            data = bytearray([seed] * size)
+            if miss < size:
+                data[miss] = next(x for x in range(256) if not accepts(x))
+            for start, stop in ((0,size),(1,size),(2, size+1),(size,0)):
+                result = None
+                after = data.copy()
+                i, byte = start, 231
+                while i < stop:
+                    if i >= size:
+                        if size: after[0] = i & 255
+                        break
+                    byte = data[i]
+                    if bump_first: i += 1
+                    if not accepts(byte):
+                        result = i << 8 ^ byte
+                        break
+                    if not bump_first: i += 1
+                else:
+                    result = i << 8 ^ byte
+                yield name,bytes(data),stop,start,result,bytes(after)
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cc",default="cc")
+    args = parser.parse_args()
+    variants = (("low","lt byte 128",65,lambda b:b<128,True),
+                ("upper","lt 191 byte",231,lambda b:b>=192,False),
+                ("padding","eq byte 37",37,lambda b:b==37,True),
+                ("unaligned_limit","le byte 132",127,lambda b:b<=132,False))
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        program = work/"runs.vive"
+        program.write_text("import storage\n" + "".join(source(name,test,bump) for name,test,_,_,bump in variants))
+        rows = [row for name,_,seed,accepts,bump in variants for row in cases(name,seed,accepts,bump)]
+        check(here.parents[2], args.cc, work, program, rows)
+
+if __name__ == "__main__":
+    main()
