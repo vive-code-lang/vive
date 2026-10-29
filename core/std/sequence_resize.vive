@@ -142,3 +142,29 @@ refused:
   pack edit ring seed left
   return err
 end
+
+# Words have no clone or destructor effect. Reserve once, then append the value
+# directly without opening a seed loan for each destination.
+proc vector_resize_words in vec:Vector<word> target:word value:word ok = err =
+  locals len:word needed:word item:word
+  buffer.len len vec
+  lt len target -> grow shorten
+grow:
+  sub needed target len
+  call vector_reserve<word> vec needed else refused
+write:
+  set item value
+  buffer.put vec item else no_slot
+  add len len 1
+  lt len target -> write done
+shorten:
+  eq len target -> done truncate
+truncate:
+  call vector_truncate<word> vec target else refused
+done:
+  return ok
+no_slot:
+  drop item
+refused:
+  return err
+end

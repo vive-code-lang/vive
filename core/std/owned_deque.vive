@@ -700,6 +700,45 @@ absent:
   return err
 end
 
+# A repeated word can be written directly into the reserved tail. The head
+# still determines both physical runs if the tail crosses the allocation end.
+proc deque_resize_words in deq:Deque<word> target:word value:word ok = err =
+  locals cells:slots<word> head:word len:word need:word cap:word mask:word pos:word item:word
+  call deque_len<word> deq len else refused
+  lt len target -> grow shorten
+grow:
+  sub need target len
+  call deque_reserve<word> deq need else refused
+  unpack deq cells head
+  slots.capacity cap cells
+  sub mask cap 1
+  add pos head len
+  and pos pos mask
+write:
+  set item value
+  slots.put cells pos item else no_slot
+  sub need need 1
+  eq need 0 -> pack advance
+advance:
+  add pos pos 1
+  and pos pos mask
+  jump write
+pack:
+  pack deq cells head
+  return ok
+shorten:
+  eq len target -> done truncate
+truncate:
+  call deque_truncate<word> deq target else refused
+done:
+  return ok
+no_slot:
+  drop item
+  pack deq cells head
+refused:
+  return err
+end
+
 proc deque_clear<T> in deq:Deque<T> ok = err =
   locals zero:word cells:slots<T> head:word
   set zero 0
