@@ -40,8 +40,46 @@ theorem tail_destination (head cap next pos : Nat) (valid : head ≤ pos) (resid
   dsimp
   omega
 
+/-- At a descending cut, higher suffix elements have moved by `gap`.
+    Their original, non-overwritten cells are vacant. -/
+private def suffixState (old : Nat → Option α) (cap gap cut i : Nat) : Option α :=
+  if cut + gap ≤ i ∧ i < cap + gap then old (i - gap)
+  else if cut ≤ i ∧ i < cap then none
+  else old i
+
+/-- Every individual move has a live original source and a vacant destination.
+    The post-state at the next cut changes only those two custody slots. -/
+theorem suffix_move (old : Nat → Option α) (cap gap pos : Nat) (held : α)
+    (source : old pos = some held) (resident : pos < cap) (growth : 0 < gap)
+    (outside : ∀ i, cap ≤ i → old i = none) :
+    let before := suffixState old cap gap (pos + 1)
+    before pos = some held ∧ before (pos + gap) = none ∧
+      ∀ i, suffixState old cap gap pos i =
+        if i = pos + gap then before pos else if i = pos then none else before i := by
+  dsimp only
+  have original : suffixState old cap gap (pos + 1) pos = some held := by
+    simp [suffixState, show ¬(pos + 1 + gap ≤ pos) by omega, source]
+  have vacant : suffixState old cap gap (pos + 1) (pos + gap) = none := by
+    by_cases inside : pos + gap < cap
+    · simp [suffixState, show ¬ (pos + 1 + gap ≤ pos + gap) by omega,
+        show pos + 1 ≤ pos + gap by omega, inside]
+    · simp [suffixState, show ¬ (pos + 1 + gap ≤ pos + gap) by omega,
+        inside, outside _ (by omega)]
+  refine ⟨original, vacant, ?_⟩
+  intro i
+  by_cases dest : i = pos + gap
+  · subst i
+    simp [suffixState, original, show pos + gap < cap + gap by omega, source]
+  by_cases src : i = pos
+  · subst i
+    simp [suffixState, dest, show ¬(pos + gap ≤ pos) by omega, resident]
+  have unchangedSrc : (pos ≤ i) = (pos + 1 ≤ i) := propext (by omega)
+  have unchangedDst : (pos + gap ≤ i) = (pos + 1 + gap ≤ i) := propext (by omega)
+  simp [suffixState, src, dest, unchangedSrc, unchangedDst]
+
 #print axioms wrapped_position
 #print axioms lift_prefix
 #print axioms lift_suffix
 #print axioms tail_destination
+#print axioms suffix_move
 end Vive.Std.DequeExact
