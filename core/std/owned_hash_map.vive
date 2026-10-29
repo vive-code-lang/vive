@@ -825,18 +825,16 @@ end
 # Both modes visit each resident once. Only the key/value mode lends its key.
 private record MapKeyValues
 private record MapOnlyValues
-resource HashMapIterMut<K,V,M> state:HashMapFilter<K,V>
-resource HashMapMutEntry<K,V,M> state:HashMapFilterVisit<K,V>
+resource HashMapIterMut<K,V,M> cells:slots<HmBucket<K,V>> mask:word next_group:word ready:word left:word
+resource HashMapMutEntry<K,V,M> iter:HashMapIterMut<K,V,M> pos:word hash:word key:K
 
 private proc hm_iter_mut<K,V,M> in map:HashMap<K,V> iter?:HashMapIterMut<K,V,M> ok iter err map
-  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word scan:HashMapFilter<K,V>
+  locals cells:slots<HmBucket<K,V>> mask:word next_group:word ready:word left:word
   unpack map cells mask
   slots.len left cells
-  # Every visit restores its own bucket. The scan can start at zero without
-  # looking for the vacancy needed by a filter that may backshift residents.
-  set pos 0
-  pack scan cells mask pos left
-  pack iter scan
+  set next_group 0
+  set ready 0
+  pack iter cells mask next_group ready left
   return ok
 end
 
@@ -851,63 +849,68 @@ proc map_values_mut<K,V> in map:HashMap<K,V> iter?:HashMapIterMut<K,V,MapOnlyVal
 end
 
 proc map_iter_mut_len<K,V,M> in iter:ref<HashMapIterMut<K,V,M>> size?:word ok = size err =
-  locals scan:ref<HashMapFilter<K,V>> left:ref<word>
-  ref.field scan iter state
-  ref.field left scan left
+  locals left:ref<word>
+  ref.field left iter left
   ref.word size left
   drop left
-  drop scan
   return ok
 end
 
+# The cursor caches 64 occupancy flags. A visit restores its original bucket
+# before the scan can advance, so unvisited flags stay valid across calls.
 proc map_iter_mut_next<K,V,M> in iter:HashMapIterMut<K,V,M> entry?:HashMapMutEntry<K,V,M> value?:V ok entry value err iter
-  locals scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V> cells:slots<HmBucket<K,V>> mask:word pos:word left:word limit:word hit:word bucket:HmBucket<K,V> hash:word key:K
-  unpack iter scan
-  unpack scan cells mask pos left
-  eq left 0 -> empty next
-next:
-  add limit mask 1
-  slots.find hit cells pos limit
-  slots.take cells hit bucket else empty
+  locals cells:slots<HmBucket<K,V>> mask:word next_group:word ready:word left:word pos:word lane:word lower:word bucket:HmBucket<K,V> hash:word key:K
+  unpack iter cells mask next_group ready left
+  eq left 0 -> empty scan
+scan:
+  eq ready 0 -> refill select
+refill:
+  le next_group mask else empty
+  slots.mask ready cells next_group
+  add next_group next_group 64
+  jump scan
+select:
+  ctz lane ready
+  sub lower ready 1
+  and ready ready lower
+  sub pos next_group 64
+  add pos pos lane
+  slots.take cells pos bucket else scan
   unpack bucket hash key value
   sub left left 1
-  pack scan cells mask hit left
-  pack visit scan hash key
-  pack entry visit
+  pack iter cells mask next_group ready left
+  pack entry iter pos hash key
   return ok
 empty:
-  pack scan cells mask pos left
-  pack iter scan
+  pack iter cells mask next_group ready left
   return err
 end
 
 proc map_iter_mut_key<K,V> in entry:ref<HashMapMutEntry<K,V,MapKeyValues>> key?:ref<K>@entry ok = key err =
-  locals visit:ref<HashMapFilterVisit<K,V>>
-  ref.field visit entry state
-  ref.field key visit key
-  drop visit
+  ref.field key entry key
   return ok
 end
 
 # The map stays inaccessible until the original or replacement value occupies
 # the visited bucket again. The resident key never leaves the private entry.
 proc map_iter_mut_put<K,V,M> in entry:HashMapMutEntry<K,V,M> value:V iter?:HashMapIterMut<K,V,M> ok iter err entry value
-  locals visit:HashMapFilterVisit<K,V> scan:HashMapFilter<K,V>
-  unpack entry visit
-  call map_filter_keep<K,V> visit value scan else refused
-  pack iter scan
+  locals cells:slots<HmBucket<K,V>> mask:word next_group:word ready:word left:word pos:word hash:word key:K bucket:HmBucket<K,V>
+  unpack entry iter pos hash key
+  unpack iter cells mask next_group ready left
+  pack bucket hash key value
+  slots.put cells pos bucket else restore
+  pack iter cells mask next_group ready left
   return ok
-refused:
-  pack entry visit
+restore:
+  unpack bucket hash key value
+  pack iter cells mask next_group ready left
+  pack entry iter pos hash key
   return err
 end
 
 proc map_iter_mut_close<K,V,M> in iter:HashMapIterMut<K,V,M> map?:HashMap<K,V> ok map err iter
-  locals scan:HashMapFilter<K,V>
-  unpack iter scan
-  call map_filter_close<K,V> scan map else refused
+  locals cells:slots<HmBucket<K,V>> mask:word next_group:word ready:word left:word
+  unpack iter cells mask next_group ready left
+  pack map cells mask
   return ok
-refused:
-  pack iter scan
-  return err
 end
