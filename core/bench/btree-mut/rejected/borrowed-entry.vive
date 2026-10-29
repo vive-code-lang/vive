@@ -1,0 +1,17 @@
+import ../../../std/btree.vive
+
+proc bad in entry:BTreeMutEntry<word,owner,BTreePairs,BTreeFull> value:owner iter?:BTreeIterMut<word,owner,BTreePairs,BTreeFull> ok iter err entry value
+  locals held:ref<BTreeMutEntry<word,owner,BTreePairs,BTreeFull>> key:ref<word>
+  ref.local held entry
+  call btree_iter_mut_key<word,owner,BTreeFull> held key else absent
+  call btree_iter_mut_put<word,owner,BTreePairs,BTreeFull> entry value iter -> done retained
+done:
+  drop key
+  drop held
+  return ok
+retained:
+  drop key
+absent:
+  drop held
+  return err
+end
