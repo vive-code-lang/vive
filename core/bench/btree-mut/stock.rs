@@ -3,7 +3,7 @@ use std::io::{self, BufRead};
 use std::ops::Bound::{Excluded, Included, Unbounded};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-fn visit<'a>(iter: impl DoubleEndedIterator<Item = &'a mut Box<u64>>, mask: u64, limit: u64) -> Vec<u64> {
+fn visit<'a>(iter: impl DoubleEndedIterator<Item = &'a mut Box<u64>>, mask: u64, limit: u64, replace: bool) -> Vec<u64> {
     let mut iter = iter;
     let mut visits = Vec::new();
     for i in 0..limit {
@@ -13,7 +13,8 @@ fn visit<'a>(iter: impl DoubleEndedIterator<Item = &'a mut Box<u64>>, mask: u64,
             break;
         };
         visits.push(**value);
-        **value = value.wrapping_add(i).wrapping_add(71);
+        if replace { *value = Box::new(**value); }
+        else { **value = value.wrapping_add(i).wrapping_add(71); }
     }
     visits
 }
@@ -36,9 +37,9 @@ fn main() {
         let bound = |key, present, strict| if flags & present == 0 { Unbounded }
             else if flags & strict != 0 { Excluded(key) } else { Included(key) };
         let trace = catch_unwind(AssertUnwindSafe(|| match api {
-            0 => visit(map.range_mut((bound(lo,1,4), bound(hi,2,8))).map(|(k,v)| { assert_eq!(*k, **v); v }),mask,limit),
-            1 => visit(map.iter_mut().map(|(k,v)| { assert_eq!(*k, **v); v }),mask,limit),
-            _ => visit(map.values_mut(),mask,limit),
+            0 | 5 => visit(map.range_mut((bound(lo,1,4), bound(hi,2,8))).map(|(k,v)| { assert_eq!(*k, **v); v }),mask,limit,api >= 3),
+            1 | 3 => visit(map.iter_mut().map(|(k,v)| { assert_eq!(*k, **v); v }),mask,limit,api >= 3),
+            _ => visit(map.values_mut(),mask,limit,api >= 3),
         }));
         let mut image = vec![0; 3+3*n as usize];
         image[0] = u64::from(trace.is_ok());

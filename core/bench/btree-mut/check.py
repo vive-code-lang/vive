@@ -31,8 +31,10 @@ def corpus():
                 end = (0,MAX,0xaaaaaaaaaaaaaaaa,rng.getrandbits(64))[j%4]
                 cases.append((n,mode,prune,lo,hi,flags,end,limits[(flags+j)%5],0))
             cases.append((n,mode,prune,0,MAX,flags,0xb54d,MAX,0))
-        for api, end, limit in itertools.product((1,2),(0,MAX,0xa5d6),limits):
+        for api, end, limit in itertools.product((1,2,3,4),(0,MAX,0xa5d6),limits):
             cases.append((n,mode,prune,0,MAX,0,end,limit,api))
+        for flags, end, limit in itertools.product((0,3,7,15),(0,MAX,0xa5d6),limits):
+            cases.append((n,mode,prune,3,2*n,flags,end,limit,5))
     return list(dict.fromkeys(cases))
 
 def decode(line):
@@ -80,6 +82,31 @@ def reject_examples(out, issuer):
             (out/(name+"-"+tool.name+".stderr")).write_text(result.stderr)
     return len(fixtures)
 
+def check_conservation(case, image, owners, base):
+    n, visits, residents = case[0], image[1], image[2]
+    prefix = len(base)-residents
+    assert owners[:prefix] == base[:prefix]
+    original = base[prefix:]
+    final = owners[len(owners)-residents:]
+    assert [tag for _,tag in final] == image[4+n:3+n+2*residents:2]
+    if case[8] < 3:
+        assert [i for i,_ in owners] == [i for i,_ in base]
+        return []
+    keys = image[3:3+visits]
+    by_key = {tag: i for i,tag in original}
+    replaced = owners[prefix:prefix+visits]
+    assert replaced == [(by_key[k],k) for k in keys]
+    assert len(owners) == len(base)+visits
+    assert [k for _,k in final] == [k for _,k in original]
+    ids = dict((k,i) for i,k in final)
+    newer = [ids[k] for k in keys]
+    assert len(set(newer)) == len(keys)
+    assert newer == sorted(newer) and set(newer).isdisjoint(i for i,_ in base)
+    touched = set(keys)
+    assert all(i == ids[k] for i,k in original if k not in touched)
+    return newer
+
+
 def qualify(out, issuer):
     out.mkdir()
     binaries,version=compile_products(out, issuer)
@@ -88,7 +115,8 @@ def qualify(out, issuer):
     baseline_cases=[(*shape,0,MAX,0,0,0,0,-1) for shape in shapes]
     baselines=dict(zip(shapes,native(binaries,baseline_cases),strict=True))
     checks=dict(histories=0, bounded=0, rejected_bounds=0, original_residents=0,
-                setup_denials=0, unchanged_after_open_denial=0, admitted_after_denial=0)
+                setup_denials=0, unchanged_after_open_denial=0, admitted_after_denial=0,
+                replacements=0, replacement_histories=0, refused_replacements=0)
     references=[]
     with gzip.open(out/"histories.tsv.gz","wt") as raw:
         for batch in range(0,len(cases),80):
@@ -98,21 +126,35 @@ def qualify(out, issuer):
             for offset,(case,expected,(_,ok,image,owners)) in enumerate(zip(part,rust,actual,strict=True),batch):
                 assert ok and expected==image,(case,expected,image)
                 n=case[0]
-                resident_count=image[2]
                 base_events=baselines[case[:3]][3]
-                assert len(owners)==len(base_events)
-                assert [o[0] for o in owners]==[o[0] for o in base_events],(case,owners,base_events)
-                end=len(owners)-resident_count
-                assert owners[:end]==base_events[:end]
-                tags=image[4+n:3+n+2*resident_count:2]
-                assert [v for _,v in owners[end:]]==tags
-                checks["original_residents"]+=resident_count
+                newer=check_conservation(case,image,owners,base_events)
+                checks["original_residents"]+=image[2]
+                checks["replacement_histories"]+=case[8]>=3
+                checks["replacements"]+=len(newer)
                 checks["histories"]+=1
-                checks["bounded"]+=case[8]==0
+                checks["bounded"]+=case[8] in (0,5)
                 checks["rejected_bounds"]+=not image[0]
                 print(*case,-1,ok,*image,file=raw)
                 if n<=23 and offset%37==0:
                     references.append((*case,1000000,ok,*image))
+        for shape in shapes:
+            if shape[0] not in (1,9,23): continue
+            for api,mask in itertools.product((3,4,5),(0,MAX,0xb54d)):
+                case=(*shape,0,MAX,3,mask,MAX,api)
+                _,ok,image,owners=native(binaries,[(*case,-1)])[0]
+                assert ok
+                base=baselines[shape][3]
+                ids=check_conservation(case,image,owners,base)
+                failures=native(binaries,[(*case,i) for i in ids])
+                prefixes=native(binaries,[(*case[:7],j,api,-1) for j in range(len(ids))])
+                for j,(failed,stopped) in enumerate(zip(failures,prefixes,strict=True)):
+                    _,ok,partial,events=failed
+                    assert ok and failed[1:]==stopped[1:] and partial[1]==j
+                    check_conservation(case,partial,events,base)
+                    print(*case,ids[j],ok,*partial,file=raw)
+                    checks["refused_replacements"]+=1
+                    if shape==(9,0,1) and mask==0xb54d and j in (0,len(ids)-1):
+                        references.append((*case,ids[j],ok,*partial))
         for shape in shapes:
             if shape[0] not in (0,1,9,23): continue
             for api in (0,1,2):

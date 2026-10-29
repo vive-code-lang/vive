@@ -13,25 +13,34 @@ back:
   return ok
 end
 
-# Each original two-word box carries its key and a check word. Record the
-# actual visit before rewriting both words of that same allocation.
-private proc write_visit in image:owner i:word key:word value:owner ok = err =
-  locals tag:word other:word at:word
+# Replace with a distinct allocation carrying the same two words, or edit
+# the original in place. A refused replacement keeps the original value.
+private proc write_visit in image:owner i:word key:word value:owner replace:word ok = err =
+  locals tag:word other:word at:word incoming:owner
   owner.load tag value 0 else broken
   eq tag key else broken
-  add at i 3
-  owner.store image at key else broken
+  eq replace 0 -> edit exchange
+exchange:
+  xor other key 90
+  owner.from incoming key other else broken
+  drop value
+  move incoming value
+  jump record
+edit:
   add tag tag i
   add tag tag 71
   xor other tag 90
   owner.store value 0 tag else broken
   owner.store value 1 other else broken
+record:
+  add at i 3
+  owner.store image at key else broken
   return ok
 broken:
   return err
 end
 
-private proc full_visits<M> in iter:BTreeIterMut<word,owner,M,BTreeFull> image:owner mask:word limit:word tree?:BTreeMap<word,owner> ok image mask limit tree err iter image mask limit
+private proc full_visits<M> in iter:BTreeIterMut<word,owner,M,BTreeFull> image:owner mask:word limit:word replace:word tree?:BTreeMap<word,owner> ok image mask limit replace tree err iter image mask limit
   locals view:ref<BTreeIterMut<word,owner,M,BTreeFull>> entry:BTreeMutEntry<word,owner,M,BTreeFull> value:owner i:word key:word total:word left:word expected:word
   ref.local view iter
   call btree_iter_mut_len<word,owner,M> view total else bad_view
@@ -47,7 +56,7 @@ again:
   lt i limit else close
   call next_at<M,BTreeFull> iter i mask entry value else exhausted
   owner.load key value 0 else bad_entry
-  call write_visit image i key value else bad_entry
+  call write_visit image i key value replace else refused_write
   call btree_iter_mut_put<word,owner,M,BTreeFull> entry value iter else bad_entry
   add i i 1
   jump again
@@ -60,6 +69,8 @@ close:
   owner.store image 1 i else broken
   call btree_iter_mut_close<word,owner,M,BTreeFull> iter tree ?
   return ok
+refused_write:
+  call btree_iter_mut_put<word,owner,M,BTreeFull> entry value iter -> close refused_write
 bad_view:
   drop view
   return err
@@ -69,7 +80,7 @@ broken:
   return err
 end
 
-private proc bounded_visits in iter:BTreeIterMut<word,owner,BTreePairs,BTreeBounded> image:owner mask:word limit:word tree?:BTreeMap<word,owner> ok image mask limit tree err iter image mask limit
+private proc bounded_visits in iter:BTreeIterMut<word,owner,BTreePairs,BTreeBounded> image:owner mask:word limit:word replace:word tree?:BTreeMap<word,owner> ok image mask limit replace tree err iter image mask limit
   locals entry:BTreeMutEntry<word,owner,BTreePairs,BTreeBounded> held:ref<BTreeMutEntry<word,owner,BTreePairs,BTreeBounded>> key:ref<word> value:owner i:word raw:word
   set i 0
 again:
@@ -80,7 +91,7 @@ again:
   ref.word raw key
   drop key
   drop held
-  call write_visit image i raw value else bad_entry
+  call write_visit image i raw value replace else refused_write
   call btree_iter_mut_put<word,owner,BTreePairs,BTreeBounded> entry value iter else bad_entry
   add i i 1
   jump again
@@ -92,6 +103,8 @@ close:
   owner.store image 1 i else broken
   call btree_iter_mut_close<word,owner,BTreePairs,BTreeBounded> iter tree ?
   return ok
+refused_write:
+  call btree_iter_mut_put<word,owner,BTreePairs,BTreeBounded> entry value iter -> close refused_write
 bad_held:
   drop held
   jump bad_entry
@@ -168,25 +181,38 @@ end
 # Image = opened, visits, residents; visit keys; final sorted (key, payload).
 # Allocation refusal during opening still returns the complete original map.
 private proc mutable_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word api:word image?:owner ok = image err =
-  locals tree:BTreeMap<word,owner> pairs:BTreeIterMut<word,owner,BTreePairs,BTreeFull> values:BTreeIterMut<word,owner,BTreeValues,BTreeFull> range:BTreeIterMut<word,owner,BTreePairs,BTreeBounded> words:word offset:word
+  locals tree:BTreeMap<word,owner> pairs:BTreeIterMut<word,owner,BTreePairs,BTreeFull> values:BTreeIterMut<word,owner,BTreeValues,BTreeFull> range:BTreeIterMut<word,owner,BTreePairs,BTreeBounded> words:word offset:word replace:word
   call bounds_map_fixture n mode prune tree ?
   mul words n 3
   add words words 3
   owner.new image words else bad_tree
-  eq api 0 -> bounded exact
+  set replace 0
+  eq api 0 -> bounded check_bounded
+check_bounded:
+  eq api 5 -> replace_bounded exact
+replace_bounded:
+  set replace 1
 bounded:
   call open_range tree lo hi flags range else refused
-  call bounded_visits range image mask limit tree else bad_range
+  call bounded_visits range image mask limit replace tree else bad_range
   jump opened
 exact:
-  eq api 1 -> all only_values
+  le api 2 -> edit allocate
+edit:
+  set replace 0
+  jump select
+allocate:
+  set replace 1
+select:
+  and offset api 1
+  eq offset 1 -> all only_values
 all:
   call btree_iter_mut<word,owner> tree pairs else refused
-  call full_visits<BTreePairs> pairs image mask limit tree else bad_pairs
+  call full_visits<BTreePairs> pairs image mask limit replace tree else bad_pairs
   jump opened
 only_values:
   call btree_values_mut<word,owner> tree values else refused
-  call full_visits<BTreeValues> values image mask limit tree else bad_values
+  call full_visits<BTreeValues> values image mask limit replace tree else bad_values
 opened:
   owner.store image 0 1 else broken
 refused:
