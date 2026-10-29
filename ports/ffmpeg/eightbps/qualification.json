@@ -1,0 +1,185 @@
+{
+  "source": "e0974c8cdaf7a5976c4cb8635abc0b07bdf1ae3c",
+  "base": "c6a2bfdcf33783e1459468f1f8ec0789e952f70a",
+  "compiler": {
+    "nativeC_build_id": "2b34697405c8cbddd5aaa8c8a90cd1b6c78cc348",
+    "cc": "Clang 18.1.3"
+  },
+  "upstream": "FFmpeg 8.1.1",
+  "sample": "8bps/full9iron-partial.mov",
+  "sources": {
+    "official": {
+      "registered": {
+        "stock": {
+          "elf_build_ids": {
+            "ffmpeg": "c4fb2f250c560e3d216da7fc0d88accd2ae02d97",
+            "ffprobe": "8a48d96463b0f9a3460acad9df88036e2b8a3bca"
+          },
+          "original_avcodec_cases": 45,
+          "protected_page_status": -11,
+          "applications": {
+            "file.rgb": 3110400,
+            "file.frames": 4410,
+            "pipe.rgb": 3110400,
+            "pipe.frames": 4410
+          },
+          "fate": "8bps:0::"
+        },
+        "vive": {
+          "elf_build_ids": {
+            "ffmpeg": "642bf3903dd11a61e4c22e0a54fdae482b88292c",
+            "ffprobe": "8e59edc2adbca0eeac4094610a31541ee48708b6"
+          },
+          "original_avcodec_cases": 45,
+          "protected_page_status": 0,
+          "applications": {
+            "file.rgb": 3110400,
+            "file.frames": 4410,
+            "pipe.rgb": 3110400,
+            "pipe.frames": 4410
+          },
+          "fate": "8bps:0::"
+        }
+      },
+      "configure_imports": {
+        "native-native": {
+          "8bps": [],
+          "mace": []
+        },
+        "native-mace": {
+          "8bps": [],
+          "mace": [
+            "vive_mace_channels",
+            "vive_mace_packet",
+            "vive_mace_plane"
+          ]
+        },
+        "eightbps-native": {
+          "8bps": [
+            "vive_eightbps_frame",
+            "vive_eightbps_layout",
+            "vive_eightbps_owned_plane",
+            "vive_eightbps_palette",
+            "vive_eightbps_plane"
+          ],
+          "mace": []
+        },
+        "eightbps-mace": {
+          "8bps": [
+            "vive_eightbps_frame",
+            "vive_eightbps_layout",
+            "vive_eightbps_owned_plane",
+            "vive_eightbps_palette",
+            "vive_eightbps_plane"
+          ],
+          "mace": [
+            "vive_mace_channels",
+            "vive_mace_packet",
+            "vive_mace_plane"
+          ]
+        }
+      },
+      "changed_repeat": {
+        "file": {
+          "changed_bytes": 475642,
+          "first": 48
+        },
+        "pipe": {
+          "changed_bytes": 475642,
+          "first": 48
+        },
+        "program": "023a066ca7d701ac88b2d537234ea489eec14172"
+      }
+    },
+    "git": {
+      "registered": {
+        "stock": {
+          "elf_build_ids": {
+            "ffmpeg": "8a5024d85e359b1c7bbc2d76a09c6ba3e4ae7777",
+            "ffprobe": "3646347044f69c65ed0eb9353c03527228ffe2de"
+          },
+          "original_avcodec_cases": 45,
+          "protected_page_status": -11,
+          "applications": {
+            "file.rgb": 3110400,
+            "file.frames": 4410,
+            "pipe.rgb": 3110400,
+            "pipe.frames": 4410
+          },
+          "fate": "8bps:0::"
+        },
+        "vive": {
+          "elf_build_ids": {
+            "ffmpeg": "071b15b1f60f62738925f09c5596d70253ceb3a4",
+            "ffprobe": "0c2313458aa100b74a1a154091cdea22b18c8496"
+          },
+          "original_avcodec_cases": 45,
+          "protected_page_status": 0,
+          "applications": {
+            "file.rgb": 3110400,
+            "file.frames": 4410,
+            "pipe.rgb": 3110400,
+            "pipe.frames": 4410
+          },
+          "fate": "8bps:0::"
+        }
+      },
+      "configure_imports": {
+        "native-native": {
+          "8bps": [],
+          "mace": []
+        },
+        "native-mace": {
+          "8bps": [],
+          "mace": [
+            "vive_mace_channels",
+            "vive_mace_packet",
+            "vive_mace_plane"
+          ]
+        },
+        "eightbps-native": {
+          "8bps": [
+            "vive_eightbps_frame",
+            "vive_eightbps_layout",
+            "vive_eightbps_owned_plane",
+            "vive_eightbps_palette",
+            "vive_eightbps_plane"
+          ],
+          "mace": []
+        },
+        "eightbps-mace": {
+          "8bps": [
+            "vive_eightbps_frame",
+            "vive_eightbps_layout",
+            "vive_eightbps_owned_plane",
+            "vive_eightbps_palette",
+            "vive_eightbps_plane"
+          ],
+          "mace": [
+            "vive_mace_channels",
+            "vive_mace_packet",
+            "vive_mace_plane"
+          ]
+        }
+      },
+      "changed_repeat": {
+        "file": {
+          "changed_bytes": 475642,
+          "first": 48
+        },
+        "pipe": {
+          "changed_bytes": 475642,
+          "first": 48
+        },
+        "program": "857ef666c4a5246256f484ab0108ae47b1c2054d"
+      }
+    }
+  },
+  "restores": {
+    "independent_readers": 2,
+    "files": 324,
+    "bytes": 160241004,
+    "invocations_per_reader": 204,
+    "compared_bytes_per_reader": 56991466
+  }
+}
