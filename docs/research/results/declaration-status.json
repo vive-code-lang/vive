@@ -1,0 +1,516 @@
+{
+  "status": "passed",
+  "source_revision": "a2b606b8d565b543e80b3af4faf65f1b6eac40b3",
+  "core_tools_built_from": "a2b606b8d565b543e80b3af4faf65f1b6eac40b3",
+  "working_changes": [],
+  "commands": [
+    {
+      "label": "valid-interpreted-core",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/core/tools/declarations.lean",
+        "$RUNS/valid.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"keep\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":true,\"entry\":true}]}],\"nominals\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "valid-interpreted-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/valid.vive",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"keep\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}], \"nominals\": []}\n",
+      "stderr": ""
+    },
+    {
+      "label": "valid-compiled-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/valid.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"keep\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":true,\"entry\":true}]}],\"nominals\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "valid-compiled-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/valid.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"keep\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}], \"nominals\": []}\n",
+      "stderr": ""
+    },
+    {
+      "label": "parse-refusal-interpreted-core",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/core/tools/declarations.lean",
+        "$RUNS/parse-refusal.vive"
+      ],
+      "exit_code": 65,
+      "stdout": "",
+      "stderr": "$RUNS/parse-refusal.vive:2: expected an import, type, record, resource, procedure, table or map declaration\n"
+    },
+    {
+      "label": "parse-refusal-interpreted-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/parse-refusal.vive",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_CORE_REJECTED\", \"source\": \"$RUNS/parse-refusal.vive\", \"phase\": \"core-declarations\", \"message\": \"stderr:\\n$RUNS/parse-refusal.vive:2: expected an import, type, record, resource, procedure, table or map declaration\"}}\n"
+    },
+    {
+      "label": "parse-refusal-compiled-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/parse-refusal.vive"
+      ],
+      "exit_code": 65,
+      "stdout": "",
+      "stderr": "$RUNS/parse-refusal.vive:2: expected an import, type, record, resource, procedure, table or map declaration\n"
+    },
+    {
+      "label": "parse-refusal-compiled-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/parse-refusal.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_CORE_REJECTED\", \"source\": \"$RUNS/parse-refusal.vive\", \"phase\": \"core-declarations\", \"message\": \"stderr:\\n$RUNS/parse-refusal.vive:2: expected an import, type, record, resource, procedure, table or map declaration\"}}\n"
+    },
+    {
+      "label": "check-refusal-interpreted-core",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/core/tools/declarations.lean",
+        "$RUNS/check-refusal.vive"
+      ],
+      "exit_code": 65,
+      "stdout": "",
+      "stderr": "$RUNS/check-refusal.vive:4: 'item' must be vacant\n"
+    },
+    {
+      "label": "check-refusal-interpreted-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/check-refusal.vive",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_CORE_REJECTED\", \"source\": \"$RUNS/check-refusal.vive\", \"phase\": \"core-declarations\", \"message\": \"stderr:\\n$RUNS/check-refusal.vive:4: 'item' must be vacant\"}}\n"
+    },
+    {
+      "label": "check-refusal-compiled-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/check-refusal.vive"
+      ],
+      "exit_code": 65,
+      "stdout": "",
+      "stderr": "$RUNS/check-refusal.vive:4: 'item' must be vacant\n"
+    },
+    {
+      "label": "check-refusal-compiled-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/check-refusal.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_CORE_REJECTED\", \"source\": \"$RUNS/check-refusal.vive\", \"phase\": \"core-declarations\", \"message\": \"stderr:\\n$RUNS/check-refusal.vive:4: 'item' must be vacant\"}}\n"
+    },
+    {
+      "label": "missing-import-interpreted-core",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/core/tools/declarations.lean",
+        "$RUNS/missing-import.vive"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "$RUNS/missing-import.vive:1: cannot load $RUNS/does-not-exist.vive: no such file or directory (error code: 2)\n  file: $RUNS/does-not-exist.vive\n"
+    },
+    {
+      "label": "missing-import-interpreted-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/missing-import.vive",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"Core declaration query rejected the program:\\nstderr:\\n$RUNS/missing-import.vive:1: cannot load $RUNS/does-not-exist.vive: no such file or directory (error code: 2)\\n  file: $RUNS/does-not-exist.vive\"}\n"
+    },
+    {
+      "label": "missing-import-compiled-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/missing-import.vive"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "$RUNS/missing-import.vive:1: cannot load $RUNS/does-not-exist.vive: no such file or directory (error code: 2)\n  file: $RUNS/does-not-exist.vive\n"
+    },
+    {
+      "label": "missing-import-compiled-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/missing-import.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"Core declaration query rejected the program:\\nstderr:\\n$RUNS/missing-import.vive:1: cannot load $RUNS/does-not-exist.vive: no such file or directory (error code: 2)\\n  file: $RUNS/does-not-exist.vive\"}\n"
+    },
+    {
+      "label": "missing-entry-interpreted-core",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/core/tools/declarations.lean",
+        "$RUNS/missing-entry.vive"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "cannot load $RUNS/missing-entry.vive: no such file or directory (error code: 2)\n  file: $RUNS/missing-entry.vive\n"
+    },
+    {
+      "label": "missing-entry-interpreted-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/missing-entry.vive",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"[Errno 2] No such file or directory: '$RUNS/missing-entry.vive'\"}\n"
+    },
+    {
+      "label": "missing-entry-compiled-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/missing-entry.vive"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "cannot load $RUNS/missing-entry.vive: no such file or directory (error code: 2)\n  file: $RUNS/missing-entry.vive\n"
+    },
+    {
+      "label": "missing-entry-compiled-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/missing-entry.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"[Errno 2] No such file or directory: '$RUNS/missing-entry.vive'\"}\n"
+    },
+    {
+      "label": "safe-interpreted-core",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/core/tools/declarations.lean",
+        "$RUNS/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"submit\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Ready\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"ready\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":false,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"allow\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Submitted\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"op\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"cancel\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Submitted\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"op\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Both\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"waiting\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"acknowledge\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Both\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"both\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Ack\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"notice\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"AfterAck\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"pending\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"target_first\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Both\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"both\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Target\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"notice\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"LateAck\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"late\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"late_ack\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"LateAck\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"late\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Ack\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"notice\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"Settled\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"done\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"target_alone\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Submitted\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"op\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Target\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"notice\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"Settled\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"done\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"target_after_ack\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"AfterAck\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"op\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Target\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"notice\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"Settled\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"done\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"recycle\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Settled\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"done\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"Ready\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"next\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_ready\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Ready\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"ready\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"duplicate_ack\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"AfterAck\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"pending\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Ack\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"notice\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"stop_observing\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"AfterAck\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"pending\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"setup_read\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":false,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"gen\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"target_gen\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"ack_gen\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Both\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"both\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Target\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"target\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Ack\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"ack\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"on_pending\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Both\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"both\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Ack\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"ack\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"kind\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"payload\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"receipt\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"on_late\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":false,\"name\":\"data\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"LateAck\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"late\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"kind\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"payload\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"receipt\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"on_ready\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":false,\"name\":\"data\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"Ready\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"next\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"kind\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"payload\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"receipt\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"on_retired\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":false,\"name\":\"data\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"kind\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"payload\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"receipt\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":false,\"params\":[],\"name\":\"Submitted\",\"hostOwned\":false,\"fields\":[],\"constructible\":true,\"anchor\":null},{\"resource\":false,\"params\":[],\"name\":\"Both\",\"hostOwned\":false,\"fields\":[],\"constructible\":true,\"anchor\":null},{\"resource\":false,\"params\":[],\"name\":\"AfterAck\",\"hostOwned\":false,\"fields\":[],\"constructible\":true,\"anchor\":null},{\"resource\":false,\"params\":[],\"name\":\"Target\",\"hostOwned\":false,\"fields\":[],\"constructible\":true,\"anchor\":null},{\"resource\":false,\"params\":[],\"name\":\"Ack\",\"hostOwned\":false,\"fields\":[],\"constructible\":true,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"Permit\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":false,\"params\":[],\"name\":\"Ready\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchorView\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"anchor\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}}},{\"resource\":false,\"params\":[\"P\"],\"name\":\"Read\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchorView\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"anchor\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}}},{\"resource\":false,\"params\":[],\"name\":\"LateAck\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchorView\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"anchor\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}}},{\"resource\":false,\"params\":[],\"name\":\"Settled\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchorView\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"anchor\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}}},{\"resource\":false,\"params\":[\"K\"],\"name\":\"Receipt\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchorView\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"anchor\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "safe-interpreted-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/lexical.vive",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE",
+        "--core-library",
+        "$RUNS/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\", \"private_unit_profile\": \"private-lexical-operation-continuation\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "safe-compiled-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"submit\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Ready\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"ready\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":false,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"allow\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Submitted\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"op\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"cancel\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Submitted\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"op\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Both\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"waiting\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"acknowledge\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Both\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"both\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Ack\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"notice\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"AfterAck\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"pending\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"target_first\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Both\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"both\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Target\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"notice\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"LateAck\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"late\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"late_ack\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"LateAck\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"late\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Ack\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"notice\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"Settled\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"done\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"target_alone\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Submitted\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"op\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Target\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"notice\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"Settled\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"done\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"target_after_ack\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"AfterAck\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"op\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Target\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"notice\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"Settled\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"done\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"recycle\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Settled\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"done\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"Ready\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"next\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_ready\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Ready\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"ready\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"duplicate_ack\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"AfterAck\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"pending\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Ack\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"notice\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"stop_observing\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"AfterAck\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"pending\",\"loanFrom\":\"slot\",\"err\":true,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"setup_read\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":false,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"gen\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"target_gen\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"ack_gen\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Both\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"both\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Target\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"target\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Ack\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":true,\"name\":\"ack\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"on_pending\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Read\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Both\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"both\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"Receipt\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"Ack\",\"kind\":\"nominal\",\"arguments\":[]}]},\"ok\":false,\"name\":\"ack\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"kind\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"payload\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"receipt\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"on_late\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":false,\"name\":\"data\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"LateAck\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"late\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"kind\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"payload\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"receipt\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"on_ready\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":false,\"name\":\"data\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"Ready\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"next\",\"loanFrom\":\"slot\",\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"kind\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"payload\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"receipt\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"on_retired\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"ok\":true,\"name\":\"slot\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"kind\":\"word\"}},\"ok\":false,\"name\":\"data\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"kind\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"payload\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"receipt\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":false,\"params\":[],\"name\":\"Submitted\",\"hostOwned\":false,\"fields\":[],\"constructible\":true,\"anchor\":null},{\"resource\":false,\"params\":[],\"name\":\"Both\",\"hostOwned\":false,\"fields\":[],\"constructible\":true,\"anchor\":null},{\"resource\":false,\"params\":[],\"name\":\"AfterAck\",\"hostOwned\":false,\"fields\":[],\"constructible\":true,\"anchor\":null},{\"resource\":false,\"params\":[],\"name\":\"Target\",\"hostOwned\":false,\"fields\":[],\"constructible\":true,\"anchor\":null},{\"resource\":false,\"params\":[],\"name\":\"Ack\",\"hostOwned\":false,\"fields\":[],\"constructible\":true,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"Permit\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":false,\"params\":[],\"name\":\"Ready\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchorView\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"anchor\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}}},{\"resource\":false,\"params\":[\"P\"],\"name\":\"Read\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchorView\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"anchor\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}}},{\"resource\":false,\"params\":[],\"name\":\"LateAck\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchorView\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"anchor\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}}},{\"resource\":false,\"params\":[],\"name\":\"Settled\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchorView\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"anchor\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}}},{\"resource\":false,\"params\":[\"K\"],\"name\":\"Receipt\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchorView\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}},\"anchor\":{\"kind\":\"slice\",\"element\":{\"kind\":\"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "safe-compiled-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/lexical.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--core-library",
+        "$RUNS/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\", \"private_unit_profile\": \"private-lexical-operation-continuation\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "unsafe-interpreted-core",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/core/tools/declarations.lean",
+        "$RUNS/unsafe.vive"
+      ],
+      "exit_code": 65,
+      "stdout": "",
+      "stderr": "$RUNS/unsafe.vive:237: locals must precede instructions and labels\n"
+    },
+    {
+      "label": "unsafe-interpreted-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/lexical.vive",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE",
+        "--core-library",
+        "$RUNS/unsafe.vive"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_CORE_REJECTED\", \"source\": \"$RUNS/unsafe.vive\", \"phase\": \"core-declarations\", \"message\": \"stderr:\\n$RUNS/unsafe.vive:237: locals must precede instructions and labels\"}}\n"
+    },
+    {
+      "label": "unsafe-interpreted-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/lexical.vive",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE",
+        "--core-library",
+        "$RUNS/unsafe.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/interpreted.core",
+        "--map",
+        "$RUNS/interpreted.map"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_CORE_REJECTED\", \"source\": \"$RUNS/unsafe.vive\", \"phase\": \"core-declarations\", \"message\": \"stderr:\\n$RUNS/unsafe.vive:237: locals must precede instructions and labels\"}}\n"
+    },
+    {
+      "label": "unsafe-compiled-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/unsafe.vive"
+      ],
+      "exit_code": 65,
+      "stdout": "",
+      "stderr": "$RUNS/unsafe.vive:237: locals must precede instructions and labels\n"
+    },
+    {
+      "label": "unsafe-compiled-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/lexical.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--core-library",
+        "$RUNS/unsafe.vive"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_CORE_REJECTED\", \"source\": \"$RUNS/unsafe.vive\", \"phase\": \"core-declarations\", \"message\": \"stderr:\\n$RUNS/unsafe.vive:237: locals must precede instructions and labels\"}}\n"
+    },
+    {
+      "label": "unsafe-compiled-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/lexical.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--core-library",
+        "$RUNS/unsafe.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/compiled.core",
+        "--map",
+        "$RUNS/compiled.map"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_CORE_REJECTED\", \"source\": \"$RUNS/unsafe.vive\", \"phase\": \"core-declarations\", \"message\": \"stderr:\\n$RUNS/unsafe.vive:237: locals must precede instructions and labels\"}}\n"
+    },
+    {
+      "label": "unsafe-context",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/lexical.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/unsafe.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"diagnostic\":{\"code\":\"S_CORE_REJECTED\",\"source\":\"$RUNS/unsafe.vive\",\"phase\":\"core-declarations\",\"message\":\"stderr:\\n$RUNS/unsafe.vive:237: locals must precede instructions and labels\"}}\n"
+    }
+  ],
+  "cases": [
+    {
+      "id": "valid",
+      "engine": "interpreted",
+      "core_exit": 0,
+      "surface_exit": 0
+    },
+    {
+      "id": "valid",
+      "engine": "compiled",
+      "core_exit": 0,
+      "surface_exit": 0
+    },
+    {
+      "id": "parse-refusal",
+      "engine": "interpreted",
+      "core_exit": 65,
+      "surface_exit": 2
+    },
+    {
+      "id": "parse-refusal",
+      "engine": "compiled",
+      "core_exit": 65,
+      "surface_exit": 2
+    },
+    {
+      "id": "check-refusal",
+      "engine": "interpreted",
+      "core_exit": 65,
+      "surface_exit": 2
+    },
+    {
+      "id": "check-refusal",
+      "engine": "compiled",
+      "core_exit": 65,
+      "surface_exit": 2
+    },
+    {
+      "id": "missing-import",
+      "engine": "interpreted",
+      "core_exit": 1,
+      "surface_exit": 3
+    },
+    {
+      "id": "missing-import",
+      "engine": "compiled",
+      "core_exit": 1,
+      "surface_exit": 3
+    }
+  ],
+  "limits": "Query, source classification and output-publication checks only. Native program execution, build failures and crashes have separate controls. No new provider or Surface source is admitted by exit-status classification.",
+  "core_query_modes": [
+    "interpreted",
+    "compiled"
+  ],
+  "source_rejection_exit": 2,
+  "tool_error_exit": 3,
+  "previous_artifacts_preserved": true,
+  "native_execution": false
+}

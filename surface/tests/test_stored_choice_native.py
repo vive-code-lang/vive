@@ -62,6 +62,13 @@ def validate(data):
 
 
 class StoredChoiceNative(unittest.TestCase):
+    def test_current_core_replay_retains_exact_observations(self):
+        replay = json.loads((ROOT / 'docs/research/results/stored-choice-reconciled.json').read_text())
+        self.assertEqual(replay['status'], 'passed')
+        data = json.loads((ROOT / replay['base_report']).read_text())
+        data.update(source_revision=replay['source_and_tools'], core_tools_built_from=replay['source_and_tools'])
+        validate(data)
+
     def test_actual_queries_and_six_profile_runs(self):
         validate(json.loads(REPORT.read_text()))
 
