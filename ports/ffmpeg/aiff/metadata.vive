@@ -7,10 +7,8 @@ table aiff_text_tag u32
 end
 
 proc aiff_metadata_fields in which:word n:word tag?:word stored?:word ok = tag stored err =
-  locals code:word pad:word
-  set code which
-  call aiff_text_tag code ?
-  set tag code
+  locals pad:word
+  call aiff_text_tag which => tag ?
   and pad n 1
   add stored n pad
   return ok
