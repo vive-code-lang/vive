@@ -65,7 +65,7 @@ def participant(build, observed, role):
     return info
 
 
-def run_arm(actor, mode, codec, film, reference, data, golden):
+def run_arm(actor, mode, codec, film, reference, data, golden, record, failed):
     if mode == "resident":
         command = [actor["resident"]["path"], film, reference, "8", "clock"]
     else:
@@ -73,7 +73,8 @@ def run_arm(actor, mode, codec, film, reference, data, golden):
                    "-i", film if mode == "file" else "pipe:0", "-map", "0:v:0", "-an", "-fps_mode",
                    "passthrough", "-threads", "1", "-c:v", "rawvideo", "-pix_fmt", "yuv411p",
                    "-f", "rawvideo", "pipe:1"]
-    trials = []
+    trials = record["trials"] = []
+    record["argv"] = list(map(str, command))
     for _ in range(4):
         before = resource.getrusage(resource.RUSAGE_CHILDREN)
         started = time.monotonic_ns()
@@ -84,22 +85,27 @@ def run_arm(actor, mode, codec, film, reference, data, golden):
         after = resource.getrusage(resource.RUSAGE_CHILDREN)
         cpu = round(1e9 * (after.ru_utime + after.ru_stime - before.ru_utime - before.ru_stime))
         trial = {"pid": proc.pid, "status": proc.returncode, "wall": wall, "cpu": cpu, "stderr_bytes": len(errors)}
-        assert proc.returncode == 0, (command, proc.returncode, errors[-800:])
-        if mode == "resident":
-            witness = json.loads(wire)
-            frames = FILMS[codec][3]
-            packets = frames + int(codec == "aura")
-            assert [witness[k] for k in ("packets", "frames", "invalid", "bytes", "repeat")] == [
-                packets, frames, int(codec == "aura"), len(golden), 8]
-            assert witness["elapsed_ns"] > 0
-            trial.update(witness)
-            trial["metric"] = witness["elapsed_ns"] / (8 * packets)
-        else:
-            assert wire == golden, (command, len(wire), len(golden))
-            trial["metric"] = wall
         trials.append(trial)
-    means = {k: statistics.mean(t[k] for t in trials) for k in ("metric", "wall", "cpu")}
-    return {"argv": list(map(str, command)), "trials": trials, **means}
+        try:
+            assert proc.returncode == 0, (command, proc.returncode, errors[-800:])
+            if mode == "resident":
+                witness = json.loads(wire)
+                frames = FILMS[codec][3]
+                packets = frames + int(codec == "aura")
+                assert [witness[k] for k in ("packets", "frames", "invalid", "bytes", "repeat")] == [
+                    packets, frames, int(codec == "aura"), len(golden), 8]
+                assert witness["elapsed_ns"] > 0
+                trial.update(witness)
+                trial["metric"] = witness["elapsed_ns"] / (8 * packets)
+            else:
+                assert wire == golden, (command, len(wire), len(golden))
+                trial["metric"] = wall
+        except (AssertionError, KeyError, ValueError):
+            failed.mkdir(exist_ok=True)
+            (failed / f"{proc.pid}.stdout").write_bytes(wire)
+            (failed / f"{proc.pid}.stderr").write_bytes(errors)
+            raise
+    record.update({k: statistics.mean(t[k] for t in trials) for k in ("metric", "wall", "cpu")})
 
 
 def summarize(rows):
@@ -113,6 +119,9 @@ def summarize(rows):
         assert len(kept) == 24 and {tuple(r["order"]) for r in kept} == set(itertools.permutations(ARMS))
         for row in group:
             if row["accepted"]:
+                continue
+            if row["foreign"] or "failure" in row:
+                refusals["foreign_mask" if row["foreign"] else "program_failure"] += 1
                 continue
             ticks = [*row["ticks"].values(), row["group_ticks"]]
             no_tick = any(total == 0 for _, total in ticks)
@@ -175,7 +184,8 @@ def measure(args):
                             if row["foreign"]:
                                 break
                             ticks = siblings(args.sibling)
-                            row["arms"][arm] = run_arm(actors[arm], mode, codec, file, reference, data, golden)
+                            record = row["arms"][arm] = {}
+                            run_arm(actors[arm], mode, codec, file, reference, data, golden, record, args.out / "failures")
                             row["ticks"][arm] = delta(ticks, siblings(args.sibling))
                             row["foreign"].extend(foreign({args.worker, args.sibling}))
                             if row["foreign"]:
@@ -187,6 +197,8 @@ def measure(args):
                         row["failure"] = str(exc)
                         raise
                     finally:
+                        if "group_ticks" not in row:
+                            row["group_ticks"] = delta(begin, siblings(args.sibling))
                         row["finished"] = utc()
                         out.write(json.dumps(row) + "\n")
                         rows.append(row)
