@@ -1,7 +1,7 @@
 # Explicit result frames: compatibility candidate
 
-These sources are frozen before implementation. They remain outside the public
-Surface loader. D56/C55 and both language specifications retain their existing
+These sources were frozen at `8d7c50c8` before implementation. The isolated
+parser now implements them; they remain outside the public Surface loader. D56/C55 and both language specifications retain their existing
 admission rules; Core needs no implementation or contract change for this probe.
 
 ```
@@ -49,3 +49,10 @@ and independent native ordering receivers before public admission. Preserve the
 prior positional experiment as an explicitly selected research control, never
 an automatic mode chosen from a body. Recount complete source and shared context:
 new header/binding tokens cannot inherit the earlier 42/103 claim.
+
+The default `operation_source.parse/probe` mode is now this named candidate.
+Earlier receivers select `result_mode="positional-control"` explicitly to retain
+the original research alternative. Neither path is connected to the public
+loader. Eight test groups cover the frozen neighbors, provider changes, actual
+source locations, legacy contract comparison and control isolation. Native
+qualification of this new form is still pending; syntax tests are not execution.

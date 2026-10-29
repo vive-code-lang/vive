@@ -13,6 +13,8 @@ sys.path.insert(0,str(ROOT))
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Diagnostic
 from surface.compiler.operation_source import probe
+from functools import partial
+probe = partial(probe, result_mode="positional-control")
 
 
 def main():

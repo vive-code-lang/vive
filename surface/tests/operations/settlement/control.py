@@ -114,6 +114,8 @@ def main():
                     '--lake',lake,'--core-query','compiled']))
                 if args.source:
                     from surface.compiler.operation_source import probe
+                    from functools import partial
+                    probe = partial(probe, result_mode="positional-control")
                     candidate=HERE/'nested/source'/(args.source+'.vive')
                     authored=candidate.read_text()
                     if label=='claim-retired-after-reuse':

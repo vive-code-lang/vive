@@ -6,7 +6,12 @@ import unittest
 
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Diagnostic
+from functools import partial
 from surface.compiler.operation_source import parse, elaborate, probe
+
+# Retain the explicitly selected, unadmitted positional research control.
+parse = partial(parse, result_mode="positional-control")
+probe = partial(probe, result_mode="positional-control")
 
 ROOT=Path(__file__).resolve().parents[2]
 HERE=ROOT/'surface/tests/operations/settlement/nested/source'

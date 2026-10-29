@@ -169,6 +169,8 @@ def main():
                 client='import protocol.vive\n\n'+emit_private(derive(CoreLibrary(path,interface),tree['operation'],tree['arms']),'finish')
             elif mode=='experimental-source':
                 from surface.compiler.operation_source import probe
+                from functools import partial
+                probe = partial(probe, result_mode="positional-control")
                 filename=(source_corpus['mutation_clients'][mutant['id']] if mutant else
                           source_corpus['baseline_clients']['generation' if profile['generation'] else 'settlement'])
                 candidate=HERE/'source'/filename

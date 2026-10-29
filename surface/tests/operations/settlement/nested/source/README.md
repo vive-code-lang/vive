@@ -11,7 +11,12 @@ Both use the same complete provider declarations and preserve every obligation.
 This is source shorthand for a private frame, not a stored callback or runtime
 lookup. It is not a claim of a previously unknown language mechanism.
 
-## Candidate rules to test
+The [named-result candidate](named/README.md) repairs the later-discovered
+return compatibility conflict. It is the current isolated parser default; the
+qualified positional sources below require explicit `positional-control` mode.
+Their retained counts and native reports keep their original revisions.
+
+## Original positional candidate rules
 
 * One standalone private declaration starts with a checked public operation.
   Initial entry roles come from that operation. The first probe has no initial
@@ -72,8 +77,8 @@ expansion. Reuse the original
 behavior receivers and all policy controls before considering public admission.
 
 No paired admission contract changes in this experiment: the public loader
-continues rejecting the candidate files. Core's shared spec paths remain with
-the Core team; the companion stays compatible through unchanged public lowering.
+continues rejecting the candidate files. Surface received the paired spec paths after Core D56/C55; the companion
+stays compatible through unchanged public lowering.
 
 ## Actual provider edits
 
