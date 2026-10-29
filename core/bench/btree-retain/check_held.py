@@ -94,13 +94,30 @@ for idx,(case,stop,created,(native,stock)) in enumerate(zip(denials,stops,maps,e
 (out/"reference.tsv").write_text(tape(references))
 reference=run(["lean","--run",here/"Reference.lean",src,out/"reference.tsv"]).strip()
 
-base = src.read_text().replace("../../std/btree.vive",os.path.relpath(here.parents[1]/"std/btree.vive",out))
-base = base.replace("import cases.vive","import "+os.path.relpath(here/"cases.vive",out))
+library=os.path.relpath(here.parents[1]/"std/btree.vive",out)
+loan_probe=f"""import {library}
+resource Duty order rank:word box:owner
+proc held_case in visit:BTreeRetainVisit<Duty,Duty> key?:Duty scan?:BTreeRetain<Duty,Duty> ok key scan err visit
+  locals loan:ref<BTreeRetainVisit<Duty,Duty>> resident:ref<Duty>
+  ref.local loan visit
+  call btree_retain_key<Duty,Duty> loan resident else missing
+  call btree_retain_remove<Duty,Duty> visit key scan else refused
+  drop resident
+  drop loan
+  return ok
+refused:
+  drop resident
+  drop loan
+  return err
+missing:
+  drop loan
+  return err
+end
+"""
 refusals = {}
 for name,body,reason in (
     ("lost-item","import storage\nresource Duty payload:owner\nproc held_case in item:Duty ok - err -\n  drop item\n  return ok\nend\n","disposer"),
-    ("live-key",base.replace("  drop resident\n  drop loan\n  call mutate_value","  call mutate_value",1)
-                    .replace("  call btree_retain_remove<RetainItem,RetainItem> visit key scan","  call btree_retain_remove<RetainItem,RetainItem> visit key scan"),"live read span or reference"),
+    ("live-key",loan_probe,"live read span or reference"),
 ):
     path=out/(name+".vive")
     path.write_text(body)
