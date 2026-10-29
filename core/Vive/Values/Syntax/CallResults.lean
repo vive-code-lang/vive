@@ -23,7 +23,7 @@ def appendCall (p : Proc) (line : Line) (callee : String) (rest : List String) :
   for (src, dst?) in ← resultArguments args do
     if let some dst := dst? then
       if results.any (fun result => result.1 == dst) then throw s!"duplicate scalar call result '{dst}'"
-      let word := s!"(call result {p.body.size} {actuals.size})"
+      let word := s!"result of call {callee} {src} => {dst} (instruction {p.body.size})"
       locals := locals.push ({ name := word, ty := .word, location := some line.location } : Slot)
       body := body.push (plain ["set", word, src])
       actuals := actuals.push word
