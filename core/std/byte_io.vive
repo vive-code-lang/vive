@@ -33,7 +33,17 @@ failed:
   return err
 end
 
-# A zero selector reads little endian, and a nonzero selector reads big endian.
+# A zero order selects little endian and a nonzero order selects big endian.
+proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
+  eq big 0 -> little network
+little: bytes.read value src offset u16le ?
+  return ok
+network: bytes.read value src offset u16be ?
+  return ok
+end
+
+# Read or write one 32-bit word at a byte offset. A zero order selects
+# little endian and a nonzero order selects big endian.
 proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
   eq big 0 -> little network
 little: bytes.read value src offset u32le ?
@@ -47,5 +57,26 @@ proc write_u32_order in dst:mutbytes offset:word big:word value:word ok = err =
 little: bytes.write dst offset u32le value ?
   return ok
 network: bytes.write dst offset u32be value ?
+  return ok
+end
+
+# A signed halfword is represented as a sign-extended word. Reject a write
+# outside [-32768, 32767] before touching the destination.
+proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
+  locals bits:word
+  call read_u16_order src offset big bits ?
+  sext value bits 16
+  return ok
+end
+
+proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+  locals bits:word
+  sext bits value 16
+  eq bits value ?
+  and bits bits 65535
+  eq big 0 -> little network
+little: bytes.write dst offset u16le bits ?
+  return ok
+network: bytes.write dst offset u16be bits ?
   return ok
 end

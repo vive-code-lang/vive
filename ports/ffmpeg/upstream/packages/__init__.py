@@ -1,0 +1,45 @@
+"""Ordinary checked providers built with the FFmpeg compiler and Core runtime."""
+from dataclasses import dataclass
+from collections.abc import Callable
+from importlib import import_module
+from pathlib import Path
+from pkgutil import iter_modules
+
+
+@dataclass(frozen=True)
+class Package:
+    feature: str
+    patch: str
+    caller: str
+    roots: tuple[str, ...]
+    library: Callable[[Path, Path, str, Path], Path]
+    native_options: tuple[str, ...]
+    additional_callers: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+    @property
+    def upstream_patch(self):
+        return "../" + self.patch.removesuffix(".patch")
+
+    @property
+    def directory(self):
+        return str(Path(self.patch).parent)
+
+
+def discover_packages():
+    names = sorted(item.name for item in iter_modules(__path__))
+    return tuple(import_module(f"{__name__}.{name}").package for name in names)
+
+
+def add_native_options(flags, packages):
+    selected = set()
+    for flag in flags:
+        key, separator, values = flag.partition("=")
+        if separator and key.startswith("--enable-"):
+            selected.update((key, value) for value in values.split(","))
+    for package in packages:
+        for flag in package.native_options:
+            key, values = flag.split("=", 1)
+            missing = [value for value in values.split(",") if (key, value) not in selected]
+            if missing:
+                flags.append(key + "=" + ",".join(missing))
+                selected.update((key, value) for value in missing)

@@ -46,6 +46,9 @@ from mpaudio.build import library as mpaudio_library
 from ffv1.build import library as ffv1_library
 from ffv1.rows.build import library as ffv1_rows_library
 from fftools.build import library as fftools_library
+from upstream.packages import add_native_options, discover_packages
+
+PACKAGES = discover_packages()
 
 PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac": "flac",
            "volume": "volume", "pcm24": "pcm24", "nal": "h264_nal", "h264-idct": "h264_idct",
@@ -57,7 +60,8 @@ PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac"
            "disc-framing": "../pcm/disc/framing/disc-framing", "s302m": "../pcm/s302m/s302m", "ffv1-rice": "../ffv1/ffv1_rice",
            "ffv1-rows": "../ffv1/rows/ffv1_rows", "fftools": "../fftools/ffmpeg",
            "h264-mc-chroma": "../h264_mc_chroma/register", "settb": "../avfilter/settb/ffmpeg",
-           "testsrc-colors": "../avfilter/testsrc/ffmpeg"}
+           "testsrc-colors": "../avfilter/testsrc/ffmpeg",
+           **{package.feature: package.upstream_patch for package in PACKAGES}}
 PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
 CODEC_PATCHES = ("qtrle_encode",)
 UPSTREAM_FIXES = ("img2dec-local-close",)
@@ -97,6 +101,9 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavfilter/settb": ("settb_config", "settb_activate"),
            "libavfilter/vsrc_testsrc": ("allrgb_row", "allyuv_row", "allrgb_init", "allrgb_config",
                                         "allrgb_activate", "allrgb_paint", "allrgb_uninit")}
+for package in PACKAGES:
+    for caller, roots in ((package.caller, package.roots), *package.additional_callers):
+        CALLERS[caller] = (*CALLERS.get(caller, ()), *roots)
 
 
 def run(*args, **kw):
@@ -164,6 +171,8 @@ def libraries(out, compiler, cc):
     flac_library(link, compiler, cc, ROOT)
     flac_encoder_library(link, compiler, cc, ROOT, None)
     volume_library(link, compiler, cc, PORT / "volume.vive")
+    for package in PACKAGES:
+        package.library(link, compiler, cc, ROOT / "core/runtime")
     return link
 
 
@@ -229,6 +238,7 @@ def build(args):
                      "--enable-demuxer=data,mp3,mpegts,matroska,srt", "--enable-muxer=data,mpegts,matroska",
                      "--enable-decoder=mp3,mp3float,s302m,ffv1,movtext,srt,subrip",
                      "--enable-encoder=s302m,ffv1,movtext", "--enable-parser=mpegaudio"]
+            add_native_options(flags, PACKAGES)
         flags += [f"--cc={args.cc}", "--enable-version3", "--enable-zlib"]
         if mode == "vive":
             apply_patches(stock, src, out)
@@ -236,7 +246,8 @@ def build(args):
             for unit in CALLERS:
                 (src / (unit + ".c")).touch()
             includes = [link / "include", HERE, *(PORT / name for name in ("pcm", "pcm/codec", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
-                        "h264_entropy", "h264_mc_chroma", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools"))]
+                        "h264_entropy", "h264_mc_chroma", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools")),
+                        *(PORT / package.directory for package in PACKAGES)]
             flags += [*("--enable-libvive-" + name for name in PATCHES),
                       "--extra-cflags=" + " ".join("-I" + str(path) for path in includes),
                       f"--extra-ldflags=-L{link}"]
