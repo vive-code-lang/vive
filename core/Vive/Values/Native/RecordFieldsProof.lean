@@ -107,8 +107,8 @@ theorem field_call_entry {caller callee : CheckedProc} {slots : Slots} {front la
   · have bound : front.length < values.size := by simp [values,args]
     have arg : args[front.length]? = some field := by simp [args,List.getElem?_append_right]
     have value : slots[field]! = some v := by rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,resident]; rfl
-    change (values ++ Array.replicate callee.decl.locals.length none)[front.length]? = _
-    rw [Array.getElem?_append_left bound]
+    change (entrySlots callee values)[front.length]? = _
+    rw [entrySlots, Array.getElem?_append_left bound]
     simp only [values,List.getElem?_toArray,List.getElem?_map,arg]
     exact congrArg some value
 
