@@ -116,7 +116,7 @@ inductive ExportPlacement where
   | embedded (inlineRoot : Bool)
 
 private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
-    (placement : ExportPlacement) : Result RenderedExport := do
+    (placement : ExportPlacement) (tables : PreparedTables := .empty) : Result RenderedExport := do
   checkForeignOrigins p trustedModules
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
@@ -136,7 +136,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     (faulty.contains proc) fixedReads fpEnvironment (inputsByName[proc]?.getD []) concurrent
   let types ← layout.emit p
   let sections ← Native.emitWorkers p layout names faulty fpEnvironment workers inputsByName inlineRoot
-    (admittedByteLoans := true)
+    (admittedByteLoans := true) (tables := tables)
   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
@@ -154,11 +154,12 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   renderSpecialized (← lowerKeys p proc) proc symbol trustedModules placement
 
 /-- Check a source once and retain that origin for its subsequent exports. -/
-def prepareSourceExports (p : Program) (trusted : List String) :
+def prepareSourceExports (p : Program) (trusted : List String) (shareTables := false) :
     Result (String → String → ExportPlacement → Result RenderedExport) := do
-  let lower ← prepareSourceLowering p
+  let (lower, tables) ← withSourceLowering p fun source lower =>
+    (lower, if shareTables then PreparedTables.ofSource source lower else .empty)
   return fun proc symbol placement => do
-    renderSpecialized (← lower proc) proc symbol trusted placement
+    renderSpecialized (← lower proc) proc symbol trusted placement tables
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
   return (← renderExport p proc symbol trustedModules .external).code

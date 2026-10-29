@@ -85,7 +85,8 @@ private def failure (p : Checked) (name : String) (index : Nat) (why : String) (
       throw (IO.userError e)
 
 def main : IO Unit := do
-  let p ← IO.ofExcept (parseProgram [("Reference.vive", program)] >>= check)
+  let source ← IO.ofExcept (parseProgram [("Reference.vive", program)])
+  let p ← IO.ofExcept (check source)
   let rows ← IO.ofExcept (tabulateWords p "squares" 256 16)
   unless rows == (List.range 256).toArray.map (fun i => (i*i).toUInt64) do
     throw (IO.userError "wrong order or values for private calls")
@@ -95,6 +96,17 @@ def main : IO Unit := do
     if let .ok _ := tabulateWords p name 3 8 then
       throw (IO.userError s!"unannotated invalid initializer '{name}' accepted")
   let hashes ← IO.ofExcept (tabulateWords p "hashed" 8 64)
+  -- A constructed program can give different initializers the same diagnostic labels.
+  let sharedLabels := { source with procs := source.procs.map fun proc =>
+    { proc with tabulate := proc.tabulate.map fun spec => { spec with location := "same", sourceName := "same" } } }
+  let (lower, tables) ← IO.ofExcept <| withSourceLowering sharedLabels fun source lower =>
+    (lower, PreparedTables.ofSource source lower)
+  for (name, expected) in [("squares", rows), ("hashed", hashes)] do
+    let lowered ← IO.ofExcept (lower name)
+    let some root := lowered.findProc? name | throw (IO.userError name)
+    let some spec := root.decl.tabulate | throw (IO.userError name)
+    unless (← IO.ofExcept (tables.words lowered name spec)) == expected do
+      throw (IO.userError s!"distinct initializer '{name}' used the wrong table")
   for i in [:hashes.size] do
     let (_, word) ← IO.ofExcept (runWords p "observe" [i.toUInt64])
     unless some hashes[i]! == word do throw (IO.userError "table and ordinary entry disagree")

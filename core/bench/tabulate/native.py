@@ -48,6 +48,12 @@ def main():
         unit = temp / "query.c"
         with unit.open("w") as f:
             subprocess.run([native, "export", fixture, "query", "vive_query"], stdout=f, check=True)
+        batch = temp / "batch"
+        subprocess.run([native, "export-many", fixture, batch, "query", "vive_query", "query", "vive_second_query"],
+                       check=True)
+        assert (batch / "vive_query.c").read_bytes() == unit.read_bytes()
+        second = subprocess.check_output([native, "export", fixture, "query", "vive_second_query"])
+        assert (batch / "vive_second_query.c").read_bytes() == second
         (temp / "host.c").write_text(HOST)
         flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if args.sanitize else []
         host = temp / "host"
@@ -71,6 +77,10 @@ def main():
                                            "eq x 2 -> invalid keep\ninvalid:\n  " + replacement + "\nkeep:\n  return ok"))
             result = subprocess.run([native, "export", path, "query", "vive_query"], text=True, capture_output=True)
             assert result.returncode and "'narrow'[2]" in result.stderr and error in result.stderr, result.stderr
+            failed = subprocess.run([native, "export-many", path, temp / "failed",
+                                     "query", "vive_query", "unknown", "vive_missing"], text=True, capture_output=True)
+            assert (failed.returncode, failed.stderr) == (result.returncode, result.stderr)
+            assert not (temp / "failed").exists()
     print(f"native: {len(cases)} table/fallback comparisons, all four widths and three rejected tables passed")
 
 

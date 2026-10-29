@@ -21,9 +21,9 @@ def trustedModulePaths : List String → IO (List String)
 
 /-- Share source checking across exports. Specialization and foreign admission
     still run separately for each requested entry. -/
-def exporter (sources : SourceTexts) (flags : List String) : IO (String → String → Result String) := do
+def exporter (sources : SourceTexts) (flags : List String) (shareTables := false) : IO (String → String → Result String) := do
   let modules ← trustedModulePaths flags
-  let emit ← IO.ofExcept <| parseForCheck sources >>= fun p => prepareSourceExports p modules
+  let emit ← IO.ofExcept <| parseForCheck sources >>= fun p => prepareSourceExports p modules shareTables
   return fun proc symbol => (emit proc symbol .external).map (·.code)
 
 end Vive.Values.CLI

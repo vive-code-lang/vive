@@ -35,4 +35,37 @@ def tabulateWords (p : Checked) (name : String) (count bits : Nat) : Result (Arr
     values := values.push value
   return values
 
+/-- One source batch retains these lazy values across its independently specialized roots. -/
+structure PreparedTables where
+  private mk ::
+  private entries : Std.HashMap (String × String) (Option (Thunk (Result (Array UInt64))))
+
+def PreparedTables.empty : PreparedTables := ⟨{}⟩
+
+/-- A checked initializer is non-generic and its transitive calls take only words.
+    Specializing it as its own root executes the same cloned instructions, including
+    their fuel cost. Only successful values are shared. -/
+def PreparedTables.ofSource (source : Checked) (lower : String → Result Checked) : PreparedTables := Id.run do
+  let mut entries := empty.entries
+  for proc in source.procs do
+    let some spec := proc.decl.tabulate | continue
+    -- These two fields survive private renaming. Constructed declarations can
+    -- reuse both, in which case neither initializer is shared.
+    let key := (spec.location, spec.sourceName)
+    if entries.contains key then
+      entries := entries.insert key none
+    else
+      let name := proc.decl.name
+      let values := Thunk.mk fun _ => do
+        tabulateWords (← lower name) name spec.count spec.width.bits
+      entries := entries.insert key (some values)
+  return ⟨entries⟩
+
+def PreparedTables.words (tables : PreparedTables) (p : Checked) (name : String) (spec : TableSpec) :
+    Result (Array UInt64) := do
+  if let some (some values) := tables.entries[(spec.location, spec.sourceName)]? then
+    if let .ok words := values.get then return words
+  -- A failed initializer's diagnostic names the caller's actual specialization.
+  tabulateWords p name spec.count spec.width.bits
+
 end Vive.Values
