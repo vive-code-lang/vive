@@ -127,6 +127,36 @@ distinct frames and observations while doing so. A short forwarding declaration
 alone cannot meet the minimum gate. Source maps, retrieval envelopes, teaching,
 repairs and actual agent usage remain outside this offline count.
 
+## Qualified internal lexical plan
+
+The next [explicit-input plan](../../surface/tests/operations/whole_read/lexical/README.md)
+now emits one private client that calls the four static handlers. A declared
+extra `ack` selects the incoming type of checked `late_ack.notice` and binds it
+to the original exact root. This is a caller input, not a receipt constructor.
+The planner preserves it across calls that do not take it. Each handler's
+success/refusal transfers its complete frame before an explicit outer return.
+
+At `3ae896b7`, actual provider queries, Core admission, Reference traces and
+Clang 18 `-O0`, `-O2` and fatal sanitizers qualify this plan against Core's
+independent client. The 40-input matrix repeats across eight variants: the
+independent control, generated baseline, four forced handler refusals and two
+wrong-policy controls. The [record](results/operation-lexical-plan.json) retains
+320 Reference and 960 native observations. Live handler-entry frames are observed
+before cleanup; allocation denial preserves output sentinels. Twelve frozen
+input/ownership misuses and a changed-provider type remain rejected by the
+internal planner. Existing public source, generation and forced-exit receivers
+have a separate [unchanged replay](results/operation-lexical-public-regression.json).
+
+This removes the three staged forwarding units in the internal representation,
+but source parsing is still pending and the test-entry wrapper remains counted
+work. It establishes neither a compact-source ratio nor a public grammar feature.
+Next compare explicit checked-formal selectors against inference constrained by
+a declared list of incoming names. A terminal handler-call form could forward
+both ordinary exits without spelling duplicate returns; it must preserve every
+ambient duty and keep explicit outer outcomes distinct from the current nested
+return rule. Neither option should require a synthetic provider, hidden wrapper
+or stored runtime continuation.
+
 ## Decisions to test before notation
 
 - Compare explicit outer incoming roles inferred from checked uses with a typed

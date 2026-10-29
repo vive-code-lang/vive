@@ -78,9 +78,23 @@ Surface units still require adapters and the full driver; this is a 3.8% loss,
 not a minimum-gate pass. Equal selected-context and full source costs are retained
 in `docs/research/results/staged-operation-source-counts.json`.
 
-Next freeze independent single-client expectations before implementing broader syntax. Explicit later
-inputs and separate branch handlers are the leading experiment; do not silently
-change the existing initial-outcome return rules or add automatic duty cleanup.
+The [internal lexical plan](tests/operations/whole_read/lexical/README.md) is now
+implemented and qualified at `3ae896b7`. It selects an explicit incoming `ack`
+from the checked `late_ack.notice` formal and preserves that exact-root slot
+across calls that do not take it. Four static handlers keep distinct frames
+separate until their obligations agree. Eight variants repeat the independent
+40-input matrix: 320 Reference/960 native observations, with live handler-entry
+traces, allocation denial, four real handler refusals and two policy controls.
+The twelve frozen malformed neighbors and provider type changes reject.
+Four public receivers replay unchanged; the original single-source forms still
+refuse. This is an internal structured plan, not newly accepted source syntax.
+
+Next freeze parser cases for explicit checked-formal selectors versus a declared
+incoming-name list, and terminal handler forwarding versus full explicit exits.
+Charge the test-entry wrapper and complete shared context. Do not silently
+change existing initial-outcome returns or add automatic duty cleanup. A bounded
+read-only Opus consultation is reviewing these alternatives; it is not a paid
+authoring trial or a dependency for independent implementation work.
 
 Continue improving complete source/context cost beyond local 2x examples.
 Aggregate and whole-agent gates remain open; paid authoring trials stay stopped.

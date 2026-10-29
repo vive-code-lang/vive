@@ -45,7 +45,13 @@ native observations and 16/48 policy observations, plus all eleven D58 nested
 receivers. Next compare complete source/context cost and prototype one lexical
 client with explicit incoming roles and distinct branch handling. Preserve every
 refusal, source map, private boundary, allocation denial, full-width generation
-and wrong-policy control while extending it.
+and wrong-policy control while extending it. Complete staged accounting now
+shows a 3.8% source loss once the retained Core glue is counted. An
+[internal lexical plan](tests/operations/whole_read/lexical/README.md) removes
+the three units and qualifies explicit extra incoming roles plus separate static
+handlers at `3ae896b7`. Actual source parsing is next: compare checked-formal
+selectors and declared-name inference before choosing a compact spelling. No
+new public grammar or whole-agent efficiency result is established.
 
 In parallel, the [complete operation holdout](../docs/research/operation-composition.md)
 preserves the useful client's four resource outcomes. Actual normal CLI refusals

@@ -41,8 +41,46 @@ closure, general multi-exit ABI or physical-I/O guarantee is introduced.
 It rejects unknown/output formals, extra roots, aliases of existing roles and
 incorrect anchors, and counts every extra slot toward the existing frame budget.
 The normal Surface parser never supplies these selectors. The frozen twelve
-misuses and fresh-provider type changes pass their unit checks; actual-source
-and native qualification are next. The companion Core contract is unchanged:
+misuses and fresh-provider type changes pass their unit checks. The companion Core contract is unchanged:
 ordinary calls preserve unpassed slots and keep incompatible frames separate.
 Core reviewed this isolated representation; shared public specifications remain
 with their current owner until a separately qualified admission proposal.
+
+## Execution at `3ae896b7`
+
+The [retained receiver](../../../../../docs/research/results/operation-lexical-plan.json)
+uses actual checked provider queries and emits one private unit. Core's original
+independent client is rerun as a control. Each uses the same 20 ordinary and
+20 allocation-denied inputs. The generated client also runs four separately
+forced handler refusals and the two admitted lifecycle policy controls. Across
+these eight variants, Reference records 320 observations and the three native
+modes record 960. These are repeated finite inputs across variants, not 320
+independent guarantees.
+
+Core's live-handler observer is retained; the generated route changes only its
+selected client name to `surface_finish_read`. It records the incoming owners
+and phases before handler cleanup. The test-entry [wrapper](wrapper.vive.inc)
+adapts the original harness's retained word input to the plan's literal zero;
+it is explicit fixture source to charge in later accounting. No private receipt
+constructor is called by the generated client. Test provider setup/observation
+authority remains test-only.
+
+Handler refusals occur after the original observation and cleanup, then discard
+their four scalar results. The caller receives refusal with unchanged host
+sentinels. Real duties retained on a handler refusal would instead require their
+own continuation or matching outer frame; this fixture does not grant their
+automatic disposal. Wrong retirement labeling and writes before receipt
+validation remain type-correct but fail the original behavior oracle.
+
+The [public regression replay](../../../../../docs/research/results/operation-lexical-public-regression.json)
+preserves actual CLI/context/legacy boundaries, generation and forced-exit native
+receivers, and the two original whole-source refusals. Only source/tool pins
+changed. Next compare explicit input selectors with a declared incoming-name
+list inferred from checked uses, and explicit handler forwarding with the full
+two-branch spelling. Freeze source diagnostics and provider-edit expectations
+before implementing either parser. No public grammar choice has been made.
+
+```sh
+.venv/bin/python surface/tests/operations/whole_read/lexical/check.py \
+  --lake PATH --core-tools-built-from REV --artifacts FRESH_DIRECTORY
+```
