@@ -56,7 +56,8 @@ for role in roles:
     (out/role).mkdir()
 for kind in ("words","boxes"):
     unit=out/"vive"/(kind+".c")
-    unit.write_text(run([bins/"nativeC","export",source,"reverse_"+kind,
+    entry = "reverse_sized_boxes" if options.match_owner_layout and kind == "boxes" else "reverse_" + kind
+    unit.write_text(run([bins/"nativeC","export",source,entry,
                          "vive_reverse_"+kind,"--trust-foreign-module",source]))
     obj=unit.with_suffix(".o")
     run([cc,*flags,"-std=c11","-I",core/"runtime","-c",unit,"-o",obj])
@@ -98,5 +99,5 @@ for name,data in (("subjects",subjects),("bindings",bindings),("controls",contro
 write("profile",dict(source=run(["git","-C",core,"rev-parse","HEAD"]).strip(),
                      issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
                      rust=run([rust,"--version"]).strip(),cpp=run([cxx,"--version"]).splitlines()[0],frontend=front,
-                     owner_control="pointer and length" if options.match_owner_layout else "single pointer"))
+                     owner_control="pointer and variable length (1 through 4)" if options.match_owner_layout else "single pointer"))
 print(len(controls),"complete child reversal products")

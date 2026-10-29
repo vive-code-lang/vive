@@ -21,9 +21,13 @@ pub extern "C" fn vive_reverse_words(n: u64, cut: u64, both: u64, out: &mut u64)
 }
 
 #[cfg(matched_owner)]
-fn boxed(value: u64) -> Box<[u64]> { Box::new([value]) }
+fn boxed(value: u64) -> Box<[u64]> {
+    let mut cell = vec![0; 1 + (value as usize & 3)].into_boxed_slice();
+    *cell.last_mut().unwrap() = value;
+    cell
+}
 #[cfg(matched_owner)]
-fn value(cell: Box<[u64]>) -> u64 { cell[0] }
+fn value(cell: Box<[u64]>) -> u64 { *cell.last().unwrap() }
 #[cfg(matched_owner)]
 const _: () = assert!(std::mem::size_of::<Box<[u64]>>() == 2 * std::mem::size_of::<usize>());
 

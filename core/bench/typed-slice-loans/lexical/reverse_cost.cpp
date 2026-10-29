@@ -35,11 +35,12 @@ struct Box {
 };
 static_assert(sizeof(Box) == 2 * sizeof(Word));
 static Box boxed(Word value) {
-    auto data = std::make_unique<Word[]>(1);
-    data[0] = value;
-    return {std::move(data), 1};
+    const std::size_t size = 1 + (value & 3);
+    auto data = std::make_unique<Word[]>(size);
+    data[size-1] = value;
+    return {std::move(data), size};
 }
-static Word value(const Box &cell) { return cell.data[0]; }
+static Word value(const Box &cell) { return cell.data[cell.size-1]; }
 #else
 using Box = std::unique_ptr<Word>;
 static Box boxed(Word value) { return std::make_unique<Word>(value); }
