@@ -44,13 +44,22 @@ runs. Later D55 clarifications and grouped Base64 are preserved through
 The prior public-body/selected-query evidence retains its actual earlier pins.
 The next runtime slices must name the newly matched source/tool revision.
 
-Next qualify an unrelated live anchored-duty case and actual provider signature
-edits. Core identified a relevant existing LateAck/private-decoder positive;
-keep that private issuer authority separate from Surface access. Compare frame slots with
-explicit result declarations before selecting public syntax. Keep all duties,
-word result order, finite budgets and independent observations. The scripted
-provider and its test-only generation observer remain distinct from the foreign
-adapter's private close and physical raw_ack behavior. Paid authoring stays stopped.
+The [ambient-duty followup](tests/operations/settlement/nested/ambient/README.md)
+now qualifies ordinary success at `a31d4e70` and forced cross-module refusal at
+`4fcc971f`: hand-Core and generated callers each retain all six/36 and 12/12
+observations. Sixteen actual query/check receipts and four plan refusals cover
+same-path provider additions, explicit repair, renamed formals and invalid source.
+Core Reference extraction `55f2485b` is preserved; actual ambient/generation
+replays at `33f3be0a` match prior receipts apart from pins.
+
+Next freeze a source experiment that uses these independent receivers. Compare
+complete explicit role maps with unambiguous checked role selection, and stable
+declared word-result positions with private-frame introduction order. Merging
+ordinary outcomes needs an explicit policy; equal custody is not equal meaning.
+Keep all duties, source diagnostics, finite budgets and complete context/token
+costs visible. Public nesting and parallel spelling remain pending. The scripted
+observer stays distinct from the foreign adapter and physical raw_ack. Paid
+authoring stays stopped.
 
 **D54/C53 admits bounded private operation continuations through the public
 Surface loader.** That checkpoint is published at `e202ada3` and preserved by

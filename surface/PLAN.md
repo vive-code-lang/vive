@@ -681,10 +681,14 @@ on complete live membership; return-list permutations preserve result order.
 Explicit disposal and finite budgets remain, with no raw-word arithmetic.
 
 Forced callee-refusal continuations now pass their separate 60/360 receiver and
-14/14 mutation controls at `e5767a16`. Before public spelling, qualify an unrelated
-anchored-duty differential case and fresh provider signature edits. Compare
-explicit declared results with the current private-frame representation without
-inventing extra resource-instance equality. Core's now-published five-exit
+14/14 mutation controls at `e5767a16`. The [ambient-duty controls](tests/operations/settlement/nested/ambient/README.md)
+also qualify mandatory custody across successful and genuinely refusing calls,
+plus actual same-path provider edits. Next compare explicit role maps with
+unique checked-role selection in an experimental source form, and declare word
+result positions before lowering so return expressions cannot reorder the ABI.
+Ordinary outcome merging must remain an explicit policy; identical exit masks
+alone do not authorize discarding a refusal. Keep complete context and glue in
+the comparison against concise direct Core. Core's now-published five-exit
 parallel construct is a separate integration target. The paired D55 references
 have been handed back for a later Surface edition; internal experiments alone
 do not change their public grammar or admission.

@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "nested-refusal-continuations-qualified",
-    "summary": "Internal nested-call and forced-refusal receivers are qualified; all466 unit tests and static paired checks pass. Public nesting is pending. D55 handback accepted; Core changes through54498ae9 preserved. Next: ambient anchored duties and fresh provider signature edits.",
+    "status": "nested-ambient-and-provider-edits-qualified",
+    "summary": "Internal nesting, forced continuations, ambient mandatory custody and fresh provider edits are qualified. Core D55 and Reference extraction preserved. Public nesting remains pending; next source experiment must preserve checked roles, explicit outcome policy and result order.",
     "paths": [
       "surface/compiler/operation_trees.py",
       "surface/tests/operations/settlement",
@@ -305,13 +305,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish refusal continuation evidence and verified board receipt",
-      "Qualify a live anchored-duty differential through a public read-only test helper, preserving private issuer boundaries",
-      "Exercise fresh provider signature edits and compare declared results before public source nesting"
+      "Publish ambient/provider-edit controls with a confirmed board receipt",
+      "Freeze experimental source alternatives and deterministic declared-result ordering before parsing/lowering",
+      "Compare complete explicit maps with unique checked-role selection; no implicit merging of ordinary outcomes, public syntax freeze or paid authoring restart"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "5fb5745c",
+    "published_checkpoint": "06c2499f",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -369,7 +369,7 @@
       ],
       "public_source_admitted": false,
       "review": "Read-only Claude Opus5.5 max; recommendations evaluated in the guide, no proof or blanket adoption",
-      "paired_paths": "Surface owns next edition after acknowledged D55 handback",
+      "paired_paths": "Return to Core immediately after ambient checkpoint for the next zero-count-window/copy_within edition; no public Surface nesting edition yet.",
       "refusal_followup": {
         "source_and_tools": "e5767a163fc5593c506cd696abeb0c4b7d6029ed",
         "report": "docs/spec/results/surface-nested-operation-refusals.json",
@@ -382,7 +382,22 @@
         "public_body_replay": "docs/spec/results/surface-body-d55-reconciliation.json",
         "private_decoder_is_surface_constructor": false
       },
-      "full_unit_tests": 466
+      "full_unit_tests": 470,
+      "ambient_followup": {
+        "source_and_tools": "a31d4e70d364fab632105f96a5359f14ac73405c",
+        "forced_refusal_source_and_tools": "4fcc971fd68bf15d4ee501b9c5a883a4351fe903",
+        "guide": "surface/tests/operations/settlement/nested/ambient/README.md",
+        "query_check_receipts": 16,
+        "plan_refusals": 4,
+        "profiles_each": {
+          "reference": 6,
+          "native": 36,
+          "mutants_reference": 12,
+          "mutants_native": 12
+        },
+        "reference_extraction_replay": "docs/spec/results/surface-operation-reference-extraction.json",
+        "peer_foreign_checks": "Five locally reproduced private same-origin source admission cases; no native or Surface grant claim"
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
