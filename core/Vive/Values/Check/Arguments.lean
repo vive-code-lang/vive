@@ -110,6 +110,13 @@ def Check.floatSlot (d : Proc) (name : String) : Result (Nat × IEEE.Precision) 
     let .fp prec := slot.ty | throw s!"'{name}' must have type f32 or f64"
     return (i,prec)
 
+def Check.loanTarget (d : Proc) (n : String) (ty : Ty) : Result Nat := do
+  let dst ← typedSlot d n ty
+  if dst < d.args.length && (slotAt d dst).loanFrom.isNone then throw "a borrowed parameter cannot be rebound"
+  return dst
+
+def Check.localRef (d : Proc) (n : String) (elem : Ty) := loanTarget d n (.ref elem)
+
 private def checkCallType (d : Proc) (i : Nat) (formal : Ty) : Result Unit :=
   let slot := slotAt d i
   if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
