@@ -37,7 +37,9 @@ complete:
 refused:
   return err
 invalid:
-  fault
+  drop y
+  drop x
+  return err
 end
 bind compare_by<ResidentOrder,SortResident> resident_order
 
@@ -78,7 +80,8 @@ pack_item:
   pack item rank id box
   return ok
 invalid:
-  fault
+  drop box
+  return err
 end
 
 private proc drain_residents in vec:Vector<SortResident> h:word ok h err h
