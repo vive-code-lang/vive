@@ -29,8 +29,11 @@ def main():
     parser.add_argument('--result-row',action='store_true',help='qualify the canonical named-result row')
     parser.add_argument('--provider-scoped',action='store_true',help='qualify lexical calls inside the checked provider')
     parser.add_argument('--source-module',action='store_true',help='qualify the internal module loader gate; no public CLI admission')
+    parser.add_argument('--public-source',action='store_true',help='require normal CLI emission; fails until public admission, with no internal fallback')
     args=parser.parse_args()
     if args.source_module and not args.provider_scoped:parser.error('--source-module requires --provider-scoped')
+    if args.public_source and (not args.provider_scoped or args.source_module):
+        parser.error('--public-source requires --provider-scoped without --source-module')
     if (args.named_results or args.result_row or args.provider_scoped) and not args.source: parser.error('result profiles require --source')
     if sum((args.named_results,args.result_row,args.provider_scoped))>1: parser.error('select one result profile')
     result_mode='scoped-row' if args.provider_scoped else 'canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
@@ -47,6 +50,7 @@ def main():
     subprocess.run(['git','diff','--exit-code',tools,'--','core'],cwd=ROOT,check=True,capture_output=True)
     status=['git','status','--porcelain','--','surface/tests/operations/settlement','surface/tests/results/Reference.lean','core']
     if args.planned: status += ['surface/compiler']
+    if args.public_source: status += ['surface/tools']
     fixtures=HERE/'generation' if args.generation else HERE
     client_fixtures=HERE/'nested/ambient' if args.ambient else fixtures
     report=dict(status='running',source_kind=(('internal nested-call ambient-duty plan' if args.planned else
@@ -63,6 +67,9 @@ def main():
     if args.source_module:
         report['source_kind']='experimental module provider-scoped row: '+args.source
         report['entry_route']='modules.load(experimental_nested=True)'
+    if args.public_source:
+        report['source_kind']='public module provider-scoped row: '+args.source
+        report['entry_route']='normal public CLI'
     if args.ambient_refusal: report['source_kind']+=' (forced helper refusal)'
     cases=json.loads((fixtures/'cases.json').read_text())
 
@@ -138,7 +145,18 @@ def main():
                         assert authored.count(old)==1
                         authored=authored.replace(old,new)
                     checked_library=CoreLibrary(path,interface,output_directory=directory)
-                    if args.source_module:
+                    if args.public_source:
+                        authored_path=directory/'client.surface.vive';authored_path.write_text(authored)
+                        emitted_path=directory/'emitted.vive';mapping_path=directory/'client.map.json'
+                        checked=json.loads(run(label+'-surface-check',[ROOT/'surface/vive','check',authored_path,
+                            '--core-library',path,'--core-query','compiled','--lake',lake]))
+                        assert checked['private_unit_profile']=='private-nested-operation-continuation'
+                        assert checked['core_admission']=='not-run'
+                        run(label+'-surface-emit',[ROOT/'surface/vive','emit-core-unit',authored_path,
+                            '--entry','finish','--core-library',path,'--core-query','compiled','--lake',lake,
+                            '--output',emitted_path,'--map',mapping_path])
+                        source=emitted_path.read_text();mappings=json.loads(mapping_path.read_text())['mappings']
+                    elif args.source_module:
                         from surface.compiler.modules import load
                         from surface.compiler.operation_units import emit_unit
                         authored_path=directory/'client.surface.vive';authored_path.write_text(authored)

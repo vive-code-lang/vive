@@ -8,7 +8,7 @@ from surface.tests.operations.retire.evidence import commands, passed
 HERE=Path(__file__).resolve().parent
 
 
-def validate(record, *, generation=False, planned=False, ambient=False, ambient_refusal=False, declared_results=False, source=None, named_results=False, result_row=False, provider_scoped=False, source_module=False):
+def validate(record, *, generation=False, planned=False, ambient=False, ambient_refusal=False, declared_results=False, source=None, named_results=False, result_row=False, provider_scoped=False, source_module=False, public_source=False):
     assert __debug__, 'qualification requires assertions'
     assert record['status']=='passed' and not record['working_changes']
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
@@ -17,7 +17,10 @@ def validate(record, *, generation=False, planned=False, ambient=False, ambient_
     assert not ambient_refusal or ambient
     assert not (named_results or result_row or provider_scoped) or source
     assert sum((named_results,result_row,provider_scoped))<=1
-    if source_module:
+    if public_source:
+        assert provider_scoped and source and not source_module
+        assert record['entry_route']=='normal public CLI'
+    elif source_module:
         assert provider_scoped and source
         assert record['entry_route']=='modules.load(experimental_nested=True)'
     else:assert 'entry_route' not in record
@@ -35,6 +38,7 @@ def validate(record, *, generation=False, planned=False, ambient=False, ambient_
         if result_row: expected_kind='experimental canonical-result row: '+source
         if provider_scoped: expected_kind='experimental provider-scoped row: '+source
         if source_module: expected_kind='experimental module provider-scoped row: '+source
+        if public_source: expected_kind='public module provider-scoped row: '+source
     assert record['source_kind']==expected_kind+(' (forced helper refusal)' if ambient_refusal else '')
     fixtures=HERE/'generation' if generation else HERE
     corpus=json.loads((fixtures/'cases.json').read_text())
@@ -92,6 +96,16 @@ def validate(record, *, generation=False, planned=False, ambient=False, ambient_
                         nominal=nominals[0]
                         assert not nominal['constructible'] and not nominal['hostOwned'] and not nominal.get('fields')
                         assert nominal['anchor']==nominal['anchorView']=={'kind':'slice','element':{'kind':'word'}}
+        if public_source:
+            checked=receipt(variant+'-surface-check',['$VIVE_ROOT/surface/vive','check',directory+'/client.surface.vive',
+                '--core-library',path,'--core-query','compiled','--lake','$LAKE'])
+            result=json.loads(checked['stdout'])
+            assert result['private_unit_profile']=='private-nested-operation-continuation'
+            assert result['core_admission']=='not-run'
+            emitted=receipt(variant+'-surface-emit',['$VIVE_ROOT/surface/vive','emit-core-unit',directory+'/client.surface.vive',
+                '--entry','finish','--core-library',path,'--core-query','compiled','--lake','$LAKE',
+                '--output',directory+'/emitted.vive','--map',directory+'/client.map.json'])
+            assert emitted['stdout']==''
         receipt(variant+'-check',[core+'/.lake/build/bin/vive','check',path])
         label=variant+'-reference'; observed_keys.add(label)
         row=receipt(label,['$LAKE','env','lean','--run','$VIVE_ROOT/surface/tests/results/Reference.lean',
