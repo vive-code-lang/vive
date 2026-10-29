@@ -1,8 +1,10 @@
 # Specification changes
 
-## 0.1-draft.62 - contract revision 65
+## 0.1-draft.63 - contract revision 65
 
 Core VC-005 and VC-007 allow an ordinary caller to snapshot a visible word field before transferring a record. The path works in `set`, at a checked read-only input, or as the input to a success-only scalar result. When a local record and a byte layout share a name, their qualified extent must be disambiguated. Surface programs keep their current argument syntax and lowering. [Core field reads](../../core/spec/SPEC.md#vc-007) · [Executable example](../../core/spec/examples/scalar-field-snapshot.vive)
+
+Before draft.63, a scalar expression such as `Header.extent` always selected the layout size when a layout named `Header` was in scope. If the same name also belongs to a local record or a shared reference to one, the expression now requires disambiguation. Rename the local to keep using `Header.extent` for the layout size. To read a record’s `extent` field explicitly, use `ref.field` followed by `ref.word`.
 
 ## 0.1-draft.62 - contract revision 64
 

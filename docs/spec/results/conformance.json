@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.62",
+  "edition": "0.1-draft.63",
   "contract_revision": 65,
   "passed": true,
-  "git_base": "13806a835d5f8f9cd1884ef40d858ae6d36241e4",
+  "git_base": "19e55a7dd784268274d80a19bb7602e312a538d1",
   "reviewed_core_revision": "13806a835d5f8f9cd1884ef40d858ae6d36241e4",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
