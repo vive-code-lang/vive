@@ -1,0 +1,138 @@
+{
+  "status": "frozen before named-result implementation; not public admission",
+  "legacy_order": [
+    "slot",
+    "first",
+    "second"
+  ],
+  "named_order": [
+    "slot",
+    "first",
+    "second"
+  ],
+  "normal_words": [
+    1,
+    2
+  ],
+  "refusal_sentinels": [
+    17,
+    29
+  ],
+  "positive": {
+    "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (first:a, second:b); }",
+    "permuted": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (second:b, first:a); }",
+    "header_reordered": "module settlement; finish -> (second, first) = core.close_ready() { a := 1; b := 2; return (first:a, second:b); }"
+  },
+  "refusals": [
+    {
+      "id": "duplicate-header",
+      "source": "module settlement; finish -> (first, first) = core.close_ready() { a := 1; b := 2; return (first:a, second:b); }",
+      "code": "S_DUPLICATE"
+    },
+    {
+      "id": "root-header",
+      "source": "module settlement; finish -> (slot, second) = core.close_ready() { a := 1; b := 2; return (first:a, second:b); }",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "provider-header",
+      "source": "module settlement; finish -> (ready, second) = core.close_ready() { a := 1; b := 2; return (first:a, second:b); }",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "missing-result",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (first:a, b); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "duplicate-binding",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (first:a, first:b); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "unknown-binding",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (first:a, third:b); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "bare-word",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (a, b); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "same-word-twice",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (first:a, second:a); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "dead-word",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (first:a, second:missing); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "result-before-return",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { first := 1; b := 2; return (first:a, second:b); }",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "empty-frame",
+      "source": "module settlement; finish -> () = core.close_ready() { a := 1; b := 2; return (first:a, second:b); }",
+      "code": "S_TREE_SCOPE"
+    },
+    {
+      "id": "unframed-binding",
+      "source": "module settlement; finish = core.close_ready() { a := 1; b := 2; return (first:a, second:b); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "out-of-range",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (first:4294967296, second:b); }",
+      "code": "S_TREE_WORD"
+    },
+    {
+      "id": "negative",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (first:-1, second:b); }",
+      "code": "S_TREE_WORD"
+    },
+    {
+      "id": "nonword-result",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (first:slot, second:b); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "result-is-not-live",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (first:second, second:b); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "missing-body",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() else { return (ready); }",
+      "code": "S_TREE_SCOPE"
+    },
+    {
+      "id": "literal-without-frame",
+      "source": "module settlement; finish = core.close_ready() { return (1); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "unaccounted-local",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; c := 3; return (first:a, second:b); }",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "result-on-refusal",
+      "source": "module settlement; finish -> (first, second) = core.close_ready() { a := 1; b := 2; return (first:a, second:b); } else { return (first:1, second:2, ready); }",
+      "code": "S_TREE_RETURN"
+    }
+  ],
+  "metadata_holdouts": [
+    "unrelated provider formal names cannot rename results",
+    "provider word retyped to buffer must reject named word binding",
+    "new opaque output must be returned without shifting declared words",
+    "provider formal permutation cannot reorder declared words",
+    "nested live word input requires an explicit role binding",
+    "result names cannot be nested output actuals",
+    "unframed local words precede original provider outputs",
+    "legacy return permutations and custody-preserving nested call retain ordering"
+  ]
+}

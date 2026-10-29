@@ -1,0 +1,13 @@
+module settlement;
+finish -> (reused) = core.late_ack() {
+  core.fixture_measure_root() both {
+    drop(size);
+    core.recycle() {
+      core.close_ready() both {
+        return (reused:1);
+      }
+    } else {
+      return (reused:0);
+    }
+  }
+}
