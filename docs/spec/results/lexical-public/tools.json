@@ -1,0 +1,3246 @@
+{
+  "status": "passed",
+  "source_revision": "bb7619c0f1bf9efbffa75247e92eec7ba3666323",
+  "core_tools_built_from": "bb7619c0f1bf9efbffa75247e92eec7ba3666323",
+  "working_changes": [],
+  "route": "normal public CLI",
+  "public_admission": true,
+  "phase": "admission",
+  "commands": [
+    {
+      "label": "provider",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"setup_read\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"gen\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"target_gen\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"ack_gen\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"target\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"ack\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"on_pending\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"ack\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"kind\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"payload\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"identity\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"receipt\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"on_late\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"kind\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"payload\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"identity\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"receipt\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"on_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"kind\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"payload\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"identity\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"receipt\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"on_retired\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"kind\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"payload\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"identity\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"receipt\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Permit\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "selector-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/selector/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\", \"private_unit_profile\": \"private-lexical-operation-continuation\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "selector-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/selector/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {}, \"fingerprint\": \"918b40c116865f7560eabeca07eb3f582f66d0202598a6d460bb9e73de47f471\", \"functions\": {}, \"module\": \"lexical\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "selector-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/selector/candidate.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/selector/unit.vive",
+        "--map",
+        "$RUNS/selector/map.json",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "selector-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/selector/unit.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 24 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "selector-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/selector/candidate.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "structured"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"2faeee33079c32e1bee6e2b7c7c7a618d3127228\",\"validation\":\"surface-check-passed\",\"module\":\"lexical\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"lexical continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"extra_inputs\":[{\"name\":\"ack\",\"operation\":\"late_ack\",\"formal\":\"notice\",\"anchor\":\"slot\"}],\"result_fields\":[\"identity\",\"kind\",\"payload\",\"receipt\"],\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"identity\",\"kind\",\"payload\",\"receipt\"],\"err\":[\"slot\"]},\"resolved_calls\":[{\"path\":[],\"operation\":\"target_first\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"both\",\"actual\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"formal\":\"notice\",\"actual\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"value\",\"actual\":\"value\",\"core_type\":\"word\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{\"value\":0},\"ambient_before\":[\"ack\"],\"ordinary_exits\":{\"ok\":[\"ack\",\"data\",\"late\",\"slot\"],\"err\":[\"ack\",\"both\",\"slot\"]}},{\"path\":[\"ok\",0],\"operation\":\"late_ack\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"formal\":\"notice\",\"actual\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"done\",\"actual\":\"done\",\"core_type\":\"Settled\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[\"data\"],\"ordinary_exits\":{\"ok\":[\"data\",\"done\",\"slot\"],\"err\":[\"data\",\"late\",\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0],\"operation\":\"recycle\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"done\",\"actual\":\"done\",\"core_type\":\"Settled\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"next\",\"actual\":\"next\",\"core_type\":\"Ready\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[\"data\"],\"ordinary_exits\":{\"ok\":[\"data\",\"next\",\"slot\"],\"err\":[\"data\",\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0,\"ok\",0],\"operation\":\"on_ready\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"next\",\"actual\":\"next\",\"core_type\":\"Ready\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0,\"err\",0],\"operation\":\"on_retired\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"ok\",0,\"err\",0],\"operation\":\"on_late\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"err\",0],\"operation\":\"on_pending\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"both\",\"actual\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"ack\",\"actual\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}}],\"limits\":\"One private standalone unit; no stored outcome, provider-behavior freshness or host grant.\",\"admission\":\"private-lexical-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private lexical operation continuations\",\"declaration\":\"finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\\n  late_ack(notice:ack) {\\n    recycle() {\\n      return on_ready();\\n    } else {\\n      return on_retired();\\n    }\\n  } else {\\n    return on_late();\\n  }\\n} else {\\n  return on_pending();\\n}\",\"locations\":{\"inputs\":[{\"name\":\"ack\",\"line\":2,\"column\":8,\"source\":\"candidate.vive\"}],\"calls\":[{\"path\":[],\"operation\":\"target_first\",\"line\":2,\"column\":37,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0],\"operation\":\"late_ack\",\"line\":3,\"column\":3,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0],\"operation\":\"recycle\",\"line\":4,\"column\":5,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0,\"ok\",0],\"operation\":\"on_ready\",\"line\":5,\"column\":14,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0,\"err\",0],\"operation\":\"on_retired\",\"line\":7,\"column\":14,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"err\",0],\"operation\":\"on_late\",\"line\":10,\"column\":12,\"source\":\"candidate.vive\"},{\"path\":[\"err\",0],\"operation\":\"on_pending\",\"line\":13,\"column\":10,\"source\":\"candidate.vive\"}]}}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "selector-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/selector/candidate.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "source"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"2faeee33079c32e1bee6e2b7c7c7a618d3127228\",\"validation\":\"surface-check-passed\",\"module\":\"lexical\",\"entry\":\"finish\",\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"candidate.vive\":\"module lexical;\\nfinish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\\n  late_ack(notice:ack) {\\n    recycle() {\\n      return on_ready();\\n    } else {\\n      return on_retired();\\n    }\\n  } else {\\n    return on_late();\\n  }\\n} else {\\n  return on_pending();\\n}\\n\"},\"operation_contracts\":{\"finish\":{\"public\":false,\"source_form\":\"lexical continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"extra_inputs\":[{\"name\":\"ack\",\"operation\":\"late_ack\",\"formal\":\"notice\",\"anchor\":\"slot\"}],\"result_fields\":[\"identity\",\"kind\",\"payload\",\"receipt\"],\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"identity\",\"kind\",\"payload\",\"receipt\"],\"err\":[\"slot\"]},\"resolved_calls\":[{\"path\":[],\"operation\":\"target_first\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"both\",\"actual\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"formal\":\"notice\",\"actual\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"value\",\"actual\":\"value\",\"core_type\":\"word\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{\"value\":0},\"ambient_before\":[\"ack\"],\"ordinary_exits\":{\"ok\":[\"ack\",\"data\",\"late\",\"slot\"],\"err\":[\"ack\",\"both\",\"slot\"]}},{\"path\":[\"ok\",0],\"operation\":\"late_ack\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"formal\":\"notice\",\"actual\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"done\",\"actual\":\"done\",\"core_type\":\"Settled\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[\"data\"],\"ordinary_exits\":{\"ok\":[\"data\",\"done\",\"slot\"],\"err\":[\"data\",\"late\",\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0],\"operation\":\"recycle\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"done\",\"actual\":\"done\",\"core_type\":\"Settled\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"next\",\"actual\":\"next\",\"core_type\":\"Ready\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[\"data\"],\"ordinary_exits\":{\"ok\":[\"data\",\"next\",\"slot\"],\"err\":[\"data\",\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0,\"ok\",0],\"operation\":\"on_ready\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"next\",\"actual\":\"next\",\"core_type\":\"Ready\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0,\"err\",0],\"operation\":\"on_retired\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"ok\",0,\"err\",0],\"operation\":\"on_late\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"err\",0],\"operation\":\"on_pending\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"both\",\"actual\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"ack\",\"actual\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}}],\"limits\":\"One private standalone unit; no stored outcome, provider-behavior freshness or host grant.\",\"admission\":\"private-lexical-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private lexical operation continuations\",\"declaration\":\"finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\\n  late_ack(notice:ack) {\\n    recycle() {\\n      return on_ready();\\n    } else {\\n      return on_retired();\\n    }\\n  } else {\\n    return on_late();\\n  }\\n} else {\\n  return on_pending();\\n}\",\"locations\":{\"inputs\":[{\"name\":\"ack\",\"line\":2,\"column\":8,\"source\":\"candidate.vive\"}],\"calls\":[{\"path\":[],\"operation\":\"target_first\",\"line\":2,\"column\":37,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0],\"operation\":\"late_ack\",\"line\":3,\"column\":3,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0],\"operation\":\"recycle\",\"line\":4,\"column\":5,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0,\"ok\",0],\"operation\":\"on_ready\",\"line\":5,\"column\":14,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0,\"err\",0],\"operation\":\"on_retired\",\"line\":7,\"column\":14,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"err\",0],\"operation\":\"on_late\",\"line\":10,\"column\":12,\"source\":\"candidate.vive\"},{\"path\":[\"err\",0],\"operation\":\"on_pending\",\"line\":13,\"column\":10,\"source\":\"candidate.vive\"}]}}},\"omitted_functions\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "selector-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/selector/candidate.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "auto"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"2faeee33079c32e1bee6e2b7c7c7a618d3127228\",\"validation\":\"surface-check-passed\",\"module\":\"lexical\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"lexical continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"extra_inputs\":[{\"name\":\"ack\",\"operation\":\"late_ack\",\"formal\":\"notice\",\"anchor\":\"slot\"}],\"result_fields\":[\"identity\",\"kind\",\"payload\",\"receipt\"],\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"identity\",\"kind\",\"payload\",\"receipt\"],\"err\":[\"slot\"]},\"resolved_calls\":[{\"path\":[],\"operation\":\"target_first\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"both\",\"actual\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"formal\":\"notice\",\"actual\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"value\",\"actual\":\"value\",\"core_type\":\"word\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{\"value\":0},\"ambient_before\":[\"ack\"],\"ordinary_exits\":{\"ok\":[\"ack\",\"data\",\"late\",\"slot\"],\"err\":[\"ack\",\"both\",\"slot\"]}},{\"path\":[\"ok\",0],\"operation\":\"late_ack\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"formal\":\"notice\",\"actual\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"done\",\"actual\":\"done\",\"core_type\":\"Settled\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[\"data\"],\"ordinary_exits\":{\"ok\":[\"data\",\"done\",\"slot\"],\"err\":[\"data\",\"late\",\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0],\"operation\":\"recycle\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"done\",\"actual\":\"done\",\"core_type\":\"Settled\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"next\",\"actual\":\"next\",\"core_type\":\"Ready\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[\"data\"],\"ordinary_exits\":{\"ok\":[\"data\",\"next\",\"slot\"],\"err\":[\"data\",\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0,\"ok\",0],\"operation\":\"on_ready\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"next\",\"actual\":\"next\",\"core_type\":\"Ready\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0,\"err\",0],\"operation\":\"on_retired\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"ok\",0,\"err\",0],\"operation\":\"on_late\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"err\",0],\"operation\":\"on_pending\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"both\",\"actual\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"ack\",\"actual\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}}],\"limits\":\"One private standalone unit; no stored outcome, provider-behavior freshness or host grant.\",\"admission\":\"private-lexical-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private lexical operation continuations\",\"declaration\":\"finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\\n  late_ack(notice:ack) {\\n    recycle() {\\n      return on_ready();\\n    } else {\\n      return on_retired();\\n    }\\n  } else {\\n    return on_late();\\n  }\\n} else {\\n  return on_pending();\\n}\",\"locations\":{\"inputs\":[{\"name\":\"ack\",\"line\":2,\"column\":8,\"source\":\"candidate.vive\"}],\"calls\":[{\"path\":[],\"operation\":\"target_first\",\"line\":2,\"column\":37,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0],\"operation\":\"late_ack\",\"line\":3,\"column\":3,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0],\"operation\":\"recycle\",\"line\":4,\"column\":5,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0,\"ok\",0],\"operation\":\"on_ready\",\"line\":5,\"column\":14,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0,\"err\",0],\"operation\":\"on_retired\",\"line\":7,\"column\":14,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"err\",0],\"operation\":\"on_late\",\"line\":10,\"column\":12,\"source\":\"candidate.vive\"},{\"path\":[\"err\",0],\"operation\":\"on_pending\",\"line\":13,\"column\":10,\"source\":\"candidate.vive\"}]}}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-exits-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/explicit-exits/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\", \"private_unit_profile\": \"private-lexical-operation-continuation\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-exits-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/explicit-exits/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {}, \"fingerprint\": \"918b40c116865f7560eabeca07eb3f582f66d0202598a6d460bb9e73de47f471\", \"functions\": {}, \"module\": \"lexical\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-exits-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/explicit-exits/candidate.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/explicit-exits/unit.vive",
+        "--map",
+        "$RUNS/explicit-exits/map.json",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-exits-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-exits/unit.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 24 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-exits-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-exits/candidate.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "structured"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"1d7b17c199543c81db6c06634ec1a99c9a37dec9\",\"validation\":\"surface-check-passed\",\"module\":\"lexical\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"lexical continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"extra_inputs\":[{\"name\":\"ack\",\"operation\":\"late_ack\",\"formal\":\"notice\",\"anchor\":\"slot\"}],\"result_fields\":[\"identity\",\"kind\",\"payload\",\"receipt\"],\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"identity\",\"kind\",\"payload\",\"receipt\"],\"err\":[\"slot\"]},\"resolved_calls\":[{\"path\":[],\"operation\":\"target_first\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"both\",\"actual\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"formal\":\"notice\",\"actual\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"value\",\"actual\":\"value\",\"core_type\":\"word\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{\"value\":0},\"ambient_before\":[\"ack\"],\"ordinary_exits\":{\"ok\":[\"ack\",\"data\",\"late\",\"slot\"],\"err\":[\"ack\",\"both\",\"slot\"]}},{\"path\":[\"ok\",0],\"operation\":\"late_ack\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"formal\":\"notice\",\"actual\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"done\",\"actual\":\"done\",\"core_type\":\"Settled\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[\"data\"],\"ordinary_exits\":{\"ok\":[\"data\",\"done\",\"slot\"],\"err\":[\"data\",\"late\",\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0],\"operation\":\"recycle\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"done\",\"actual\":\"done\",\"core_type\":\"Settled\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"next\",\"actual\":\"next\",\"core_type\":\"Ready\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[\"data\"],\"ordinary_exits\":{\"ok\":[\"data\",\"next\",\"slot\"],\"err\":[\"data\",\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0,\"ok\",0],\"operation\":\"on_ready\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"next\",\"actual\":\"next\",\"core_type\":\"Ready\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0,\"err\",0],\"operation\":\"on_retired\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"ok\",0,\"err\",0],\"operation\":\"on_late\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"err\",0],\"operation\":\"on_pending\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"both\",\"actual\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"ack\",\"actual\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}}],\"limits\":\"One private standalone unit; no stored outcome, provider-behavior freshness or host grant.\",\"admission\":\"private-lexical-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private lexical operation continuations\",\"declaration\":\"finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\\n  late_ack(notice:ack) {\\n    recycle() {\\n      on_ready() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n    } else {\\n      on_retired() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n    }\\n  } else {\\n    on_late() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n  }\\n} else {\\n  on_pending() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n}\",\"locations\":{\"inputs\":[{\"name\":\"ack\",\"line\":2,\"column\":8,\"source\":\"candidate.vive\"}],\"calls\":[{\"path\":[],\"operation\":\"target_first\",\"line\":2,\"column\":37,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0],\"operation\":\"late_ack\",\"line\":3,\"column\":3,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0],\"operation\":\"recycle\",\"line\":4,\"column\":5,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0,\"ok\",0],\"operation\":\"on_ready\",\"line\":5,\"column\":7,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0,\"err\",0],\"operation\":\"on_retired\",\"line\":7,\"column\":7,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"err\",0],\"operation\":\"on_late\",\"line\":10,\"column\":5,\"source\":\"candidate.vive\"},{\"path\":[\"err\",0],\"operation\":\"on_pending\",\"line\":13,\"column\":3,\"source\":\"candidate.vive\"}]}}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-exits-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-exits/candidate.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "source"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"1d7b17c199543c81db6c06634ec1a99c9a37dec9\",\"validation\":\"surface-check-passed\",\"module\":\"lexical\",\"entry\":\"finish\",\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"candidate.vive\":\"module lexical;\\nfinish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\\n  late_ack(notice:ack) {\\n    recycle() {\\n      on_ready() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n    } else {\\n      on_retired() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n    }\\n  } else {\\n    on_late() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n  }\\n} else {\\n  on_pending() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n}\\n\"},\"operation_contracts\":{\"finish\":{\"public\":false,\"source_form\":\"lexical continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"extra_inputs\":[{\"name\":\"ack\",\"operation\":\"late_ack\",\"formal\":\"notice\",\"anchor\":\"slot\"}],\"result_fields\":[\"identity\",\"kind\",\"payload\",\"receipt\"],\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"identity\",\"kind\",\"payload\",\"receipt\"],\"err\":[\"slot\"]},\"resolved_calls\":[{\"path\":[],\"operation\":\"target_first\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"both\",\"actual\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"formal\":\"notice\",\"actual\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"value\",\"actual\":\"value\",\"core_type\":\"word\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{\"value\":0},\"ambient_before\":[\"ack\"],\"ordinary_exits\":{\"ok\":[\"ack\",\"data\",\"late\",\"slot\"],\"err\":[\"ack\",\"both\",\"slot\"]}},{\"path\":[\"ok\",0],\"operation\":\"late_ack\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"formal\":\"notice\",\"actual\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"done\",\"actual\":\"done\",\"core_type\":\"Settled\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[\"data\"],\"ordinary_exits\":{\"ok\":[\"data\",\"done\",\"slot\"],\"err\":[\"data\",\"late\",\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0],\"operation\":\"recycle\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"done\",\"actual\":\"done\",\"core_type\":\"Settled\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"next\",\"actual\":\"next\",\"core_type\":\"Ready\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[\"data\"],\"ordinary_exits\":{\"ok\":[\"data\",\"next\",\"slot\"],\"err\":[\"data\",\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0,\"ok\",0],\"operation\":\"on_ready\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"next\",\"actual\":\"next\",\"core_type\":\"Ready\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0,\"err\",0],\"operation\":\"on_retired\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"ok\",0,\"err\",0],\"operation\":\"on_late\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"err\",0],\"operation\":\"on_pending\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"both\",\"actual\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"ack\",\"actual\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}}],\"limits\":\"One private standalone unit; no stored outcome, provider-behavior freshness or host grant.\",\"admission\":\"private-lexical-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private lexical operation continuations\",\"declaration\":\"finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\\n  late_ack(notice:ack) {\\n    recycle() {\\n      on_ready() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n    } else {\\n      on_retired() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n    }\\n  } else {\\n    on_late() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n  }\\n} else {\\n  on_pending() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n}\",\"locations\":{\"inputs\":[{\"name\":\"ack\",\"line\":2,\"column\":8,\"source\":\"candidate.vive\"}],\"calls\":[{\"path\":[],\"operation\":\"target_first\",\"line\":2,\"column\":37,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0],\"operation\":\"late_ack\",\"line\":3,\"column\":3,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0],\"operation\":\"recycle\",\"line\":4,\"column\":5,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0,\"ok\",0],\"operation\":\"on_ready\",\"line\":5,\"column\":7,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0,\"err\",0],\"operation\":\"on_retired\",\"line\":7,\"column\":7,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"err\",0],\"operation\":\"on_late\",\"line\":10,\"column\":5,\"source\":\"candidate.vive\"},{\"path\":[\"err\",0],\"operation\":\"on_pending\",\"line\":13,\"column\":3,\"source\":\"candidate.vive\"}]}}},\"omitted_functions\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-exits-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-exits/candidate.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "auto"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"1d7b17c199543c81db6c06634ec1a99c9a37dec9\",\"validation\":\"surface-check-passed\",\"module\":\"lexical\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"lexical continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"extra_inputs\":[{\"name\":\"ack\",\"operation\":\"late_ack\",\"formal\":\"notice\",\"anchor\":\"slot\"}],\"result_fields\":[\"identity\",\"kind\",\"payload\",\"receipt\"],\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"identity\",\"kind\",\"payload\",\"receipt\"],\"err\":[\"slot\"]},\"resolved_calls\":[{\"path\":[],\"operation\":\"target_first\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"both\",\"actual\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"formal\":\"notice\",\"actual\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"value\",\"actual\":\"value\",\"core_type\":\"word\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{\"value\":0},\"ambient_before\":[\"ack\"],\"ordinary_exits\":{\"ok\":[\"ack\",\"data\",\"late\",\"slot\"],\"err\":[\"ack\",\"both\",\"slot\"]}},{\"path\":[\"ok\",0],\"operation\":\"late_ack\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"formal\":\"notice\",\"actual\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"done\",\"actual\":\"done\",\"core_type\":\"Settled\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[\"data\"],\"ordinary_exits\":{\"ok\":[\"data\",\"done\",\"slot\"],\"err\":[\"data\",\"late\",\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0],\"operation\":\"recycle\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"done\",\"actual\":\"done\",\"core_type\":\"Settled\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"next\",\"actual\":\"next\",\"core_type\":\"Ready\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[\"data\"],\"ordinary_exits\":{\"ok\":[\"data\",\"next\",\"slot\"],\"err\":[\"data\",\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0,\"ok\",0],\"operation\":\"on_ready\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"next\",\"actual\":\"next\",\"core_type\":\"Ready\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"ok\",0,\"ok\",0,\"err\",0],\"operation\":\"on_retired\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"ok\",0,\"err\",0],\"operation\":\"on_late\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"data\",\"actual\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"late\",\"actual\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}},{\"path\":[\"err\",0],\"operation\":\"on_pending\",\"bindings\":[{\"formal\":\"slot\",\"actual\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"formal\":\"both\",\"actual\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"ack\",\"actual\":\"ack\",\"core_type\":\"Receipt<Ack>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"formal\":\"kind\",\"actual\":\"kind\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"payload\",\"actual\":\"payload\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"identity\",\"actual\":\"identity\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"formal\":\"receipt\",\"actual\":\"receipt\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false}],\"bound_literals\":{},\"ambient_before\":[],\"ordinary_exits\":{\"ok\":[\"identity\",\"kind\",\"payload\",\"receipt\",\"slot\"],\"err\":[\"slot\"]}}],\"limits\":\"One private standalone unit; no stored outcome, provider-behavior freshness or host grant.\",\"admission\":\"private-lexical-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private lexical operation continuations\",\"declaration\":\"finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\\n  late_ack(notice:ack) {\\n    recycle() {\\n      on_ready() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n    } else {\\n      on_retired() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n    }\\n  } else {\\n    on_late() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n  }\\n} else {\\n  on_pending() { return ok(kind,payload,identity,receipt); } else { return err(); }\\n}\",\"locations\":{\"inputs\":[{\"name\":\"ack\",\"line\":2,\"column\":8,\"source\":\"candidate.vive\"}],\"calls\":[{\"path\":[],\"operation\":\"target_first\",\"line\":2,\"column\":37,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0],\"operation\":\"late_ack\",\"line\":3,\"column\":3,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0],\"operation\":\"recycle\",\"line\":4,\"column\":5,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0,\"ok\",0],\"operation\":\"on_ready\",\"line\":5,\"column\":7,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"ok\",0,\"err\",0],\"operation\":\"on_retired\",\"line\":7,\"column\":7,\"source\":\"candidate.vive\"},{\"path\":[\"ok\",0,\"err\",0],\"operation\":\"on_late\",\"line\":10,\"column\":5,\"source\":\"candidate.vive\"},{\"path\":[\"err\",0],\"operation\":\"on_pending\",\"line\":13,\"column\":3,\"source\":\"candidate.vive\"}]}}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "tool-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/candidate.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/forbidden-api",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"API selection must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "tool-emit-core",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core",
+        "$RUNS/candidate.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/forbidden-emit-core",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"entry must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "tool-emit-core-export",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/candidate.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/forbidden-emit-core-export",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"entry must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "tool-run",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "run",
+        "$RUNS/candidate.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/forbidden-run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"entry must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "tool-build",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "build",
+        "$RUNS/candidate.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/forbidden-build",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"entry must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "tool-emit-core-unit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/candidate.vive",
+        "--entry",
+        "missing",
+        "--output",
+        "$RUNS/forbidden-emit-core-unit",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"select the private lexical body\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "shared-export",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/candidate.vive",
+        "--entry",
+        "finish",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/forbidden-shared",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"entry must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "scalar-edit",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/edit.py",
+        "inspect",
+        "$RUNS/candidate.vive",
+        "--entry",
+        "finish"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"code\": \"E_ENTRY\", \"message\": \"function is a binding declaration with no editable body\"}\n"
+    },
+    {
+      "label": "missing-provider",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"private lexical bodies require a checked --core-library provider\", \"line\": 2, \"column\": 1, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-undeclared-later-input",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_BIND\", \"message\": \"cannot invent an incoming role: ack\", \"line\": 3, \"column\": 3, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-unknown-selector",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_INPUT\", \"message\": \"additional input must select a checked incoming formal\", \"line\": 2, \"column\": 8, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-output-selector",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_INPUT\", \"message\": \"additional input must select a checked incoming formal\", \"line\": 2, \"column\": 8, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-wrong-anchor",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_INPUT\", \"message\": \"additional input must bind the exact retained root\", \"line\": 2, \"column\": 8, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-shadow-initial",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_INPUT\", \"message\": \"additional input cannot shadow an existing frame role\", \"line\": 2, \"column\": 8, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-duplicate-input",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_DUPLICATE\", \"message\": \"duplicate incoming role\", \"line\": 2, \"column\": 34, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-shadow-hidden-literal",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_INPUT\", \"message\": \"additional input cannot shadow an existing frame role\", \"line\": 2, \"column\": 8, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-wrong-receipt",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_BIND\", \"message\": \"frame type or exact anchor differs for both\", \"line\": 3, \"column\": 3, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-lost-late-duty",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_RETURN\", \"message\": \"return every live nonroot role exactly once\", \"line\": 10, \"column\": 5, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-wrong-handler",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_BIND\", \"message\": \"omitted input needs one live exact type and anchor\", \"line\": 10, \"column\": 12, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-unknown-handler",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_BIND\", \"message\": \"operation must have exactly one public declaration\", \"line\": 5, \"column\": 14, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-action-after-terminal",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_SCOPE\", \"message\": \"calls and returns terminate their sequence\", \"line\": 5, \"column\": 26, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-different-provider",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_SCOPE\", \"message\": \"select the initial operation in one checked Core provider\", \"line\": 2, \"column\": 37, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-ambiguous-ack",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_BIND\", \"message\": \"omitted input needs one live exact type and anchor\", \"line\": 13, \"column\": 10, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-invent-handler-input",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_BIND\", \"message\": \"cannot invent an incoming role: missing\", \"line\": 5, \"column\": 14, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-aliased-outputs",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_BIND\", \"message\": \"operation roles require distinct actual slots\", \"line\": 5, \"column\": 14, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "source-implicit-nested-refusal",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LEX_POLICY\", \"message\": \"a call requires both ordinary continuations\", \"line\": 4, \"column\": 5, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "scope-public",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private lexical body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 5, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "scope-domain",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private lexical body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 20, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "scope-resource",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private lexical body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 18, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "scope-sum",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private lexical body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 35, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "scope-scalar-neighbor",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private lexical body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 1, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "scope-legacy-operation-neighbor",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private lexical body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 1, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "scope-import",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private lexical body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 20, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "scope-core-import-alias",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private lexical body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 28, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "scope-second-lexical",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private lexical body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 1, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "scope-duplicate-lexical",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_DUPLICATE\", \"message\": \"duplicate declaration finish\", \"line\": 16, \"column\": 1, \"source\": \"candidate.vive\"}}\n"
+    },
+    {
+      "label": "import-direct-private-import",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"private Core operation units cannot be imported\", \"line\": 15, \"column\": 1, \"source\": \"dependency.vive\"}}\n"
+    },
+    {
+      "label": "import-private-forwarding",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"private Core operation units cannot be imported\", \"line\": 15, \"column\": 1, \"source\": \"dependency.vive\"}}\n"
+    },
+    {
+      "label": "import-transitive-private-import",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/candidate.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"private Core operation units cannot be imported\", \"line\": 15, \"column\": 1, \"source\": \"dependency.vive\"}}\n"
+    }
+  ],
+  "cases": [
+    {
+      "id": "selector",
+      "contract": {
+        "public": false,
+        "source_form": "lexical continuation",
+        "source_target": "core.target_first",
+        "bound_literals": {
+          "value": 0
+        },
+        "extra_inputs": [
+          {
+            "name": "ack",
+            "operation": "late_ack",
+            "formal": "notice",
+            "anchor": "slot"
+          }
+        ],
+        "result_fields": [
+          "identity",
+          "kind",
+          "payload",
+          "receipt"
+        ],
+        "roles": [
+          {
+            "name": "slot",
+            "core_type": "slice<word>",
+            "anchor": null,
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "both",
+            "core_type": "Read<Both>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "notice",
+            "core_type": "Receipt<Target>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "ack",
+            "core_type": "Receipt<Ack>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "identity",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "kind",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "payload",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "receipt",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          }
+        ],
+        "ordinary_exits": {
+          "ok": [
+            "slot",
+            "identity",
+            "kind",
+            "payload",
+            "receipt"
+          ],
+          "err": [
+            "slot"
+          ]
+        },
+        "resolved_calls": [
+          {
+            "path": [],
+            "operation": "target_first",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "both",
+                "actual": "both",
+                "core_type": "Read<Both>",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": true
+              },
+              {
+                "formal": "notice",
+                "actual": "notice",
+                "core_type": "Receipt<Target>",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "value",
+                "actual": "value",
+                "core_type": "word",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "data",
+                "actual": "data",
+                "core_type": "buffer<word>",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "late",
+                "actual": "late",
+                "core_type": "LateAck",
+                "anchor": "slot",
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {
+              "value": 0
+            },
+            "ambient_before": [
+              "ack"
+            ],
+            "ordinary_exits": {
+              "ok": [
+                "ack",
+                "data",
+                "late",
+                "slot"
+              ],
+              "err": [
+                "ack",
+                "both",
+                "slot"
+              ]
+            }
+          },
+          {
+            "path": [
+              "ok",
+              0
+            ],
+            "operation": "late_ack",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "late",
+                "actual": "late",
+                "core_type": "LateAck",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": true
+              },
+              {
+                "formal": "notice",
+                "actual": "ack",
+                "core_type": "Receipt<Ack>",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "done",
+                "actual": "done",
+                "core_type": "Settled",
+                "anchor": "slot",
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {},
+            "ambient_before": [
+              "data"
+            ],
+            "ordinary_exits": {
+              "ok": [
+                "data",
+                "done",
+                "slot"
+              ],
+              "err": [
+                "data",
+                "late",
+                "slot"
+              ]
+            }
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "ok",
+              0
+            ],
+            "operation": "recycle",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "done",
+                "actual": "done",
+                "core_type": "Settled",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "next",
+                "actual": "next",
+                "core_type": "Ready",
+                "anchor": "slot",
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {},
+            "ambient_before": [
+              "data"
+            ],
+            "ordinary_exits": {
+              "ok": [
+                "data",
+                "next",
+                "slot"
+              ],
+              "err": [
+                "data",
+                "slot"
+              ]
+            }
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "ok",
+              0,
+              "ok",
+              0
+            ],
+            "operation": "on_ready",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "data",
+                "actual": "data",
+                "core_type": "buffer<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "next",
+                "actual": "next",
+                "core_type": "Ready",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "kind",
+                "actual": "kind",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "payload",
+                "actual": "payload",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "identity",
+                "actual": "identity",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "receipt",
+                "actual": "receipt",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {},
+            "ambient_before": [],
+            "ordinary_exits": {
+              "ok": [
+                "identity",
+                "kind",
+                "payload",
+                "receipt",
+                "slot"
+              ],
+              "err": [
+                "slot"
+              ]
+            }
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "ok",
+              0,
+              "err",
+              0
+            ],
+            "operation": "on_retired",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "data",
+                "actual": "data",
+                "core_type": "buffer<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "kind",
+                "actual": "kind",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "payload",
+                "actual": "payload",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "identity",
+                "actual": "identity",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "receipt",
+                "actual": "receipt",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {},
+            "ambient_before": [],
+            "ordinary_exits": {
+              "ok": [
+                "identity",
+                "kind",
+                "payload",
+                "receipt",
+                "slot"
+              ],
+              "err": [
+                "slot"
+              ]
+            }
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "err",
+              0
+            ],
+            "operation": "on_late",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "data",
+                "actual": "data",
+                "core_type": "buffer<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "late",
+                "actual": "late",
+                "core_type": "LateAck",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "kind",
+                "actual": "kind",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "payload",
+                "actual": "payload",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "identity",
+                "actual": "identity",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "receipt",
+                "actual": "receipt",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {},
+            "ambient_before": [],
+            "ordinary_exits": {
+              "ok": [
+                "identity",
+                "kind",
+                "payload",
+                "receipt",
+                "slot"
+              ],
+              "err": [
+                "slot"
+              ]
+            }
+          },
+          {
+            "path": [
+              "err",
+              0
+            ],
+            "operation": "on_pending",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "both",
+                "actual": "both",
+                "core_type": "Read<Both>",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "ack",
+                "actual": "ack",
+                "core_type": "Receipt<Ack>",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "kind",
+                "actual": "kind",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "payload",
+                "actual": "payload",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "identity",
+                "actual": "identity",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "receipt",
+                "actual": "receipt",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {},
+            "ambient_before": [],
+            "ordinary_exits": {
+              "ok": [
+                "identity",
+                "kind",
+                "payload",
+                "receipt",
+                "slot"
+              ],
+              "err": [
+                "slot"
+              ]
+            }
+          }
+        ],
+        "limits": "One private standalone unit; no stored outcome, provider-behavior freshness or host grant.",
+        "admission": "private-lexical-operation-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+        "body": "private lexical operation continuations",
+        "declaration": "finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\n  late_ack(notice:ack) {\n    recycle() {\n      return on_ready();\n    } else {\n      return on_retired();\n    }\n  } else {\n    return on_late();\n  }\n} else {\n  return on_pending();\n}",
+        "locations": {
+          "inputs": [
+            {
+              "name": "ack",
+              "line": 2,
+              "column": 8,
+              "source": "candidate.vive"
+            }
+          ],
+          "calls": [
+            {
+              "path": [],
+              "operation": "target_first",
+              "line": 2,
+              "column": 37,
+              "source": "candidate.vive"
+            },
+            {
+              "path": [
+                "ok",
+                0
+              ],
+              "operation": "late_ack",
+              "line": 3,
+              "column": 3,
+              "source": "candidate.vive"
+            },
+            {
+              "path": [
+                "ok",
+                0,
+                "ok",
+                0
+              ],
+              "operation": "recycle",
+              "line": 4,
+              "column": 5,
+              "source": "candidate.vive"
+            },
+            {
+              "path": [
+                "ok",
+                0,
+                "ok",
+                0,
+                "ok",
+                0
+              ],
+              "operation": "on_ready",
+              "line": 5,
+              "column": 14,
+              "source": "candidate.vive"
+            },
+            {
+              "path": [
+                "ok",
+                0,
+                "ok",
+                0,
+                "err",
+                0
+              ],
+              "operation": "on_retired",
+              "line": 7,
+              "column": 14,
+              "source": "candidate.vive"
+            },
+            {
+              "path": [
+                "ok",
+                0,
+                "err",
+                0
+              ],
+              "operation": "on_late",
+              "line": 10,
+              "column": 12,
+              "source": "candidate.vive"
+            },
+            {
+              "path": [
+                "err",
+                0
+              ],
+              "operation": "on_pending",
+              "line": 13,
+              "column": 10,
+              "source": "candidate.vive"
+            }
+          ]
+        }
+      },
+      "source_map": [
+        {
+          "core_line": 4,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 5,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 6,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 7,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 8,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 9,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 10,
+          "line": 3,
+          "column": 3,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 11,
+          "line": 3,
+          "column": 3,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 12,
+          "line": 4,
+          "column": 5,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 13,
+          "line": 4,
+          "column": 5,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 14,
+          "line": 5,
+          "column": 14,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 15,
+          "line": 5,
+          "column": 14,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 16,
+          "line": 5,
+          "column": 14,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 17,
+          "line": 5,
+          "column": 14,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 18,
+          "line": 5,
+          "column": 14,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 19,
+          "line": 4,
+          "column": 5,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 20,
+          "line": 7,
+          "column": 14,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 21,
+          "line": 7,
+          "column": 14,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 22,
+          "line": 7,
+          "column": 14,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 23,
+          "line": 7,
+          "column": 14,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 24,
+          "line": 7,
+          "column": 14,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 25,
+          "line": 3,
+          "column": 3,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 26,
+          "line": 10,
+          "column": 12,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 27,
+          "line": 10,
+          "column": 12,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 28,
+          "line": 10,
+          "column": 12,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 29,
+          "line": 10,
+          "column": 12,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 30,
+          "line": 10,
+          "column": 12,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 31,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 32,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 33,
+          "line": 13,
+          "column": 10,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 34,
+          "line": 13,
+          "column": 10,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 35,
+          "line": 13,
+          "column": 10,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 36,
+          "line": 13,
+          "column": 10,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 37,
+          "line": 13,
+          "column": 10,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 38,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        }
+      ]
+    },
+    {
+      "id": "explicit-exits",
+      "contract": {
+        "public": false,
+        "source_form": "lexical continuation",
+        "source_target": "core.target_first",
+        "bound_literals": {
+          "value": 0
+        },
+        "extra_inputs": [
+          {
+            "name": "ack",
+            "operation": "late_ack",
+            "formal": "notice",
+            "anchor": "slot"
+          }
+        ],
+        "result_fields": [
+          "identity",
+          "kind",
+          "payload",
+          "receipt"
+        ],
+        "roles": [
+          {
+            "name": "slot",
+            "core_type": "slice<word>",
+            "anchor": null,
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "both",
+            "core_type": "Read<Both>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "notice",
+            "core_type": "Receipt<Target>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "ack",
+            "core_type": "Receipt<Ack>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "identity",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "kind",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "payload",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "receipt",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          }
+        ],
+        "ordinary_exits": {
+          "ok": [
+            "slot",
+            "identity",
+            "kind",
+            "payload",
+            "receipt"
+          ],
+          "err": [
+            "slot"
+          ]
+        },
+        "resolved_calls": [
+          {
+            "path": [],
+            "operation": "target_first",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "both",
+                "actual": "both",
+                "core_type": "Read<Both>",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": true
+              },
+              {
+                "formal": "notice",
+                "actual": "notice",
+                "core_type": "Receipt<Target>",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "value",
+                "actual": "value",
+                "core_type": "word",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "data",
+                "actual": "data",
+                "core_type": "buffer<word>",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "late",
+                "actual": "late",
+                "core_type": "LateAck",
+                "anchor": "slot",
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {
+              "value": 0
+            },
+            "ambient_before": [
+              "ack"
+            ],
+            "ordinary_exits": {
+              "ok": [
+                "ack",
+                "data",
+                "late",
+                "slot"
+              ],
+              "err": [
+                "ack",
+                "both",
+                "slot"
+              ]
+            }
+          },
+          {
+            "path": [
+              "ok",
+              0
+            ],
+            "operation": "late_ack",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "late",
+                "actual": "late",
+                "core_type": "LateAck",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": true
+              },
+              {
+                "formal": "notice",
+                "actual": "ack",
+                "core_type": "Receipt<Ack>",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "done",
+                "actual": "done",
+                "core_type": "Settled",
+                "anchor": "slot",
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {},
+            "ambient_before": [
+              "data"
+            ],
+            "ordinary_exits": {
+              "ok": [
+                "data",
+                "done",
+                "slot"
+              ],
+              "err": [
+                "data",
+                "late",
+                "slot"
+              ]
+            }
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "ok",
+              0
+            ],
+            "operation": "recycle",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "done",
+                "actual": "done",
+                "core_type": "Settled",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "next",
+                "actual": "next",
+                "core_type": "Ready",
+                "anchor": "slot",
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {},
+            "ambient_before": [
+              "data"
+            ],
+            "ordinary_exits": {
+              "ok": [
+                "data",
+                "next",
+                "slot"
+              ],
+              "err": [
+                "data",
+                "slot"
+              ]
+            }
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "ok",
+              0,
+              "ok",
+              0
+            ],
+            "operation": "on_ready",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "data",
+                "actual": "data",
+                "core_type": "buffer<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "next",
+                "actual": "next",
+                "core_type": "Ready",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "kind",
+                "actual": "kind",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "payload",
+                "actual": "payload",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "identity",
+                "actual": "identity",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "receipt",
+                "actual": "receipt",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {},
+            "ambient_before": [],
+            "ordinary_exits": {
+              "ok": [
+                "identity",
+                "kind",
+                "payload",
+                "receipt",
+                "slot"
+              ],
+              "err": [
+                "slot"
+              ]
+            }
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "ok",
+              0,
+              "err",
+              0
+            ],
+            "operation": "on_retired",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "data",
+                "actual": "data",
+                "core_type": "buffer<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "kind",
+                "actual": "kind",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "payload",
+                "actual": "payload",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "identity",
+                "actual": "identity",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "receipt",
+                "actual": "receipt",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {},
+            "ambient_before": [],
+            "ordinary_exits": {
+              "ok": [
+                "identity",
+                "kind",
+                "payload",
+                "receipt",
+                "slot"
+              ],
+              "err": [
+                "slot"
+              ]
+            }
+          },
+          {
+            "path": [
+              "ok",
+              0,
+              "err",
+              0
+            ],
+            "operation": "on_late",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "data",
+                "actual": "data",
+                "core_type": "buffer<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "late",
+                "actual": "late",
+                "core_type": "LateAck",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "kind",
+                "actual": "kind",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "payload",
+                "actual": "payload",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "identity",
+                "actual": "identity",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "receipt",
+                "actual": "receipt",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {},
+            "ambient_before": [],
+            "ordinary_exits": {
+              "ok": [
+                "identity",
+                "kind",
+                "payload",
+                "receipt",
+                "slot"
+              ],
+              "err": [
+                "slot"
+              ]
+            }
+          },
+          {
+            "path": [
+              "err",
+              0
+            ],
+            "operation": "on_pending",
+            "bindings": [
+              {
+                "formal": "slot",
+                "actual": "slot",
+                "core_type": "slice<word>",
+                "anchor": null,
+                "entry": true,
+                "ok": true,
+                "err": true
+              },
+              {
+                "formal": "both",
+                "actual": "both",
+                "core_type": "Read<Both>",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "ack",
+                "actual": "ack",
+                "core_type": "Receipt<Ack>",
+                "anchor": "slot",
+                "entry": true,
+                "ok": false,
+                "err": false
+              },
+              {
+                "formal": "kind",
+                "actual": "kind",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "payload",
+                "actual": "payload",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "identity",
+                "actual": "identity",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              },
+              {
+                "formal": "receipt",
+                "actual": "receipt",
+                "core_type": "word",
+                "anchor": null,
+                "entry": false,
+                "ok": true,
+                "err": false
+              }
+            ],
+            "bound_literals": {},
+            "ambient_before": [],
+            "ordinary_exits": {
+              "ok": [
+                "identity",
+                "kind",
+                "payload",
+                "receipt",
+                "slot"
+              ],
+              "err": [
+                "slot"
+              ]
+            }
+          }
+        ],
+        "limits": "One private standalone unit; no stored outcome, provider-behavior freshness or host grant.",
+        "admission": "private-lexical-operation-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+        "body": "private lexical operation continuations",
+        "declaration": "finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\n  late_ack(notice:ack) {\n    recycle() {\n      on_ready() { return ok(kind,payload,identity,receipt); } else { return err(); }\n    } else {\n      on_retired() { return ok(kind,payload,identity,receipt); } else { return err(); }\n    }\n  } else {\n    on_late() { return ok(kind,payload,identity,receipt); } else { return err(); }\n  }\n} else {\n  on_pending() { return ok(kind,payload,identity,receipt); } else { return err(); }\n}",
+        "locations": {
+          "inputs": [
+            {
+              "name": "ack",
+              "line": 2,
+              "column": 8,
+              "source": "candidate.vive"
+            }
+          ],
+          "calls": [
+            {
+              "path": [],
+              "operation": "target_first",
+              "line": 2,
+              "column": 37,
+              "source": "candidate.vive"
+            },
+            {
+              "path": [
+                "ok",
+                0
+              ],
+              "operation": "late_ack",
+              "line": 3,
+              "column": 3,
+              "source": "candidate.vive"
+            },
+            {
+              "path": [
+                "ok",
+                0,
+                "ok",
+                0
+              ],
+              "operation": "recycle",
+              "line": 4,
+              "column": 5,
+              "source": "candidate.vive"
+            },
+            {
+              "path": [
+                "ok",
+                0,
+                "ok",
+                0,
+                "ok",
+                0
+              ],
+              "operation": "on_ready",
+              "line": 5,
+              "column": 7,
+              "source": "candidate.vive"
+            },
+            {
+              "path": [
+                "ok",
+                0,
+                "ok",
+                0,
+                "err",
+                0
+              ],
+              "operation": "on_retired",
+              "line": 7,
+              "column": 7,
+              "source": "candidate.vive"
+            },
+            {
+              "path": [
+                "ok",
+                0,
+                "err",
+                0
+              ],
+              "operation": "on_late",
+              "line": 10,
+              "column": 5,
+              "source": "candidate.vive"
+            },
+            {
+              "path": [
+                "err",
+                0
+              ],
+              "operation": "on_pending",
+              "line": 13,
+              "column": 3,
+              "source": "candidate.vive"
+            }
+          ]
+        }
+      },
+      "source_map": [
+        {
+          "core_line": 4,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 5,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 6,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 7,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 8,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 9,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 10,
+          "line": 3,
+          "column": 3,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 11,
+          "line": 3,
+          "column": 3,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 12,
+          "line": 4,
+          "column": 5,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 13,
+          "line": 4,
+          "column": 5,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 14,
+          "line": 5,
+          "column": 7,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 15,
+          "line": 5,
+          "column": 7,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 16,
+          "line": 5,
+          "column": 20,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 17,
+          "line": 5,
+          "column": 7,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 18,
+          "line": 5,
+          "column": 71,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 19,
+          "line": 4,
+          "column": 5,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 20,
+          "line": 7,
+          "column": 7,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 21,
+          "line": 7,
+          "column": 7,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 22,
+          "line": 7,
+          "column": 22,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 23,
+          "line": 7,
+          "column": 7,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 24,
+          "line": 7,
+          "column": 73,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 25,
+          "line": 3,
+          "column": 3,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 26,
+          "line": 10,
+          "column": 5,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 27,
+          "line": 10,
+          "column": 5,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 28,
+          "line": 10,
+          "column": 17,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 29,
+          "line": 10,
+          "column": 5,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 30,
+          "line": 10,
+          "column": 68,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 31,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 32,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 33,
+          "line": 13,
+          "column": 3,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 34,
+          "line": 13,
+          "column": 3,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 35,
+          "line": 13,
+          "column": 18,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 36,
+          "line": 13,
+          "column": 3,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 37,
+          "line": 13,
+          "column": 69,
+          "source": "candidate.vive"
+        },
+        {
+          "core_line": 38,
+          "line": 2,
+          "column": 37,
+          "source": "candidate.vive"
+        }
+      ]
+    }
+  ],
+  "refusals": [
+    {
+      "id": "tool-api",
+      "diagnostic": {
+        "code": "S_ENTRY",
+        "message": "API selection must name a public function",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "id": "tool-emit-core",
+      "diagnostic": {
+        "code": "S_ENTRY",
+        "message": "entry must name a public function",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "id": "tool-emit-core-export",
+      "diagnostic": {
+        "code": "S_ENTRY",
+        "message": "entry must name a public function",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "id": "tool-run",
+      "diagnostic": {
+        "code": "S_ENTRY",
+        "message": "entry must name a public function",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "id": "tool-build",
+      "diagnostic": {
+        "code": "S_ENTRY",
+        "message": "entry must name a public function",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "id": "tool-emit-core-unit",
+      "diagnostic": {
+        "code": "S_OPERATION",
+        "message": "select the private lexical body",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "id": "shared-export",
+      "diagnostic": {
+        "code": "S_ENTRY",
+        "message": "entry must name a public function",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "id": "scalar-edit",
+      "code": "E_ENTRY"
+    },
+    {
+      "id": "missing-provider",
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "private lexical bodies require a checked --core-library provider",
+        "line": 2,
+        "column": 1,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-undeclared-later-input",
+      "diagnostic": {
+        "code": "S_LEX_BIND",
+        "message": "cannot invent an incoming role: ack",
+        "line": 3,
+        "column": 3,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-unknown-selector",
+      "diagnostic": {
+        "code": "S_LEX_INPUT",
+        "message": "additional input must select a checked incoming formal",
+        "line": 2,
+        "column": 8,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-output-selector",
+      "diagnostic": {
+        "code": "S_LEX_INPUT",
+        "message": "additional input must select a checked incoming formal",
+        "line": 2,
+        "column": 8,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-wrong-anchor",
+      "diagnostic": {
+        "code": "S_LEX_INPUT",
+        "message": "additional input must bind the exact retained root",
+        "line": 2,
+        "column": 8,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-shadow-initial",
+      "diagnostic": {
+        "code": "S_LEX_INPUT",
+        "message": "additional input cannot shadow an existing frame role",
+        "line": 2,
+        "column": 8,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-duplicate-input",
+      "diagnostic": {
+        "code": "S_DUPLICATE",
+        "message": "duplicate incoming role",
+        "line": 2,
+        "column": 34,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-shadow-hidden-literal",
+      "diagnostic": {
+        "code": "S_LEX_INPUT",
+        "message": "additional input cannot shadow an existing frame role",
+        "line": 2,
+        "column": 8,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-wrong-receipt",
+      "diagnostic": {
+        "code": "S_LEX_BIND",
+        "message": "frame type or exact anchor differs for both",
+        "line": 3,
+        "column": 3,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-lost-late-duty",
+      "diagnostic": {
+        "code": "S_LEX_RETURN",
+        "message": "return every live nonroot role exactly once",
+        "line": 10,
+        "column": 5,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-wrong-handler",
+      "diagnostic": {
+        "code": "S_LEX_BIND",
+        "message": "omitted input needs one live exact type and anchor",
+        "line": 10,
+        "column": 12,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-unknown-handler",
+      "diagnostic": {
+        "code": "S_LEX_BIND",
+        "message": "operation must have exactly one public declaration",
+        "line": 5,
+        "column": 14,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-action-after-terminal",
+      "diagnostic": {
+        "code": "S_LEX_SCOPE",
+        "message": "calls and returns terminate their sequence",
+        "line": 5,
+        "column": 26,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-different-provider",
+      "diagnostic": {
+        "code": "S_LEX_SCOPE",
+        "message": "select the initial operation in one checked Core provider",
+        "line": 2,
+        "column": 37,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-ambiguous-ack",
+      "diagnostic": {
+        "code": "S_LEX_BIND",
+        "message": "omitted input needs one live exact type and anchor",
+        "line": 13,
+        "column": 10,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-invent-handler-input",
+      "diagnostic": {
+        "code": "S_LEX_BIND",
+        "message": "cannot invent an incoming role: missing",
+        "line": 5,
+        "column": 14,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-aliased-outputs",
+      "diagnostic": {
+        "code": "S_LEX_BIND",
+        "message": "operation roles require distinct actual slots",
+        "line": 5,
+        "column": 14,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "source-implicit-nested-refusal",
+      "diagnostic": {
+        "code": "S_LEX_POLICY",
+        "message": "a call requires both ordinary continuations",
+        "line": 4,
+        "column": 5,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "scope-public",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private lexical body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 5,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "scope-domain",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private lexical body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 20,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "scope-resource",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private lexical body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 18,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "scope-sum",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private lexical body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 35,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "scope-scalar-neighbor",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private lexical body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 1,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "scope-legacy-operation-neighbor",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private lexical body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 1,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "scope-import",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private lexical body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 20,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "scope-core-import-alias",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private lexical body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 28,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "scope-second-lexical",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private lexical body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 1,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "scope-duplicate-lexical",
+      "diagnostic": {
+        "code": "S_DUPLICATE",
+        "message": "duplicate declaration finish",
+        "line": 16,
+        "column": 1,
+        "source": "candidate.vive"
+      }
+    },
+    {
+      "id": "import-direct-private-import",
+      "diagnostic": {
+        "code": "S_OPERATION",
+        "message": "private Core operation units cannot be imported",
+        "line": 15,
+        "column": 1,
+        "source": "dependency.vive"
+      }
+    },
+    {
+      "id": "import-private-forwarding",
+      "diagnostic": {
+        "code": "S_OPERATION",
+        "message": "private Core operation units cannot be imported",
+        "line": 15,
+        "column": 1,
+        "source": "dependency.vive"
+      }
+    },
+    {
+      "id": "import-transitive-private-import",
+      "diagnostic": {
+        "code": "S_OPERATION",
+        "message": "private Core operation units cannot be imported",
+        "line": 15,
+        "column": 1,
+        "source": "dependency.vive"
+      }
+    }
+  ],
+  "physical_adapter": false,
+  "native_execution": false,
+  "limits": "Default syntax admission only; unit remains private. One standalone declaration, one provider/root, all initial word roles bound. Explicit caller-held anchored roles and terminal handlers; no source imports, public host entry, implicit cleanup, runtime authentication or provider-behavior freshness. Preserve old initial-outcome return semantics. Independent native and provider-edit receivers are required separately."
+}
