@@ -1086,7 +1086,7 @@ Core's ordinary libraries also provide borrowed vector/deque/hash iterators, B-t
 
 An imported Core collection can move an occupied run inside an exclusive sparse backing. The Core provider checks both ranges and refuses a move across a live resident loan. Surface gains no new expression for moving sparse storage. [Core VC-007](../../core/spec/SPEC.md#vc-007)
 
-A Core provider can retain a pair of immutable typed slice descriptors while performing a generic join. The caller must keep those particular descriptor slots live in order. Surface callers use the ordinary imported provider. [Core VC-005](../../core/spec/SPEC.md#vc-005)
+A Core provider can retain a pair of immutable typed slice descriptors during a generic join. The caller must keep those particular descriptor slots live in order. Surface's current external-binding transport accepts words. Passing a Surface slice or container to this provider requires a connector that preserves its roots. [Core VC-005](../../core/spec/SPEC.md#vc-005)
 
 Core's B-tree ordering operations admit `K:ord` projections while preserving payload duties. Duplicate `try_insert` calls return the incoming key, but occupied `btree_entry` disposes of it and requires a separate implicit disposer. On a hit, `btree_entry_recover_key` returns the incoming key and resident value while the occupied ticket keeps the resident key. On a miss the vacant ticket owns the incoming key. The hit can return three owners in Core. The experimental Surface binding still permits at most one owner result from a selected call. Ordering does not grant hashing or disposal. These are Core library contracts, not an implemented Surface collection connector. [Core VC-007](../../core/spec/SPEC.md#vc-007)
 
