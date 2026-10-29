@@ -9,32 +9,9 @@ extern void ec_require(bool);
 extern void ec_reset(void);
 extern unsigned ec_acquired(void), ec_closed(void), ec_close_order(void);
 
-static int denied, attempts, frees;
-static size_t requested[2];
-static void *blocks[2];
+#include "allocations.h"
 
 #ifndef CONTROL
-static void *choice_allocate(void *old, size_t bytes) {
-    ec_require(!old && attempts < 2);
-    int i = attempts++;
-    requested[i] = bytes;
-    if (i == denied) return NULL;
-    blocks[i] = malloc(bytes);
-    ec_require(blocks[i] != NULL);
-    return blocks[i];
-}
-
-static void choice_free(void *ptr) {
-    if (!ptr) return;
-    int i = blocks[0] == ptr ? 0 : 1;
-    ec_require(blocks[i] == ptr);
-    blocks[i] = NULL;
-    ++frees;
-    free(ptr);
-}
-
-#define VV_REALLOC choice_allocate
-#define VV_FREE choice_free
 #include "generated.c"
 #else
 extern bool vive_escape_two(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
@@ -57,6 +34,7 @@ int main(int argc, char **argv) {
         uint64_t result = sentinel;
         ec_reset();
         attempts = frees = 0;
+        free_order = 0;
         requested[0] = requested[1] = 0;
         bool ok = vive_escape_two(a, b, x, y, &result);
 #ifdef CONTROL

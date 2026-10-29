@@ -47,3 +47,17 @@ python3 bench/resource/escaping-choice/inline.py /tmp/vive-escaping-choice /tmp/
 The [matched table workload](cost/README.md) measures construction, reverse consumption and release against the ordinary Core library, Rust and C++. It also isolates the cost of filling a spare scalar word on a mixed branch.
 
 
+
+## Faults while a choice is held
+
+A hidden alternative may cross a potentially faulting call if every possible arm has a legal disposer. A match narrows that check to the selected arm. The proposed rule asks the existing Core disposal checker for the permissions a generic caller must supply. Lean proves the condition in both directions for any finite list of alternatives. It also proves that a fault in the reference machine releases the child's live payload before the saved caller's live payload. Each payload can itself contain multiple resources. [Proof](Unwind.lean)
+
+The ordinary Core client stores either a mandatory Linux file or an owning heap allocation. The file branch closes the descriptor explicitly before calling the child. The heap branch leaves its allocation live. The child can return normally on its refusal edge, or allocate its own storage and fault. A three-byte caller trace distinguishes those exits through the same native Boolean ABI. In the heap fault, the choice's old backing store is freed first, then the child's allocation and finally the caller's allocation. In the file fault the already closed descriptor is never revisited. Preventing the child from allocating follows the ordinary refusal path and lets the caller write its continuation byte. [Client](unwind.vive) · [Recorded calls](unwind-results.tsv)
+
+The stock compiler refuses a possibly faulting call while the mandatory choice remains hidden. It also refuses the call when the matched file remains live. Its ordinary library choice is itself a mandatory resource, even when both payload types happen to have disposers. Conditional disposal of a hidden inline sum remains a design result.
+
+Run the receiver with a built Core checkout and its matching Lean toolchain.
+
+```sh
+python3 core/bench/resource/escaping-choice/unwind_check.py /path/to/core /tmp/vive-choice-unwind
+```
