@@ -41,3 +41,16 @@ zero:
   set out 0
   return ok
 end
+
+# Clamp a signed word to inclusive bounds. Reversed bounds return err.
+proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
+  locals low:word high:word key:word
+  xor low lower 0x8000000000000000
+  xor high upper 0x8000000000000000
+  le low high ?
+  xor key value 0x8000000000000000
+  select.lt out high key upper value
+  xor key out 0x8000000000000000
+  select.lt out key low lower out
+  return ok
+end
