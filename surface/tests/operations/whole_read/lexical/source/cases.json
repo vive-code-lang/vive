@@ -1,0 +1,144 @@
+{
+  "status": "frozen candidate sources before parser implementation; public loader remains closed",
+  "positive": [
+    "selector.vive",
+    "explicit-exits.vive"
+  ],
+  "expected": {
+    "entry": [
+      "slot",
+      "both",
+      "notice",
+      "ack"
+    ],
+    "ok": [
+      "slot",
+      "identity",
+      "kind",
+      "payload",
+      "receipt"
+    ],
+    "err": [
+      "slot"
+    ],
+    "result_fields": [
+      "identity",
+      "kind",
+      "payload",
+      "receipt"
+    ]
+  },
+  "negative": [
+    {
+      "id": "undeclared-later-input",
+      "old": "finish(ack:late_ack.notice(slot))",
+      "new": "finish()",
+      "code": "S_LEX_BIND"
+    },
+    {
+      "id": "unknown-selector",
+      "old": "late_ack.notice(slot)",
+      "new": "late_ack.notcie(slot)",
+      "code": "S_LEX_INPUT"
+    },
+    {
+      "id": "output-selector",
+      "old": "late_ack.notice(slot)",
+      "new": "late_ack.done(slot)",
+      "code": "S_LEX_INPUT"
+    },
+    {
+      "id": "wrong-anchor",
+      "old": "late_ack.notice(slot)",
+      "new": "late_ack.notice(other)",
+      "code": "S_LEX_INPUT"
+    },
+    {
+      "id": "shadow-initial",
+      "old": "finish(ack:",
+      "new": "finish(both:",
+      "code": "S_LEX_INPUT"
+    },
+    {
+      "id": "duplicate-input",
+      "old": "finish(ack:late_ack.notice(slot))",
+      "new": "finish(ack:late_ack.notice(slot),ack:late_ack.notice(slot))",
+      "code": "S_DUPLICATE"
+    },
+    {
+      "id": "shadow-hidden-literal",
+      "old": "finish(ack:",
+      "new": "finish(value:",
+      "code": "S_LEX_INPUT"
+    },
+    {
+      "id": "wrong-receipt",
+      "old": "late_ack(notice:ack)",
+      "new": "late_ack(notice:both)",
+      "code": "S_LEX_BIND"
+    },
+    {
+      "id": "lost-late-duty",
+      "old": "return on_late();",
+      "new": "return ok(data);",
+      "code": "S_LEX_RETURN"
+    },
+    {
+      "id": "wrong-handler",
+      "old": "return on_late();",
+      "new": "return on_ready();",
+      "code": "S_LEX_BIND"
+    },
+    {
+      "id": "unknown-handler",
+      "old": "return on_ready();",
+      "new": "return absent();",
+      "code": "S_LEX_BIND"
+    },
+    {
+      "id": "action-after-terminal",
+      "old": "return on_ready();",
+      "new": "return on_ready(); return err();",
+      "code": "S_LEX_SCOPE"
+    },
+    {
+      "id": "different-provider",
+      "old": "core.target_first(value:0)",
+      "new": "other.target_first(value:0)",
+      "code": "S_LEX_SCOPE"
+    },
+    {
+      "id": "ambiguous-ack",
+      "old": "finish(ack:late_ack.notice(slot))",
+      "new": "finish(ack:late_ack.notice(slot),spare:late_ack.notice(slot))",
+      "code": "S_LEX_BIND"
+    },
+    {
+      "id": "invent-result-source",
+      "old": "return on_ready();",
+      "new": "return on_ready(identity:missing);",
+      "code": "S_LEX_BIND"
+    },
+    {
+      "id": "aliased-outputs",
+      "old": "return on_ready();",
+      "new": "return on_ready(identity:kind);",
+      "code": "S_LEX_BIND"
+    },
+    {
+      "id": "implicit-nested-refusal",
+      "old": "recycle() {\n      return on_ready();\n    } else {\n      return on_retired();\n    }",
+      "new": "recycle() { return on_ready(); }",
+      "code": "S_LEX_POLICY"
+    }
+  ],
+  "limits": "One private standalone candidate, one checked provider and exact root. Explicit selector declares only an extra incoming caller role. Tail calls forward both complete outcomes plus untouched ambient roles. Public source semantics stay unchanged. No stored sum, closure, implicit cleanup, raw numeric arithmetic or host grant.",
+  "additional_required_gates": [
+    "Every source must match the independently qualified lexical-plan behavior on baseline and each real handler refusal.",
+    "Both admitted lifecycle policy controls must still differ from the original baseline oracle.",
+    "Swapping distinct same-typed handler outputs must remain Core-admitted but observably wrong.",
+    "Fresh renamed provider output requires an explicit mapping repair; stale query/code is not dependency freshness.",
+    "Handler refusal retaining a duty must be handled or appear in an exactly compatible outer refusal frame.",
+    "All generated source-map rows need exact source positions; expanded actions and slots retain the256/32 budgets."
+  ]
+}

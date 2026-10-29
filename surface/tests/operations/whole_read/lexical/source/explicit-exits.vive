@@ -1,0 +1,14 @@
+module lexical;
+finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {
+  late_ack(notice:ack) {
+    recycle() {
+      on_ready() { return ok(kind,payload,identity,receipt); } else { return err(); }
+    } else {
+      on_retired() { return ok(kind,payload,identity,receipt); } else { return err(); }
+    }
+  } else {
+    on_late() { return ok(kind,payload,identity,receipt); } else { return err(); }
+  }
+} else {
+  on_pending() { return ok(kind,payload,identity,receipt); } else { return err(); }
+}
