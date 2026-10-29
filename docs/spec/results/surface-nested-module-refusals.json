@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "format": "lossless normalized command/observation replay",
+  "base_report": "surface-nested-source-refusals.json",
+  "replace_top_level": {
+    "source_revision": "1929b02b6058a6da52afec5fbc66b6ff7cf3ee1b",
+    "core_tools_built_from": "1929b02b6058a6da52afec5fbc66b6ff7cf3ee1b",
+    "scope": "internal module provider-scoped forced ordinary exits; no public Surface nesting",
+    "entry_route": "modules.load(experimental_nested=True)"
+  }
+}

@@ -6,12 +6,31 @@ import unittest
 
 from surface.tests.operations.split.evidence import validate as split
 from surface.tests.operations.settlement.evidence import validate as settlement
+from surface.tests.operations.settlement.nested.source.evidence import validate_edits
+from surface.tests.operations.settlement.nested.continuations import validate as forced
 
 RESULTS=Path(__file__).resolve().parents[2]/'docs/spec/results'
 def read(name):return json.loads((RESULTS/name).read_text())
 
 
 class OperationNestedModuleEvidence(unittest.TestCase):
+    def test_fresh_provider_edits_preserve_refusals_and_require_explicit_repairs(self):
+        row=read('surface-nested-module-edits.json')
+        self.assertEqual(set(row['replace_top_level']),{'source_revision','core_tools_built_from','entry_route',
+                                                       'contracts','source_form','source_rejections'})
+        run={**read(row['base_report']),**row['replace_top_level']}
+        validate_edits(run,provider_scoped=True,source_module=True)
+        bad=deepcopy(run);bad['source_rejections'].pop()
+        with self.assertRaises(AssertionError):validate_edits(bad,provider_scoped=True,source_module=True)
+
+    def test_forced_callee_exits_preserve_each_independent_policy_control(self):
+        row=read('surface-nested-module-refusals.json')
+        self.assertEqual(set(row['replace_top_level']),{'source_revision','core_tools_built_from','entry_route','scope'})
+        run={**read(row['base_report']),**row['replace_top_level']}
+        forced(run,source=True,provider_scoped=True,source_module=True)
+        bad=deepcopy(run);bad['counts']['mutant_native']=0
+        with self.assertRaises(AssertionError):forced(bad,source=True,provider_scoped=True,source_module=True)
+
     def test_five_module_profiles_retain_all_observations_and_explicit_route(self):
         report=read('surface-nested-module-runtime.json')
         self.assertEqual(report['status'],'passed')

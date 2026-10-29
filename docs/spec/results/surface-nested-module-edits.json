@@ -1,0 +1,305 @@
+{
+  "status": "passed",
+  "format": "lossless normalized command/observation replay",
+  "base_report": "surface-nested-source-edits.json",
+  "replace_top_level": {
+    "source_revision": "1929b02b6058a6da52afec5fbc66b6ff7cf3ee1b",
+    "core_tools_built_from": "1929b02b6058a6da52afec5fbc66b6ff7cf3ee1b",
+    "source_rejections": [
+      {
+        "engine": "interpreted",
+        "stage": "added-output",
+        "diagnostic": {
+          "code": "S_TREE_RETURN",
+          "message": "return must retain every live duty and no unavailable role",
+          "line": 6,
+          "column": 9,
+          "source": "candidate.vive"
+        }
+      },
+      {
+        "engine": "interpreted",
+        "stage": "stale-explicit-formal",
+        "diagnostic": {
+          "code": "S_TREE_BIND",
+          "message": "unknown explicit callee formal",
+          "line": 5,
+          "column": 7,
+          "source": "candidate.vive"
+        }
+      },
+      {
+        "engine": "interpreted",
+        "stage": "changed-exit",
+        "diagnostic": {
+          "code": "S_TREE_POLICY",
+          "message": "both requires identical complete post-call frames",
+          "line": 5,
+          "column": 21,
+          "source": "candidate.vive"
+        }
+      },
+      {
+        "engine": "interpreted",
+        "stage": "ambiguous-input",
+        "diagnostic": {
+          "code": "S_TREE_BIND",
+          "message": "done: omitted input requires exactly one matching live role",
+          "line": 3,
+          "column": 3,
+          "source": "candidate.vive"
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "added-output",
+        "diagnostic": {
+          "code": "S_TREE_RETURN",
+          "message": "return must retain every live duty and no unavailable role",
+          "line": 6,
+          "column": 9,
+          "source": "candidate.vive"
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "stale-explicit-formal",
+        "diagnostic": {
+          "code": "S_TREE_BIND",
+          "message": "unknown explicit callee formal",
+          "line": 5,
+          "column": 7,
+          "source": "candidate.vive"
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "changed-exit",
+        "diagnostic": {
+          "code": "S_TREE_POLICY",
+          "message": "both requires identical complete post-call frames",
+          "line": 5,
+          "column": 21,
+          "source": "candidate.vive"
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "ambiguous-input",
+        "diagnostic": {
+          "code": "S_TREE_BIND",
+          "message": "done: omitted input requires exactly one matching live role",
+          "line": 3,
+          "column": 3,
+          "source": "candidate.vive"
+        }
+      }
+    ],
+    "contracts": [
+      {
+        "engine": "interpreted",
+        "stage": "before",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "revision"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "interpreted",
+        "stage": "repaired",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "revision"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "interpreted",
+        "stage": "renamed-inferred",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "revision"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "interpreted",
+        "stage": "renamed-explicit",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "revision"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "interpreted",
+        "stage": "ambiguity-repaired",
+        "outer": {
+          "entry": [
+            "slot",
+            "first",
+            "second"
+          ],
+          "ok": [
+            "slot",
+            "second",
+            "reused"
+          ],
+          "err": [
+            "slot",
+            "first",
+            "second"
+          ]
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "before",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "revision"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "repaired",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "revision"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "renamed-inferred",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "revision"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "renamed-explicit",
+        "outer": {
+          "entry": [
+            "slot",
+            "late",
+            "notice"
+          ],
+          "ok": [
+            "slot",
+            "reused",
+            "revision"
+          ],
+          "err": [
+            "slot",
+            "late"
+          ]
+        }
+      },
+      {
+        "engine": "compiled",
+        "stage": "ambiguity-repaired",
+        "outer": {
+          "entry": [
+            "slot",
+            "first",
+            "second"
+          ],
+          "ok": [
+            "slot",
+            "second",
+            "reused"
+          ],
+          "err": [
+            "slot",
+            "first",
+            "second"
+          ]
+        }
+      }
+    ],
+    "source_form": "provider-scoped-row",
+    "entry_route": "modules.load(experimental_nested=True)"
+  }
+}
