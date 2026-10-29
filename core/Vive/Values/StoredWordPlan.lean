@@ -110,15 +110,6 @@ def Plan.admits (plan : Plan p) (pc : Nat) (arg : Arg) (layout : ByteLayout) : B
   | .reg slot => (plan.bound? pc slot).any (· ≤ layout.maxValue.toNat)
   | _ => false
 
-private def passesToCall (p : CheckedProc) (next dst : Nat) : Bool :=
-  match p.code[next]? with
-  | some (.step (.call _ _ actual _) ..) => actual.contains dst
-  | _ => false
-
-/-- Expose the upper zero bits of a copied argument at its checked call site. -/
-def Plan.narrowsCopy (plan : Plan p) (pc next dst src : Nat) : Bool :=
-  passesToCall p next dst && (plan.bound? pc src).any (· < 2^32)
-
 /-- A read-only counted loop can use a fixed extent for a computed table index.
     The induction slot's own accesses already have a strided plan. -/
 private def readsTable (p : CheckedProc) (head counter first finish : Nat) : Bool := Id.run do
@@ -133,8 +124,6 @@ private def readsTable (p : CheckedProc) (head counter first finish : Nat) : Boo
 private def needed (p : CheckedProc) : Bool := Id.run do
   let mut shifted := false
   let mut loaded := false
-  let mut masked := false
-  let mut copiedToCall := false
   for pc in [:p.code.size] do
     match p.code[pc]? with
     | some (.step (.byteStore _ _ (.reg _) layout) ..) =>
@@ -144,12 +133,8 @@ private def needed (p : CheckedProc) : Bool := Id.run do
     | some (.step (.byteLoad _ _ _ layout) ..) =>
       if layout.bytes ≤ 4 then loaded := true
     | some (.step (.bin .shr ..) ..) => shifted := true
-    | some (.step (.bin .band _ (.lit k) _) ..) | some (.step (.bin .band _ _ (.lit k)) ..) =>
-      if k.toNat < 2^32 then masked := true
-    | some (.step (.set dst (.reg _)) next _) =>
-      if passesToCall p next dst then copiedToCall := true
     | _ => pure ()
-  return shifted && loaded || copiedToCall && (loaded || masked)
+  return shifted && loaded
 
 def analyze (p : CheckedProc) : Plan p := do
   guard (needed p)
