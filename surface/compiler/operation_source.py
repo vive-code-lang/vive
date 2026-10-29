@@ -36,6 +36,7 @@ class TreeProbe:
         boundary = self.plan.boundary
         return dict(public=False, experimental=True, source_form=self.parsed.result_mode,
             source_target=self.parsed.target.text, bound_literals=dict(self.plan.literals),
+            result_fields=list(self.plan.result_words) if self.parsed.result_mode != 'positional-control' else [],
             roles=[dict(name=f.name, core_type=f.core_type, anchor=f.anchor,
                         entry=f.entry, ok=f.ok, err=f.err) for f in boundary.formals],
             ordinary_exits={edge:list(boundary.roles(edge)) for edge in ('ok','err')},

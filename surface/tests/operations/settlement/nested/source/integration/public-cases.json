@@ -22,7 +22,10 @@
       "identity": [
         "err"
       ],
-      "literals": {}
+      "literals": {},
+      "result_fields": [
+        "reused"
+      ]
     },
     {
       "id": "explicit",
@@ -44,7 +47,10 @@
       "identity": [
         "err"
       ],
-      "literals": {}
+      "literals": {},
+      "result_fields": [
+        "reused"
+      ]
     },
     {
       "id": "generation",
@@ -67,7 +73,11 @@
       "identity": [
         "err"
       ],
-      "literals": {}
+      "literals": {},
+      "result_fields": [
+        "reused",
+        "revision"
+      ]
     },
     {
       "id": "ambient",
@@ -89,7 +99,10 @@
       "identity": [
         "err"
       ],
-      "literals": {}
+      "literals": {},
+      "result_fields": [
+        "reused"
+      ]
     },
     {
       "id": "named-only",
@@ -110,7 +123,11 @@
       "identity": [
         "err"
       ],
-      "literals": {}
+      "literals": {},
+      "result_fields": [
+        "first",
+        "second"
+      ]
     },
     {
       "id": "named-permuted",
@@ -131,7 +148,11 @@
       "identity": [
         "err"
       ],
-      "literals": {}
+      "literals": {},
+      "result_fields": [
+        "first",
+        "second"
+      ]
     },
     {
       "id": "literal-exchange",
@@ -156,7 +177,8 @@
       ],
       "literals": {
         "value": 0
-      }
+      },
+      "result_fields": []
     }
   ],
   "legacy_required": {

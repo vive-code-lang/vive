@@ -88,6 +88,10 @@ literals, both ordinary exits and identity-forwarded exits. It must not call a
 body a static alias, certify Core admission before it happens, or bind an external
 provider to a source-only revision. Source maps cover generated declarations,
 hidden-operand handling, calls, actions, returns and the closing procedure.
+`result_fields` lists semantic word labels in contract order, including an empty
+list when the nested unit has only ordinary role membership. Ordinary exposed
+locals remain in `roles`; they do not acquire semantic field status from being
+words. The internal positional control's generated names are not semantic fields.
 
 Public API selection, ordinary standalone execution, native owning export,
 imported operation units and scalar body-editing remain closed. Only private

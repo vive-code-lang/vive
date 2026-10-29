@@ -84,6 +84,7 @@ def main():
                 assert contract['admission']==corpus['profile']
                 assert contract['body']=='private operation continuations'
                 assert contract['bound_literals']==case['literals']
+                assert contract['result_fields']==case['result_fields']
                 assert contract['identity_forwarded_exits']==case['identity']
                 for edge in ('entry','ok','err'):
                     assert [f['name'] for f in contract['roles'] if f[edge]]==case[edge]

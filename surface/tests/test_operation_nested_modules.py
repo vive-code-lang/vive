@@ -98,5 +98,29 @@ class OperationNestedModules(unittest.TestCase):
                 self.assertEqual(emit_unit(old,'finish'),emit_unit(new,'finish'))
                 self.assertEqual(old.operation_contract('finish'),new.operation_contract('finish'))
 
+    def test_context_distinguishes_semantic_result_fields_from_plain_words(self):
+        prefix='module completion; finish = core.close_ready() { '
+        sources=(prefix+'return (second:11, first:7); }',
+                 prefix+'return (first:7, second:11); }')
+        contracts=[]
+        for source in sources:
+            with tempfile.TemporaryDirectory() as directory:
+                path,library=self.prepared(directory,source)
+                checked=load(path,library,experimental_nested=True)
+                contract=checked.operation_contract('finish')
+                self.assertEqual(contract['result_fields'],['first','second'])
+                self.assertEqual(contract['ordinary_exits']['ok'],['slot','first','second'])
+                self.assertEqual(describe(checked,'finish')['functions']['finish']['result_fields'],
+                                 ['first','second'])
+                contracts.append(contract)
+        self.assertEqual(contracts[0],contracts[1])
+        source=('module completion; finish = core.fixture_choice() { local := 1; '
+                'fixture_choice() both { return(local); } }')
+        with tempfile.TemporaryDirectory() as directory:
+            path,library=self.prepared(directory,source)
+            contract=load(path,library,experimental_nested=True).operation_contract('finish')
+            self.assertEqual(contract['result_fields'],[])
+            self.assertEqual(contract['ordinary_exits']['ok'],['slot','local'])
+
 
 if __name__=='__main__':unittest.main()
