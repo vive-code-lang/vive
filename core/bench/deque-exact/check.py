@@ -34,18 +34,22 @@ for n in (0,1,3,4,7,8,15,16,31):
 rustc=os.environ["RUSTC"]
 rust=run([rustc,"--version"]).strip()
 assert rust.startswith("rustc 1.88.0 ")
-run([rustc,"--edition=2021","-O",here/"stock.rs","-o",out/"stock"])
-stock=run([out/"stock"],tape(cases));(out/"stock.tsv").write_text(stock)
-src=here/"trace.vive"; bins=issuer/".lake/build/bin"
-checked=run([bins/"vive","check",src]).strip()
-(out/"unit.c").write_text(run([bins/"nativeC","export",src,"exact_trace","vive_exact_trace"]))
-for name,flags in (("release",["-O3"]),("sanitized",["-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all"])):
-    run([os.environ["CC"],*flags,"-std=c11","-I",issuer/"runtime","-I",out,here/"native.c","-o",out/name])
-def replay(label,rows):
-    data=tape(rows); result=run([out/"release"],data)
-    (out/(label+".tsv")).write_text(result)
-    assert run([out/"sanitized"],data)==result
+def build(src,oracle,dest):
+    bins=issuer/".lake/build/bin"
+    checked=run([bins/"vive","check",src]).strip()
+    (dest/"unit.c").write_text(run([bins/"nativeC","export",src,"exact_trace","vive_exact_trace"]))
+    run([rustc,"--edition=2021","-O",oracle,"-o",dest/"stock"])
+    for name,flags in (("release",["-O3"]),("sanitized",["-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all"])):
+        run([os.environ["CC"],*flags,"-std=c11","-I",issuer/"runtime","-I",dest,here/"native.c","-o",dest/name])
+    return checked
+def replay(label,rows,dest=out):
+    data=tape(rows); result=run([dest/"release"],data)
+    (dest/(label+".tsv")).write_text(result)
+    assert run([dest/"sanitized"],data)==result
     return result.splitlines()
+src=here/"trace.vive"
+checked=build(src,here/"stock.rs",out)
+stock=run([out/"stock"],tape(cases));(out/"stock.tsv").write_text(stock)
 normal=replay("normal",[(*c,-1) for c in cases])
 width_errors=[]; by_case={}; references=[]; releases=nonpower=wrapped=overflows=0
 for c,line,oracle in zip(cases,normal,stock.splitlines(),strict=True):
@@ -82,9 +86,32 @@ for row,line in zip(denied,replay("denied",denied),strict=True):
 (out/"split-differences.json").write_text(json.dumps(width_errors)+"\n")
 (out/"reference.tsv").write_text(tape(references))
 reference=run(["lean","--run",here/"Reference.lean",src,out/"reference.tsv"]).strip()
+mixed=out/"mixed"
+mixed.mkdir()
+word_source=here/"mixed.vive"
+build(word_source,here/"mixed.rs",mixed)
+word_cases=[]
+for n in (0,1,3,4,7,8,15,16):
+    cap=1<<(n-1).bit_length() if n else 0
+    for pivot in sorted({0,1 if n else 0,n//2,n}):
+        for target in sorted({cap,cap+1,cap+2,cap+5,cap*2+1}):
+            word_cases.extend((n,cap,pivot,target-n,mode) for mode in range(4))
+word_stock=run([mixed/"stock"],tape(word_cases))
+(mixed/"stock.tsv").write_text(word_stock)
+refs=[]; odd=0
+for case,line,expected in zip(word_cases,replay("normal",[(*c,-1) for c in word_cases],mixed),word_stock.splitlines(),strict=True):
+    ok,result,_,words,drops=unpack(line)
+    assert ok and not drops and [result,*words]==list(map(int,expected.split())),(case,line,expected)
+    odd+=bool(words[0] & (words[0]-1))
+    n,cap,pivot,extra,mode=case
+    if n in (0,4,7,16) and pivot in (0,n//2) and n+extra in (cap+1,cap+5):
+        refs.append((*case,result,*b"".join(struct.pack("<Q",v) for v in words)))
+(mixed/"reference.tsv").write_text(tape(refs))
+mixed_reference=run(["lean","--run",here/"Reference.lean",word_source,mixed/"reference.tsv"]).strip()
 q=dict(source=run(["git","-C",here,"rev-parse","HEAD"]).strip(),issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
        rust=rust,checked=checked,cases=len(cases),wrapped=wrapped,nonpower=nonpower,overflow_refusals=overflows,
-       denied=len(denied),reserve_denials=reserve_denials,tracked_releases=releases,split_differences=len(width_errors),reference=reference)
+       denied=len(denied),reserve_denials=reserve_denials,tracked_releases=releases,split_differences=len(width_errors),reference=reference,
+       mixed_word_cases=len(word_cases),mixed_nonpower=odd,mixed_reference=mixed_reference)
 (out/"qualification.json").write_text(json.dumps(q,indent=2)+"\n")
 print(q,flush=True)
 assert not width_errors,width_errors[:1]
