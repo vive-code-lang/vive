@@ -188,28 +188,41 @@ def parse(source, *, source_name=None, result_mode='named'):
     if p.accept('else'): arms['err'] = block(0)
     if not arms: fail('S_TREE_SCOPE', 'supply an initial continuation body', p.token)
     if result_mode in ('canonical-row', 'scoped-row'):
-        # Labels are interface fields, not local binding names. Collect the
-        # complete row before provider discovery; shared `both` tuples must not
-        # cause exponential traversal before the expansion budget is checked.
-        labels, visited = {}, set()
-
-        def collect(actions):
-            if id(actions) in visited: return
-            visited.add(id(actions))
-            for action in actions:
-                if action['kind'] == 'return':
-                    for _, _, label in action['values']:
-                        if label is not None: labels.setdefault(label.text, label)
-                elif action['kind'] == 'call':
-                    collect(action['ok']); collect(action['err'])
-
-        collect(arms.get('ok', ()))
-        results = [labels[name] for name in sorted(labels)]
+        results = collect_result_words(arms)
     if results and 'ok' not in arms:
         fail('S_TREE_SCOPE', 'declared success results require a success body', name)
     if p.token.text != '<eof>': fail('S_TREE_SCOPE', 'the experiment accepts one declaration', p.token)
     return ParsedTree(module, name, target, arms, frozenset(t.text for t in p.tokens),
                       tuple(results), result_mode, tuple(literals.items()))
+
+
+
+def collect_result_words(arms):
+    """Canonical interface fields; shared both syntax is traversed only once."""
+    labels, visited = {}, set()
+
+    def collect(actions):
+        if id(actions) in visited: return
+        visited.add(id(actions))
+        for action in actions:
+            if action['kind'] == 'return':
+                for _, _, label in action['values']:
+                    if label is not None: labels.setdefault(label.text, label)
+            elif action['kind'] == 'call':
+                collect(action['ok']); collect(action['err'])
+
+    collect(arms.get('ok', ()))
+    return [labels[name] for name in sorted(labels)]
+
+
+def from_branches(module, name, target, literals, branches):
+    """Adapt the opt-in shared parser AST, without querying a provider again."""
+    if branches.tree_arms is None:
+        raise ValueError('parse with the internal nested flag before adapting branches')
+    return ParsedTree(module, name, target, branches.tree_arms,
+                      branches.tree_names | {name.text, target.text},
+                      tuple(collect_result_words(branches.tree_arms)), 'scoped-row',
+                      tuple(literals.items()))
 
 
 def elaborate(parsed, library):

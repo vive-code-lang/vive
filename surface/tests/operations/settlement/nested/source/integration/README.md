@@ -45,3 +45,10 @@ allocation denial, stale notice, MAX generation and explicit release expectation
 are unchanged. Lossless records are `surface-nested-*-compatibility.json` under
 `docs/spec/results/`. All 543 Surface tests and paired static checks pass. These
 are finite compatibility observations; public loader admission remains pending.
+
+The shared body parser now has an internal `allow_nested` switch. It parses flat
+and nested actions in one pass, shares `both` syntax, and stops at the declaration
+boundary. The adapter to the qualified planner preserves emitted Core, contracts
+and source maps for the scoped corpus. All 26 old flat refusals retain their codes
+and locations with that parser enabled. Seven new groups bring the full suite to
+550; paired static checks pass. The normal loader does not enable this switch.

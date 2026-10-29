@@ -48,6 +48,9 @@ class ParsedBranches:
     arm_tokens: dict
     syntax: str
     end: object
+    has_nested: bool = False
+    tree_arms: dict | None = None
+    tree_names: frozenset = frozenset()
 
 
 def raw_word(p):
@@ -61,30 +64,50 @@ def raw_word(p):
     return value
 
 
-def parse_branches(p, name, *, syntax='continuation'):
-    """Parse one declaration's bodies without querying or needing a provider."""
+def parse_branches(p, name, *, syntax='continuation', allow_nested=False):
+    """Parse bodies once without a provider; nested admission stays opt-in."""
     if syntax not in ('explicit', 'continuation'):
         raise ValueError('unknown operation-body source probe')
-    arms, positions, arm_tokens = {}, {}, {}
+    if allow_nested and syntax != 'continuation':
+        raise ValueError('nested bodies use the direct continuation form')
+    arms, positions, arm_tokens, tree_arms = {}, {}, {}, {}
+    has_nested, count, start = False, 0, p.pos
 
-    def parse_arm(edge, arm):
-        if edge in arms: fail('S_DUPLICATE', 'duplicate ordinary exit body', arm)
-        p.take('{'); actions, locals_ = [], set()
+    def parse_actions(path, depth=0):
+        nonlocal has_nested, count
+        if allow_nested and depth > 32:
+            fail('S_LIMIT', 'at most 32 nested calls are supported', p.token)
+        p.take('{'); actions, trees, locals_ = [], [], set()
         while p.token.text != '}':
             token = p.token
+            count += 1
+            if allow_nested and count > 256:
+                fail('S_LIMIT', 'at most 256 authored actions are supported', token)
+            tree = None
             if p.accept('return'):
-                p.take('('); names = []
+                p.take('('); names, values = [], []
                 if p.token.text != ')':
                     while True:
-                        names.append(p.name().text)
+                        origin = p.token
+                        role = p.name(); destination = None
+                        if allow_nested and p.accept(':'):
+                            has_nested = True; destination = role; origin = p.token
+                            value = raw_word(p) if origin.text[0].isdigit() or origin.text == '-' else p.name().text
+                        else:
+                            value = role.text
+                            names.append(value)
+                        values.append((value, origin, destination))
                         if p.token.text not in (',', ')'):
                             fail('S_BODY_SCOPE', 'return role names, not expressions or stored products', p.token)
                         if not p.accept(','): break
-                p.take(')'); p.take(';'); action = {'return': names}
+                p.take(')'); p.take(';')
+                action = {'named_return': values} if any(v[2] for v in values) else {'return': names}
+                tree = dict(kind='return', token=token, values=tuple(values))
             elif p.token.text == 'drop' and p.tokens[p.pos+1].text == '(':
                 p.take('drop')
                 p.take('('); role = p.name().text; p.take(')'); p.take(';')
                 action = {'drop': role}
+                tree = dict(kind='drop', token=token, role=role)
             elif p.token.text == 'exchange' and p.tokens[p.pos+1].text == '(':
                 p.take('exchange')
                 p.take('('); role = p.name().text; p.take(','); index = raw_word(p)
@@ -93,19 +116,52 @@ def parse_branches(p, name, *, syntax='continuation'):
                 if not p.accept('else') or not p.accept('{') or not p.accept('}'):
                     fail('S_BODY_POLICY', 'exchange requires an explicit empty refusal block: else {}', token)
                 action = dict(exchange=role, index=index, word=word, refusal='continue')
+                tree = dict(kind='exchange', token=token, role=role, index=index, word=word)
             else:
                 if token.text in RESERVED or token.text == '<eof>':
                     fail('S_BODY_SCOPE', 'only raw-word locals, exchange, drop and return are in this probe', token)
-                local = p.name()
-                if local.text in locals_: fail('S_DUPLICATE', 'duplicate body-local binding', local)
-                if not p.accept(':='):
-                    fail('S_BODY_SCOPE', 'body locals have inferred raw-word types; use := with a literal', local)
-                value = raw_word(p)
-                if p.token.text != ';': fail('S_BODY_WORD', 'raw-word initializers cannot contain expressions', p.token)
-                p.take(';'); locals_.add(local.text); action = {'set': local.text, 'value': value}
-            positions[(edge, len(actions))] = token
+                local = p.reference() if allow_nested else p.name()
+                if allow_nested and p.token.text == '(':
+                    has_nested = True; p.take('('); bindings = {}
+                    if p.token.text != ')':
+                        while True:
+                            formal = p.name(); p.take(':'); actual = p.name()
+                            if formal.text in bindings:
+                                fail('S_DUPLICATE', 'duplicate explicit role binding', formal)
+                            bindings[formal.text] = actual.text
+                            if not p.accept(','): break
+                    p.take(')'); policy = p.take() if p.token.text == 'both' else None
+                    _, good = parse_actions(path+(len(actions),'ok'), depth+1)
+                    if policy:
+                        if p.token.text == 'else':
+                            fail('S_BODY_POLICY', 'both already supplies each ordinary continuation', p.token)
+                        bad = good
+                    else:
+                        if not p.accept('else'):
+                            fail('S_BODY_POLICY', 'nested calls require both continuations or explicit both', local)
+                        _, bad = parse_actions(path+(len(actions),'err'), depth+1)
+                    tree = dict(kind='call', token=local, bindings=bindings, ok=good, err=bad, policy=policy)
+                    action = {'nested_call': local.text}
+                else:
+                    if '.' in local.text:
+                        fail('S_BODY_SCOPE', 'a local binding needs a plain name', local)
+                    if local.text in locals_: fail('S_DUPLICATE', 'duplicate body-local binding', local)
+                    if not p.accept(':='):
+                        fail('S_BODY_SCOPE', 'body locals have inferred raw-word types; use := with a literal', local)
+                    value = raw_word(p)
+                    if p.token.text != ';': fail('S_BODY_WORD', 'raw-word initializers cannot contain expressions', p.token)
+                    p.take(';'); locals_.add(local.text); action = {'set': local.text, 'value': value}
+                    tree = dict(kind='set', token=local, name=local.text, value=value)
+            positions[path+(len(actions),)] = token
             actions.append(action)
-        p.take('}'); arms[edge] = actions; arm_tokens[edge] = arm
+            if allow_nested: trees.append(tree)
+        p.take('}')
+        return actions, tuple(trees)
+
+    def parse_arm(edge, arm):
+        if edge in arms: fail('S_DUPLICATE', 'duplicate ordinary exit body', arm)
+        arms[edge], tree_arms[edge] = parse_actions((edge,))
+        arm_tokens[edge] = arm
 
     if syntax == 'explicit':
         p.take('{')
@@ -122,11 +178,15 @@ def parse_branches(p, name, *, syntax='continuation'):
 
     if not arms:
         fail('S_BODY_SCOPE', 'the probe requires at least one explicit body', p.token)
-    return ParsedBranches(arms, positions, arm_tokens, syntax, p.tokens[p.pos-1])
+    return ParsedBranches(arms, positions, arm_tokens, syntax, p.tokens[p.pos-1], has_nested,
+                          tree_arms if allow_nested else None,
+                          frozenset(t.text for t in p.tokens[start:p.pos]) if allow_nested else frozenset())
 
 
 def elaborate(module, name, target, literals, parsed, library):
     """Apply fresh checked metadata without reparsing or mutating the syntax."""
+    if parsed.has_nested:
+        fail('S_BODY_SCOPE', 'nested syntax requires the separate checked tree profile', name)
     parts = target.text.split('.')
     if library is None or len(parts) != 2 or parts[0] != 'core':
         fail('S_BODY_SCOPE', 'select a public operation in the checked Core provider', target)
