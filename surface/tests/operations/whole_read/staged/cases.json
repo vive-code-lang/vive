@@ -1,24 +1,187 @@
 {
   "status": "independent staged-driver expectations frozen before implementation",
   "original_holdout": "../cases.json",
-  "inputs": ["generation", "target_generation", "ack_generation"],
-  "outputs": ["path", "backing_word", "live_identity_generation", "unused_ack_generation"],
-  "paths": {"stale-target": 0, "stale-ack": 1, "reusable": 2, "retired": 3},
+  "inputs": [
+    "generation",
+    "target_generation",
+    "ack_generation"
+  ],
+  "outputs": [
+    "path",
+    "backing_word",
+    "live_identity_generation",
+    "unused_ack_generation"
+  ],
+  "paths": {
+    "stale-target": 0,
+    "stale-ack": 1,
+    "reusable": 2,
+    "retired": 3
+  },
   "cases": [
-    {"id": "stale-target", "inputs": [9, 10, 9], "words": [0, 99, 9, 9]},
-    {"id": "stale-ack", "inputs": [9, 9, 10], "words": [1, 0, 9, 0]},
-    {"id": "reusable", "inputs": [9, 9, 9], "words": [2, 0, 10, 0]},
-    {"id": "retired", "inputs": [18446744073709551615, 18446744073709551615, 18446744073709551615], "words": [3, 0, 0, 0]},
-    {"id": "zero-reusable", "inputs": [0, 0, 0], "words": [2, 0, 1, 0]},
-    {"id": "last-reusable", "inputs": [18446744073709551614, 18446744073709551614, 18446744073709551614], "words": [2, 0, 18446744073709551615, 0]},
-    {"id": "maximum-stale-target", "inputs": [18446744073709551615, 0, 18446744073709551615], "words": [0, 99, 18446744073709551615, 18446744073709551615]},
-    {"id": "maximum-stale-ack", "inputs": [18446744073709551615, 18446744073709551615, 0], "words": [1, 0, 18446744073709551615, 0]}
+    {
+      "id": "stale-target",
+      "inputs": [
+        9,
+        10,
+        9
+      ],
+      "words": [
+        0,
+        99,
+        9,
+        9
+      ]
+    },
+    {
+      "id": "stale-ack",
+      "inputs": [
+        9,
+        9,
+        10
+      ],
+      "words": [
+        1,
+        0,
+        9,
+        0
+      ]
+    },
+    {
+      "id": "reusable",
+      "inputs": [
+        9,
+        9,
+        9
+      ],
+      "words": [
+        2,
+        0,
+        10,
+        0
+      ]
+    },
+    {
+      "id": "retired",
+      "inputs": [
+        18446744073709551615,
+        18446744073709551615,
+        18446744073709551615
+      ],
+      "words": [
+        3,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "zero-reusable",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "words": [
+        2,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "last-reusable",
+      "inputs": [
+        18446744073709551614,
+        18446744073709551614,
+        18446744073709551614
+      ],
+      "words": [
+        2,
+        0,
+        18446744073709551615,
+        0
+      ]
+    },
+    {
+      "id": "maximum-stale-target",
+      "inputs": [
+        18446744073709551615,
+        0,
+        18446744073709551615
+      ],
+      "words": [
+        0,
+        99,
+        18446744073709551615,
+        18446744073709551615
+      ]
+    },
+    {
+      "id": "maximum-stale-ack",
+      "inputs": [
+        18446744073709551615,
+        18446744073709551615,
+        0
+      ],
+      "words": [
+        1,
+        0,
+        18446744073709551615,
+        0
+      ]
+    }
   ],
-  "native_success": {"ok": true, "attempts": 1, "allocations": 1, "releases": 1, "final_word": 0},
-  "allocation_denial": {"ok": false, "words": [17, 29, 41, 53], "attempts": 1, "allocations": 0, "releases": 0, "final_word": 0},
+  "native_success": {
+    "ok": true,
+    "attempts": 1,
+    "allocations": 1,
+    "releases": 1,
+    "final_word": 0
+  },
+  "allocation_denial": {
+    "ok": false,
+    "words": [
+      17,
+      29,
+      41,
+      53
+    ],
+    "attempts": 1,
+    "allocations": 0,
+    "releases": 0,
+    "final_word": 0
+  },
   "policy_controls": [
-    {"id": "mislabel-retirement", "case": "retired", "required_difference": "path", "description": "A type-correct client reports a retired identity as reusable."},
-    {"id": "write-before-target-validation", "case": "stale-target", "required_difference": "backing_word", "description": "A type-correct provider clobbers pending backing before rejecting a stale target receipt."}
+    {
+      "id": "mislabel-retirement",
+      "case": "retired",
+      "required_difference": "path",
+      "description": "A type-correct client reports a retired identity as reusable."
+    },
+    {
+      "id": "write-before-target-validation",
+      "case": "stale-target",
+      "required_difference": "backing_word",
+      "description": "A type-correct provider clobbers pending backing before rejecting a stale target receipt."
+    }
   ],
-  "limits": "Observe each actual typed boundary before test-only cleanup. The driver keeps four labels separate and returns only words after explicit fixture cleanup; it does not package arbitrary linear frames into a sum, qualify a single Surface client, authenticate events or prove physical quiescence. The original two whole-source refusals must remain. No native execution follows from this corpus."
+  "limits": "Observe each actual typed boundary before test-only cleanup. The driver keeps four labels separate and returns only words after explicit fixture cleanup; it does not package arbitrary linear frames into a sum, qualify a single Surface client, authenticate events or prove physical quiescence. The original two whole-source refusals must remain. No native execution follows from this corpus.",
+  "misuse_controls": [
+    {
+      "id": "missing-ack",
+      "old": "call fixture_ack slot late ack done",
+      "new": "call fixture_ack slot late done"
+    },
+    {
+      "id": "recycle-late",
+      "old": "call fixture_ack slot late ack done",
+      "new": "call fixture_recycle slot late done"
+    },
+    {
+      "id": "merge-reuse-retired",
+      "old": "call fixture_recycle slot done ready -> reusable retired",
+      "new": "call fixture_recycle slot done ready -> reusable reusable"
+    }
+  ]
 }
