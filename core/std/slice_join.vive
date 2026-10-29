@@ -109,7 +109,19 @@ proc slice_join_words in rows:slice<Vector<word>> sep:slice<word> dest?:Vector<w
   slice.len gap sep
   call joined_length<word> rows gap size ?
   buffer.init dest size ?
+  eq size 0 -> done nonempty
+nonempty:
   slice.len count rows
+  sub row count 1
+  mul length row gap
+  eq size length -> gaps start
+gaps:
+  eq row 0 -> done copy_gap
+copy_gap:
+  buffer.extend_from_slice dest sep else discard
+  sub row row 1
+  jump gaps
+start:
   set row 0
 next:
   lt row count else done
@@ -119,9 +131,12 @@ separator:
 open:
   slice.get inner rows row else discard
   buffer.len length inner
+  eq length 0 -> next_row copy_row
+copy_row:
   slice.open contents inner 0 length else bad_inner
   buffer.extend_from_slice dest contents else bad_contents
   drop contents
+next_row:
   drop inner
   add row row 1
   jump next
