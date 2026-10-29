@@ -91,6 +91,24 @@ the validator rejects lost queries, wrong locations, changed nominal authority,
 stale masks and forged public/native claims. These are source-admission checks,
 separate from the earlier native behavior runs.
 
+## Ambient duties and real refusal exits
+
+Frozen source cases `f5f7cc51` precede the source receiver extension. Matching
+source/tools `3cbda2fd` pass 30 Reference/180 native observations across four
+actual provider-refusal profiles, plus 14/14 wrong-source-policy observations.
+Fatal ASan/UBSan, explicit leak detection and real allocation denial are included.
+The original input cases and wrong-policy difference sets remain unchanged.
+Run `../continuations.py --source` with the usual tool/artifact arguments; the
+report is `docs/spec/results/surface-nested-source-refusals.json`.
+
+At the same revision, `ambient.vive` passes six Reference/36 native and 12/12
+policy observations for both successful and genuinely refusing read-only helper
+calls. The Settled duty stays live across that helper and is consumed only by
+recycle. These normalized replays extend `surface-nested-source-runtime.json`;
+the only changed command fields are the generated C byte counts. They retain
+the complete original observations and queries. No physical event-completion,
+public source admission or general resource-proof claim follows.
+
 Count both alternatives against the already qualified concise Core clients with
 the same provider/helper context. Include the test-only observer when charging
 the generation example. Token counts of uncompiled candidates are design screens,
