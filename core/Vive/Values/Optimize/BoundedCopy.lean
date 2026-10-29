@@ -57,6 +57,62 @@ structure Site (p : CheckedProc) where
   head : Nat
   loop : Loop p head
 
+/-- Filling a fixed slice calls one worker on the destination and resets the
+    write cursor before the next byte is read. -/
+structure BlockCall (p : CheckedProc) (site : Site p) where
+  callee : String
+  start : UInt64
+  stop : UInt64
+  bound : site.loop.writeStop = .lit stop
+  nonempty : start < stop
+  route : ∃ reset next callNo setNo,
+    p.code[site.loop.writeExit]? = some (.step (.call callee [] [site.loop.dst] []) reset callNo) ∧
+    p.code[reset]? = some (.step (.set site.loop.written (.lit start)) next setNo) ∧
+    (next = site.head ∨ p.code[next]? = some (.jump site.head))
+
+def blockCall? {p : CheckedProc} (site : Site p) : Option (BlockCall p site) :=
+  match bound : site.loop.writeStop, invoked : p.code[site.loop.writeExit]? with
+  | .lit stop, some (.step (.call callee [] [dst] []) reset callNo) =>
+    match resetAt : p.code[reset]? with
+    | some (.step (.set cursor (.lit start)) next setNo) =>
+      if h : dst = site.loop.dst ∧ cursor = site.loop.written ∧ start < stop then
+        let make := fun (back : next = site.head ∨ p.code[next]? = some (.jump site.head)) =>
+          BlockCall.mk callee start stop bound h.2.2
+            ⟨reset,next,callNo,setNo,h.1 ▸ invoked,h.2.1 ▸ resetAt,back⟩
+        if direct : next = site.head then some (make (Or.inl direct))
+        else match back : p.code[next]? with
+          | some (.jump pc) => if eq : pc = site.head then some (make (Or.inr (eq ▸ back))) else none
+          | _ => none
+      else none
+    | _ => none
+  | _, _ => none
+
+/-- A run of whole blocks stays within the input and leaves precisely the
+    suffix shorter than one block to the original loop. -/
+theorem complete_blocks {i limit width : Nat} (inside : i ≤ limit) (positive : 0 < width) :
+    let n := width * ((limit-i)/width)
+    i+n ≤ limit ∧ limit-(i+n) < width := by
+  have partition := Nat.div_add_mod (limit-i) width
+  have tail := Nat.mod_lt (limit-i) positive
+  dsimp
+  omega
+
+/-- Each complete block overwrites scratch before its callback. A streaming
+    implementation can keep just the state between blocks and must expose
+    the last callback's entire result at the end. -/
+theorem complete_block_scratch (step : σ → β → σ × τ) (initial : σ × τ)
+    (earlier : List β) (last : β) :
+    (earlier ++ [last]).foldl (fun frame block => step frame.1 block) initial =
+      step (earlier.foldl (fun state block => (step state block).1) initial.1) last := by
+  have states (blocks : List β) (frame : σ × τ) :
+      (blocks.foldl (fun x b => step x.1 b) frame).1 =
+        blocks.foldl (fun s b => (step s b).1) frame.1 := by
+    induction blocks generalizing frame with
+    | nil => rfl
+    | cons block rest ih => exact ih (step frame.1 block)
+  rw [List.foldl_append]
+  exact congrArg (fun state => step state last) (states earlier initial)
+
 def select (p : CheckedProc) : List (Site p) := Id.run do
   unless p.decl.args.any (·.ty == .mutbytes) || p.decl.locals.any (·.ty == .mutbytes) do return []
   let mut sites := []
