@@ -22,6 +22,8 @@ def invoke(name, *args, error=None):
         assert job.returncode == 0, job.stderr.decode()
         return job.stdout
     assert job.returncode and not job.stdout and error in job.stderr.decode(), (error, job)
+    if name == "declarations":
+        assert job.returncode == 65, job
     return job.stderr
 
 
@@ -46,6 +48,13 @@ def main():
         for flags in [[], ["--within"]]:
             result = json.loads(invoke("declarations", *flags, source))
             assert result.pop("byteLayouts") == [expected] and result == ordinary
+        # Both the maximum representable extent and a gap before the last byte are legal.
+        catalog.write_text("import storage\n" + DECL + "\nbytefields Limit 18446744073709551615 last:u8@18446744073709551614 first:u16le@0\n")
+        limit = json.loads(invoke("declarations", source))["byteLayouts"][1]
+        assert limit["sizeBytes"] == (1 << 64) - 1
+        assert [(f["name"], f["offsetBytes"], f["byteOrder"]) for f in limit["fields"]] == [
+            ("last", (1 << 64) - 2, None), ("first", 0, "little"),
+        ]
         invalid = [
             ("bytefields Packet 7", "empty byte layout 'Packet'"),
             ("bytefields Packet 7 malformed", "expected field:layout@offset"),
@@ -58,6 +67,7 @@ def main():
             ("bytefields Packet 18446744073709551615 first:u16be@18446744073709551614", "extends beyond byte"),
             ("bytefields Packet 18446744073709551616 first:u8@0", "word literal '18446744073709551616' is out of range"),
             (DECL + "\n" + DECL, "duplicate byte layout"),
+            (DECL + "\nbytefields Unused 2 outside:u24be@0", "extends beyond byte 2"),
         ]
         for text, error in invalid:
             catalog.write_text("import storage\n" + text + "\n")
@@ -68,6 +78,7 @@ def main():
             (named.replace("Packet.first", "Packet.typo"), "unknown byte field 'Packet.typo'"),
             (named.replace("Packet.first", "Other.first"), "unknown byte layout 'Other'"),
             (named.replace("view:mutbytes", "view:bytes"), "expected mutbytes, found bytes"),
+            (named.replace("  bytes.write", "  le a Other.extent ?\n  bytes.write", 1), "unknown byte layout 'Other'"),
         ]
         for text, error in mistakes:
             source.write_text(text)

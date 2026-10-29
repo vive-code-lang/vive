@@ -51,38 +51,42 @@ private def named (layouts : List ByteFields) (name : String) : Result ByteField
   return layout
 
 private def field? (layouts : List ByteFields) (token : String) : Result (Option ByteField) := do
+  unless token.contains '.' do return none
   let [name, field] := token.splitOn "." | return none
   let layout ← named layouts name
   let some f := layout.fields.find? (·.name == field) | throw s!"unknown byte field '{token}'"
   return some f
 
+private def isExtent (token : String) : Bool :=
+  token.utf8ByteSize > 7 && token.endsWith ".extent"
+
 private def extentWord (layouts : List ByteFields) (token : String) : Result String := do
-  if token.endsWith ".extent" then
+  if isExtent token then
     if let [name, "extent"] := token.splitOn "." then return toString (← named layouts name).extent
   return token
 
-private def instruction (layouts : List ByteFields) (words : List String) : Result (List String) := do
-  let command :: args := words | return words
-  unless args.any (·.contains '.') do return words
-  let args ← args.mapM (extentWord layouts)
+private def instruction? (layouts : List ByteFields) (words : List String) : Result (Option (List String)) := do
+  let command :: args := words | return none
+  let usesExtent := args.any isExtent
+  let args ← if usesExtent then args.mapM (extentWord layouts) else pure args
   match command, args with
   | "bytes.read", dst :: view :: token :: tail =>
     if let some f ← field? layouts token then
-      return ["bytes.read", dst, view, toString f.offset, f.layout.spelling] ++ tail
+      return some (["bytes.read", dst, view, toString f.offset, f.layout.spelling] ++ tail)
   | "bytes.write", view :: token :: tail =>
     if let some f ← field? layouts token then
-      return ["bytes.write", view, toString f.offset, f.layout.spelling] ++ tail
+      return some (["bytes.write", view, toString f.offset, f.layout.spelling] ++ tail)
   | _, _ => pure ()
-  return command :: args
+  return if usesExtent then some (command :: args) else none
 
-/-- Expand before ordinary instruction checking, preserving labels, jumps and source positions. -/
+/-- Expand only the two byte-field positions and qualified extent literals. -/
 def resolveLine (layouts : List ByteFields) (line : Line) : Result Line := do
-  let words ← match line.words with
-    | label :: body =>
-      if label.endsWith ":" then do pure (label :: (← instruction layouts body))
-      else instruction layouts line.words
-    | [] => pure []
-  return { line with words }
+  if let label :: body := line.words then
+    if label.endsWith ":" then
+      let some expanded ← instruction? layouts body | return line
+      return { line with words := label :: expanded }
+  let some expanded ← instruction? layouts line.words | return line
+  return { line with words := expanded }
 
 end ByteFields
 end Vive.Values

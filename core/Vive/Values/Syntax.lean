@@ -347,9 +347,11 @@ private def procedure (mapProcedure : MapProcedure) (resolve : Resolve) (fields 
   let mut p ← problemAt loc (header resolve loc file raw.name raw.isPrivate raw.sig)
   if let some symbol := raw.foreignSymbol then
     return { p with foreignSymbol := some symbol, foreignMode := raw.foreignMode }
-  let body ← if fields.isEmpty then pure raw.body else
-    raw.body.mapM fun ln => problemAt ln.location (ByteFields.resolveLine fields ln)
-  for ln in body do p ← problemAt ln.location (appendLine resolve p ln)
+  if fields.isEmpty then
+    for ln in raw.body do p ← problemAt ln.location (appendLine resolve p ln)
+  else
+    for ln in raw.body do
+      p ← problemAt ln.location do appendLine resolve p (← ByteFields.resolveLine fields ln)
   if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
   if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"
   return p
