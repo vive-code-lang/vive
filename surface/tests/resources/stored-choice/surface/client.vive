@@ -1,0 +1,41 @@
+module stored_choice_control;
+domain Arm = 0..1;
+domain Value = 0..255;
+domain Total = 0..65790;
+domain Code = 0..1;
+domain Done = 0..0;
+resource HeldChoice using close_choice;
+make_choice(arm:Arm, tag:Value) -> Result[HeldChoice,Code];
+take_choice(take owner:HeldChoice) -> Result[Value,Code];
+close_choice(take owner:HeldChoice) -> Result[Done,Code];
+pub run(a:Arm, b:Arm, x:Value, y:Value) -> Result[Total,Code] {
+  match make_choice(a,x) {
+    Err(e) => { return Err(e); }
+    Ok(first) => {
+      match make_choice(b,y) {
+        Err(e) => {
+          match close_choice(first) {
+            Ok(_) => { return Err(e); }
+            Err(c) => { return Err(c); }
+          }
+        }
+        Ok(second) => {
+          match take_choice(second) {
+            Err(e) => {
+              match close_choice(first) {
+                Ok(_) => { return Err(e); }
+                Err(c) => { return Err(c); }
+              }
+            }
+            Ok(right) => {
+              match take_choice(first) {
+                Err(e) => { return Err(e); }
+                Ok(left) => { return Ok(Total(left)*257+Total(right)); }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

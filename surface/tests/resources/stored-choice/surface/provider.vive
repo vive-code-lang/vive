@@ -1,0 +1,52 @@
+import ../../../../../core/bench/resource/escaping-choice/choice.vive
+import ../../../../../core/bench/resource/escaping-choice/handles.vive
+
+# Test-only monomorphic facade. All stored alternatives remain inside Core.
+resource HeldChoice value:Choice<HeldFile,SocketPair>
+
+proc make_choice in arm:word tag:word owner?:HeldChoice code?:word ok arm tag owner err arm tag code
+  locals file:HeldFile pair:SocketPair choice:Choice<HeldFile,SocketPair> ignored:word
+  eq arm 0 -> file_arm pair_arm
+file_arm:
+  call hold_file tag file else failed
+  call left_choice<HeldFile,SocketPair> file choice else refused_file
+  pack owner choice
+  return ok
+pair_arm:
+  call hold_pair tag pair else failed
+  call right_choice<HeldFile,SocketPair> pair choice else refused_pair
+  pack owner choice
+  return ok
+refused_file:
+  call use_file file ignored -> failed failed
+refused_pair:
+  call use_pair pair ignored -> failed failed
+failed:
+  set code 1
+  return err
+end
+
+proc take_choice in owner:HeldChoice value?:word code?:word ok value err code
+  locals choice:Choice<HeldFile,SocketPair> file:HeldFile pair:SocketPair
+  unpack owner choice
+  call choose<HeldFile,SocketPair> choice file pair -> file_arm pair_arm
+file_arm:
+  call use_file file value -> done failed
+pair_arm:
+  call use_pair pair value -> done failed
+done:
+  return ok
+failed:
+  set code 1
+  return err
+end
+
+proc close_choice in owner:HeldChoice done?:word code?:word ok done err code
+  locals value:word
+  call take_choice owner value code -> closed failed
+closed:
+  set done 0
+  return ok
+failed:
+  return err
+end
