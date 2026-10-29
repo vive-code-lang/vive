@@ -74,7 +74,7 @@ end
 diagnostics={}
 for name,args in [('check',[bins/'vive','check',bad]),('export',[bins/'nativeC','export',bad,'bad','bad'])]:
     p=sp.run(args,capture_output=True,text=True)
-    assert p.returncode==1 and ('anchor' in p.stderr.lower() or 'origin' in p.stderr.lower()),(name,p.stderr)
+    assert p.returncode==1 and 'scoped record belongs to a different view' in p.stderr,(name,p.stderr)
     diagnostics[name]=p.stderr
 q=dict(source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
        rust=version,queries=queries,stock=stock,native=native,reference=reference,checked=checked.strip(),refusals=diagnostics)
