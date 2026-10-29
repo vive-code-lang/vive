@@ -1,0 +1,74 @@
+import ../../std/vector_extend_within.vive
+
+proc within in out:mutbytes n:word cap:word first:word stop:word interrupt:word result?:word ok = result err =
+  locals vec:Vector<owner> edit:VectorExtendWithin<owner> view:ref<VectorExtendWithin<owner>> src:ref<owner> item:owner i:word calls:word phase:word id:word tag:word tail:word len:word at:word
+  buffer.init vec cap else failed
+  set i 0
+fill:
+  lt i n else begin
+  xor tail i 90
+  owner.from item i tail else discard
+  call vector_push<owner> vec item else bad_item
+  add i i 1
+  jump fill
+begin:
+  set calls 0
+  call vector_extend_from_within<owner> vec first stop edit else refused
+clone:
+  ref.local view edit
+  call vector_extend_within_source<owner> view src else exhausted
+  ref.load id src 0 else bad_src
+  drop src
+  drop view
+  add calls calls 1
+  eq calls interrupt -> partial create
+create:
+  shl tag calls 7
+  add tag tag id
+  add tag tag 50000
+  xor tail tag 90
+  owner.from item tag tail else partial
+  call vector_extend_within_put<owner> edit item -> clone bad_clone
+bad_src:
+  drop src
+  drop view
+  jump partial
+bad_clone:
+  drop item
+partial:
+  set phase 2
+  call vector_extend_within_into_partial<owner> edit vec -> observe observe
+exhausted:
+  drop view
+  call vector_extend_within_finish<owner> edit vec else partial
+  set phase 1
+  jump observe
+refused:
+  set phase 3
+observe:
+  buffer.len len vec
+  set i len
+drain:
+  eq i 0 -> done pop
+pop:
+  buffer.take vec item else discard
+  sub i i 1
+  owner.load tag item 0 else bad_item
+  drop item
+  shl at i 3
+  bytes.write out at u64le tag else discard
+  jump drain
+done:
+  shl result len 32
+  shl at calls 3
+  or result result at
+  or result result phase
+  drop vec
+  return ok
+bad_item:
+  drop item
+discard:
+  drop vec
+failed:
+  return err
+end

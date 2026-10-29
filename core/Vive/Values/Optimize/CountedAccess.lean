@@ -67,6 +67,16 @@ private def coverage? (p : CheckedProc) (ranges : StoredWord.Plan p) (head finis
     | some cap => if cap + layout.bytes < UInt64.size then some (.fixed cap bound) else none
     | none => none
 
+/-- One computed index can amortize its extent test across the loop. Keep
+    single strided or literal accesses compact. -/
+private def worthwhile (fields : List (Field p ranges head finish)) : Bool :=
+  match fields with
+  | [] => false
+  | [field] => match field.index,field.coverage with
+    | .reg _,.fixed .. => true
+    | _,_ => false
+  | _ => true
+
 private def at? (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat) : Option (Loop p ranges) := do
   match edge : p.code[head]? with
   | some (.step (.cmp .lt (.reg control) bound) first finish) =>
@@ -87,7 +97,7 @@ private def at? (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat) : Op
               fields := ⟨pc,view,idx,layout,stable,coverage⟩ :: fields
             else return ← none
           | _ => return ← none
-        guard (fields.length ≥ 2)
+        guard (worthwhile fields)
         return ⟨head,finish,control,bound,by simpa [shape.1] using edge,shape.2.1,shape.2.2,counter,unit,fields.reverse⟩
   | _ => pure ()
   none

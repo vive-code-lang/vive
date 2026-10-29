@@ -23,6 +23,7 @@ import Vive.Values.WordProductBounds
 import Vive.Values.Native.RecordFieldsProof
 import Vive.Values.ByteInputsProof
 import Vive.Values.LowWordBounds
+import Vive.Values.WordDemandBounds
 import Vive.Values.StripLoopBounds
 import Vive.Values.RepeatedStoreBounds
 import Vive.Values.IndexedFillBounds
