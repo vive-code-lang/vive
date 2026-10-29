@@ -1,103 +1,137 @@
 import Vive.Values.RangeFacts
 
-/-! Propagate unsigned word widths through the checked CFG. A narrow byte
-    store can omit its value check when every incoming path proves the fit. -/
+/-! Propagate inclusive unsigned bounds through the checked CFG. Both indexed
+    reads and narrow stores can use what every incoming path proves. -/
 namespace Vive.Values.StoredWord
 
-abbrev Widths := Array Nat
+abbrev Bounds := Array Nat
+
+def wordMax : Nat := 0xffffffffffffffff
+
+/-- Positive entries store the exclusive upper bound. Zero represents the
+    whole word space, so unknown slots stay immediate values in the solver. -/
+def encode (cap : Nat) := if cap < wordMax then cap+1 else 0
+def decode : Nat → Nat
+  | 0 => wordMax
+  | n+1 => n
 
 def width (n : Nat) := if n = 0 then 0 else n.log2 + 1
 
-def argWidth (facts : Widths) : Arg → Nat
-  | .lit k => width k.toNat
-  | .reg i => facts[i]?.getD 64
+def argBound (facts : Bounds) : Arg → Nat
+  | .lit k => k.toNat
+  | .reg i => decode (facts[i]?.getD 0)
 
 def upper (cmp : Cmp) (literalLeft ok : Bool) (k : Nat) : Nat :=
   match cmp,literalLeft,ok with
   | .eq,_,true | .le,false,true | .lt,true,false => k
   | .lt,false,true | .le,true,false => k-1
-  | _,_,_ => 2^64-1
+  | _,_,_ => wordMax
 
-def binWidth (facts : Widths) (fn : Bin) (a b : Arg) : Nat :=
-  let x := argWidth facts a
-  let y := argWidth facts b
+def binBound (facts : Bounds) (fn : Bin) (a b : Arg) : Nat :=
+  let x := argBound facts a
+  let y := argBound facts b
   match fn with
   | .band => min x y
-  | .bor | .xor => max x y
-  | .add => min 64 (max x y + 1)
-  | .mul => min 64 (x + y)
+  | .bor | .xor => 2^(width (max x y)) - 1
+  | .add => min wordMax (x + y)
+  | .mul => min wordMax (x * y)
   | .sub => match a with
-    | .lit k => if 2^y - 1 ≤ k.toNat then x else 64
-    | .reg _ => 64
+    | .lit k => if y ≤ k.toNat then x else wordMax
+    | .reg _ => wordMax
   | .shl => match b with
-    | .lit k => min 64 (x + k.toNat % 64)
-    | .reg _ => 64
+    | .lit k => min wordMax (x <<< (k.toNat % 64))
+    | .reg _ => wordMax
   | .shr => match b with
-    | .lit k => x - k.toNat % 64
+    | .lit k => x >>> (k.toNat % 64)
     | .reg _ => x
   | .order => 2
-  | _ => 64
+  | _ => wordMax
 
 /-- Compute the changed word once. Unlisted words keep their bounds exactly
     when the instruction's write summary says they survive that edge. -/
-def learned (facts : Widths) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
+def learned (facts : Bounds) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
   match op with
-  | .cmp cmp (.lit k) (.reg j) => some (j,min (argWidth facts (.reg j)) (width (upper cmp true ok k.toNat)))
-  | .cmp cmp (.reg j) (.lit k) => some (j,min (argWidth facts (.reg j)) (width (upper cmp false ok k.toNat)))
-  | .set d a => some (d,argWidth facts a)
-  | .bin fn d a b => some (d,binWidth facts fn a b)
-  | .select _ d _ _ a b => some (d,max (argWidth facts a) (argWidth facts b))
+  | .cmp cmp (.lit k) (.reg j) => some (j,min (argBound facts (.reg j)) (upper cmp true ok k.toNat))
+  | .cmp cmp (.reg j) (.lit k) => some (j,min (argBound facts (.reg j)) (upper cmp false ok k.toNat))
+  | .set d a => some (d,argBound facts a)
+  | .bin fn d a b => some (d,binBound facts fn a b)
+  | .select _ d _ _ a b => some (d,max (argBound facts a) (argBound facts b))
   | _ => none
 
-def transfer (facts : Widths) (op : Op) (ok : Bool) : Widths :=
-  let new := learned facts op ok
-  let writes := Range.writtenSlots ok op
-  facts.mapIdx fun slot prior =>
-    let kept := if writes.any (!·.contains slot) then prior else 64
-    match new with
-    | some (dst,w) => if dst == slot then w else kept
-    | none => kept
+def forget (facts : Bounds) : List Nat → Bounds
+  | [] => facts
+  | i :: rest => forget (facts.setIfInBounds i 0) rest
 
-/-- A counter with an unknown trip count can otherwise increase its width by
-    one bit each lap. Round on backedges at the supported field widths. -/
-def loopWidth (w : Nat) : Nat :=
-  if w ≤ 4 then w else if w ≤ 8 then 8 else if w ≤ 16 then 16 else if w ≤ 24 then 24
-  else if w ≤ 32 then 32 else if w ≤ 48 then 48 else max 64 w
+def transfer (facts : Bounds) (op : Op) (ok : Bool) : Bounds :=
+  let kept := match Range.writtenSlots ok op with
+    | some slots => forget facts slots
+    | none => Array.replicate facts.size 0
+  match learned facts op ok with
+  | some (dst,cap) => kept.setIfInBounds dst (encode cap)
+  | none => kept
 
-def arrival (pc dst : Nat) (facts : Widths) : Widths :=
-  if dst ≤ pc then facts.map loopWidth else facts
+/-- Widen at backedges so an unknown counter cannot grow one unit per lap. -/
+def loopBound (cap : Nat) : Nat :=
+  if cap = 0 then 0 else if cap ≤ 1 then 1 else if cap ≤ 3 then 3
+  else if cap ≤ 7 then 7 else if cap ≤ 15 then 15 else if cap ≤ 0xff then 0xff
+  else if cap ≤ 0xffff then 0xffff else if cap ≤ 0xffffff then 0xffffff
+  else if cap ≤ 0xffffffff then 0xffffffff else if cap ≤ 0xffffffffffff then 0xffffffffffff
+  else wordMax
 
-def edges (p : CheckedProc) (pc : Nat) (facts : Widths) : List (Nat × Widths) :=
+def arrival (pc dst : Nat) (facts : Bounds) : Bounds :=
+  if dst ≤ pc then facts.map (fun code => if code == 0 then 0 else encode (loopBound (code-1))) else facts
+
+def edges (p : CheckedProc) (pc : Nat) (facts : Bounds) : List (Nat × Bounds) :=
   match p.code[pc]? with
   | some (.jump dst) => [(dst,arrival pc dst facts)]
   | some (.step op yes no) => [(yes,arrival pc yes (transfer facts op true)),(no,arrival pc no (transfer facts op false))]
   | _ => []
 
-def entry (p : CheckedProc) : Widths := Array.replicate p.decl.slots.length 64
-def join (left right : Widths) : Widths := left.zipWith max right
+def entry (p : CheckedProc) : Bounds := Array.replicate p.decl.slots.length 0
+def join (left right : Bounds) : Bounds :=
+  left.zipWith (fun a b => if a == 0 || b == 0 then 0 else max a b) right
 
 structure Certificate (p : CheckedProc) where
-  table : Array (Option Widths)
+  table : Array (Option Bounds)
   closed : Optimize.forward p.code.size (entry p) join (edges p) = some table
 
 abbrev Plan (p : CheckedProc) := Option (Certificate p)
 
-def Plan.bits? (plan : Plan p) (pc slot : Nat) : Option Nat :=
-  plan.bind fun c => (c.table[pc]?).join.bind (·[slot]?)
+def Plan.bound? (plan : Plan p) (pc slot : Nat) : Option Nat :=
+  plan.bind fun c => (c.table[pc]?).join.bind (fun facts => (facts[slot]?).map decode)
 
 def Plan.upper? (plan : Plan p) (pc : Nat) : Arg → Option Nat
   | .lit k => some k.toNat
-  | .reg i => (plan.bits? pc i).map fun w => 2^w - 1
+  | .reg i => plan.bound? pc i
 
 def Plan.admits (plan : Plan p) (pc : Nat) (arg : Arg) (layout : ByteLayout) : Bool :=
   match arg with
-  | .reg slot => (plan.bits? pc slot).any (· ≤ 8 * layout.bytes)
+  | .reg slot => (plan.bound? pc slot).any (· ≤ layout.maxValue.toNat)
   | _ => false
 
+/-- A read-only counted loop can use a fixed extent for a computed table index.
+    The induction slot's own accesses already have a strided plan. -/
+private def readsTable (p : CheckedProc) (head counter first finish : Nat) : Bool := Id.run do
+  unless first == head+1 && head+3 < finish && finish ≤ p.code.size do return false
+  let some (.jump back) := p.code[finish-1]? | return false
+  unless back == head do return false
+  for pc in [first:finish-1] do
+    if let some (.step (.byteLoad _ _ (.reg index) _) ..) := p.code[pc]? then
+      if index != counter then return true
+  return false
+
+private def needed (p : CheckedProc) : Bool := Id.run do
+  for pc in [:p.code.size] do
+    match p.code[pc]? with
+    | some (.step (.byteStore _ _ (.reg _) layout) ..) =>
+      if layout.bytes < 8 then return true
+    | some (.step (.cmp .lt (.reg counter) _) first finish) =>
+      if readsTable p pc counter first finish then return true
+    | _ => pure ()
+  return false
+
 def analyze (p : CheckedProc) : Plan p := do
-  guard (p.code.any fun instr => match instr with
-    | .step (.byteStore _ _ (.reg _) layout) .. => layout.bytes < 8
-    | _ => false)
+  guard (needed p)
   match closed : Optimize.forward p.code.size (entry p) join (edges p) with
   | some table => return ⟨table,closed⟩
   | none => none

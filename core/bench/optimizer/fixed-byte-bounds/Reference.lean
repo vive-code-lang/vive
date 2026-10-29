@@ -13,7 +13,10 @@ def main (args : List String) : IO Unit := do
   for row in (← IO.FS.readFile rows).splitOn "\n" do
     if row.isEmpty then continue
     let [name,before,mode,value,expected,after] := row.splitOn " " | throw (IO.userError row)
-    let inputs := [HostInput.mutbytes (bytes before),.word (words mode),.word (words value)]
+    let proc ← IO.ofExcept <| Reference.Machine.findProc program name
+    let first :: _ := proc.decl.args | throw (IO.userError "expected a byte view")
+    let view := if first.ty == .bytes then HostInput.bytes else HostInput.mutbytes
+    let inputs := [view (bytes before),.word (words mode),.word (words value)]
     let (result,memory) ← IO.ofExcept (runHostObserved program name inputs)
     let outs := if expected == "-" then [] else [words expected]
     unless result.fault.isNone && result.ok == !outs.isEmpty && result.outputs.map Prod.snd == outs &&
