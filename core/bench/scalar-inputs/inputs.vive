@@ -38,6 +38,34 @@ private proc forward_state in src:word state:word ok = err =
   return ok
 end
 
+private table weights u8
+  2 4 8
+end
+
+proc weight_sum in count:word out?:word ok = out err =
+  locals cursor:word total:word weight:word
+  set cursor 0
+  set total 0
+loop: eq cursor count -> done next
+next: call weights cursor => weight ?
+  add total total weight
+  add cursor cursor 1
+  jump loop
+done: set out total
+  return ok
+end
+
+proc recover_state in value:word out?:word ok = out err =
+  locals saved:word changed:word
+  set saved 70
+  set changed 90
+  call update_state value => saved value => changed -> accepted refused
+accepted: add out saved changed
+  return ok
+refused: sub out changed saved
+  return ok
+end
+
 proc dynamic_state in value:word out?:word ok = out err =
   locals state:word
   set state 5

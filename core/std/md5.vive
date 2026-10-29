@@ -70,8 +70,7 @@ rotate:
   shl g g 2
   add g pos g
   bytes.read m src g u32le else invalid
-  set k i
-  call md5_constant k else invalid
+  call md5_constant i => k else invalid
   add x a f
   add x x k
   add x x m
