@@ -43,3 +43,16 @@ python3 bench/concurrency/typed-wire/delegation.py /tmp/vive-delegation-clang --
 python3 bench/concurrency/typed-wire/delegation.py /tmp/vive-delegation-san --cc gcc --sanitize
 python3 bench/concurrency/typed-wire/delegation_size.py /tmp/vive-delegation-size
 ```
+
+### Progress after a receiver changes hands
+
+The producer and consumer each perform four queue operations. The Lean model runs those operations against two instances of the existing capacity-one provider. For any original receiver and word, every reachable, unfinished state has an enabled worker. Every choice of enabled worker reaches the same terminal state after eight committed operations. The courier delivers the original receiver before the consumer's data read. The proof derives that ordering from the two worker programs. The data queue performs its ordinary operations without an added authority check. At completion the word has arrived, the queues are empty and all four ends are closed. Each prefix preserves both values across the sender's outgoing batch, the resident slot and the provider's record of delivery. [Progress and custody proofs](Delegation.lean) · [Queue semantics](../owned-channel/Queue.lean)
+
+The model has 22 complete event orders. A test observed successful transitions inside the actual provider mutexes. With GCC 13.3 and Clang 18.1, each compiler ran all 22 directed schedules and 64 calls with ordinary scheduling. Each undirected call in this run completed the producer's four operations first. Lean replay accepted all 172 native histories across the two compilers. Moving the data read ahead of the courier receive invalidated the proof, as did closing the courier sender before sending. The proof covers committed queue operations on the successful path of this source example. Execution still depends on the scheduler running enabled workers. The source program, its explicit refusal paths and the C provider are exercised separately. [History replay](DelegationTrace.lean) · [Native observer](delegation_schedule.c)
+
+Run from `core/` with the pinned Lean toolchain and the built `vive` and `nativeC` tools.
+
+```sh
+python3 bench/concurrency/typed-wire/delegation_orders.py /tmp/vive-delegation-orders-gcc --cc gcc
+python3 bench/concurrency/typed-wire/delegation_orders.py /tmp/vive-delegation-orders-clang --cc clang-18
+```
