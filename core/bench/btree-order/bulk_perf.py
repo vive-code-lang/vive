@@ -9,7 +9,7 @@ here = Path(__file__).resolve().parent
 core = here.parents[1]
 
 
-def build(issuer, out, operation, shapes, digest, stage, seed, region):
+def build(issuer, out, operation, shapes, digest, stage, seed, region, families=("map","set")):
     out.mkdir()
     bins = issuer / ".lake/build/bin"
     cc = os.environ["CC"]
@@ -18,7 +18,7 @@ def build(issuer, out, operation, shapes, digest, stage, seed, region):
     flags = ["-O3", "-march=x86-64-v3"]
     layouts = ("clock-first", "clock-padded")
     cases = {f"{kind}-{name}": (*args, index)
-             for index, kind in enumerate(("map", "set"))
+             for index, kind in enumerate(families)
              for name, args in shapes.items()}
     def run(args):
         return subprocess.run(args, text=True, capture_output=True, check=True).stdout
@@ -27,7 +27,8 @@ def build(issuer, out, operation, shapes, digest, stage, seed, region):
         (out / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n")
 
     driver = out / "driver.o"
-    run([cc, *flags, "-std=c11", "-c", here.parent / "btree-retain/cost.c", "-o", driver])
+    names = [f"-Dvive_measure_{old}=vive_measure_{new}" for old,new in zip(("map","set"),families,strict=True) if old!=new]
+    run([cc, *flags, *names, "-std=c11", "-c", here.parent / "btree-retain/cost.c", "-o", driver])
     (out / "padding.S").write_text(".text\n.balign 64\n.fill 521,1,0x90\n.section .note.GNU-stack,\"\",@progbits\n")
     run([cc, "-c", out / "padding.S", "-o", out / "padding.o"])
     source = here / f"{operation}_cost.vive"
@@ -35,7 +36,7 @@ def build(issuer, out, operation, shapes, digest, stage, seed, region):
     vive_path.mkdir()
     frontend = run([bins / "vive", "check", source]).strip()
     vive_objects = []
-    for kind in ("map", "set"):
+    for kind in families:
         unit = vive_path / f"{kind}.c"
         unit.write_text(run([bins / "nativeC", "export", source, f"{operation}_word_{kind}",
                              f"vive_measure_{kind}", "--trust-foreign-module", source]))
@@ -69,7 +70,7 @@ bool BULK_clock_end(uint64_t mark) { (void)mark; tree_stop(); return true; }
                     driver, *objects, "-ldl", "-lm", "-pthread", "-o", exe]
             run(link)
             key = role + "/" + layout
-            symbols = [line for line in run(["nm", "-n", exe]).splitlines() if line.endswith(" T vive_measure_map")]
+            symbols = [line for line in run(["nm", "-n", exe]).splitlines() if line.endswith(" T vive_measure_"+families[0])]
             addresses.add(symbols[0])
             subjects[key] = str(exe)
             bindings[key] = dict(link=list(map(str, link)), entry=symbols[0])
