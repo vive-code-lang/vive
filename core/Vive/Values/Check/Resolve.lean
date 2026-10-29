@@ -3,6 +3,7 @@ import Vive.Values.Aliases
 import Vive.Values.Check.ByteMap
 import Vive.Values.Check.Arguments
 import Vive.Values.Check.BufferOps
+import Vive.Values.Check.SparseOps
 import Vive.Values.Check.Parameters
 import Vive.Values.Check.WordOpcodes
 import Vive.Values.LiteralTable
@@ -85,11 +86,6 @@ private def compactElem (d : Proc) (i : Nat) : Result Ty := do
   let .compact t := (slotAt d i).ty | throw "expected a compaction cursor"
   return t
 
-private def slotsElem (d : Proc) (i : Nat) : Result Ty := do
-  let slot := slotAt d i
-  let .slots elem := slot.ty | throw s!"'{slot.name}' is not indexed storage"
-  return elem
-
 private def refElem (d : Proc) (i : Nat) : Result Ty := do
   let slot := slotAt d i
   let .ref elem := slot.ty | throw s!"'{slot.name}' is not a reference"
@@ -132,6 +128,9 @@ private def resolveScalar (d : Proc) (name dst : String) (args : List String) : 
     | _, _ => throw s!"unknown or malformed scalar instruction '{name}'"
   return .scalar i instr
 
+private def resolveStorageOp (d : Proc) (words : List String) : Result Op :=
+  if (words.headD "").startsWith "slots." then resolveSparseOp d words else resolveBufferOp d words
+
 private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words : List String) (callTypes : Option (List Ty)) : Result Op := do
   let i := slotIndex d
   let w := wordArg d
@@ -141,12 +140,6 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     unless (slotAt d j).ty.isByteView do throw s!"'{n}' is not a byte view"
     pure j
   let buffer := bufferSlot d
-  let indexed := fun n => do let j ← i n; let _ ← slotsElem d j; pure j
-  let readableSlots := fun n => do
-    let src ← i n
-    match (slotAt d src).ty with
-    | .slots elem | .ref (.slots elem) => pure (src, elem)
-    | _ => throw s!"'{n}' is not indexed storage or a reference to it"
   if let name :: target :: args := words then
     if name.startsWith "fp." then return ← resolveScalar d name target args
   match words with
@@ -250,25 +243,6 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["compact.last", dst, src] =>
     let c ← i src
     return .compactLast (← localRef d dst (← compactElem d c)) c
-  | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
-  | ["slots.reserve", a, b] => return .reserve (← indexed a) (← w b)
-  | ["slots.len", a, b] => return .slen (← dst a) (← readableSlots b).1
-  | ["slots.mask", a, b, start] => return .smask (← dst a) (← readableSlots b).1 (← w start)
-  | ["slots.find", a, b, start, limit] => return .sfind (← dst a) (← readableSlots b).1 (← w start) (← w limit)
-  | ["slots.capacity", a, b] => return .scap (← dst a) (← readableSlots b).1
-  | ["slots.has", a, b] => return .shas (← readableSlots a).1 (← w b)
-  | ["slots.borrow", a, b, index] =>
-    let (src, elem) ← readableSlots b
-    return .borrowCell (← localRef d a elem) src (← w index)
-  | ["slots.put", a, b, c] => let j ← i a; return .sput j (← w b) (← typedSlot d c (← slotsElem d j))
-  | ["slots.take", a, b, c] => let j ← i a; return .stake j (← w b) (← typedSlot d c (← slotsElem d j))
-  | ["slots.release_empty", a] => return .releaseEmpty (← indexed a)
-  | ["slots.move_within", table, first, stop, dest] =>
-    return .smoveWithin (← indexed table) (← w first) (← w stop) (← w dest)
-  | ["slots.move", source, srcIndex, target, dstIndex] =>
-    let src ← indexed source; let dst ← indexed target
-    expectTy (slotAt d dst) (slotAt d src).ty
-    return .smove src (← w srcIndex) dst (← w dstIndex)
   | ["ref.hash", a, b] =>
     let src ← i b; requireKey p d (← refElem d src)
     return .hashRef (← dst a) src
@@ -284,16 +258,16 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     if t == .word then return .bin .order (← dst out) (.reg j) (.reg k)
     return .compareKeys (← dst out) j k
   | [fn, x, a, b, yes, no] =>
-    let ["select", cmp] := fn.splitOn "." | resolveBufferOp d words
-    let some op := wordCmp cmp | resolveBufferOp d words
+    let ["select", cmp] := fn.splitOn "." | resolveStorageOp d words
+    let some op := wordCmp cmp | resolveStorageOp d words
     return .select op (← dst x) (← w a) (← w b) (← w yes) (← w no)
   | [fn, x, a, b] =>
-    let some op := wordBin fn | resolveBufferOp d words
+    let some op := wordBin fn | resolveStorageOp d words
     return .bin op (← dst x) (← w a) (← w b)
   | [fn, a, b] =>
-    let some op := wordCmp fn | resolveBufferOp d words
+    let some op := wordCmp fn | resolveStorageOp d words
     return .cmp op (← w a) (← w b)
-  | _ => resolveBufferOp d words
+  | _ => resolveStorageOp d words
 
 def Check.resolveLine (p : Program) (scope : ProcedureScope) (d : Proc) (sourceSize pc : Nat) (line : Line) : Result Instr := do
   let label := fun (s : String) =>
