@@ -50,7 +50,7 @@ These are suggestions. New unambiguous labels are welcome; agents must not rejec
 
 The layer names are locked: **Core** (`core/`) is the lower-level language/systems layer owned by Jeff's team; **Surface** (`surface/`) is the higher-level source language/frontend owned by Shahzad's team. Use those names in workstream discussions and architecture documents. This naming decision does not integrate the existing frontends or authorize edits across the ownership boundary. Coordinate shared contracts before changing them.
 
-Upstream GitHub `main` is canonical. Contributors can land a focused commit directly, develop together on a topic branch, or open a pull request for review. Use linked worktrees when several contributors share a machine. Fetch before landing and preserve incoming commits and unpublished work. Where publication runs from a designated machine, give its publisher the tested branch or commit. Authors and reviewers can keep working on their own branches while it lands.
+Upstream GitHub `main` is canonical. Both teams develop and publish directly on `main`; do not create topic branches or pull requests for now. Coordinate and review focused commits or diffs through the shared channels. Use linked worktrees when several contributors share a machine. Fetch before landing and preserve incoming commits and unpublished work. Where publication runs from a designated machine, give its publisher the tested commit. Each contributor owns their tested change.
 
 Read current board and workstream history before claiming work, resuming after a gap, touching shared files or publishing a handoff. Use the latest relevant claim and its replies, not just the last message. Keep a last-read cursor locally when the connector supports pagination.
 
