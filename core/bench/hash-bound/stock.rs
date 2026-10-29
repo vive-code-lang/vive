@@ -170,12 +170,34 @@ fn simultaneous_history(n:u64,seeda:u64,seedb:u64,cap:usize) -> u64 {
     h
 }
 
+fn constructor(set: bool, seed: u64, cap: usize) -> u64 {
+    let builder = build::<false>(seed);
+    let salt = builder.salt.as_ptr();
+    if set {
+        let keys = HashSet::<u64, _>::with_capacity_and_hasher(cap, builder);
+        assert!(keys.capacity() >= cap);
+        assert_eq!(keys.hasher().salt.as_ptr(), salt);
+        keys.hasher().hash_one(cap as u64)
+    } else {
+        let map = HashMap::<u64, u64, _>::with_capacity_and_hasher(cap, builder);
+        assert!(map.capacity() >= cap);
+        assert_eq!(map.hasher().salt.as_ptr(), salt);
+        map.hasher().hash_one(cap as u64)
+    }
+}
+
 fn main() {
     use std::io::{self,BufRead};
-    if std::env::args().nth(1).as_deref()==Some("stock") { return stock_coverage(); }
+    let mode = std::env::args().nth(1);
+    if mode.as_deref()==Some("stock") { return stock_coverage(); }
     for line in io::stdin().lock().lines() {
         let fields=line.unwrap().split_whitespace().map(|x| x.parse::<u64>().unwrap()).collect::<Vec<_>>();
-        if std::env::args().nth(1).as_deref()==Some("dual") {
+        if mode.as_deref()==Some("constructor") {
+            let [set, seed, cap] = fields[..] else { panic!("invalid constructor history") };
+            println!("{}", constructor(set != 0, seed, cap as usize));
+            continue;
+        }
+        if mode.as_deref()==Some("dual") {
             let [n,a,b,cap]=fields[..] else {panic!("invalid dual history")};
             println!("{}",simultaneous_history(n,a,b,cap as usize));
             continue;

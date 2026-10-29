@@ -1,0 +1,84 @@
+import policies.vive
+
+private foreign trusted nounwind proc observe c bound_marker in phase:word opened:word ok = err =
+
+private proc fingerprint in builder:ref<RotateBuilder> val rank:word digest?:word ok = digest err =
+  locals query:ref<word>
+  ref.local query rank
+  call policy_hash builder query digest else refused
+  drop query
+  return ok
+refused:
+  drop query
+  return err
+end
+
+proc map_constructor in seed:word cap:word result?:word ok = result err =
+  locals builder:RotateBuilder collection:PolicyMap<word,word,RotateBuilder> view:ref<PolicyMap<word,word,RotateBuilder>> installed:ref<RotateBuilder> actual:word
+  call rotate_builder seed builder ?
+  call observe 1 0 -> attempt attempt
+attempt:
+  call policy_map_with_capacity_and_hasher<word,word,RotateBuilder> cap builder collection -> first refused
+first:
+  call observe 2 1 -> inspect inspect
+refused:
+  call observe 2 0 -> retry retry
+retry:
+  call policy_map_with_capacity_and_hasher<word,word,RotateBuilder> cap builder collection else failed
+inspect:
+  ref.local view collection
+  call policy_map_capacity<word,word,RotateBuilder> view actual else bad_view
+  le cap actual else bad_view
+  call policy_map_hasher<word,word,RotateBuilder> view installed else bad_view
+  call fingerprint installed cap result else bad_builder
+  drop installed
+  drop view
+  call observe 4 0 -> release release
+release:
+  drop collection
+  return ok
+bad_builder:
+  drop installed
+bad_view:
+  drop view
+  drop collection
+  return err
+failed:
+  drop builder
+  return err
+end
+
+proc set_constructor in seed:word cap:word result?:word ok = result err =
+  locals builder:RotateBuilder collection:PolicySet<word,RotateBuilder> view:ref<PolicySet<word,RotateBuilder>> installed:ref<RotateBuilder> actual:word
+  call rotate_builder seed builder ?
+  call observe 1 0 -> attempt attempt
+attempt:
+  call policy_set_with_capacity_and_hasher<word,RotateBuilder> cap builder collection -> first refused
+first:
+  call observe 2 1 -> inspect inspect
+refused:
+  call observe 2 0 -> retry retry
+retry:
+  call policy_set_with_capacity_and_hasher<word,RotateBuilder> cap builder collection else failed
+inspect:
+  ref.local view collection
+  call policy_set_capacity<word,RotateBuilder> view actual else bad_view
+  le cap actual else bad_view
+  call policy_set_hasher<word,RotateBuilder> view installed else bad_view
+  call fingerprint installed cap result else bad_builder
+  drop installed
+  drop view
+  call observe 4 0 -> release release
+release:
+  drop collection
+  return ok
+bad_builder:
+  drop installed
+bad_view:
+  drop view
+  drop collection
+  return err
+failed:
+  drop builder
+  return err
+end
