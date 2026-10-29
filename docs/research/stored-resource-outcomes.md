@@ -61,11 +61,15 @@ against that glue. General lexical cleanup additionally needs an explicit policy
 for both a primary error and a fallible finalizer. Core's inline prototype is a
 separate representation dependency. The [completed read-only design review](../../surface/tests/resources/stored-choice/surface/REVIEW.md)
 identified a prerequisite: the old adapter merges an ordinary error and a trap.
-The next [lossless corpus](../../surface/tests/resources/stored-choice/lossless/README.md)
-freezes 31 histories before a new observer or syntax. It preserves distinct
+The [lossless corpus](../../surface/tests/resources/stored-choice/lossless/README.md)
+froze 31 histories before the new observers or syntax. It preserves distinct
 primary/cleanup codes and events, zero errors, both failed finalizers, allocation
-denial and consumed-value guards. A failure-scope acquisition marker is a leading
-proposal after that gate; no spelling or source admission is adopted yet.
+denial and consumed-value guards. The manual baseline passes 279 actual native
+observations at `5393ff1c` and 93 separately labeled scripted Core Reference
+observations at `4b084b83`. Their common result/event/allocation-attempt fields
+agree; the scripted leaves do not establish OS behavior or physical allocation
+layout. A failure-scope acquisition marker is the leading next experiment; no
+spelling or source admission is adopted yet.
 
 ## Four facts the contract must retain
 

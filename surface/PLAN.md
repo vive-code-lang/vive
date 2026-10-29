@@ -800,6 +800,13 @@ a guard/policy-matched Core control, and a scripted Reference twin. Include the
 Core team's consumed-result and ingress holdouts; obtain and inspect its stronger
 455-token control rather than pretending the original has full semantic parity.
 
+That finite manual G0 baseline now passes 279 native observations at `5393ff1c`
+and 93 scripted Core Reference observations at `4b084b83`, through inline Surface,
+shared Surface and an independent manual Core control. Shared outcome/payload,
+event and allocation-attempt fields agree. Scripted leaves remain separate from
+real descriptor effects. All 668 Surface tests pass; broader profile, native
+refinement and agent-efficiency gates remain open.
+
 After G0 qualifies, evaluate an explicitly marked lexical acquisition that cleans
 up on failure exits. Require a selected error-precedence policy with no default,
 continue admitted cleanup after finalizer refusal, preserve traps, and keep success

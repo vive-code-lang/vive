@@ -22,7 +22,7 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Published checkpoint: `9d66244a`. The existing opaque-owner Surface control
+Published checkpoint: `fc20f9a7`. The existing opaque-owner Surface control
 passes 108 native observations, two lowering strategies and four source refusals
 at `86bb5764`. Complete authored source costs 812/811 tokens versus 404 Core;
 full semantic and whole-agent efficiency gates remain open.
@@ -42,13 +42,29 @@ identified the earlier adapter's merged error/trap outcomes. The new
 279 native observations at matching `5393ff1c`: 31 frozen histories, two Surface
 lowerings and the manual Core control, each at O0/O2/fatal sanitizers. Direct
 ABI and complete events distinguish zero errors, cleanup precedence, traps,
-allocation denial and invalid consumed values. All 665 Surface tests pass.
+allocation denial and invalid consumed values.
 [Raw receipts](../docs/research/results/stored-choice-lossless-native.json).
 
-Next implement a separately labeled scripted Reference twin, then finish G0
-before experimenting with explicitly marked failure-scope acquisition. Retain
+The separately labeled scripted twin passes 93 actual Reference observations at
+`4b084b83`, covering all 31 histories through the same three clients. The observer
+reads actual Core frames and outcomes; all shared result/event/allocation-attempt
+fields agree with native execution. Scripted leaves are not OS calls and do not
+model physical descriptor counts. A fresh native run at that pin repeats all 279
+observations, with raw receipts unchanged except revision metadata. All 668
+Surface tests pass, including missing-event, leaked-byte, merged-error, wrong-world
+and timeout evidence controls.
+[Reference receipts](../docs/research/results/stored-choice-lossless-reference.json).
+
+Fresh matching `ff721ed0` tools preserve all 279 native and 93 scripted
+Reference observations after Core declaration and proof changes. All three emitted
+C files remain byte-identical; 668 full-suite checks and two additional replay
+checks pass. [Reconciled receipts](../docs/research/results/stored-choice-lossless-reconciled.json).
+
+The manual lossless G0 baseline is now qualified for these finite histories.
+Next freeze an opt-in failure-scope experiment before implementation. Retain
 explicit error policy, success consumption, exact source spans and all unmarked
-source behavior. No `using` spelling or new admission is adopted. The peer's
+source behavior; keep loops and nested expression propagation outside the first
+slice. No `using` spelling or new admission is adopted. The peer's
 exact 455-token guarded scalar client is retained under `tests/resources/stored-choice/peer/`;
 its earlier physical observations remain separate from this richer workload.
 

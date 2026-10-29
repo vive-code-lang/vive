@@ -18,8 +18,8 @@ both ordinary exits; it is not evidence for retrying an operating-system close
 that failed. Log consuming-call order/results separately from descriptor order.
 Constructor-refusal cleanup remains part of the explicit provider contract.
 
-Next implement and compare the lossless native observer and a separately labeled
-Reference-executable scripted twin. Timeouts fail qualification as their own
+The lossless native observer and separately labeled Reference-executable scripted
+twin are now qualified below. Timeouts fail qualification as their own
 outcome. Only after the unchanged manual Source/Core baselines pass should an
 opt-in failure-scope syntax candidate be implemented. Keep successful consumption
 explicit, preserve all unmarked source behavior and reject propagation of a
@@ -48,9 +48,8 @@ Repeated observation views reconstruct from those receipts, not the oracle.
   --core-tools-built-from HEAD
 ```
 
-The complete Surface suite passes 665 tests, including raw ABI/event and evidence
-corruption controls. This qualifies the manual native baseline only. The scripted
-Reference twin and any failure-scope source experiment remain pending. Core's
+The complete Surface suite passes 668 tests, including raw ABI/event and evidence
+corruption controls. This qualifies the manual native baseline only. Core's
 455-token peer program retains its earlier scalar-observer scope; this manual
 Core control deliberately adds the lossless failure-policy workload.
 
@@ -77,6 +76,15 @@ histories are compared outside the machine, after execution.
   --core-tools-built-from HEAD
 ```
 
-Qualification remains pending until this source-pinned receiver runs. Its result
-will cover the pure scripted twin only. Physical descriptor counts, byte requests
-and actual OS closes retain their separate native evidence and original pins.
+Matching `4b084b83` tools pass all 93 observations: inline Surface, shared Surface
+and the manual Core control across 31 histories in ten input-derived finite
+environments. All outcomes, payloads, allocation attempts and ordered events agree
+with the separate native run, and no held bytes remain. The fresh native run at
+that pin repeats all 279 observations with the same normalized receipts as the
+original apart from revision metadata.
+[Raw Reference receipts](../../../../../docs/research/results/stored-choice-lossless-reference.json).
+
+This qualifies the pure scripted twin only. Physical descriptor counts, byte
+requests and actual OS closes retain their separate native evidence and original
+pins. The manual G0 baseline is complete for these histories; failure-scope syntax
+still needs a frozen experiment, custody checks and fresh full-flow evidence.

@@ -294,21 +294,19 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "lossless-native-qualified-scripted-reference-next",
-    "summary": "The manual lossless baseline passes 279 native observations at5393ff1c, both Surface lowerings and the Core control. All665tests pass. Next implement the scripted Reference twin before opting into failure-scope syntax; complete-cost and whole-agent gates remain open.",
+    "status": "lossless-manual-baseline-qualified-failure-scope-experiment-next",
+    "summary": "The manual lossless baseline passes 279 native observations at 5393ff1c and 93 separately labeled scripted Core Reference observations at 4b084b83; shared outcomes, payloads, events and allocation attempts agree. All 668 Surface tests pass. Next freeze the opt-in failure-scope experiment before implementation; complete-cost and whole-agent gates remain open.",
     "paths": [
-      "surface/tests/operations/whole_read",
-      "docs/research/operation-composition.md",
+      "surface/tests/resources/stored-choice",
+      "surface/compiler/ownership.py",
+      "surface/compiler/frontend.py",
       "surface/STATE.md",
       "surface/PROGRESS.json",
-      "surface/compiler/operation_trees.py",
-      "surface/authoring/operations/staged_count.py",
-      "surface/compiler/operation_lexical_source.py"
+      "docs/research/stored-resource-outcomes.md"
     ],
     "next": [
-      "Implement a separately labeled Reference-executable scripted twin and compare its actual returns/events before G0 closes",
-      "Retain matched guards, finalizer errors and all31history outcomes; source and runtime policy must remain explicit",
-      "After G0, prototype opt-in failure-scope acquisition through existing custody checks; coordinate paired spec admission with Core"
+      "Freeze explicit failure-scope acquisition and error-policy cases, preserving success consumption, source spans and unmarked source behavior",
+      "Prototype only behind an opt-in experimental path; coordinate paired spec admission with Core before public syntax"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -327,7 +325,7 @@
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48
     },
-    "incoming_reconciliation": "e40c443c module receivers and four public suites preserve all earlier normalized observations after Core Arguments extraction; exact source/tool pins retained. Surface now holds paired paths for D60/C59.",
+    "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
       "source": "a2d104185486afcabb5f4b09de73e62f33d141a2",
       "report": "docs/spec/results/surface-query-selection.json",
@@ -902,16 +900,23 @@
     "lossless_observer_corpus": {
       "path": "surface/tests/resources/stored-choice/lossless/cases.json",
       "histories": 31,
-      "status": "native-qualified; scripted Reference pending",
+      "status": "manual-native-and-scripted-reference-qualified; failure-scope experiment pending",
       "review_disposition": "surface/tests/resources/stored-choice/surface/REVIEW.md",
       "peer_control": "Exact1713-byte/455-token peer guarded client retained under Surface peer fixtures; separate scalar-observer scope",
       "native_execution": true,
-      "reference_execution": false,
+      "reference_execution": true,
       "using_syntax_admission": false,
       "source_and_tools": "5393ff1c7940c877e99678223798fe3bde71d084",
       "native_observations": 279,
       "report": "docs/research/results/stored-choice-lossless-native.json",
-      "full_unit_tests": 665
+      "full_unit_tests": 668,
+      "reference_scope": "Finite pure Core scripted twin; no foreign OS provider execution, physical descriptor counts or payload allocation layout claim",
+      "reference_source_and_tools": "4b084b8374b9c8001e8549fba0b7971d93a28eed",
+      "reference_observations": 93,
+      "reference_report": "docs/research/results/stored-choice-lossless-reference.json",
+      "backend_replay": "docs/research/results/stored-choice-lossless-reconciled.json",
+      "reconciled_source_and_tools": "ff721ed0721ffb26cd69ba47740df52e188fec3d",
+      "additional_replay_tests": 2
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
