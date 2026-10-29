@@ -1,56 +1,44 @@
 import storage
 
-# Rank usable indexes in encounter order. Use estimated counts only when every
-# usable index has a count. Strict comparisons keep the first equal candidate.
-proc rank_step in shape_present:word shape_index:word shape_score:word count_present:word count_index:word count_score:word count_value:word all_counted:word index:word score:word has_count:word count:word next_shape_present?:word next_shape_index?:word next_shape_score?:word next_count_present?:word next_count_index?:word next_count_score?:word next_count_value?:word next_all_counted?:word ok = next_shape_present next_shape_index next_shape_score next_count_present next_count_index next_count_score next_count_value next_all_counted err =
-  set next_shape_present shape_present
-  set next_shape_index shape_index
-  set next_shape_score shape_score
-  set next_count_present count_present
-  set next_count_index count_index
-  set next_count_score count_score
-  set next_count_value count_value
-  set next_all_counted all_counted
-  eq shape_present 0 -> replace_shape compare_shape
-compare_shape:
-  lt shape_score score -> replace_shape inspect_count
-replace_shape:
-  set next_shape_present 1
-  set next_shape_index index
-  set next_shape_score score
-inspect_count:
-  eq has_count 0 -> missing_count counted
-missing_count:
-  set next_all_counted 0
-  jump done
-counted:
-  eq count_present 0 -> replace_count compare_count
-compare_count:
-  lt count count_value -> replace_count compare_equal_count
-compare_equal_count:
-  eq count count_value -> compare_count_score done
-compare_count_score:
-  lt count_score score -> replace_count done
-replace_count:
-  set next_count_present 1
-  set next_count_index index
-  set next_count_score score
-  set next_count_value count
-done:
+# One borrowed frame holds the phase, best shape ordinal/score, and best
+# counted ordinal/score/count. Once an estimate is missing only shape matters.
+proc rank_step in state:mutbytes ordinal:word score:word has_count:word count:word ok = err =
+  locals n:word phase:word best:word
+  bytes.len n state
+  lt n 48 -> refused begin
+begin: bytes.load phase state 0 ?
+  eq phase 0 -> replace_shape compare_shape
+compare_shape: bytes.read best state 16 u64le ?
+  lt best score -> replace_shape estimates
+replace_shape: bytes.write state 8 u64le ordinal ?
+  bytes.write state 16 u64le score ?
+estimates: eq phase 2 -> done present
+present: eq has_count 0 -> missing counted
+missing: bytes.store state 0 2 ?
   return ok
+counted: eq phase 0 -> first compare_count
+first: bytes.store state 0 1 ?
+  jump replace_count
+compare_count: bytes.read best state 40 u64le ?
+  lt count best -> replace_count tie
+tie: eq best count -> score_tie done
+score_tie: bytes.read best state 32 u64le ?
+  lt best score -> replace_count done
+replace_count: bytes.write state 24 u64le ordinal ?
+  bytes.write state 32 u64le score ?
+  bytes.write state 40 u64le count ?
+done: return ok
+refused: return err
 end
 
-# Return the ordinal of the selected index. An empty stream has no result.
-proc rank_finish in shape_present:word shape_index:word count_index:word all_counted:word selected?:word ok = selected err =
-  eq shape_present 0 -> absent present
-present:
-  eq all_counted 0 -> by_shape by_count
-by_shape:
-  set selected shape_index
+proc rank_finish in state:bytes selected?:word ok = selected err =
+  locals phase:word
+  bytes.load phase state 0 ?
+  eq phase 0 -> absent choose
+choose: eq phase 1 -> counted shape
+counted: bytes.read selected state 24 u64le ?
   return ok
-by_count:
-  set selected count_index
+shape: bytes.read selected state 8 u64le ?
   return ok
-absent:
-  return err
+absent: return err
 end
