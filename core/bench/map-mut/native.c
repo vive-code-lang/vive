@@ -1,4 +1,4 @@
-#define VIVE_OWNER_TRACE_CAPACITY 256
+#define VIVE_OWNER_TRACE_CAPACITY 512
 #include "../owned-vector/owner_trace.h"
 #include "unit.c"
 
@@ -6,8 +6,7 @@ int main(void) {
     unsigned cap,n,salt,limit,mode,change;
     int denied;
     while(scanf("%u %u %u %u %u %u %d",&cap,&n,&salt,&limit,&mode,&change,&denied)==7) {
-        uint64_t out[130],seen=UINT64_MAX;
-        assert(n<=64);
+        uint64_t out[2*(size_t)n+2],seen=UINT64_MAX;
         memset(out,0xff,sizeof out);
         trace_begin(denied);
         bool ok=vive_edited((uint8_t*)(out+1),16*n,cap,n,salt,limit,mode,change,&seen);

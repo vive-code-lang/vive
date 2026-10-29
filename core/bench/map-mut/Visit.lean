@@ -29,6 +29,25 @@ theorem other_bucket (cells : Array (Option Value)) (i j : Nat) (distinct : i �
     (cells.set! i replacement)[j]? = cells[j]? := by
   simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,distinct]
 
+/-- When a resident remains in the suffix, the scan selects an occupied
+    position at or after the cursor and skips only vacant buckets. -/
+theorem next_resident (cells : Array (Option Value)) (start limit witness : Nat)
+    (lower : start ≤ witness) (upper : witness < min limit cells.size)
+    (resident : cells[witness]?.join.isSome = true) :
+    let pos := IndexedBuffer.findOccupied cells start limit
+    start ≤ pos ∧ pos < min limit cells.size ∧ cells[pos]?.join.isSome ∧
+      ∀ j, start ≤ j → j < pos → cells[j]?.join.isSome = false := by
+  dsimp only
+  obtain ⟨found, gap⟩ := IndexedBuffer.findOccupied_spec cells start limit
+  rcases found with absent | ⟨lo, hi, used⟩
+  · have vacant := gap witness lower (by rwa [absent])
+    rw [resident] at vacant
+    cases vacant
+  · refine ⟨lo, hi, used, ?_⟩
+    intro j atStart before
+    exact gap j atStart (by omega)
+
+#print axioms next_resident
 #print axioms visit_round_trip
 #print axioms other_bucket
 end Vive.Std.MapMut
