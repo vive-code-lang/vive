@@ -1,0 +1,50 @@
+{
+  "status": "frozen before nested provider-scope implementation",
+  "accepted": {
+    "short": "module settlement; finish = core.close_ready() { fixture_choice() both { return (first:1, second:2); } }",
+    "qualified": "module settlement; finish = core.close_ready() { core.fixture_choice() both { return (first:1, second:2); } }",
+    "scoped_generation": "generation.vive",
+    "qualified_generation": "../row/generation.vive"
+  },
+  "refusals": [
+    {
+      "id": "unqualified-initial-provider",
+      "source": "module settlement; finish = close_ready() { fixture_choice() both { return (first:1, second:2); } }",
+      "code": "S_TREE_SCOPE"
+    },
+    {
+      "id": "unknown-bare-operation",
+      "source": "module settlement; finish = core.close_ready() { does_not_exist() both { return (first:1, second:2); } }",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "unknown-provider-alias",
+      "source": "module settlement; finish = core.close_ready() { other.fixture_choice() both { return (first:1, second:2); } }",
+      "code": "S_TREE_SCOPE"
+    },
+    {
+      "id": "extra-member-path",
+      "source": "module settlement; finish = core.close_ready() { core.other.fixture_choice() both { return (first:1, second:2); } }",
+      "code": "S_TREE_SCOPE"
+    },
+    {
+      "id": "private-entry-shadow",
+      "source": "module settlement; finish = core.close_ready() { finish() both { return (first:1, second:2); } }",
+      "code": "S_TREE_SCOPE"
+    },
+    {
+      "id": "ambiguous-live-duty",
+      "source": "module settlement; finish = core.fixture_pair() { recycle() { close_ready() both { return (reused:1, second); } } else { return (reused:0, second); } }",
+      "code": "S_TREE_BIND"
+    }
+  ],
+  "holdouts": [
+    "qualified repair for a same-named Core operation",
+    "actual called operation visibility and exact anchors still checked",
+    "all source origins point to authored bare or qualified calls",
+    "reordering unrelated declarations cannot affect scoped resolution",
+    "closed operation call namespace cannot be shadowed by a noncallable local word",
+    "old named/row/positional modes do not silently gain unqualified calls"
+  ],
+  "limits": "Only one explicitly selected checked provider. No global search, overload selection, implicit import, dynamic dispatch, new runtime object or public Surface admission."
+}
