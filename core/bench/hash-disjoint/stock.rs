@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::io::{self, BufRead};
 use std::panic::{self, AssertUnwindSafe};
 
@@ -6,7 +7,14 @@ fn key(rank: u64) -> u64 {
     rank.wrapping_mul(41).wrapping_sub(1)
 }
 
-fn history<const N: usize>(n: u64, reverse: u64, code: u64, mode: u64) -> Vec<u64> {
+fn owned_key(rank: u64) -> Box<[u64; 2]> {
+    let tag = rank + 100;
+    Box::new([tag, tag ^ 90])
+}
+
+fn history<K: Eq + Hash, const N: usize>(
+    n: u64, reverse: u64, code: u64, mode: u64, key: fn(u64) -> K,
+) -> Vec<u64> {
     let mut map = HashMap::with_capacity(n as usize);
     for i in 0..n {
         let rank = if reverse == 0 { i } else { n - i - 1 };
@@ -53,22 +61,27 @@ fn history<const N: usize>(n: u64, reverse: u64, code: u64, mode: u64) -> Vec<u6
     image
 }
 
+fn compare<K: Eq + Hash>(args: &[u64], key: fn(u64) -> K) -> Vec<u64> {
+    let [n, reverse, width, code, mode] = *args else { unreachable!() };
+    match width {
+        0 => history::<K, 0>(n, reverse, code, mode, key),
+        1 => history::<K, 1>(n, reverse, code, mode, key),
+        2 => history::<K, 2>(n, reverse, code, mode, key),
+        3 => history::<K, 3>(n, reverse, code, mode, key),
+        4 => history::<K, 4>(n, reverse, code, mode, key),
+        5 => history::<K, 5>(n, reverse, code, mode, key),
+        6 => history::<K, 6>(n, reverse, code, mode, key),
+        8 => history::<K, 8>(n, reverse, code, mode, key),
+        _ => unreachable!(),
+    }
+}
+
 fn main() {
     panic::set_hook(Box::new(|_| {}));
+    let owned = std::env::args().nth(1).as_deref() == Some("--owned-keys");
     for line in io::stdin().lock().lines() {
         let args: Vec<u64> = line.unwrap().split_whitespace().map(|s| s.parse().unwrap()).collect();
-        let [n, reverse, width, code, mode] = args[..] else { unreachable!() };
-        let image = match width {
-            0 => history::<0>(n, reverse, code, mode),
-            1 => history::<1>(n, reverse, code, mode),
-            2 => history::<2>(n, reverse, code, mode),
-            3 => history::<3>(n, reverse, code, mode),
-            4 => history::<4>(n, reverse, code, mode),
-            5 => history::<5>(n, reverse, code, mode),
-            6 => history::<6>(n, reverse, code, mode),
-            8 => history::<8>(n, reverse, code, mode),
-            _ => unreachable!(),
-        };
+        let image = if owned { compare(&args, owned_key) } else { compare(&args, key) };
         println!("{}", image.iter().map(u64::to_string).collect::<Vec<_>>().join(" "));
     }
 }
