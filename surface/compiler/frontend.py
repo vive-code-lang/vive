@@ -335,7 +335,7 @@ class Parser:
                     fail('S_UNSUPPORTED', 'generic declarations are outside scalar-0', self.token)
                 if self.accept('='):
                     obj = self.forwarding(start, name, public)
-                elif self.experimental_lexical and self.allow_imports and self.lexical_header():
+                elif self.allow_imports and self.lexical_header():
                     from .operation_lexical_source import parse_declaration
                     declaration = parse_declaration(self, module, name, start=start)
                     obj = Function(name.text, name, public, [], None, None, lexical=declaration)

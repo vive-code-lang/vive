@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.59 / contract 58.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `71d5f7528d990368c4f5d6513cd1e76e2281f192`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.60 / contract 59.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `89464ae04ca5c50395a86033fc316650af3b1c10`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -30,7 +30,7 @@ Calls use bounded inlining by default; recursion is unsupported. A standalone ge
 
 For scalar-only signatures, `emit-core-export` emits a typed-storage procedure named `surface_export` by default with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's `nativeC export` checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable `uint64_t *result`. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no `runtime.c` linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.
 
-S-EXPORT-001 permits an explicit emitted entry name without changing the source API or transport. S-OWNER-007 separately admits `emit-core-unit` for a private incoming view/duty pair. S-OWNER-008 forwards a complete closed operation contract with local literal bindings. S-OWNER-009 adds bounded private continuations to that operation. None grants native owning transport.
+S-EXPORT-001 permits an explicit emitted entry name without changing the source API or transport. S-OWNER-007 separately admits `emit-core-unit` for a private incoming view/duty pair. S-OWNER-008 forwards a complete closed operation contract with local literal bindings. S-OWNER-009 adds bounded private continuations, S-OWNER-010 nested calls, and S-OWNER-011 checked additional incoming roles with terminal handler forwarding. None grants native owning transport.
 
 `emit-core-export --calls shared` optionally emits each reachable function once through typed Core calls. Arguments are copied left to right into distinct slots. Helper failure propagates without publishing a result; the callable contract is unchanged. This mode bounds reachability to 128 procedures, each to 256 generated slots, and the whole program to 8,192 emitted lines. Source/expression/call-depth limits still apply. Other commands reject this option. Native compilers may inline these procedures; see the [experiment and evidence](../CALL_SHARING.md).
 
@@ -76,7 +76,7 @@ The input contract bounds `n`; the comparison supplies `i`'s domain, and the ret
 
 `INT` is a decimal integer or `0x` hexadecimal integer; underscores may occur only between digits. A leading minus is a separate operator. `FLOAT` contains a decimal point with digits on both sides, or an exponent `e`/`E` with optional sign and digits. A dot followed by another dot starts a range rather than a float. `STRING` uses double quotes, valid Unicode scalars and escapes `\\`, `\"`, `\n`, `\r`, `\t`, `\0`, `\u{hex}`. Invalid escapes, surrogates and values above `0x10FFFF` are errors. There is no implicit Unicode normalization.
 
-Words quoted in the grammar are reserved except the contextual operation words `core`, `drop`, `exchange` and `both`. They retain their identifier meaning outside the qualifier/action positions of S-OWNER-009 and S-OWNER-010; the literal Boolean words remain reserved. Library names and built-in type names are resolved names, not additional lexical keywords. Semicolons terminate simple statements and the indicated declarations. There is no automatic insertion, implicit line continuation rule or silent spelling correction. Braces delimit blocks.
+Words quoted in the grammar are reserved except the contextual operation words `core`, `drop`, `exchange`, `both`, `ok` and `err`. They retain their identifier meaning outside the qualifier/action positions of S-OWNER-009 through S-OWNER-011; the literal Boolean words remain reserved. Library names and built-in type names are resolved names, not additional lexical keywords. Semicolons terminate simple statements and the indicated declarations. There is no automatic insertion, implicit line continuation rule or silent spelling correction. Braces delimit blocks.
 
 The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `[ ]` for optional terms and `{ }` for repetition. Parentheses group grammar expressions. Uppercase lexical classes are defined above. This grammar is also maintained as [grammar.ebnf](grammar.ebnf).
 
@@ -85,7 +85,7 @@ The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = "module", path, ";", { import-decl }, { declaration } ;
 import-decl = "import", path, [ "as", IDENT ], ";" ;
-declaration = [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | constant | interface-decl | implementation ) ;
+declaration = [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 domain-decl = "domain", IDENT, "=", signed-integer, "..", signed-integer, ";" ;
 alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
@@ -111,6 +111,12 @@ operation-result = IDENT, [ ":", ( INT | IDENT ) ] ;
 operation-call = [ "core", "." ], IDENT, "(", [ role-binding, { ",", role-binding } ], ")",
                  ( "both", operation-body | operation-body, "else", operation-body ) ;
 role-binding = IDENT, ":", IDENT ;
+lexical-operation-decl = IDENT, "(", [ incoming-role, { ",", incoming-role } ], ")", "=", "core", ".", IDENT,
+                         "(", [ word-binding, { ",", word-binding } ], ")", lexical-body, "else", lexical-body ;
+incoming-role = IDENT, ":", IDENT, ".", IDENT, "(", IDENT, ")" ;
+lexical-body = "{", ( lexical-call, lexical-body, "else", lexical-body | "return", lexical-call, ";"
+                     | "return", ( "ok" | "err" ), "(", [ IDENT, { ",", IDENT } ], ")", ";" ), "}" ;
+lexical-call = [ "core", "." ], IDENT, "(", [ role-binding, { ",", role-binding } ], ")" ;
 operation-action = IDENT, ":=", INT, ";" | "drop", "(", IDENT, ")", ";"
                  | "exchange", "(", IDENT, ",", INT, ",", IDENT, ")", "else", "{", "}" ;
 arguments = argument, { ",", argument } ;
@@ -942,6 +948,70 @@ body editing remain excluded. This extension adds no Core instruction, runtime
 object, raw-word conversion, implicit cleanup, concurrency or physical I/O
 guarantee. Its [independent public-tool and native qualification](../tests/operations/settlement/nested/source/integration/ADMISSION.md)
 is separate from internal experimental receipts and broader S0 admission.
+
+<a id="s-owner-011"></a>
+**S-OWNER-011 - Lexical incoming roles and terminal handlers.** A private standalone
+operation may declare additional caller-held roles before its initial selector:
+
+```vive
+module lexical;
+finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {
+  late_ack(notice:ack) {
+    recycle() { return on_ready(); } else { return on_retired(); }
+  } else { return on_late(); }
+} else { return on_pending(); }
+```
+
+The header `local:operation.formal(root)` selects one public provider operation's
+incoming formal. It declares a required caller-held value with that exact closed
+type and anchor. It does not call the selected operation, construct a receipt or
+authenticate an event. The selected formal MUST be incoming, anchored to the
+initial retained word-slice root, and distinct from every existing or hidden
+initial role. Unanchored additional inputs and a second root are unsupported.
+Every initial word formal MUST be bound to a literal within `0..4294967295`.
+
+The balanced header followed by `=` selects this grammar. It does not change
+scalar parameter declarations or the initial-outcome return rules of S-OWNER-010.
+The initial and every written nested call require both ordinary continuations.
+Each block contains exactly one terminal call or return. Calls use the same
+public provider, explicit `formal:role` bindings, unique exact-type/anchor input
+inference and vacant output slots as the nested profile. An explicit input
+cannot invent a missing value. Hidden initial literal operands are inaccessible.
+
+`return handler(...)` calls a static provider operation and forwards its success
+and refusal as the corresponding outer outcomes. Untouched live roles accompany
+both outcomes. Alternatively, `return ok(roles...);` or `return err(roles...);`
+selects an outer outcome directly. Each list names every live non-root role once;
+order asserts membership and does not permute transport. Call a provider operation
+named `ok` or `err` as `core.ok(...)` or `core.err(...)` in a terminal return.
+
+Every return to one outer outcome MUST have the same complete role identities,
+types, anchors and occupancies. Incompatible frames reject with `S_LEX_RETURN`;
+there is no synthesized join, disposer or recovery policy. New word outputs use
+canonical ASCII field-name order; renaming a field can change the private ABI.
+Both outer outcomes must be defined. A terminal handler expands into an ordinary
+call and two complete returns, not a closure or captured continuation.
+
+This profile permits one private declaration, one provider and one root, with no
+imports, local type declarations or neighboring functions. The limits remain
+64 KiB source, 8,192 tokens, depth 32, 256 authored and expanded actions, and 256
+frame slots including hidden operands. It adds no raw arithmetic, stored linear
+sum, implicit cancellation/wait/finalizer, scheduler or physical I/O guarantee.
+
+Normal `check`, context and `emit-core-unit` identify
+`private-lexical-operation-continuation`. The derived public API remains empty;
+public entry selection, imports of this private unit, scalar body editing and
+owning host exports reject. All context formats preserve the entire declaration,
+header locations, each resolved call and its location, exact bindings, ambient
+roles and both live exit sets. Generated instructions have explicit source origins.
+Source snapshots detect edits during checking; they do not bind external provider
+behavior. Re-query and regenerate after provider changes. The emitted procedure
+still requires ordinary Core admission and independent native validation.
+
+See the [admission and qualification guide](../tests/operations/whole_read/lexical/ADMISSION.md).
+The finite receiver suite includes handler refusal, retained duties, allocation
+denial and type-correct wrong-value controls. It is not a general refinement proof
+or evidence of the whole-agent token-efficiency target.
 
 ## Access, dependencies and validity
 

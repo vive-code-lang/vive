@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "71d5f7528d990368c4f5d6513cd1e76e2281f192",
+  "reviewed_commit": "89464ae04ca5c50395a86033fc316650af3b1c10",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -628,6 +628,9 @@
       "path": "core/bench/optimizer/word-narrow/accumulators.vive"
     },
     {
+      "path": "core/Vive/Values/Check/Arguments.lean"
+    },
+    {
       "path": "core/Vive/Values/Check/Resolve.lean"
     },
     {
@@ -1003,5 +1006,5 @@
       "path": "core/bench/byte-inputs/host.c"
     }
   ],
-  "review_reason": "Reviewed quoted byte decoding, ordinary-call typing, literal backing in Reference, and native rendering after the instruction module split. The mutable-view and exact-descriptor rules retain their existing meanings."
+  "review_reason": "Reviewed Core changes since71d5f752: shared Range.preservesSlot certificates and edge proof, record-field entrySlots prefix repair, and typed call/byte-window resolution extracted unchanged into Check.Arguments. Added its source path. S-OWNER-011 lowers existing private calls; no Core ownership, descriptor or host rule changes."
 }

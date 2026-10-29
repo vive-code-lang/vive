@@ -1,5 +1,21 @@
 # Specification changes
 
+## 0.1-draft.60 - contract revision 59
+
+Surface S-OWNER-011 admits explicit checked incoming roles and terminal handler
+forwarding in one private standalone unit. Header selectors require existing
+caller-held values tied to the same exact root; they mint no authority. Static
+handlers keep heterogeneous live frames separate until their duties agree.
+Explicit outer returns and terminal handler forwarding preserve both ordinary
+outcomes. Existing S-OWNER-009/010 returns retain their meaning; valid existing
+source requires no migration. [Surface rule](../../surface/spec/SPEC.md#s-owner-011)
+
+VC-004/005/011/012/013 gain this bounded Surface adapter. Core instructions,
+ownership, descriptor identity, private visibility and host transport are
+unchanged. No stored product, runtime closure, implicit cleanup or physical I/O
+adapter is added. Public-tool and native qualification are recorded separately
+from earlier gated module receipts. [Qualification guide](../../surface/tests/operations/whole_read/lexical/ADMISSION.md)
+
 ## 0.1-draft.59 - contract revision 58
 
 Typed Core calls can pass quoted UTF-8 text or escaped bytes directly to an immutable byte parameter. A provider can keep a fixed pattern in its implementation and expose only the data and results its caller supplies. Mutable parameters and positions tied to a different byte descriptor keep their existing restrictions. Existing source needs no migration. Surface scalar-0 keeps its existing syntax and admission rules. [Core byte arguments](../../core/spec/SPEC.md#quoted-byte-arguments) · [Surface provider rule](../../surface/spec/SPEC.md#vc-005)
@@ -1166,3 +1182,5 @@ Interface review at `b728584090b75bf14b57a75e95706a3f4c767c56`: Reviewed typed s
 Interface review at `663bb0b055c181f122bf744cd512274d8dd772a4`: Reviewed the call checker and checked host bounds for a literal empty mutable window beside a whole parent, and checked scalar buffer copies from resolution through Reference and native execution.
 
 Interface review at `64c40a5e17967067126bb8143ea616497975cce9`: Reviewed immutable byte anchors, root identity on entry and both exits, and argument preparation for projected calls.
+
+Interface review at `89464ae04ca5c50395a86033fc316650af3b1c10`: Reviewed Core changes since71d5f752: shared Range.preservesSlot certificates and edge proof, record-field entrySlots prefix repair, and typed call/byte-window resolution extracted unchanged into Check.Arguments. Added its source path. S-OWNER-011 lowers existing private calls; no Core ownership, descriptor or host rule changes.

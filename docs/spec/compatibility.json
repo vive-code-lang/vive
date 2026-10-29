@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.59",
+  "edition": "0.1-draft.60",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 58,
-  "core_reviewed_commit": "71d5f7528d990368c4f5d6513cd1e76e2281f192",
+  "contract_revision": 59,
+  "core_reviewed_commit": "89464ae04ca5c50395a86033fc316650af3b1c10",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -97,7 +97,14 @@
       "nested_operation_edits_evidence": "docs/spec/results/nested-public/edits.json",
       "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
       "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
-      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json"
+      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json",
+      "lexical_operation_scope": "S-OWNER-011: one private standalone unit with checked caller-held anchored inputs and terminal handler forwarding; complete exact-root ordinary exit frames and canonical word fields; no imports, host grant, stored linear sum, implicit cleanup or physical adapter",
+      "lexical_operation_guide": "surface/tests/operations/whole_read/lexical/ADMISSION.md",
+      "lexical_operation_corpus": "surface/tests/operations/whole_read/lexical/modules/public-cases.json",
+      "lexical_operation_source_receiver": "surface/tests/operations/whole_read/lexical/modules/public_check.py",
+      "lexical_operation_runtime_receiver": "surface/tests/operations/whole_read/lexical/check.py",
+      "lexical_operation_edits_receiver": "surface/tests/operations/whole_read/lexical/source/edits/check.py",
+      "lexical_operation_qualification": "Implemented normal admission; fresh CLI/native qualification pending. Earlier internal module receivers remain historical separate evidence."
     },
     {
       "id": "VC-005",
@@ -141,7 +148,14 @@
       "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
       "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
       "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json",
-      "quoted_byte_example": "core/bench/byte-inputs/aliases.vive"
+      "quoted_byte_example": "core/bench/byte-inputs/aliases.vive",
+      "lexical_operation_scope": "S-OWNER-011: one private standalone unit with checked caller-held anchored inputs and terminal handler forwarding; complete exact-root ordinary exit frames and canonical word fields; no imports, host grant, stored linear sum, implicit cleanup or physical adapter",
+      "lexical_operation_guide": "surface/tests/operations/whole_read/lexical/ADMISSION.md",
+      "lexical_operation_corpus": "surface/tests/operations/whole_read/lexical/modules/public-cases.json",
+      "lexical_operation_source_receiver": "surface/tests/operations/whole_read/lexical/modules/public_check.py",
+      "lexical_operation_runtime_receiver": "surface/tests/operations/whole_read/lexical/check.py",
+      "lexical_operation_edits_receiver": "surface/tests/operations/whole_read/lexical/source/edits/check.py",
+      "lexical_operation_qualification": "Implemented normal admission; fresh CLI/native qualification pending. Earlier internal module receivers remain historical separate evidence."
     },
     {
       "id": "VC-006",
@@ -254,7 +268,14 @@
       "nested_operation_edits_evidence": "docs/spec/results/nested-public/edits.json",
       "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
       "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
-      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json"
+      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json",
+      "lexical_operation_scope": "S-OWNER-011: one private standalone unit with checked caller-held anchored inputs and terminal handler forwarding; complete exact-root ordinary exit frames and canonical word fields; no imports, host grant, stored linear sum, implicit cleanup or physical adapter",
+      "lexical_operation_guide": "surface/tests/operations/whole_read/lexical/ADMISSION.md",
+      "lexical_operation_corpus": "surface/tests/operations/whole_read/lexical/modules/public-cases.json",
+      "lexical_operation_source_receiver": "surface/tests/operations/whole_read/lexical/modules/public_check.py",
+      "lexical_operation_runtime_receiver": "surface/tests/operations/whole_read/lexical/check.py",
+      "lexical_operation_edits_receiver": "surface/tests/operations/whole_read/lexical/source/edits/check.py",
+      "lexical_operation_qualification": "Implemented normal admission; fresh CLI/native qualification pending. Earlier internal module receivers remain historical separate evidence."
     },
     {
       "id": "VC-012",
@@ -296,7 +317,14 @@
       "nested_operation_edits_evidence": "docs/spec/results/nested-public/edits.json",
       "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
       "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
-      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json"
+      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json",
+      "lexical_operation_scope": "S-OWNER-011: one private standalone unit with checked caller-held anchored inputs and terminal handler forwarding; complete exact-root ordinary exit frames and canonical word fields; no imports, host grant, stored linear sum, implicit cleanup or physical adapter",
+      "lexical_operation_guide": "surface/tests/operations/whole_read/lexical/ADMISSION.md",
+      "lexical_operation_corpus": "surface/tests/operations/whole_read/lexical/modules/public-cases.json",
+      "lexical_operation_source_receiver": "surface/tests/operations/whole_read/lexical/modules/public_check.py",
+      "lexical_operation_runtime_receiver": "surface/tests/operations/whole_read/lexical/check.py",
+      "lexical_operation_edits_receiver": "surface/tests/operations/whole_read/lexical/source/edits/check.py",
+      "lexical_operation_qualification": "Implemented normal admission; fresh CLI/native qualification pending. Earlier internal module receivers remain historical separate evidence."
     },
     {
       "id": "VC-013",
@@ -342,7 +370,14 @@
       "nested_operation_edits_evidence": "docs/spec/results/nested-public/edits.json",
       "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
       "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
-      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json"
+      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json",
+      "lexical_operation_scope": "S-OWNER-011: one private standalone unit with checked caller-held anchored inputs and terminal handler forwarding; complete exact-root ordinary exit frames and canonical word fields; no imports, host grant, stored linear sum, implicit cleanup or physical adapter",
+      "lexical_operation_guide": "surface/tests/operations/whole_read/lexical/ADMISSION.md",
+      "lexical_operation_corpus": "surface/tests/operations/whole_read/lexical/modules/public-cases.json",
+      "lexical_operation_source_receiver": "surface/tests/operations/whole_read/lexical/modules/public_check.py",
+      "lexical_operation_runtime_receiver": "surface/tests/operations/whole_read/lexical/check.py",
+      "lexical_operation_edits_receiver": "surface/tests/operations/whole_read/lexical/source/edits/check.py",
+      "lexical_operation_qualification": "Implemented normal admission; fresh CLI/native qualification pending. Earlier internal module receivers remain historical separate evidence."
     },
     {
       "id": "VC-014",
@@ -2280,6 +2315,13 @@
     "nested_operation_edits_evidence": "docs/spec/results/nested-public/edits.json",
     "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
     "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
-    "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json"
+    "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json",
+    "lexical_operation_scope": "S-OWNER-011: one private standalone unit with checked caller-held anchored inputs and terminal handler forwarding; complete exact-root ordinary exit frames and canonical word fields; no imports, host grant, stored linear sum, implicit cleanup or physical adapter",
+    "lexical_operation_guide": "surface/tests/operations/whole_read/lexical/ADMISSION.md",
+    "lexical_operation_corpus": "surface/tests/operations/whole_read/lexical/modules/public-cases.json",
+    "lexical_operation_source_receiver": "surface/tests/operations/whole_read/lexical/modules/public_check.py",
+    "lexical_operation_runtime_receiver": "surface/tests/operations/whole_read/lexical/check.py",
+    "lexical_operation_edits_receiver": "surface/tests/operations/whole_read/lexical/source/edits/check.py",
+    "lexical_operation_qualification": "Implemented normal admission; fresh CLI/native qualification pending. Earlier internal module receivers remain historical separate evidence."
   }
 }

@@ -12,7 +12,7 @@ from surface.compiler.modules import load
 from surface.compiler.operation_lexical_source import elaborate, probe
 from surface.compiler.operation_units import emit_unit
 from surface.tools.context import inspect
-from surface.tools.edit import body_span
+from surface.tools.edit import EditError, body_span
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT / 'surface/tests/operations/whole_read/lexical'
@@ -44,15 +44,17 @@ class LexicalModules(unittest.TestCase):
                     admission=self.corpus['profile'], cleanup='no synthesized trap, cancellation, wait or finalizer'))
                 self.assertEqual(checked.api()['functions'], {})
 
-    def test_default_loader_context_and_edit_parser_remain_closed(self):
+    def test_default_loader_and_context_admit_only_the_private_unit(self):
         with tempfile.TemporaryDirectory() as directory:
             path, library = self.prepare(directory)
-            for action in (lambda: load(path, library), lambda: inspect(path, 'finish', library=library),
-                           lambda: body_span(path.read_text(), 'finish')):
-                with self.assertRaises(Diagnostic) as caught: action()
-                expected = self.corpus['default_refusal']; error = caught.exception
-                self.assertEqual((error.code, error.message, error.token.line, error.token.column),
-                                 (expected['code'], expected['message'], expected['line'], expected['column']))
+            checked = load(path, library)
+            self.assertEqual(checked.operation_profile, 'private-lexical-operation-continuation')
+            self.assertEqual(checked.api()['functions'], {})
+            contract = inspect(path, 'finish', library=library)['functions']['finish']
+            self.assertFalse(contract['public']); self.assertNotIn('experimental', contract)
+            self.assertEqual(contract['source_form'], 'lexical continuation')
+            with self.assertRaises(EditError) as caught: body_span(path.read_text(), 'finish')
+            self.assertEqual(caught.exception.code, 'E_ENTRY')
 
     def test_frozen_standalone_scope_refusals_precede_provider_elaboration(self):
         head, body = self.source.split(';', 1)

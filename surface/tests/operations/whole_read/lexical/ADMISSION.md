@@ -1,11 +1,11 @@
-# Lexical operation module review
+# Lexical operation admission
 
-Status: review and opt-in integration proposal. Normal CLI admission remains
-closed; Core currently owns the paired specifications and compatibility files.
-The private source experiment, edited-provider receivers and direct entry are
-qualified separately. Their finite evidence does not constitute module admission.
+Status: normal CLI admission implemented for D60/C59; fresh public-tool and native
+qualification is pending at this implementation checkpoint. Surface owns the
+paired specifications following Core's explicit handback. Earlier isolated and
+gated-module receipts retain their actual source/tool revisions.
 
-## Proposed boundary
+## Admitted boundary
 
 Admit one private operation declaration in one standalone Surface module,
 attached to one freshly checked Core provider. The explicit header declares only
@@ -28,7 +28,7 @@ word-result ordering, name collisions, exact anchors, source snapshots and
 bounded expansion. Existing private issuers are never selectable from a public
 query. Stale emitted Core is not repaired or certified by a fresh context reply.
 
-## Parser and module integration
+## Parser integration history
 
 Use one provider-independent parse over the actual module token stream. Add an
 internal `experimental_lexical` gate, default false and absent from the public
@@ -53,7 +53,7 @@ entry. Source/edit tools must not infer an ordinary editable scalar body from
 this new declaration. Recheck captured source bytes after provider-dependent
 elaboration; a changed entry cannot be returned as checked.
 
-## Independent gates before any default admission
+## Qualification gates
 
 1. Freeze module scope, declaration dispatch, visibility, snapshot and source
    context cases. Keep the two existing source controls, seventeen source
@@ -84,3 +84,11 @@ source plus equally encoded declarations saves only about 4.6%, and optional ful
 binding retrieval adds cost. Do not freeze the language or declare a whole-agent
 gate from local syntax savings. Module integration makes the checked feature
 usable; broader handler composition and independent authoring tasks remain needed.
+
+The original default-off module gate is now an explicit research label only.
+Ordinary module parsing recognizes the new header without a flag. The default
+contract is `private-lexical-operation-continuation`; the isolated probe still
+reports its research identity. Review disposition is in [modules/REVIEW.md](modules/REVIEW.md).
+The reviewed module/provider replay at `4e182634` retains both 320/960 matrices,
+280/840 provider-edit observations and two required source refusals. Those
+internal runs do not substitute for the normal public-tool gate.

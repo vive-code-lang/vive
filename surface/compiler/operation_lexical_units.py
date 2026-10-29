@@ -1,4 +1,4 @@
-"""Opt-in private lexical units; ordinary module/CLI admission stays closed."""
+"""Bounded private lexical units; generated code still requires Core admission."""
 from .frontend import Checked, Token, fail
 from .operation_lexical_source import elaborate
 
@@ -8,7 +8,7 @@ def has_lexical(module):
 
 
 class LexicalBodies(Checked):
-    def __init__(self, module, library):
+    def __init__(self, module, library, *, experimental=False):
         fn = next(fn for fn in module.functions.values() if fn.lexical is not None)
         if (module.imports or module.domains or module.parser.sums or module.parser.resources
                 or len(module.functions) != 1 or fn.public):
@@ -23,10 +23,17 @@ class LexicalBodies(Checked):
         self.calls = {fn.name: set()}
         self.operation_body_units = {fn.name: body}
         self.operation_unit_names = (fn.name,)
-        self.operation_profile = 'experimental-private-lexical-continuation'
+        self.operation_experimental = experimental
+        self.operation_profile = ('experimental-private-lexical-continuation' if experimental
+                                  else 'private-lexical-operation-continuation')
 
     def operation_contract(self, name):
-        return dict(self.operation_body_units[name].contract(), admission=self.operation_profile,
+        contract = self.operation_body_units[name].contract()
+        if not self.operation_experimental:
+            contract.pop('experimental')
+            contract['source_form'] = 'lexical continuation'
+            contract['limits'] = ('One private standalone unit; no stored outcome, provider-behavior freshness or host grant.')
+        return dict(contract, admission=self.operation_profile,
                     cleanup='no synthesized trap, cancellation, wait or finalizer')
 
     def emit_unit(self, name):

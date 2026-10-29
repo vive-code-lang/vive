@@ -139,7 +139,7 @@ class Graph:
             if module is not entry and (selects_provider(module) or has_bodies(module) or has_lexical(module)):
                 fail('S_OPERATION', 'private Core operation units cannot be imported', module.parser.token)
         if has_lexical(entry):
-            checked = LexicalBodies(entry, library)
+            checked = LexicalBodies(entry, library, experimental=self.experimental_lexical)
             if not self.unchanged():
                 fail('S_STALE', 'source changed during checking', entry.parser.token)
             return checked

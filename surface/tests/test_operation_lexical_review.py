@@ -43,7 +43,7 @@ class LexicalReview(unittest.TestCase):
             fn = Parser(scalar, allow_imports=True, experimental_lexical=gate).parse()[2]['f']
             self.assertIsNone(fn.lexical); self.assertIsNotNone(fn.body)
         malformed = 'module m; f(x:Bool)=core.target_first(value:0) {} else {}'
-        for gate, code in ((False, 'S_UNSUPPORTED'), (True, 'S_LEX_INPUT')):
+        for gate, code in ((False, 'S_LEX_INPUT'), (True, 'S_LEX_INPUT')):
             with self.assertRaises(Diagnostic) as caught:
                 Parser(malformed, allow_imports=True, experimental_lexical=gate).parse()
             self.assertEqual(caught.exception.code, code)

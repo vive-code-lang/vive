@@ -1,4 +1,4 @@
-"""Isolated explicit-input lexical source control; the public loader does not use it.
+"""Explicit-input lexical source elaboration and its isolated research control.
 
 Parsing is provider-independent. Checked selectors and calls elaborate to the
 qualified operation-tree plan, followed by ordinary Core admission at execution.

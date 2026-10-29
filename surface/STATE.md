@@ -22,16 +22,16 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**Latest checkpoint:** gated lexical module integration at `e40c443c` passes both
-320 Reference/960 native receiver matrices and four unchanged public suites.
-[Retained receipts](../docs/research/results/operation-lexical-modules.json) preserve
-all earlier observations and eight identical C files per spelling. The completed
-[Opus review](tests/operations/whole_read/lexical/modules/REVIEW.md) adds explicit
-source origins, context locations and adversarial parser/snapshot tests. All 636
-unit tests pass in `.venv`; the system Python lacks the token-study dependency.
-Default CLI admission is still closed. Next: qualify the repaired module/provider
-route, freeze public-tool cases, then implement D60/C59 and update both readers.
-Surface owns those shared paths following Core's explicit handback.
+**Latest checkpoint:** normal lexical admission is implemented locally with
+paired D60/C59 rules; fresh CLI/native qualification is next. The earlier reviewed
+module runs at `4e182634` pass both 320 Reference/960 native matrices and actual
+provider edits (280/840 plus two refusals). Their
+[retained replay](../docs/research/results/operation-lexical-reviewed-modules.json)
+keeps exact source/tool pins. The five pre-admission CLI/context refusals remain
+recorded separately. All 637 unit tests pass in `.venv`. Surface still owns paired
+paths and will publish after normal-tool, native and reader checks. Source-lock
+review includes the unchanged call-resolver extraction and shared preservation
+certificates; no Core implementation edits were made.
 
 **Bounded nested admission, staged execution and two isolated lexical source
 controls are qualified. Continue with actual provider edits and complete cost; this

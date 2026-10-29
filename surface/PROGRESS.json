@@ -45,7 +45,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "71d5f7528d990368c4f5d6513cd1e76e2281f192",
+  "reviewed_core_revision": "89464ae04ca5c50395a86033fc316650af3b1c10",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Experimental ordinary opaque synchronous owners support explicit finalization and modeled Surface-trap cleanup. Core owning-host, richer typed storage, Rust-host views and traversal retain separate profiles; their Surface connectors remain pending. No general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
@@ -215,15 +215,15 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.59",
-    "contract_revision": 58,
+    "edition": "0.1-draft.60",
+    "contract_revision": 59,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage",
-    "reviewed_core_revision": "71d5f7528d990368c4f5d6513cd1e76e2281f192",
+    "reviewed_core_revision": "89464ae04ca5c50395a86033fc316650af3b1c10",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "lexical-module-qualified-review-fixed-public-gate-next",
-    "summary": "Both gated module sources qualified at e40c443c after the Core call-resolver extraction; complete Opus review disposition and636 unit tests pass. Default CLI admission remains closed pending fresh provider/module and normal-tool qualification for D60/C59.",
+    "status": "lexical-default-admission-qualification-pending",
+    "summary": "Normal lexical source admission implemented with paired D60/C59 rules; actual normal CLI/native/provider qualification is next. Prior gated source/location/provider suites pass at4e182634.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -312,7 +312,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "c0b0f720",
+    "published_checkpoint": "9636edb6",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -803,16 +803,18 @@
         "report": "docs/research/results/operation-lexical-modules.json",
         "public_regression": "docs/research/results/operation-lexical-modules-public-regression.json",
         "review_disposition": "surface/tests/operations/whole_read/lexical/modules/REVIEW.md",
-        "full_unit_tests": 636
+        "full_unit_tests": 636,
+        "reviewed_replay": "docs/research/results/operation-lexical-reviewed-modules.json",
+        "reviewed_source_and_tools": "4e182634"
       }
     },
     "shared_spec_ownership": {
       "owner": "Shahzad/Codex",
       "handoff_message": "1565262644649271367",
       "ack_message": "1565266250022658079",
-      "current_edition": "D59/C58",
+      "current_edition": "D60/C59 local draft",
       "next_edition": "D60/C59",
-      "status": "handed-back-for-qualified-lexical-admission"
+      "status": "Surface retains shared paths until public qualification and reader checks"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

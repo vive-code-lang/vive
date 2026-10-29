@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.59 / contract 58.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `71d5f7528d990368c4f5d6513cd1e76e2281f192`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.60 / contract 59.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `89464ae04ca5c50395a86033fc316650af3b1c10`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -873,6 +873,17 @@ This adds no Core instruction, host grant, stored linear-frame sum or captured
 continuation. It does not widen immutable-byte descriptor, projected-wrapper or
 paired-position admission. See the [normal-tool qualification gates](../../surface/tests/operations/settlement/nested/source/integration/ADMISSION.md).
 
+Surface's [S-OWNER-011](../../surface/spec/SPEC.md#s-owner-011) additionally declares
+caller-held incoming roles by selecting an existing public formal tied to the
+same exact root. The selector does not construct or authenticate the value.
+Static terminal handlers forward their two ordinary exits with all untouched
+roles. Every outer join still requires an identical complete frame; no stored
+linear sum or captured region is introduced. This adapter emits existing private
+procedures and calls. Core's ownership, visibility, immutable descriptor and host
+admission rules are unchanged. Ordinary Core checking and independent behavior
+tests remain required; source-only revision checks do not certify stale provider
+bindings. [Surface qualification](../../surface/tests/operations/whole_read/lexical/ADMISSION.md)
+
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
 
@@ -1412,6 +1423,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/optimizer/strip-loops/check.py](../bench/optimizer/strip-loops/check.py) |
 | [core/bench/optimizer/strip-loops/prefix.vive](../bench/optimizer/strip-loops/prefix.vive) |
 | [core/bench/optimizer/word-narrow/accumulators.vive](../bench/optimizer/word-narrow/accumulators.vive) |
+| [core/Vive/Values/Check/Arguments.lean](../Vive/Values/Check/Arguments.lean) |
 | [core/Vive/Values/Check/Resolve.lean](../Vive/Values/Check/Resolve.lean) |
 | [core/bench/btree-into/README.md](../bench/btree-into/README.md) |
 | [core/bench/btree-into/Shape.lean](../bench/btree-into/Shape.lean) |
