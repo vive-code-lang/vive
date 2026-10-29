@@ -44,14 +44,16 @@ private def joinLive (slots : Array Slot) (old incoming : Live) : Result (Option
         changed := true
   return if changed then some result else none
 
+@[inline] def Check.entrySlot (d : Proc) (slot : Slot) : Result SlotState := do
+  if !slot.live then return .vacant
+  if let some root := slot.loanFrom then return ← declaredLoan d slot (← slotIndex d root)
+  return .live
+
 /-- At a join, affine occupancy and exact scoped positions must agree. A
     shared reference or slice retains the union of its possible parents. -/
-partial def Check.flow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
+partial def Check.flowStates (p : Program) (d : Proc) (code : Array Instr) : Result (Array (Option Live)) := do
   let slots := d.slots.toArray
-  let entry : Live ← slots.mapM fun slot => do
-    if !slot.live then return .vacant
-    if let some root := slot.loanFrom then return ← declaredLoan d slot (← slotIndex d root)
-    return .live
+  let entry ← slots.mapM (entrySlot d)
   let mut seen : Array (Option Live) := Array.replicate code.size none
   let mut work := [(0, entry)]
   let vacancies := VacantSuffix.analyze code
@@ -85,6 +87,10 @@ partial def Check.flow (p : Program) (d : Proc) (code : Array Instr) : Result (A
           atSource loc ((checkReturn d onNo false).mapError fun e =>
             s!"{e} when '?' returns err from procedure '{d.name}'")
         work := (no, onNo) :: work
+  return seen
+
+def Check.flow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
+  let seen ← flowStates p d code
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
   let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
