@@ -1,6 +1,6 @@
 # Mutable map entries
 
-The current library hands out one value and a linear visit that owns the table, its key, and its vacant bucket. Restoring a value gives the caller the iterator back. The two mandatory-resource clients in `6d7df1bd13d6c2c385523ed1d4d11677c1517355` reach the same `slots.take` and `slots.put` through different exits. The source can be inspected with `git show 6d7df1bd:core/bench/map-mut/held.vive.in`.
+The current library hands out one value and a linear visit that owns the table, its key, and its vacant bucket. Restoring a value gives the caller the iterator back. The two mandatory-resource clients in `6d7df1bd13d6c2c385523ed1d4d11677c1517355` reach the same `slots.take` and `slots.put` through different exits. That corpus remains evidence from the original stdlib checkpoint.
 
 | Inner call outcome | Cell at this return | Caller owns |
 | --- | --- | --- |
