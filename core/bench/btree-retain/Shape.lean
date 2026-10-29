@@ -16,17 +16,19 @@ theorem child_bounds (r k lo hi i : Nat) (positive : 0 < k)
   have lq : lo ≤ r/k := (Nat.le_div_iff_mul_le positive).2 (by simpa [Nat.mul_comm] using lower)
   have split := Nat.mod_add_div r k
   have uq : r/k ≤ hi := by
-    by_contra! tooLarge
-    have h := Nat.mul_le_mul_left k (show hi+1 ≤ r/k by omega)
-    rw [Nat.mul_add, Nat.mul_one] at h
-    omega
+    by_cases fits : r/k ≤ hi
+    · exact fits
+    · have h := Nat.mul_le_mul_left k (show hi+1 ≤ r/k by omega)
+      rw [Nat.mul_add, Nat.mul_one] at h
+      omega
   unfold childKeys
   by_cases more : i < r%k
   · simp only [if_pos more]
     have : r/k < hi := by
-      by_contra! full
-      have h := Nat.mul_le_mul_left k full
-      omega
+      by_cases fits : r/k < hi
+      · exact fits
+      · have h := Nat.mul_le_mul_left k (show hi ≤ r/k by omega)
+        omega
     omega
   · simp only [if_neg more, Nat.add_zero]
     exact ⟨lq,uq⟩
@@ -43,21 +45,25 @@ theorem fanout_capacity (t u m : Nat) (positive : 0 < u) (bound : t ≤ 10*u) (l
   have split : r+u*q=t := Nat.mod_add_div t u
   have smaller : r < u := Nat.mod_lt _ positive
   have quota : q ≤ 10 := by
-    by_contra! tooLarge
-    have h := Nat.mul_le_mul_left u (show 10+1 ≤ q by omega)
-    rw [Nat.mul_add, Nat.mul_one] at h
-    omega
+    by_cases fits : q ≤ 10
+    · exact fits
+    · have h := Nat.mul_le_mul_left u (show 10+1 ≤ q by omega)
+      rw [Nat.mul_add, Nat.mul_one] at h
+      omega
   by_cases empty : r=0
-  · have value : childCount t u m = max m q := by simp [childCount,q,r] at empty ⊢; omega
+  · have value : childCount t u m = max m q := by
+      have zero : t%u = 0 := empty
+      simp [childCount,q,zero]
     rw [value]
     refine ⟨Nat.le_max_left ..,max_le lower quota,?_⟩
     have h := Nat.mul_le_mul_right u (Nat.le_max_right m q)
     rw [Nat.mul_comm q u] at h
     omega
   · have capacity : q < 10 := by
-      by_contra! full
-      have h := Nat.mul_le_mul_left u full
-      omega
+      by_cases fits : q < 10
+      · exact fits
+      · have h := Nat.mul_le_mul_left u (show 10 ≤ q by omega)
+        omega
     have value : childCount t u m = max m (q+1) := by
       have nonzero : t%u ≠ 0 := empty
       simp [childCount,q,nonzero]
