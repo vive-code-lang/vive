@@ -26,8 +26,8 @@ private def Emitter.linearSlices (e : Emitter) (loop : LinearByteFold.Plan) (wor
     "} while (stop - at > " ++ stride ++ ");",
     index ++ " = at; " ++ state ++ " = acc;", "}", "}"])
 
-/-- Leave a scalar iteration to write every live temporary and take the original
-    exit, even when the loop guard follows the load. -/
+/-- The full block may take the source exit when both scratch words are private
+    to its recurrence. Otherwise leave a scalar iteration to write them. -/
 def Emitter.linearByteFold (e : Emitter) (loop : LinearByteFold.Plan) : Statement :=
   match loop.kernel with
   | .slices words => e.linearSlices loop words
@@ -37,13 +37,17 @@ def Emitter.linearByteFold (e : Emitter) (loop : LinearByteFold.Plan) : Statemen
     let index := e.place loop.index
     let constants := [p.next.lo,p.next.hi,p.stripe.lo,p.stripe.hi,p.k4,p.k5,p.modulus,p.reciprocal]
     let values := String.intercalate ", " (constants.map fun n => "UINT64_C(" ++ toString n ++ ")")
-    .whenTarget linearProductTarget (.text (String.intercalate "\n" [
+    let reserve := if loop.finish.isSome then "" else " - 1"
+    let minimum := if loop.finish.isSome then ">= 64" else "> 64"
+    let body := Statement.text (String.intercalate "\n" [
       "{", "const uint64_t at = " ++ index ++ ", stop = " ++ e.arg loop.bound ++ ";",
-      "if (at < stop && stop <= " ++ view ++ ".len && stop - at > 64 && " ++ state ++
+      "if (at < stop && stop <= " ++ view ++ ".len && stop - at " ++ minimum ++ " && " ++ state ++
         " <= UINT32_MAX && __builtin_cpu_supports(\"pclmul\")) {",
-      "  const size_t span = (size_t)(stop - at - 1) & ~(size_t)15;",
+      "  const size_t span = (size_t)(stop - at" ++ reserve ++ ") & ~(size_t)15;",
       "  " ++ state ++ " = vv_fold_products((uint32_t)" ++ state ++ ", " ++ view ++
         ".data + (size_t)at, span, " ++ values ++ ");",
-      "  " ++ index ++ " = at + span;", "}", "}"]))
+      "  " ++ index ++ " = at + span;"])
+    let exit := loop.finish.elim (Statement.text "") fun pc => "\n  if (at + span == stop) " ++ Instructions.go pc
+    .whenTarget linearProductTarget (body ++ exit ++ "\n}\n}")
 
 end Vive.Values.Native

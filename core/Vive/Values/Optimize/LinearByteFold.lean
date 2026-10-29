@@ -1,5 +1,6 @@
 import Vive.Values.Tabulate
 import Vive.Values.Optimize.LinearByteFold.Product
+import Vive.Values.SlotUse
 
 namespace Vive.Values.LinearByteFold
 
@@ -14,6 +15,7 @@ structure Loop where
   state : Nat
   bound : Arg
   source : Source
+  finish : Option Nat
 
 private def lookup? : Op → Option (Nat × Source)
   | .call name [] [arg] [] => some (arg, .call name)
@@ -23,16 +25,22 @@ private def lookup? : Op → Option (Nat × Source)
 private def pair (x y a b : Nat) : Bool :=
   (x == a && y == b) || (x == b && y == a)
 
-private def guard? : Option Instr → Option (Nat × Arg × Nat)
-  | some (.step (.cmp .eq (.reg i) limit) _ again) => some (i,limit,again)
-  | some (.step (.cmp .lt (.reg i) limit) again _) => some (i,limit,again)
+private structure LoopGuard where
+  index : Nat
+  bound : Arg
+  again : Nat
+  finish : Nat
+
+private def guard? : Option Instr → Option LoopGuard
+  | some (.step (.cmp .eq (.reg i) limit) finish again) => some ⟨i,limit,again,finish⟩
+  | some (.step (.cmp .lt (.reg i) limit) again finish) => some ⟨i,limit,again,finish⟩
   | _ => none
 
 /-- Follow only the successful successors. The block guard proves the read
     in bounds, and a materialized table accepts every masked lookup index. -/
 def find? (p : CheckedProc) (head : Nat) : Option Loop := do
   let entry := guard? p.code[head]?
-  let first := (entry.map (·.2.2)).getD head
+  let first := (entry.map (·.again)).getD head
   let .step (.byteLoad octet view (.reg read) .u8) mix _ ← p.code[first]? | none
   let .step (.bin .xor key (.reg left) (.reg right)) mask _ ← p.code[mix]? | none
   let .step (.bin .band masked (.reg original) (.lit byteMask)) lookup _ ← p.code[mask]? | none
@@ -41,15 +49,17 @@ def find? (p : CheckedProc) (head : Nat) : Option Loop := do
   let .step (.bin .shr state (.reg previous) (.lit bits)) combine _ ← p.code[shift]? | none
   let .step (.bin .xor dst (.reg a) (.reg b)) bump _ ← p.code[combine]? | none
   let .step (.bin .add pos (.reg posIn) (.lit stride)) back _ ← p.code[bump]? | none
-  let (index, bound) ← match entry with
-    | some (i,limit,_) => do
+  let test ← match entry with
+    | some test => do
       let .jump target ← p.code[back]? | none
       guard (target == head)
-      pure (i,limit)
+      pure test
     | none => do
-      let (i,limit,again) ← guard? p.code[back]?
-      guard (again == head)
-      pure (i,limit)
+      let test ← guard? p.code[back]?
+      guard (test.again == head)
+      pure test
+  let index := test.index
+  let bound := test.bound
   let changed := [index,state,octet,key]
   guard (index == read && index == pos && pos == posIn && stride == 1 &&
     pair left right state octet && masked == key && original == key && actual == key &&
@@ -57,7 +67,16 @@ def find? (p : CheckedProc) (head : Nat) : Option Loop := do
     (view :: changed).Nodup && changed.all (fun i => bound != .reg i) &&
     p.decl.args.length ≤ octet && p.decl.args.length ≤ key &&
     (p.decl.slots[view]?).any (fun v => v.ty == .bytes || v.ty == .mutbytes))
-  return ⟨head, view, index, state, bound, source⟩
+  -- Scratch occurs only in this sequence. Require the exit suffix to be closed
+  -- so an alternate backedge cannot enter halfway through the recurrence.
+  let scratch := [first,mix,mask,lookup,combine]
+  let isolated := p.code.toList.zipIdx.all fun (ins,pc) =>
+    let silent := match ins with
+      | .step op .. => SlotUse.disjoint octet op && SlotUse.disjoint key op
+      | _ => true
+    if pc < test.finish then scratch.contains pc || silent
+    else silent && (ins.mapEdges () fun _ _ => ()).all (fun edge => test.finish ≤ edge.1)
+  return ⟨head, view, index, state, bound, source, if isolated then some test.finish else none⟩
 
 abbrev ReadTable := String → TableSpec → Result (Array UInt64)
 
