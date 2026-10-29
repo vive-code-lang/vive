@@ -14,7 +14,8 @@ private def CheckedProc.reachableMask (p : CheckedProc) : Result (Array Bool) :=
     | .step op yes no => if op.canTakeFailure then [yes,no] else [yes]).mapError
       fun pc => s!"invalid value branch target {pc}"
 
-@[inline] private def CheckedProc.filterMapReachable (p : CheckedProc) (select : Instr → Nat → Option α) :
+/-- Project selected reachable instructions in source order. -/
+@[inline] def CheckedProc.filterMapReachable (p : CheckedProc) (select : Instr → Nat → Option α) :
     Result (List α) := do
   -- A trusted nounwind leaf has no Core body or modeled fault edges.
   if p.decl.foreignSymbol.isSome then return []

@@ -78,14 +78,10 @@ refused:
 end
 
 private proc word_if in field:ref<Field> expected:word value?:word ok = value err =
-  locals tag_view:ref<word> number_view:ref<word> tag:word
-  ref.field tag_view field tag
-  ref.word tag tag_view
-  drop tag_view
+  locals tag:word
+  set tag field.tag
   eq tag expected else wrong_kind
-  ref.field number_view field number
-  ref.word value number_view
-  drop number_view
+  set value field.number
   return ok
 wrong_kind:
   return err
@@ -156,15 +152,11 @@ end
 # Clone the packed source through caller-provided scratch. The copy owns its
 # text, and refusal preserves the original field.
 proc field_copy in source:ref<Field> scratch:mutbytes copy?:Field ok = copy err =
-  locals tag_view:ref<word> number_view:ref<word> tag:word number:word text:ref<PackedBytes> size:word zero:word
-  ref.field tag_view source tag
-  ref.word tag tag_view
-  drop tag_view
+  locals tag:word number:word text:ref<PackedBytes> size:word zero:word
+  set tag source.tag
   eq tag 3 -> copy_text scalar
 scalar:
-  ref.field number_view source number
-  ref.word number number_view
-  drop number_view
+  set number source.number
   call scalar_field tag number copy else refused
   return ok
 copy_text:
@@ -183,13 +175,9 @@ end
 
 # A type mismatch takes the ordinary error exit before comparing values.
 proc field_same_kind in left:ref<Field> right:ref<Field> ok = err =
-  locals tag_view:ref<word> a:word b:word
-  ref.field tag_view left tag
-  ref.word a tag_view
-  drop tag_view
-  ref.field tag_view right tag
-  ref.word b tag_view
-  drop tag_view
+  locals a:word b:word
+  set a left.tag
+  set b right.tag
   eq a b else wrong_kind
   return ok
 wrong_kind:
@@ -197,11 +185,9 @@ wrong_kind:
 end
 
 proc field_equal in left:ref<Field> right:ref<Field> equal?:word ok = equal err =
-  locals tag_view:ref<word> tag:word x:word y:word l:ref<PackedBytes> r:ref<PackedBytes>
+  locals tag:word x:word y:word l:ref<PackedBytes> r:ref<PackedBytes>
   call field_same_kind left right else wrong_kind
-  ref.field tag_view left tag
-  ref.word tag tag_view
-  drop tag_view
+  set tag left.tag
   eq tag 3 -> text scalar
 scalar:
   call word_if left tag x else wrong_kind

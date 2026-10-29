@@ -1,5 +1,6 @@
 import Vive.Values.Check.CallAccess
-import Vive.Values.Native.Workers
+import Vive.Values.Parallel
+import Vive.Values.Native.Emitter
 import Vive.Values.Native.Statement
 import Vive.Values.Native.Target
 import Vive.Values.Native.FixedTripCalls
