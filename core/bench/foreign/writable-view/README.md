@@ -1,0 +1,9 @@
+# Synchronous foreign writes
+
+A trusted private `nounwind noescape` provider may borrow a `mutbytes` parameter to write into the caller's storage for one call. The argument must be live on both ordinary exits. Core passes the selected address and byte length as `uint8_t *, size_t`. A shared `bytes` parameter still becomes `const uint8_t *, size_t`.
+
+A provider that writes a prefix before refusing changes those bytes in the caller. A scalar result published only on success keeps its caller-side value on refusal. Projections are checked before the foreign call, and a writable range must be disjoint from every other active argument. Empty ranges may use a null pointer. A trusted C provider must honor the extent, return without unwinding, and release access without retaining the pointer. The hosted reference evaluator requires a model for foreign code.
+
+The native fixture observes the actual address passed for full and projected windows, changes bytes and returns both ordinary results. It checks caller-visible writes after refusal, overlapping host arguments, sibling subranges, untouched scalar outputs and out-of-range calls that must stay out of C. Run it from `core/` with `python3 bench/foreign/writable-view/check.py --cc clang-18 --sanitize`.
+
+`Foreign.writable_view_admission` states the exact `noescape` and exit-occupancy conditions for a mutable byte formal. Bounds and separation use the same checks as an ordinary Core call. The theorem does not assign semantics to arbitrary C code.
