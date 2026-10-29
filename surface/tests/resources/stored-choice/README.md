@@ -7,6 +7,7 @@ for Core's library, separate inline prototype and their evidence boundaries.
 
 `cases.json` describes abstract logical owners, not Linux descriptor numbers.
 A leaf carries a nominal type, a unique identity and an inert observed word.
+`LateAck` denotes a mandatory anchored duty, never a disposable decoded receipt.
 A choice carries its declared type, selected arm and exact payload. Checkpoints
 observe the complete live frame, settled identities, carrier allocation requests
 and the last ordinary result. They are authored expectations, never generated

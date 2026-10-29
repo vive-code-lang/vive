@@ -15,7 +15,7 @@
       "roots": [],
       "disposable": true
     },
-    "Notice": {
+    "LateAck": {
       "roots": ["slot"],
       "disposable": false
     },
@@ -28,8 +28,8 @@
     "FileHeap": {
       "arms": ["File", "Heap"]
     },
-    "FileNotice": {
-      "arms": ["File", "Notice"]
+    "FileAck": {
+      "arms": ["File", "LateAck"]
     },
     "Nested": {
       "arms": ["Heap", "Files"]
@@ -392,7 +392,7 @@
       "profile": "inline-model",
       "steps": [
         ["acquire", "a", "File", "f", 7],
-        ["put", "a", "choice", "FileNotice", 0, false],
+        ["put", "a", "choice", "FileAck", 0, false],
         ["take", "choice", "a"],
         [
           "leave",
@@ -611,9 +611,9 @@
       "id": "library-anchored-generic",
       "profile": "library",
       "prefix": [
-        ["acquire", "a", "Notice", "n", 7]
+        ["acquire", "a", "LateAck", "n", 7]
       ],
-      "action": ["put", "a", "choice", "FileNotice", 1, false],
+      "action": ["put", "a", "choice", "FileAck", 1, false],
       "error": "anchored-generic"
     },
     {
@@ -621,7 +621,7 @@
       "profile": "inline-model",
       "prefix": [
         ["acquire", "a", "File", "f", 7],
-        ["put", "a", "choice", "FileNotice", 0, false]
+        ["put", "a", "choice", "FileAck", 0, false]
       ],
       "action": [
         "leave",
@@ -634,7 +634,7 @@
       "id": "same-shaped-root-is-not-anchor",
       "profile": "inline-model",
       "prefix": [
-        ["acquire", "a", "Notice", "n", 7]
+        ["acquire", "a", "LateAck", "n", 7]
       ],
       "action": [
         "leave",
@@ -647,7 +647,7 @@
       "id": "live-root-cannot-end",
       "profile": "inline-model",
       "prefix": [
-        ["acquire", "a", "Notice", "n", 7]
+        ["acquire", "a", "LateAck", "n", 7]
       ],
       "action": ["end-root", "slot"],
       "error": "root-live"
