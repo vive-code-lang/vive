@@ -34,10 +34,12 @@ private def findSlot (p : Proc) (name : String) : Result (Slot × Nat) := do
     | throw s!"{p.name}: no formal '{name}'"
   return pair
 
-private partial def movable (p : Checked) : Ty → Result Unit
+private partial def movable (p : Checked) (ty : Ty) (active : List Ty := []) : Result Unit :=
+  match ty with
   | .word | .owner => pure ()
-  | .buf t | .slots t => movable p t
+  | .buf t | .slots t => movable p t active
   | t@(.named ..) => do
+    if active.contains t then return ()
     if (t.scopedRoots? p.records).isSome then
       throw s!"{t.spelling}: scoped owner requires a live shared view and cannot be exported"
     if (t.hostOwnedBinding p.records).isSome then return ()
@@ -45,7 +47,7 @@ private partial def movable (p : Checked) : Ty → Result Unit
       | throw s!"{t.spelling}: no implicit disposer; first owning profile requires closed structural disposal"
     unless params.isEmpty do
       throw s!"{t.spelling}: first profile requires a closed structural disposer"
-    for f in ← concreteFields p t do movable p f.ty
+    for f in ← concreteFields p t do movable p f.ty (t :: active)
   | t => throw s!"{t.spelling}: first profile rejects borrowed, address-dependent, cursor and unresolved storage"
 
 private def ownerFor (owners : List Owner) (ty : Ty) : Result Owner := do

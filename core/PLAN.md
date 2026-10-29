@@ -21,11 +21,16 @@ checker, native/runtime work and joint interface review.
 
 Core already implements the relevant source graph, custody checks and selected optimization/model proofs. Extend and profile them rather than introducing a duplicate graph or parsing emitted C to infer semantic roots. Existing performance handoffs retain their original source/tool/hardware scope; this plan is not a fresh measurement.
 
-Core's review of public `6afb6345` specifically reported a candidate whose
-automatic disposal of a recursively owned tree could overflow the native stack
-after iterative construction. That is a peer-identified implementation obligation,
-not an admitted Surface feature or a locally rerun failure. Core owns its repair
-and independent native validation; Surface's failure-scope work can proceed.
+Core found a native-stack overflow in the private recursive-record candidate
+(`9da3b951`, integrated as `61fe950a` on public `6afb6345`) after iterative
+construction. The correction uses live storage descriptors for a walk that
+allocates no traversal memory and whose native stack is independent of descendant
+depth. The maintained [iterative construction and disposal fixture](bench/owned-vector/recursive.vive)
+checks automatic and explicit disposal on a 128 KiB stack. Independent fixed-issuer
+checks covered cleanup order, refused allocations and original opaque-host
+addresses. These are finite native observations; [DESIGN.md](DESIGN.md) retains
+the renderer, compiler and host trust boundaries. Surface's failure-scope work
+proceeds independently.
 
 ## Coordinate the current Surface slice
 

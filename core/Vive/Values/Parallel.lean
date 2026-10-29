@@ -52,16 +52,17 @@ def site (q : CheckedProc) (pc : Nat) : Result Site := do
 
 /-- Variables collect the obligations of generic callers. A concrete opaque or unmarked sealed
     field blocks transit; marker-only phantom arguments carry no runtime value to move. -/
-partial def mobileParams (rs : List Record) : Ty → Option (List String)
-  | .word | .fp _ | .owner => some []
-  | .var name => some [name]
-  | .buf t | .slots t => mobileParams rs t
-  | .named name args => do
-    let r ← rs.find? (·.name == name)
-    guard <| (r.mobile || (!r.isPrivate && !r.isResource)) && !r.isHostOwned &&
-      r.anchor.isNone && r.pairedFields.isNone
-    return (← (r.fieldsAt args).mapM (fun f => mobileParams rs f.ty)).flatten.eraseDups
-  | _ => none
+def mobileParams (rs : List Record) (ty : Ty) : Option (List String) :=
+  ty.collectParams fun
+    | .word | .fp _ | .owner => some (.done [])
+    | .var name => some (.done [name])
+    | .buf t | .slots t => some (.element t)
+    | .named name args => do
+      let r ← rs.find? (·.name == name)
+      guard <| (r.mobile || (!r.isPrivate && !r.isResource)) && !r.isHostOwned &&
+        r.anchor.isNone && r.pairedFields.isNone
+      return .fields (r.fieldsAt args)
+    | _ => none
 
 def hasGate (q : CheckedProc) : Bool := q.code.any fun
   | .step .joinStart .. => true

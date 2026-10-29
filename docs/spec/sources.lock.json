@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b4e1498bf68b078f86b6c7c0fdf539b2a0c5f4d6",
+  "reviewed_commit": "d9cffebdd188b865b1db621ca1100e8023288f41",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1142,7 +1142,28 @@
     },
     {
       "path": "core/bench/typed-slice-loans/lexical/range_frames.vive.in"
+    },
+    {
+      "path": "core/Vive/Values/TypeGrowth.lean"
+    },
+    {
+      "path": "core/bench/owned-vector/recursive.vive"
+    },
+    {
+      "path": "core/spec/examples/recursive-stored-record.vive"
+    },
+    {
+      "path": "core/spec/examples/recursive-expanding-record.vive"
+    },
+    {
+      "path": "core/Vive/Values/CLayout/Types.lean"
+    },
+    {
+      "path": "core/Vive/Values/CLayout/Recursive.lean"
+    },
+    {
+      "path": "core/bench/owned-vector/recursive_driver.c"
     }
   ],
-  "review_reason": "Reviewed exclusive child lowering, checked interval bounds, owner-preserving permutation proofs, native execution and the field-expression contract retained from 38ae."
+  "review_reason": "Reviewed the finite ownership graph, bounded-stack native disposal, original host addresses and the checked iterative program on the corrected source."
 }

@@ -1,5 +1,6 @@
 import Vive.Values.IR
 import Vive.ControlFlow
+import Vive.Values.TypeGrowth
 
 /-! A recursive generic call can permute its arguments, select constants or
     forward them unchanged. Specialization is infinite precisely when a type
@@ -83,38 +84,12 @@ partial def ProcInstance.reachableFrom (root : ProcInstance)
       pending := (← callees at_) ++ pending
   return seen.reverse
 
-/-- The vertex is a formal parameter of a particular procedure. Each edge
-    says where a variable goes, and whether that call wraps it in a constructor. -/
-private abbrev Vertex := String × String
-private structure Edge where
-  src : Vertex
-  dst : Vertex
-  grows : Bool
-
-private partial def variables (t : Ty) (wrapped := false) : List (String × Bool) :=
-  match t with
-  | .var n => [(n, wrapped)]
-  | .buf e | .slots e | .compact e | .ref e | .slice e => variables e true
-  | .named _ args => args.flatMap (fun a => variables a true)
-  | _ => []
-
-private partial def reaches (edges : List Edge) (dst : Vertex) (pending seen : List Vertex) : Bool :=
-  match pending with
-  | [] => false
-  | at_ :: todo =>
-    at_ == dst || if seen.contains at_ then reaches edges dst todo seen
-    else reaches edges dst ((edges.filterMap fun e => if e.src == at_ then some e.dst else none) ++ todo) (at_ :: seen)
-
 def finiteNativeInstantiations (p : Checked) : Result Unit := do
   let mut edges := []
   for caller in p.procs do
     for (name, types) in ← caller.callSites do
       let some callee := p.findProc? name | throw s!"unknown procedure '{name}'"
-      for (arg, param) in types.zip callee.decl.params do
-        for (var, grows) in variables arg do
-          edges := { src := (caller.decl.name,var), dst := (name,param), grows : Edge } :: edges
-  for e in edges do
-    if e.grows && reaches edges e.src [e.dst] [] then
-      throw s!"unbounded type specialization: {e.src.1}.{e.src.2} grows through {e.dst.1}.{e.dst.2}"
+      edges := TypeGrowth.add edges caller.decl.name name callee.decl.params types
+  TypeGrowth.check edges
 
 end Vive.Values
