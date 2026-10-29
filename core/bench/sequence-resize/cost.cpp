@@ -5,6 +5,10 @@
 #include <memory>
 #include <vector>
 
+#ifdef VIVE_CLOCK
+extern "C" void resize_clock_start(), resize_clock_stop();
+#endif
+
 using Word = std::uint64_t;
 #ifdef OWNED
 struct Item {
@@ -54,7 +58,13 @@ extern "C" bool vive_resize(Word* out, std::size_t bytes, std::size_t n, std::si
     seq.reserve(cap);
 #endif
     for (auto i = pivot; i < n; ++i) seq.emplace_back(i);
+#ifdef VIVE_CLOCK
+    resize_clock_start();
+#endif
     auto calls = resize_work(seq, target, method);
+#ifdef VIVE_CLOCK
+    resize_clock_stop();
+#endif
     auto len = seq.size();
     assert(len <= bytes / sizeof(Word));
     for (auto i = len; i != 0; --i) {

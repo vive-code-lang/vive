@@ -1,5 +1,11 @@
 use std::slice;
 
+#[cfg(vive_clock)]
+extern "C" {
+    fn resize_clock_start();
+    fn resize_clock_stop();
+}
+
 #[cfg(ring)]
 type Sequence = std::collections::VecDeque<Item>;
 #[cfg(not(ring))]
@@ -52,7 +58,11 @@ pub unsafe extern "C" fn vive_resize(out: *mut u64, bytes: usize, n: usize, cap:
         assert_eq!(pivot, 0);
         seq.extend((0..n).map(|i| Item::make(i as u64)));
     }
+    #[cfg(vive_clock)]
+    resize_clock_start();
     let calls = resize_work(&mut seq, target, method);
+    #[cfg(vive_clock)]
+    resize_clock_stop();
     let len = seq.len();
     let dest = slice::from_raw_parts_mut(out, bytes / 8);
     for i in (0..len).rev() {
