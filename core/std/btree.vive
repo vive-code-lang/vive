@@ -1908,3 +1908,194 @@ remaining:
 done:
   return ok
 end
+
+# Rebuild the word-only node index from a descending chain of stable entry
+# handles. Live entries own their payloads in the original sparse arena.
+private proc tree_pack_level in nodes:owner links:owner head:word top:word val n:word val unit:word val is_root:word node:word ok = err =
+  locals at:word i:word total:word children:word rem:word minimum:word keys:word base:word extra:word child_unit:word child_n:word child:word plus:word handle:word
+  set node top
+  add top top 20
+  eq unit 1 -> leaf branch
+leaf:
+  owner.store nodes node n ?
+  add at node 10
+  owner.store nodes at 0 ?
+  set i n
+leaf_next:
+  eq i 0 -> done leaf_key
+leaf_key:
+  sub handle head 1
+  owner.load head links handle ?
+  add at node i
+  owner.store nodes at handle ?
+  sub i i 1
+  jump leaf_next
+branch:
+  add total n 1
+  divmod children rem total unit ?
+  eq rem 0 -> fanout round_up
+round_up:
+  add children children 1
+fanout:
+  select.eq minimum is_root 0 5 2
+  select.lt children children minimum minimum children
+  sub keys children 1
+  owner.store nodes node keys ?
+  sub total n keys
+  divmod base extra total children ?
+  divmod child_unit rem unit 10 ?
+  set i children
+branch_next:
+  sub i i 1
+  select.lt plus i extra 1 0
+  add child_n base plus
+  set child 0
+  call tree_pack_level nodes links head top child_n child_unit 0 child ?
+  add at node 10
+  add at at i
+  owner.store nodes at child ?
+  eq i 0 -> done branch_key
+branch_key:
+  sub handle head 1
+  owner.load head links handle ?
+  add at node i
+  owner.store nodes at handle ?
+  jump branch_next
+done:
+  return ok
+end
+
+private proc tree_repack in nodes:owner links:owner head:word count:word root:word top:word ok = err =
+  locals unit:word next:word
+  set unit 1
+height:
+  mul next unit 10
+  lt count next -> build taller
+taller:
+  set unit next
+  jump height
+build:
+  set top 20
+  call tree_pack_level nodes links head top count unit 1 root ?
+  return ok
+end
+
+# Ordered retains leave the cursor's original node index intact while the
+# predicate runs. Each retained slot links to the previous retained slot.
+# One linear rebuild after the first removal replaces only the node index.
+private record BTreeRetain<K,V> cursor:BTreeCursor<K,V> head:word removed:word
+private record BTreeRetainVisit<K,V> position:BTreeVisit<K,V> head:word removed:word
+
+proc btree_retain<K,V> in tree:BTreeMap<K,V> scan?:BTreeRetain<K,V> ok scan err tree
+  locals cur:BTreeCursor<K,V> head:word removed:word
+  call btree_cursor_start<K,V> tree cur ?
+  set head 0
+  set removed 0
+  pack scan cur head removed
+  return ok
+end
+
+proc btree_retain_next<K,V> in scan:BTreeRetain<K,V> visit?:BTreeRetainVisit<K,V> value?:V ok visit value err scan
+  locals cur:BTreeCursor<K,V> pos:BTreeVisit<K,V> head:word removed:word
+  unpack scan cur head removed
+  call btree_cursor_next<K,V> cur pos value else end_of_tree
+  pack visit pos head removed
+  return ok
+end_of_tree:
+  pack scan cur head removed
+  return err
+end
+
+proc btree_retain_key<K,V> in visit:ref<BTreeRetainVisit<K,V>> key?:ref<K>@visit ok = key err =
+  locals pos:ref<BTreeVisit<K,V>>
+  ref.field pos visit position
+  call btree_visit_key<K,V> pos key else failed
+  drop pos
+  return ok
+failed:
+  drop pos
+  return err
+end
+
+proc btree_retain_keep<K,V> in visit:BTreeRetainVisit<K,V> value:V scan?:BTreeRetain<K,V> ok scan err visit value
+  locals cur:BTreeCursor<K,V> pos:BTreeVisit<K,V> head:word removed:word tree:BTreeMap<K,V> path:owner depth:word reverse:word slot:word key:K item:KeyValue<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
+  unpack visit pos head removed
+  unpack pos cur slot key
+  unpack cur tree path depth reverse
+  unpack tree nodes entries links root top_node free_node top free
+  owner.store links slot head else failed
+  pack item key value
+  slots.put entries slot item else refused
+  add head slot 1
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth reverse
+  pack scan cur head removed
+  return ok
+refused:
+  unpack item key value
+failed:
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth reverse
+  pack pos cur slot key
+  pack visit pos head removed
+  return err
+end
+
+# The caller already holds the current V. Return the precise original K;
+# each can require explicit settlement.
+proc btree_retain_remove<K,V> in visit:BTreeRetainVisit<K,V> key?:K scan?:BTreeRetain<K,V> ok key scan err visit
+  locals cur:BTreeCursor<K,V> pos:BTreeVisit<K,V> head:word removed:word tree:BTreeMap<K,V> path:owner depth:word reverse:word slot:word nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
+  unpack visit pos head removed
+  unpack pos cur slot key
+  unpack cur tree path depth reverse
+  unpack tree nodes entries links root top_node free_node top free
+  owner.store links slot free else failed
+  add free slot 1
+  set removed 1
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth reverse
+  pack scan cur head removed
+  return ok
+failed:
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth reverse
+  pack pos cur slot key
+  pack visit pos head removed
+  return err
+end
+
+proc btree_retain_finish<K,V> in scan:BTreeRetain<K,V> tree?:BTreeMap<K,V> ok tree err scan
+  locals cur:BTreeCursor<K,V> head:word removed:word path:owner depth:word reverse:word slot:word view:ref<owner> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word count:word build_head:word
+  unpack scan cur head removed
+  eq removed 0 -> untouched rebuild
+untouched:
+  unpack cur tree path depth reverse
+  drop path
+  return ok
+rebuild:
+  unpack cur tree path depth reverse
+  unpack tree nodes entries links root top_node free_node top free
+  ref.local view nodes
+  set slot 0
+suffix:
+  call tree_advance view path depth reverse slot else pack_nodes
+link:
+  owner.store links slot head -> linked link
+linked:
+  add head slot 1
+  jump suffix
+pack_nodes:
+  drop view
+  slots.len count entries
+  set build_head head
+  call tree_repack nodes links build_head count root top_node else retry
+  set free_node 0
+  drop path
+  pack tree nodes entries links root top_node free_node top free
+  return ok
+retry:
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth reverse
+  pack scan cur head removed
+  return err
+end

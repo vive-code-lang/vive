@@ -1135,3 +1135,74 @@ empty:
   pack cursor left right mode n m
   return err
 end
+
+# Set predicates borrow the resident key; the unit payload stays inside the visit.
+private record SetRetain<K> scan:BTreeRetain<K,word>
+private record SetRetainVisit<K> pos:BTreeRetainVisit<K,word> unit:word
+
+proc btree_set_retain<K> in set:BTreeSet<K> scan?:SetRetain<K> ok scan err set
+  locals tree:BTreeMap<K,word> inner:BTreeRetain<K,word>
+  unpack set tree
+  call btree_retain<K,word> tree inner else refused
+  pack scan inner
+  return ok
+refused:
+  pack set tree
+  return err
+end
+
+proc btree_set_retain_next<K> in scan:SetRetain<K> visit?:SetRetainVisit<K> ok visit err scan
+  locals inner:BTreeRetain<K,word> pos:BTreeRetainVisit<K,word> unit:word
+  unpack scan inner
+  call btree_retain_next<K,word> inner pos unit else finished
+  pack visit pos unit
+  return ok
+finished:
+  pack scan inner
+  return err
+end
+
+proc btree_set_retain_key<K> in visit:ref<SetRetainVisit<K>> key?:ref<K>@visit ok = key err =
+  locals pos:ref<BTreeRetainVisit<K,word>>
+  ref.field pos visit pos
+  call btree_retain_key<K,word> pos key else failed
+  drop pos
+  return ok
+failed:
+  drop pos
+  return err
+end
+
+proc btree_set_retain_keep<K> in visit:SetRetainVisit<K> scan?:SetRetain<K> ok scan err visit
+  locals inner:BTreeRetain<K,word> pos:BTreeRetainVisit<K,word> unit:word
+  unpack visit pos unit
+  call btree_retain_keep<K,word> pos unit inner else refused
+  pack scan inner
+  return ok
+refused:
+  pack visit pos unit
+  return err
+end
+
+proc btree_set_retain_remove<K> in visit:SetRetainVisit<K> key?:K scan?:SetRetain<K> ok key scan err visit
+  locals inner:BTreeRetain<K,word> pos:BTreeRetainVisit<K,word> unit:word
+  unpack visit pos unit
+  call btree_retain_remove<K,word> pos key inner else refused
+  drop unit
+  pack scan inner
+  return ok
+refused:
+  pack visit pos unit
+  return err
+end
+
+proc btree_set_retain_finish<K> in scan:SetRetain<K> set?:BTreeSet<K> ok set err scan
+  locals inner:BTreeRetain<K,word> tree:BTreeMap<K,word>
+  unpack scan inner
+  call btree_retain_finish<K,word> inner tree else refused
+  pack set tree
+  return ok
+refused:
+  pack scan inner
+  return err
+end
