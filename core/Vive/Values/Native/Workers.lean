@@ -7,6 +7,7 @@ import Vive.Values.Optimize.FixedGroups.Preflight
 import Vive.Values.StoredWordPlan
 import Vive.Values.SignedProductPlan
 import Vive.Values.LowWordPlan
+import Vive.Values.WordDemand
 import Vive.Values.StripLoop
 import Vive.Values.WordNarrow
 import Vive.Values.CallBounds.Plan
@@ -73,6 +74,10 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
     let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity p w.proc
     let joined := Parallel.hasGate w.proc
     let low := if joined then [] else LowWord.select w.proc
+    let storedWords := StoredWord.analyze w.proc
+    let storage := if joined then low else
+      (WordDemand.analyze w.proc storedWords).elim low fun c =>
+        if low.all (WordDemand.narrow c.mask) then c.locals else low
     let caller := (finite.callers.find? (·.name == w.proc.decl.name)).bind fun c =>
       let calls := c.calls.filter fun (_,name) => eligible.any (·.name == name)
       if calls.isEmpty then none else some { c with calls }
@@ -80,11 +85,11 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
        finiteCaller := caller, finiteRow := eligible.find? (·.name == w.proc.decl.name),
        valueInputs := inputsByName[w.proc.decl.name]?.getD [], remaining := Remaining.analyze w.proc,
        fixedBytes := FixedBytes.analyze w.proc, fixedGroups := if arity then groups else [],
-       storedWords := StoredWord.analyze w.proc,
+       storedWords,
        signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
        narrowWords := if arity then narrow else [],
-       lowWords := low, recordFields := if joined then [] else RecordFields.plans p w.proc low,
+       lowWords := storage, recordFields := if joined then [] else RecordFields.plans p w.proc low,
        strips := StripLoop.select w.proc low,
        boundedCopies := BoundedCopy.select w.proc, copySymbol,
        structuredLoops := if joined then [] else StructuredLoop.select w.proc,

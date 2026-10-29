@@ -56,6 +56,7 @@ def learned (facts : Bounds) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
   | .set d a => some (d,argBound facts a)
   | .bin fn d a b => some (d,binBound facts fn a b)
   | .select _ d _ _ a b => some (d,max (argBound facts a) (argBound facts b))
+  | .byteLoad d _ _ layout => if ok then some (d,layout.maxValue.toNat) else none
   | _ => none
 
 def forget (facts : Bounds) : List Nat → Bounds
@@ -121,14 +122,19 @@ private def readsTable (p : CheckedProc) (head counter first finish : Nat) : Boo
   return false
 
 private def needed (p : CheckedProc) : Bool := Id.run do
+  let mut shifted := false
+  let mut loaded := false
   for pc in [:p.code.size] do
     match p.code[pc]? with
     | some (.step (.byteStore _ _ (.reg _) layout) ..) =>
       if layout.bytes < 8 then return true
     | some (.step (.cmp .lt (.reg counter) _) first finish) =>
       if readsTable p pc counter first finish then return true
+    | some (.step (.byteLoad _ _ _ layout) ..) =>
+      if layout.bytes ≤ 4 then loaded := true
+    | some (.step (.bin .shr ..) ..) => shifted := true
     | _ => pure ()
-  return false
+  return shifted && loaded
 
 def analyze (p : CheckedProc) : Plan p := do
   guard (needed p)

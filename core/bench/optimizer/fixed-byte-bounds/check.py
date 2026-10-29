@@ -109,6 +109,22 @@ def word_cases():
             total += int.from_bytes(data[offset:offset+2],"big")
         yield "lookup_sum",data,count,seed,total,data
 
+    for n,offset,seed in itertools.product((0,2,3,4,7,8), (0,1,3,MAX), (0,0x10000000f,MAX)):
+        data = rng.randbytes(n)
+        result = int.from_bytes(data[offset:offset+3],"big") if offset+3 <= n else seed >> 32
+        yield "read_or_high",data,offset,seed,result,data
+
+    for n,rounds,seed in itertools.product((0,4,7,8,11), (0,1,3,32), (0,0x100000003,MAX)):
+        data = rng.randbytes(n)
+        result = None
+        if n >= 8:
+            a, b = int.from_bytes(data[:4],"big"), int.from_bytes(data[4:8],"little")
+            for _ in range(rounds):
+                b = (b + ((a << 5) ^ (a >> 7))) & 0xffffffff
+                a = (a + (b ^ seed)) & 0xffffffff
+            result = (a+b) & 0xffffffff
+        yield "mix_words",data,rounds,seed,result,data
+
 def check(core,cc,work,source,rows):
     encode = lambda data: ",".join(map(str,data)) or "-"
     record = work/"cases"
