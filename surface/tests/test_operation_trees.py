@@ -88,6 +88,18 @@ class OperationTrees(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'entry occupancy'):
             self.plan(source=source)
 
+    def test_declared_callee_refusal_masks_are_not_success_masks(self):
+        # These misuse cases precede the forced-refusal runtime receiver.
+        source = deepcopy(self.corpus['baseline'])
+        close = source['arms']['ok'][1]['ok'][0]
+        close['err'][-1]['roles'].append('next')
+        with self.assertRaisesRegex(ValueError, 'every live duty'):
+            self.plan(source=source)
+        source = deepcopy(self.corpus['baseline'])
+        source['arms']['ok'][1]['err'] = deepcopy(source['arms']['ok'][1]['ok'])
+        with self.assertRaisesRegex(ValueError, 'entry occupancy'):
+            self.plan(source=source)
+
     def test_equal_looking_views_remain_distinct(self):
         op = project(self.library(), 'close_ready')
         a, b = Slot('slot','slice<word>'), Slot('slot','slice<word>')

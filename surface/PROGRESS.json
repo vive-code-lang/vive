@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-nested-operations-qualified",
-    "summary": "Internal trees match independent hand-Core receivers at6ea6e1ee: settlement6/36 and12/12 controls; generation8/48 and24/24. Fresh checked queries, exact frame duties and 28 malformed neighbors retained. Public nesting is pending. D55 handback accepted; Core worker/session work and later54498ae9 preserved.",
+    "status": "nested-refusal-continuations-qualified",
+    "summary": "Internal nested-call and forced-refusal receivers are qualified; all466 unit tests and static paired checks pass. Public nesting is pending. D55 handback accepted; Core changes through54498ae9 preserved. Next: ambient anchored duties and fresh provider signature edits.",
     "paths": [
       "surface/compiler/operation_trees.py",
       "surface/tests/operations/settlement",
@@ -305,13 +305,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish the focused internal-tree checkpoint and confirm board receipt",
-      "Freeze forced callee-refusal exits, anchored ambient-duty differential and actual provider signature edits",
-      "Compare explicit result declarations and private-frame design before public syntax; preserve D55, separate parallel contracts and stopped paid cohort"
+      "Publish refusal continuation evidence and verified board receipt",
+      "Qualify a live anchored-duty differential through a public read-only test helper, preserving private issuer boundaries",
+      "Exercise fresh provider signature edits and compare declared results before public source nesting"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "0504ba7c",
+    "published_checkpoint": "5fb5745c",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -369,7 +369,20 @@
       ],
       "public_source_admitted": false,
       "review": "Read-only Claude Opus5.5 max; recommendations evaluated in the guide, no proof or blanket adoption",
-      "paired_paths": "Surface owns next edition after acknowledged D55 handback"
+      "paired_paths": "Surface owns next edition after acknowledged D55 handback",
+      "refusal_followup": {
+        "source_and_tools": "e5767a163fc5593c506cd696abeb0c4b7d6029ed",
+        "report": "docs/spec/results/surface-nested-operation-refusals.json",
+        "counts": {
+          "reference": 60,
+          "native": 360,
+          "mutant_reference": 14,
+          "mutant_native": 14
+        },
+        "public_body_replay": "docs/spec/results/surface-body-d55-reconciliation.json",
+        "private_decoder_is_surface_constructor": false
+      },
+      "full_unit_tests": 466
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

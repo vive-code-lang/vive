@@ -680,7 +680,8 @@ ambient duties and carries both ordinary exits. Leaves of an outer exit agree
 on complete live membership; return-list permutations preserve result order.
 Explicit disposal and finite budgets remain, with no raw-word arithmetic.
 
-Before public spelling, qualify forced callee-refusal continuations, an unrelated
+Forced callee-refusal continuations now pass their separate 60/360 receiver and
+14/14 mutation controls at `e5767a16`. Before public spelling, qualify an unrelated
 anchored-duty differential case and fresh provider signature edits. Compare
 explicit declared results with the current private-frame representation without
 inventing extra resource-instance equality. Core's now-published five-exit

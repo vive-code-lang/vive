@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "base_report": "surface-operation-body-runtime.json",
+  "replace_top_level": {
+    "source_revision": "e5767a163fc5593c506cd696abeb0c4b7d6029ed",
+    "core_tools_built_from": "e5767a163fc5593c506cd696abeb0c4b7d6029ed"
+  },
+  "note": "Actual public-body receiver replay after D55/C54, source/tools e5767a16. Replacements reconstruct the executed report exactly; no unrun relabeling."
+}
