@@ -13,10 +13,17 @@ fn main(){
         let ok=if cut>n{false}else{
             let (left,right)=all.split_at_mut(cut as usize);
             let child=if half==0{left}else{right};
-            catch_unwind(AssertUnwindSafe(||child.sort_unstable_by(|a,b|{
+            let compare = |a: &Resident, b: &Resident| {
                 if a.id==block || b.id==block{panic!("refused")}
                 let order=a.rank.cmp(&b.rank);if rev==0{order}else{order.reverse()}
-            }))).is_ok()
+            };
+            catch_unwind(AssertUnwindSafe(|| {
+                if let Some(&rank) = xs.get(6) {
+                    child.select_nth_unstable_by(rank as usize, compare);
+                } else {
+                    child.sort_unstable_by(compare);
+                }
+            })).is_ok()
         };
         print!("{}",ok as u8);
         for item in all.iter(){

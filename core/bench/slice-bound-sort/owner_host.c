@@ -25,7 +25,13 @@ int main(void) {
     uint64_t n,cut,half,shape,rev,block,h;
     while(scanf("%" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64,&n,&cut,&half,&shape,&rev,&block)==6) {
         trace_begin(-1);phase=0;parked=0;
+#ifdef SELECT_NTH
+        uint64_t rank;
+        assert(scanf("%" SCNu64,&rank)==1);
+        assert(vive_owned_select(n,cut,half,shape,rev,block,rank,&h));
+#else
         assert(vive_owned_sort(n,cut,half,shape,rev,block,&h));
+#endif
         assert(phase==2 && !count && parked==n && n_events==n);
         printf("%" PRIu64 " %u",h,attempts-begin);
         for(unsigned i=0;i<n_events;++i) {

@@ -43,13 +43,23 @@ invalid:
 end
 bind compare_by<ResidentOrder,SortResident> resident_order
 
-private proc selected_half in left:mutslice<SortResident> right:mutslice<SortResident> policy:ref<ResidentOrder> which:word ok = err =
+private proc visit_child in child:mutslice<SortResident> policy:ref<ResidentOrder> select_rank:word rank:word ok = err =
+  eq select_rank 0 -> sort select
+sort:
+  call slice_sort_unstable_by<ResidentOrder,SortResident> child policy ?
+  return ok
+select:
+  call slice_select_nth_unstable_by<ResidentOrder,SortResident> child policy rank ?
+  return ok
+end
+
+private proc selected_half in left:mutslice<SortResident> right:mutslice<SortResident> policy:ref<ResidentOrder> which:word select_rank:word rank:word ok = err =
   eq which 0 -> first second
 first:
-  call slice_sort_unstable_by<ResidentOrder,SortResident> left policy ?
+  call visit_child left policy select_rank rank ?
   return ok
 second:
-  call slice_sort_unstable_by<ResidentOrder,SortResident> right policy ?
+  call visit_child right policy select_rank rank ?
   return ok
 end
 
@@ -98,7 +108,7 @@ empty:
   return ok
 end
 
-proc sort_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
+private proc resident_history in n:word cut:word which:word shape:word reverse:word forbidden:word select_rank:word rank:word result?:word ok = result err =
   locals vec:Vector<SortResident> item:SortResident order:ResidentOrder policy:ref<ResidentOrder> i:word rev:word block:word h:word result_payload:owner
   call vector_init<SortResident> vec n ?
   set i 0
@@ -115,7 +125,7 @@ ready:
   ref.local policy order
   call phase 1 -> sort sort
 sort:
-  split.call selected_half vec cut policy which -> sorted refused
+  split.call selected_half vec cut policy which select_rank rank -> sorted refused
 sorted:
   set h 8
   jump output
@@ -138,4 +148,14 @@ failed:
   call drain_residents vec h -> aborted aborted
 aborted:
   return err
+end
+
+proc sort_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
+  call resident_history n cut which shape reverse forbidden 0 0 result ?
+  return ok
+end
+
+proc select_residents in n:word cut:word which:word shape:word reverse:word forbidden:word rank:word result?:word ok = result err =
+  call resident_history n cut which shape reverse forbidden 1 rank result ?
+  return ok
 end
