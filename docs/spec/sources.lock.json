@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "36fcf7a4b4f21ea0eb89d5e94bda7c2223911d9f",
+  "reviewed_commit": "13806a835d5f8f9cd1884ef40d858ae6d36241e4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1103,7 +1103,22 @@
     },
     {
       "path": "core/spec/examples/storage-mutable-child-swap.vive"
+    },
+    {
+      "path": "core/Vive/Values/FieldProjection.lean"
+    },
+    {
+      "path": "core/spec/examples/scalar-field-owner.vive"
+    },
+    {
+      "path": "core/spec/examples/scalar-field-snapshot.vive"
+    },
+    {
+      "path": "core/spec/examples/scalar-field-private.vive"
+    },
+    {
+      "path": "core/spec/examples/scalar-field-extent-clash.vive"
     }
   ],
-  "review_reason": "Reviewed disjoint scalar copy and checked mutable-child swap on the preserving source, including the raw C0 types, procedure exits and host-view declarations in IR/Declarations. The paired reference keeps the newer model and Surface provider boundaries."
+  "review_reason": "Reviewed checked scalar field snapshots on public contract 64, including record/layout precedence, the two source-located refusals and the retained-owner receiver."
 }

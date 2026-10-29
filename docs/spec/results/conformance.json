@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.62",
-  "contract_revision": 64,
+  "edition": "0.1-draft.63",
+  "contract_revision": 65,
   "passed": true,
-  "git_base": "36fcf7a4b4f21ea0eb89d5e94bda7c2223911d9f",
-  "reviewed_core_revision": "36fcf7a4b4f21ea0eb89d5e94bda7c2223911d9f",
+  "git_base": "19e55a7dd784268274d80a19bb7602e312a538d1",
+  "reviewed_core_revision": "13806a835d5f8f9cd1884ef40d858ae6d36241e4",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -63,6 +63,9 @@
     "core/spec/examples/ordered-hash-refusal.vive",
     "core/bench/ieee/boundary.vive",
     "core/bench/scalar-inputs/inputs.vive",
+    "core/spec/examples/scalar-field-snapshot.vive",
+    "core/spec/examples/scalar-field-private.vive",
+    "core/spec/examples/scalar-field-extent-clash.vive",
     "core/spec/examples/owning-floating.vive",
     "core/spec/examples/owning-floating.vive",
     "core/bench/optimizer/bit-counts/words.vive",
@@ -485,6 +488,24 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "scalar-field-snapshot",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "scalar-field-private",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "scalar-field-extent-clash",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     },
     {
       "id": "owning-floating-admission",
