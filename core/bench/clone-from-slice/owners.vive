@@ -10,9 +10,8 @@ next:
 assign:
   call assign_item old original mode else stopped
   drop original
-  call slice_clone_from_put<FillItem> source visit old scan -> advanced put_retry
-put_retry:
-  call slice_clone_from_put<FillItem> source visit old scan -> advanced put_retry
+put:
+  call slice_clone_from_put<FillItem> source visit old scan -> advanced put
 advanced:
   add visits visits 1
   jump next
@@ -45,7 +44,7 @@ done:
   return ok
 end
 
-private proc table in n:word base:word vec?:Vector<FillItem> ok n base vec err n base
+private proc table in n:word val base:word vec?:Vector<FillItem> ok n base vec err n base
   locals i:word tag:word item:FillItem h:word
   buffer.init vec n else refused
   set i 0
@@ -91,7 +90,7 @@ failed:
 end
 
 proc clone_case in out:mutbytes n:word m:word first:word stop:word halt:word mode:word result?:word ok = result err =
-  locals dest:Vector<FillItem> inputs:Vector<FillItem> source:slice<FillItem> edge:word visits:word index:word dest_start:word source_start:word
+  locals dest:Vector<FillItem> inputs:Vector<FillItem> source:slice<FillItem> edge:word visits:word dest_start:word source_start:word
   call table n 2000 dest ?
   call table m 1000 inputs else release_dest
   slice.open source inputs 0 m else release_both
