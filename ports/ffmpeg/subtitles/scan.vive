@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/ascii_signed.vive
+import ../../../core/std/ascii_unsigned.vive
+
+# FFmpeg's scanf integer conversions can preserve errno (0), clear it (1),
+# or report range (2). A failed numeric field at end of input, including a
+# whitespace-only suffix, clears it. A sign without a digit is a match failure.
+proc subtitle_scan_decimal in src:bytes pos:word signed:word max:word continues:word state:word value:word ok = err =
+  locals next?:word number?:word overflow?:word at:word c:word
+  eq signed 0 -> unsigned signed_field
+unsigned: call ascii_unsigned_decimal src pos max next number overflow ?
+  jump check
+signed_field: call ascii_signed src pos 10 next number overflow ?
+check: lt pos next -> matched failed
+failed: set at pos
+  call ascii_skip_space src pos at ?
+  bytes.load c src at else empty
+  eq c 0 else error
+empty: set state 1
+error: return err
+matched: set pos next
+  set value number
+  eq overflow 0 else range
+  return ok
+# A scanf field ending exactly at EOF caches the pre-conversion errno.
+# Reading the next literal or raw character at that EOF restores that value.
+range: eq continues 0 -> report following
+following: bytes.load c src pos else done
+  eq c 0 -> done report
+report: set state 2
+done: return ok
+end
+
+proc subtitle_scan_literal in src:bytes pos:word want:word ok = err =
+  locals c:word
+  bytes.load c src pos ?
+  eq c want ?
+  add pos pos 1
+  return ok
+end

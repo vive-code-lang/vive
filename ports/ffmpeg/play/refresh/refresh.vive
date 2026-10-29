@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import ../clock/clock.vive
+
+private proc refresh_finite in bits:word ok = err =
+  locals magnitude:word
+  and magnitude bits 0x7fffffffffffffff
+  lt magnitude 0x7ff0000000000000 ?
+  return ok
+end
+
+# State 0 waits, 1 advances, and 2 advances and rebases a lagging timer.
+proc play_refresh_schedule in timer:word delay:word now:word remaining:word next_timer?:word next_remaining?:word state?:word ok = next_timer next_remaining state err =
+  locals base:f64 step:f64 time:f64 deadline:f64 difference:f64 due:word elapsed:word left_key:word right_key:word
+  call refresh_finite timer ?
+  call refresh_finite delay ?
+  call refresh_finite now ?
+  fp.from_bits base timer
+  fp.from_bits step delay
+  fp.from_bits time now
+  fp.add deadline base step
+  fp.bits due deadline
+  set left_key 0
+  set right_key 0
+  call play_key now left_key ?
+  call play_key due right_key ?
+  lt left_key right_key -> wait advance
+wait: call refresh_finite remaining ?
+  fp.sub difference deadline time
+  fp.bits elapsed difference
+  call play_key remaining left_key ?
+  call play_key elapsed right_key ?
+  select.lt next_remaining left_key right_key remaining elapsed
+  set next_timer timer
+  set state 0
+  return ok
+advance: call play_key delay left_key ?
+  lt 0x8000000000000000 left_key -> check_lag normal
+check_lag: fp.sub difference time deadline
+  fp.bits elapsed difference
+  call play_key elapsed left_key ?
+  # AV_SYNC_THRESHOLD_MAX, 0.1 seconds.
+  lt 0xbfb999999999999a left_key -> rebase normal
+normal: set next_remaining remaining
+  set next_timer due
+  set state 1
+  return ok
+rebase: set next_remaining remaining
+  set next_timer now
+  set state 2
+  return ok
+end
+
+# A single step always presents. A negative framedrop policy permits a late
+# discard only when video is following another master.
+proc play_refresh_drop in step:word policy:word video_master:word now:word timer:word duration:word drop?:word ok = drop err =
+  locals base:f64 span:f64 deadline:f64 expiry:word time_key:word limit_key:word
+  eq step 0 -> configured keep
+configured: eq policy 0 -> keep mode
+mode: lt policy 0x8000000000000000 -> compare automatic
+automatic: eq video_master 0 -> compare keep
+compare: call refresh_finite now ?
+  call refresh_finite timer ?
+  call refresh_finite duration ?
+  fp.from_bits base timer
+  fp.from_bits span duration
+  fp.add deadline base span
+  fp.bits expiry deadline
+  set time_key 0
+  set limit_key 0
+  call play_key now time_key ?
+  call play_key expiry limit_key ?
+  select.lt drop limit_key time_key 1 0
+  return ok
+keep: set drop 0
+  return ok
+end

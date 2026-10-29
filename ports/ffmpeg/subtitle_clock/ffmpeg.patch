@@ -1,0 +1,68 @@
+--- a/configure
++++ b/configure
+@@ -278,4 +278,5 @@
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-subtitle-clock use checked RealText/SubViewer demuxing [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+@@ -2085,4 +2086,5 @@
+     libsmbclient
+     libsnappy
++    libvive_subtitle_clock
+     libsoxr
+     libspeex
+@@ -7371,4 +7373,6 @@
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_subtitle_clock && { require libvive_subtitle_clock subtitle_clock.h vive_realtext_clock -lvive_subtitle_clock;
++    avformat_extralibs="$avformat_extralibs libvive_subtitle_clock_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+--- a/libavformat/realtextdec.c
++++ b/libavformat/realtextdec.c
+@@ -25,4 +25,5 @@
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "demux.h"
+@@ -37,4 +38,8 @@
+ } RealTextContext;
+ 
++#if CONFIG_LIBVIVE_SUBTITLE_CLOCK
++#define VIVE_CLOCK_REALTEXT
++#include <subtitle_clock_adapter.h>
++#else
+ static int realtext_probe(const AVProbeData *p)
+ {
+@@ -133,4 +138,6 @@
+ }
+ 
++#endif
++
+ const FFInputFormat ff_realtext_demuxer = {
+     .p.name         = "realtext",
+--- a/libavformat/subviewerdec.c
++++ b/libavformat/subviewerdec.c
+@@ -25,4 +25,5 @@
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "demux.h"
+@@ -38,4 +39,7 @@
+ } SubViewerContext;
+ 
++#if CONFIG_LIBVIVE_SUBTITLE_CLOCK
++#include <subtitle_clock_adapter.h>
++#else
+ static int subviewer_probe(const AVProbeData *p)
+ {
+@@ -186,4 +190,6 @@
+     return res;
+ }
++
++#endif
+ 
+ const FFInputFormat ff_subviewer_demuxer = {
