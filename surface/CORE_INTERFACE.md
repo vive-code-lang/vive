@@ -446,6 +446,8 @@ tool-failure classification. No diagnostic-text heuristic upgrades them to a
 source rejection. This changes no source admission, custody or host ABI.
 
 The Surface transport and CLI controls are implemented in
-[test_core_rejections.py](tests/test_core_rejections.py). Combined native and
-interpreted query qualification awaits Core's published status implementation;
-mocked process results do not establish that upstream behavior.
+[test_core_rejections.py](tests/test_core_rejections.py). The [actual combined qualification](../docs/research/results/declaration-status.json)
+now passes 31 Core/Surface/context receipts at matching `a2b606b8` tools,
+including the unsafe pre-settlement LateAck provider, both query engines,
+missing input/import and preservation of previous output/map artifacts.
+The unit failure controls remain separate from those process observations.

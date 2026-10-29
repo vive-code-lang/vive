@@ -22,6 +22,24 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+**Active checkpoint:** The stored-owner model passes 12 histories, 27 checkpoints
+and 13 misuses, detecting nine incorrect policies. Its ordinary Core native
+control passes 18 observations plus 18 wrong-value control calls at `bbe75b8d`;
+fresh `fd5d77fb` tools preserve all receipts after incoming Core changes.
+The [status integration](../docs/research/results/declaration-status.json) also
+passes 31 real Core/Surface/context commands at `a2b606b8`. Checked-source
+rejection now reports `S_CORE_REJECTED`; build/I/O/crash failures retain their
+tool category. Last full suite: 657 tests; two additional evidence checks pass.
+
+Core owns the paired specs/HTML, manifest, changelog and atlas after the accepted
+`abd76225` handback; its incoming D61/D62 changes are merged. The root AGENTS.md
+now requires every agent and publishing checkout to inspect new commit subjects,
+including delegated implementations. Publish and broadcast this checkpoint,
+then qualify a prospective stored-owner Surface control using the existing
+opaque-owner profile before adopting richer syntax. No stored owning sum has
+been admitted in Surface. Preserve exact evidence pins and complete-cost gates.
+
+
 **Latest checkpoint:** D60/C59 normal lexical admission is qualified at
 `bb7619c0`, replayed at `462e9907`, then rechecked at `2444a087` after Core's
 shared tables, scalar-call loops and signature extraction. Both 320/960

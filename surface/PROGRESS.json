@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "stored-owner-oracle-qualified-core-control-next",
-    "summary": "D60 published and paired paths returned to Core. Independent stored-owner corpus and model cover12histories/27checkpoints/13misuses and detect9incorrect policies. All648Surface tests pass; actual Core control and Surface storage connector are next, not implemented evidence.",
+    "status": "stored-owner-native-and-declaration-status-qualified",
+    "summary": "Stored-owner oracle and ordinary Core native control qualify at their recorded pins; latest Core replay preserves every observation. Real declaration rejection integration passes31commands. Core owns paired specs and atlas. Next qualify an existing opaque-owner Surface control before broader stored-sum syntax.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -306,9 +306,9 @@
       "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Qualify applicable library cases against fresh checked Core declarations and actual Reference/native receivers; keep inline-only cases separate",
-      "Design the smallest private stored-owner Surface connector only after independent Core observations and boundary review",
-      "Continue complete client/context and repair-cost reduction beyond minimum2x; paid authoring cohort remains stopped"
+      "Publish focused commits, including the strengthened all-agent Conventional Commit check, and confirm Discord receipts",
+      "Qualify a private Surface control through existing opaque-owner bindings; charge required provider wrappers and preserve constructor-refusal custody",
+      "Use current Core occupancy/call/return evidence in the proposed stored-owner boundary without extending its proof claims; whole-agent minimum2x remains open"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -859,7 +859,21 @@
       "full_unit_tests": 648,
       "core_native_execution": false,
       "surface_storage_admission": false,
-      "shared_paths_owner": "Core; handback accepted afterabd76225"
+      "shared_paths_owner": "Core; handback accepted afterabd76225",
+      "native_report": "docs/research/results/stored-choice-native.json",
+      "native_replay": "docs/research/results/stored-choice-reconciled.json",
+      "core_native_observations": 18,
+      "wrong_value_control_calls": 18,
+      "reference_execution": false
+    },
+    "declaration_status_qualification": {
+      "report": "docs/research/results/declaration-status.json",
+      "source_and_tools": "a2b606b8",
+      "actual_commands": 31,
+      "core_rejection_exit": 65,
+      "surface_rejection_exit": 2,
+      "surface_tool_error_exit": 3,
+      "artifact_preservation": true
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

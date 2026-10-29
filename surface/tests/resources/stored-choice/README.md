@@ -38,3 +38,27 @@ production constructor or physical event authentication.
 Next connect a separately implemented ordinary Core control. Public Surface lowering and physical resource adapters remain
 pending. No unit-only result can substitute for that integration gate. Count
 complete source, provider work and retrieval when comparing future syntax.
+
+
+## Ordinary Core native control
+
+The [six frozen physical cases](native-cases.json) project the library histories
+onto the original Core file/socket client. `core_control.py` queries its actual
+checked declarations through both engines, then exercises Clang O0, O2 and fatal
+ASan/UBSan. At `bbe75b8d`, all 18 ordinary observations pass. Eighteen calls to an
+admitted same-type wrong-value variant retain custody and allocation behavior;
+twelve successful paths expose its wrong result while refusal sentinels survive.
+The [retained receipts](../../../../docs/research/results/stored-choice-native.json)
+and [fresh replay](../../../../docs/research/results/stored-choice-reconciled.json)
+keep the old and new compiler pins. Matching `fd5d77fb` tools reproduce every
+command and observation after D61/D62 and incoming custody/backend changes.
+
+```sh
+.venv/bin/python surface/tests/resources/stored-choice/core_control.py \
+  --artifacts .local/stored-choice-native --lake /path/to/lake \
+  --core-tools-built-from HEAD
+```
+
+This checks the ordinary Core client with real Linux descriptors. The full 27
+model checkpoints, inline alternatives, Reference execution and a Surface storage
+connector still need separately qualified receivers. No timing was measured.
