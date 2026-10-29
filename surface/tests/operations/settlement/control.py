@@ -26,8 +26,11 @@ def main():
     parser.add_argument('--declared-results',action='store_true',help='qualify declared word order and exact transfer with the generation receiver')
     parser.add_argument('--source',choices=('inferred','explicit','generation','ambient'),help='parse an isolated experimental source candidate; public loader remains closed')
     parser.add_argument('--named-results',action='store_true',help='qualify the explicit named-result repair instead of the positional control')
+    parser.add_argument('--result-row',action='store_true',help='qualify the canonical named-result row')
     args=parser.parse_args()
-    if args.named_results and not args.source: parser.error('--named-results requires --source')
+    if (args.named_results or args.result_row) and not args.source: parser.error('result profiles require --source')
+    if args.named_results and args.result_row: parser.error('select one result profile')
+    result_mode='canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
     if args.ambient and args.generation: parser.error('--ambient and --generation are separate receivers')
     if args.ambient_refusal and not args.ambient: parser.error('--ambient-refusal requires --ambient')
     if args.declared_results and not (args.planned and args.generation):
@@ -52,6 +55,7 @@ def main():
         commands=[],observations={})
     if args.declared_results: report['source_kind']='internal declared-word generation plan'
     if args.source: report['source_kind']=('experimental named-result source: ' if args.named_results else 'experimental nested source: ')+args.source
+    if args.result_row: report['source_kind']='experimental canonical-result row: '+args.source
     if args.ambient_refusal: report['source_kind']+=' (forced helper refusal)'
     cases=json.loads((fixtures/'cases.json').read_text())
 
@@ -118,15 +122,16 @@ def main():
                     from surface.compiler.operation_source import probe
                     candidate=HERE/'nested/source'
                     if args.named_results: candidate=candidate/'named'
+                    if args.result_row: candidate=candidate/'row'
                     candidate=candidate/(args.source+'.vive')
                     authored=candidate.read_text()
                     if label=='claim-retired-after-reuse':
-                        old,new=('reused:1','reused:0') if args.named_results else ('return (1','return (0')
+                        old,new=('reused:1','reused:0') if args.named_results or args.result_row else ('return (1','return (0')
                         assert authored.count(old)==1
                         authored=authored.replace(old,new)
                     unit=probe(authored,CoreLibrary(path,interface,output_directory=directory),
                                source_name=str(candidate.relative_to(ROOT)),
-                               result_mode='named' if args.named_results else 'positional-control')
+                               result_mode=result_mode)
                     source,mappings=unit.emit()
                     (directory/'client.map.json').write_text(json.dumps(mappings,indent=2)+'\n')
                 else:

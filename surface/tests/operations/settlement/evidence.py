@@ -8,14 +8,15 @@ from surface.tests.operations.retire.evidence import commands, passed
 HERE=Path(__file__).resolve().parent
 
 
-def validate(record, *, generation=False, planned=False, ambient=False, ambient_refusal=False, declared_results=False, source=None, named_results=False):
+def validate(record, *, generation=False, planned=False, ambient=False, ambient_refusal=False, declared_results=False, source=None, named_results=False, result_row=False):
     assert __debug__, 'qualification requires assertions'
     assert record['status']=='passed' and not record['working_changes']
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
     assert record['source_revision']==record['core_tools_built_from']
     assert not (generation and ambient)
     assert not ambient_refusal or ambient
-    assert not named_results or source
+    assert not (named_results or result_row) or source
+    assert not (named_results and result_row)
     expected_kind=(('internal nested-call ambient-duty plan' if planned else
         'hand-Core ambient-duty settlement') if ambient else ('internal nested-call generation plan' if generation else
         'internal nested-call settlement plan') if planned else 'instrumented hand-Core generation holdout' if generation
@@ -27,6 +28,7 @@ def validate(record, *, generation=False, planned=False, ambient=False, ambient_
         assert source in ('inferred','explicit','generation','ambient') and planned and not declared_results
         assert generation==(source=='generation') and ambient==(source=='ambient')
         expected_kind=('experimental named-result source: ' if named_results else 'experimental nested source: ')+source
+        if result_row: expected_kind='experimental canonical-result row: '+source
     assert record['source_kind']==expected_kind+(' (forced helper refusal)' if ambient_refusal else '')
     fixtures=HERE/'generation' if generation else HERE
     corpus=json.loads((fixtures/'cases.json').read_text())

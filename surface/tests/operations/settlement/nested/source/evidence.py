@@ -9,14 +9,17 @@ from surface.tests.operations.retire.evidence import commands, passed
 HERE=Path(__file__).resolve().parent
 
 
-def validate_edits(record, *, named_results=False):
+def validate_edits(record, *, named_results=False, result_row=False):
     assert record['status']=='passed' and not record['working_changes']
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
     assert record['source_revision']==record['core_tools_built_from']
     assert record['native_execution'] is False and record['public_surface_nesting'] is False
-    if named_results:assert record['source_form']=='named-success-results'
+    assert not (named_results and result_row)
+    if result_row:assert record['source_form']=='canonical-result-row'
+    elif named_results:assert record['source_form']=='named-success-results'
     else:assert 'source_form' not in record
-    corpus=json.loads(((HERE/'named' if named_results else HERE)/'provider-edits.json').read_text())
+    sources=HERE/'row' if result_row else HERE/'named' if named_results else HERE
+    corpus=json.loads((sources/'provider-edits.json').read_text())
     receipts=commands(record,'label');wanted=set();queries={};contracts=[];refusals=[]
 
     def row(label,argv,code=0):

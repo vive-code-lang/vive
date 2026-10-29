@@ -22,6 +22,7 @@ def main():
     parser.add_argument('--lake',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
     parser.add_argument('--named-results',action='store_true',help='use the explicit named-result source controls')
+    parser.add_argument('--result-row',action='store_true',help='use the canonical result-row source controls')
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
@@ -29,12 +30,15 @@ def main():
     assert revision==tools,'qualify matching source and tools'
     status=['git','status','--porcelain','--','surface/compiler','surface/tests/operations/settlement','core']
     changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines();assert not changes
-    sources=HERE/'named' if args.named_results else HERE
+    if args.named_results and args.result_row:parser.error('select one result profile')
+    result_mode='canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
+    sources=HERE/'row' if args.result_row else HERE/'named' if args.named_results else HERE
     corpus=json.loads((sources/'provider-edits.json').read_text())
     report=dict(status='running',source_revision=revision,core_tools_built_from=tools,
                 working_changes=changes,commands=[],source_rejections=[],contracts=[],
                 native_execution=False,public_surface_nesting=False,limits=corpus['limits'])
     if args.named_results:report['source_form']='named-success-results'
+    if args.result_row:report['source_form']='canonical-result-row'
 
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
@@ -64,6 +68,7 @@ def main():
         renamed=renamed.replace('close_ticket','close_ready')
         changed_mask=renamed.replace('err slot stamp','err slot ticket stamp')
         original_return='return (reused:1, following:value);' if args.named_results else 'return (1, value);'
+        if args.result_row:original_return='return (reused:1, revision:value);'
         assert authored.count(original_return)==1
         repaired=authored.replace(original_return,'drop(stamp); '+original_return)
         explicit=repaired.replace('core.close_ready()','core.close_ready(ready:next)')
@@ -81,7 +86,7 @@ def main():
 
             def unit(source,interface):
                 return probe(source,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive',
-                             result_mode='named' if args.named_results else 'positional-control')
+                             result_mode=result_mode)
 
             def check(stage,source=None,interface=None,contract=None,expected=0):
                 if source is not None:
