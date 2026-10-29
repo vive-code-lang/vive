@@ -51,6 +51,8 @@ def main():
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--source', choices=('selector', 'explicit-exits'),
+                        help='parse an isolated frozen source; normal CLI must still reject it')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute(); lean = lake.with_name('lean')
@@ -65,11 +67,14 @@ def main():
         route='internal explicit-input plan; not public Surface source', public_admission=False,
         physical_adapter=False, commands=[], contracts={}, variants=corpus['receiver_variants'],
         environment=ENVIRONMENT, counts=dict(reference=0, native=0), limits=corpus['limits'])
+    if args.source:
+        report.update(route='isolated parsed lexical source; not public Surface source',
+                      source_kind=args.source, source_maps={})
 
     def save():
         tmp = out / 'report.tmp'; tmp.write_text(json.dumps(report, indent=2) + '\n'); tmp.replace(out / 'report.json')
 
-    def run(label, argv, *, stdin=None, export=False):
+    def run(label, argv, *, stdin=None, export=False, expected=0):
         process = subprocess.run(list(map(str, argv)), input=stdin, cwd=ROOT, text=True, capture_output=True,
             timeout=180, env={**os.environ, **ENVIRONMENT, 'LEAN_PATH': str(CORE / '.lake/build/lib/lean')})
         norm = lambda s: s.replace(str(out), '$RUNS').replace(str(lake), '$LAKE').replace(str(lean), '$LEAN').replace(str(ROOT), '$VIVE_ROOT')
@@ -78,8 +83,9 @@ def main():
         if stdin is not None: row['stdin'] = stdin
         if export: row.update(stdout='Generated C remains outside Git.', stdout_bytes=len(process.stdout.encode()))
         report['commands'].append(row); save()
-        assert process.returncode == 0 and not process.stderr, (label, process.stdout, process.stderr)
-        return process.stdout
+        assert process.returncode == expected, (label, process.stdout, process.stderr)
+        assert not process.stderr if expected == 0 else not process.stdout and process.stderr
+        return process.stdout if expected == 0 else process.stderr
 
     save()
     try:
@@ -110,12 +116,30 @@ def main():
                 query = json.loads(run(key + '-query', [ROOT / 'surface/vive', 'core-api', path,
                     '--core-query', 'compiled', '--lake', lake]))
                 assert not {'fixture_ready', 'decode_ack', 'decode_target'} & {p['name'] for p in query['procedures']}
-                plan = derive(CoreLibrary(path, query), **deepcopy(corpus['plan']))
-                for edge in ('entry', 'ok', 'err'):
-                    assert list(plan.boundary.roles(edge)) == corpus['expected'][edge]
-                report['contracts'][key] = [vars(f) for f in plan.boundary.formals]
-                client = 'import storage\nimport provider.vive\n' + emit_private(plan, 'finish_read')
-                client += '\n' + (HERE / 'wrapper.vive.inc').read_text()
+                library = CoreLibrary(path, query, output_directory=directory)
+                wrapper = (HERE / 'wrapper.vive.inc').read_text()
+                if args.source:
+                    from surface.compiler.operation_lexical_source import probe
+                    authored = (HERE / 'source' / (args.source + '.vive')).read_text()
+                    candidate = directory / 'candidate.vive'; candidate.write_text(authored)
+                    refusal = json.loads(run(key + '-public-refusal', [ROOT / 'surface/vive', 'check', candidate,
+                        '--core-library', path, '--core-query', 'compiled', '--lake', lake], expected=2))
+                    assert refusal['diagnostic']['code'] == 'S_SYNTAX'
+                    source = probe(authored, library, source_name='candidate.vive')
+                    boundary = json.loads((HERE / 'source/boundary.json').read_text())['formals']
+                    assert source.contract()['roles'] == boundary
+                    client, report['source_maps'][key] = source.emit()
+                    report['contracts'][key] = source.contract()
+                    old = 'call surface_finish_read slot both target ack kind payload identity receipt'
+                    assert wrapper.count(old) == 1
+                    wrapper = wrapper.replace(old, 'call surface_finish slot both target ack identity kind payload receipt')
+                else:
+                    plan = derive(library, **deepcopy(corpus['plan']))
+                    for edge in ('entry', 'ok', 'err'):
+                        assert list(plan.boundary.roles(edge)) == corpus['expected'][edge]
+                    report['contracts'][key] = [vars(f) for f in plan.boundary.formals]
+                    client = 'import storage\nimport provider.vive\n' + emit_private(plan, 'finish_read')
+                client += '\n' + wrapper
             (directory / 'client.vive').write_text(client)
             entry = directory / 'entry.vive'
             entry.write_text('import provider.vive\nimport client.vive\n' + (PEER / 'entry.vive.in').read_text())
@@ -123,7 +147,8 @@ def main():
             trace = (PEER / 'Trace.lean').read_text()
             if key != 'hand-core':
                 assert trace.count('findProc checked "finish_read"') == 1
-                trace = trace.replace('findProc checked "finish_read"', 'findProc checked "surface_finish_read"')
+                selected = 'surface_finish' if args.source else 'surface_finish_read'
+                trace = trace.replace('findProc checked "finish_read"', 'findProc checked "' + selected + '"')
             (directory / 'Trace.lean').write_text(trace)
             want_reference, want_native = expected_rows(base, variant)
             reference = run(key + '-reference', [lean, '--run', directory / 'Trace.lean', entry])
@@ -139,7 +164,7 @@ def main():
                 assert native == want_native, (key, profile)
                 report['counts']['native'] += len(native.splitlines())
         assert all(contract == report['contracts']['baseline'] for contract in report['contracts'].values())
-        report['status'] = 'passed'; save(); print('PASS internal lexical plan:', report['counts'])
+        report['status'] = 'passed'; save(); print('PASS:', report['route'], args.source, report['counts'])
     except BaseException:
         report['status'] = 'failed'; save(); raise
 
