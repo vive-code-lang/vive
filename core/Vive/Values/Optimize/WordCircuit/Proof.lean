@@ -274,3 +274,38 @@ theorem ordered_fold (value : Lane → UInt32) (xs ys : List Lane) :
   rw [foldl_sum, UInt32.zero_add, ordered_sum]
 
 end Vive.Values.WordCircuit.Normalize
+
+namespace Vive.Std.Sha1
+
+/-- At round `t`, the ring represents the previous sixteen words of the
+    unbounded message schedule. This names exactly the slots the checked
+    compressor may still read. -/
+def Recent [Inhabited α] (ring : Array α) (schedule : Nat → α) (t : Nat) : Prop :=
+  ∀ j, t - 16 ≤ j → j < t → ring[j%16]! = schedule j
+
+theorem schedule_reads [Inhabited α] {ring : Array α} {schedule : Nat → α} {t : Nat}
+    (full : 16 ≤ t) (recent : Recent ring schedule t) :
+    ring[t%16]! = schedule (t-16) ∧ ring[(t-3)%16]! = schedule (t-3) ∧
+    ring[(t-8)%16]! = schedule (t-8) ∧ ring[(t-14)%16]! = schedule (t-14) := by
+  have h : (t-16)%16 = t%16 := by omega
+  exact ⟨h ▸ recent (t-16) (by omega) (by omega), recent _ (by omega) (by omega),
+    recent _ (by omega) (by omega), recent _ (by omega) (by omega)⟩
+
+/-- Writing the new schedule word overwrites the oldest entry and preserves
+    the other fifteen, including the ring exposed after the last round. -/
+theorem advance_ring [Inhabited α] {ring : Array α} {schedule : Nat → α} {t : Nat}
+    (size : ring.size = 16) (full : 16 ≤ t) (recent : Recent ring schedule t) :
+    Recent (ring.set! (t%16) (schedule t)) schedule (t+1) := by
+  intro j lower upper
+  have bounded : j%16 < ring.size := by omega
+  have updated : j%16 < (ring.set! (t%16) (schedule t)).size := by simpa using bounded
+  rw [getElem!_pos (ring.set! (t%16) (schedule t)) (j%16) updated]
+  by_cases last : j = t
+  · subst j
+    simp
+  · have distinct : t%16 ≠ j%16 := by omega
+    have kept : (ring.set! (t%16) (schedule t))[j%16]'updated = ring[j%16]'bounded :=
+      Array.getElem_setIfInBounds_ne bounded distinct
+    exact kept.trans ((getElem!_pos ring (j%16) bounded).symm.trans (recent j (by omega) (by omega)))
+
+end Vive.Std.Sha1

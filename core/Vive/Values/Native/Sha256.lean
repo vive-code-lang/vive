@@ -1,4 +1,4 @@
-import Vive.Values.Native.Instructions
+import Vive.Values.Native.WordBlocks
 
 /-! Render the hardware entry and complete-block consumer for an accepted word circuit. -/
 namespace Vive.Values.Native
@@ -7,9 +7,7 @@ open Instructions
 open Target (clangX86Speed)
 
 def Sha256Plan.header (plan : Sha256Plan) : String :=
-  String.intercalate "\n" ["#if " ++ clangX86Speed, "#define VV_SHA256_TRY " ++ plan.attempt,
-    "#define VV_SHA256_BLOCK " ++ plan.block, "#include \"vive_sha256_block.h\"",
-    "#undef VV_SHA256_BLOCK", "#undef VV_SHA256_TRY", "#endif"]
+  plan.toBlockSymbols.header "SHA256" "vive_sha256_block.h"
 
 def Sha256Plan.tableDefinition (plan : Sha256Plan) : String :=
   let words := String.intercalate "," (plan.constants.toList.map (toString ·.toNat))
