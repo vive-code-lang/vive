@@ -1,0 +1,56 @@
+import storage
+
+private record Node<T> payload:T children:slots<Node<T>>
+
+# Store the depth in each owned payload. The single child occupies slot two.
+private proc chain in depth:word tree?:Node<owner> ok = tree err =
+  locals payload:owner children:slots<Node<owner>> child:Node<owner> smaller:word
+  owner.from payload depth ?
+  slots.init children 3 else no_children
+  eq depth 0 -> finish descend
+descend: sub smaller depth 1
+  call chain smaller child else no_child
+  slots.put children 2 child else no_slot
+finish: pack tree payload children
+  return ok
+no_slot: drop child
+no_child: drop children
+no_children: drop payload
+  return err
+end
+
+# A transfer returns the child's payload and releases the remaining descendants.
+# An empty or out-of-range slot leaves the original parent available to drop.
+proc detach in depth:word at:word out?:word ok = out err =
+  locals tree:Node<owner> child:Node<owner> payload:owner children:slots<Node<owner>>
+  call chain depth tree ?
+  unpack tree payload children
+  slots.take children at child else absent
+  pack tree payload children
+  drop tree
+  unpack child payload children
+  owner.load out payload 0 else unread
+  drop children
+  drop payload
+  return ok
+unread: drop children
+  drop payload
+  return err
+absent: pack tree payload children
+  drop tree
+  return err
+end
+
+# The wrapper stores its type argument only behind a slot descriptor.
+private record Shelf<T> cells:slots<T>
+private record Wrapped shelf:Shelf<Wrapped> value:word
+
+proc wrapped in value:word out?:word ok out err value
+  locals cells:slots<Wrapped> shelf:Shelf<Wrapped> node:Wrapped
+  slots.init cells 0 ?
+  pack shelf cells
+  pack node shelf value
+  unpack node shelf out
+  drop shelf
+  return ok
+end

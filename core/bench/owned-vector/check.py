@@ -22,6 +22,25 @@ def run(*args):
 
 
 REJECTED = {
+    "inline_recursive_layout": ("cyclic record layout", """
+        record Inline<T> item:T
+        record Invalid child:Inline<Invalid>
+        proc bad in - ok - err -
+          return ok
+        end"""),
+    "expanding_indirection": ("unbounded type specialization", """
+        record First<T> peers:slots<Second<buffer<T>>>
+        record Second<T> peers:slots<First<T>>
+        proc bad in - ok - err -
+          return ok
+        end"""),
+    "recursive_resource_drop": ("has no implicit disposer", """
+        resource Lease id:word
+        record Node<T> children:slots<Node<T>> item:T
+        proc bad in tree:Node<Lease> ok - err -
+          drop tree
+          return ok
+        end"""),
     "unknown_alias_argument": ("unknown record 'MisspelledRecord'", """
         type SelectWord<T> = word
         proc bad in x:SelectWord<MisspelledRecord> ok x err x
@@ -135,6 +154,15 @@ def check_native(backend, temp, sanitize):
     run(cc, *flags, "-I", CORE / "runtime", HERE / "runtime_check.c", "-o", runtime)
     run(runtime)
     print("runtime: zero-size allocation, overflow, refused growth and relocation passed")
+    units = []
+    for name in ("detach", "wrapped"):
+        unit = temp / (name + ".c")
+        unit.write_text(run(backend, "export", HERE / "recursive.vive", name, "vive_" + name))
+        units.append(unit)
+    binary = temp / "recursive"
+    run(cc, *flags, "-I", CORE / "runtime", *units, HERE / "recursive_driver.c", "-o", binary)
+    run(binary)
+    print("native: recursive child transfers, retained refusals and generic slot wrappers passed")
 
 
 def main():
