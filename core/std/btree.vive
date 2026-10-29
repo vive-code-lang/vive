@@ -2099,3 +2099,95 @@ retry:
   pack scan cur head removed
   return err
 end
+
+# A read-only predicate leaves the whole pair in its slot until removal.
+private record BTreeReadVisit<K,V> scan:BTreeRetain<K,V> slot:word
+
+proc btree_retain_read_next<K,V> in scan:BTreeRetain<K,V> visit?:BTreeReadVisit<K,V> ok visit err scan
+  locals cur:BTreeCursor<K,V> tree:BTreeMap<K,V> path:owner depth:word reverse:word head:word removed:word slot:word view:ref<BTreeMap<K,V>> nodes:ref<owner>
+  unpack scan cur head removed
+  unpack cur tree path depth reverse
+  set slot 0
+  ref.local view tree
+  ref.field nodes view nodes
+  call tree_advance nodes path depth reverse slot else exhausted
+  drop nodes
+  drop view
+  pack cur tree path depth reverse
+  pack scan cur head removed
+  pack visit scan slot
+  return ok
+exhausted:
+  drop nodes
+  drop view
+  pack cur tree path depth reverse
+  pack scan cur head removed
+  return err
+end
+
+proc btree_retain_read_key<K,V> in visit:ref<BTreeReadVisit<K,V>> key?:ref<K>@visit ok = key err =
+  locals scan:ref<BTreeRetain<K,V>> cur:ref<BTreeCursor<K,V>> tree:ref<BTreeMap<K,V>> entries:ref<slots<KeyValue<K,V>>> item:ref<KeyValue<K,V>> at:ref<word> slot:word
+  ref.field at visit slot
+  ref.word slot at
+  drop at
+  ref.field scan visit scan
+  ref.field cur scan cursor
+  ref.field tree cur tree
+  ref.field entries tree entries
+  slots.borrow item entries slot else missing
+  ref.field key item key
+  drop item
+  drop entries
+  drop tree
+  drop cur
+  drop scan
+  return ok
+missing:
+  drop entries
+  drop tree
+  drop cur
+  drop scan
+  return err
+end
+
+proc btree_retain_read_keep<K,V> in visit:BTreeReadVisit<K,V> scan?:BTreeRetain<K,V> ok scan err visit
+  locals cur:BTreeCursor<K,V> head:word removed:word path:owner depth:word reverse:word slot:word tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
+  unpack visit scan slot
+  unpack scan cur head removed
+  unpack cur tree path depth reverse
+  unpack tree nodes entries links root top_node free_node top free
+  owner.store links slot head else failed
+  add head slot 1
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth reverse
+  pack scan cur head removed
+  return ok
+failed:
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth reverse
+  pack scan cur head removed
+  pack visit scan slot
+  return err
+end
+
+proc btree_retain_read_take<K,V> in visit:BTreeReadVisit<K,V> item?:KeyValue<K,V> scan?:BTreeRetain<K,V> ok item scan err visit
+  locals cur:BTreeCursor<K,V> head:word removed:word path:owner depth:word reverse:word slot:word tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
+  unpack visit scan slot
+  unpack scan cur head removed
+  unpack cur tree path depth reverse
+  unpack tree nodes entries links root top_node free_node top free
+  owner.store links slot free else failed
+  slots.take entries slot item else failed
+  add free slot 1
+  set removed 1
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth reverse
+  pack scan cur head removed
+  return ok
+failed:
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth reverse
+  pack scan cur head removed
+  pack visit scan slot
+  return err
+end
