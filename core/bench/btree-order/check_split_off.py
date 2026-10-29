@@ -69,7 +69,7 @@ def run(kind, out, rust):
     entry = 'split_off_'+kind
     (out/'unit.c').write_bytes(sp.check_output([BIN/'nativeC', 'export', SOURCE, entry, 'vive_entry_probe']))
     cc = os.getenv('CC', 'cc')
-    for name, flags in [('native', []), ('trace', ['-DTRACE'])]:
+    for name, flags in [('native', []), ('trace', ['-DTRACE', '-DVIVE_OWNER_TRACE_CAPACITY=1024'])]:
         sp.run([cc, '-O2', '-std=c11', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                 '-I', CORE/'runtime', '-I', out, *flags, HERE/'recover_host.c', '-o', out/name], check=True)
 
@@ -109,11 +109,10 @@ def run(kind, out, rust):
                 pivot_id = ids[tags[0]]
                 assert len(ids) == len(events) and len(set(ids.values())) == len(ids)
                 assert all(size == 8 for _,size,_ in events) and max(ids.values()) == pivot_id
-                # An empty side needs no destination storage. If there are no
-                # keys below q, the lower cursor alone resolves the partition.
-                reads = 0 if n == 0 else 1 if q <= 1 else 2
+                # Rank walks existing nodes without scratch. Only a nonempty
+                # destination obtains its three backing allocations.
                 reserves = 3 if 1 < q <= 2*n-1 else 0
-                assert calls-pivot_id-1 == reads+reserves, (case,pivot_id,calls)
+                assert calls-pivot_id-1 == reserves, (case,pivot_id,calls)
                 denied_rows = native(out/'trace', [(*case,d) for d in range(calls+1)])
                 for deny, row in enumerate(denied_rows):
                     print(*case, deny, row, sep='\t', file=journal)
@@ -132,9 +131,43 @@ def run(kind, out, rust):
                         split_refused += 1
                     if shape == 2 and rev == 1 and q == n and deny in (0,pivot_id,pivot_id+1,calls-1):
                         reference(case, deny, 'ok' if ok else 'err', digest if ok else None)
+    # Exercise both orientations of the linear path on multi-level trees.
+    # The destination reserves three arrays; denying any of them must leave
+    # every old allocation reachable through the original input.
+    large = []
+    for n in (129,257):
+        boundary = max(64, 3*(n//8))
+        counts = {n//2, n//2+1}
+        for side in (boundary-1,boundary,boundary+1):
+            counts.update((side,n-side))
+        large.extend((n,2*count,shape,back) for count,shape,back
+                     in product(sorted(counts),(0,2),(0,1)))
+    large_originals = large_denials = 0
+    with (out/'large-custody.tsv').open('w') as journal:
+        original = native(out/'trace', [(*case,-1) for case in large])
+        stock_large = sp.check_output([rust,'split-'+kind], input=''.join(
+            ' '.join(map(str,c))+'\n' for c in large), text=True).splitlines()
+        for case, line, stock_digest in zip(large,original,stock_large,strict=True):
+            ok, digest, calls, events = trace_row(line)
+            expected, tags = model(kind,case)
+            assert ok and digest == int(stock_digest) == expected
+            assert [e[2] for e in events] == tags
+            ids = {tag: attempt for attempt,size,tag in events}
+            assert len(set(ids.values())) == len(events) and all(e[1]==8 for e in events)
+            assert calls == ids[tags[0]] + 4
+            large_originals += len(events)
+            print(*case, -1, line, sep='\t', file=journal)
+            for denied, fault in zip(range(calls-3,calls), native(out/'trace',
+                    [(*case,d) for d in range(calls-3,calls)]), strict=True):
+                ok, got, _, actual = trace_row(fault)
+                before, order = model(kind,case,refused=True)
+                assert (ok, got) == (1, before) and actual == [(ids[k],8,k) for k in order]
+                print(*case, denied, fault, sep='\t', file=journal)
+                large_denials += 1
     (out/'reference.json').write_text(json.dumps(refs, indent=2)+'\n')
     return dict(normal=len(cases), references=len(refs), traced_controls=normal,
-                setup_refusals=setup_refused, original_tree_after_refusal=split_refused)
+                setup_refusals=setup_refused, original_tree_after_refusal=split_refused,
+                large_controls=len(large), large_originals=large_originals, large_denials=large_denials)
 
 
 def main():
