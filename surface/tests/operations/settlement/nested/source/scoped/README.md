@@ -23,7 +23,8 @@ form. There is no search among imports, providers, values, tasks or global names
 The declaration still supports only one provider; richer module composition is
 separate work. A bare call equal to the private Surface entry name rejects;
 qualify it when the intention is a same-named Core procedure. Intrinsic `drop`
-keeps its existing grammar; a provider procedure of that name needs qualification.
+and `exchange` keep their existing grammar; a provider procedure with either
+name needs qualification (`core.drop()` or `core.exchange()`).
 Local words are not callable and cannot change this provider binding.
 
 Fresh checked metadata still determines procedure visibility, complete slots,

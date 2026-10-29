@@ -52,6 +52,19 @@ class OperationProviderScope(unittest.TestCase):
         unit=scoped(fixed,self.library());self.assertIn('  call finish ',unit.emit()[0])
         self.assertEqual(unit.plan.boundary.roles('ok'),('slot','first','second'))
 
+    def test_provider_names_matching_intrinsics_require_qualification(self):
+        for name in ('drop','exchange'):
+            interface=deepcopy(self.interface)
+            helper=deepcopy(next(p for p in interface['procedures'] if p['name']=='close_ready'))
+            helper.update(name=name,formals=[helper['formals'][0]])
+            interface['procedures'].append(helper)
+            source=self.corpus['accepted']['short'].replace('fixture_choice()',name+'()')
+            with self.subTest(name=name),self.assertRaises(Diagnostic):scoped(source,self.library(deepcopy(interface)))
+            repaired=source.replace(name+'()','core.'+name+'()')
+            unit=scoped(repaired,self.library(interface))
+            self.assertIn('  call '+name+' ',unit.emit()[0])
+            self.assertEqual(unit.plan.boundary.roles('ok'),('slot','first','second'))
+
     def test_unrelated_declarations_and_noncallable_locals_cannot_rebind_calls(self):
         source=self.corpus['accepted']['short']
         interface=deepcopy(self.interface);interface['procedures'].reverse()
