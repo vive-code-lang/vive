@@ -71,12 +71,14 @@ extra:
   call ticket id item else stop_early
   call vector_extend_within_put<Ticket> edit item -> bad_advance reclaimed
 reclaimed:
+  drop id
   call pay item id -> finish finish
 finish:
   call vector_extend_within_finish<Ticket> edit vec else stop_early
   set code 1
   jump drain
 bad_original:
+  drop id
   call pay item id -> no_ticket no_ticket
 no_ticket:
   set code 4
@@ -93,6 +95,7 @@ bad_src:
   drop view
   jump stop_early
 bad_item:
+  drop id
   call pay item id -> bad_advance bad_advance
 bad_advance:
   set code 9
