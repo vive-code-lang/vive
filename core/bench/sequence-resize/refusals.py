@@ -17,7 +17,7 @@ end"""),
   call vector_resize_last<owner> edit vec ?
   return ok
 end"""),
-    "live_seed":(["borrow","loan","live reference"],"""proc bad in edit:ResizeClone<Vector<owner>,owner> vec?:Vector<owner> ok vec err edit
+    "live_seed":(["has a live read span or reference"],"""proc bad in edit:ResizeClone<Vector<owner>,owner> vec?:Vector<owner> ok vec err edit
   locals view:ref<ResizeClone<Vector<owner>,owner>> seed:ref<owner>
   ref.local view edit
   call resize_clone_seed<Vector<owner>,owner> view seed else unview

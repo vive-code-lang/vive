@@ -13,7 +13,14 @@ theorem clone_then_seed (live : Array Value) (cap : Nat) (space : live.size + 2 
         .ok ⟨true, #[some (.buffer cap ((live.push copy).push seed)), none, none], mem⟩ := by
   have first : ¬ cap ≤ live.size := by omega
   have last : ¬ cap ≤ live.size + 1 := by omega
-  constructor <;> simp [runOp, readBuffer, liveAt, first, last, bind, Except.bind, pure, Except.pure]
+  constructor
+  · change (if cap ≤ live.size then _ else _) = _
+    rw [if_neg first]
+    rfl
+  · have fits : ¬ cap ≤ (live.push copy).size := by simpa using last
+    change (if cap ≤ (live.push copy).size then _ else _) = _
+    rw [if_neg fits]
+    rfl
 
 /-- The ring writes into a vacant physical position with no relocation. Its
     live count increases once and the supplied value moves out of the caller. -/
