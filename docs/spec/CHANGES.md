@@ -1,5 +1,9 @@
 # Specification changes
 
+## Word results in ordinary Core calls
+
+Core VC-003 and VC-007 let a caller pass a word by value and name the destination for its successful result in one argument. The parser emits the existing checked word copies, ordinary call and outcome edges. Surface scalar programs continue to use their existing Core lowering. [Core word arguments](../../core/spec/SPEC.md#vc-007)
+
 ## 0.1-draft.62 - contract revision 61
 
 A private Core provider can lend immutable bytes to a synchronous trusted C function. Each byte argument passes the original pointer and its length. Core checks the argument, keeps the view live on success and refusal, and requires the host to grant the declaring module. The provider must stay within the borrowed range, preserve its bytes, return without unwinding, and keep the address within the call. Parallel workers cannot reach this kind of leaf. Surface providers can use the rule behind their existing word interface. [Core rule](../../core/spec/SPEC.md#foreign-byte-inputs) · [Native receiver](../../core/bench/foreign/readonly-view/README.md)
@@ -1232,3 +1236,5 @@ Interface review at `9ac1030644416e7f5cbe91850700712521eeb0e3`: Reviewed private
 Interface review at `8022b5b9206725efc42aca2b357c276ed6cd6d88`: paired typed slice admission and ordered descriptor protection; single-root concat and two-root join.
 
 Core's VC-016 table rows accept an explicit big-endian quoted entry. The decoded bytes fill the table's declared width and select an ordinary word value. Surface S0 uses its existing word-call interface. The implementation review is at `4fefaeb584858fc362319cafdb67853cfd803003`. [Core literal tables](../../core/spec/SPEC.md#vc-016)
+
+Interface review at `2a0ff3db2a4bb6cc713eefed182a1c4cc6eff404`: Reviewed ordinary Core word-result lowering, the existing scalar checker and reference/native call edges. Surface scalar lowering keeps the existing call ABI.

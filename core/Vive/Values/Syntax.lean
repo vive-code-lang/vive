@@ -4,6 +4,7 @@ import Vive.Values.ByteMap
 import Vive.Values.LayoutFamilies
 import Vive.Values.LiteralTable
 import Vive.Values.SourceScope
+import Vive.Values.Syntax.CallResults
 import Vive.Values.Syntax.RawProc
 
 /-! Source declarations for checked values. Imports and nominal names are resolved
@@ -158,12 +159,18 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
            isPrivate := r.isPrivate, isResource := r.isResource, isHostOwned := r.isHostOwned,
            readableFields := readable.toList, anchor, anchorField, pairedFields, mobile := r.mobile }
 
-private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
-  if let command :: target :: _ := ln.words then
-    if command != "call" && command != "split.call" then return ln
-    let (_, spellings) ← nameArg target
-    return { ln with resolvedCall := some (← spellings.mapM (resolve params)) }
-  return ln
+private def resolveCall (resolve : Resolve) (params : List String) (ln : Line) (target : String) : Result Line := do
+  let (_, spellings) ← nameArg target
+  return { ln with resolvedCall := some (← spellings.mapM (resolve params)) }
+
+private def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
+  match ln.words with
+  | "call" :: target :: args =>
+    let line ← resolveCall resolve p.params ln target
+    Syntax.appendCall p line target args
+  | "split.call" :: target :: _ =>
+    return { p with body := p.body.push (← resolveCall resolve p.params ln target) }
+  | _ => return { p with body := p.body.push ln }
 
 /-- The ordinary call checker sees all four pairs of worker exits and untouched dispatch refusal.
     Internal labels contain a space and cannot be targeted by source. -/
@@ -179,7 +186,10 @@ private def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : L
   let calls := [["parallel dispatch", "->", hidden "left", unstarted],
     ["call"] ++ left ++ ["->", hidden "left yes", hidden "left no"],
     ["call"] ++ right ++ ["->", both, leftOnly], ["call"] ++ right ++ ["->", rightOnly, neither]]
-  let lines ← calls.mapM fun ws => instruction resolve p.params {ln with words := ws}
+  let lines ← calls.mapM fun ws => do
+    let line := { ln with words := ws }
+    if let "call" :: target :: _ := ws then resolveCall resolve p.params line target
+    else pure line
   return {p with body := p.body ++ lines.toArray, labels := p.labels ++ labels}
 
 private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
@@ -206,9 +216,9 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc 
       let p := { p with labels := p.labels ++ [(label, p.body.size)] }
       if rest.isEmpty then return p
       if let "parallel" :: ws := rest then return ← appendParallel resolve p ln ws
-      return { p with body := p.body.push (← instruction resolve p.params { ln with words := rest }) }
+      return ← appendInstruction resolve p { ln with words := rest }
     if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
-    return { p with body := p.body.push (← instruction resolve p.params ln) }
+    return ← appendInstruction resolve p ln
   | [] => return p
 
 private structure Source where
