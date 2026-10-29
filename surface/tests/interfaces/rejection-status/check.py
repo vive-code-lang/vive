@@ -37,7 +37,7 @@ def main():
         (out / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
 
     def run(label, argv, expected):
-        process = subprocess.run([str(a) for a in argv], cwd=ROOT, capture_output=True, text=True, timeout=180)
+        process = subprocess.run([str(a) for a in argv], cwd=CORE, capture_output=True, text=True, timeout=180)
         report['commands'].append(dict(label=label, argv=[norm(str(a)) for a in argv],
             exit_code=process.returncode, stdout=norm(process.stdout), stderr=norm(process.stderr)))
         save()
