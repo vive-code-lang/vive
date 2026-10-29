@@ -1,0 +1,23 @@
+import storage
+
+# Write the shortest unsigned 32-bit LEB128 representation. A short buffer
+# retains the groups that fit. The next position is published on success.
+proc uleb32_write in dst:mutbytes offset:word value:word next?:word ok = next err =
+  locals at:word remaining:word byte:word
+  le value 0xffffffff ?
+  set at offset
+  set remaining value
+group:
+  and byte remaining 0x7f
+  lt remaining 0x80 -> last continuation
+continuation:
+  or byte byte 0x80
+  bytes.store dst at byte ?
+  add at at 1
+  shr remaining remaining 7
+  jump group
+last:
+  bytes.store dst at byte ?
+  add next at 1
+  return ok
+end
