@@ -1,0 +1,96 @@
+import storage
+
+private proc lane in acc:f32 ys:bytes offset:word xs:bytes ok = err =
+  locals xbits:word ybits:word x:f32 y:f32
+  bytes.read xbits xs offset u32le ?
+  bytes.read ybits ys offset u32le ?
+  fp.from_bits x xbits ?
+  fp.from_bits y ybits ?
+  fp.fma acc x y acc
+  return ok
+end
+
+private proc group in a:f32 xs:bytes d:f32 e:f32 ys:bytes h:f32 b:f32 f:f32 c:f32 g:f32 ok = err =
+  locals offset:word
+  set offset 0
+  call lane c ys offset xs ?
+  set offset 4
+  call lane a ys offset xs ?
+  set offset 8
+  call lane d ys offset xs ?
+  set offset 12
+  call lane f ys offset xs ?
+  set offset 16
+  call lane b ys offset xs ?
+  set offset 20
+  call lane e ys offset xs ?
+  set offset 24
+  call lane h ys offset xs ?
+  set offset 28
+  call lane g ys offset xs ?
+  return ok
+end
+
+private proc accumulate in ys:bytes xs:bytes state:mutbytes start:word other:word groups:word ok = err =
+  locals i:word j:word count:word a:f32 b:f32 c:f32 d:f32 e:f32 f:f32 g:f32 h:f32 bits:word
+  set i start
+  set j other
+  set count groups
+  bytes.read bits state 0 u32le ?
+  fp.from_bits a bits ?
+  bytes.read bits state 4 u32le ?
+  fp.from_bits b bits ?
+  bytes.read bits state 8 u32le ?
+  fp.from_bits c bits ?
+  bytes.read bits state 12 u32le ?
+  fp.from_bits d bits ?
+  bytes.read bits state 16 u32le ?
+  fp.from_bits e bits ?
+  bytes.read bits state 20 u32le ?
+  fp.from_bits f bits ?
+  bytes.read bits state 24 u32le ?
+  fp.from_bits g bits ?
+  bytes.read bits state 28 u32le ?
+  fp.from_bits h bits ?
+more: eq count 0 -> save block
+block:
+  call group a xs[i,32] d e ys[j,32] h b f c g -> advance save
+advance:
+  add j j 32
+  add i 32 i
+  sub count count 1
+  jump more
+save:
+  fp.bits bits a
+  bytes.write state 0 u32le bits ?
+  fp.bits bits b
+  bytes.write state 4 u32le bits ?
+  fp.bits bits c
+  bytes.write state 8 u32le bits ?
+  fp.bits bits d
+  bytes.write state 12 u32le bits ?
+  fp.bits bits e
+  bytes.write state 16 u32le bits ?
+  fp.bits bits f
+  bytes.write state 20 u32le bits ?
+  fp.bits bits g
+  bytes.write state 24 u32le bits ?
+  fp.bits bits h
+  bytes.write state 28 u32le bits ?
+  bytes.write state 32 u64le i ?
+  bytes.write state 40 u64le j ?
+  bytes.write state 48 u64le count ?
+  return ok
+end
+
+proc repeat_rows in xs:bytes ys:bytes state:mutbytes repeats:word start:word other:word groups:word done?:word ok = done err =
+  locals pass:word
+  set pass 0
+next: lt pass repeats else finish
+  call accumulate ys xs state start other groups ?
+  add pass pass 1
+  jump next
+finish:
+  set done pass
+  return ok
+end
