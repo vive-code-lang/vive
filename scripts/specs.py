@@ -257,6 +257,18 @@ def check():
     for rule in manifest['contracts']:
         if rule['id'] in ('VC-004', 'VC-005', 'VC-011', 'VC-012', 'VC-013'):
             assert all(rule.get(key) == value for key, value in nested_fields.items()), rule['id']
+    from surface.tests.operations.whole_read.lexical.modules.evidence import validate_tools as check_lexical_tools, expand as expand_lexical
+    lexical_fields = {key: value for key, value in development.items() if key.startswith('lexical_operation_')}
+    tools = read_json(ROOT / lexical_fields['lexical_operation_source_evidence'])
+    check_lexical_tools(tools)
+    lexical_runs = expand_lexical(read_json(ROOT / lexical_fields['lexical_operation_runtime_evidence']))
+    assert {run['source_revision'] for run in lexical_runs.values()} == {tools['source_revision']}
+    for key, value in lexical_fields.items():
+        if key.endswith(('_guide', '_corpus', '_receiver', '_evidence')):
+            assert (ROOT / value).is_file(), key
+    for rule in manifest['contracts']:
+        if rule['id'] in ('VC-004', 'VC-005', 'VC-011', 'VC-012', 'VC-013'):
+            assert all(rule.get(key) == value for key, value in lexical_fields.items()), rule['id']
     unit_path = manifest['surface_development_profile']['private_unit_evidence']
     check_private_unit(read_json(ROOT / unit_path))
     unit_replay = manifest['surface_development_profile']['private_unit_reconciliation']

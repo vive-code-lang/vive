@@ -1,9 +1,19 @@
 # Lexical operation admission
 
-Status: normal CLI admission implemented for D60/C59; fresh public-tool and native
-qualification is pending at this implementation checkpoint. Surface owns the
-paired specifications following Core's explicit handback. Earlier isolated and
-gated-module receipts retain their actual source/tool revisions.
+Status: D60/C59 normal CLI admission is implemented and qualified. At matching
+source/tools `bb7619c0`, both spellings pass 54 public-tool/Core receipts; each
+passes 320 Reference and 960 native observations. Nine actual provider edits add
+280/840 observations and two required source refusals. Fresh `462e9907` tools,
+after Core's word-bound/demand and collection release, preserve all observations,
+all four legacy receiver suites and 23 generated C files byte for byte.
+
+[Public tools](../../../../../docs/spec/results/lexical-public/tools.json) ·
+[Runtime/provider receipts](../../../../../docs/spec/results/lexical-public/runtime.json) ·
+[Incoming Core reconciliation](../../../../../docs/spec/results/lexical-public/reconciled.json)
+
+These are finite scripted-provider results. Private visibility, no physical I/O
+adapter, the provider-freshness limit and the open whole-agent cost gate remain.
+Earlier isolated and gated-module receipts retain their own source/tool revisions.
 
 ## Admitted boundary
 
@@ -92,3 +102,24 @@ reports its research identity. Review disposition is in [modules/REVIEW.md](modu
 The reviewed module/provider replay at `4e182634` retains both 320/960 matrices,
 280/840 provider-edit observations and two required source refusals. Those
 internal runs do not substitute for the normal public-tool gate.
+
+## Reproduce the public gate
+
+Run from the repository root after building the matching committed Core tools.
+Use a fresh ignored artifact directory for every command.
+
+```sh
+.venv/bin/python surface/tests/operations/whole_read/lexical/modules/public_check.py \
+  --artifacts .local/lexical-tools --lake /path/to/lake --core-tools-built-from HEAD
+.venv/bin/python surface/tests/operations/whole_read/lexical/check.py \
+  --source selector --direct-entry --public-source \
+  --artifacts .local/lexical-native --lake /path/to/lake --core-tools-built-from HEAD
+.venv/bin/python surface/tests/operations/whole_read/lexical/source/edits/check.py \
+  --public-source --artifacts .local/lexical-edits \
+  --lake /path/to/lake --core-tools-built-from HEAD
+```
+
+Repeat the native command with `--source explicit-exits`. The public receivers
+invoke normal CLI check/context/emission and never fall back to the isolated
+probe. Original default-closed receivers require their historical source revision;
+`--closed` is a pre-admission control, not a current acceptance test.

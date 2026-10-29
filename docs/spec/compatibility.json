@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 59,
-  "core_reviewed_commit": "89464ae04ca5c50395a86033fc316650af3b1c10",
+  "core_reviewed_commit": "7a5833642d4b98be3cb0f2de74195bc0be79a333",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -104,7 +104,10 @@
       "lexical_operation_source_receiver": "surface/tests/operations/whole_read/lexical/modules/public_check.py",
       "lexical_operation_runtime_receiver": "surface/tests/operations/whole_read/lexical/check.py",
       "lexical_operation_edits_receiver": "surface/tests/operations/whole_read/lexical/source/edits/check.py",
-      "lexical_operation_qualification": "Implemented normal admission; fresh CLI/native qualification pending. Earlier internal module receivers remain historical separate evidence."
+      "lexical_operation_qualification": "Normal public source and matching Core tools at bb7619c0:54 tool receipts;320 Reference/960 native observations per spelling;280/840 provider edits plus2 refusals. Fresh462e9907 reconciliation preserves all observations and23 Cfiles.",
+      "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
+      "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
+      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json"
     },
     {
       "id": "VC-005",
@@ -155,7 +158,10 @@
       "lexical_operation_source_receiver": "surface/tests/operations/whole_read/lexical/modules/public_check.py",
       "lexical_operation_runtime_receiver": "surface/tests/operations/whole_read/lexical/check.py",
       "lexical_operation_edits_receiver": "surface/tests/operations/whole_read/lexical/source/edits/check.py",
-      "lexical_operation_qualification": "Implemented normal admission; fresh CLI/native qualification pending. Earlier internal module receivers remain historical separate evidence."
+      "lexical_operation_qualification": "Normal public source and matching Core tools at bb7619c0:54 tool receipts;320 Reference/960 native observations per spelling;280/840 provider edits plus2 refusals. Fresh462e9907 reconciliation preserves all observations and23 Cfiles.",
+      "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
+      "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
+      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json"
     },
     {
       "id": "VC-006",
@@ -275,7 +281,10 @@
       "lexical_operation_source_receiver": "surface/tests/operations/whole_read/lexical/modules/public_check.py",
       "lexical_operation_runtime_receiver": "surface/tests/operations/whole_read/lexical/check.py",
       "lexical_operation_edits_receiver": "surface/tests/operations/whole_read/lexical/source/edits/check.py",
-      "lexical_operation_qualification": "Implemented normal admission; fresh CLI/native qualification pending. Earlier internal module receivers remain historical separate evidence."
+      "lexical_operation_qualification": "Normal public source and matching Core tools at bb7619c0:54 tool receipts;320 Reference/960 native observations per spelling;280/840 provider edits plus2 refusals. Fresh462e9907 reconciliation preserves all observations and23 Cfiles.",
+      "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
+      "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
+      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json"
     },
     {
       "id": "VC-012",
@@ -324,7 +333,10 @@
       "lexical_operation_source_receiver": "surface/tests/operations/whole_read/lexical/modules/public_check.py",
       "lexical_operation_runtime_receiver": "surface/tests/operations/whole_read/lexical/check.py",
       "lexical_operation_edits_receiver": "surface/tests/operations/whole_read/lexical/source/edits/check.py",
-      "lexical_operation_qualification": "Implemented normal admission; fresh CLI/native qualification pending. Earlier internal module receivers remain historical separate evidence."
+      "lexical_operation_qualification": "Normal public source and matching Core tools at bb7619c0:54 tool receipts;320 Reference/960 native observations per spelling;280/840 provider edits plus2 refusals. Fresh462e9907 reconciliation preserves all observations and23 Cfiles.",
+      "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
+      "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
+      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json"
     },
     {
       "id": "VC-013",
@@ -377,7 +389,10 @@
       "lexical_operation_source_receiver": "surface/tests/operations/whole_read/lexical/modules/public_check.py",
       "lexical_operation_runtime_receiver": "surface/tests/operations/whole_read/lexical/check.py",
       "lexical_operation_edits_receiver": "surface/tests/operations/whole_read/lexical/source/edits/check.py",
-      "lexical_operation_qualification": "Implemented normal admission; fresh CLI/native qualification pending. Earlier internal module receivers remain historical separate evidence."
+      "lexical_operation_qualification": "Normal public source and matching Core tools at bb7619c0:54 tool receipts;320 Reference/960 native observations per spelling;280/840 provider edits plus2 refusals. Fresh462e9907 reconciliation preserves all observations and23 Cfiles.",
+      "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
+      "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
+      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json"
     },
     {
       "id": "VC-014",
@@ -2322,6 +2337,9 @@
     "lexical_operation_source_receiver": "surface/tests/operations/whole_read/lexical/modules/public_check.py",
     "lexical_operation_runtime_receiver": "surface/tests/operations/whole_read/lexical/check.py",
     "lexical_operation_edits_receiver": "surface/tests/operations/whole_read/lexical/source/edits/check.py",
-    "lexical_operation_qualification": "Implemented normal admission; fresh CLI/native qualification pending. Earlier internal module receivers remain historical separate evidence."
+    "lexical_operation_qualification": "Normal public source and matching Core tools at bb7619c0:54 tool receipts;320 Reference/960 native observations per spelling;280/840 provider edits plus2 refusals. Fresh462e9907 reconciliation preserves all observations and23 Cfiles.",
+    "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
+    "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
+    "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json"
   }
 }

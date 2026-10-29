@@ -22,16 +22,17 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**Latest checkpoint:** normal lexical admission is implemented locally with
-paired D60/C59 rules; fresh CLI/native qualification is next. The earlier reviewed
-module runs at `4e182634` pass both 320 Reference/960 native matrices and actual
-provider edits (280/840 plus two refusals). Their
-[retained replay](../docs/research/results/operation-lexical-reviewed-modules.json)
-keeps exact source/tool pins. The five pre-admission CLI/context refusals remain
-recorded separately. All 637 unit tests pass in `.venv`. Surface still owns paired
-paths and will publish after normal-tool, native and reader checks. Source-lock
-review includes the unchanged call-resolver extraction and shared preservation
-certificates; no Core implementation edits were made.
+**Latest checkpoint:** D60/C59 normal lexical admission is qualified at
+`bb7619c0`, then replayed with matching `462e9907` tools after Core's word-bound,
+low-word and collection updates. All 54 public-tool receipts, both 320/960
+Reference/native matrices, 280/840 provider-edit observations and two source
+refusals pass. Four legacy suites match unchanged; 23 generated C files remain
+identical. [Public evidence](../docs/spec/results/lexical-public/runtime.json) and
+[reconciliation](../docs/spec/results/lexical-public/reconciled.json) preserve the
+actual pins. Paired static checks pass with 336 reviewed sources. Final broad
+conformance, reader/atlas checks and publication remain. Surface still owns paired
+paths. Next research distinguishes stored independent owners from immediate
+anchored continuations; neither is a whole-agent token-gate pass.
 
 **Bounded nested admission, staged execution and two isolated lexical source
 controls are qualified. Continue with actual provider edits and complete cost; this

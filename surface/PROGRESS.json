@@ -45,7 +45,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "89464ae04ca5c50395a86033fc316650af3b1c10",
+  "reviewed_core_revision": "7a5833642d4b98be3cb0f2de74195bc0be79a333",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Experimental ordinary opaque synchronous owners support explicit finalization and modeled Surface-trap cleanup. Core owning-host, richer typed storage, Rust-host views and traversal retain separate profiles; their Surface connectors remain pending. No general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
@@ -223,7 +223,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage",
-    "reviewed_core_revision": "89464ae04ca5c50395a86033fc316650af3b1c10",
+    "reviewed_core_revision": "7a5833642d4b98be3cb0f2de74195bc0be79a333",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "lexical-default-admission-qualification-pending",
-    "summary": "Normal lexical source admission implemented with paired D60/C59 rules; actual normal CLI/native/provider qualification is next. Prior gated source/location/provider suites pass at4e182634.",
+    "status": "lexical-public-qualified-readers-and-publication-next",
+    "summary": "D60/C59 normal lexical admission qualifies at bb7619c0 and reconciles at462e9907 after Core word-demand/bounds updates. All public/native/provider and four legacy replay observations match; final reader/conformance/publication checks remain.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -306,9 +306,9 @@
       "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Qualify source-location review repairs and actual provider edits through the module path on committed matching tools",
-      "Freeze normal CLI acceptance/refusal expectations before enabling lexical admission",
-      "Publish D60/C59 with both readers, reviewed Core inventory and independent native receipts, then continue complete-cost/composition work"
+      "Complete paired conformance, reader and atlas checks; publish D60/C59 and hand shared paths back",
+      "Freeze broader stored-owner versus anchored-continuation cases from Core escaping-choice research under docs/research",
+      "Continue whole-client source and context/repair cost reduction beyond the minimum2x target; paid authoring cohort remains stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -733,7 +733,7 @@
       "source_and_tools": "8f295bcf3733d2d18a912a4cc1c60e22cc366e21",
       "selector_record": "docs/research/results/operation-lexical-source-selector.json",
       "explicit_exit_replay": "docs/research/results/operation-lexical-source-explicit.json",
-      "public_source_admission": false,
+      "public_source_admission": true,
       "spellings": 2,
       "variants_per_spelling": 8,
       "inputs_per_variant": 40,
@@ -806,6 +806,21 @@
         "full_unit_tests": 636,
         "reviewed_replay": "docs/research/results/operation-lexical-reviewed-modules.json",
         "reviewed_source_and_tools": "4e182634"
+      },
+      "public_admission": {
+        "source_and_tools": "bb7619c0f1bf9efbffa75247e92eec7ba3666323",
+        "tools": "docs/spec/results/lexical-public/tools.json",
+        "runtime": "docs/spec/results/lexical-public/runtime.json",
+        "reconciled": "docs/spec/results/lexical-public/reconciled.json",
+        "reconciled_source_and_tools": "462e9907155407a0828016bda2a0b975daa15cf3",
+        "public_tool_receipts": 54,
+        "reference_per_spelling": 320,
+        "native_per_spelling": 960,
+        "provider_reference": 280,
+        "provider_native": 840,
+        "provider_refusals": 2,
+        "physical_adapter": false,
+        "whole_agent_gate_passed": false
       }
     },
     "shared_spec_ownership": {
