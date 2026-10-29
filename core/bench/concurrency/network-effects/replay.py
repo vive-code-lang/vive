@@ -10,6 +10,7 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 CHANNEL = CORE / "std" / "owned_channel.vive"
+SESSION = CORE / "std" / "buffer_session.vive"
 ROLES = ("requester", "server")
 TAGS = ("NumberTag", "BitTag")
 PLANS = ("Numbers", "Bits")
@@ -23,10 +24,12 @@ WRAPPED = (
 def worker(role, actions):
     outgoing, incoming = role, 1 - role
     body = [
-        f"private proc {ROLES[role]} in tx:WireSender<{PLANS[outgoing]}> "
-        f"rx:WireReceiver<{PLANS[incoming]}> first:word second:word a?:word b?:word ok a b err a b",
-        f"  locals tx1:WireSender<{TAILS[outgoing]}> tx2:WireSender<WireEnd> "
-        f"rx1:WireReceiver<{TAILS[incoming]}> rx2:WireReceiver<WireEnd> n:word",
+        f"private proc {ROLES[role]} in tx:SessionSender<{PLANS[outgoing]}> "
+        f"rx:SessionReceiver<{PLANS[incoming]}> first:SessionMessage<{TAGS[outgoing]},word> "
+        f"second:SessionMessage<{TAGS[outgoing]},word> a?:word b?:word ok a b err a b",
+        f"  locals tx1:SessionSender<{TAILS[outgoing]}> tx2:SessionSender<SessionEnd> "
+        f"rx1:SessionReceiver<{TAILS[incoming]}> rx2:SessionReceiver<SessionEnd> wait:word",
+        "  set wait 1",
     ]
     sends = receives = 0
     for step, (op, channel, *_) in enumerate(actions):
@@ -35,24 +38,23 @@ def worker(role, actions):
         if op == "send":
             assert channel == outgoing
             old, new, tail, value = (
-                ("tx", "tx1", TAILS[channel], "first"), ("tx1", "tx2", "WireEnd", "second")
+                ("tx", "tx1", TAILS[channel], "first"), ("tx1", "tx2", "SessionEnd", "second")
             )[sends]
-            body.append(f"  set n {value}")
-            call = f"send_one<{tag},{tail}> {old} n {new}"
+            call = f"session_send<{tag},word,{tail}> {old} {value} wait {new}"
             sends += 1
         else:
             assert op == "recv" and channel == incoming
             old, new, tail, value = (
-                ("rx", "rx1", TAILS[channel], "a"), ("rx1", "rx2", "WireEnd", "b")
+                ("rx", "rx1", TAILS[channel], "a"), ("rx1", "rx2", "SessionEnd", "b")
             )[receives]
             call = f"receive_one<{tag},{tail}> {old} {new} {value}"
             receives += 1
         body.extend((label + ":", f"  call {call} else {label}"))
     assert sends == receives == 2
     body.extend((
-        "close_tx:", "  call wire_abort_sender<WireEnd> tx2 else close_tx",
-        "close_rx:", "  call wire_abort_receiver<WireEnd> rx2 else close_rx",
-        "  drop first", "  drop second", "  return ok", "end",
+        "close_tx:", "  call session_finish_sender tx2 else close_tx",
+        "close_rx:", "  call session_finish_receiver rx2 else close_rx",
+        "  return ok", "end",
     ))
     return "\n".join(body)
 
@@ -75,17 +77,20 @@ def model_scripts():
 def emit(case, actions, out):
     template = (HERE / "client.vive.in").read_text()
     bodies = "\n\n".join(worker(i, steps) for i, steps in enumerate(actions))
-    text = template.replace("@CHANNEL@", os.path.relpath(CHANNEL, out)).replace("@WORKERS@", bodies)
+    text = template.replace("@SESSION@", os.path.relpath(SESSION, out)).replace("@WORKERS@", bodies)
     source = out / f"{case}.vive"
     source.write_text(text)
     bin_dir = CORE / ".lake/build/bin"
     if case == "pipeline":
-        wrong = out / "wrong-tag.vive"
-        wrong.write_text(text.replace("call send_one<NumberTag,NumberTail>", "call send_one<BitTag,NumberTail>", 1))
-        rejected = subprocess.run([bin_dir / "vive", "check", wrong], capture_output=True, text=True)
-        diagnostic = rejected.stdout + rejected.stderr
-        assert rejected.returncode and all(name in diagnostic for name in ("WireSender", "NumberTag", "BitTag"))
-        (out / "wrong-tag.txt").write_text(diagnostic)
+        wrong_tag = text.replace("call session_send<NumberTag,word,NumberTail>", "call session_send<BitTag,word,NumberTail>", 1)
+        wrong_message = text.replace("br word0 word1 x y | server bt wr reply0 reply1", "br word0 reply1 x y | server bt wr reply0 word1", 1)
+        for name, invalid, kind in [("wrong-tag", wrong_tag, "WireSender"), ("wrong-message", wrong_message, "SessionMessage")]:
+            wrong = out / f"{name}.vive"
+            wrong.write_text(invalid)
+            rejected = subprocess.run([bin_dir / "vive", "check", wrong], capture_output=True, text=True)
+            diagnostic = rejected.stdout + rejected.stderr
+            assert rejected.returncode and all(word in diagnostic for word in (kind, "NumberTag", "BitTag")), diagnostic
+            (out / f"{name}.txt").write_text(diagnostic)
     subprocess.run([bin_dir / "vive", "check", source], check=True, stdout=subprocess.DEVNULL)
     c = out / f"{case}.c"
     with c.open("w") as result:
@@ -111,6 +116,7 @@ def inputs():
 def run(out, cc, sanitize):
     out.mkdir(parents=True, exist_ok=True)
     rows = []
+    failures = []
     flags = ["-O2"]
     if sanitize:
         flags = ["-O1", "-g", "-no-pie", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
@@ -119,7 +125,7 @@ def run(out, cc, sanitize):
         binary = out / f"{case}-native"
         subprocess.run([
             cc, "-std=c11", "-pthread", *flags, "-I", CORE / "runtime", f"-DCYCLE={int(case == 'cycle')}",
-            source, CORE / "runtime/owned_channel.c", HERE / "observer.c",
+            f'-DNET_SOURCE="{source}"', CORE / "runtime/owned_channel.c", HERE / "observer.c",
             *(f"-Wl,--wrap={symbol}" for symbol in WRAPPED), "-o", binary,
         ], check=True)
         for arguments in inputs():
@@ -131,8 +137,20 @@ def run(out, cc, sanitize):
             assert not observed.stderr, observed.stderr
             assert observed.stdout.startswith(case + " "), observed.stdout
             rows.append({"case": case, "inputs": arguments, "observation": observed.stdout.strip()})
+        setup = out / f"{case}-setup"
+        subprocess.run([
+            cc, "-std=c11", "-pthread", *flags, "-I", CORE / "runtime", f'-DNET_SOURCE="{source}"',
+            HERE / "setup.c", CORE / "runtime/owned_channel.c", "-Wl,--wrap=pthread_create",
+            "-Wl,--wrap=vv_owned_channel_new,--wrap=vv_owned_channel_end_send,--wrap=vv_owned_channel_end_receive",
+            "-o", setup,
+        ], check=True)
+        for stage in range(1, 8):
+            recorded = subprocess.run([setup, str(stage)], capture_output=True, text=True, check=True, timeout=10)
+            assert not recorded.stderr, recorded.stderr
+            failures.append({"case": case, "stage": stage, "observation": recorded.stdout.strip()})
+    (out / "setup.json").write_text(json.dumps(failures, indent=2) + "\n")
     (out / "observations.json").write_text(json.dumps(rows, indent=2) + "\n")
-    print(f"{len(rows)} native observations under {cc}")
+    print(f"{len(rows)} communication observations and {len(failures)} setup refusals under {cc}")
 
 
 if __name__ == "__main__":

@@ -1,12 +1,22 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
-#include "values.h"
 #include <assert.h>
 #include <inttypes.h>
 #include <pthread.h>
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 
-extern bool vive_net(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+static void *prepare_payload(void *, size_t);
+static void release_payload(void *);
+#define VV_REALLOC prepare_payload
+#define VV_FREE release_payload
+#include NET_SOURCE
+
+static uintptr_t packets[4];
+static bool released[4];
+static unsigned allocated;
 static uint64_t expected[2][2];
 extern bool __real_vv_owned_channel_new(uint64_t *);
 extern bool __real_vv_owned_channel_send(uint64_t, vv_buffer, uint64_t);
@@ -29,6 +39,25 @@ static pthread_cond_t event = PTHREAD_COND_INITIALIZER;
 static _Thread_local int sending_lane = -1;
 static _Thread_local uint64_t sending_word;
 
+static void *prepare_payload(void *old, size_t bytes) {
+    assert(!opens && !old && bytes == sizeof(uint64_t) && allocated < 4);
+    void *data = malloc(bytes);
+    assert(data);
+    packets[allocated++] = (uintptr_t)data;
+    return data;
+}
+
+static void release_payload(void *data) {
+    if (!data) return;
+    pthread_mutex_lock(&log_lock);
+    unsigned i = 0;
+    while (i < allocated && packets[i] != (uintptr_t)data) i++;
+    assert(i < allocated && !released[i]);
+    released[i] = true;
+    pthread_mutex_unlock(&log_lock);
+    free(data);
+}
+
 static int lane_of(uint64_t id) {
     assert(opens == 2);
     if (id == lanes[0].id) return 0;
@@ -37,6 +66,7 @@ static int lane_of(uint64_t id) {
 }
 
 bool __wrap_vv_owned_channel_new(uint64_t *id) {
+    assert(allocated == 4);
     if (!__real_vv_owned_channel_new(id)) return false;
     assert(opens < 2);
     lanes[opens++].id = *id;
@@ -45,7 +75,8 @@ bool __wrap_vv_owned_channel_new(uint64_t *id) {
 
 bool __wrap_vv_owned_channel_send(uint64_t id, vv_buffer data, uint64_t wait) {
     int lane = lane_of(id);
-    assert(data.len == 1 && wait == 1);
+    assert(data.len == 1 && wait == 1 && lanes[lane].sends < 2);
+    assert((uintptr_t)data.data == packets[2 * lane + lanes[lane].sends]);
     sending_lane = lane;
     /* The recipient may free the transferred buffer as soon as the provider accepts it. */
     sending_word = ((uint64_t *)data.data)[0];
@@ -70,6 +101,7 @@ bool __wrap_vv_owned_channel_receive(uint64_t id, vv_buffer *data, uint64_t wait
     assert(data->len == 1);
     pthread_mutex_lock(&log_lock);
     assert(lanes[lane].receives < 2);
+    assert((uintptr_t)data->data == packets[2 * lane + lanes[lane].receives]);
     lanes[lane].received[lanes[lane].receives++] = ((uint64_t *)data->data)[0];
     pthread_mutex_unlock(&log_lock);
     return true;
@@ -122,8 +154,9 @@ static void *observe_cycle(void *unused) {
     }
     for (int i = 0; i < 2; i++)
         assert(lanes[i].sent[0] == expected[i][0] && lanes[i].blocked_word == expected[i][1]);
+    for (unsigned i = 0; i < 4; i++) assert(!released[i]);
     printf("cycle full=%" PRIu64 ",%" PRIu64 " pending_sends=%" PRIu64 ",%" PRIu64
-           " distinct_workers=2 real_wait_mutexes=2 receive_calls=0 open_ends=4\n",
+           " distinct_workers=2 real_wait_mutexes=2 receive_calls=0 open_ends=4 queued_payloads=2 unsent_payloads=2\n",
            lanes[0].sent[0], lanes[1].sent[0], lanes[0].blocked_word, lanes[1].blocked_word);
     fflush(stdout);
     _Exit(0);
@@ -151,6 +184,7 @@ int main(int argc, char **argv) {
             assert(lanes[i].received[j] == expected[i][j]);
         }
     }
+    for (unsigned i = 0; i < 4; i++) assert(released[i]);
     printf("pipeline replies=%" PRIu64 ",%" PRIu64 " requests=%" PRIu64 ",%" PRIu64
-           " sent=4 received=4 closed_ends=4\n", a, b, c, d);
+           " sent=4 received=4 closed_ends=4 payloads_freed=4\n", a, b, c, d);
 }
