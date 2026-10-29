@@ -247,7 +247,7 @@ def build(args):
             link = libraries(out, args.native_c.resolve(), args.cc)
             for unit in CALLERS:
                 (src / (unit + ".c")).touch()
-            includes = [link / "include", HERE, *(PORT / name for name in ("pcm", "pcm/codec", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
+            includes = [link / "include", link, HERE, *(PORT / name for name in ("pcm", "pcm/codec", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
                         "h264_entropy", "h264_mc_chroma", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools")),
                         *(PORT / package.directory for package in PACKAGES)]
             flags += [*("--enable-libvive-" + name for name in PATCHES),
