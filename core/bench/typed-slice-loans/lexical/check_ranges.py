@@ -33,7 +33,7 @@ owners:
 end
 """
 with source.open("a") as fixture: fixture.write("\n"+entry)
-(out/"unit.c").write_text(run([core/".lake/build/bin/nativeC","export",source,"range_frame","range_frame"]))
+(out/"unit.c").write_text(run([core/".lake/build/bin/nativeC","export",source,"range_frame","vive_range_frame"]))
 binaries=[]
 for cc,flags,name in [(os.environ["CC"],["-O3"],"clang"),(os.environ.get("GCC","gcc"),["-O3"],"gcc"),
                       (os.environ["CC"],["-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all"],"fatal")]:

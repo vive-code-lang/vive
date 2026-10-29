@@ -9,7 +9,7 @@ int main(void) {
         uint64_t out[260], written = UINT64_MAX;
         memset(out, 255, sizeof(out));
         trace_begin(-1);
-        assert(range_frame(kind,n,first,width,(uint8_t *)(out+1),(n+2)*8,&written));
+        assert(vive_range_frame(kind,n,first,width,(uint8_t *)(out+1),(n+2)*8,&written));
         assert(!count && written==n+1 && out[0]==UINT64_MAX && out[n+2]==UINT64_MAX);
         for (size_t i=1; i<=written; ++i) printf("%"PRIu64" ",out[i]);
         putchar('|');
