@@ -102,7 +102,8 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavfilter/vsrc_testsrc": ("allrgb_row", "allyuv_row", "allrgb_init", "allrgb_config",
                                         "allrgb_activate", "allrgb_paint", "allrgb_uninit")}
 for package in PACKAGES:
-    CALLERS[package.caller] = (*CALLERS.get(package.caller, ()), *package.roots)
+    for caller, roots in ((package.caller, package.roots), *package.additional_callers):
+        CALLERS[caller] = (*CALLERS.get(caller, ()), *roots)
 
 
 def run(*args, **kw):

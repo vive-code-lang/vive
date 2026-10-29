@@ -14,6 +14,7 @@ class Package:
     roots: tuple[str, ...]
     library: Callable[[Path, Path, str, Path], Path]
     native_options: tuple[str, ...]
+    additional_callers: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
     @property
     def upstream_patch(self):
