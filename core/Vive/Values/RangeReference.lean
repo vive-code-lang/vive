@@ -267,6 +267,15 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
       simp [found, pure, Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
+  case smoveWithin d first stop dest =>
+    obtain ⟨⟨_, cells⟩, _, next⟩ := bind_ok raw
+    obtain ⟨a, _, next⟩ := bind_ok next
+    obtain ⟨b, _, next⟩ := bind_ok next
+    obtain ⟨c, _, done⟩ := bind_ok next
+    cases found : IndexedBuffer.moveWithin cells a.toNat b.toNat c.toNat <;>
+      simp [found, pure, Except.pure] at done <;> subst out <;> cases known
+    · exact fun _ _ => rfl
+    · exact set_other d _
   case smask d arr start =>
     obtain ⟨⟨_,_⟩,_,first⟩ := bind_ok raw
     obtain ⟨_,_,done⟩ := bind_ok first

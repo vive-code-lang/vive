@@ -306,6 +306,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["slots.put", a, b, c] => let j ← i a; return .sput j (← w b) (← typedSlot d c (← slotsElem d j))
   | ["slots.take", a, b, c] => let j ← i a; return .stake j (← w b) (← typedSlot d c (← slotsElem d j))
   | ["slots.release_empty", a] => return .releaseEmpty (← indexed a)
+  | ["slots.move_within", table, first, stop, dest] =>
+    return .smoveWithin (← indexed table) (← w first) (← w stop) (← w dest)
   | ["slots.move", source, srcIndex, target, dstIndex] =>
     let src ← indexed source; let dst ← indexed target
     expectTy (slotAt d dst) (slotAt d src).ty
