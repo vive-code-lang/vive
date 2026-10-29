@@ -122,17 +122,14 @@ private theorem admitted_at {proc : CheckedProc} {pc : Nat} (all : proc.code.all
   obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPc
   simpa [same] using Array.all_eq_true.mp all pc bound
 
-private theorem edge_kept (ok : Bool) (both : (noWrite i true op && noWrite i false op) = true) :
+private theorem edge_kept (ok : Bool) (kept : Range.preservesSlot i op = true) :
     noWrite i ok op = true := by
-  cases ok with
-  | false => exact (Bool.and_eq_true_iff.mp both).2
-  | true => exact (Bool.and_eq_true_iff.mp both).1
+  obtain ⟨changed,known,away⟩ := Range.preservesSlot_on_edge kept ok
+  simpa [noWrite,known,List.contains_iff_mem] using away
 
 private theorem ordinary_step {s : Slots} (raw : runOp policy s m op = .ok out)
     (kept : retains plan i (.step op yes no) = true) : out.slots[i]? = s[i]? := by
   cases op <;> first
-    | exact congrArg (fun s : Slots => s[i]?) (store_preserves_slots raw)
-    | exact load_preserves_other raw (by simpa [retains,ne_comm] using kept)
     | exact footprint_preserves raw (edge_kept out.ok kept)
     | contradiction
 
