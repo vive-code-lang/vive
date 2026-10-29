@@ -86,7 +86,10 @@ with tempfile.TemporaryDirectory() as scratch:
 
     path = temp / "writes.vive"
     source = SOURCE.read_text()
+    consumed = source.replace("private table weights u8\n  2 4 8\nend",
+                              "private proc weights in arg:word ok - err =\n  drop arg\n  return ok\nend")
     for invalid, entry, reason in (
+        (consumed, "weight_sum", "result of call weights cursor => weight"),
         (source.replace("value => changed ->", "value => saved ->"), "recover_state", "duplicate scalar call result 'saved'"),
         (source.replace("weight_sum in count:word", "weight_sum in count:word dst:mutbytes").replace("cursor => weight ?", "cursor => dst ?"),
          "weight_sum", "'dst': expected word, found mutbytes"),
