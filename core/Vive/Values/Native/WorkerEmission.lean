@@ -2,13 +2,13 @@ import Vive.Values.Tabulate
 import Vive.Values.CLayout
 import Vive.Values.Native.Workers
 import Vive.Values.Native.Instructions
-import Vive.Values.Native.HostABI
+import Vive.Values.Native.CSignatures
 import Vive.Values.Native.Target
 import Vive.Values.Native.Statement
 import Vive.Values.Native.ForeignWorker
 import Vive.Values.PackedLane
 import Vive.Values.BytePrefix
-import Vive.Values.ByteCalls
+import Vive.Values.Check.CallAccess
 import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs.Select
@@ -54,9 +54,9 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : 
   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
     cParameters params ++ ")"
 
-private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String) := do
+private def Emitter.tabulation (e : Emitter) (p : Checked) (tables : PreparedTables) : Result (List String) := do
   let some spec := e.proc.decl.tabulate | return []
-  let words ← tabulateWords p e.proc.decl.name spec.count spec.width.bits
+  let words ← tables.words p e.proc.decl.name spec
   let slot := e.place 0
   return ["  " ++ tableDeclaration words spec.width,
     "  if (" ++ slot ++ " < UINT64_C(" ++ toString spec.count ++ ")) { " ++ slot ++ " = table[" ++ slot ++ "]; return true; }"]
@@ -325,7 +325,7 @@ private def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : S
     String.intercalate " " (stores ++ advance) ++ " " ++ go row.finish ++ " } } "
   return fast ++ Statement.mark (label row.head ++ "_scalar") ++ " " ++ original
 
-private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
+private def Emitter.emitBody (e : Emitter) (p : Checked) (tables : PreparedTables) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := [])
     (finiteWorker : Bool := false) : Result String := do
@@ -454,12 +454,12 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
       if e.lowWords.contains i then some ("#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif")
       else some ordinary
-  let prelude := ((← e.tabulation p) ++ locals).map Statement.text
+  let prelude := ((← e.tabulation p tables) ++ locals).map Statement.text
   let countedBodies ← counted.mapM (e.countedBody p plans window ranges hot)
   let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ countedBodies ++ exits
   return declaration ++ " {\n" ++ Statement.renderLines lines ++ "\n}"
 
-private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Result String := do
+private def Emitter.emit (e : Emitter) (p : Checked) (tables : PreparedTables) (prototype : String) : Result String := do
   if let some symbol := e.proc.decl.foreignSymbol then
     return e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol
   let e := { e with discardedDivResults := SlotUse.discardedDivResults e.proc }
@@ -469,11 +469,11 @@ private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Resu
   let plan := e.ranges
   let ordinary := {e with stores := none}
   if plan.guarded.isEmpty then
-    let base ← ordinary.emitBody p code plans window plan false prototype
+    let base ← ordinary.emitBody p tables code plans window plan false prototype
     if e.finiteRow.isNone then return base
-    let finite ← ordinary.emitBody p code plans window plan false (e.prototype "_finite") [] true
+    let finite ← ordinary.emitBody p tables code plans window plan false (e.prototype "_finite") [] true
     return base ++ "\n\n#if " ++ finiteFmaTarget ++ "\n" ++ finite ++ "\n#endif"
-  let fast ← ordinary.emitBody p code plans window plan true (e.prototype "_range")
+  let fast ← ordinary.emitBody p tables code plans window plan true (e.prototype "_range")
   let guards := plan.guards
   let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
     e.place n ++ " <= " ++ e.place owner ++ ".len"
@@ -483,20 +483,21 @@ private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Resu
     procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
   if !Range.outlinesFallback guards then
-    let body ← ordinary.emitBody p code plans window plan false prototype [dispatch]
+    let body ← ordinary.emitBody p tables code plans window plan false prototype [dispatch]
     return String.intercalate "\n\n" [fast,body]
   let localWords := WordInputs.select e.proc
   let fallback := {ordinary with valueInputs := ordinary.valueInputs ++ localWords}
-  let checked ← fallback.emitBody p code plans window plan false (fallback.prototype "_checked" true)
+  let checked ← fallback.emitBody p tables code plans window plan false (fallback.prototype "_checked" true)
   let wrapper := prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" localWords ++ ";\n}"
   let mut bodies := [fast,checked,wrapper]
   if e.stores.isSome then
-    bodies := bodies ++ [← e.emitBody p code plans window plan true (e.prototype "_full")]
+    bodies := bodies ++ [← e.emitBody p tables code plans window plan true (e.prototype "_full")]
   return String.intercalate "\n\n" bodies
 
 def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
-    (inlineRoot : Option String := none) (admittedByteLoans : Bool := false) : Result (List String) := do
+    (inlineRoot : Option String := none) (admittedByteLoans : Bool := false)
+    (tables : PreparedTables := .empty) : Result (List String) := do
   let emitters := Emitter.plan p layout names faulty fpEnvironment admittedByteLoans workers inputsByName
   -- A large block handler runs only after the destination fills. Keeping it
   -- separate avoids carrying its register pressure into a GCC x86 copy loop.
@@ -517,7 +518,7 @@ def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype "_finite" ++ ";\n#endif"] else [])
   let definitions ← emitters.mapM fun e => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let body ← e.emit p (prototype e)
+    let body ← e.emit p tables (prototype e)
     if sites.isEmpty then return body
     let helpers ← sites.mapM e.joinTrampoline
     return String.intercalate "\n\n" (helpers ++ [body])

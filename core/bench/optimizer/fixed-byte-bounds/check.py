@@ -98,6 +98,27 @@ def word_cases():
             after[0] = total & 255
         yield "indexed_lanes",original,count,seed,total,bytes(after)
 
+    for n, count, stop in itertools.product((0,1,2,4,8), (0,1,2,4,9), (0,1,3,255,MAX)):
+        original = (bytes((0,2,255,254))*2)[:n]
+        for name in ("called_lanes","called_cursor"):
+            after = bytearray(original)
+            total = at = 0
+            for _ in range(count):
+                if at >= n:
+                    total = None
+                    break
+                if name == "called_lanes":
+                    after[at] = changed = (after[at]+1) & 255
+                else:
+                    after[at] ^= 255
+                    changed = at+1
+                total += after[at]
+                if changed == stop:
+                    total = None
+                    break
+                at += 1 if name == "called_lanes" else 2
+            yield name,original,count,stop,total,bytes(after)
+
     for n, count, seed in itertools.product((0,2,3,5,6,14,15,17,18), (0,1,2,4,8), (0,1,4,5,MAX)):
         data = rng.randbytes(n)
         total = 0
