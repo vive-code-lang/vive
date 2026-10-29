@@ -21,6 +21,8 @@ bool vive_bsf_adts_plan(const uint8_t *, size_t, uint64_t, uint64_t, uint8_t *, 
                         uint64_t *, uint64_t *, uint64_t *);
 bool vive_bsf_filter_mov2text(uint64_t, uint64_t *);
 bool vive_bsf_filter_text2mov(uint64_t, uint64_t *);
+bool vive_bsf_filter_imx(uint64_t, uint64_t *);
+bool vive_bsf_imx_write(const uint8_t *, size_t, uint8_t *, size_t);
 bool vive_bsf_movtext_slice(const uint8_t *, size_t, uint64_t *, uint64_t *);
 bool vive_bsf_textmov_write(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
 int ff_vive_bsf_run(struct AVBSFContext *, struct AVPacket *input, struct AVPacket *output,
@@ -37,6 +39,7 @@ bool vbsf_allocate(uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool vbsf_props(uint64_t, uint64_t, uint64_t *);
 bool vbsf_fill(uint64_t, uint64_t, uint64_t *);
 bool vbsf_text_fill(uint64_t, uint64_t, uint64_t *);
+bool vbsf_imx_fill(uint64_t, uint64_t, uint64_t *);
 bool vbsf_forward(uint64_t);
 bool vbsf_unref_input(uint64_t);
 bool vbsf_free_input(uint64_t);

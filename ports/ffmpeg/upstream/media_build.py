@@ -91,7 +91,8 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavcodec/qtrleenc": ("qtrle_encode_sizes", "qtrle_encode", "qtrle_history_new", "qtrle_history_update", "qtrle_history_close"),
            "libavcodec/bsf/chomp": ("bsf_filter_chomp",), "libavcodec/bsf/dump_extradata": ("bsf_filter_dump",),
            "libavcodec/bsf/movsub": ("bsf_filter_text2mov", "bsf_filter_mov2text"),
-           "libavcodec/bsf": ("bsf_chomp", "bsf_prefix", "bsf_prepend", "bsf_movtext_slice", "bsf_textmov_write"),
+           "libavcodec/bsf/imx_dump_header": ("bsf_filter_imx",),
+           "libavcodec/bsf": ("bsf_chomp", "bsf_prefix", "bsf_prepend", "bsf_movtext_slice", "bsf_textmov_write", "bsf_imx_write"),
            "libavcodec/mpegaudiodec_fixed": (*MP3, "mp3_antialias_fixed", "mp3_requant_fixed", "mp3_stereo_fixed",
                                          "mp3_imdct_fixed", "mp3_synth_fixed"),
            "libavcodec/mpegaudiodec_float": MP3, "fftools/cmdutils": ("ff_cli_key", "ff_cli_split", "ff_cli_apply", "ff_cli_flat"),
@@ -237,7 +238,7 @@ def build(args):
                      "--enable-demuxer=" + pcm_wire, "--enable-muxer=" + pcm_wire,
                      "--enable-decoder=h264,hevc,png,apng,qtrle", "--enable-encoder=png,apng,qtrle", "--enable-parser=h264,hevc,png",
                      "--enable-filter=asetnsamples,asplit,aperms,transpose,atrim,settb,asettb,allrgb,allyuv", "--enable-indev=lavfi",
-                     "--enable-protocol=md5", "--enable-bsf=chomp,dump_extradata,mov2textsub,text2movsub",
+                     "--enable-protocol=md5", "--enable-bsf=chomp,dump_extradata,mov2textsub,text2movsub,imx_dump_header",
                      "--enable-demuxer=data,mp3,mpegts,matroska,srt", "--enable-muxer=data,mpegts,matroska",
                      "--enable-decoder=mp3,mp3float,s302m,ffv1,movtext,srt,subrip",
                      "--enable-encoder=s302m,ffv1,movtext", "--enable-parser=mpegaudio"]

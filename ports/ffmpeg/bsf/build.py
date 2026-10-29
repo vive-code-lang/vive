@@ -8,9 +8,9 @@ import sys
 HERE = Path(__file__).resolve().parent
 POLICIES = ("bsf_chomp", "bsf_prefix", "bsf_prepend")
 SUBTITLES = ("bsf_movtext_slice", "bsf_textmov_write")
-FILTERS = ("bsf_filter_chomp", "bsf_filter_dump", "bsf_filter_mov2text", "bsf_filter_text2mov", "bsf_filter_transform")
+FILTERS = ("bsf_filter_chomp", "bsf_filter_dump", "bsf_filter_mov2text", "bsf_filter_text2mov", "bsf_filter_transform", "bsf_filter_imx")
 MODULES = {"packet.vive": POLICIES, "movsub.vive": SUBTITLES, "custody.vive": FILTERS, "adts.vive": ("bsf_adts_plan",),
-           "core_audio.vive": ("bsf_dts_core", "bsf_eac3_core")}
+           "core_audio.vive": ("bsf_dts_core", "bsf_eac3_core"), "imx.vive": ("bsf_imx_write",)}
 ENTRIES = tuple(name for entries in MODULES.values() for name in entries)
 
 
@@ -42,8 +42,8 @@ def registered(a):
     flags = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug", "--disable-ffplay",
              "--enable-version3", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe",
              "--enable-demuxer=data,mov,srt,aac,dts,eac3", "--enable-muxer=data,ipod,dts,eac3",
-             "--enable-decoder=mpeg4,movtext,srt,subrip,aac,dca,eac3", "--enable-parser=aac,dca,ac3",
-             "--enable-bsf=chomp,dump_extradata,mov2textsub,text2movsub,aac_adtstoasc,dca_core,eac3_core", "--cc=" + a.cc]
+             "--enable-decoder=mpeg4,mpeg2video,movtext,srt,subrip,aac,dca,eac3", "--enable-parser=aac,dca,ac3",
+             "--enable-bsf=chomp,dump_extradata,mov2textsub,text2movsub,aac_adtstoasc,dca_core,eac3_core,imx_dump_header", "--cc=" + a.cc]
     if a.mode == "vive":
         link = base / "link"
         link.mkdir(exist_ok=True)
