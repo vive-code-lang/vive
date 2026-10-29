@@ -134,8 +134,14 @@ def run(kind, out, rust):
     # Exercise both orientations of the linear path on multi-level trees.
     # The destination reserves three arrays; denying any of them must leave
     # every old allocation reachable through the original input.
-    large = [(n,q,shape,back) for n in (129,257) for q in (n-1,n+1)
-             for shape in (0,2) for back in (0,1)]
+    large = []
+    for n in (129,257):
+        boundary = max(64, 3*(n//8))
+        counts = {n//2, n//2+1}
+        for side in (boundary-1,boundary,boundary+1):
+            counts.update((side,n-side))
+        large.extend((n,2*count,shape,back) for count,shape,back
+                     in product(sorted(counts),(0,2),(0,1)))
     large_originals = large_denials = 0
     with (out/'large-custody.tsv').open('w') as journal:
         original = native(out/'trace', [(*case,-1) for case in large])

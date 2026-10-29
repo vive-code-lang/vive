@@ -2468,8 +2468,10 @@ reserve:
   call btree_init<K,V> small count else refused
   lt count 64 -> incremental density
 density:
+  # Rebuild both indexes only when the smaller partition is near the middle.
   call btree_len<K,V> tree total else release
   shr threshold total 3
+  mul threshold threshold 3
   lt count threshold -> incremental bulk
 incremental:
   call tree_collect_split<K,V> tree small count high_side else release
