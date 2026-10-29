@@ -85,6 +85,18 @@ The independent `keep-cases.json` adds literal error-precedence expectations; it
 does not alter the original corpus. Both must run against real native and pure
 scripted providers, retaining their different physical/model scopes.
 
+The Core-reviewed `finalizer-error-cases.json` freezes eight additional literal
+histories: keep/replace, primary Err(0)/Err(2), and older cleanup succeeding or
+refusing. The inner finalizer physically consumes once and publishes Err(5),
+outside Code 0..4. Both policies must trap with unpublished outputs and finalize
+the older owner exactly once. This is an invalid **error** payload, distinct from
+the earlier invalid consumed success value. Provider variants remain separately
+labeled; these expectations are prospective until actually executed locally.
+
+`source-neighbors.json` also freezes positive explicit `return Err(e)` variants
+for both policies. They keep the original primary callback and complete event
+history, so they can reuse the unchanged baseline and keep-policy oracles.
+
 In addition, freeze source neighbors for missing/unknown policy, a live successful
 return, discarded refusal payload, duplicate/moved owner, unmarked owner leakage,
 wrong error contract, loop acquisition, nested propagation, dynamic Result return,

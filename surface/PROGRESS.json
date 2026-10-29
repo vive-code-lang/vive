@@ -295,7 +295,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "lossless-manual-baseline-qualified-failure-scope-cases-frozen",
-    "summary": "The manual lossless baseline passes 279 native observations and 93 scripted Core Reference observations, with a fresh ff721ed0 replay. All 670 Surface tests pass; two additional normal-loader gate checks pass. The opt-in failure-scope proposal freezes 14 source neighbors and ten keep-policy expectations before implementation; normal syntax remains closed and complete-agent efficiency remains open.",
+    "summary": "Both owner-approved layer plans are aligned. Failure-scope source corpus now freezes 16 variants, ten keep-policy histories and eight malformed-finalizer histories before implementation. Normal admission remains closed; next implement the isolated checked experiment and qualify actual Core/Reference/native execution.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -305,7 +305,6 @@
       "docs/research/stored-resource-outcomes.md"
     ],
     "next": [
-      "Freeze the Core-reviewed malformed finalizer-error matrix and positive explicit failure-return source before implementing the isolated failure-scope experiment",
       "Implement the isolated failure-scope experiment using checked binding identity and existing custody analysis, preserving all unmarked diagnostics/output",
       "Qualify both policies and source refusals through actual Surface to Core to scripted Reference/native execution, including malformed cleanup error payloads",
       "Coordinate paired spec admission with Core before public source syntax; measure complete authoring/context costs after behavior qualifies"
@@ -924,12 +923,14 @@
       "status": "proposed-cases-frozen-normal-loader-closed",
       "proposal": "surface/tests/resources/failure-scope/PROPOSAL.md",
       "candidate": "surface/tests/resources/failure-scope/client.vive.in",
-      "source_cases": 14,
+      "source_cases": 16,
       "keep_policy_histories": 10,
       "implementation": false,
       "public_admission": false,
       "normal_loader_tests": 2,
-      "companion_compatibility": "No grammar, type, ABI or admission change. Existing paired Surface/Core contracts remain unchanged; Core owns shared specs and compatibility review before any future public admission."
+      "companion_compatibility": "No grammar, type, ABI or admission change. Existing paired Surface/Core contracts remain unchanged; Core owns shared specs and compatibility review before any future public admission.",
+      "malformed_finalizer_histories": 8,
+      "explicit_return_controls": 2
     },
     "cross_layer_research": {
       "study": "docs/research/bend-2-source-study.md",
@@ -947,7 +948,7 @@
       "followup": "Existing S1/S3/S4/S5/S6 gates: obligation closure, bounded checking, proof erasure/translation validation, retained roots, contract-aware reuse and transactional caches; optional pure parallelism only after contracts"
     },
     "core_review_followup": {
-      "status": "received-before-implementation; named rows still to freeze",
+      "status": "required independent histories and source variants frozen; execution pending",
       "source": "Peer Core review of cdf7bb2c, 2026-10-29",
       "required_cases": [
         "Malformed finalizer Err(5) under both policies, primary Err(0)/Err(2), older cleanup success/refusal",

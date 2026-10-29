@@ -62,9 +62,10 @@ checks pass. [Reconciled receipts](../docs/research/results/stored-choice-lossle
 
 The manual lossless G0 baseline is now qualified for these finite histories.
 The [failure-scope proposal](tests/resources/failure-scope/PROPOSAL.md) now freezes
-14 source neighbors and ten literal `keep`-policy histories before implementation.
+16 source neighbors, ten literal `keep`-policy histories and eight malformed
+finalizer-error histories before implementation.
 Two added gate checks confirm every candidate remains closed in the ordinary
-loader. After freezing the Core-reviewed rows below, implement the isolated
+loader. The Core-reviewed additions are now frozen; implement the isolated
 experiment, reusing checked binding identity
 and existing custody analysis rather than adding a parallel resource checker. Retain
 explicit error policy, success consumption, exact source spans and all unmarked
@@ -81,9 +82,9 @@ follow-ups enter existing S1/S3/S4/S5/S6 gates. Incoming Core through `fc58e3d2`
 is preserved; earlier Surface/Core receiver pins remain unchanged.
 
 Core reviewed the failure-scope proposal and supplied separate explicit-policy
-observations. Before implementation, freeze a named malformed finalizer `Err(5)`
-matrix under both policies and a positive explicit `return Err(e)` with two live
-owners. Preserve call-edge returned custody. These peer observations did not run
+observations. The named malformed finalizer `Err(5)` matrix under both policies
+and positive explicit `return Err(e)` variants with two live owners are now
+frozen. Preserve call-edge returned custody. These peer observations did not run
 the candidate spelling and have not been relabeled as local executions.
 
 Core owns shared specs/HTML, manifest, changelog and atlas. Both teams develop
