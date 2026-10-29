@@ -1600,13 +1600,8 @@ proc btree_last_key_value<K,V> in tree:ref<BTreeMap<K,V>> pair?:ref<KeyValue<K,V
   return ok
 end
 
-private proc tree_range_step<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals front:TreeSide back:TreeSide first:word last:word handle:word nodes:ref<owner>
-  unpack range front back first last
-  eq first 0 -> absent select
-select:
-  select.eq handle reverse 0 first last
-  call tree_handle<K,V> tree handle pair else absent
+private proc tree_range_shift<K,V> in tree:ref<BTreeMap<K,V>> front:TreeSide back:TreeSide first:word last:word reverse:word ok = err =
+  locals nodes:ref<owner>
   eq first last -> exhausted advance
 advance:
   ref.field nodes tree nodes
@@ -1617,15 +1612,27 @@ backward:
   call tree_side_next nodes back reverse last -> ready bad_side
 ready:
   drop nodes
-  jump done
+  return ok
 exhausted:
   set first 0
   set last 0
-done:
-  pack range front back first last
   return ok
 bad_side:
   drop nodes
+  return err
+end
+
+private proc tree_range_step<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals front:TreeSide back:TreeSide first:word last:word handle:word
+  unpack range front back first last
+  eq first 0 -> absent select
+select:
+  select.eq handle reverse 0 first last
+  call tree_handle<K,V> tree handle pair else absent
+  call tree_range_shift<K,V> tree front back first last reverse else bad_pair
+  pack range front back first last
+  return ok
+bad_pair:
   drop pair
 absent:
   pack range front back first last
@@ -1643,6 +1650,186 @@ proc btree_range_next_back<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>
   locals reverse:word
   set reverse 1
   call tree_range_step<K,V> tree range reverse pair ?
+  return ok
+end
+
+# The iterator owns the map. An outstanding entry keeps both the cursor and
+# original key until a value has been put back into its original slot.
+private record BTreePairs
+private record BTreeValues
+private record BTreeFull
+private record BTreeBounded
+private record TreeMutPosition front:TreeSide back:TreeSide first:word last:word
+resource BTreeIterMut<K,V,M,S> tree:BTreeMap<K,V> position:TreeMutPosition left:word
+resource BTreeMutEntry<K,V,M,S> iter:BTreeIterMut<K,V,M,S> slot:word key:K
+
+private proc tree_mut_attach<K,V,M,S> in tree:BTreeMap<K,V> position:TreeMutPosition iter?:BTreeIterMut<K,V,M,S> ok iter err tree
+  locals left:word
+  call btree_len<K,V> tree left else refused
+  pack iter tree position left
+  return ok
+refused:
+  drop position
+  return err
+end
+
+# A whole-map interval is already ordered. Its two ends require no key comparison.
+private proc tree_mut_all<K,V,M,S> in tree:BTreeMap<K,V> iter?:BTreeIterMut<K,V,M,S> ok iter err tree
+  locals view:ref<BTreeMap<K,V>> front:TreeSide back:TreeSide first:word last:word direction:word position:TreeMutPosition
+  ref.local view tree
+  set direction 0
+  call tree_side_end<K,V> view direction front first else bad_view
+  set direction 1
+  call tree_side_end<K,V> view direction back last else bad_front
+  drop view
+  pack position front back first last
+  call tree_mut_attach<K,V,M,S> tree position iter ?
+  return ok
+bad_front:
+  drop front
+bad_view:
+  drop view
+  return err
+end
+
+proc btree_iter_mut<K,V> in tree:BTreeMap<K,V> iter?:BTreeIterMut<K,V,BTreePairs,BTreeFull> ok iter err tree
+  call tree_mut_all<K,V,BTreePairs,BTreeFull> tree iter ?
+  return ok
+end
+
+proc btree_values_mut<K,V> in tree:BTreeMap<K,V> iter?:BTreeIterMut<K,V,BTreeValues,BTreeFull> ok iter err tree
+  call tree_mut_all<K,V,BTreeValues,BTreeFull> tree iter ?
+  return ok
+end
+
+proc btree_range_mut_all<K,V> in tree:BTreeMap<K,V> iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok iter err tree
+  call tree_mut_all<K,V,BTreePairs,BTreeBounded> tree iter ?
+  return ok
+end
+
+# Only stack storage and stable slot handles cross from the temporary shared
+# view into its owning iterator. Neither endpoint retains the caller's bound.
+private proc tree_mut_positions<K,V> in view:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@view position?:TreeMutPosition ok view position err view
+  locals front:TreeSide back:TreeSide first:word last:word
+  unpack range front back first last
+  pack position front back first last
+  return ok
+end
+
+proc btree_range_mut_from<K:ord,V> in tree:BTreeMap<K,V> lower:ref<K> strict:word iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok lower strict iter err tree lower strict
+  locals view:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@view position:TreeMutPosition
+  ref.local view tree
+  call btree_range_from<K,V> view lower strict range else bad_view
+  call tree_mut_positions<K,V> view range position else bad_view
+  drop view
+  call tree_mut_attach<K,V,BTreePairs,BTreeBounded> tree position iter ?
+  return ok
+bad_view:
+  drop view
+  return err
+end
+
+proc btree_range_mut_to<K:ord,V> in tree:BTreeMap<K,V> upper:ref<K> strict:word iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok upper strict iter err tree upper strict
+  locals view:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@view position:TreeMutPosition
+  ref.local view tree
+  call btree_range_to<K,V> view upper strict range else bad_view
+  call tree_mut_positions<K,V> view range position else bad_view
+  drop view
+  call tree_mut_attach<K,V,BTreePairs,BTreeBounded> tree position iter ?
+  return ok
+bad_view:
+  drop view
+  return err
+end
+
+proc btree_range_mut<K:ord,V> in tree:BTreeMap<K,V> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok lower lower_strict upper upper_strict iter err tree lower lower_strict upper upper_strict
+  locals view:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@view position:TreeMutPosition
+  ref.local view tree
+  call btree_range<K,V> view lower lower_strict upper upper_strict range else bad_view
+  call tree_mut_positions<K,V> view range position else bad_view
+  drop view
+  call tree_mut_attach<K,V,BTreePairs,BTreeBounded> tree position iter ?
+  return ok
+bad_view:
+  drop view
+  return err
+end
+
+proc btree_iter_mut_len<K,V,M> in iter:ref<BTreeIterMut<K,V,M,BTreeFull>> left?:word ok = left err =
+  locals field:ref<word>
+  ref.field field iter left
+  ref.word left field
+  drop field
+  return ok
+end
+
+private proc tree_mut_step<K,V,M,S> in iter:BTreeIterMut<K,V,M,S> reverse:word entry?:BTreeMutEntry<K,V,M,S> value?:V ok reverse entry value err iter reverse
+  locals tree:BTreeMap<K,V> position:TreeMutPosition left:word front:TreeSide back:TreeSide first:word last:word slot:word view:ref<BTreeMap<K,V>> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word pair:KeyValue<K,V> key:K
+  unpack iter tree position left
+  unpack position front back first last
+  eq first 0 -> empty step
+step:
+  select.eq slot reverse 0 first last
+  sub slot slot 1
+  ref.local view tree
+  call tree_range_shift<K,V> view front back first last reverse else bad_view
+  drop view
+  unpack tree nodes entries links root top_node free_node top free
+  slots.take entries slot pair else bad_tree
+  pack tree nodes entries links root top_node free_node top free
+  unpack pair key value
+  sub left left 1
+  pack position front back first last
+  pack iter tree position left
+  pack entry iter slot key
+  return ok
+bad_tree:
+  pack tree nodes entries links root top_node free_node top free
+  jump empty
+bad_view:
+  drop view
+empty:
+  pack position front back first last
+  pack iter tree position left
+  return err
+end
+
+proc btree_iter_mut_next<K,V,M,S> in iter:BTreeIterMut<K,V,M,S> entry?:BTreeMutEntry<K,V,M,S> value?:V ok entry value err iter
+  locals reverse:word
+  set reverse 0
+  call tree_mut_step<K,V,M,S> iter reverse entry value ?
+  return ok
+end
+
+proc btree_iter_mut_next_back<K,V,M,S> in iter:BTreeIterMut<K,V,M,S> entry?:BTreeMutEntry<K,V,M,S> value?:V ok entry value err iter
+  locals reverse:word
+  set reverse 1
+  call tree_mut_step<K,V,M,S> iter reverse entry value ?
+  return ok
+end
+
+proc btree_iter_mut_key<K,V,S> in entry:ref<BTreeMutEntry<K,V,BTreePairs,S>> key?:ref<K>@entry ok = key err =
+  ref.field key entry key
+  return ok
+end
+
+proc btree_iter_mut_put<K,V,M,S> in entry:BTreeMutEntry<K,V,M,S> value:V iter?:BTreeIterMut<K,V,M,S> ok iter err entry value
+  locals tree:BTreeMap<K,V> position:TreeMutPosition left:word slot:word key:K
+  unpack entry iter slot key
+  unpack iter tree position left
+  call tree_restore<K,V> tree slot key value else retained
+  pack iter tree position left
+  return ok
+retained:
+  pack iter tree position left
+  pack entry iter slot key
+  return err
+end
+
+proc btree_iter_mut_close<K,V,M,S> in iter:BTreeIterMut<K,V,M,S> tree?:BTreeMap<K,V> ok tree err iter
+  locals position:TreeMutPosition left:word
+  unpack iter tree position left
+  drop position
   return ok
 end
 
