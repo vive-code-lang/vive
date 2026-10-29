@@ -53,10 +53,10 @@ full:
   return err
 end
 
-# A wrapped prefix may move above the old capacity only when it fits there.
-# Otherwise shift the suffix backwards so each destination has been vacated.
+# The low run moves into empty extension slots. The high run can overlap
+# itself when the extension is small; both runs consist of occupied slots.
 private proc deque_reallocate<T> in cells:slots<T> head:word cap:word next:word exact:word ok = err =
-  locals len:word suffix:word prefix:word extra:word pos:word dest:word
+  locals len:word suffix:word prefix:word extra:word dest:word
   slots.reserve cells next else refused
   slots.len len cells
   sub suffix cap head
@@ -70,31 +70,21 @@ tie:
 choose_tie:
   eq exact 0 -> fits tail
 fits:
-  le prefix extra -> prefix_start tail
-prefix_start:
-  set pos 0
-prefix_next:
-  lt pos prefix else done
-  add dest cap pos
-  slots.move cells pos cells dest -> prefix_moved prefix_moved
-prefix_moved:
-  add pos pos 1
-  jump prefix_next
+  le prefix extra -> low tail
+low:
+  slots.move_within cells 0 prefix cap -> done invalid_run
 tail:
-  set pos cap
-tail_next:
-  eq pos head -> shift_head tail_move
-tail_move:
-  sub pos pos 1
-  add dest pos extra
-  slots.move cells pos cells dest -> tail_next tail_next
+  add dest head extra
+  slots.move_within cells head cap dest -> shift_head invalid_run
 shift_head:
-  add head head extra
+  set head dest
 done:
   set cap next
   return ok
 refused:
   return err
+invalid_run:
+  fault
 end
 
 private proc deque_grow<T> in cells:slots<T> head:word cap:word ok = err =
