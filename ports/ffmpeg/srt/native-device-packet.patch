@@ -1,0 +1,13 @@
+--- a/libavformat/mux.c
++++ b/libavformat/mux.c
+@@ -1175,8 +1175,8 @@
+ 
+ int av_write_frame(AVFormatContext *s, AVPacket *in)
+ {
+-    FFFormatContext *const si = ffformatcontext(s);
+-    AVPacket *pkt = si->parse_pkt;
++    AVPacket local = { 0 };
++    AVPacket *pkt = &local;
+     int ret;
+ 
+     if (!in) {

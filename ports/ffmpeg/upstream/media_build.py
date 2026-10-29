@@ -63,6 +63,7 @@ PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac"
            "testsrc-colors": "../avfilter/testsrc/ffmpeg",
            **{package.feature: package.upstream_patch for package in PACKAGES}}
 PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
+NATIVE_PREREQUISITES = ("../srt/native-device-packet",)
 CODEC_PATCHES = ("qtrle_encode",)
 UPSTREAM_FIXES = ("img2dec-local-close", "../avformat/packet/ffmpeg", "subtitle-decoder-header", "srt-readorder", "sami-readorder")
 # Objects with actual calls, used also to refresh dependencies on the external archives.
@@ -133,7 +134,7 @@ def apply_patches(stock, src, out):
             merged.write_bytes(result.stdout)
         # A later patch can change the context of an earlier one. Rebuild
         # their shared files from stock even when resuming a partial build.
-        patches = [HERE / (name + ".patch") for name in (*PATCHES.values(), *CODEC_PATCHES, *UPSTREAM_FIXES)]
+        patches = [HERE / (name + ".patch") for name in (*NATIVE_PREREQUISITES, *PATCHES.values(), *CODEC_PATCHES, *UPSTREAM_FIXES)]
         stats = run("git", "apply", "--numstat", "-z", "--exclude=configure", *patches,
                     cwd=directory, env=env, stdout=subprocess.PIPE, text=True).stdout
         paths = {entry.split("\t", 2)[2] for entry in stats.split("\0") if entry}
