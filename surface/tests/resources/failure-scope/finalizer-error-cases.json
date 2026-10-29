@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "status": "frozen before provider variant, observer extension or failure-scope implementation; unrun",
+  "contract": "A finalizer consumes its owner, then publishes Err(5) outside Code 0..4. Both policies must keep the modeled trap unpublished and settle the older owner exactly once.",
+  "input_columns": [
+    "first_arm",
+    "second_arm",
+    "first_word",
+    "second_word",
+    "flow",
+    "denied_carrier_allocation",
+    "refused_open_ordinal",
+    "refused_release_call_mask"
+  ],
+  "provider_variant": "Only the second close_choice finalizer error changes from 4 to 5 after consumption. The release mask independently selects consuming refusal; values, constructor/take errors and the physical provider remain unchanged.",
+  "cases": [
+    {
+      "id": "keep-primary-0-outer-ok-bad-finalizer-error",
+      "policy": "keep",
+      "input": [
+        0,
+        1,
+        7,
+        11,
+        3,
+        -1,
+        0,
+        1
+      ],
+      "provider_variant": "second-finalizer-error-5",
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231,
+          2,
+          2
+        ],
+        "events": [
+          "open:1:ok",
+          "open:2:ok",
+          "primary:0",
+          "release:2:11:refused",
+          "release:1:7:ok"
+        ]
+      }
+    },
+    {
+      "id": "keep-primary-0-outer-refused-bad-finalizer-error",
+      "policy": "keep",
+      "input": [
+        0,
+        1,
+        7,
+        11,
+        3,
+        -1,
+        0,
+        3
+      ],
+      "provider_variant": "second-finalizer-error-5",
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231,
+          2,
+          2
+        ],
+        "events": [
+          "open:1:ok",
+          "open:2:ok",
+          "primary:0",
+          "release:2:11:refused",
+          "release:1:7:refused"
+        ]
+      }
+    },
+    {
+      "id": "keep-primary-2-outer-ok-bad-finalizer-error",
+      "policy": "keep",
+      "input": [
+        0,
+        1,
+        7,
+        11,
+        1,
+        -1,
+        0,
+        1
+      ],
+      "provider_variant": "second-finalizer-error-5",
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231,
+          2,
+          2
+        ],
+        "events": [
+          "open:1:ok",
+          "open:2:ok",
+          "primary:2",
+          "release:2:11:refused",
+          "release:1:7:ok"
+        ]
+      }
+    },
+    {
+      "id": "keep-primary-2-outer-refused-bad-finalizer-error",
+      "policy": "keep",
+      "input": [
+        0,
+        1,
+        7,
+        11,
+        1,
+        -1,
+        0,
+        3
+      ],
+      "provider_variant": "second-finalizer-error-5",
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231,
+          2,
+          2
+        ],
+        "events": [
+          "open:1:ok",
+          "open:2:ok",
+          "primary:2",
+          "release:2:11:refused",
+          "release:1:7:refused"
+        ]
+      }
+    },
+    {
+      "id": "replace-primary-0-outer-ok-bad-finalizer-error",
+      "policy": "replace",
+      "input": [
+        0,
+        1,
+        7,
+        11,
+        3,
+        -1,
+        0,
+        1
+      ],
+      "provider_variant": "second-finalizer-error-5",
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231,
+          2,
+          2
+        ],
+        "events": [
+          "open:1:ok",
+          "open:2:ok",
+          "primary:0",
+          "release:2:11:refused",
+          "release:1:7:ok"
+        ]
+      }
+    },
+    {
+      "id": "replace-primary-0-outer-refused-bad-finalizer-error",
+      "policy": "replace",
+      "input": [
+        0,
+        1,
+        7,
+        11,
+        3,
+        -1,
+        0,
+        3
+      ],
+      "provider_variant": "second-finalizer-error-5",
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231,
+          2,
+          2
+        ],
+        "events": [
+          "open:1:ok",
+          "open:2:ok",
+          "primary:0",
+          "release:2:11:refused",
+          "release:1:7:refused"
+        ]
+      }
+    },
+    {
+      "id": "replace-primary-2-outer-ok-bad-finalizer-error",
+      "policy": "replace",
+      "input": [
+        0,
+        1,
+        7,
+        11,
+        1,
+        -1,
+        0,
+        1
+      ],
+      "provider_variant": "second-finalizer-error-5",
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231,
+          2,
+          2
+        ],
+        "events": [
+          "open:1:ok",
+          "open:2:ok",
+          "primary:2",
+          "release:2:11:refused",
+          "release:1:7:ok"
+        ]
+      }
+    },
+    {
+      "id": "replace-primary-2-outer-refused-bad-finalizer-error",
+      "policy": "replace",
+      "input": [
+        0,
+        1,
+        7,
+        11,
+        1,
+        -1,
+        0,
+        3
+      ],
+      "provider_variant": "second-finalizer-error-5",
+      "expected": {
+        "kind": "trap",
+        "payload": null,
+        "allocation_and_io": [
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231,
+          2,
+          2
+        ],
+        "events": [
+          "open:1:ok",
+          "open:2:ok",
+          "primary:2",
+          "release:2:11:refused",
+          "release:1:7:refused"
+        ]
+      }
+    }
+  ],
+  "limits": "Prospective literal expectations; Core reviewer separately reported explicit policy controls. No local execution, candidate admission, native-fault recovery or failed OS close retry is claimed."
+}

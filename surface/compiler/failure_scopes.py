@@ -1,0 +1,240 @@
+"""Isolated failure-scope experiment; the normal loader never calls this module.
+
+Markers first become ordinary acquisition matches. A private typed phase and
+the existing custody walk identify failure edges by actual Binding identity.
+Expansion returns to untyped ordinary nodes; the normal Checked constructor
+then rechecks the entire program with no planning callback before it can escape.
+"""
+from dataclasses import replace
+
+from .frontend import Checked, Node, Parser, ResultType, fail
+from .ownership import check_ownership
+
+
+def walk(value):
+    if isinstance(value, Node):
+        yield value
+        yield from walk(value.children)
+        if value.kind in ('match', 'owner_match', 'transition_match'):
+            yield from walk(value.value)
+    elif isinstance(value, list):
+        for item in value:
+            yield from walk(item)
+
+
+class _Parser(Parser):
+    def statement(self):
+        if self.token.text != 'using':
+            return super().statement()
+        origin = self.take('using')
+        policy = self.take()
+        if policy.text not in ('keep', 'replace'):
+            fail('S_SCOPE', 'failure scope requires an explicit keep or replace policy', policy)
+        name = self.name()
+        self.take(':=')
+        acquisition = self.expression()
+        self.take(';')
+        if acquisition.kind != 'call':
+            fail('S_SCOPE', 'failure scope requires a direct owner acquisition without postfix propagation', acquisition.token)
+        return Node('failure_scope', origin, value=(policy, name), children=[acquisition])
+
+
+class _Parsed:
+    def __init__(self, parser, module, domains, functions):
+        self.__dict__.update(parser.__dict__)
+        self.result = (module, domains, functions)
+
+    def parse(self):
+        return self.result
+
+
+class _Expand:
+    def __init__(self, parser):
+        self.names = {token.text for token in parser.tokens}
+        self.next_name = 0
+        self.count = 0
+        self.marked = {}
+        self.failures = {}
+        self.renamed = {}
+
+    def fresh(self, token):
+        while True:
+            name = '__vive_scope_' + str(self.next_name)
+            self.next_name += 1
+            if name not in self.names:
+                self.names.add(name)
+                return replace(token, text=name)
+
+    def node(self, kind, token, value=None, children=None):
+        self.count += 1
+        if self.count > 8192:
+            fail('S_LIMIT', 'failure-scope expansion exceeds 8192 syntax nodes', token)
+        return Node(kind, token, value=value, children=[] if children is None else children)
+
+    def name(self, token):
+        return self.node('name', token, value=token.text)
+
+    def returned_error(self, token, value):
+        error = self.node('call', replace(token, text='Err'), value='Err', children=[value])
+        return self.node('return', token, children=[error])
+
+    def markers(self, nodes):
+        """An acquisition's remaining lexical block becomes its Ok arm."""
+        output = []
+        for node in reversed(nodes):
+            if node.kind == 'failure_scope':
+                policy, name = node.value
+                error = self.fresh(node.token)
+                good = self.node('arm', replace(node.token, text='Ok'), value=[name], children=output)
+                bad = self.node('arm', replace(node.token, text='Err'), value=[error],
+                                children=[self.returned_error(node.token, self.name(error))])
+                match = self.node('match', node.token, value=[bad, good], children=node.children)
+                match.failure_policy = policy.text
+                output = [match]
+            else:
+                if node.kind == 'if':
+                    node.children[1:] = [self.markers(branch) for branch in node.children[1:]]
+                elif node.kind == 'match':
+                    for arm in node.value:
+                        arm.children = self.markers(arm.children)
+                output.insert(0, node)
+        return output
+
+    def collect(self, checked):
+        for fn in checked.functions.values():
+            marked = [n for n in walk(fn.body) if hasattr(n, 'failure_policy')]
+            if not marked:
+                continue
+            if not isinstance(fn.result, ResultType):
+                fail('S_SCOPE', 'failure scopes require a scalar Result return contract', fn.token)
+            if any(kind.root().name in checked.resources for kind in fn.parameter_types):
+                fail('S_SCOPE', 'failure scopes with incoming owners require a separate profile', fn.token)
+            for match in marked:
+                value = match.children[0]
+                plan = checked.externals.get(value.value)
+                if getattr(plan, 'mode', None) != 'acquire':
+                    fail('S_SCOPE', 'failure scope requires an owner-free acquisition refusal', match.token)
+                good = next(arm for arm in match.value if arm.token.text == 'Ok')
+                owner = good.binding[0]
+                nominal = owner.type.root().name
+                terminal = checked.resources[nominal]
+                if terminal is None:
+                    fail('S_SCOPE', 'pending duties cannot use synchronous failure cleanup', match.token)
+                finalizer = checked.functions[terminal.text]
+                if finalizer.result.err != fn.result.err:
+                    fail('S_SCOPE', 'finalizer and enclosing error contracts must match exactly', match.token)
+                self.marked[owner] = (match.failure_policy, terminal)
+                self.renamed[owner] = self.fresh(owner.token)
+
+    def failure_site(self, fn, node, live, expected):
+        if expected or not live or any(owner not in self.marked for owner in live):
+            return False
+        if node.kind == 'return':
+            value = node.children[0]
+            if value.kind != 'result' or value.value != 'Err':
+                return False
+        self.failures[id(node)] = (tuple(live), fn.result.err)
+        return True
+
+    def clean(self, node):
+        kind = {'owner_match': 'match', 'transition_match': 'match',
+                'convert': 'call', 'result': 'call'}.get(node.kind, node.kind)
+        token, value = node.token, node.value
+        if node.kind == 'name' and node.binding in self.renamed:
+            token = self.renamed[node.binding]
+            # Keep each use's source span, not the acquisition's span.
+            token = replace(node.token, text=token.text)
+            value = token.text
+        if node.kind == 'arm':
+            value = [replace(t, text=self.renamed[b].text) if b in self.renamed else t
+                     for t, b in zip(node.value, node.binding)]
+        if node.kind == 'arm':
+            children = self.statements(node.children)
+        else:
+            children = [self.clean(child) if isinstance(child, Node) else self.statements(child)
+                        for child in node.children]
+        if kind == 'match':
+            value = [self.clean(arm) for arm in node.value]
+        return self.node(kind, token, value=value, children=children)
+
+    def cleanup(self, live, carry, token):
+        if not live:
+            return [self.returned_error(token, self.name(carry))]
+        owner = live[-1]
+        policy, terminal = self.marked[owner]
+        caught = self.fresh(token)
+        call = self.node('call', replace(token, text=terminal.text), value=terminal.text,
+                         children=[self.name(replace(token, text=self.renamed[owner].text))])
+        good = self.node('arm', replace(token, text='Ok'), value=[replace(token, text='_')],
+                         children=self.cleanup(live[:-1], carry, token))
+        bad = self.node('arm', replace(token, text='Err'), value=[caught],
+                        children=self.cleanup(live[:-1], caught if policy == 'replace' else carry, token))
+        return [self.node('match', token, value=[good, bad], children=[call])]
+
+    def statements(self, nodes):
+        output = []
+        for index, node in enumerate(nodes):
+            value = node.children[0] if node.kind in ('bind', 'assign', 'return') else None
+            if value is not None and value.kind == 'propagate' and id(value) in self.failures:
+                live, _ = self.failures[id(value)]
+                caught = self.fresh(node.token)
+                result = node.token if node.kind == 'bind' else self.fresh(node.token)
+                continuation = self.statements(nodes[index+1:])
+                if node.kind == 'assign':
+                    continuation.insert(0, self.node('assign', node.token,
+                                                    children=[self.name(result)]))
+                good = self.node('arm', replace(node.token, text='Ok'), value=[result], children=continuation)
+                bad = self.node('arm', replace(node.token, text='Err'), value=[caught],
+                                children=self.cleanup(live, caught, node.token))
+                output.append(self.node('match', node.token, value=[bad, good],
+                                        children=[self.clean(value.children[0])]))
+                return output
+            if node.kind == 'return' and id(node) in self.failures:
+                live, error_type = self.failures[id(node)]
+                carry = self.fresh(node.token)
+                output.append(self.node('bind', carry, value=error_type,
+                                        children=[self.clean(value.children[0])]))
+                output.extend(self.cleanup(live, carry, node.token))
+            else:
+                output.append(self.clean(node))
+        return output
+
+
+def probe(source, library=None, *, source_name=None):
+    """Return only a fully rechecked ordinary program; grant no normal syntax."""
+    parser = _Parser(source, source_name=source_name)
+    module, domains, functions = parser.parse()
+    if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
+        return Checked(source, library, parsed=_Parsed(parser, module, domains, functions))
+    expanded = _Expand(parser)
+    skeletons = {}
+    for name, fn in functions.items():
+        markers = [n for n in walk(fn.body) if n.kind == 'failure_scope']
+        if markers:
+            policies = {n.value[0].text for n in markers}
+            if len(policies) != 1:
+                fail('S_SCOPE', 'mixed failure policies require a separate profile', markers[0].token)
+            roots = {id(n.children[0]) for n in walk(fn.body)
+                     if n.kind in ('bind', 'assign') and n.children[0].kind == 'propagate'}
+            for node in walk(fn.body):
+                if node.kind == 'while':
+                    fail('S_SCOPE', 'loops are outside the failure-scope experiment', node.token)
+                if node.kind == 'propagate' and id(node) not in roots:
+                    fail('S_SCOPE', 'failure-scope propagation requires a complete statement operand', node.token)
+        skeletons[name] = replace(fn, body=None, bindings=[], parameter_types=[])
+        if fn.body is not None:
+            fn.body = expanded.markers(fn.body)
+    parsed = _Parsed(parser, module, domains, functions)
+    # This private value never escapes: complete ordinary validation follows.
+    prepared = object.__new__(Checked)
+    prepared._prepare(source, library, parsed=parsed)
+    expanded.collect(prepared)
+    check_ownership(prepared, failure_site=expanded.failure_site)
+    expanded.count = 0
+    rewritten = {name: replace(skeletons[name], body=expanded.statements(fn.body) if fn.body is not None else None)
+                 for name, fn in prepared.functions.items()}
+    result = Checked(source, library, parsed=_Parsed(parser, module, domains, rewritten))
+    result.failure_scope_report = dict(experimental=True, public_admission=False,
+        marked_owners=len(expanded.marked), failure_sites=len(expanded.failures),
+        expanded_syntax_nodes=expanded.count, ordinary_custody_rechecked=True)
+    return result

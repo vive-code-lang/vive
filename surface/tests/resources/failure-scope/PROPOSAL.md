@@ -85,6 +85,18 @@ The independent `keep-cases.json` adds literal error-precedence expectations; it
 does not alter the original corpus. Both must run against real native and pure
 scripted providers, retaining their different physical/model scopes.
 
+The Core-reviewed `finalizer-error-cases.json` freezes eight additional literal
+histories: keep/replace, primary Err(0)/Err(2), and older cleanup succeeding or
+refusing. The inner finalizer physically consumes once and publishes Err(5),
+outside Code 0..4. Both policies must trap with unpublished outputs and finalize
+the older owner exactly once. This is an invalid **error** payload, distinct from
+the earlier invalid consumed success value. Provider variants remain separately
+labeled; these expectations are prospective until actually executed locally.
+
+`source-neighbors.json` also freezes positive explicit `return Err(e)` variants
+for both policies. They keep the original primary callback and complete event
+history, so they can reuse the unchanged baseline and keep-policy oracles.
+
 In addition, freeze source neighbors for missing/unknown policy, a live successful
 return, discarded refusal payload, duplicate/moved owner, unmarked owner leakage,
 wrong error contract, loop acquisition, nested propagation, dynamic Result return,
@@ -98,3 +110,18 @@ Core's current resource ABI is unchanged. Both paired specs and compatibility
 contracts need review **before public source admission**. Core currently owns
 those files. Measure the complete client, bindings and contexts after behavior
 qualifies; the 2× whole-agent minimum remains open even if this client gets shorter.
+
+## Isolated implementation
+
+`surface.compiler.failure_scopes.probe` implements the candidate outside the
+normal module loader. A private typed preparation phase resolves the real owner
+bindings; the existing custody walk identifies eligible failure exits after
+consuming calls update their live set. Expansion alpha-renames marked owners to
+avoid capture, inserts ordinary match/cleanup nodes and constructs a fresh normal
+`Checked` program. That constructor redoes typing and custody without the planning
+callback. Only the fully rechecked value is returned. Existing public CLI/API and
+context routes have no flag or metadata shortcut to this experiment.
+
+The first source/identity/refusal tests and one actual Core admission preflight
+pass. Full native/Reference qualification is still required; this paragraph is
+not execution evidence for all prospective histories or a grammar freeze.

@@ -58,7 +58,9 @@
     {
       "id": "authored-temporary-name", "edits": [["  using replace first", "  __vive_scope_0:Done := 0;\n  using replace first"], ["return Ok(Total(left)*257+Total(right));", "return Ok(Total(left)*257+Total(right)+Total(__vive_scope_0));"]], "experimental": "admit",
       "runtime": "All 31 baseline histories; zero-valued authored name must survive without capture"
-    }
+    },
+    {"id": "explicit-return-replace", "edits": [["work := fail_work(code)?;\n    second_done := close_choice(second)?;\n    first_done := close_choice(first)?;\n    return Ok(Total(work));", "match fail_work(code) {\n      Err(e) => { return Err(e); }\n      Ok(work) => {\n        second_done := close_choice(second)?;\n        first_done := close_choice(first)?;\n        return Ok(Total(work));\n      }\n    }"]], "experimental": "admit", "runtime": "All 31 lossless baseline histories", "reason": "A positive explicit return Err(e) while both marked owners remain live, with the same primary callback/events as the propagation client"},
+    {"id": "explicit-return-keep", "edits": [["using replace", "using keep"], ["work := fail_work(code)?;\n    second_done := close_choice(second)?;\n    first_done := close_choice(first)?;\n    return Ok(Total(work));", "match fail_work(code) {\n      Err(e) => { return Err(e); }\n      Ok(work) => {\n        second_done := close_choice(second)?;\n        first_done := close_choice(first)?;\n        return Ok(Total(work));\n      }\n    }"]], "experimental": "admit", "runtime": "The ten keep-cases.json histories", "reason": "A positive explicit return Err(e) while both marked owners remain live, with the same primary callback/events as the propagation client"}
   ],
   "default_loader": "Every candidate remains refused by the normal loader until separate public admission; exact diagnostic code/message retained by tests",
   "additional_behavior_gates": [
