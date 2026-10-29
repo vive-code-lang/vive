@@ -235,7 +235,7 @@ def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
         throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" (name :: arg.otherOrigins)}'"
     i := i + 1
   for localSlot in d.locals do
-    unless localSlot.ty.isScalar do requireState d s i false
+    unless localSlot.ty.isScalar || localSlot.byteLiteral.isSome do requireState d s i false
     i := i + 1
 
 end Vive.Values

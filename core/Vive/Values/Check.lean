@@ -49,7 +49,7 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
       code := code.push (← atSource line.location (resolveLine p bodyCalls body sourceSize pc line))
     let unwind ← Check.flow p body code
     pure { decl := d, code := code, unwind : CheckedProc }
-  let checked : Checked := { records, procs }
+  let checked := ByteLiterals.intern { records, procs }
   ScalarInputs.checkCalls checked p.procs
   finiteNativeInstantiations checked
   checkDisposal checked

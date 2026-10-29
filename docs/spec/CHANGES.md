@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.59 - contract revision 58
+
+Typed Core calls can pass quoted UTF-8 text or escaped bytes directly to an immutable byte parameter. A provider can keep a fixed pattern in its implementation and expose only the data and results its caller supplies. Mutable parameters and positions tied to a different byte descriptor keep their existing restrictions. Existing source needs no migration. Surface scalar-0 keeps its existing syntax and admission rules. [Core byte arguments](../../core/spec/SPEC.md#quoted-byte-arguments) · [Surface provider rule](../../surface/spec/SPEC.md#vc-005)
+
 ## 0.1-draft.58 - contract revision 57
 
 Surface admits bounded nested operation continuations in one standalone private unit. Calls resolve within the initial checked provider; exact anchors and all success/refusal duties remain explicit. Named word-result fields use canonical ASCII order, while bare return lists retain membership semantics. Existing flat contracts and diagnostics remain unchanged; no migration is needed. [Surface rule](../../surface/spec/SPEC.md#s-owner-010)

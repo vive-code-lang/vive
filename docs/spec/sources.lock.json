@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "64c40a5e17967067126bb8143ea616497975cce9",
+  "reviewed_commit": "71d5f7528d990368c4f5d6513cd1e76e2281f192",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -983,7 +983,25 @@
     },
     {
       "path": "core/std/slice_range_transfer.vive"
+    },
+    {
+      "path": "core/Vive/Values/ByteLiterals.lean"
+    },
+    {
+      "path": "core/Vive/Values/Check/Effects.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/Instructions.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/WorkerEmission.lean"
+    },
+    {
+      "path": "core/bench/byte-inputs/aliases.vive"
+    },
+    {
+      "path": "core/bench/byte-inputs/host.c"
     }
   ],
-  "review_reason": "Reviewed immutable byte anchors, root identity on entry and both exits, and argument preparation for projected calls."
+  "review_reason": "Reviewed quoted byte decoding, ordinary-call typing, literal backing in Reference, and native rendering after the instruction module split. The mutable-view and exact-descriptor rules retain their existing meanings."
 }
