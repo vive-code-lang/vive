@@ -4,7 +4,7 @@ import Vive.Values.Native.Workers
 import Vive.Values.Native.HostABI
 import Vive.Values.Native.Target
 import Vive.Values.Native.Statement
-import Vive.Values.Foreign
+import Vive.Values.Native.ForeignWorker
 import Vive.Values.PackedLane
 import Vive.Values.CByteIO
 import Vive.Values.BytePrefix
@@ -470,36 +470,6 @@ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String
   return ["  " ++ tableDeclaration words spec.width,
     "  if (" ++ slot ++ " < UINT64_C(" ++ toString spec.count ++ ")) { " ++ slot ++ " = table[" ++ slot ++ "]; return true; }"]
 
-/-- Definition locals cannot capture the external function being called. -/
-private def foreignLocalPrefix (symbol : String) : String := Id.run do
-  let mut stem := "vv_foreign_"
-  while symbol.startsWith stem do stem := stem ++ "_"
-  return stem
-
-private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.run do
-  let args := e.proc.decl.args.zipIdx
-  let outputs := vacantParams args
-  let stem := foreignLocalPrefix symbol
-  let arg := fun (i : Nat) => stem ++ "arg" ++ toString i
-  let out := fun (i : Nat) => stem ++ "out" ++ toString i
-  let status := stem ++ "status"
-  let params := args.map fun (s, i) =>
-    foreignObjectType (Foreign.param s) ++ (if e.valueInputs.contains i then " " else " *restrict ") ++ arg i
-  let signature := "static inline bool " ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ "(" ++
-    cParameters params ++ ")"
-  let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (Foreign.param s) ++ " " ++ out i ++ ";"
-  let actuals := args.map fun (s, i) =>
-    if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i
-  let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).map fun (_, i) =>
-    "    *" ++ arg i ++ " = " ++ out i ++ ";"
-  return signature ++ " {\n" ++ String.intercalate "\n"
-    (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
-     (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
-     ["  bool " ++ status ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
-     (if e.fpEnvironment then ["  vv_ieee_restore(" ++ stem ++ "env);"] else []) ++
-     ["  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
-     copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
-
 private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Group e.proc source failure pc)
     (fallback : Statement) : Result Statement := do
   let words ← e.contents source
@@ -796,7 +766,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
   return declaration ++ " {\n" ++ Statement.renderLines lines ++ "\n}"
 
 private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Result String := do
-  if let some symbol := e.proc.decl.foreignSymbol then return e.foreignBody symbol
+  if let some symbol := e.proc.decl.foreignSymbol then
+    return e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol
   let e := { e with discardedDivResults := SlotUse.discardedDivResults e.proc }
   let code ← e.proc.reachable
   let plans ← e.cleanups code
