@@ -33,11 +33,13 @@ def describe(checked, entry, expand=(), dependencies=False):
                 raise EditError('E_ENTRY', f'operation unit does not exist: {name}')
             record = dict(checked.operation_contract(name), body='static private Core forwarding')
             if hasattr(checked, 'operation_body_units'):
-                declaration = checked.functions[name].forwarding
+                fn = checked.functions[name]
+                declaration = fn.lexical if fn.lexical is not None else fn.forwarding
                 lines = [0, *[i+1 for i, char in enumerate(checked.source) if char == '\n']]
                 start = lines[declaration.start.line-1] + declaration.start.column-1
                 end = lines[declaration.end.line-1] + declaration.end.column
                 record.update(body='private operation continuations', declaration=checked.source[start:end])
+                if fn.lexical is not None: record['body'] = 'private lexical operation continuations'
             records[name] = record
         return dict(module=checked.module, entry=entry, functions=records, callers=[],
             omitted_functions=len(checked.functions)-len(records),
@@ -148,11 +150,11 @@ def serialized(value):
     return json.dumps(value, separators=(',', ':'), ensure_ascii=False)
 
 
-def inspect(path, entry, expand=(), library=None, dependencies=False, output_format='structured'):
+def inspect(path, entry, expand=(), library=None, dependencies=False, output_format='structured', *, experimental_lexical=False):
     if output_format not in ('structured', 'source', 'auto'):
         raise EditError('E_ARGUMENT', 'context format must be structured, source or auto')
     data, _ = read_source(path)
-    graph, root = source_graph(path, data)
+    graph, root = source_graph(path, data, experimental_lexical=experimental_lexical)
     checked = graph.check(root, library)
     result = dict(profile=PROFILE, revision=source_revision(graph, root), validation='surface-check-passed',
                   **revision_scope(root), **describe(checked, entry, expand, dependencies))

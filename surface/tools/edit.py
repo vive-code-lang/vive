@@ -29,8 +29,8 @@ def revision(data):
                                    input=data, cwd=ROOT).decode().strip()
 
 
-def source_graph(path, data):
-    graph = Graph(path, source=data.decode('utf-8'))
+def source_graph(path, data, *, experimental_lexical=False):
+    graph = Graph(path, source=data.decode('utf-8'), experimental_lexical=experimental_lexical)
     entry = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
     if graph.files[graph.entry][1] != data or not graph.unchanged():
         raise EditError('E_STALE', 'source changed while capturing the module graph')
