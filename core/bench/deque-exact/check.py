@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import os
+import struct
 import subprocess
 import sys
 
@@ -46,7 +47,7 @@ def replay(label,rows):
     assert run([out/"sanitized"],data)==result
     return result.splitlines()
 normal=replay("normal",[(*c,-1) for c in cases])
-width_errors=[]; by_case={}; releases=nonpower=wrapped=overflows=0
+width_errors=[]; by_case={}; references=[]; releases=nonpower=wrapped=overflows=0
 for c,line,oracle in zip(cases,normal,stock.splitlines(),strict=True):
     ok,result,attempts,words,drops=unpack(line)
     expected,rustdrops=oracle.split("|")
@@ -57,6 +58,9 @@ for c,line,oracle in zip(cases,normal,stock.splitlines(),strict=True):
     by_case[c]=(attempts,drops)
     releases+=len(drops); nonpower+=cap>0 and cap&(cap-1)!=0; wrapped+=words[1]<c[0]
     overflows+=(phase&7)==3
+    n,initial_cap,pivot,extra,mode=c
+    if n in (0,4,7,8) and pivot in (0,n//2) and extra in (0,1,initial_cap//2+2,maximum) and mode in (0,1,3,4):
+        references.append((*c,result,*b"".join(struct.pack("<Q",word) for word in [cap,width,*values])))
 denied=[]
 for c in cases:
     n,cap,pivot,extra,mode=c
@@ -76,9 +80,11 @@ for row,line in zip(denied,replay("denied",denied),strict=True):
         reserve_denials+=1
     releases+=len(drops)
 (out/"split-differences.json").write_text(json.dumps(width_errors)+"\n")
+(out/"reference.tsv").write_text(tape(references))
+reference=run(["lean","--run",here/"Reference.lean",src,out/"reference.tsv"]).strip()
 q=dict(source=run(["git","-C",here,"rev-parse","HEAD"]).strip(),issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
        rust=rust,checked=checked,cases=len(cases),wrapped=wrapped,nonpower=nonpower,overflow_refusals=overflows,
-       denied=len(denied),reserve_denials=reserve_denials,tracked_releases=releases,split_differences=len(width_errors))
+       denied=len(denied),reserve_denials=reserve_denials,tracked_releases=releases,split_differences=len(width_errors),reference=reference)
 (out/"qualification.json").write_text(json.dumps(q,indent=2)+"\n")
 print(q,flush=True)
 assert not width_errors,width_errors[:1]
