@@ -43,7 +43,7 @@ class TreeProbe:
 
 def parse(source, *, source_name=None, result_mode='named'):
     """Parse one finite candidate without consulting any library metadata."""
-    if result_mode not in ('named', 'canonical-row', 'positional-control'):
+    if result_mode not in ('named', 'canonical-row', 'scoped-row', 'positional-control'):
         raise ValueError('select an explicit operation-source research mode')
     p = Parser(source, allow_imports=True, source_name=source_name)
     p.take('module'); module = p.reference().text; p.take(';')
@@ -156,7 +156,7 @@ def parse(source, *, source_name=None, result_mode='named'):
     if p.token.text == '{': arms['ok'] = block(0)
     if p.accept('else'): arms['err'] = block(0)
     if not arms: fail('S_TREE_SCOPE', 'supply an initial continuation body', p.token)
-    if result_mode == 'canonical-row':
+    if result_mode in ('canonical-row', 'scoped-row'):
         # Labels are interface fields, not local binding names. Collect the
         # complete row before provider discovery; shared `both` tuples must not
         # cause exponential traversal before the expansion budget is checked.
@@ -183,8 +183,12 @@ def parse(source, *, source_name=None, result_mode='named'):
 
 def elaborate(parsed, library):
     """Resolve omitted roles uniquely by closed type and exact root identity."""
-    def operation(token):
+    def operation(token, *, nested=False):
         parts = token.text.split('.')
+        if nested and parsed.result_mode == 'scoped-row' and len(parts) == 1:
+            if token.text == parsed.name.text:
+                fail('S_TREE_SCOPE', 'qualify a provider call that matches the private entry name', token)
+            parts = ['core', token.text]
         if library is None or len(parts) != 2 or parts[0] != 'core':
             fail('S_TREE_SCOPE', 'select an operation in the checked Core provider', token)
         try:
@@ -308,7 +312,7 @@ def elaborate(parsed, library):
                     add(dict(return_=edge, roles=names), token)
                     lowered[-1]['return'] = lowered[-1].pop('return_')
                 else:
-                    callee = operation(token); explicit = action['bindings']
+                    callee = operation(token, nested=True); explicit = action['bindings']
                     if not set(explicit) <= {f.name for f in callee.formals}:
                         raise ValueError('unknown explicit callee formal')
                     binding = {}

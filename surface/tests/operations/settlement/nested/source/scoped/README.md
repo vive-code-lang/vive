@@ -1,6 +1,7 @@
 # Checked provider scope experiment
 
-Frozen controls, not implemented or publicly admitted yet. The preceding
+Controls frozen at `f88baa41` before implementation. The isolated parser now
+implements them; public admission remains closed. The preceding
 [canonical row](../row/README.md) qualifies its semantics and complete costs;
 this experiment asks whether repeating `core.` inside one checked operation is
 necessary. It does not infer an operation's intent or add a provider.
@@ -39,3 +40,10 @@ receivers remain independent acceptance tests. Count pinned complete source and
 shared context only after execution; new scoping instructions and repairs remain
 unmeasured whole-agent costs. No minimum gate or public admission follows from
 removing a few repeated qualifiers.
+
+Select the research mode explicitly with `result_mode="scoped-row"`. Six unit
+groups cover the frozen refusals, exact qualified-Core comparison, collision
+repair, fixed provider scope, existing-mode isolation and actual source maps.
+The full Surface suite passes 532 tests. Native/provider-edit execution and
+complete qualified-source accounting remain pending; do not infer a new measured
+factor from the shorter examples alone.
