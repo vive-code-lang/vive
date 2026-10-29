@@ -1,0 +1,81 @@
+import ../../std/utf8_view.vive
+
+private proc fold_text in text:ref<Utf8String> view:Utf8Str@text index:word h:word ok = err =
+  locals size:word empty:word boundary:word at:word byte:word
+  call utf8_str_len text view size ?
+  call utf8_str_is_empty text view empty ?
+  call utf8_str_is_char_boundary text view index boundary ?
+  mul h h 33
+  add h h size
+  mul h h 33
+  add h h empty
+  mul h h 33
+  add h h boundary
+  call utf8_str_byte text view index byte -> indexed absent
+absent:
+  set byte 256
+indexed:
+  mul h h 33
+  add h h byte
+  drop byte
+  set at 0
+read:
+  lt at size else done
+  call utf8_str_byte text view at byte ?
+  mul h h 33
+  add h h byte
+  drop byte
+  add at at 1
+  jump read
+done:
+  return ok
+end
+
+private proc split_fold in text:ref<Utf8String> view:Utf8Str@text mid:word index:word h:word ok = err =
+  locals left:Utf8Str@text right:Utf8Str@text
+  mul h h 33
+  call utf8_str_split_at_checked text view mid left right else done
+  add h h 1
+  call fold_text text left index h else bad_both
+  drop left
+  call fold_text text right index h else bad_right
+  drop right
+done:
+  return ok
+bad_both:
+  drop left
+bad_right:
+  drop right
+  return err
+end
+
+proc views in src:bytes lo:word hi:word mid:word index:word result?:word ok = result err =
+  locals text:Utf8String root:ref<Utf8String> full:Utf8Str@root part:Utf8Str@root h:word
+  call utf8_string_from_bytes src text else failed
+  ref.local root text
+  call utf8_as_str root full else release
+  set h 17
+  mul h h 33
+  call utf8_str_get root full lo hi part else split
+  add h h 1
+  call fold_text root part index h else bad_part
+  call split_fold root part mid index h else bad_part
+  drop part
+split:
+  call split_fold root full mid index h else bad_full
+  call fold_text root full index h else bad_full
+  drop full
+  drop root
+  drop text
+  set result h
+  return ok
+bad_part:
+  drop part
+bad_full:
+  drop full
+release:
+  drop root
+  drop text
+failed:
+  return err
+end
