@@ -46,6 +46,24 @@ def candidate(case):
 
 
 class FailureScopeExperiment(unittest.TestCase):
+    def test_additional_admission_neighbors_preserve_profile_and_binding_identity(self):
+        bases = {row['id']: row for row in json.loads((HERE/'source-neighbors.json').read_text())['cases']}
+        for row in json.loads((HERE/'admission-cases.json').read_text())['cases']:
+            source = candidate(bases[row['base']])
+            for old,new in row['edits']:
+                self.assertIn(old,source)
+                source = source.replace(old,new)
+            with self.subTest(case=row['id']):
+                if row['isolated']=='refuse':
+                    with self.assertRaises(Diagnostic) as caught:probe(source,library())
+                    self.assertEqual(caught.exception.code,row['code'])
+                else:
+                    checked=probe(source,library())
+                    self.assertEqual(checked.failure_scope_report['marked_owners'],2)
+                    for text,mapping in (Emitter(checked).program_export('run'),emit_shared(checked,'run')):
+                        self.assertIn('call close_choice ',text)
+                        self.assertTrue(mapping)
+
     def test_frozen_positive_and_refusal_neighbors(self):
         for case in json.loads((HERE / 'source-neighbors.json').read_text())['cases']:
             with self.subTest(case=case['id']):
