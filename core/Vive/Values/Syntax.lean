@@ -311,12 +311,19 @@ private partial def load (path : System.FilePath) (input : SourceInput)
   if (input.texts.lookup path.toString).isSome then return input
   let source ← readAt path site (IO.FS.readFile path)
   let mut input := { input with texts := (path.toString, source) :: input.texts }
-  for (line, number) in (source.splitOn "\n").zipIdx 1 do
-    if (line.toSubstring.trimLeft.dropPrefix? "import".toSubstring).isNone then continue
-    if let ["import", dep] := tokens line then
-      if dep == "storage" then input := { input with usesStorage := true }
-      else if dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative then
-        input ← load ((path.parent.getD ".") / dep) input (some s!"{path}:{number}")
+  let mut start : String.Pos := 0
+  let mut number := 1
+  while !source.atEnd start do
+    let stop := source.nextUntil (· == '\n') start
+    let line : Substring := ⟨source, start, stop⟩
+    if (line.trimLeft.dropPrefix? "import".toSubstring).isSome then
+      if let ["import", dep] := tokens line.toString then
+        if dep == "storage" then input := { input with usesStorage := true }
+        else if dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative then
+          input ← load ((path.parent.getD ".") / dep) input (some s!"{path}:{number}")
+    if source.atEnd stop then break
+    start := source.next stop
+    number := number + 1
   return input
 
 /-- Read canonical source files in relative-import traversal order. -/

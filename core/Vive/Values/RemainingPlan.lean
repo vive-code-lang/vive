@@ -169,6 +169,7 @@ private def reachableLimits (links : Std.HashMap Nat (List Nat)) (seeds : List N
   return reached
 
 def analyze (p : CheckedProc) : Plan p := Id.run do
+  unless p.code.any (fun ins => (access ins).any fun (_, _, width) => 1 < width) do return []
   let mut uses := #[]
   let mut subs : Std.HashMap Nat (List (Nat × Nat)) := {}
   let mut measured : Std.HashMap Nat (List Nat) := {}

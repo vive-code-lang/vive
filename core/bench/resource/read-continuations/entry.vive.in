@@ -1,0 +1,23 @@
+proc probe in gen:word target_gen:word ack_gen:word kind?:word payload?:word identity?:word receipt?:word ok = kind payload identity receipt err =
+  locals home:buffer<word> slot:slice<word> data:buffer<word> both:Read<Both>@slot target:Receipt<Target>@slot ack:Receipt<Ack>@slot word:word
+  buffer.init home 0 ?
+  slice.open slot home 0 0 else bad_home
+  buffer.init data 1 else bad_slot
+  set word 99
+  buffer.put data word else bad_word
+  call setup_read slot data gen target_gen ack_gen both target ack else bad_data
+  set word 0
+  call finish_read slot both target ack word kind payload identity receipt else bad_slot
+  drop slot
+  drop home
+  return ok
+bad_word:
+  drop word
+bad_data:
+  drop data
+bad_slot:
+  drop slot
+bad_home:
+  drop home
+  return err
+end

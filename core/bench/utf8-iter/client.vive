@@ -1,0 +1,118 @@
+import ../../std/utf8_view.vive
+
+private proc direction in seen:word style:word reverse?:word ok = reverse err =
+  add reverse seen style
+  and reverse reverse 1
+  select.lt reverse style 2 style reverse
+  return ok
+end
+
+private proc emit_item in output:mutbytes seen:word index:word value:word ok = err =
+  locals pos:word
+  shl pos seen 4
+  bytes.write output pos u64le index ?
+  add pos pos 8
+  bytes.write output pos u64le value ?
+  return ok
+end
+
+private proc char_stream in text:ref<Utf8String> view:Utf8Str@text output:mutbytes style:word family:word count?:word ok = count err =
+  locals chars:Utf8Chars@text ch:Utf8Scalar seen:word reverse:word index:word code:word
+  call utf8_str_chars text view chars ?
+  set seen 0
+next:
+  call direction seen style reverse else bad
+  eq family 0 -> indexed plain
+indexed:
+  eq reverse 0 -> front back
+front:
+  call utf8_char_indices_next text chars index ch else done
+  jump emit
+back:
+  call utf8_char_indices_next_back text chars index ch else done
+  jump emit
+plain:
+  eq reverse 0 -> scalar_front scalar_back
+scalar_front:
+  call utf8_chars_next text chars ch else done
+  jump no_index
+scalar_back:
+  call utf8_chars_next_back text chars ch else done
+no_index:
+  set index 18446744073709551615
+emit:
+  call utf8_scalar_value ch code else bad_item
+  drop ch
+  call emit_item output seen index code else bad
+  drop index
+  drop code
+  drop reverse
+  add seen seen 1
+  jump next
+done:
+  drop chars
+  set count seen
+  return ok
+bad_item:
+  drop ch
+bad:
+  drop chars
+  return err
+end
+
+private proc byte_stream in text:ref<Utf8String> view:Utf8Str@text output:mutbytes style:word count?:word ok = count err =
+  locals iter:Utf8ByteIter@text seen:word reverse:word byte:word no_index:word
+  call utf8_str_bytes text view iter ?
+  set seen 0
+  set no_index 18446744073709551615
+next:
+  call direction seen style reverse else bad
+  eq reverse 0 -> front back
+front:
+  call utf8_bytes_next text iter byte else done
+  jump emit
+back:
+  call utf8_bytes_next_back text iter byte else done
+emit:
+  call emit_item output seen no_index byte else bad
+  drop byte
+  drop reverse
+  add seen seen 1
+  jump next
+done:
+  drop iter
+  set count seen
+  return ok
+bad:
+  drop iter
+  return err
+end
+
+proc iterate in input:bytes output:mutbytes lo:word hi:word style:word family:word count?:word ok = count err =
+  locals text:Utf8String root:ref<Utf8String> full:Utf8Str@root part:Utf8Str@root
+  call utf8_string_from_bytes input text else failed
+  ref.local root text
+  call utf8_as_str root full else release
+  call utf8_str_get root full lo hi part else release_full
+  eq family 2 -> bytes chars
+bytes:
+  call byte_stream root part output style count else release_part
+  jump done
+chars:
+  call char_stream root part output style family count else release_part
+done:
+  drop part
+  drop full
+  drop root
+  drop text
+  return ok
+release_part:
+  drop part
+release_full:
+  drop full
+release:
+  drop root
+  drop text
+failed:
+  return err
+end

@@ -1,0 +1,95 @@
+import ../../std/utf8_borrow.vive
+
+private proc fold_text in text:bytes view:BorrowedStr@text index:word h:word ok = err =
+  locals size:word empty:word boundary:word at:word byte:word
+  call utf8_borrow_len text view size ?
+  call utf8_borrow_is_empty text view empty ?
+  call utf8_borrow_is_char_boundary text view index boundary ?
+  mul h h 33
+  add h h size
+  mul h h 33
+  add h h empty
+  mul h h 33
+  add h h boundary
+  call utf8_borrow_byte text view index byte -> indexed absent
+absent:
+  set byte 256
+indexed:
+  mul h h 33
+  add h h byte
+  drop byte
+  set at 0
+read:
+  lt at size else done
+  call utf8_borrow_byte text view at byte ?
+  mul h h 33
+  add h h byte
+  drop byte
+  add at at 1
+  jump read
+done:
+  return ok
+end
+
+private proc split_fold in text:bytes view:BorrowedStr@text mid:word index:word h:word ok = err =
+  locals left:BorrowedStr@text right:BorrowedStr@text
+  mul h h 33
+  call utf8_borrow_split_at_checked text view mid left right else done
+  add h h 1
+  call fold_text text left index h else bad_both
+  drop left
+  call fold_text text right index h else bad_right
+  drop right
+done:
+  return ok
+bad_both:
+  drop left
+bad_right:
+  drop right
+  return err
+end
+
+proc borrowed_views in data:bytes lo:word hi:word mid:word index:word result?:word ok = result err =
+  locals full:BorrowedStr@data part:BorrowedStr@data valid:word error:word h:word
+  call utf8_from_bytes data full valid error else invalid
+  set h 17
+  mul h h 33
+  call utf8_borrow_get data full lo hi part else split
+  add h h 1
+  call fold_text data part index h else bad_part
+  call split_fold data part mid index h else bad_part
+  drop part
+split:
+  call split_fold data full mid index h else bad_full
+  call fold_text data full index h else bad_full
+  drop full
+  set result h
+  return ok
+bad_part:
+  drop part
+bad_full:
+  drop full
+  return err
+invalid:
+  drop valid
+  drop error
+  return err
+end
+
+# Encode both error fields in the same format as the Rust UTF-8 oracle.
+proc borrowed_scan in data:bytes result?:word ok = result err =
+  locals view:BorrowedStr@data valid:word error:word size:word
+  call utf8_from_bytes data view valid error else invalid
+  call utf8_borrow_len data view size else bad
+  shl result size 3
+  drop view
+  return ok
+invalid:
+  shl result valid 3
+  add result result error
+  add result result 1
+  return ok
+bad:
+  drop view
+  return err
+end

@@ -9,11 +9,24 @@
 #include <string.h>
 #include "allocation.h"
 
-/* A fixed-size memcpy can use a host word when its byte order is known. */
 #ifdef __has_builtin
-#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
-#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
+#define VV_HAS_BUILTIN(op) __has_builtin(op)
+#else
+#define VV_HAS_BUILTIN(op) 0
 #endif
+
+/* x86 rotates byte, halfword and word lanes directly. AArch64 starts at 32 bits. */
+#if defined(__i386__) || defined(__x86_64__)
+#define VV_DIRECT_ROTATE(width) 1
+#elif defined(__aarch64__)
+#define VV_DIRECT_ROTATE(width) ((width) == 32)
+#else
+#define VV_DIRECT_ROTATE(width) 0
+#endif
+
+/* A fixed-size memcpy can use a host word when its byte order is known. */
+#if VV_HAS_BUILTIN(__builtin_bswap16) && VV_HAS_BUILTIN(__builtin_bswap32) && VV_HAS_BUILTIN(__builtin_bswap64)
+#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
 #endif
 #if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 #define VV_LITTLE_WORD(bits, value) (value)
