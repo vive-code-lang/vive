@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
-extern bool vive_record_sort(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+extern bool SORT_FN(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 extern bool vive_record_case(uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
                              uint64_t, uint64_t, uint64_t, uint64_t *);
 
@@ -48,7 +48,7 @@ int main(void) {
         }
         calls=0;
         uint64_t value=UINT64_MAX;
-        bool ok=op ? vive_record_sort(data,len,base,count,width,&value)
+        bool ok=op ? SORT_FN(data,len,base,count,width,&value)
                    : vive_record_case(data,len,base,count,width,i,j,field,&value);
         printf("%u %"PRIu64" %"PRIu64" ",(unsigned)ok,value,calls);
         for(size_t k=0;k<len;++k) printf("%02x",data[k]);
