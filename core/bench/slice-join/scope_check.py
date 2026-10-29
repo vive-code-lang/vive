@@ -1,5 +1,6 @@
 """Exercise two actual slice roots and reject changes of identity on each checker path."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -32,6 +33,10 @@ assert '511' in reference, reference
 exported = success([bins/"nativeC","export",source,"main","vive_scopes"])
 assert 'vive_scopes' in exported
 (out/"scopes.c").write_text(exported+'\n')
+(out/"host.c").write_text('#include <assert.h>\n#include "scopes.c"\nint main(void) { uint64_t result = 0; assert(vive_scopes(&result) && result == 511); }\n')
+success([os.environ["CC"],"-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all",
+         "-I",issuer/"runtime",out/"host.c","-o",out/"scopes"])
+success([out/"scopes"])
 # The sibling descriptors may cover identical bytes. The pair still names its
 # ordered slot identities; reversing it or releasing either parent is invalid.
 cases = {
@@ -46,7 +51,7 @@ cases = {
 errors = {}
 for name,(target,replacement,reason) in cases.items():
     path=out/(name+".vive")
-    absolute=body.replace("../../std/slice.vive",str(here.parents[1]/"std/slice.vive"))
+    absolute=body.replace("../../std/slice.vive",os.path.relpath(here.parents[1]/"std/slice.vive",out))
     assert absolute.count(target)==1
     path.write_text(absolute.replace(target,replacement))
     for tool,args in (("check",[bins/"vive","check",path]),("export",[bins/"nativeC","export",path,"main","vive_bad"])):
