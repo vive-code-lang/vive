@@ -1,15 +1,15 @@
 # Collection methods
 
-The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. Hash drains cite `6c3e19c1`, map filtering cites `a7875a9c`, hash-set filtering cites `8db2f8b1`, other hash methods cite `9aa25596`, heap retain cites `bb221c1f`, the two heap shrink entries cite `d87d4b9a`, and the remaining entries cite `a9944a03`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms are outside this count. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
+The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. Mutable hash-map iteration cites `0499782b`, hash drains cite `6c3e19c1`, map filtering cites `a7875a9c`, hash-set filtering cites `8db2f8b1`, other hash methods cite `9aa25596`, heap retain cites `bb221c1f`, the two heap shrink entries cite `d87d4b9a`, and the remaining entries cite `a9944a03`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms are outside this count. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
 
 | Rust collection | Direct | Limited | Composable | Missing | Unsafe Rust only | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | LinkedList | 9 | 5 | 2 | 2 | 0 | 18 |
 | BinaryHeap | 12 | 9 | 2 | 0 | 0 | 23 |
 | BTreeMap | 7 | 11 | 6 | 6 | 0 | 30 |
-| HashMap | 4 | 16 | 6 | 6 | 1 | 33 |
+| HashMap | 4 | 18 | 6 | 4 | 1 | 33 |
 | HashSet | 5 | 21 | 1 | 3 | 0 | 30 |
-| Total | 37 | 62 | 17 | 17 | 1 | 134 |
+| Total | 37 | 64 | 17 | 15 | 1 | 134 |
 
 A direct operation exposes the behavior through Vive's checked calling convention. A limited operation differs in a property such as the supported key types, the return value, who owns an input while a cursor lives, or allocation behavior. BTreeMap range and shared iteration can refuse while constructing nonempty path stacks. Hash maps and sets allocate initial storage even for a zero-capacity request. Composable means a client can express the indicated behavior with the listed public operations. Missing means the library lacks the operation with the stated semantics. The unsafe Rust row records the unchecked disjoint mutable-lookup API separately from the missing safe multi-key lookup. These counts describe API coverage. Performance measurements and ownership evidence belong to the implementation reports.
 
@@ -18,6 +18,8 @@ The heap exposes shared capacity and a shared slice of its live cells. Clearing 
 Maps and sets expose entry capacity through a shared reference. Clearing a map releases each stored pair and retains the bucket allocation. Clearing a set also resets its bucket directory, dense insertion position and free list. Both operations require disposable residents. Maps and sets can reserve additional entries and shrink their backing after construction. All eight rows are limited because the ordinary error exit differs from the Rust API. [Checked hash storage](../../bench/hash-storage/README.md) · [Reserve and shrink](../../bench/hash-resize/README.md)
 
 Hash map and set drains transfer original residents and return the retained table when the caller closes the cursor. Mandatory map values must be explicitly settled. [Drain histories](../../bench/hash-drain/README.md)
+
+Mutable hash-map iterators lend the stored key when requested and permit either in-place edits or replacement of the value. The caller returns the value before advancing or recovering the map. Rust allows mutable references to distinct entries to remain live together. [Mutable map visits](../../bench/map-mut/README.md)
 
 For example, two nonempty Rust linked lists can append by relinking their nodes. Vive's arena-backed list moves the smaller sequence and can refuse a reserve. In a hash map, `map_insert` keeps the resident pair on a duplicate. A caller that needs Rust's displaced value uses the occupied entry, closes it with the new value and keeps the old one. Hash-set replacement returns the original resident on a hit and the uninserted candidate on a growth refusal. Hash-set algebra returns both inputs on close. Its iterators have exclusive custody even while the caller only reads them. [List implementation](../linked_list.vive) · [Hash map](../owned_hash_map.vive) · [Hash set](../owned_hash_set.vive)
 

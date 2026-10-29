@@ -1,0 +1,46 @@
+private proc @STEP@ in table:HashMap<@T@,@T@> out:mutbytes n:word salt:word limit:word change:word seen:word ok = err =
+  locals it:HashMapIterMut<@T@,@T@,@MODE@> visit:HashMapMutEntry<@T@,@T@,@MODE@> current:ref<HashMapIterMut<@T@,@T@,@MODE@>> entry:ref<HashMapMutEntry<@T@,@T@,@MODE@>> key:ref<@T@> value:@T@ fresh:@T@ remain:word expected:word read:word id:word tag:word pos:word head:word tail:word
+  call @OPEN@<@T@,@T@> table it else refused
+next:
+  ref.local current it
+  call map_iter_mut_len<@T@,@T@,@MODE@> current remain else bad_current
+  drop current
+  sub expected n seen
+  eq expected remain else bad_iter
+  drop remain
+  lt seen limit else close
+  call map_iter_mut_next<@T@,@T@,@MODE@> it visit value else close
+  @READ_VALUE@
+  xor id read 256
+  @CHECK_KEY@
+  shl pos seen 3
+  bytes.write out pos u64le id else bad_visit
+  eq change 0 -> put edit
+edit:
+  xor head id 512
+  eq change 1 -> inplace replace
+inplace:
+  @EDIT_VALUE@
+  jump put
+replace:
+  @NEW_VALUE@
+  drop value
+  move fresh value
+put:
+  call map_iter_mut_put<@T@,@T@,@MODE@> visit value it else put
+  add seen seen 1
+  jump next
+close:
+  call map_iter_mut_close<@T@,@T@,@MODE@> it table else close
+  return ok
+@KEY_CLEANUP@
+bad_visit:
+  call map_iter_mut_put<@T@,@T@,@MODE@> visit value it else bad_visit
+  jump bad_iter
+bad_current:
+  drop current
+bad_iter:
+  call map_iter_mut_close<@T@,@T@,@MODE@> it table else bad_iter
+refused:
+  return err
+end
