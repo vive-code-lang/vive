@@ -64,7 +64,7 @@ PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac"
            **{package.feature: package.upstream_patch for package in PACKAGES}}
 PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
 CODEC_PATCHES = ("qtrle_encode",)
-UPSTREAM_FIXES = ("img2dec-local-close",)
+UPSTREAM_FIXES = ("img2dec-local-close", "../avformat/packet/ffmpeg", "subtitle-decoder-header")
 # Objects with actual calls, used also to refresh dependencies on the external archives.
 PCM_ENDIAN = "_l" if sys.byteorder == "little" else "_b"
 DISC_CALLERS = ("pcm-dvd", "pcm-dvdenc", "pcm-bluray", "pcm-blurayenc")
@@ -154,8 +154,10 @@ def libraries(out, compiler, cc):
     run(sys.executable, PORT / "build.py", "--audio-only", "--out", standalone, "--native-c", compiler, "--cc", cc)
     shutil.copyfile(standalone / "libvive_g711.a", link / "libvive_g711.a")
     for library in (qoi_library, ima_library, y4m_library, pcm24_library, linear_pcm_library, special_pcm_library,
-                    nal_library, idct_library, pred_library, chroma_library, png_library, qtrle_library, bsf_library, mpaudio_library):
+                    nal_library, idct_library, pred_library, chroma_library, png_library, qtrle_library):
         library(link, compiler, cc)
+    bsf_library(link, compiler, cc, ROOT / "core/runtime")
+    mpaudio_library(link, compiler, cc)
     pcm_codec_library(link, compiler, ROOT / "core/runtime", cc)
     disc_pcm_library(link, ROOT / "core", cc, native=compiler)
     disc_framing_library(link, ROOT / "core", cc, native=compiler)

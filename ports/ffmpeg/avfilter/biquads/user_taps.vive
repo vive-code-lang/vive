@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_ranges.vive
+
+# The raw biquad keeps user coefficients verbatim before normalization.
+proc biquad_user_taps in input_a:bytes input_b:bytes a:mutbytes b:mutbytes ok = err =
+  locals n:word copied:word
+  bytes.len n input_a
+  le 24 n ?
+  bytes.len n input_b
+  le 24 n ?
+  bytes.len n a
+  le 24 n ?
+  bytes.len n b
+  le 24 n ?
+  call byte_copy input_a[0,24] a[0,24] copied ?
+  drop copied
+  call byte_copy input_b[0,24] b[0,24] copied ?
+  return ok
+end

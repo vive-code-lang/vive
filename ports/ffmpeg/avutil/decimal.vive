@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Write an optional sign followed by an unsigned magnitude, including zero.
+proc ff_decimal in dst:mutbytes at:word magnitude:word negative:word end?:word ok = end err =
+  locals pos:word value:word walk:word tens:word digit:word
+  set pos at
+  eq negative 0 -> count sign
+sign: bytes.write dst pos u8 45 ?
+  add pos pos 1
+count: set value magnitude
+width: add pos pos 1
+  divmod tens digit value 10 ?
+  set value tens
+  eq value 0 -> fill width
+fill: set walk pos
+  set value magnitude
+loop: divmod tens digit value 10 ?
+  sub walk walk 1
+  add digit digit 48
+  bytes.write dst walk u8 digit ?
+  set value tens
+  eq value 0 -> done loop
+done: set end pos
+  return ok
+end

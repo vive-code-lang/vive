@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import sample_io.vive
+
+# Different native builds choose different NaN payloads when both operands
+# are NaNs. Check the active samples and histories before modifying either.
+private proc finite_span in data:bytes length:word stride:word big:word ok = err =
+  locals at:word bits:word
+  set at 0
+  eq stride 8 -> wide narrow
+wide:
+  eq at length -> done read64
+read64:
+  call read_u64_order data at big bits ?
+  and bits bits 0x7ff0000000000000
+  lt bits 0x7ff0000000000000 ?
+  drop bits
+  add at at 8
+  jump wide
+narrow:
+  eq at length -> done read32
+read32:
+  call read_u32_order data at big bits ?
+  and bits bits 0x7f800000
+  lt bits 0x7f800000 ?
+  drop bits
+  add at at 4
+  jump narrow
+done: return ok
+end
+
+proc biquad_finite_row in src:bytes dst:bytes cache:bytes samples:word history:word stride:word big:word ok = err =
+  locals separate:word
+  call finite_span cache history stride big ?
+  bytes.len separate src
+  eq separate 0 -> inplace copy
+inplace: call finite_span dst samples stride big ?
+  return ok
+copy: call finite_span src samples stride big ?
+  return ok
+end

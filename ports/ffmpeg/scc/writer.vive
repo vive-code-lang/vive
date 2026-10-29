@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import output.vive
+private foreign trusted nounwind proc clock c ff_vive_scc_clock in job:word ticks:word ok = err =
+private foreign trusted nounwind proc signature c ff_vive_scc_signature in job:word ok = err =
+private foreign trusted nounwind proc missing c ff_vive_scc_missing in job:word ok = err =
+private foreign trusted nounwind proc timestamp c ff_vive_scc_timestamp in job:word size:word ok = err =
+private foreign trusted nounwind proc inside_field c ff_vive_scc_inside in job:word value:word ok = err =
+private foreign trusted nounwind proc byte c ff_vive_scc_byte in job:word value:word ok = err =
+private foreign trusted nounwind proc text c ff_vive_scc_text in job:word ok = err =
+private foreign trusted nounwind proc count_field c ff_vive_scc_count in job:word value:word ok = err =
+private foreign trusted nounwind proc previous c ff_vive_scc_previous in job:word h:word m:word s:word f:word ok = err =
+
+proc scc_writer_begin in job:word ok = err =
+  call clock job 1000 ?
+  call signature job ?
+  call previous job 0xffffffffffffffff 0xffffffffffffffff 0xffffffffffffffff 0xffffffffffffffff ?
+  call inside_field job 0 ?
+  return ok
+end
+
+# FFmpeg's write callback may inspect its muxer while a stamp or word is sent.
+proc scc_writer_packet in job:word src:bytes stamp:mutbytes word:mutbytes pts:word oldh:word oldm:word olds:word oldf:word inside:word oldcount:word ok = err =
+  locals pos:word count:word next?:word found?:word space?:word newcount?:word size?:word h?:word m?:word s?:word f?:word close?:word
+  set pos 0
+  set count oldcount
+  call scc_word src pos pts count word next found space newcount ?
+  eq found 2 -> warn first
+warn: call missing job ?
+  return ok
+first: eq found 0 -> done active
+active: call scc_stamp stamp pts oldh oldm olds oldf inside size h m s f close ?
+  eq size 0 -> emit open
+open: call timestamp job size ?
+  call inside_field job 1 ?
+emit: eq space 0 -> hex separator
+separator: call byte job 32 ?
+hex: call text job ?
+  set count newcount
+  call count_field job count ?
+  set pos next
+  drop next
+  drop found
+  drop space
+  drop newcount
+  call scc_word src pos pts count word next found space newcount ?
+  eq found 0 else emit
+  eq close 0 -> record line_end
+line_end: call byte job 10 ?
+  call count_field job 0 ?
+  call inside_field job 0 ?
+record: call previous job h m s f ?
+done: return ok
+end

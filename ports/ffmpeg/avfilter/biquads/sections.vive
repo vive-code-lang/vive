@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import real.vive
+
+# Feedback taps for direct and transposed realizations are supplied negated.
+proc biquad_dii in s:word x:word a1:word a2:word b0:word b1:word b2:word w1:word w2:word out?:word ok = out err =
+  locals p:word w:word term:word head:word
+  call biquad_mul s a1 w1 p ?
+  call biquad_add s x p head ?
+  call biquad_mul s a2 w2 term ?
+  call biquad_add s head term w ?
+  drop head
+  drop term
+  call biquad_product_sum s b0 w b1 w1 head ?
+  call biquad_mul s b2 w2 term ?
+  call biquad_add s head term out ?
+  set w2 w1
+  set w1 w
+  return ok
+end
+
+proc biquad_tdii in s:word x:word a1:word a2:word b0:word b1:word b2:word w1:word w2:word out?:word ok = out err =
+  locals p:word q:word y:word first:word second:word
+  call biquad_mul s b0 x p ?
+  call biquad_add s p w1 y ?
+  drop p
+  call biquad_mul s b1 x p ?
+  call biquad_add s p w2 q ?
+  drop p
+  call biquad_mul s a1 y p ?
+  call biquad_add s q p first ?
+  call biquad_product_sum s b2 x a2 y second ?
+  set out y
+  set w1 first
+  set w2 second
+  return ok
+end
+
+# The transposed direct form I feeds its updated input into both the dry
+# mix and the disabled path; its four histories are distinct.
+proc biquad_tdi in s:word x:word a1:word a2:word b0:word b1:word b2:word h1:word h2:word h3:word h4:word out?:word dry_input?:word ok = out dry_input err =
+  locals p:word t1:word t2:word t3:word t4:word dry_value:word
+  call biquad_add s x h1 dry_value ?
+  call biquad_mul s dry_value a1 p ?
+  call biquad_add s p h2 t1 ?
+  call biquad_mul s dry_value a2 t2 ?
+  drop p
+  call biquad_mul s dry_value b1 p ?
+  call biquad_add s p h4 t3 ?
+  call biquad_mul s dry_value b2 t4 ?
+  drop p
+  call biquad_mul s b0 dry_value p ?
+  call biquad_add s p h3 out ?
+  set dry_input dry_value
+  set h1 t1
+  set h2 t2
+  set h3 t3
+  set h4 t4
+  return ok
+end
+
+proc biquad_svf in s:word x:word a1:word a2:word b0:word b1:word b2:word h0:word h1:word out?:word ok = out err =
+  locals p:word q:word first:word second:word y:word
+  call biquad_mul s b2 x p ?
+  call biquad_add s p h0 y ?
+  call biquad_product_sum s b0 x a1 h0 q ?
+  call biquad_add s q h1 first ?
+  call biquad_product_sum s b1 x a2 h0 second ?
+  set out y
+  set h0 first
+  set h1 second
+  return ok
+end
+
+proc biquad_lattice in s:word x:word k0:word k1:word v0:word v1:word v2:word h0:word h1:word out?:word ok = out err =
+  locals p:word q:word t:word t1:word t0:word s1:word accum:word term:word
+  call biquad_mul s k1 h0 p ?
+  call biquad_sub s x p t ?
+  call biquad_mul s t k1 q ?
+  call biquad_add s q h0 t1 ?
+  call biquad_mul s t1 v2 term ?
+  call biquad_add s 0 term accum ?
+  drop p
+  call biquad_mul s k0 h1 p ?
+  call biquad_sub s t p t0 ?
+  drop q
+  call biquad_mul s t0 k0 q ?
+  call biquad_add s q h1 s1 ?
+  drop term
+  call biquad_mul s s1 v1 term ?
+  drop p
+  call biquad_add s accum term p ?
+  drop term
+  call biquad_mul s t0 v0 term ?
+  call biquad_add s p term out ?
+  set h0 s1
+  set h1 t0
+  return ok
+end
+
+proc biquad_zdf in s:word x:word a0:word a1:word a2:word m0:word m1:word m2:word factor:word h0:word h1:word out?:word ok = out err =
+  locals p:word q:word v3:word v1:word v2:word tail:word next0:word next1:word
+  call biquad_sub s x h1 v3 ?
+  call biquad_product_sum s a0 h0 a1 v3 v1 ?
+  call biquad_mul s a1 h0 p ?
+  call biquad_add s h1 p q ?
+  drop p
+  call biquad_mul s a2 v3 p ?
+  call biquad_add s q p v2 ?
+  drop p
+  call biquad_mul s factor v1 p ?
+  call biquad_sub s p h0 next0 ?
+  drop p
+  call biquad_mul s factor v2 p ?
+  call biquad_sub s p h1 next1 ?
+  drop q
+  call biquad_product_sum s m0 x m1 v1 q ?
+  call biquad_mul s m2 v2 tail ?
+  call biquad_add s q tail out ?
+  set h0 next0
+  set h1 next1
+  return ok
+end
