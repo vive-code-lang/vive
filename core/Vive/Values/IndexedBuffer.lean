@@ -224,4 +224,8 @@ def extendWithin (live : Array α) (cap first stop : Nat) : Option (Array α) :=
     some (live ++ live.extract first stop)
   else none
 
+/-- Append the complete immutable scalar view if it fits the destination's backing. -/
+def appendSlice (live : Array α) (capacity : Nat) (source : Subarray α) : Option (Array α) :=
+  if live.size + source.size ≤ capacity then some (live ++ source.toArray) else none
+
 end Vive.Values.IndexedBuffer

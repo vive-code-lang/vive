@@ -47,6 +47,12 @@ def resolveBufferOp (d : Proc) (words : List String) : Result Op := do
     return .copyWithin (← scalarBuffer d a) (← w first) (← w stop) (← w dest)
   | ["buffer.extend_within", a, first, stop] =>
     return .extendWithin (← scalarBuffer d a) (← w first) (← w stop)
+  | ["buffer.extend_from_slice", a, b] =>
+    let buf ← scalarBuffer d a
+    let src ← i b
+    unless (slotAt d src).ty == .slice (← bufferElem d buf) do
+      throw "buffer.extend_from_slice requires a slice of the same scalar type"
+    return .appendSlice buf src
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | _ => malformedInstruction words
 

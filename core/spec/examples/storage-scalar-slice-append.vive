@@ -1,0 +1,38 @@
+import storage
+
+proc main in result?:word ok result err -
+  locals source:buffer<word> dest:buffer<word> root:ref<buffer<word>> view:slice<word> item:word
+  buffer.init source 2 ?
+  set item 17
+  buffer.put source item else bad_source
+  set item 42
+  buffer.put source item else bad_source
+  buffer.init dest 2 else bad_source
+  ref.local root source
+  slice.open view root 0 2 else bad_root
+  buffer.extend_from_slice dest view else bad_view
+  buffer.extend_from_slice dest view -> bad_view inspect
+inspect:
+  drop view
+  drop root
+  buffer.take dest item else bad_dest
+  set result item
+  buffer.take dest item else bad_result
+  mul item item 100
+  add result result item
+  drop dest
+  drop source
+  return ok
+bad_result:
+  drop result
+  jump bad_dest
+bad_view:
+  drop view
+bad_root:
+  drop root
+bad_dest:
+  drop dest
+bad_source:
+  drop source
+  return err
+end

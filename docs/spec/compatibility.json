@@ -2154,6 +2154,31 @@
       ]
     },
     {
+      "id": "storage-scalar-slice-append",
+      "path": "core/spec/examples/storage-scalar-slice-append.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 1742,
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "storage-slice-append-alias",
+      "path": "core/spec/examples/storage-slice-append-alias.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "live read span or reference",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
       "id": "storage-scalar-copy",
       "path": "core/spec/examples/storage-scalar-copy.vive",
       "profile": "storage",
