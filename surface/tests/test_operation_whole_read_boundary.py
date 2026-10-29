@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def validate(record):
+def validate(record, *, frame_details=False):
     assert record['status'] == 'passed' and record['working_changes'] == []
     assert re.fullmatch('[0-9a-f]{40}', record['source_revision'])
     assert record['source_revision'] == record['core_tools_built_from']
@@ -27,8 +27,13 @@ def validate(record):
         interface = json.loads(query['stdout']); interfaces[engine, case['id']] = interface
         assert not {'fixture_ready', 'decode_target', 'decode_ack'} & {p['name'] for p in interface['procedures']}
         refusal = record['refusals'][index]
-        assert refusal == dict(engine=engine, case=case['id'], diagnostic=dict(code=case['code'],
-            message=case['message_contains'], line=1, column=130 if case['wrapper'] else 56, source='candidate.vive'))
+        diagnostic = dict(code=case['code'], message=case['message_contains'], line=1,
+                          column=130 if case['wrapper'] else 56, source='candidate.vive')
+        if frame_details and case['wrapper']:
+            diagnostic['details'] = dict(kind='outer-exit-frame-mismatch', exit='ok',
+                previous_return=dict(line=1, column=102, source='candidate.vive'),
+                only_previous=[dict(name='next', core_type='Ready', anchor='slot')], only_here=[])
+        assert refusal == dict(engine=engine, case=case['id'], diagnostic=diagnostic)
     for case in corpus['refusals']:
         assert interfaces['interpreted', case['id']] == interfaces['compiled', case['id']]
     before = interfaces['compiled', 'missing-later-input']
@@ -70,6 +75,18 @@ class OperationWholeReadBoundary(unittest.TestCase):
             else: record['desired_outcomes_executed'] = True
             with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
                 validate(record)
+
+    def test_actual_replay_adds_precise_frame_details_without_changing_queries(self):
+        delta = json.loads((ROOT / 'docs/research/results/operation-frame-diagnostics.json').read_text())
+        self.assertEqual(delta['base_report'], 'operation-composition-boundaries.json')
+        self.assertEqual(set(delta['replace_top_level']), {'source_revision', 'core_tools_built_from', 'refusals'})
+        record = {**self.record, **delta['replace_top_level']}
+        validate(record, frame_details=True)
+        for key, value in (('anchor', None), ('core_type', 'word')):
+            bad = deepcopy(record)
+            bad['refusals'][1]['diagnostic']['details']['only_previous'][0][key] = value
+            with self.subTest(key=key), self.assertRaises(AssertionError):
+                validate(bad, frame_details=True)
 
 
 if __name__ == '__main__':

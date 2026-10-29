@@ -1,0 +1,90 @@
+{
+  "status": "passed",
+  "format": "lossless top-level replacement of an actual replay",
+  "base_report": "operation-composition-boundaries.json",
+  "replace_top_level": {
+    "source_revision": "ad5db65962cd09e899d69389703dd4c864179764",
+    "core_tools_built_from": "ad5db65962cd09e899d69389703dd4c864179764",
+    "refusals": [
+      {
+        "engine": "interpreted",
+        "case": "missing-later-input",
+        "diagnostic": {
+          "code": "S_TREE_BIND",
+          "message": "cannot invent an incoming role: ack",
+          "line": 1,
+          "column": 56,
+          "source": "candidate.vive"
+        }
+      },
+      {
+        "engine": "interpreted",
+        "case": "unequal-outer-frames",
+        "diagnostic": {
+          "code": "S_TREE_RETURN",
+          "message": "outer exit leaves must return the same complete frame",
+          "line": 1,
+          "column": 130,
+          "source": "candidate.vive",
+          "details": {
+            "kind": "outer-exit-frame-mismatch",
+            "exit": "ok",
+            "previous_return": {
+              "line": 1,
+              "column": 102,
+              "source": "candidate.vive"
+            },
+            "only_previous": [
+              {
+                "name": "next",
+                "core_type": "Ready",
+                "anchor": "slot"
+              }
+            ],
+            "only_here": []
+          }
+        }
+      },
+      {
+        "engine": "compiled",
+        "case": "missing-later-input",
+        "diagnostic": {
+          "code": "S_TREE_BIND",
+          "message": "cannot invent an incoming role: ack",
+          "line": 1,
+          "column": 56,
+          "source": "candidate.vive"
+        }
+      },
+      {
+        "engine": "compiled",
+        "case": "unequal-outer-frames",
+        "diagnostic": {
+          "code": "S_TREE_RETURN",
+          "message": "outer exit leaves must return the same complete frame",
+          "line": 1,
+          "column": 130,
+          "source": "candidate.vive",
+          "details": {
+            "kind": "outer-exit-frame-mismatch",
+            "exit": "ok",
+            "previous_return": {
+              "line": 1,
+              "column": 102,
+              "source": "candidate.vive"
+            },
+            "only_previous": [
+              {
+                "name": "next",
+                "core_type": "Ready",
+                "anchor": "slot"
+              }
+            ],
+            "only_here": []
+          }
+        }
+      }
+    ]
+  },
+  "limits": "All four query receipts and boundary claims remain unchanged; adds experimental repair context, not whole-client execution."
+}
