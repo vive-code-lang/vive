@@ -56,6 +56,7 @@ read:
   call vector_pop<word> vec value else done
   mul h h 33
   add h h value
+  drop value
   jump read
 done:
   drop vec
