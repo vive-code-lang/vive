@@ -53,3 +53,30 @@ corruption controls. This qualifies the manual native baseline only. The scripte
 Reference twin and any failure-scope source experiment remain pending. Core's
 455-token peer program retains its earlier scalar-observer scope; this manual
 Core control deliberately adds the lossless failure-policy workload.
+
+## Scripted Reference receiver
+
+`scripted.vive.in` replaces the foreign leaves with checked Core resources and
+ordinary calls. It uses the original `Choice` library and its actual allocation
+policy. `Trace.lean` observes entry slots of the open, release and primary witness
+procedures while advancing the actual Reference machine. It also records returned
+tag/payload, allocation attempts and remaining held bytes; it never reads the
+expected JSON. No foreign leaf is allowed in this lowered program.
+
+The receiver derives finite environment settings from corpus **inputs**. Release
+bits map to owner 2 then owner 1 when both were acquired. If the first carrier or
+second open refuses, only owner 1 reaches release, so bit zero applies to it.
+This explicit mapping covers this client's frozen histories; it is not a proof
+that a stateless script models arbitrary OS acquisition or release orders.
+Logical resource identities and values remain separate. The independent expected
+histories are compared outside the machine, after execution.
+
+```sh
+.venv/bin/python surface/tests/resources/stored-choice/lossless/reference_check.py \
+  --artifacts .local/lossless-reference --lake /path/to/lake \
+  --core-tools-built-from HEAD
+```
+
+Qualification remains pending until this source-pinned receiver runs. Its result
+will cover the pure scripted twin only. Physical descriptor counts, byte requests
+and actual OS closes retain their separate native evidence and original pins.
