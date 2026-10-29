@@ -28,7 +28,9 @@ def main():
     parser.add_argument('--named-results',action='store_true',help='qualify the explicit named-result repair instead of the positional control')
     parser.add_argument('--result-row',action='store_true',help='qualify the canonical named-result row')
     parser.add_argument('--provider-scoped',action='store_true',help='qualify lexical calls inside the checked provider')
+    parser.add_argument('--source-module',action='store_true',help='qualify the internal module loader gate; no public CLI admission')
     args=parser.parse_args()
+    if args.source_module and not args.provider_scoped:parser.error('--source-module requires --provider-scoped')
     if (args.named_results or args.result_row or args.provider_scoped) and not args.source: parser.error('result profiles require --source')
     if sum((args.named_results,args.result_row,args.provider_scoped))>1: parser.error('select one result profile')
     result_mode='scoped-row' if args.provider_scoped else 'canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
@@ -58,6 +60,9 @@ def main():
     if args.source: report['source_kind']=('experimental named-result source: ' if args.named_results else 'experimental nested source: ')+args.source
     if args.result_row: report['source_kind']='experimental canonical-result row: '+args.source
     if args.provider_scoped: report['source_kind']='experimental provider-scoped row: '+args.source
+    if args.source_module:
+        report['source_kind']='experimental module provider-scoped row: '+args.source
+        report['entry_route']='modules.load(experimental_nested=True)'
     if args.ambient_refusal: report['source_kind']+=' (forced helper refusal)'
     cases=json.loads((fixtures/'cases.json').read_text())
 
@@ -132,10 +137,16 @@ def main():
                         old,new=('reused:1','reused:0') if result_mode!='positional-control' else ('return (1','return (0')
                         assert authored.count(old)==1
                         authored=authored.replace(old,new)
-                    unit=probe(authored,CoreLibrary(path,interface,output_directory=directory),
-                               source_name=str(candidate.relative_to(ROOT)),
-                               result_mode=result_mode)
-                    source,mappings=unit.emit()
+                    checked_library=CoreLibrary(path,interface,output_directory=directory)
+                    if args.source_module:
+                        from surface.compiler.modules import load
+                        from surface.compiler.operation_units import emit_unit
+                        authored_path=directory/'client.surface.vive';authored_path.write_text(authored)
+                        checked=load(authored_path,checked_library,experimental_nested=True)
+                        source,mappings=emit_unit(checked,'finish')
+                    else:
+                        unit=probe(authored,checked_library,source_name=str(candidate.relative_to(ROOT)),result_mode=result_mode)
+                        source,mappings=unit.emit()
                     (directory/'client.map.json').write_text(json.dumps(mappings,indent=2)+'\n')
                 else:
                     tree=deepcopy(frozen)

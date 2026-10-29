@@ -38,14 +38,19 @@ def expand_roles(baseline, record):
     return result
 
 
-def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False, composition_compact=False, continuation=False, body_surface=False, nested_source=None):
+def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False, composition_compact=False, continuation=False, body_surface=False, nested_source=None, nested_module=False):
     assert sum((planned, surface, compact, literal, composition, composition_plan, role_plan, body_probe, composition_compact, body_surface, bool(nested_source))) <= 1
     assert not continuation or body_probe
     assert run['status'] == 'passed' and not run['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
     assert run['source_revision'] == run['core_tools_built_from']
     assert nested_source in (None,'flat','helper','helper-refusal')
-    assert run['source_kind'] == (f'nested compatibility source: {nested_source}; public loader unchanged' if nested_source else
+    if nested_module:
+        assert nested_source in ('helper','helper-refusal')
+        assert run['entry_route']=='modules.load(experimental_nested=True)'
+    else:assert 'entry_route' not in run
+    assert run['source_kind'] == (f'experimental module nested compatibility: {nested_source}; public loader unchanged' if nested_module else
+                                 f'nested compatibility source: {nested_source}; public loader unchanged' if nested_source else
                                  'generated Surface private operation body' if body_surface else
                                  'generated Surface private operation forwarding' if surface else
                                  'compact hand-Core branch composition; Surface body not implemented' if composition_compact else
@@ -122,6 +127,9 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
             else:assert 'fixture_choice' not in procedures
             contract=run['derived_contracts'][label]
             assert contract['public'] is False and contract['experimental'] is True
+            if nested_module:
+                assert contract['admission']=='experimental-private-nested-continuation'
+                assert contract['cleanup']=='no synthesized trap, cancellation, wait or finalizer'
             assert contract['source_form']=='scoped-row' and contract['source_target']=='core.target_first'
             assert contract['bound_literals']=={'value':1 if label=='wrong-local-value' else 0}
             assert contract['identity_forwarded_exits']==['err']

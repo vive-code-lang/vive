@@ -33,7 +33,10 @@ def main():
     parser.add_argument('--composition-compact', action='store_true', help='use the shorter independently admitted Core body with explicit release')
     parser.add_argument('--body-syntax', choices=('explicit', 'continuation'), default='explicit')
     parser.add_argument('--nested-source', choices=('flat','helper','helper-refusal'), help='qualify old flat actions through the isolated nested planner')
+    parser.add_argument('--nested-module', action='store_true', help='use the internal module loader gate, not the standalone probe or public CLI')
     args = parser.parse_args()
+    if args.nested_module and args.nested_source not in ('helper','helper-refusal'):
+        parser.error('--nested-module requires a nested helper source')
     if args.body_syntax != 'explicit' and not args.body_probe:
         parser.error('--body-syntax requires --body-probe')
     if sum((args.planned, args.surface, args.compact, args.literal, args.composition, args.composition_plan, args.role_plan, args.body_probe, args.composition_compact, args.body_surface, bool(args.nested_source))) > 1:
@@ -47,7 +50,8 @@ def main():
                    check=True, capture_output=True, text=True)
     corpus = json.loads((HERE/'cases.json').read_text())
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
-        source_kind=(f'nested compatibility source: {args.nested_source}; public loader unchanged' if args.nested_source else
+        source_kind=(f'experimental module nested compatibility: {args.nested_source}; public loader unchanged' if args.nested_module else
+                     f'nested compatibility source: {args.nested_source}; public loader unchanged' if args.nested_source else
                      'generated Surface private operation body' if args.body_surface else
                      'generated Surface private operation forwarding' if args.surface else
                      'compact hand-Core branch composition; Surface body not implemented' if args.composition_compact else
@@ -67,6 +71,7 @@ def main():
             *(['surface/tests/operations/settlement/nested/source/integration'] if args.nested_source else [])],
             cwd=ROOT, text=True).splitlines(), commands=[], observations={})
 
+    if args.nested_module:report['entry_route']='modules.load(experimental_nested=True)'
     if args.nested_source:
         assert not report['working_changes'] and revision==tools,'qualify clean matching source and tools'
 
@@ -170,10 +175,18 @@ def main():
                 (directory/'client.nested.vive').write_text(candidate)
                 interface=json.loads(run(label+'-nested-query',[ROOT/'surface/vive','core-api',path,
                     '--core-query','compiled','--lake',lake]))
-                body=probe(candidate,CoreLibrary(path,interface,directory),source_name='client.nested.vive',result_mode='scoped-row')
-                implementation,mappings=body.emit()
+                library=CoreLibrary(path,interface,directory)
+                if args.nested_module:
+                    from surface.compiler.modules import load
+                    from surface.compiler.operation_units import emit_unit
+                    checked=load(directory/'client.nested.vive',library,experimental_nested=True)
+                    implementation,mappings=emit_unit(checked,'finish')
+                    contract=checked.operation_contract('finish')
+                else:
+                    body=probe(candidate,library,source_name='client.nested.vive',result_mode='scoped-row')
+                    implementation,mappings=body.emit();contract=body.contract()
                 report.setdefault('source_maps',{})[label]=mappings
-                report.setdefault('derived_contracts',{})[label]=body.contract()
+                report.setdefault('derived_contracts',{})[label]=contract
                 implementation+='\n'+(fixtures/'forward.vive.inc').read_text()
             if args.body_probe:
                 sys.path.insert(0, str(ROOT/'surface'))
