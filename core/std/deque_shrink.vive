@@ -1,7 +1,7 @@
 import owned_deque.vive
 
-# A ring stays power-of-two sized. Requests in the upper half of its current
-# capacity cannot produce a smaller backing, so they leave it untouched.
+# Shrinking rebuilds into the ordinary rounded capacity. Requests in the
+# upper half of the current backing leave it untouched.
 proc deque_shrink_to<T> in deq:Deque<T> minimum:word ok = err =
   locals root:ref<Deque<T>> cap:word len:word target:word half:word fresh:Deque<T>
   ref.local root deq
