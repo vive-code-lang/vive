@@ -8,7 +8,7 @@ table aiff_bits u8
   8 16 24 32 16 8 32 64
 end
 table aiff_tags u32
-  0x4e4f4e45 0x4e4f4e45 0x4e4f4e45 0x4e4f4e45 0x736f7774 0x72617720 0x666c3332 0x666c3634
+  be"NONE" be"NONE" be"NONE" be"NONE" be"sowt" be"raw " be"fl32" be"fl64"
 end
 
 proc aiff_pcm in codec:word channels:word bits?:word align?:word tag?:word ok = bits align tag err =
