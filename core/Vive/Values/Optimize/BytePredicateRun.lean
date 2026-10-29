@@ -24,15 +24,15 @@ def Mask.accepts (m : Mask) (x : BitVec 8) : Bool := (x &&& m.bits) == m.value
 structure Certificate (t : Test) extends Mask where
   exact : ∀ byte, toMask.accepts byte = t.accepts byte
 
-/-- The accepting bytes agree on their fixed bits. Check that these bits alone
-    characterize the original branch before admitting a word-at-a-time test. -/
+/-- Start with an accepted byte and flip each bit to propose the fixed bits.
+    Check all 256 inputs before replacing the source comparison. -/
 def certify? (t : Test) : Option (Certificate t) := do
+  let base ← [0#8,255#8,BitVec.ofNat 8 t.literal.toNat].find? t.accepts
+  let bits := (List.range 8).foldl (init := 0#8) fun mask i =>
+    let bit := BitVec.twoPow 8 i
+    if t.accepts (base ^^^ bit) then mask else mask ||| bit
+  let m : Mask := ⟨bits,base &&& bits⟩
   let bytes := List.finRange 256
-  let (ones, any) := bytes.foldl (init := (255#8,0#8)) fun (all,any) i =>
-    let b := BitVec.ofNat 8 i.val
-    if t.accepts b then (all &&& b, any ||| b) else (all,any)
-  let bits := ~~~(ones ^^^ any)
-  let m : Mask := ⟨bits,ones &&& bits⟩
   if h : bytes.all (fun i => m.accepts (.ofNat 8 i.val) == t.accepts (.ofNat 8 i.val)) then
     return ⟨m, fun x => by
       let i : Fin 256 := ⟨x.toNat,x.isLt⟩
@@ -76,7 +76,23 @@ theorem block_exact (m : Certificate t) (a b c d e f g h : BitVec 8) :
   simp only [← m.exact,Mask.accepts,broadcast,word]
   repeat rw [masked_append]
 
+/-- Combining the differences of independent words preserves the exact test on
+    each word. This lets the native compiler vectorize the fixed-size group. -/
+theorem group_accepts (mask value : BitVec 64) (words : List (BitVec 64)) :
+    words.foldr (fun w rest => ((w &&& mask) ^^^ value) ||| rest) 0 = 0 ↔
+      ∀ w ∈ words, w &&& mask = value := by
+  induction words with
+  | nil => simp
+  | cons w ws ih =>
+    simp [BitVec.or_eq_zero_iff,BitVec.xor_eq_zero_iff]
+    intro _
+    exact ih
+
 structure Plan where
+  head : Nat
+  latch : Nat
+  mismatch : Nat
+  bumpFirst : Bool
   view : Nat
   index : Nat
   byte : Nat
@@ -89,13 +105,16 @@ private def bump? (p : CheckedProc) (index pc : Nat) : Option Nat := do
   guard (index == src && index == dst)
   return next
 
-private def test? (p : CheckedProc) (byte pc : Nat) (again : Nat → Bool) : Option Test := do
+private def test? (p : CheckedProc) (byte pc : Nat) (again : Nat → Bool) :
+    Option (Test × Nat × Nat) := do
   let .step (.cmp op a b) yes no ← p.code[pc]? | none
-  guard (again yes != again no)
-  match a,b with
-  | .reg src,.lit k => guard (byte == src); return ⟨op,k,false,again yes⟩
-  | .lit k,.reg src => guard (byte == src); return ⟨op,k,true,again yes⟩
-  | _,_ => none
+  let takeTrue := again yes
+  guard (takeTrue != again no)
+  let (k,left) ← match a,b with
+    | .reg src,.lit k => guard (byte == src); pure (k,false)
+    | .lit k,.reg src => guard (byte == src); pure (k,true)
+    | _,_ => none
+  return (⟨op,k,left,takeTrue⟩, if takeTrue then yes else no, if takeTrue then no else yes)
 
 /-- Only the cursor and the byte change on a successful lap. The original
     comparison, failing load, and multibyte or other exits stay reachable. -/
@@ -107,9 +126,13 @@ def find? (p : CheckedProc) (head : Nat) : Option Plan := do
   let .step (.byteLoad byte view (.reg cursor) .u8) next _ ← p.code[read]? | none
   guard (index == cursor && [view,index,byte].Nodup && limit != .reg index && limit != .reg byte &&
     (p.decl.slots[view]?).any (fun s => s.ty == .bytes || s.ty == .mutbytes))
-  let test ← match bump? p index next with
-    | some cond => test? p byte cond (· == head)
-    | none => test? p byte next (fun pc => bump? p index pc == some head)
-  return ⟨view,index,byte,limit,test,← certify? test⟩
+  let (test,latch,mismatch,bumpFirst) ← match bump? p index next with
+    | some cond => do
+      let (test,_,miss) ← test? p byte cond (· == head)
+      pure (test,cond,miss,true)
+    | none => do
+      let (test,bump,miss) ← test? p byte next (fun pc => bump? p index pc == some head)
+      pure (test,bump,miss,false)
+  return ⟨head,latch,mismatch,bumpFirst,view,index,byte,limit,test,← certify? test⟩
 
 end Vive.Values.BytePredicateRun

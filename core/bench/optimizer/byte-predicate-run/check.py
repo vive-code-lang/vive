@@ -8,7 +8,7 @@ here = Path(__file__).resolve().parent
 check = runpy.run_path(str(here.parent / "fixed-byte-bounds/check.py"))["check"]
 
 def source(name, test, bump_first):
-    predicate = f"  {test} -> {'head' if bump_first else 'bump'} done\n"
+    predicate = f"  {test} -> {'head' if bump_first else 'bump'} mismatch\n"
     bump = "  add i i 1\n"
     tail = bump + predicate if bump_first else predicate + "bump:\n" + bump + "  jump head\n"
     return f"""proc {name} in data:mutbytes stop:word start:word out?:word ok = out err =
@@ -19,7 +19,10 @@ head:
   lt i stop -> load done
 load:
   bytes.load byte data i else short
-{tail}done:
+{tail}mismatch:
+  bytes.store data 0 byte ?
+  jump done
+done:
   shl out i 8
   xor out out byte
   return ok
@@ -47,6 +50,7 @@ def cases(name, seed, accepts, bump_first):
                     byte = data[i]
                     if bump_first: i += 1
                     if not accepts(byte):
+                        after[0] = byte
                         result = i << 8 ^ byte
                         break
                     if not bump_first: i += 1

@@ -327,19 +327,39 @@ private def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : S
     String.intercalate " " (stores ++ advance) ++ " " ++ go row.finish ++ " } } "
   return fast ++ Statement.mark (label row.head ++ "_scalar") ++ " " ++ original
 
-private def Emitter.bytePredicateRun (e : Emitter) (p : BytePredicateRun.Plan) : Statement := Id.run do
+private def Emitter.bytePredicateRun (e : Emitter) (p : BytePredicateRun.Plan) (original : Statement) : Statement := Id.run do
   let index := e.place p.index
   let view := e.place p.view
   let bound := e.arg p.limit
-  let packed := fun byte => "UINT64_C(" ++ toString (BytePredicateRun.broadcast byte).toNat ++ ")"
-  let test := "(word & " ++ packed p.mask.bits ++ ") != " ++ packed p.mask.value
-  return Statement.whenTarget countedSpeed (Statement.text (String.intercalate "\n" [
-    "{", "  const uint64_t stop = " ++ bound ++ " < " ++ view ++ ".len ? " ++ bound ++ " : " ++ view ++ ".len;",
-    "  while (" ++ index ++ " <= stop && stop - " ++ index ++ " >= 8) {",
-    "    uint64_t word; (memcpy)(&word, " ++ view ++ ".data + (size_t)" ++ index ++ ", sizeof word);",
-    "    if (" ++ test ++ ") break;",
-    "    " ++ index ++ " += 8; " ++ e.place p.byte ++ " = " ++ view ++ ".data[(size_t)" ++ index ++ " - 1];",
-    "  }", "}"]))
+  let byte := e.place p.byte
+  let data := view ++ ".data[(size_t)" ++ index ++ "]"
+  let constant := fun (x : Nat) => "UINT64_C(" ++ toString x ++ ")"
+  let mask := p.mask.bits
+  let val := p.mask.value
+  let wide := fun b => constant (BytePredicateRun.broadcast b).toNat
+  -- Enter only from the accepting edge. One scalar iteration keeps a lone
+  -- accepted byte between two other classes off the wide path.
+  let target := label p.head ++ "_predicate"
+  let path := original.retarget (label p.head) target ++ "\n" ++ Statement.mark target ++ " {\n"
+  let path := path ++ "  if (" ++ index ++ " >= " ++ bound ++ " || " ++ index ++ " >= " ++ view ++ ".len) " ++ go p.head ++ "\n"
+  let path := path ++ "  " ++ byte ++ " = " ++ data ++ ";\n"
+  let advance : Statement := "  ++" ++ index ++ ";\n"
+  let path := if p.bumpFirst then path ++ advance else path
+  let path := path ++ "  if ((" ++ byte ++ " & " ++ constant mask.toNat ++ ") != " ++ constant val.toNat ++ ") " ++ go p.mismatch ++ "\n"
+  let path := if p.bumpFirst then path else path ++ advance
+  let mut path := path ++ "  const uint64_t stop = " ++ bound ++ " < " ++ view ++ ".len ? " ++ bound ++ " : " ++ view ++ ".len;\n"
+  for words in [8,1] do
+    let bytes := toString (8*words)
+    let mismatch := (List.range words).map fun i =>
+      "((q[" ++ toString i ++ "] & " ++ wide mask ++ ") ^ " ++ wide val ++ ")"
+    let loop := String.intercalate "\n" [
+      "  while (stop - " ++ index ++ " >= " ++ bytes ++ ") {",
+      "    uint64_t q[" ++ toString words ++ "]; (memcpy)(q, " ++ view ++ ".data + (size_t)" ++ index ++ ", sizeof q);",
+      "    if (" ++ String.intercalate " | " mismatch ++ ") break;",
+      "    " ++ index ++ " += " ++ bytes ++ "; " ++ byte ++ " = " ++ view ++ ".data[(size_t)" ++ index ++ " - 1];",
+      "  }"]
+    path := path ++ loop ++ "\n"
+  return .target countedSpeed (path ++ "} " ++ go p.head) original
 
 private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWords) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
@@ -356,6 +376,9 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       entry ++ ["  " ++ test ++ go fields.failure]
   let identity := IdentityMap.analyze p e.proc
   let packed := PackedLane.analyze p e.proc
+  let byteRuns := code.filterMap fun (ins,pc) => match ins with
+    | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. => BytePredicateRun.find? e.proc pc
+    | _ => none
   let cycles := CounterCycles.analyze e.proc
   let counted := (CountedAccess.select e.proc e.storedWords).filter fun loop =>
     loop.fields.any fun field =>
@@ -386,9 +409,9 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
     let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
     let stmt := match ins with
       | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. =>
-        let stmt := (IndexedFill.find? e.proc i).elim stmt fun loop => e.indexedFill loop stmt
-        (BytePredicateRun.find? e.proc i).elim stmt fun run => e.bytePredicateRun run ++ "\n" ++ stmt
+        (IndexedFill.find? e.proc i).elim stmt fun loop => e.indexedFill loop stmt
       | _ => stmt
+    let stmt := (byteRuns.find? (·.latch == i)).elim stmt fun run => e.bytePredicateRun run stmt
     let stmt := match packed with
       | some plan => if plan.head == i then e.packedPrefix plan.body plan.spec.input stmt else stmt
       | none => stmt
