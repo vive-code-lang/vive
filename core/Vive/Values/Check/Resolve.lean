@@ -91,6 +91,11 @@ private def bufferElem (d : Proc) (i : Nat) : Result Ty := do
   let .buf elem := slot.ty | throw s!"'{slot.name}' is not a buffer"
   return elem
 
+private def scalarBuffer (d : Proc) (name : String) : Result Nat := do
+  let j ← slotIndex d name
+  unless (← bufferElem d j).isScalar do throw s!"'{name}' needs a buffer of scalar elements"
+  return j
+
 private def compactElem (d : Proc) (i : Nat) : Result Ty := do
   let .compact t := (slotAt d i).ty | throw "expected a compaction cursor"
   return t
@@ -288,10 +293,9 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     return .exchange j (← w index) (← typedSlot d value (← bufferElem d j))
   | ["buffer.swap", a, left, right] => return .swap (← buffer a) (← w left) (← w right)
   | ["buffer.copy_within", a, first, stop, dest] =>
-    let j ← i a
-    let elem ← bufferElem d j
-    unless elem.isScalar do throw s!"'{a}' needs a buffer of scalar elements"
-    return .copyWithin j (← w first) (← w stop) (← w dest)
+    return .copyWithin (← scalarBuffer d a) (← w first) (← w stop) (← w dest)
+  | ["buffer.extend_within", a, first, stop] =>
+    return .extendWithin (← scalarBuffer d a) (← w first) (← w stop)
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
   | ["slots.reserve", a, b] => return .reserve (← indexed a) (← w b)

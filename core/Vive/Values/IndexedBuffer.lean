@@ -161,4 +161,10 @@ def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
     some (live.extract 0 dest ++ live.extract first stop ++ live.extract (dest+(stop-first)) live.size)
   else none
 
+/-- Copy the original scalar range when the complete tail fits. -/
+def extendWithin (live : Array α) (cap first stop : Nat) : Option (Array α) :=
+  if first ≤ stop ∧ stop ≤ live.size ∧ live.size + (stop-first) ≤ cap then
+    some (live ++ live.extract first stop)
+  else none
+
 end Vive.Values.IndexedBuffer

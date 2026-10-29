@@ -80,7 +80,7 @@ def Rule.comparison (r : Rule) : Cmp → Arg → Arg → Bool → Bool
     observation. A call can replace each of its arguments on either return. -/
 def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .sfind d .. | .smask d .. | .drop d => some [d]
-  | .scalar d _ | .load d .. | .store d .. | .copyWithin d .. | .lookup d _ | .byteLoad d .. => some (if ok then [d] else [])
+  | .scalar d _ | .load d .. | .store d .. | .copyWithin d .. | .extendWithin d .. | .lookup d _ | .byteLoad d .. => some (if ok then [d] else [])
   | .move src dst => some [src,dst]
   | .pack dst fields | .unpack dst fields => some (dst :: fields)
   | .divmod q r .. => some (if ok then [q,r] else [])
