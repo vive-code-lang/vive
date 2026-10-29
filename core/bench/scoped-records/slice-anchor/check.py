@@ -62,7 +62,7 @@ end
   slice.open view view 0 0 ?
   return ok
 end""", 'borrowed parameter cannot be rebound'),
-        ('paired-slices', 'private record Bad<T> paired left right left:WindowCursor<T> right:WindowCursor<T>', 'paired record requires'),
+        ('repeated-paired-field', 'private record Bad<T> paired left left left:WindowCursor<T> right:WindowCursor<T>', 'paired record requires'),
     ]
     for name, declaration, reason in declarations:
         path = tmp / (name + '.vive')

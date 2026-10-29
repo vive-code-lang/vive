@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "edition": "0.1-draft.62",
-  "contract_revision": 61,
+  "contract_revision": 62,
   "passed": true,
-  "git_base": "9ac1030644416e7f5cbe91850700712521eeb0e3",
-  "reviewed_core_revision": "9ac1030644416e7f5cbe91850700712521eeb0e3",
+  "git_base": "90006b868734b5cebb9375f1af46140106c2e8d9",
+  "reviewed_core_revision": "90006b868734b5cebb9375f1af46140106c2e8d9",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -116,9 +116,12 @@
     "core/spec/examples/storage-affine-transfer.vive",
     "core/bench/concurrency/typed-wire/client.vive",
     "core/spec/examples/storage-protocol-payload.vive",
+    "core/bench/slice-join/scopes.vive",
     "core/spec/examples/storage-sparse-move.vive",
     "core/spec/examples/storage-scalar-extend.vive",
     "core/spec/examples/storage-extend-owner.vive",
+    "core/spec/examples/storage-scalar-slice-append.vive",
+    "core/spec/examples/storage-slice-append-alias.vive",
     "core/spec/examples/storage-scalar-copy.vive",
     "core/spec/examples/storage-copy-owner.vive",
     "core/bench/utf8/raw-view.vive",
@@ -130,7 +133,10 @@
     "core/bench/byte-inputs/aliases.vive",
     "core/spec/examples/immutable-byte-literal-write.vive",
     "core/spec/examples/named-byte-fields.vive",
-    "core/bench/foreign/readonly-view/views.vive"
+    "core/bench/foreign/readonly-view/views.vive",
+    "core/bench/mutable-records/swap.vive",
+    "core/spec/examples/mutable-position-call-bypass.vive",
+    "core/spec/examples/mutable-position-pair.vive"
   ],
   "fixtures": [
     {
@@ -794,6 +800,12 @@
       "expected": "negative"
     },
     {
+      "id": "storage-paired-slice-descriptors",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
       "id": "storage-sparse-move",
       "profile": "storage",
       "outcome": "passed",
@@ -807,6 +819,18 @@
     },
     {
       "id": "storage-extend-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "storage-scalar-slice-append",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "storage-slice-append-alias",
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
@@ -882,6 +906,24 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "mutable-record-swap",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "mutable-position-call-bypass",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "mutable-position-pair",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -921,8 +963,10 @@
     "storage-lexical-split",
     "storage-buffer-contraction",
     "storage-parallel",
+    "scopes",
     "storage-sparse-move",
     "storage-scalar-extend",
+    "storage-scalar-slice-append",
     "storage-scalar-copy"
   ],
   "native_rust_host_inputs": [

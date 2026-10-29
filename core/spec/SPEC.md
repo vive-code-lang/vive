@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.62 / contract 61.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2a0ff3db2a4bb6cc713eefed182a1c4cc6eff404`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.62 / contract 62.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `90006b868734b5cebb9375f1af46140106c2e8d9`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -306,7 +306,7 @@ A private position may also name an external `mutbytes` descriptor. For example,
 
 The [fixed-record library](../std/record_span.vive) checks the start, positive stride and record count by division before creating a position. Its swap validates both indices before changing any byte and exchanges complete records, including padding. Byte access stays within the descriptor. [Record bounds](../bench/mutable-records/Bounds.lean) · [Rejected alias and projection cases](../bench/mutable-records/check_safety.py)
 
-If a position is live on entry to a call or on either exit, the caller MUST pass its named byte root as a bare slot. For a paired position this rule applies separately to both roots. A projection such as `data[offset,count]` names a window within the slot. The callee may validate that window and return an ordinary scalar while its position stays local. An independently projected argument may also accompany a bare root. The position cannot cross a call under a projected root, even when runtime lengths happen to match. A temporary immutable borrow from `mutbytes` may be consumed within a helper that returns a scalar. The mutable descriptor cannot anchor the caller’s position. [Paired client](../bench/utf8/paired-views.vive) · [Call preparation proof](../bench/utf8/Positions.lean)
+If a position is live on entry to a call or on either exit, the caller MUST pass its named byte root as a bare slot. For a paired position this rule applies separately to both roots. A projection such as `data[offset,count]` names a window within the slot. The callee may validate that window and return an ordinary scalar while its position stays local. An independently projected argument may also accompany a bare root. The position cannot cross a call under a projected root, even when runtime lengths happen to match. A temporary immutable borrow from `mutbytes` may be consumed within a helper that returns a scalar. That temporary immutable borrow cannot anchor a position in the caller declared `anchored bytes`. A position declared `anchored mutbytes` follows the exact descriptor and exclusive transfer rules above. [Paired client](../bench/utf8/paired-views.vive) · [Call preparation proof](../bench/utf8/Positions.lean)
 
 For example, the suffix `61` of `FF 61` is valid UTF-8. Using its validation result for the entire input would incorrectly admit the leading `FF`. Conversely, the whole sequence `C3 A9` is valid, but its one-byte suffix starts at a continuation byte. Both calls are rejected during checking. [Suffix used as parent](../bench/utf8/projected-open.vive) · [Parent used as suffix](../bench/utf8/projected-read.vive)
 
@@ -1613,4 +1613,11 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/foreign/readonly-view/native.c](../bench/foreign/readonly-view/native.c) |
 | [core/bench/foreign/readonly-view/capture.c](../bench/foreign/readonly-view/capture.c) |
 | [core/bench/foreign/readonly-view/check.py](../bench/foreign/readonly-view/check.py) |
+| [core/bench/mutable-records/swap.vive](../bench/mutable-records/swap.vive) |
+| [core/bench/mutable-records/check_safety.py](../bench/mutable-records/check_safety.py) |
+| [core/bench/mutable-records/Bounds.lean](../bench/mutable-records/Bounds.lean) |
+| [core/spec/examples/mutable-position-call-bypass.vive](examples/mutable-position-call-bypass.vive) |
+| [core/std/record_span.vive](../std/record_span.vive) |
+| [core/bench/mutable-records/borrowed.vive](../bench/mutable-records/borrowed.vive) |
+| [core/spec/examples/mutable-position-pair.vive](examples/mutable-position-pair.vive) |
 <!-- sources:end -->
