@@ -6,11 +6,56 @@ from surface.tests.operations.retire.evidence import commands, passed
 from .check import ROOT, HERE, PROFILES, ENVIRONMENT, expected_rows
 
 
-def validate(record):
+def source_contract(contract, query, maps, source):
+    corpus = json.loads((HERE / 'source/cases.json').read_text())
+    boundary = json.loads((HERE / 'source/boundary.json').read_text())['formals']
+    assert contract['public'] is False and contract['experimental'] is True
+    assert contract['source_form'] == 'explicit-input lexical control'
+    assert contract['source_target'] == 'core.target_first' and contract['bound_literals'] == {'value': 0}
+    assert contract['extra_inputs'] == [dict(name='ack', operation='late_ack', formal='notice', anchor='slot')]
+    assert contract['roles'] == boundary and contract['result_fields'] == corpus['expected']['result_fields']
+    assert contract['ordinary_exits'] == {e: corpus['expected'][e] for e in ('ok', 'err')}
+    operations = ['target_first', 'late_ack', 'recycle', 'on_ready', 'on_retired', 'on_late', 'on_pending']
+    paths = [[], ['ok', 0], ['ok', 0, 'ok', 0], ['ok', 0, 'ok', 0, 'ok', 0],
+             ['ok', 0, 'ok', 0, 'err', 0], ['ok', 0, 'err', 0], ['err', 0]]
+    states = [(['slot', 'ack', 'data', 'late'], ['slot', 'ack', 'both']),
+              (['slot', 'data', 'done'], ['slot', 'data', 'late']),
+              (['slot', 'data', 'next'], ['slot', 'data'])]
+    states += [(['slot', 'identity', 'kind', 'payload', 'receipt'], ['slot'])] * 4
+    assert [d['operation'] for d in contract['resolved_calls']] == operations
+    for index, dependency in enumerate(contract['resolved_calls']):
+        assert dependency['path'] == paths[index]
+        assert dependency['bound_literals'] == ({'value': 0} if index == 0 else {})
+        assert dependency['ambient_before'] == (['ack'] if index == 0 else ['data'] if index in (1, 2) else [])
+        assert dependency['ordinary_exits'] == {e: sorted(s) for e, s in zip(('ok', 'err'), states[index])}
+        formals = next(p['formals'] for p in query['procedures'] if p['name'] == operations[index])
+        bindings = dependency['bindings']; assert len(bindings) == len(formals)
+        for binding, formal in zip(bindings, formals):
+            assert binding['formal'] == formal['name']
+            assert binding['actual'] == ('ack' if index == 1 and formal['name'] == 'notice' else formal['name'])
+            assert binding['core_type'] == dict(slot='slice<word>', both='Read<Both>', data='buffer<word>',
+                late='LateAck', done='Settled', next='Ready', ack='Receipt<Ack>',
+                notice='Receipt<Target>' if index == 0 else 'Receipt<Ack>').get(formal['name'], 'word')
+            for edge in ('entry', 'ok', 'err'): assert binding[edge] == formal[edge]
+            assert binding['anchor'] == formal['loanFrom']
+    assert [m['core_line'] for m in maps] == list(range(4, 39))
+    text = (HERE / 'source' / (source + '.vive')).read_text()
+    for item in maps:
+        assert item['source'] == 'candidate.vive'
+        assert 0 < item['line'] <= len(text.splitlines())
+        assert 0 < item['column'] <= len(text.splitlines()[item['line'] - 1])
+
+
+def validate(record, *, source=None):
     assert record['status'] == 'passed' and record['working_changes'] == []
     assert re.fullmatch('[0-9a-f]{40}', record['source_revision'])
     assert record['source_revision'] == record['core_tools_built_from']
-    assert record['route'] == 'internal explicit-input plan; not public Surface source'
+    if source is None:
+        assert record['route'] == 'internal explicit-input plan; not public Surface source'
+        assert 'source_kind' not in record and 'source_maps' not in record
+    else:
+        assert source in ('selector', 'explicit-exits') and record['source_kind'] == source
+        assert record['route'] == 'isolated parsed lexical source; not public Surface source'
     assert record['public_admission'] is False and record['physical_adapter'] is False
     corpus = json.loads((HERE / 'cases.json').read_text())
     base = json.loads((ROOT / 'docs/research/results/core-read-continuations-replayed.json').read_text())['runs'][0]
@@ -18,8 +63,10 @@ def validate(record):
     assert record['environment'] == ENVIRONMENT
     receipts = commands(record, 'label'); wanted = set()
 
-    def row(label, argv):
-        wanted.add(label); value = receipts[label]; passed(value)
+    def row(label, argv, expected=0):
+        wanted.add(label); value = receipts[label]
+        if expected == 0: passed(value)
+        else: assert value['exit_code'] == expected and not value['stdout'] and value['stderr']
         assert value['argv'] == argv
         return value
 
@@ -36,10 +83,19 @@ def validate(record):
             assert {'target_first', 'late_ack', 'recycle', 'on_pending', 'on_late', 'on_ready', 'on_retired'} <= names
             assert not {'fixture_ready', 'decode_ack', 'decode_target'} & names
             contract = record['contracts'][key]
-            assert [f['name'] for f in contract] == [*corpus['expected']['entry'], *corpus['plan']['result_words']]
+            if source is not None:
+                refusal = row(key + '-public-refusal', ['$VIVE_ROOT/surface/vive', 'check',
+                    directory + '/candidate.vive', '--core-library', directory + '/provider.vive',
+                    '--core-query', 'compiled', '--lake', '$LAKE'], 2)
+                assert json.loads(refusal['stderr']) == dict(status='rejected', diagnostic=dict(code='S_SYNTAX',
+                    message='expected ), found (', line=2, column=27, source='candidate.vive'))
+                source_contract(contract, query, record['source_maps'][key], source)
+                contract = contract['roles']
+            else:
+                assert [f['name'] for f in contract] == [*corpus['expected']['entry'], *corpus['plan']['result_words']]
             assert next(f for f in contract if f['name'] == 'ack') == corpus['expected']['extra']
             for edge in ('entry', 'ok', 'err'):
-                assert [f['name'] for f in contract if f[edge]] == corpus['expected'][edge]
+                assert set(f['name'] for f in contract if f[edge]) == set(corpus['expected'][edge])
             for field in contract:
                 assert field['anchor'] == ('slot' if field['name'] in ('both', 'notice', 'ack') else None)
                 assert field['core_type'] == dict(slot='slice<word>', both='Read<Both>',
@@ -59,4 +115,5 @@ def validate(record):
             result = row(key + '-' + profile + '-run', [binary])
             assert result['stdin'] == base['inputs'] and result['stdout'] == native
     assert set(record['contracts']) == {v['id'] for v in corpus['receiver_variants']}
+    if source is not None: assert set(record['source_maps']) == set(record['contracts'])
     assert set(receipts) == wanted and record['counts'] == dict(reference=320, native=960)
