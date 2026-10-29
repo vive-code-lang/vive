@@ -1,0 +1,31 @@
+import storage
+
+private record Children<T> cells:slots<T>
+private record Node value:word children:Children<Node>
+
+proc main in result?:word ok result err -
+  locals cells:slots<Node> children:Children<Node> leaf:Node parent:Node value:word
+  slots.init cells 0 ?
+  pack children cells
+  set value 7
+  pack leaf value children
+  slots.init cells 1 else drop_leaf
+  slots.put cells 0 leaf else drop_both
+  pack children cells
+  set value 4
+  pack parent value children
+  unpack parent value children
+  unpack children cells
+  slots.take cells 0 leaf else absent
+  drop cells
+  drop value
+  unpack leaf result children
+  drop children
+  return ok
+absent: drop value
+  drop cells
+  return err
+drop_both: drop cells
+drop_leaf: drop leaf
+  return err
+end

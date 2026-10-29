@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b4e1498bf68b078f86b6c7c0fdf539b2a0c5f4d6",
+  "reviewed_commit": "9da3b95117291c8ffb73cc11ca5e2218d8f47dbb",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1142,7 +1142,19 @@
     },
     {
       "path": "core/bench/typed-slice-loans/lexical/range_frames.vive.in"
+    },
+    {
+      "path": "core/Vive/Values/TypeGrowth.lean"
+    },
+    {
+      "path": "core/bench/owned-vector/recursive.vive"
+    },
+    {
+      "path": "core/spec/examples/recursive-stored-record.vive"
+    },
+    {
+      "path": "core/spec/examples/recursive-expanding-record.vive"
     }
   ],
-  "review_reason": "Reviewed exclusive child lowering, checked interval bounds, owner-preserving permutation proofs, native execution and the field-expression contract retained from 38ae."
+  "review_reason": "Reviewed VC-007 finite inline layout, finite generic specialization, recursive child transfer and closed structural disposal."
 }

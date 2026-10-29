@@ -1,0 +1,8 @@
+import storage
+
+record First<T> peers:slots<Second<buffer<T>>>
+record Second<T> peers:slots<First<T>>
+
+proc main in - ok - err -
+  return ok
+end
