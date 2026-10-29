@@ -20,7 +20,8 @@ theorem back_position (front back : List α) (index : Nat) (within : index ≤ b
   constructor
   · simp only [List.length_append]
     omega
-  · simp [List.getElem?_append]
+  · rw [List.getElem?_append_right (by omega : front.length ≤ front.length+index)]
+    rw [show front.length+index-front.length = index by omega]
 
 #print axioms boundary
 #print axioms back_position
