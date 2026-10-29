@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "nested-source-qualified-return-compatibility-repair",
-    "summary": "Isolated source, provider edits, forced exits and complete cost accounting qualified. Public admission waits for explicit result compatibility; D56 matching-tool replays pass.",
+    "status": "named-results-qualified-source-cost-gate-fails",
+    "summary": "Explicit named results preserve legacy membership and independent runtime observations, but all four client counts fail minimum2x. Keep this correctness control and compare less repetitive result declarations before public admission.",
     "paths": [
       "surface/compiler/operation_trees.py",
       "surface/tests/operations/settlement",
@@ -305,13 +305,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze explicit ordered result-frame and named-value controls while preserving legacy membership",
-      "Implement and independently qualify the isolated repair, including full-width generation and real provider edits",
-      "Recount complete source/context costs, then consider a paired public admission edition; paid authoring stays stopped"
+      "Extend named-control provider-edit and forced-exit qualification without changing the independent oracles",
+      "Compare compact result declaration alternatives; preserve old membership, complete custody and stable typed outputs",
+      "Qualify and recount the chosen candidate with identical source/context controls before a paired admission edition; paid cohort remains stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "34ae8ccff3ed01f9521b2fff6d6024c60e1a97ec",
+    "published_checkpoint": "676edd1378a56414ba874eebc25673ed03c00347",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -457,7 +457,25 @@
         "admission_constraint": "Legacy S-OWNER-009 return lists assert membership, whereas the isolated positional candidate can reorder the same source. Counterexample frozen2e5aca25; preserve public behavior and require an explicit result-frame/named-value design before admission.",
         "legacy_ordering_report": "docs/spec/results/surface-legacy-return-order.json",
         "d56_replay": "docs/spec/results/surface-operation-d56-replay.json",
-        "design_review": "Read-only Opus5.5 max recommends explicit ordered word-result header plus named return bindings; recommendations require independent controls, implementation and recount before public admission."
+        "design_review": "Read-only Opus5.5 max recommends explicit ordered word-result header plus named return bindings; recommendations require independent controls, implementation and recount before public admission.",
+        "named_repair": {
+          "implementation": "ebb83ebd",
+          "frozen_corpus": "8d7c50c8",
+          "source_and_tools": "d413fd4f",
+          "runtime": "docs/spec/results/surface-named-result-runtime.json",
+          "ordering": "docs/spec/results/surface-named-result-order.json",
+          "membership": "docs/spec/results/surface-named-membership-order.json",
+          "costs": "docs/spec/results/surface-named-result-counts.json",
+          "client_factors": [
+            1.943,
+            1.609,
+            1.861,
+            1.851
+          ],
+          "minimum_gate_passed": false,
+          "public_admission": false,
+          "next": "Keep correctness control; compare compact result schemas while extending provider-edit/forced-exit tests."
+        }
       }
     }
   },

@@ -70,6 +70,17 @@ with named return bindings. Evaluate it against legacy membership and provider
 edits before adoption; include the extra tokens in new counts. Existing counts
 belong to the earlier positional experiment. Public admission is unchanged.
 
+The explicit [named-result repair](tests/operations/settlement/nested/source/named/README.md)
+is implemented outside the public loader. Matching source/tools `d413fd4f`
+qualify all five lifecycle profiles and both named/membership ordering forms,
+including MAX generation, refusal sentinels and admitted wrong-value controls.
+The new `surface-named-result-*.json` records retain those actual receipts.
+Its full source recount at `26f93d33` yields only 1.61x–1.94x, below the minimum
+2x in every client. Keep it as a correctness control; the next design comparison
+must remove repeated result notation without silently changing membership or
+hiding context costs. Further provider edits and forced branch tests remain
+required before any candidate admission. Paid authoring remains stopped.
+
 ### Earlier internal-plan checkpoints
 
 The [frozen corpus and guide](tests/operations/settlement/nested/README.md) record

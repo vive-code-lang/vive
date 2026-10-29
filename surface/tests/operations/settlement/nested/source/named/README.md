@@ -72,3 +72,25 @@ Reports: `surface-named-result-runtime.json`, `surface-named-result-order.json`
 and its lossless `surface-named-membership-order.json` replay under
 `docs/spec/results/`. New provider-edit, forced-branch and complete-cost
 qualification remain next; no aggregate efficiency gate is claimed.
+
+## Cost result: retain as a control
+
+The same qualified-source accounting at `26f93d33` uses both fixed tokenizers:
+
+| Client | Surface / Core tokens | Reduction factor |
+| --- | --- | --- |
+| Inferred | 53 / 103 | 1.94x |
+| Explicit | 64 / 103 | 1.61x |
+| Generation | 72 / 134 | 1.86x |
+| Ambient | 67 / 124 | 1.85x |
+
+All four fail the minimum 2x client gate. Complete selected-context ratios are
+about 0.93–0.95, with teaching, repair and whole-agent costs still unmeasured.
+The record is `docs/spec/results/surface-named-result-counts.json`.
+
+Keep this form as a correctness control while investigating less repetitive
+result declarations. Compare deterministic labeled rows, distinct value-return
+notation with an explicit shape, or ordinary named local transfer. None is
+adopted yet. Each must preserve bare membership, all duties, full-width words,
+provider-edit behavior and independent observations; shortening punctuation alone
+cannot establish aggregate success. Public admission stays closed.
