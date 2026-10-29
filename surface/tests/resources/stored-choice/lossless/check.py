@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[3]
+ROOT = HERE.parents[4]
 CORE = ROOT / 'core'
 PEER = CORE / 'bench/resource/escaping-choice'
 MODES = {'O0': ['-O0'], 'O2': ['-O2'],
