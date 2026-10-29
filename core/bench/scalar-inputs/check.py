@@ -28,6 +28,7 @@ observations = [
     ("weight_sum", 3, 14), ("weight_sum", 4, None),
     ("recover_state", 0, 20), ("recover_state", 9, 28),
     ("counted_prefix", 0, 10), ("counted_prefix", 2, 11), ("counted_prefix", 4, 116),
+    ("field_snapshot", 5, 18), ("field_snapshot", 2**64-1, 0),
 ]
 for name, input_word, expected in observations:
     result = invoke("reference", SOURCE, name, str(input_word))
@@ -59,7 +60,7 @@ for seed in (0, 1, 6, 7, 2**64 - 1):
 with tempfile.TemporaryDirectory() as scratch:
     temp = Path(scratch)
     units = []
-    for name in ("repeated", "mixed_divisor", "dynamic_state", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words", "weight_sum", "recover_state", "counted_prefix"):
+    for name in ("repeated", "mixed_divisor", "dynamic_state", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words", "weight_sum", "recover_state", "counted_prefix", "field_snapshot"):
         unit = temp / f"{name}.c"
         with unit.open("w") as output:
             subprocess.run([TOOL, "export", SOURCE, name, "vive_" + name], stdout=output, check=True)
@@ -128,6 +129,20 @@ with tempfile.TemporaryDirectory() as scratch:
     path.write_text(BORROWED.read_text().replace("refused:\n  return err", "refused:\n  set bias 0\n  return err"))
     rejected = invoke("export", path, "borrowed", "vive_test")
     assert rejected.returncode == 1 and "'relation.bias' may write back" in rejected.stderr, rejected.stderr
+
+    path.write_text(SOURCE.read_text().replace("add total total value", "add value total value"))
+    rejected = invoke("export", path, "field_snapshot", "vive_test")
+    assert rejected.returncode == 1 and "'accumulate.value' may write back" in rejected.stderr, rejected.stderr
+
+    path.write_text(f"""import storage
+import {os.path.relpath(BORROWED, temp)}
+proc external in pair:ref<Pair> word?:word ok = word err =
+  set word pair.left
+  return ok
+end
+""")
+    rejected = invoke("export", path, "external", "vive_test")
+    assert rejected.returncode == 1 and "record 'Pair' is private to its module" in rejected.stderr, rejected.stderr
 
     for written in ("a", "b"):
         for edge in ("ok", "err"):

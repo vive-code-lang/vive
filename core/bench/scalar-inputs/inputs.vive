@@ -197,6 +197,39 @@ end
 
 private record WordPair first:word second:word
 
+private record PairHolder pair:WordPair
+
+private proc accumulate in value:word total:word ok = err =
+  add total total value
+  return ok
+end
+
+proc field_snapshot in seed:word result?:word ok = result err =
+  locals row:PairHolder pair:WordPair x:word y:word i:word total:word last:word
+  set x seed
+  set y 0
+  pack pair x y
+  pack row pair
+  set total 0
+  set i 0
+again: call accumulate row.pair.first total else fail
+  unpack row pair
+  unpack pair x y
+  add x x 1
+  pack pair x y
+  pack row pair
+  add i i 1
+  lt i 2 -> again done
+done: set last row.pair.first
+  add result total last
+  unpack row pair
+  unpack pair x y
+  return ok
+fail: unpack row pair
+  unpack pair x y
+  return err
+end
+
 private proc unpack_pair in input:word width:word out?:word ok = out err =
   locals pair:WordPair a:word b:word
   set a input
