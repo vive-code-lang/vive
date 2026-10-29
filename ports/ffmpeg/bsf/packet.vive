@@ -21,16 +21,8 @@ end
 
 # Decide whether extradata needs to precede a packet. Slice offsets also
 # allow the Matroska reader to use this policy without copying either input.
-proc bsf_prefix in packet:bytes at:word size:word extra:bytes start:word length:word frequency:word flags:word prefix?:word ok = prefix err =
-  locals cap:word room:word i:word p:word q:word a:word b:word key:word
-  bytes.len cap packet
-  le at cap ?
-  sub room cap at
-  le size room ?
-  bytes.len cap extra
-  le start cap ?
-  sub room cap start
-  le length room ?
+private proc bsf_prefix_views in packet:bytes extra:bytes frequency:word flags:word prefix?:word ok = prefix err =
+  locals size:word length:word room:word i:word a:word b:word key:word
   eq frequency 1 -> active keyframe_mode
 keyframe_mode:
   eq frequency 0 -> check_key unchanged
@@ -38,22 +30,20 @@ check_key:
   and key flags 1
   eq key 0 -> unchanged active
 active:
+  bytes.len length extra
   eq length 0 -> unchanged compare_size
 compare_size:
+  bytes.len size packet
   lt size length -> prepend compare
 compare:
   set i 0
 next:
-  eq i length -> unchanged inspect
-inspect:
-  add p at i
-  add q start i
-  bytes.load a packet p ?
-  bytes.load b extra q ?
+  bytes.load a packet i ?
+  bytes.load b extra i ?
   eq a b -> advance prepend
 advance:
   add i i 1
-  jump next
+  lt i length -> next unchanged
 prepend:
   lt length 0x7fffffff ?
   sub room 0x7fffffff length
@@ -62,6 +52,11 @@ prepend:
   return ok
 unchanged:
   set prefix 0
+  return ok
+end
+
+proc bsf_prefix in packet:bytes at:word size:word extra:bytes start:word length:word frequency:word flags:word prefix?:word ok = prefix err =
+  call bsf_prefix_views packet[at,size] extra[start,length] frequency flags prefix ?
   return ok
 end
 
