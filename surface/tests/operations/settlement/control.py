@@ -23,9 +23,12 @@ def main():
     parser.add_argument('--planned',action='store_true',help='emit an internal nested-call plan from fresh checked metadata; no public source admission')
     parser.add_argument('--ambient',action='store_true',help='retain Settled across a public read-only test helper; uses the original settlement receiver')
     parser.add_argument('--ambient-refusal',action='store_true',help='force the read-only helper to take its declared err exit')
+    parser.add_argument('--declared-results',action='store_true',help='qualify declared word order and exact transfer with the generation receiver')
     args=parser.parse_args()
     if args.ambient and args.generation: parser.error('--ambient and --generation are separate receivers')
     if args.ambient_refusal and not args.ambient: parser.error('--ambient-refusal requires --ambient')
+    if args.declared_results and not (args.planned and args.generation):
+        parser.error('--declared-results requires --planned --generation')
     out=args.artifacts.resolve(); out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
@@ -42,6 +45,7 @@ def main():
         core_tools_built_from=tools,working_changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines(),
         commands=[],observations={})
     if args.ambient_refusal: report['source_kind']+=' (forced helper refusal)'
+    if args.declared_results: report['source_kind']='internal declared-word generation plan'
     cases=json.loads((fixtures/'cases.json').read_text())
 
     def save():
@@ -68,6 +72,10 @@ def main():
             from copy import deepcopy
             frozen=json.loads((HERE/'nested/cases.json').read_text())['generation' if args.generation else 'baseline']
             if args.ambient: frozen=json.loads((client_fixtures/'cases.json').read_text())['plan']
+            result_words=()
+            if args.declared_results:
+                declared=json.loads((HERE/'nested/source/result-frames.json').read_text())
+                frozen=declared['plan'];result_words=declared['result_words']
         cc=shutil.which('clang'); assert cc,'Clang required; no skipped native stage'
         run('clang-version',[cc,'--version'])
         provider=(CORE/'bench/resource/owned-read/protocol.vive').read_text()
@@ -110,7 +118,7 @@ def main():
                             if 'call' in action:
                                 wrong_reuse(action['ok']); wrong_reuse(action['err'])
                     wrong_reuse(tree['arms']['ok']); assert changed>0
-                plan=derive(CoreLibrary(path,interface),tree['operation'],tree['arms'])
+                plan=derive(CoreLibrary(path,interface),tree['operation'],tree['arms'],result_words=result_words)
                 source='import protocol.vive\n\n'+emit_private(plan,'finish')
                 assert forward.count('call finish ')==1
                 forward=forward.replace('call finish ','call surface_finish ')

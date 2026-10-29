@@ -52,7 +52,12 @@ same-path provider additions, explicit repair, renamed formals and invalid sourc
 Core Reference extraction `55f2485b` is preserved; actual ambient/generation
 replays at `33f3be0a` match prior receipts apart from pins.
 
-Next freeze a source experiment that uses these independent receivers. Compare
+Declared word-result frames and exact word transfer are qualified at `bf756094`:
+eight Reference/48 native observations and all 24/24 policy observations match
+the original generation receiver. The full suite at that revision passed 476
+tests. Candidate spellings remain unimplemented under
+`tests/operations/settlement/nested/source/`; freeze source rejection neighbors
+before implementing the experimental parser. Compare
 complete explicit role maps with unambiguous checked role selection, and stable
 declared word-result positions with private-frame introduction order. Merging
 ordinary outcomes needs an explicit policy; equal custody is not equal meaning.
@@ -63,9 +68,10 @@ authoring stays stopped.
 
 **D54/C53 admits bounded private operation continuations through the public
 Surface loader.** That checkpoint is published at `e202ada3` and preserved by
-D55/C54. Jeff has published and returned both references, generated HTML,
-compatibility/changelog and atlas paths for the next Surface edition; the
-handback is acknowledged. Core implementation remains with Jeff. Preserve the
+D55/C54. The ambient checkpoint was published at `4247ff6c`; shared references,
+generated HTML, compatibility/changelog and atlas paths were returned to Core,
+which acknowledged them for the next zero-count-window/copy_within edition.
+Core implementation remains with Jeff. Preserve the
 D55 reviewed source inventory (325 paths) and separate Core concurrency contracts.
 
 The [public guide](tests/operations/composition/ADMISSION.md) describes one private

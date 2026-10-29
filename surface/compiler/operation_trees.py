@@ -24,9 +24,10 @@ class TreePlan:
     slots: tuple
     ok: tuple
     err: tuple
+    result_words: tuple = ()
 
 
-def derive(library, operation, arms):
+def derive(library, operation, arms, *, result_words=()):
     """Derive a finite private frame from an already freshly checked library."""
     def identifier(name):
         if not isinstance(name, str) or not NAME.fullmatch(name):
@@ -40,6 +41,15 @@ def derive(library, operation, arms):
         if formal.name != root.name:
             slots[formal.name] = Slot(formal.name, formal.core_type,
                                      root if formal.anchor else None)
+    if not isinstance(result_words, (tuple, list)):
+        raise ValueError('declared word results require an ordered sequence')
+    if len(result_words)+len(slots) > 256:
+        raise ValueError('operation tree requires at most 256 frame slots')
+    result_words = tuple(identifier(name) for name in result_words)
+    if len(set(result_words)) != len(result_words) or any(name in slots for name in result_words):
+        raise ValueError('declared results must be distinct and cannot shadow provider roles')
+    for name in result_words:
+        slots[name] = Slot(name, 'word')
     entry = frozenset(slots[name] for name in initial.roles('entry'))
     count = 0
     returns = {}
@@ -82,6 +92,18 @@ def derive(library, operation, arms):
                     raise ValueError('drop requires a live word or word buffer')
                 live.remove(slot)
                 emitted.append(('drop', name))
+            elif set(action) == {'move', 'to'}:
+                name, target = identifier(action['move']), identifier(action['to'])
+                source, result = slots.get(name), slots.get(target)
+                if target not in result_words:
+                    raise ValueError('word transfer requires a declared result destination')
+                if source not in live or source.core_type != 'word':
+                    raise ValueError('word transfer requires a live word source')
+                if source is result or result in live:
+                    raise ValueError('word transfer requires a distinct vacant result')
+                live.remove(source)
+                live.add(result)
+                emitted.append(('move', name, target))
             elif set(action) == {'return', 'roles'}:
                 if not terminal or action['return'] not in ('ok', 'err'):
                     raise ValueError('return must terminate its sequence on an ordinary outer exit')
@@ -133,19 +155,21 @@ def derive(library, operation, arms):
         raise ValueError('provide both initial ordinary continuations')
     if len(slots) > 256:
         raise ValueError('operation tree requires at most 256 frame slots')
-    bound = initial.bind(slots)
+    bound = initial.bind({f.name: slots[f.name] for f in initial.formals})
     good = sequence(arms['ok'], bound.advance(entry, 'ok'), 0)
     bad = sequence(arms['err'], bound.advance(entry, 'err'), 0)
     if set(returns) != {'ok', 'err'}:
         raise ValueError('the private unit must declare both complete outer exits')
+    if any(slots[name] not in returns['ok'] | returns['err'] for name in result_words):
+        raise ValueError('every declared result must appear on an outer exit')
     exposed = entry | returns['ok'] | returns['err']
-    order = dict.fromkeys((*initial.roles('entry'), *slots))
+    order = dict.fromkeys((*initial.roles('entry'), *result_words, *slots))
     formals = tuple(Formal(name, slots[name].core_type,
         slots[name].anchor.name if slots[name].anchor else None,
         slots[name] in entry, slots[name] in returns['ok'], slots[name] in returns['err'])
         for name in order if slots[name] in exposed)
     return TreePlan(initial, Operation(initial.procedure, formals, root.name),
-                    tuple(slots.values()), good, bad)
+                    tuple(slots.values()), good, bad, result_words)
 
 
 def emit_private(plan, entry):
@@ -184,6 +208,8 @@ def emit_private(plan, entry):
                     lines.append(f'  set {ids[action[1]]} {action[2]}')
                 elif action[0] == 'drop':
                     lines.append('  drop '+ids[action[1]])
+                elif action[0] == 'move':
+                    lines.append('  move '+ids[action[1]]+' '+ids[action[2]])
                 else:
                     lines.append('  return '+action[1])
 

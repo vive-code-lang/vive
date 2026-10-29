@@ -1,0 +1,67 @@
+# Nested source experiment
+
+These files are **unimplemented source candidates**. They are not accepted by
+the public Surface loader and do not change D55. The independent Core clients,
+generation observer, forced refusals, ambient-duty cases and provider-edit
+receipts are prerequisites for testing their eventual translation.
+
+The experiment compares complete explicit bindings with checked role selection.
+Both use the same complete provider declarations and preserve every obligation.
+This is source shorthand for a private frame, not a stored callback or runtime
+lookup. It is not a claim of a previously unknown language mechanism.
+
+## Candidate rules to test
+
+* One standalone private declaration starts with a checked public operation.
+  Initial entry roles come from that operation. The first probe has no initial
+  word bindings; broader literal specialization remains a separate extension.
+* A nested call binds its exact root implicitly. An explicit `formal:local`
+  binding may disambiguate another role. An omitted incoming role requires
+  exactly one live slot with the same closed type and exact anchor. Names do
+  not break ties. A missing or ambiguous role is a diagnostic, not a guess.
+* Omitted outgoing roles use their provider names with fixed frame types and
+  anchors. A collision or occupied output requires an explicit repair. Newly
+  added outputs remain live obligations; they cannot disappear to save tokens.
+* A nested call terminates its sequence and requires success/refusal bodies.
+  `both` is an explicit instruction to run the same continuation after either
+  ordinary outcome. It is allowed only for identical complete post-call live
+  frames. Equal exit masks alone never silently discard the outcome.
+* The initial operation's omitted branch forwards its complete exit by identity,
+  matching the existing private continuation model. A `return` inside a nested
+  body keeps the initial branch's outer exit: handling an inner refusal does
+  not automatically make the whole caller refuse.
+* Raw unsigned literals keep the authored 0..4294967295 bound. A returned word
+  read from a provider retains all 64 bits. Neither gains arithmetic, domain
+  conversion or a new host transport through this experiment.
+
+## Result order before spelling
+
+The internal planner now supports a declared, initially vacant word-result
+frame (`bf756094`). Result positions are fixed before traversing branch bodies. Word returns
+initialize or transfer into those slots; they must not inherit the order in which
+a provider happened to introduce locals. No dummy initialization is inserted
+merely to control ABI order. Every leaf still has to account for every live duty.
+
+The generation candidate tests `(1, value)` against `(0, 0)` and the unchanged
+three-word observer. The source declaration itself has two word results; the
+driver's separate stale-ack observation is the third. Opaque roles remain explicit
+named obligations and cannot be converted to word results or implicitly disposed.
+
+The frozen `result-frames.json` predates that implementation. Matching source
+and Core tools at `bf756094` pass eight Reference/48 native observations and all
+24/24 deliberately incorrect policy observations. The results match the original
+independent generation receiver, including full-width values and allocation
+refusal. The retained report is
+`docs/spec/results/surface-operation-result-frames.json`. This qualifies the
+internal plan prerequisite; none of these source candidates is parsed yet.
+
+Freeze accepted/rejected neighbors before implementing the parser. Keep parsing
+independent of provider queries, elaborate against fresh metadata, and map errors
+and emitted Core back to the actual nested source action. Reuse the original
+behavior receivers and all policy controls before considering public admission.
+
+Count both alternatives against the already qualified concise Core clients with
+the same provider/helper context. Include the test-only observer when charging
+the generation example. Token counts of uncompiled candidates are design screens,
+not measured authoring success or satisfaction of the minimum whole-agent gate.
+The paid authoring cohort remains stopped.

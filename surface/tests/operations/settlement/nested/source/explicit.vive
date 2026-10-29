@@ -1,0 +1,10 @@
+module settlement;
+finish = core.late_ack() {
+  core.recycle(done:done, next:next) {
+    core.close_ready(ready:next) both {
+      return (1);
+    }
+  } else {
+    return (0);
+  }
+}
