@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.62 - contract revision 64
+
+Core VC-005 and VC-007 admit two checked operations. A mutable child can swap two original residents, preserving the sibling and each resident's disposal duty. An exclusive scalar buffer can replace an initialized interval from a disjoint shared slice of the same length. Both operations check their bounds before writing. Existing source programs need no migration. Surface still exposes these operations only through its existing provider boundary. [Mutable children](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Disjoint scalar copy](../../core/spec/SPEC.md#scalar-buffer-copy-from)
+
 ## 0.1-draft.62 - contract revision 63
 
 A private synchronous C leaf may borrow writable bytes through Core's existing `nounwind noescape` declaration. The provider receives the address and length of the checked exclusive range. A write made before refusal remains visible to the caller, and success-only scalar results are published only on success. Existing immutable providers keep their ABI. Surface keeps its current scalar connector and source grammar. [Core rule](../../core/spec/SPEC.md#foreign-byte-inputs) · [Native writer](../../core/bench/foreign/writable-view/README.md)
@@ -1250,3 +1254,5 @@ Interface review at `2a0ff3db2a4bb6cc713eefed182a1c4cc6eff404`: Reviewed ordinar
 Interface review at `90006b868734b5cebb9375f1af46140106c2e8d9`: Reviewed VC-005 exclusive mutable byte positions at entry and on both ordinary exits, exact descriptor transfer, and the checked record swap and rejected mutating call. Surface lowering for mutable positions remains pending.
 
 Interface review at `ee7dadf2a9550129087f54a46ef66155d1bd12aa`: Reviewed foreign byte-view admission, C parameter mutability, scalar publication and range checks with the current record-position rules and Surface checkpoint.
+
+Interface review at `ad38ea5329326a1c1d3ad6d9239eae7e026cb2f6`: Reviewed disjoint scalar copy and mutable-child swap in the checker, reference machine, native lowering and library. The executable fixtures exercise refusal without writes and a sibling refusal after an earlier committed swap.
