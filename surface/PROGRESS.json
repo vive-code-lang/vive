@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-nested-modules-qualified-public-admission-next",
-    "summary": "Shared provider-independent parsing and internal module integration preserve flat compatibility, privacy, freshness and native behavior. Normal CLI admission remains closed pending its own receipts and coordinated paired edition; whole-agent efficiency remains open.",
+    "status": "nested-admission-reviewed-awaiting-paired-handoff",
+    "summary": "Internal nested modules are qualified; independent review counterexamples now repair terminal syntax, complete work-limit diagnostics and semantic result-field context. Public CLI admission remains closed until its own receipts and coordinated paired edition.",
     "paths": [
       "surface/compiler/operation_trees.py",
       "surface/tests/operations/settlement",
@@ -305,14 +305,15 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Prepare public CLI/context admission controls and paired-rule proposal without editing Core-held spec paths",
-      "After paired handback, qualify normal loader/check/context/emit/Core/native paths and preserve every old flat contract",
-      "Continue larger useful clients and complete source/context measurements beyond the local2x factors; paid authoring stays stopped"
+      "Preserve Core ownership of paired references and atlas until explicit handback; process board updates",
+      "Extend fresh-provider visibility/order controls and prepare actual public-route native receivers",
+      "After handback, qualify normal CLI/context/emission/Core/native paths and publish a coordinated paired edition",
+      "Continue larger useful clients and complete source/context measurements beyond local factors; paid authoring stays stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "1bc2c6e0a44f60e48c3b021f218b4e6ef15d2bea",
-    "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
+    "published_checkpoint": "24ebe9ddcecaa9480f39a99fc850f944f8c87627",
+    "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
     "qualified_source_and_tools": "54450d13d7720f4dac14ac4e5d1662682b59bd59",
@@ -573,6 +574,20 @@
           "paired_paths": "Core retains both specs/HTML/compatibility/CHANGES/atlas until explicit handback."
         }
       }
+    },
+    "admission_review": {
+      "guide": "surface/tests/operations/settlement/nested/source/integration/REVIEW.md",
+      "model": "claude-opus-5-5",
+      "effort": "max",
+      "scope": "read-only static review; findings independently reproduced",
+      "syntax_and_limits": "766ee097",
+      "result_field_context": "40234e01",
+      "full_unit_tests": 567,
+      "paired_static_check": "passed; no shared spec files edited",
+      "public_cli_admission": false,
+      "closed_boundary_source_and_tools": "fdceb54a",
+      "closed_sources": 7,
+      "positive_public_receiver": "prepared, unrun; not an admission claim"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

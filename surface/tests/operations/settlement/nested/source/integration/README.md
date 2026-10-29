@@ -4,9 +4,9 @@ This is work toward public integration, not a new public profile. Preserve the
 existing continuation controls and all of their independent observations. Core
 owns the paired specs while its descriptor-witness edition is in progress.
 
-The qualified scoped row lacks two existing flat-body actions: initial literal
-bindings and explicit buffer exchange. Support those in the internal nested
-planner before connecting a new parser to the module loader. `cases.json` and
+The initial scoped row lacked two existing flat-body actions: initial literal
+bindings and explicit buffer exchange. Their compatibility controls preceded
+the implementation and module connection described below. `cases.json` and
 `literal-exchange.vive` freeze the first controls before implementation. Reuse
 the five existing positive continuation sources and original native receiver;
 their expectations are not derived from the new emitter.
@@ -70,3 +70,8 @@ and explicit repairs through both query engines. Forced callee exits preserve
 The full suite passes 559 tests; seven subsequent provider-scope checks include
 explicit qualification of procedures named `drop` or `exchange`. Paired static
 checks pass. Public-tool admission and its paired edition are still pending.
+
+The [admission review](REVIEW.md) records reproduced counterexamples, fixes and
+advice rejected after inspecting the omitted dependencies. The prepared
+[public corpus](public-cases.json) and [receiver](public_check.py) distinguish
+the actual closed-boundary run from the still-unrun positive admission branch.

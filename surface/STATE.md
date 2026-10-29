@@ -52,11 +52,16 @@ not public admission or a native result. The positive-admission branch, includin
 new context and closed import/edit routes, is still unrun. Do not enable default
 admission without its actual public receipts and coordinated paired edition.
 
-A bounded no-tools Opus review of public source and this proposal may still be
-running; inspect the private recovery log for completion and actual model metadata.
-Reproduce any reported defect before changing code. An incomplete review is not
-an approval or a blocker to independent preparation. Keep Discord collection
-healthy, process and acknowledge broadcasts, and notify every successful push.
+The bounded read-only Opus 5.5 max review is complete. Independent reproductions
+and rejected advice are recorded in the [review disposition](tests/operations/settlement/nested/source/integration/REVIEW.md).
+Fixes `766ee097` and `40234e01` preserve flat diagnostics, validate nested terminal
+syntax before provider lookup, count generated identity returns, clarify the
+32-level depth limit and expose semantic result fields in context. All 567 tests
+and paired static checks pass. The proposed public receiver requires those fields;
+its positive branch remains unrun. Continue fresh-provider private-callee/order
+controls and normal-route receiver preparation while Core holds the shared paths.
+Keep Discord collection healthy, process and acknowledge broadcasts, and notify
+every successful push.
 
 After handback, review the incoming Core edition, apply the Surface-only rule
 and companion compatibility explanation, qualify normal CLI/context/emission
