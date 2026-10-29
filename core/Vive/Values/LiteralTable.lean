@@ -1,4 +1,4 @@
-import Vive.Values.IR
+import Vive.Values.ByteLiterals
 
 /-! A dense literal table is a checked in-place word procedure. The immutable
     data belongs to its lookup instruction, rather than to runtime storage. -/
@@ -22,6 +22,16 @@ def wordLiteral? (token : String) : Result (Option UInt64) := do
 
 private def WordWidth.maxWord (width : WordWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
 
+private def WordWidth.tableEntry (width : WordWidth) (token : String) : Result UInt64 := do
+  if token.startsWith "be\"" then
+    let bytes ← ByteLiterals.decode (token.drop 2)
+    let count := width.bits / 8
+    unless bytes.size == count do
+      throw s!"big-endian entry has {bytes.size} bytes, expected {count} for u{width.bits}"
+    return bytes.foldl (fun word byte => (word <<< 8) ||| byte.toUInt64) 0
+  let some value ← wordLiteral? token | throw s!"expected a word literal, got '{token}'"
+  return value
+
 def WordTable.check (t : WordTable) : Result Unit := do
   TableSpec.checkCount t.words.size
   let max := t.width.maxWord
@@ -37,7 +47,7 @@ def WordTable.procedure (name file loc : String) (isPrivate : Bool) (width : Wor
       let i := data.size
       let atRow := fun msg => s!"{row.location}: table '{name}'[{i}]: {msg}"
       if i == TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
-      let some n ← (wordLiteral? token).mapError atRow | throw <| atRow s!"expected a word literal, got '{token}'"
+      let n ← (width.tableEntry token).mapError atRow
       if n > max then throw <| atRow s!"'{token}' does not fit in u{width.bits}"
       data := data.push n
   if data.isEmpty then throw s!"{loc}: table '{name}' must have at least one entry"
