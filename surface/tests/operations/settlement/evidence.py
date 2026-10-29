@@ -8,12 +8,14 @@ from surface.tests.operations.retire.evidence import commands, passed
 HERE=Path(__file__).resolve().parent
 
 
-def validate(record, *, generation=False, planned=False):
+def validate(record, *, generation=False, planned=False, ambient=False):
     assert __debug__, 'qualification requires assertions'
     assert record['status']=='passed' and not record['working_changes']
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
     assert record['source_revision']==record['core_tools_built_from']
-    assert record['source_kind']==(('internal nested-call generation plan' if generation else
+    assert not (generation and ambient)
+    assert record['source_kind']==(('internal nested-call ambient-duty plan' if planned else
+        'hand-Core ambient-duty settlement') if ambient else ('internal nested-call generation plan' if generation else
         'internal nested-call settlement plan') if planned else 'instrumented hand-Core generation holdout' if generation
                                   else 'hand-Core settlement; no Surface nested-call admission')
     fixtures=HERE/'generation' if generation else HERE
@@ -47,6 +49,9 @@ def validate(record, *, generation=False, planned=False):
             if generation:
                 expected['fixture_read_generation']=[('slot','slice',True,True,True,None),
                     ('ready','Ready',True,True,True,'slot'),('value','word',False,True,True,None)]
+            if ambient:
+                expected['fixture_measure_root']=[('slot','slice',True,True,True,None),
+                    ('size','word',False,True,True,None)]
             for name,fields in expected.items():
                 procs=[p for p in interface['procedures'] if p['name']==name]; assert len(procs)==1
                 proc=procs[0]

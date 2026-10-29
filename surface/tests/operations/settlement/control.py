@@ -21,7 +21,9 @@ def main():
     parser.add_argument('--core-tools-built-from',required=True)
     parser.add_argument('--generation',action='store_true',help='separate observed-generation holdout; baseline remains unchanged')
     parser.add_argument('--planned',action='store_true',help='emit an internal nested-call plan from fresh checked metadata; no public source admission')
+    parser.add_argument('--ambient',action='store_true',help='retain Settled across a public read-only test helper; uses the original settlement receiver')
     args=parser.parse_args()
+    if args.ambient and args.generation: parser.error('--ambient and --generation are separate receivers')
     out=args.artifacts.resolve(); out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
@@ -29,7 +31,9 @@ def main():
     status=['git','status','--porcelain','--','surface/tests/operations/settlement','surface/tests/results/Reference.lean','core']
     if args.planned: status += ['surface/compiler']
     fixtures=HERE/'generation' if args.generation else HERE
-    report=dict(status='running',source_kind=(('internal nested-call generation plan' if args.generation else
+    client_fixtures=HERE/'nested/ambient' if args.ambient else fixtures
+    report=dict(status='running',source_kind=(('internal nested-call ambient-duty plan' if args.planned else
+        'hand-Core ambient-duty settlement') if args.ambient else ('internal nested-call generation plan' if args.generation else
         'internal nested-call settlement plan') if args.planned else 'instrumented hand-Core generation holdout' if args.generation
         else 'hand-Core settlement; no Surface nested-call admission'),
         source_revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
@@ -60,11 +64,13 @@ def main():
             from surface.compiler.operation_trees import derive, emit_private
             from copy import deepcopy
             frozen=json.loads((HERE/'nested/cases.json').read_text())['generation' if args.generation else 'baseline']
+            if args.ambient: frozen=json.loads((client_fixtures/'cases.json').read_text())['plan']
         cc=shutil.which('clang'); assert cc,'Clang required; no skipped native stage'
         run('clang-version',[cc,'--version'])
         provider=(CORE/'bench/resource/owned-read/protocol.vive').read_text()
         if args.generation: provider+='\n'+(fixtures/'provider.vive.inc').read_text()
-        client=(fixtures/'direct.vive').read_text()
+        if args.ambient: provider+='\n'+(client_fixtures/'provider.vive.inc').read_text()
+        client=(client_fixtures/'direct.vive').read_text()
         start=provider.index('proc late_ack in'); end=provider.index('\nend',start)
         body=provider[start:end]; guard='  call matches p n else wrong\n'; assert body.count(guard)==1
         stale_provider=provider[:start]+body.replace(guard,'')+provider[end:]
