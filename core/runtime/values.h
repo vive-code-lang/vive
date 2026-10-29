@@ -332,6 +332,40 @@ static inline bool vv_buffer_extend_within(vv_buffer *buf, uint64_t first,
     return true;
 }
 
+/* Reverse complete blocks from opposite ends. The caller exchanges the
+   remaining elements with its normal typed operation. */
+static inline size_t vv_reverse_blocks(void *start, size_t count, size_t stride) {
+#if VV_HAS_BUILTIN(__builtin_shufflevector) && (defined(__x86_64__) || defined(__aarch64__)) && !defined(__CHERI_PURE_CAPABILITY__)
+    if (stride != 8 && stride != 16) return 0;
+    typedef uint64_t block __attribute__((vector_size(64)));
+    unsigned char *bytes = start;
+    const size_t width = sizeof(block) / stride;
+    size_t k = 0;
+    for (; count / 2 - k >= width; k += width) {
+        unsigned char *front = bytes + k * stride;
+        unsigned char *back = bytes + (count - k - width) * stride;
+        block a, b;
+        memcpy(&a, front, sizeof(a));
+        memcpy(&b, back, sizeof(b));
+        if (stride == 8) {
+            a = __builtin_shufflevector(a,a,7,6,5,4,3,2,1,0);
+            b = __builtin_shufflevector(b,b,7,6,5,4,3,2,1,0);
+        } else {
+            a = __builtin_shufflevector(a,a,6,7,4,5,2,3,0,1);
+            b = __builtin_shufflevector(b,b,6,7,4,5,2,3,0,1);
+        }
+        memcpy(front, &b, sizeof(b));
+        memcpy(back, &a, sizeof(a));
+    }
+    return k;
+#else
+    (void)start;
+    (void)count;
+    (void)stride;
+    return 0;
+#endif
+}
+
 /* Only scalar elements may be copied. Validate both extents even for a no-op. */
 static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
                                          uint64_t stop, uint64_t dest, size_t stride) {

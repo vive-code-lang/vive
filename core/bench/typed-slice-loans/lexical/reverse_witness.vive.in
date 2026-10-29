@@ -1,0 +1,13 @@
+proc reverse_witness in first:word count:word unused:word ordinal:word out?:word ok = out err =
+  locals root:Vector<Duty> status:word end:word result:word
+  call build_four root ?
+  set status 1
+  buffer.reverse_range root first count else inspect
+  set status 0
+inspect:
+  select.eq result ordinal 4 status 0
+  set end 4
+  call observe_backing root end ordinal result ?
+  move result out
+  return ok
+end

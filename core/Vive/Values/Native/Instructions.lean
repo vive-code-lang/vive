@@ -416,6 +416,17 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let x := cell (a left); let y := cell (a right)
     return guarded (a left ++ " < " ++ r i ++ ".len && " ++ a right ++ " < " ++ r i ++ ".len")
       (← e.layout.exchange p t x y)
+  | .reverseRange i first count =>
+    let t ← elemType e i
+    let cell := e.layout.typedCell t (r i)
+    let exchange ← e.layout.exchange p t (cell "lo + k") (cell "lo + n - 1 - k")
+    let blockStart := match t with
+      | .word | .owner => "n < 2 ? 0 : vv_reverse_blocks(&" ++ cell "lo" ++ ", n, sizeof(" ++ e.layout.ctype t ++ "))"
+      | _ => "0"
+    let length := r i ++ ".len"
+    return guarded (a first ++ " <= " ++ length ++ " && " ++ a count ++ " <= " ++ length ++ " - " ++ a first)
+      ("{ size_t lo = " ++ a first ++ ", n = " ++ a count ++
+       "; for (size_t k = " ++ blockStart ++ "; k < n / 2; ++k) { " ++ exchange ++ " } }")
   | .copyWithin i first stop dest =>
     let elem := e.layout.ctype (← elemType e i)
     return cond (s!"vv_buffer_copy_within(&{r i}, {a first}, {a stop}, {a dest}, sizeof({elem}))") yes no

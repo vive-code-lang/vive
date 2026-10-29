@@ -21,12 +21,21 @@ fn edit(cells: &mut [Item], cut: usize, i: usize, j: usize, mode: u64) -> u64 {
 }
 
 fn main() {
+    let direct = std::env::args().nth(1).as_deref() == Some("reverse");
     for line in io::stdin().lock().lines() {
         let line = line.unwrap();
         let a: Vec<u64> = line.split_whitespace().map(|s| s.parse().unwrap()).collect();
         let mut cells: Vec<_> = [11,22,33,44].into_iter().map(|t| Item(Box::new([t,t^90]))).collect();
         let ids: Vec<_> = cells.iter().map(|item| (&*item.0) as *const [u64;2]).collect();
-        let status = edit(&mut cells,a[0] as usize,a[1] as usize,a[2] as usize,a[3] >> 3);
+        let status = if direct {
+            let first = a[0] as usize;
+            match first.checked_add(a[1] as usize).and_then(|end| cells.get_mut(first..end)) {
+                Some(range) => { range.reverse(); 0 }
+                None => 1,
+            }
+        } else {
+            edit(&mut cells,a[0] as usize,a[1] as usize,a[2] as usize,a[3] >> 3)
+        };
         let tags: Vec<_> = cells.iter().map(|item| {
             let tag = item.0[0];
             assert_eq!(item.0[1],tag^90);

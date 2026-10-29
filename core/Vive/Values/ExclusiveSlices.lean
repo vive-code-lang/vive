@@ -83,6 +83,9 @@ private def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (
     let c ← get name
     return {line with words := ["call",n.swap++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,j] ++ edge,
                        resolvedCall := some [c.elem]}
+  | "slice.reverse" :: name :: edge =>
+    let c ← get name
+    return {line with words := ["buffer.reverse_range",n.root,c.first,c.count] ++ edge}
   | "slice.len" :: dst :: name :: edge =>
     if let some c := spans.find? (·.name == name) then
       return {line with words := ["set",dst,c.count] ++ edge}
