@@ -2,6 +2,7 @@ import Vive.Values.ByteLayout
 import Vive.Values.Aliases
 import Vive.Values.Check.ByteMap
 import Vive.Values.Check.Arguments
+import Vive.Values.Check.BufferOps
 import Vive.Values.Check.Parameters
 import Vive.Values.Check.WordOpcodes
 import Vive.Values.LiteralTable
@@ -80,16 +81,6 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
     Foreign.checkDeclaration d symbol
   else if d.body.isEmpty then throw "empty procedure"
 
-private def bufferElem (d : Proc) (i : Nat) : Result Ty := do
-  let slot := slotAt d i
-  let .buf elem := slot.ty | throw s!"'{slot.name}' is not a buffer"
-  return elem
-
-private def scalarBuffer (d : Proc) (name : String) : Result Nat := do
-  let j ← slotIndex d name
-  unless (← bufferElem d j).isScalar do throw s!"'{name}' needs a buffer of scalar elements"
-  return j
-
 private def compactElem (d : Proc) (i : Nat) : Result Ty := do
   let .compact t := (slotAt d i).ty | throw "expected a compaction cursor"
   return t
@@ -103,13 +94,6 @@ private def refElem (d : Proc) (i : Nat) : Result Ty := do
   let slot := slotAt d i
   let .ref elem := slot.ty | throw s!"'{slot.name}' is not a reference"
   return elem
-
-private def loanTarget (d : Proc) (n : String) (ty : Ty) : Result Nat := do
-  let dst ← typedSlot d n ty
-  if dst < d.args.length && (slotAt d dst).loanFrom.isNone then throw "a borrowed parameter cannot be rebound"
-  return dst
-
-private def localRef (d : Proc) (n : String) (elem : Ty) := loanTarget d n (.ref elem)
 
 private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List String) : Result (List Nat) := do
   let slot := slotAt d record
@@ -156,19 +140,13 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     let j ← i n
     unless (slotAt d j).ty.isByteView do throw s!"'{n}' is not a byte view"
     pure j
-  let buffer := fun n => do let j ← i n; let _ ← bufferElem d j; pure j
-  let readableBuffer := fun n => do
-    let src ← i n
-    match (slotAt d src).ty with
-    | .buf elem | .ref (.buf elem) => pure (src, elem)
-    | _ => throw s!"'{n}' is not a buffer or a reference to one"
+  let buffer := bufferSlot d
   let indexed := fun n => do let j ← i n; let _ ← slotsElem d j; pure j
   let readableSlots := fun n => do
     let src ← i n
     match (slotAt d src).ty with
     | .slots elem | .ref (.slots elem) => pure (src, elem)
     | _ => throw s!"'{n}' is not indexed storage or a reference to it"
-  let malformed : Result Op := throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
   if let name :: target :: args := words then
     if name.startsWith "fp." then return ← resolveScalar d name target args
   match words with
@@ -236,11 +214,6 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["bytes.store", a, b, c] => return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c) .u8
   | ["bytes.write", a, b, layout, c] =>
     return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c) (← ByteLayout.parse layout)
-  | ["buffer.init", a, b] => return .init (← buffer a) (← w b)
-  | ["buffer.reserve", a, b] => return .reserve (← buffer a) (← w b)
-  | ["buffer.shrink_to", a, b] => return .shrinkTo (← buffer a) (← w b)
-  | ["buffer.len", a, b] => return .len (← dst a) (← readableBuffer b).1
-  | ["buffer.capacity", a, b] => return .capacity (← dst a) (← readableBuffer b).1
   | ["slice.open", a, b, start, count] =>
     let src ← i b
     let elem ← match (slotAt d src).ty with
@@ -254,9 +227,6 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["slice.get", a, b, index] =>
     let src ← i b
     let .slice elem := (slotAt d src).ty | throw "slice.get requires a slice"
-    return .borrowCell (← localRef d a elem) src (← w index)
-  | ["buffer.borrow", a, b, index] =>
-    let (src, elem) ← readableBuffer b
     return .borrowCell (← localRef d a elem) src (← w index)
   | ["compact.len", out, source] =>
     let src ← i source
@@ -280,17 +250,6 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["compact.last", dst, src] =>
     let c ← i src
     return .compactLast (← localRef d dst (← compactElem d c)) c
-  | ["buffer.put", a, b] => let j ← i a; return .put j (← typedSlot d b (← bufferElem d j))
-  | ["buffer.take", a, b] => let j ← i a; return .take j (← typedSlot d b (← bufferElem d j))
-  | ["buffer.exchange", a, index, value] =>
-    let j ← buffer a
-    return .exchange j (← w index) (← typedSlot d value (← bufferElem d j))
-  | ["buffer.swap", a, left, right] => return .swap (← buffer a) (← w left) (← w right)
-  | ["buffer.copy_within", a, first, stop, dest] =>
-    return .copyWithin (← scalarBuffer d a) (← w first) (← w stop) (← w dest)
-  | ["buffer.extend_within", a, first, stop] =>
-    return .extendWithin (← scalarBuffer d a) (← w first) (← w stop)
-  | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
   | ["slots.reserve", a, b] => return .reserve (← indexed a) (← w b)
   | ["slots.len", a, b] => return .slen (← dst a) (← readableSlots b).1
@@ -325,16 +284,16 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     if t == .word then return .bin .order (← dst out) (.reg j) (.reg k)
     return .compareKeys (← dst out) j k
   | [fn, x, a, b, yes, no] =>
-    let ["select", cmp] := fn.splitOn "." | malformed
-    let some op := wordCmp cmp | malformed
+    let ["select", cmp] := fn.splitOn "." | resolveBufferOp d words
+    let some op := wordCmp cmp | resolveBufferOp d words
     return .select op (← dst x) (← w a) (← w b) (← w yes) (← w no)
   | [fn, x, a, b] =>
-    let some op := wordBin fn | malformed
+    let some op := wordBin fn | resolveBufferOp d words
     return .bin op (← dst x) (← w a) (← w b)
   | [fn, a, b] =>
-    let some op := wordCmp fn | malformed
+    let some op := wordCmp fn | resolveBufferOp d words
     return .cmp op (← w a) (← w b)
-  | _ => malformed
+  | _ => resolveBufferOp d words
 
 def Check.resolveLine (p : Program) (scope : ProcedureScope) (d : Proc) (sourceSize pc : Nat) (line : Line) : Result Instr := do
   let label := fun (s : String) =>
