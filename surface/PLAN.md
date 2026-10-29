@@ -42,16 +42,19 @@ older source measurements, not a new whole-agent result from this qualification.
 The staged useful client is qualified in both hand-Core and generated
 Surface-unit forms. Matching tools at `3ac27ee9` preserve its eight Reference/48
 native observations and 16/48 policy observations, plus all eleven D58 nested
-receivers. Next compare complete source/context cost and prototype one lexical
-client with explicit incoming roles and distinct branch handling. Preserve every
+receivers. The next lexical client has explicit incoming roles and distinct
+branch handling. Preserve every
 refusal, source map, private boundary, allocation denial, full-width generation
 and wrong-policy control while extending it. Complete staged accounting now
 shows a 3.8% source loss once the retained Core glue is counted. An
 [internal lexical plan](tests/operations/whole_read/lexical/README.md) removes
 the three units and qualifies explicit extra incoming roles plus separate static
-handlers at `3ae896b7`. Actual source parsing is next: compare checked-formal
-selectors and declared-name inference before choosing a compact spelling. No
-new public grammar or whole-agent efficiency result is established.
+handlers at `3ae896b7`. Two isolated parsed selector sources now qualify at
+`8f295bcf`: terminal handler forwarding and full explicit exits produce identical
+Core and pass 320 Reference/960 native observations each. Public source still
+refuses them. Next qualify real provider edits, same-type wrong-value controls
+and complete source/context cost. Declared-name inference remains deferred;
+no new public grammar or whole-agent efficiency result is established.
 
 In parallel, the [complete operation holdout](../docs/research/operation-composition.md)
 preserves the useful client's four resource outcomes. Actual normal CLI refusals

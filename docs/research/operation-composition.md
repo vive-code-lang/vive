@@ -147,15 +147,33 @@ input/ownership misuses and a changed-provider type remain rejected by the
 internal planner. Existing public source, generation and forced-exit receivers
 have a separate [unchanged replay](results/operation-lexical-public-regression.json).
 
-This removes the three staged forwarding units in the internal representation,
-but source parsing is still pending and the test-entry wrapper remains counted
-work. It establishes neither a compact-source ratio nor a public grammar feature.
-Next compare explicit checked-formal selectors against inference constrained by
-a declared list of incoming names. A terminal handler-call form could forward
-both ordinary exits without spelling duplicate returns; it must preserve every
-ambient duty and keep explicit outer outcomes distinct from the current nested
-return rule. Neither option should require a synthetic provider, hidden wrapper
-or stored runtime continuation.
+This removes the three staged forwarding units in the internal representation.
+The test-entry wrapper remains counted work. It establishes neither a
+compact-source ratio nor a public grammar feature.
+
+## Parsed lexical source controls
+
+The [source experiment](../../surface/tests/operations/whole_read/lexical/source/README.md)
+now parses explicit checked-formal selectors, either with terminal handler
+forwarding or full explicit exits. It uses no synthetic provider, hidden wrapper
+or stored runtime continuation. Unconstrained incoming-name inference is deferred
+following the documented bounded Opus review. Resolved call context exposes each
+formal-to-local binding and ambient duty, including dependencies that could change
+while the outer resource types stay identical.
+
+Both source forms execute at matching source/tools `8f295bcf`. Each has 320
+Reference/960 native observations across the same eight variants and 40 inputs;
+these are finite repeated observations, not additional general guarantees.
+The [selector receipts](results/operation-lexical-source-selector.json) retain
+the actual queries, checks, live-handler traces, Clang builds and native output.
+The [explicit-exit replay](results/operation-lexical-source-explicit.json) retains
+the lossless source-map differences; all eight emitted C files match exactly.
+Normal CLI admission still rejects both spellings. The source experiment keeps
+explicit outer outcomes separate from existing public initial-outcome returns.
+
+Real provider-edit repairs and same-type wrong-value execution are next; unit
+metadata controls alone do not establish them. Complete source, wrapper, handlers
+and context must then be counted against the independent Core client.
 
 ## Decisions to test before notation
 

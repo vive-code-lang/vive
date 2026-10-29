@@ -294,24 +294,24 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-lexical-plan-qualified-source-experiment-next",
-    "summary": "D58/C57 remains public. Complete staged accounting loses3.8%; an explicit-input internal lexical plan now passes actual Core/reference/native receivers. Source grammar experiments are next.",
+    "status": "lexical-source-qualified-provider-edits-next",
+    "summary": "D59/C58 remains public. Two isolated lexical source controls pass actual Core/reference/native receivers; normal admission still refuses them. Real provider edits and complete source/context costs are next.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
       "surface/STATE.md",
       "surface/PROGRESS.json",
       "surface/compiler/operation_trees.py",
-      "surface/authoring/operations/staged_count.py"
+      "surface/authoring/operations/staged_count.py",
+      "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Freeze source diagnostics and provider-edit expectations for explicit selectors versus declared-name inference",
-      "Prototype terminal handler forwarding without changing existing nested return semantics or public admission",
+      "Qualify actual provider reorders, rename repairs, new ambient borrowing and same-type wrong-value outputs",
       "Measure complete client/wrapper/handler/context cost against the independently authored Core control"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "de316a58",
+    "published_checkpoint": "b8b6a1c6",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -326,7 +326,7 @@
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48
     },
-    "incoming_reconciliation": "Fresh tools at 3ac27ee9 include Core checker/native changes through fe576dfb. Fourteen actual receiver replays preserve normalized receipts except pins. Core retains paired references and reviewed64c40a5e inventory; no automatic source-lock refresh.",
+    "incoming_reconciliation": "Fresh matching tools at044be89f replay both lexical source forms and four public receivers after D59/C58. Every normalized receipt differs only in pins; all eight emitted C files per spelling are byte-identical. Core retains paired specs/atlas and deliberate71d5f752 review of333sources.",
     "selection_qualification": {
       "source": "a2d104185486afcabb5f4b09de73e62f33d141a2",
       "report": "docs/spec/results/surface-query-selection.json",
@@ -708,9 +708,9 @@
       }
     },
     "current_validation": {
-      "full_unit_tests": 595,
+      "full_unit_tests": 608,
       "paired_static": "passed",
-      "qualification_source_and_tools": "3ae896b70f8b0623a12c3a9d70864beb745bd3e5",
+      "qualification_source_and_tools": "044be89f1ce5cbda83eabb0db8ed3672c38c3613",
       "no_reader_changes": true
     },
     "lexical_plan": {
@@ -726,6 +726,21 @@
       "native_observations": 960,
       "malformed_neighbors": 12,
       "limits": "Static caller handlers and explicit existing-entry roles only. Same40 inputs repeat across variants. No stored linear sum, physical adapter or source/token acceptance claim."
+    },
+    "lexical_source": {
+      "guide": "surface/tests/operations/whole_read/lexical/source/README.md",
+      "source_and_tools": "8f295bcf3733d2d18a912a4cc1c60e22cc366e21",
+      "selector_record": "docs/research/results/operation-lexical-source-selector.json",
+      "explicit_exit_replay": "docs/research/results/operation-lexical-source-explicit.json",
+      "public_source_admission": false,
+      "spellings": 2,
+      "variants_per_spelling": 8,
+      "inputs_per_variant": 40,
+      "reference_observations_per_spelling": 320,
+      "native_observations_per_spelling": 960,
+      "frozen_source_refusals": 17,
+      "limits": "Finite scripted provider and static handlers. No physical adapter, public syntax admission, source efficiency or whole-agent gate claim. Actual edited-provider receivers remain next.",
+      "d59_replay": "docs/research/results/operation-lexical-d59-replay.json"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

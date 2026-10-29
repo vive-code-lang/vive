@@ -22,8 +22,8 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**Bounded nested admission and staged whole-client execution are qualified.
-Continue with complete accounting and one lexical client experiment; this
+**Bounded nested admission, staged execution and two isolated lexical source
+controls are qualified. Continue with actual provider edits and complete cost; this
 checkpoint is not a stopping instruction.**
 
 Implementation `345647e9` and evidence `9b76b8be` underpin published D58/C57. Normal CLI
@@ -69,8 +69,12 @@ Core's control also passes locally: 20 ordinary/20 allocation-denied inputs in
 Reference, Clang 18 O2 and fatal ASan/UBSan, with actual live-handler observations
 and machine custody witnesses. All 587 existing tests and paired static checks
 pass; two additional retained-replay tests pass. Earlier receipts keep their
-original revisions. Preserve reviewed `64c40a5e` metadata until Core's deliberate
-interface review, rather than automatically refreshing it after a merge.
+original revisions. Core has since published D59/C58 at `aaf0e9e2`, deliberately
+reviewing `71d5f752` and 333 source paths. Preserve that incoming metadata;
+merging a revision is not an automatic source-lock refresh. Fresh tools at
+`044be89f` replay both lexical sources and four public receivers after its
+immutable-byte and shared write-footprint changes. Every normalized receipt
+matches except pins; all eight C files per spelling are byte-identical.
 
 Complete staged accounting at `337b9aee` now counts 1,112/1,108 Surface-route
 tokens versus 1,071/1,067 for the existing Core control (cl100k/o200k). The 38-token
@@ -89,11 +93,22 @@ The twelve frozen malformed neighbors and provider type changes reject.
 Four public receivers replay unchanged; the original single-source forms still
 refuse. This is an internal structured plan, not newly accepted source syntax.
 
-Next freeze parser cases for explicit checked-formal selectors versus a declared
-incoming-name list, and terminal handler forwarding versus full explicit exits.
-Charge the test-entry wrapper and complete shared context. Do not silently
-change existing initial-outcome returns or add automatic duty cleanup. The bounded
-read-only Opus review is complete; see
+The isolated parser at `4ccac94d` now accepts the two frozen selector controls:
+terminal handler forwarding and full explicit exits. Both match an independently
+written typed boundary and emit identical Core. Seventeen malformed source cases,
+provider metadata changes, call bindings, source locations and expansion bounds
+are covered. Matching source/tools at `8f295bcf` execute each parsed control
+through eight variants: 320 Reference/960 native observations per spelling,
+including actual handler-entry traces, four handler refusals and two wrong-policy
+controls. The normal CLI still refuses both with `S_SYNTAX`; there is no public
+admission change. Retained records are linked from the
+[source guide](tests/operations/whole_read/lexical/source/README.md).
+
+Next execute real provider reorder/rename repairs, ambient borrowing and
+same-type output permutations. Metadata tests alone do not qualify these runtime
+edits. Charge the test-entry wrapper and complete shared context. Do not silently
+change existing initial-outcome returns or add automatic duty cleanup. All 608
+Surface tests pass after retaining the D59 replay. The bounded read-only Opus review is complete; see
 [disposition](tests/operations/whole_read/lexical/source/REVIEW.md). Start with the
 explicit selector and independent typed boundary; defer unconstrained entry-name
 inference. Expose resolved call bindings so ambient capture after provider edits
