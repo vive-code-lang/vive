@@ -54,8 +54,14 @@ and Core tools at `bf756094` pass eight Reference/48 native observations and all
 independent generation receiver, including full-width values and allocation
 refusal. The retained report is
 `docs/spec/results/surface-operation-result-frames.json`. This qualifies the
-internal plan prerequisite. Actual parsed-source receiver runs remain the next
-qualification step and must retain their own source/tool revision.
+internal plan prerequisite. Matching source/tools `e324a7c3` then qualified all
+three parsed source candidates: inferred and explicit each pass six Reference/36
+native observations plus 12/12 policy observations; generation passes eight/48
+plus 24/24. All normalized command and observation receipts are identical to the
+independent retained controls; the lossless replay is recorded in
+`docs/spec/results/surface-nested-source-runtime.json`. This does not admit the
+syntax through the public loader. The full unit suite at that revision passed
+489 tests.
 
 Thirty source refusals and five metadata holdouts were frozen at `a0e89d87`
 before implementing the parser. Parsing is independent of provider queries;
