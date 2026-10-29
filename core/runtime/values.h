@@ -345,6 +345,17 @@ static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
     return true;
 }
 
+/* The initialized range and disjoint source are checked before the first write. */
+static inline bool vv_buffer_copy_from_slice(vv_buffer *buf, uint64_t first, uint64_t stop,
+                                              const vv_slice *source, size_t stride) {
+    if (first > stop || stop > buf->len || stop - first != source->len) return false;
+    if (source->len) {
+        unsigned char *bytes = buf->data;
+        memcpy(bytes + (size_t)first * stride, source->data, source->len * stride);
+    }
+    return true;
+}
+
 /* Admission excludes any source view of the exclusive destination. */
 static inline bool vv_buffer_append_slice(vv_buffer *buf, const vv_slice *source, size_t stride) {
     if (source->len > buf->cap - buf->len) return false;

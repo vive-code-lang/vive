@@ -168,6 +168,8 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
     need buf; word first; word stop; word dest; pure s
   | .extendWithin buf first stop => unchanged do
     need buf; word first; word stop; pure s
+  | .copyFromSlice buf first stop src => unchanged do
+    need buf; word first; word stop; read src; pure s
   | .appendSlice buf src => unchanged do need buf; read src; pure s
   | .releaseEmpty src => unchanged do need src; pure (mark s src false)
   | .shas cells idx => unchanged do read cells; word idx; pure s
