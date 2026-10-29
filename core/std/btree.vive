@@ -2315,3 +2315,92 @@ close_view:
 refused:
   return err
 end
+
+# Sorted output owns the original pairs. Dense handles link directly to
+# their predecessors for tree_repack's descending input.
+private proc tree_append_put<K,V> in entries:slots<KeyValue<K,V>> links:owner next:word pair:KeyValue<K,V> ok entries links next err =
+  owner.store links next next ?
+  slots.put entries next pair ?
+  add next next 1
+  return ok
+end
+
+# Reserve before consuming either input. Once both iterators are open, every
+# output slot and node fits the reserved destination. Equal keys keep the
+# complete pair from other, including its original key.
+proc btree_append<K:ord,V> in tree:BTreeMap<K,V> other:BTreeMap<K,V> ok = err =
+  locals left:BTreeIntoIter<K,V> right:BTreeIntoIter<K,V> result:BTreeMap<K,V> a:KeyValue<K,V> b:KeyValue<K,V> pa:ref<KeyValue<K,V>> pb:ref<KeyValue<K,V>> ka:ref<K> kb:ref<K> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word n:word m:word cap:word next:word head:word order:word
+  call btree_len<K,V> other m ?
+  eq m 0 -> done check_left
+check_left:
+  call btree_len<K,V> tree n ?
+  eq n 0 -> exchange prepare
+exchange:
+  move tree result
+  move other tree
+  move result other
+  return ok
+prepare:
+  add cap n m
+  lt cap n -> refused reserve
+reserve:
+  call btree_init<K,V> result cap else refused
+left_iter:
+  call btree_into_iter<K,V> tree left -> right_iter left_iter
+right_iter:
+  call btree_into_iter<K,V> other right -> start right_iter
+start:
+  unpack result nodes entries links root top_node free_node top free
+  set next 0
+  set order 0
+both:
+  call btree_into_next<K,V> left a else right_rest
+  call btree_into_next<K,V> right b else flush_left
+compare:
+  ref.local pa a
+  ref.local pb b
+  ref.field ka pa key
+  ref.field kb pb key
+  ref.cmp order ka kb
+  drop kb
+  drop ka
+  drop pb
+  drop pa
+  eq order 0 -> put_left not_less
+not_less:
+  eq order 1 -> equal put_right
+put_left:
+  call tree_append_put<K,V> entries links next a -> more_left put_left
+more_left:
+  call btree_into_next<K,V> left a -> compare flush_right
+put_right:
+  call tree_append_put<K,V> entries links next b -> more_right put_right
+more_right:
+  call btree_into_next<K,V> right b -> compare flush_left
+equal:
+  drop a
+equal_right:
+  call tree_append_put<K,V> entries links next b -> both equal_right
+left_rest:
+  call btree_into_next<K,V> left a else index
+flush_left:
+  call tree_append_put<K,V> entries links next a -> left_rest flush_left
+right_rest:
+  call btree_into_next<K,V> right b else index
+flush_right:
+  call tree_append_put<K,V> entries links next b -> right_rest flush_right
+index:
+  set head next
+  call tree_repack nodes links head next root top_node -> finish index
+finish:
+  set top next
+  pack tree nodes entries links root top_node free_node top free
+release_left:
+  call btree_into_release_empty<K,V> left -> empty_other release_left
+empty_other:
+  call btree_into_reuse_empty<K,V> right other -> done empty_other
+done:
+  return ok
+refused:
+  return err
+end
