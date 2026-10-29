@@ -2,7 +2,7 @@
 
 ## 0.1-draft.65 - contract revision 67
 
-Core records can own same-type children through fixed-size storage descriptors. Generic wrappers can use the same rule without a new annotation. Inline size cycles and unbounded specialization remain compile-time errors. Existing programs need no migration. The Surface provider interface and lowering are unchanged. [Core VC-007](../../core/spec/SPEC.md#vc-007) · [Executable child transfer](../../core/spec/examples/recursive-stored-record.vive)
+Core records can own same-type children through fixed-size storage descriptors. Generic wrappers can use the same rule without a new annotation. Native recursive disposal preserves the order of field and element destruction. Its traversal allocates no memory and its stack depth is independent of the number of live descendants. Inline size cycles and unbounded specialization remain compile-time errors. Existing programs need no migration. The Surface provider interface and lowering are unchanged. [Core VC-007](../../core/spec/SPEC.md#vc-007) · [Executable child transfer](../../core/spec/examples/recursive-stored-record.vive)
 
 ## 0.1-draft.64 - contract revision 66
 
@@ -1278,3 +1278,5 @@ Interface review at `13806a835d5f8f9cd1884ef40d858ae6d36241e4`: Reviewed checked
 Interface review at `b4e1498bf68b078f86b6c7c0fdf539b2a0c5f4d6`: Reviewed exclusive child lowering, checked interval bounds, owner-preserving permutation proofs, native execution and the field-expression contract retained from 38ae.
 
 Interface review at `9da3b95117291c8ffb73cc11ca5e2218d8f47dbb`: Reviewed VC-007 finite inline layout, finite generic specialization, recursive child transfer and closed structural disposal.
+
+Interface review at `d9cffebdd188b865b1db621ca1100e8023288f41`: Reviewed the finite ownership graph, bounded-stack native disposal, original host addresses and the checked iterative program on the corrected source.

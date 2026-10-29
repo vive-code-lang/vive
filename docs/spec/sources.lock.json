@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9da3b95117291c8ffb73cc11ca5e2218d8f47dbb",
+  "reviewed_commit": "d9cffebdd188b865b1db621ca1100e8023288f41",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1154,7 +1154,16 @@
     },
     {
       "path": "core/spec/examples/recursive-expanding-record.vive"
+    },
+    {
+      "path": "core/Vive/Values/CLayout/Types.lean"
+    },
+    {
+      "path": "core/Vive/Values/CLayout/Recursive.lean"
+    },
+    {
+      "path": "core/bench/owned-vector/recursive_driver.c"
     }
   ],
-  "review_reason": "Reviewed VC-007 finite inline layout, finite generic specialization, recursive child transfer and closed structural disposal."
+  "review_reason": "Reviewed the finite ownership graph, bounded-stack native disposal, original host addresses and the checked iterative program on the corrected source."
 }
