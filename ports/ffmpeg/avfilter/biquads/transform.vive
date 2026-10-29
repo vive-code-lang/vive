@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import sample_io.vive
+
+private proc tap in table:bytes index:word big:word value?:f64 ok = value err =
+  locals word:word
+  call read_u64_order table index big word ?
+  fp.from_bits value word
+  return ok
+end
+
+private proc put_tap in table:mutbytes index:word big:word value:f64 ok = err =
+  locals word:word
+  fp.bits word value
+  call write_u64_order table index big word ?
+  return ok
+end
+
+proc biquad_normalize in a:mutbytes b:mutbytes normalize:word big:word ok = err =
+  locals n:word mag:word a0:f64 a1:f64 a2:f64 b0:f64 b1:f64 b2:f64 den:f64 num:f64 factor:f64
+  bytes.len n a
+  le 24 n ?
+  bytes.len n b
+  le 24 n ?
+  call tap a 0 big a0 ?
+  call tap a 8 big a1 ?
+  call tap a 16 big a2 ?
+  call tap b 0 big b0 ?
+  call tap b 8 big b1 ?
+  call tap b 16 big b2 ?
+  fp.div a1 a1 a0
+  fp.div a2 a2 a0
+  fp.div b0 b0 a0
+  fp.div b1 b1 a0
+  fp.div b2 b2 a0
+  fp.div a0 a0 a0
+  eq normalize 0 -> save sum
+sum:
+  fp.add den b0 b1
+  fp.add den den b2
+  fp.bits mag den
+  and mag mag 0x7fffffffffffffff
+  lt 0x3eb0c6f7a0b5ed8d mag else save
+  le mag 0x7ff0000000000000 else save
+  fp.add num a0 a1
+  fp.add num num a2
+  fp.div factor num den
+  fp.mul b0 b0 factor
+  fp.mul b1 b1 factor
+  fp.mul b2 b2 factor
+save:
+  call put_tap a 0 big a0 ?
+  call put_tap a 8 big a1 ?
+  call put_tap a 16 big a2 ?
+  call put_tap b 0 big b0 ?
+  call put_tap b 8 big b1 ?
+  call put_tap b 16 big b2 ?
+  return ok
+end
+
+# Convert the direct coefficients for FFmpeg's lattice or state-variable row.
+proc biquad_transform in a:mutbytes b:mutbytes mode:word big:word ok = err =
+  locals n:word a1:f64 a2:f64 b0:f64 b1:f64 b2:f64 first:f64 second:f64 v0:f64 v1:f64 v2:f64 tmp:f64 one:f64
+  bytes.len n a
+  le 24 n ?
+  bytes.len n b
+  le 24 n ?
+  call tap a 8 big a1 ?
+  call tap a 16 big a2 ?
+  call tap b 0 big b0 ?
+  call tap b 8 big b1 ?
+  call tap b 16 big b2 ?
+  eq mode 4 -> lattice state_variable
+lattice:
+  fp.from_bits one 0x3ff0000000000000
+  fp.add tmp one a2
+  fp.div first a1 tmp
+  fp.bits n a2
+  fp.from_bits second n
+  fp.bits n b2
+  fp.from_bits v2 n
+  fp.mul tmp v2 a1
+  fp.sub v1 b1 tmp
+  fp.mul tmp v1 first
+  fp.sub v0 b0 tmp
+  fp.mul tmp v2 second
+  fp.sub v0 v0 tmp
+  jump save
+state_variable:
+  eq mode 5 ?
+  fp.neg first a1
+  fp.neg second a2
+  fp.mul tmp a1 b0
+  fp.sub v0 b1 tmp
+  fp.mul tmp a2 b0
+  fp.sub v1 b2 tmp
+  fp.bits n b0
+  fp.from_bits v2 n
+save:
+  call put_tap a 8 big first ?
+  call put_tap a 16 big second ?
+  call put_tap b 0 big v0 ?
+  call put_tap b 8 big v1 ?
+  call put_tap b 16 big v2 ?
+  return ok
+end
+
+proc biquad_taps_f32 in src:bytes dst:mutbytes big:word ok = err =
+  locals n:word pos:word to:word bits:word wide:f64 small:f32
+  bytes.len n src
+  le 24 n ?
+  bytes.len n dst
+  le 12 n ?
+  set pos 0
+  set to 0
+loop:
+  lt pos 24 else done
+  call tap src pos big wide ?
+  fp.convert small wide
+  fp.bits bits small
+  call write_u32_order dst to big bits ?
+  drop wide
+  add pos pos 8
+  add to to 4
+  jump loop
+done:
+  return ok
+end

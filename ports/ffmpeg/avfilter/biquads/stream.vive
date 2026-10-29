@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import sample_io.vive
+import sections.vive
+import finite.vive
+
+private proc section_read in src:bytes at:word big:word single:word out?:word ok = out err =
+  eq single 0 -> wide narrow
+wide: call read_u64_order src at big out ?
+  return ok
+narrow: call read_u32_order src at big out ?
+  return ok
+end
+
+private proc section_write in dst:mutbytes at:word big:word single:word bits:word ok = err =
+  eq single 0 -> wide narrow
+wide: call write_u64_order dst at big bits ?
+  return ok
+narrow: call write_u32_order dst at big bits ?
+  return ok
+end
+
+private proc section_row in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word s:word ok = err =
+  locals n:word separate:word width:word mask:word tmp:word cap:word at:word a0:word a1:word a2:word b0:word b1:word b2:word w0:word w1:word w2:word w3:word factor:word x:word sum:word dry_input:word output:word dry:word
+  lt 0 mode ?
+  le mode 6 ?
+  select.eq width s 0 8 4
+  sub mask width 1
+  bytes.len n dst
+  and tmp n mask
+  eq tmp 0 ?
+  bytes.len separate src
+  eq separate 0 -> shape source
+source:
+  eq separate n ?
+shape:
+  mul cap width 3
+  bytes.len tmp a
+  le cap tmp ?
+  bytes.len tmp b
+  le cap tmp ?
+  bytes.len tmp cache
+  select.eq cap mode 2 4 2
+  mul cap cap width
+  le cap tmp ?
+  call biquad_finite_row src dst cache n cap width big ?
+  call section_read a 0 big s a0 ?
+  call section_read a width big s a1 ?
+  shl tmp width 1
+  call section_read a tmp big s a2 ?
+  call section_read b 0 big s b0 ?
+  call section_read b width big s b1 ?
+  call section_read b tmp big s b2 ?
+  call section_read cache 0 big s w0 ?
+  call section_read cache width big s w1 ?
+  set w2 0
+  set w3 0
+  eq mode 2 -> four feedback
+four:
+  drop w2
+  call section_read cache tmp big s w2 ?
+  add at width tmp
+  drop w3
+  call section_read cache at big s w3 ?
+feedback:
+  lt mode 4 -> negate mix
+negate:
+  select.eq mask s 0 0x8000000000000000 0x80000000
+  xor a1 a1 mask
+  xor a2 a2 mask
+mix:
+  select.eq tmp s 0 0x3ff0000000000000 0x3f800000
+  select.eq factor s 0 0x4000000000000000 0x40000000
+  call biquad_sub s tmp wet dry ?
+  set at 0
+loop:
+  lt at n -> load done
+load:
+  eq separate 0 -> own incoming
+own:
+  call section_read dst at big s x ?
+  jump dispatch
+incoming:
+  call section_read src at big s x ?
+dispatch:
+  eq mode 1 -> dii tdi_check
+dii:
+  call biquad_dii s x a1 a2 b0 b1 b2 w0 w1 sum ?
+  jump raw
+tdi_check:
+  eq mode 2 -> tdi tdii_check
+tdi:
+  call biquad_tdi s x a1 a2 b0 b1 b2 w0 w1 w2 w3 sum dry_input ?
+  jump output
+tdii_check:
+  eq mode 3 -> tdii lattice_check
+tdii:
+  call biquad_tdii s x a1 a2 b0 b1 b2 w0 w1 sum ?
+  jump raw
+lattice_check:
+  eq mode 4 -> lattice svf_check
+lattice:
+  call biquad_lattice s x a1 a2 b0 b1 b2 w0 w1 sum ?
+  jump raw
+svf_check:
+  eq mode 5 -> svf zdf
+svf:
+  call biquad_svf s x a1 a2 b0 b1 b2 w0 w1 sum ?
+  jump raw
+zdf:
+  call biquad_zdf s x a0 a1 a2 b0 b1 b2 factor w0 w1 sum ?
+raw:
+  set dry_input x
+output:
+  call biquad_product_sum s sum wet dry_input dry output ?
+  select.eq output disabled 0 output dry_input
+  call section_write dst at big s output ?
+  drop sum
+  drop dry_input
+  drop output
+  drop x
+  add at at width
+  jump loop
+done:
+  call section_write cache 0 big s w0 ?
+  call section_write cache width big s w1 ?
+  eq mode 2 -> save_four return
+save_four:
+  shl tmp width 1
+  call section_write cache tmp big s w2 ?
+  add tmp tmp width
+  call section_write cache tmp big s w3 ?
+return:
+  return ok
+end
+
+proc biquad_section_f64 in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word ok = err =
+  call section_row src dst cache a b wet disabled mode big 0 ?
+  return ok
+end
+
+proc biquad_section_f32 in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word ok = err =
+  call section_row src dst cache a b wet disabled mode big 1 ?
+  return ok
+end

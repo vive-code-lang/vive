@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_io.vive
+import finite.vive
+
+# The settled history is newest/older for both the input and output. A complete
+# pair uses the oldest-to-newest dot product for each sample. The final odd
+# singleton starts at the newest input, as in FFmpeg's native unrolled loop.
+private proc di32_sum in x:f32 bx:f32 y:f32 by:f32 z:f32 bz:f32 u:f32 au:f32 v:f32 av:f32 out?:f32 ok = out err =
+  locals p:f32
+  fp.mul out x bx
+  fp.mul p y by
+  fp.add out out p
+  fp.mul p z bz
+  fp.add out out p
+  fp.mul p u au
+  fp.add out out p
+  fp.mul p v av
+  fp.add out out p
+  return ok
+end
+
+proc biquad_di_f32 in src:bytes dst:mutbytes cache:mutbytes ab1:word ab2:word bb0:word bb1:word bb2:word mix:word disabled:word big:word ok = err =
+  locals n:word separate:word at:word tail:word stage:word raw:word a1:f32 a2:f32 b0:f32 b1:f32 b2:f32 wet:f32 dry:f32 i1:f32 i2:f32 o1:f32 o2:f32 x:f32 y:f32 m:f32 term:f32
+  bytes.len n dst
+  and stage n 3
+  eq stage 0 ?
+  bytes.len stage cache
+  le 16 stage ?
+  bytes.len separate src
+  eq separate 0 -> start extent
+extent:
+  eq separate n ?
+start:
+  call biquad_finite_row src dst cache n 16 4 big ?
+  fp.from_bits a1 ab1 ?
+  fp.neg a1 a1
+  fp.from_bits a2 ab2 ?
+  fp.neg a2 a2
+  fp.from_bits b0 bb0 ?
+  fp.from_bits b1 bb1 ?
+  fp.from_bits b2 bb2 ?
+  fp.from_bits wet mix ?
+  fp.from_bits dry 0x3f800000 ?
+  fp.sub dry dry wet
+  call read_u32_order cache 0 big raw ?
+  fp.from_bits i1 raw ?
+  drop raw
+  call read_u32_order cache 4 big raw ?
+  fp.from_bits i2 raw ?
+  drop raw
+  call read_u32_order cache 8 big raw ?
+  fp.from_bits o1 raw ?
+  drop raw
+  call read_u32_order cache 12 big raw ?
+  fp.from_bits o2 raw ?
+  drop raw
+  and tail n 0xfffffffffffffff8
+  set at 0
+loop:
+  lt at n -> load commit
+load:
+  eq separate 0 -> inplace copy
+inplace:
+  call read_u32_order dst at big raw ?
+  jump calculate
+copy:
+  call read_u32_order src at big raw ?
+calculate:
+  fp.from_bits x raw ?
+  lt at tail -> pair singleton
+pair:
+  call di32_sum i2 b2 i1 b1 x b0 o2 a2 o1 a1 y ?
+  jump store
+singleton:
+  call di32_sum x b0 i1 b1 i2 b2 o1 a1 o2 a2 y ?
+store:
+  fp.mul m y wet
+  fp.mul term x dry
+  fp.add m m term
+  fp.bits stage m
+  select.eq stage disabled 0 stage raw
+  call write_u32_order dst at big stage ?
+  fp.bits stage i1
+  fp.from_bits i2 stage ?
+  fp.from_bits i1 raw ?
+  fp.bits stage o1
+  fp.from_bits o2 stage ?
+  fp.bits stage y
+  fp.from_bits o1 stage ?
+  drop raw
+  drop y
+  add at at 4
+  jump loop
+commit:
+  fp.bits stage i1
+  call write_u32_order cache 0 big stage ?
+  fp.bits stage i2
+  call write_u32_order cache 4 big stage ?
+  fp.bits stage o1
+  call write_u32_order cache 8 big stage ?
+  fp.bits stage o2
+  call write_u32_order cache 12 big stage ?
+  return ok
+end

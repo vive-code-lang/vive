@@ -1,0 +1,231 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+resource LowpassFrame shell:word
+
+private foreign trusted nounwind proc bypass c vbi_bypass in link:word flag?:word ok = flag err =
+private foreign trusted nounwind proc prepare_layout c vbi_layout in link:word why?:word ok = err = why
+private foreign trusted nounwind proc geometry c vbi_geometry in link:word input:word writable?:word block?:word ok = writable block err =
+private foreign trusted nounwind proc output_new c vbi_output_new in link:word input:word count:word out?:word why?:word ok = out err = why
+private foreign trusted nounwind proc shell_release c vbi_release in frame:word ok = err =
+private foreign trusted nounwind proc shell_forward c vbi_forward in link:word raw:word why?:word ok = why err =
+private foreign trusted nounwind proc channels c vbi_channels in link:word input:word output:word eof:word empty?:word ok = empty err =
+private foreign trusted nounwind proc timestamp c vbi_timestamp in link:word input:word output:word ok = err =
+private foreign trusted nounwind proc ready c vbi_ready in link:word ok = err =
+
+private proc release in frame:LowpassFrame ok - err -
+  locals raw:word
+  unpack frame raw
+  call shell_release raw -> done done
+done:
+  return ok
+end
+
+private proc forward in link:word frame:LowpassFrame why?:word ok link why err link
+  locals raw:word
+  unpack frame raw
+  call shell_forward link raw why ?
+  return ok
+end
+
+# A kept source always owns its original shell. Block mode allocates a
+# distinct destination, even when the incoming AVFrame is writable.
+proc biquad_frame in link:word input:word eof:word status?:word ok = status err =
+  locals original:LowpassFrame replacement:LowpassFrame raw:word out:word copy:word flagged:word writable:word block:word empty:word why:word
+  set raw input
+  pack original raw
+  call bypass link flagged else abort_original
+  eq flagged 0 -> configure send_original
+configure:
+  call prepare_layout link why -> geometry layout_failed
+layout_failed:
+  call release original -> layout_status layout_status
+layout_status:
+  set status why
+  return ok
+geometry:
+  call geometry link input writable block else abort_original
+  eq block 0 -> maybe_reuse allocate
+maybe_reuse:
+  eq writable 0 -> allocate inplace
+inplace:
+  set copy input
+  call channels link input copy eof empty else abort_original
+send_original:
+  call forward link original status ?
+  return ok
+allocate:
+  call output_new link input block out why -> allocated layout_failed
+allocated:
+  set raw out
+  pack replacement raw
+  call channels link input out eof empty else abort_both
+  eq block 0 -> release_original delay
+delay:
+  call timestamp link input out else abort_both
+release_original:
+  call release original -> decide decide
+decide:
+  eq block 0 -> send_new pending
+pending:
+  eq empty 0 -> send_new park
+send_new:
+  call forward link replacement status ?
+  return ok
+park:
+  call release replacement -> mark_ready mark_ready
+mark_ready:
+  call ready link ?
+  set status 0
+  return ok
+abort_both:
+  call release replacement -> abort_original abort_original
+abort_original:
+  call release original -> refused refused
+refused:
+  return err
+end
+
+private foreign trusted nounwind proc output_status c vbi_output_status in link:word code?:word ok = code err =
+private foreign trusted nounwind proc stop_input c vbi_stop_input in link:word code:word ok = err =
+private foreign trusted nounwind proc take_input c vbi_take_input in link:word block:word raw?:word why?:word ok = raw err = why
+private foreign trusted nounwind proc queued c vbi_queued in link:word samples?:word ok = samples err =
+private foreign trusted nounwind proc input_status c vbi_input_status in link:word code?:word pts?:word ok = code pts err =
+private foreign trusted nounwind proc drain_input c vbi_drain_input in link:word block:word raw?:word why?:word ok = raw err = why
+private foreign trusted nounwind proc publish_status c vbi_publish_status in link:word code:word pts:word ok = err =
+private foreign trusted nounwind proc output_wanted c vbi_output_wanted in link:word ok = err =
+private foreign trusted nounwind proc request_input c vbi_request_input in link:word ok = err =
+
+private proc run_frame in link:word frame:LowpassFrame eof:word why?:word ok link eof why err link eof
+  locals raw:word
+  unpack frame raw
+  call biquad_frame link raw eof why ?
+  return ok
+end
+
+# Consume an input shell once. A block filter drains one final zero-filled
+# shell before publishing the link status, including a pending EOF timestamp.
+proc biquad_activate in link:word block:word not_ready:word why?:word ok = why err =
+  locals raw:word frame:LowpassFrame code:word pts:word result:word samples:word flag:word
+  call output_status link code ?
+  eq code 0 -> consume backward
+backward:
+  call stop_input link code ?
+  set why 0
+  return ok
+consume:
+  call take_input link block raw result -> consumed failed
+consumed:
+  eq raw 0 -> queued_test acquired
+acquired:
+  pack frame raw
+  set flag 0
+  call run_frame link frame flag why ?
+  return ok
+queued_test:
+  eq block 0 -> acknowledge count
+count:
+  call queued link samples ?
+  le block samples -> more acknowledge
+more:
+  call ready link ?
+  set why 0
+  return ok
+acknowledge:
+  drop raw
+  drop code
+  call input_status link code pts -> at_end wanted
+at_end:
+  eq block 0 -> empty drain
+empty:
+  set result 0
+  jump finish
+drain:
+  call drain_input link block raw result -> flush failed
+flush:
+  pack frame raw
+  set flag 1
+  call run_frame link frame flag result ?
+finish:
+  call publish_status link code pts ?
+  set why result
+  return ok
+wanted:
+  call output_wanted link -> request stall
+request:
+  call request_input link ?
+  set why 0
+  return ok
+stall:
+  set why not_ready
+  return ok
+failed:
+  set why result
+  return ok
+end
+
+private foreign trusted nounwind proc ensure_frame c vbi_ensure_frame in link:word slot:word samples:word ok = err =
+private foreign trusted nounwind proc ensure_clips c vbi_ensure_clips in link:word ok = err =
+private foreign trusted nounwind proc silence c vbi_silence in link:word slot:word ok = err =
+private foreign trusted nounwind proc drop_slot c vbi_drop_slot in ctx:word slot:word ok = err =
+private foreign trusted nounwind proc drop_clips c vbi_drop_clips in ctx:word ok = err =
+private foreign trusted nounwind proc drop_layout c vbi_drop_layout in ctx:word ok = err =
+
+# FFmpeg tries both ordinary cache and clipping storage before returning
+# ENOMEM. Reset clears each reused plane; a command update preserves history.
+proc biquad_storage in link:word reset:word block:word history:word no_mem:word why?:word ok = why err =
+  locals slot:word ok_cache:word twice:word
+  set slot 0
+  call ensure_frame link slot history -> has_cache lost_cache
+has_cache:
+  set ok_cache 1
+  jump clipping
+lost_cache:
+  set ok_cache 0
+clipping:
+  call ensure_clips link else failed
+  eq ok_cache 0 -> failed reset_check
+reset_check:
+  eq reset 0 -> ready clear_first
+clear_first:
+  call silence link slot ?
+  eq block 0 -> ready second
+second:
+  set slot 1
+  call ensure_frame link slot history else failed
+  call silence link slot ?
+  shl twice block 1
+  set slot 2
+blocks:
+  lt slot 5 else ready
+  call ensure_frame link slot twice else failed
+  call silence link slot ?
+  add slot slot 1
+  jump blocks
+ready:
+  set why 0
+  return ok
+failed:
+  set why no_mem
+  return ok
+end
+
+# Release each real AVFrame through its native slot so a finalizer sees the
+# same clearing order as the original filter: blocks, delay caches, clips, layout.
+proc biquad_uninit in ctx:word ok = err =
+  locals slot:word
+  set slot 2
+blocks:
+  lt slot 5 else caches
+  call drop_slot ctx slot ?
+  add slot slot 1
+  jump blocks
+caches:
+  set slot 0
+  call drop_slot ctx slot ?
+  set slot 1
+  call drop_slot ctx slot ?
+  call drop_clips ctx ?
+  call drop_layout ctx ?
+  return ok
+end

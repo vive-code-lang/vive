@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import pass.vive
+import sample_io.vive
+
+private foreign trusted nounwind proc shelf_sqrt c vbi_square_root in input:word bits?:word ok = bits err =
+
+private proc pair_room in a:bytes b:bytes ok = err =
+  locals n:word
+  bytes.len n a
+  le 24 n ?
+  bytes.len n b
+  le 24 n ?
+  return ok
+end
+
+# Bass and treble calculate beta through this cancellation-sensitive identity.
+proc biquad_shelf_beta in gain_bits:word result?:word ok = result err =
+  locals gain:f64 one:f64 left:f64 right:f64 raw:word
+  fp.from_bits gain gain_bits
+  fp.from_bits one 0x3ff0000000000000
+  fp.mul left gain gain
+  fp.add left left one
+  fp.sub right gain one
+  fp.mul right right right
+  fp.sub left left right
+  fp.bits raw left
+  call shelf_sqrt raw result ?
+  return ok
+end
+
+# Low and high one-pole shelves differ in ro and the signs of their middle taps.
+proc biquad_shelf_one in a:mutbytes b:mutbytes high:word gain_bits:word ro_bits:word big:word ok = err =
+  locals one:f64 zero:f64 half:f64 gain:f64 ro:f64 plus:f64 minus:f64 alpha:f64 n:f64 temp:f64 root:f64 beta0:f64 beta1:f64 a0:f64 a1:f64 b0:f64 b1:f64 raw:word root_bits:word
+  call pair_room a b ?
+  le high 1 ?
+  lt 0 gain_bits ?
+  lt gain_bits 0x7ff0000000000000 ?
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits zero 0
+  fp.from_bits half 0x3fe0000000000000
+  fp.from_bits gain gain_bits
+  fp.from_bits ro ro_bits
+  fp.add plus one gain
+  fp.sub minus one gain
+  eq gain_bits 0x3ff0000000000000 -> unity nonunity
+unity:
+  fp.from_bits alpha 0
+  jump weights
+nonunity:
+  fp.sub temp gain one
+  fp.div n plus temp
+  fp.mul temp n n
+  fp.sub temp temp one
+  fp.bits raw temp
+  call shelf_sqrt raw root_bits ?
+  fp.from_bits root root_bits
+  lt 0x3ff0000000000000 gain_bits -> positive negative
+positive:
+  fp.sub alpha n root
+  jump weights
+negative:
+  fp.add alpha n root
+weights:
+  fp.mul beta0 minus alpha
+  fp.add beta0 plus beta0
+  fp.mul beta0 beta0 half
+  fp.mul beta1 plus alpha
+  fp.add beta1 minus beta1
+  fp.mul beta1 beta1 half
+  fp.mul a0 ro alpha
+  fp.add a0 one a0
+  fp.mul temp ro beta1
+  fp.add b0 beta0 temp
+  eq high 1 -> highpass lowpass
+lowpass:
+  # The native row scales -ro before adding -beta1.
+  fp.neg temp ro
+  fp.mul temp temp beta0
+  fp.neg a1 ro
+  fp.sub a1 a1 alpha
+  fp.neg b1 beta1
+  fp.add b1 b1 temp
+  jump store
+highpass:
+  fp.mul temp ro beta0
+  fp.add a1 ro alpha
+  fp.add b1 beta1 temp
+store:
+  call coefficients a big a0 a1 zero ?
+  call coefficients b big b0 b1 zero ?
+  return ok
+end
+
+proc biquad_shelf_two in a:mutbytes b:mutbytes high:word gain_bits:word cosine:word beta_bits:word alpha_bits:word big:word ok = err =
+  locals one:f64 two:f64 negtwo:f64 gain:f64 trig:f64 term:f64 negative_term:f64 alpha:f64 plus:f64 minus:f64 pc:f64 mc:f64 left:f64 right:f64 a0:f64 a1:f64 a2:f64 b0:f64 b1:f64 b2:f64 scale:f64
+  call pair_room a b ?
+  le high 1 ?
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits two 0x4000000000000000
+  fp.from_bits negtwo 0xc000000000000000
+  fp.from_bits gain gain_bits
+  fp.from_bits trig cosine
+  fp.from_bits term beta_bits
+  fp.from_bits alpha alpha_bits
+  fp.neg negative_term term
+  fp.mul negative_term negative_term alpha
+  fp.mul term term alpha
+  fp.add plus gain one
+  fp.sub minus gain one
+  fp.mul pc plus trig
+  fp.mul mc minus trig
+  eq high 1 -> highpass lowpass
+lowpass:
+  fp.add left plus mc
+  fp.sub right plus mc
+  fp.add a1 minus pc
+  fp.mul a1 negtwo a1
+  fp.sub b1 minus pc
+  fp.mul scale two gain
+  jump finish
+highpass:
+  fp.sub left plus mc
+  fp.add right plus mc
+  fp.sub a1 minus pc
+  fp.mul a1 two a1
+  fp.add b1 minus pc
+  fp.mul scale negtwo gain
+finish:
+  fp.add a0 left term
+  fp.add a2 left negative_term
+  fp.add b0 right term
+  fp.mul b0 gain b0
+  fp.mul b1 scale b1
+  # The negative beta product stays the first operand in the final tap.
+  fp.add b2 negative_term right
+  fp.mul b2 b2 gain
+  call coefficients a big a0 a1 a2 ?
+  call coefficients b big b0 b1 b2 ?
+  return ok
+end
+
+# The three output mixes are low shelf, high shelf and tilt shelf.
+proc biquad_shelf_zdf in a:mutbytes m:mutbytes shape:word tangent:word sqrt_gain:word quality:word gain_bits:word big:word ok = err =
+  locals g:f64 root:f64 q:f64 gain:f64 one:f64 k:f64 m0:f64 m1:f64 m2:f64
+  call pair_room a m ?
+  le shape 2 ?
+  fp.from_bits g tangent
+  fp.from_bits root sqrt_gain
+  fp.from_bits q quality
+  fp.from_bits gain gain_bits
+  fp.from_bits one 0x3ff0000000000000
+  fp.div k one q
+  eq shape 1 -> highpass lowpass
+highpass:
+  fp.mul g g root
+  fp.mul m0 gain gain
+  fp.sub m1 one gain
+  fp.mul m1 k m1
+  fp.mul m1 m1 gain
+  fp.sub m2 one m0
+  jump store
+lowpass:
+  fp.div g g root
+  fp.sub m1 gain one
+  fp.mul m1 k m1
+  fp.mul m2 gain gain
+  fp.sub m2 m2 one
+  eq shape 2 -> tilt remain
+tilt:
+  fp.div m0 one gain
+  fp.div m1 m1 gain
+  fp.div m2 m2 gain
+  jump store
+remain:
+  fp.from_bits m0 0x3ff0000000000000
+store:
+  call zdf_taps a big g k ?
+  call coefficients m big m0 m1 m2 ?
+  return ok
+end
+
+proc biquad_tilt_gain in b:mutbytes gain_bits:word big:word ok = err =
+  locals n:word raw:word gain:f64 b0:f64 b1:f64 b2:f64
+  bytes.len n b
+  le 24 n ?
+  fp.from_bits gain gain_bits
+  call read_u64_order b 0 big raw ?
+  fp.from_bits b0 raw
+  drop raw
+  call read_u64_order b 8 big raw ?
+  fp.from_bits b1 raw
+  drop raw
+  call read_u64_order b 16 big raw ?
+  fp.from_bits b2 raw
+  fp.div b0 b0 gain
+  fp.div b1 b1 gain
+  fp.div b2 b2 gain
+  call coefficients b big b0 b1 b2 ?
+  return ok
+end

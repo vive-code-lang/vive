@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Divide two signed 64-bit words toward zero. The remainder follows the
+# dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
+proc signed_divmod in a:word b:word quotient?:word remainder?:word ok = quotient remainder err =
+  locals a_sign:word b_sign:word q_sign:word neg:word n:word d:word q:word r:word
+  sar a_sign a 63 64
+  sar b_sign b 63 64
+  sub neg 0 a
+  select.eq n a_sign 0 a neg
+  sub neg 0 b
+  select.eq d b_sign 0 b neg
+  divmod q r n d ?
+  xor q_sign a_sign b_sign
+  sub neg 0 q
+  select.eq quotient q_sign 0 q neg
+  sub neg 0 r
+  select.eq remainder a_sign 0 r neg
+  return ok
+end

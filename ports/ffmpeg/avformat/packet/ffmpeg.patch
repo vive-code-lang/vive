@@ -1,0 +1,29 @@
+--- a/libavformat/utils.c
++++ b/libavformat/utils.c
+@@ -118,4 +118,26 @@
+     return append_packet_chunked(s, pkt, size);
+ }
++
++#if defined(CONFIG_LIBVIVE_APTX_DEMUX) && CONFIG_LIBVIVE_APTX_DEMUX
++#include <stdbool.h>
++bool ff_vive_packet_read(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_packet_publish(uint64_t, uint64_t, uint64_t);
++
++bool ff_vive_packet_read(uint64_t io, uint64_t packet, uint64_t size, uint64_t *status, uint64_t *flags)
++{
++    AVPacket *pkt = (AVPacket *)(uintptr_t)packet;
++    *status = av_get_packet((AVIOContext *)(uintptr_t)io, pkt, (int)size);
++    *flags = (unsigned)pkt->flags;
++    return true;
++}
++
++bool ff_vive_packet_publish(uint64_t packet, uint64_t flags, uint64_t stream)
++{
++    AVPacket *pkt = (AVPacket *)(uintptr_t)packet;
++    pkt->flags = (int)flags;
++    pkt->stream_index = (int)stream;
++    return true;
++}
++#endif
+ 
+ int av_filename_number_test(const char *filename)
