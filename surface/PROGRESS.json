@@ -626,6 +626,14 @@
       "intended_source_refusals": 4,
       "whole_client_outcomes_executed": false,
       "public_admission": false
+    },
+    "frame_diagnostics": {
+      "implementation": "ad5db659",
+      "actual_replay_source_and_tools": "ad5db659",
+      "report": "docs/research/results/operation-frame-diagnostics.json",
+      "full_unit_tests_at_implementation": 574,
+      "subsequent_boundary_and_diagnostic_checks": 5,
+      "limits": "Experimental mismatch details only; public nesting and whole-client outcomes remain closed"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

@@ -55,6 +55,13 @@ The [retained report](results/operation-composition-boundaries.json) is boundary
 evidence only. None of the four desired whole-client outcomes has been executed
 through this proposed Surface client.
 
+The replay at `ad5db659` retains the same queries and refusals, and adds
+[source-located frame details](results/operation-frame-diagnostics.json): the
+earlier return retains `next:Ready@slot`, while the retirement return does not.
+The diagnostic identifies both locations and the differing typed obligations;
+it does not recommend dropping a duty. This is experimental repair context, not
+evidence of lower agent cost or a newly supported outcome representation.
+
 ## Decisions to test before notation
 
 - Compare explicit outer incoming roles inferred from checked uses with a typed

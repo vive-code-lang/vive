@@ -140,3 +140,9 @@ boundary before native execution, as expected. Its positive public qualification
 remains unrun. An internal report relabeled as public fails evidence validation.
 The literal/exchange, forced-exit and ordering receivers still need their normal
 CLI routes before the complete admission gate can pass.
+
+The experimental `S_TREE_RETURN` frame-mismatch diagnostic retains its code,
+message and current source position, and adds `details` with the outer exit,
+earlier return location and typed roles present only on either path. Exact
+anchors remain visible; no cleanup repair is inferred. Preserve this information
+when reporting the candidate's diagnostics through public tools.

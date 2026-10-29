@@ -82,6 +82,13 @@ an explicit retained-input wrapper still cannot flatten unequal resource outcome
 The four desired whole-client paths are not executed yet. Keep this follow-up
 separate from bounded nested admission; do not weaken the current frame rule.
 
+Experimental frame mismatches now identify typed role differences, their exact
+anchors and the earlier return location (`ad5db659`). The actual four-query replay
+preserves every query/refusal and retains those details. Full 574 tests and static
+spec checks pass at implementation; five subsequent diagnostic/evidence checks
+pass. This helps locate a conflict, without inventing a cleanup repair or claiming
+a measured agent-cost improvement.
+
 After handback, review the incoming Core edition, apply the Surface-only rule
 and companion compatibility explanation, qualify normal CLI/context/emission
 and independent native receivers, then rebuild paired references. No automatic
