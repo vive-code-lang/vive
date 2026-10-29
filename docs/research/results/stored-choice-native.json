@@ -1,0 +1,757 @@
+{
+  "status": "passed",
+  "source_revision": "bbe75b8d44470a1c8907a1dbd857a9113ddd41ae",
+  "core_tools_built_from": "bbe75b8d44470a1c8907a1dbd857a9113ddd41ae",
+  "working_changes": [],
+  "route": "ordinary Core control; no Surface storage lowering",
+  "source_paths": [
+    "core/bench/resource/escaping-choice/client.vive",
+    "core/bench/resource/escaping-choice/choice.vive",
+    "core/bench/resource/escaping-choice/handles.vive",
+    "core/bench/resource/escaping-choice/provider.c",
+    "core/bench/resource/escaping-choice/host.c",
+    "core/bench/resource/escaping-choice/allocations.h"
+  ],
+  "commands": [
+    {
+      "label": "clang-version",
+      "argv": [
+        "clang-18",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n"
+    },
+    {
+      "label": "provider-interpreted",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/client.vive",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"escape_two\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"a\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"b\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"left_tag\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"right_tag\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"result\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [\"L\", \"R\"], \"orderParams\": [], \"name\": \"left_choice\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"L\", \"kind\": \"parameter\"}, \"ok\": false, \"name\": \"item\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Choice\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"L\", \"kind\": \"parameter\"}, {\"name\": \"R\", \"kind\": \"parameter\"}]}, \"ok\": true, \"name\": \"choice\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [\"L\", \"R\"], \"orderParams\": [], \"name\": \"right_choice\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"R\", \"kind\": \"parameter\"}, \"ok\": false, \"name\": \"item\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Choice\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"L\", \"kind\": \"parameter\"}, {\"name\": \"R\", \"kind\": \"parameter\"}]}, \"ok\": true, \"name\": \"choice\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [\"L\", \"R\"], \"orderParams\": [], \"name\": \"choose\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Choice\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"L\", \"kind\": \"parameter\"}, {\"name\": \"R\", \"kind\": \"parameter\"}]}, \"ok\": false, \"name\": \"choice\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"L\", \"kind\": \"parameter\"}, \"ok\": true, \"name\": \"first\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"R\", \"kind\": \"parameter\"}, \"ok\": false, \"name\": \"second\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"hold_file\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"tag\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"HeldFile\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"file\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"hold_pair\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"tag\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"SocketPair\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"pair\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"use_file\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"HeldFile\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"file\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"use_pair\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"SocketPair\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"pair\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": true, \"params\": [\"L\", \"R\"], \"name\": \"Choice\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"HeldFile\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"SocketPair\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n"
+    },
+    {
+      "label": "provider-compiled",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/client.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"escape_two\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"a\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"b\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"left_tag\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"right_tag\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"result\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [\"L\", \"R\"], \"orderParams\": [], \"name\": \"left_choice\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"L\", \"kind\": \"parameter\"}, \"ok\": false, \"name\": \"item\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Choice\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"L\", \"kind\": \"parameter\"}, {\"name\": \"R\", \"kind\": \"parameter\"}]}, \"ok\": true, \"name\": \"choice\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [\"L\", \"R\"], \"orderParams\": [], \"name\": \"right_choice\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"R\", \"kind\": \"parameter\"}, \"ok\": false, \"name\": \"item\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Choice\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"L\", \"kind\": \"parameter\"}, {\"name\": \"R\", \"kind\": \"parameter\"}]}, \"ok\": true, \"name\": \"choice\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [\"L\", \"R\"], \"orderParams\": [], \"name\": \"choose\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Choice\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"L\", \"kind\": \"parameter\"}, {\"name\": \"R\", \"kind\": \"parameter\"}]}, \"ok\": false, \"name\": \"choice\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"L\", \"kind\": \"parameter\"}, \"ok\": true, \"name\": \"first\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"R\", \"kind\": \"parameter\"}, \"ok\": false, \"name\": \"second\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"hold_file\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"tag\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"HeldFile\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"file\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"hold_pair\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"tag\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"SocketPair\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"pair\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"use_file\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"HeldFile\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"file\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"use_pair\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"SocketPair\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"pair\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": true, \"params\": [\"L\", \"R\"], \"name\": \"Choice\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"HeldFile\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"SocketPair\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n"
+    },
+    {
+      "label": "baseline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/client.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 16 typed procedures\n"
+    },
+    {
+      "label": "baseline-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/client.vive",
+        "escape_two",
+        "vive_escape_two",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8206
+    },
+    {
+      "label": "baseline-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/baseline/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-O0-run",
+      "argv": [
+        "$RUNS/baseline/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1810 2 2 8 8 2 2 21\n1 1810 2 2 8 16 3 3 231\n1 1810 2 2 16 8 3 3 312\n1 1810 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "baseline-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/baseline/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-O2-run",
+      "argv": [
+        "$RUNS/baseline/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1810 2 2 8 8 2 2 21\n1 1810 2 2 8 16 3 3 231\n1 1810 2 2 16 8 3 3 312\n1 1810 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "baseline-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/baseline/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-sanitized-run",
+      "argv": [
+        "$RUNS/baseline/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1810 2 2 8 8 2 2 21\n1 1810 2 2 8 16 3 3 231\n1 1810 2 2 16 8 3 3 312\n1 1810 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "same-type-wrong-value-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/same-type-wrong-value/client.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 16 typed procedures\n"
+    },
+    {
+      "label": "same-type-wrong-value-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/same-type-wrong-value/client.vive",
+        "escape_two",
+        "vive_escape_two",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8206
+    },
+    {
+      "label": "same-type-wrong-value-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-type-wrong-value",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/same-type-wrong-value/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "same-type-wrong-value-O0-run",
+      "argv": [
+        "$RUNS/same-type-wrong-value/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1803 2 2 8 8 2 2 21\n1 1803 2 2 8 16 3 3 231\n1 1803 2 2 16 8 3 3 312\n1 1803 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "same-type-wrong-value-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-type-wrong-value",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/same-type-wrong-value/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "same-type-wrong-value-O2-run",
+      "argv": [
+        "$RUNS/same-type-wrong-value/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1803 2 2 8 8 2 2 21\n1 1803 2 2 8 16 3 3 231\n1 1803 2 2 16 8 3 3 312\n1 1803 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    },
+    {
+      "label": "same-type-wrong-value-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DCARRIER=vv_type_5",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/same-type-wrong-value",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/host.c",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/provider.c",
+        "-o",
+        "$RUNS/same-type-wrong-value/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "same-type-wrong-value-sanitized-run",
+      "argv": [
+        "$RUNS/same-type-wrong-value/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1803 2 2 8 8 2 2 21\n1 1803 2 2 8 16 3 3 231\n1 1803 2 2 16 8 3 3 312\n1 1803 2 2 16 16 4 4 3412\n0 18446744073709551615 1 0 8 0 1 1 1\n0 18446744073709551615 2 1 8 16 3 3 231\n",
+      "stdin": "0 0 7 11 -1\n0 1 7 11 -1\n1 0 7 11 -1\n1 1 7 11 -1\n0 0 7 11 0\n0 1 7 11 1\n"
+    }
+  ],
+  "runs": [
+    {
+      "variant": "baseline",
+      "mode": "O0",
+      "observations": [
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "mismatched_cases": []
+    },
+    {
+      "variant": "baseline",
+      "mode": "O2",
+      "observations": [
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "mismatched_cases": []
+    },
+    {
+      "variant": "baseline",
+      "mode": "sanitized",
+      "observations": [
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1810,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "mismatched_cases": []
+    },
+    {
+      "variant": "same-type-wrong-value",
+      "mode": "O0",
+      "observations": [
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "mismatched_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "same-type-wrong-value",
+      "mode": "O2",
+      "observations": [
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "mismatched_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    },
+    {
+      "variant": "same-type-wrong-value",
+      "mode": "sanitized",
+      "observations": [
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          8,
+          2,
+          2,
+          21
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          8,
+          16,
+          3,
+          3,
+          231
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          8,
+          3,
+          3,
+          312
+        ],
+        [
+          1,
+          1803,
+          2,
+          2,
+          16,
+          16,
+          4,
+          4,
+          3412
+        ],
+        [
+          0,
+          18446744073709551615,
+          1,
+          0,
+          8,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          18446744073709551615,
+          2,
+          1,
+          8,
+          16,
+          3,
+          3,
+          231
+        ]
+      ],
+      "mismatched_cases": [
+        "two-held-00",
+        "two-held-01",
+        "two-held-10",
+        "two-held-11"
+      ]
+    }
+  ],
+  "limits": "These six final native observations project the matching library histories only. Pair settlement expands into two actual descriptor closes. Intermediate model frames, Reference execution, ordinary-refusal call preservation, anchored misuses and inline-model cases require separate receivers. No generated Surface storage source, ABI grant, timing or deployment-size claim.",
+  "declarations_agree": true,
+  "native_observations": 18,
+  "mutation_observations": 18,
+  "wrong_values_detected": 12,
+  "reference_execution": false,
+  "surface_storage_admission": false
+}
