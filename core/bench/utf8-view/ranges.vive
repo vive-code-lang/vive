@@ -1,0 +1,63 @@
+import ../../std/utf8_view.vive
+
+private proc range_loop in text:ref<Utf8String> full:Utf8Str@text limit:word h:word ok = err =
+  locals n:word i:word lo:word mid:word a:word b:word part:Utf8Str@text left:Utf8Str@text right:Utf8Str@text
+  call utf8_str_len text full n ?
+  set i 0
+  set h 17
+loop:
+  lt i limit else done
+  and lo i 63
+  mul mid i 7
+  add mid mid 3
+  and mid mid 63
+  mul h h 33
+  call utf8_str_get text full lo n part else advance
+  add h h 1
+  mul h h 33
+  call utf8_str_split_at_checked text part mid left right else release_part
+  add h h 1
+  call utf8_str_len text right b else bad_both
+  call utf8_str_len text left a else bad_both
+  mul h h 33
+  add h h b
+  mul h h 33
+  add h h a
+  drop b
+  drop a
+  drop left
+  drop right
+release_part:
+  drop part
+advance:
+  add i i 1
+  jump loop
+done:
+  return ok
+bad_both:
+  drop left
+  drop right
+  drop part
+  return err
+end
+
+proc ranges in input:bytes limit:word result?:word ok = result err =
+  locals text:Utf8String root:ref<Utf8String> full:Utf8Str@root h:word
+  call utf8_string_from_bytes input text else fail
+  ref.local root text
+  call utf8_as_str root full else release
+  set h 0
+  call range_loop root full limit h else release_view
+  set result h
+  drop full
+  drop root
+  drop text
+  return ok
+release_view:
+  drop full
+release:
+  drop root
+  drop text
+fail:
+  return err
+end
