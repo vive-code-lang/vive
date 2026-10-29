@@ -11,7 +11,7 @@ def main (args : List String) : IO Unit := do
       | throw (IO.userError "bad trace")
     let buf : ByteArray := ⟨Array.replicate 640 255⟩
     let input := (.mutbytes buf) :: [n,layout,mask,halt,limit].map (fun x => HostInput.word x.toUInt64)
-    let policy : RunPolicy := { denyAllocAt := if deny == 999 then none else some deny }
+    let policy : RunPolicy := { denyAttempt := if deny == 999 then none else some deny }
     let (report,observed) ← IO.ofExcept (runHostObserved p "extract_case" input 1000000 policy)
     let mut bytes := ByteArray.empty
     for event in events do

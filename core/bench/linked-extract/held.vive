@@ -136,7 +136,8 @@ close:
   call list_extract_close<Ticket> scan list -> closed close
 closed:
   call emit out pos 3 0 else bad_list
-  call make_ticket 60000 item else bad_list
+  set value 60000
+  call make_ticket value item else bad_list
   call list_push_back<Ticket> list item else bad_item
 drain:
   call list_pop_front<Ticket> list item else end_list
