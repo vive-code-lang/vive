@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-eightbps    enable checked QuickTime 8BPS decoding [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_eightbps
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_eightbps      && { require libvive_eightbps eightbps.h vive_eightbps_layout -lvive_eightbps;
++    avcodec_extralibs="$avcodec_extralibs libvive_eightbps_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/8bps.c
++++ b/libavcodec/8bps.c
+@@ -31,4 +31,5 @@
+  */
+ 
++#include "config.h"
+ #include <string.h>
+ 
+@@ -48,4 +49,7 @@
+ } EightBpsContext;
+ 
++#if CONFIG_LIBVIVE_EIGHTBPS
++#include <eightbps_adapter.h>
++#else
+ static int decode_frame(AVCodecContext *avctx, AVFrame *frame,
+                         int *got_frame, AVPacket *avpkt)
+@@ -164,4 +168,6 @@
+ }
+ 
++#endif
++
+ const FFCodec ff_eightbps_decoder = {
+     .p.name         = "8bps",
