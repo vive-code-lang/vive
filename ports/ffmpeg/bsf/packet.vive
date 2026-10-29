@@ -60,33 +60,30 @@ proc bsf_prefix in packet:bytes at:word size:word extra:bytes start:word length:
   return ok
 end
 
-private proc bsf_copy in src:bytes dst:mutbytes start:word ok = err =
-  locals size:word i:word pos:word value:word
+private proc bsf_copy in src:bytes dst:mutbytes ok = err =
+  locals size:word i:word value:word
   bytes.len size src
   set i 0
-next:
-  eq i size -> done write
-write:
+  eq size 0 -> done copy
+copy:
   bytes.load value src i ?
-  add pos start i
-  bytes.store dst pos value ?
+  bytes.store dst i value ?
   add i i 1
-  jump next
+  lt i size -> copy done
 done:
   return ok
 end
 
 proc bsf_prepend in extra:bytes packet:bytes dst:mutbytes used?:word ok = used err =
-  locals cap:word length:word size:word room:word zero:word
+  locals cap:word length:word size:word room:word
   bytes.len cap dst
   bytes.len length extra
   bytes.len size packet
   le length cap ?
   sub room cap length
   le size room ?
-  set zero 0
-  call bsf_copy extra dst zero ?
-  call bsf_copy packet dst length ?
+  call bsf_copy extra dst[0,length] ?
+  call bsf_copy packet dst[length,size] ?
   add used length size
   return ok
 end
