@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9ac1030644416e7f5cbe91850700712521eeb0e3",
+  "reviewed_commit": "178060dd1d61ea48ae7b4f3f968c195e712ca2ee",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -92,6 +92,9 @@
     },
     {
       "path": "core/Vive/Values/Syntax.lean"
+    },
+    {
+      "path": "core/Vive/Values/Syntax/CallResults.lean"
     },
     {
       "path": "core/Vive/Values/ScalarInputs.lean"
@@ -1039,5 +1042,5 @@
       "path": "core/bench/foreign/readonly-view/check.py"
     }
   ],
-  "review_reason": "Reviewed private synchronous C reads on the published buffer checker and the corrected scalar append and sparse storage sources. Byte inputs stay live on both exits. Native code passes the original pointer and length. Declaring-module grants and local concurrency checks limit where the call can run. Bounds, retention, mutation and unwinding remain provider obligations."
+  "review_reason": "Reviewed ordinary Core word-result lowering, the existing scalar checker and reference/native call edges. Surface scalar lowering keeps the existing call ABI."
 }
