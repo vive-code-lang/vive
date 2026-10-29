@@ -79,6 +79,8 @@ def main():
     # This store changes observable state outside the chaining words and schedule.
     accumulate = "  call sha256_accumulate context 28 h ?\n"
     changed = original.replace(accumulate, accumulate + "  bytes.write context 32 u32be 235 ?\n")
+    # Input word 8 equals 8 in the concrete sample, but it is arbitrary in the program.
+    coincident = original.replace(accumulate, accumulate + "  bytes.write context 32 u32be 8 ?\n")
     # The added high bit enters the low result of the following right shift.
     high = original.replace("shift_right:\n", "shift_right:\n  or value value 0x100000000\n")
     # The conventional choose and majority formulas have the same truth tables.
@@ -95,6 +97,7 @@ def main():
             ("sha", original, "sha256_compress", str(0x428a2f98)),
             ("renamed", renamed, "mix_compress", str(0x0328251f)),
             ("extra-write", changed, "sha256_compress", "scalar"),
+            ("coincident-write", coincident, "sha256_compress", "scalar"),
             ("high-shift", high, "sha256_compress", "scalar"),
             ("classic", classic, "sha256_compress", str(0x428a2f98)),
             ("different-majority", near, "sha256_compress", "scalar"),
@@ -110,7 +113,7 @@ def main():
             ("observable-write", original.replace(reset, reset + "  bytes.write context 32 u32be 235 ?\n")),
         ):
             check_stream(tmp, name, source, args.native_c.resolve(), args.cc)
-    print("Eight circuit decisions, 192 complete reference frames and 384 native return/region/canary comparisons.")
+    print("Nine circuit decisions, 216 complete reference frames and 432 native return/region/canary comparisons.")
     print("Four block-consumer variants matched the reference on 64 complete native updates.")
 
 
