@@ -44,6 +44,31 @@ removing a few repeated qualifiers.
 Select the research mode explicitly with `result_mode="scoped-row"`. Six unit
 groups cover the frozen refusals, exact qualified-Core comparison, collision
 repair, fixed provider scope, existing-mode isolation and actual source maps.
-The full Surface suite passes 532 tests. Native/provider-edit execution and
-complete qualified-source accounting remain pending; do not infer a new measured
-factor from the shorter examples alone.
+The full Surface suite passes 536 tests. Matching source/tools `e0579020`
+qualify all five lifecycle profiles, 24 actual provider-query/check receipts,
+eight source refusals, and forced exits with 30 Reference/180 native observations
+plus 14/14 wrong-policy controls. Distinct nested outcomes at `f6e374d3` pass
+5 Reference/15 native plus 2/6 deliberately transposed-value observations;
+initial refusal leaves the native output sentinels unchanged.
+
+The `surface-provider-scope-*.json` records under `docs/spec/results/` reconstruct
+every actual command and observation. They retain the shorter source's real
+column diagnostics. These finite checks neither prove arbitrary programs nor
+admit a physical asynchronous adapter.
+
+Accounting method `adab4569` counts complete pinned clients, identical shared
+providers/helpers and context. Both tokenizers give:
+
+| Client | Scoped Surface | Concise Core | Core / Surface |
+| --- | ---: | ---: | ---: |
+| Inferred settlement | 46 | 103 | 2.24x |
+| Explicit bindings | 57 | 103 | 1.81x |
+| Generation observation | 62 | 134 | 2.16x |
+| Ambient duty | 59 | 124 | 2.10x |
+
+Explicit bindings still miss the floor. Selected-table context plus source saves
+only about 6–8%; teaching, repairs and whole-agent costs remain unmeasured. Keep
+improving beyond these correlated examples. Next preserve the existing public
+body grammar and tool boundaries while preparing bounded nested admission, then
+exercise larger useful clients. Public integration needs its own fresh CLI and
+native receipts; this experiment is not that integration.

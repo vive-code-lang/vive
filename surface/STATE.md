@@ -98,6 +98,18 @@ distinct. Do not rebuild or edit those paths until Core returns them. Surface's
 new source profiles and reports stay under its own scope; preserve incoming
 Core commits and review the published edition before claiming a connector.
 
+The [provider-scoped row](tests/operations/settlement/nested/source/scoped/README.md)
+now qualifies at `e0579020`, with distinct-branch ordering at `f6e374d3`.
+Complete source factors improve to 2.24x inferred, 1.81x explicit, 2.16x generation
+and 2.10x ambient; selected-context savings remain about 6–8%. The aggregate and
+whole-agent gates stay open. All 536 unit tests and static paired checks pass.
+Next prepare public nested integration without changing old membership returns,
+initial literal bindings, explicit exchange refusal, module/import precedence,
+fresh provider checks or closed host/tool routes. Retain one parser and checked
+contract path per public profile rather than dispatching from raw text patterns.
+Core still owns paired specs/atlas; coordinate an edition handback before public
+admission. Continue independent work on integration controls in the meantime.
+
 ### Earlier internal-plan checkpoints
 
 The [frozen corpus and guide](tests/operations/settlement/nested/README.md) record

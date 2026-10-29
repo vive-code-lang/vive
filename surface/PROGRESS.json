@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "canonical-row-qualified-continue-efficiency",
-    "summary": "Canonical result rows preserve membership and independent native behavior. Three preferred clients reach2x locally, explicit bindings do not; shared context and whole-agent gates remain open. Continue deterministic provider scoping and larger clients.",
+    "status": "provider-scope-qualified-prepare-public-integration",
+    "summary": "Fixed checked-provider scope preserves independent runtime and refusal behavior. Client factors improve to 2.24x/1.81x/2.16x/2.10x; shared context and whole-agent gates remain open. Continue compatibility-preserving nested integration and larger useful clients.",
     "paths": [
       "surface/compiler/operation_trees.py",
       "surface/tests/operations/settlement",
@@ -305,13 +305,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze and qualify nested provider scoping without hidden resolution or reduced resource duties",
-      "Retain explicit/header/positional controls and recount complete costs after actual execution",
-      "Plan broader useful clients and public integration while Core owns the next paired edition; paid authoring stays stopped"
+      "Freeze public integration controls preserving legacy membership, literal bindings, exchange refusal, imports, source freshness and closed host routes",
+      "Integrate only the bounded checked-provider row after compatibility and actual CLI/Core/native qualification; coordinate shared specs with Core",
+      "Exercise larger useful clients and complete context costs; paid authoring remains stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "1c673884816c663b75564fdfd6ba9a297ea4c814",
+    "published_checkpoint": "edc73f1d85756c3f16c03cf8536eca4917f2b038",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -505,6 +505,30 @@
           "whole_agent_cost": "unmeasured",
           "public_admission": false,
           "next": "Deterministic nested provider scoping, then broader clients and integration; keep improving beyond2x."
+        },
+        "provider_scope": {
+          "implementation": "77c0da05",
+          "frozen_corpus": "f88baa41",
+          "source_and_tools": "e0579020",
+          "ordering_source_and_tools": "f6e374d3",
+          "reports": [
+            "docs/spec/results/surface-provider-scope-runtime.json",
+            "docs/spec/results/surface-provider-scope-edits.json",
+            "docs/spec/results/surface-provider-scope-refusals.json",
+            "docs/spec/results/surface-provider-scope-branches.json",
+            "docs/spec/results/surface-provider-scope-counts.json"
+          ],
+          "full_unit_tests": 536,
+          "client_factors": [
+            2.239,
+            1.807,
+            2.161,
+            2.102
+          ],
+          "aggregate_gate": false,
+          "whole_agent_cost": "unmeasured",
+          "public_admission": false,
+          "next": "Prepare compatibility-preserving public nested integration and larger useful clients. Core holds paired specs and atlas."
         }
       }
     }
