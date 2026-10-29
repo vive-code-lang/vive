@@ -122,11 +122,17 @@ first cross-module call correctly refused privacy; the successful test entry is
 colocated with the private client, with no visibility change or public connector.
 Counts at `12dfb701` give 72/191 tokens (2.65x) for this isolated selector/client;
 complete source savings remain about 9.4%, equal selected context about 4%.
-Next compare reversible checked-context encodings, charging schema guidance
-and applying the same declaration encoding to Core, then extend checked handler
-composition. Keep duties and complete inventory visible. Do not silently
-change existing initial-outcome returns or add automatic duty cleanup. All 613
-Surface tests pass after retaining the direct-entry evidence. The bounded read-only Opus review is complete; see
+The recursive-row experiment now round-trips all eighteen changed-provider
+queries and seven resolved contracts with exact key/list order. Its clean
+`6ba16c91` count saves 23–25% for declaration context and 33% for expanded Surface
+context after schema guidance. Equal Core treatment still leaves only about
+4.6% complete savings. Keep the public format unchanged: no agent comprehension
+or whole-agent win was measured. Read [the screen](authoring/operations/CONTEXT.md).
+Next review lexical source admission through the normal module path and broader
+checked handler composition. Shared paired paths still belong to Core; admission
+cannot be published without the paired review. Keep duties and complete inventory visible. Do not silently
+change existing initial-outcome returns or add automatic duty cleanup. All 617
+Surface tests pass after the context-row experiment. The bounded read-only Opus review is complete; see
 [disposition](tests/operations/whole_read/lexical/source/REVIEW.md). Start with the
 explicit selector and independent typed boundary; defer unconstrained entry-name
 inference. Expose resolved call bindings so ambient capture after provider edits

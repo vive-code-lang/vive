@@ -131,3 +131,33 @@ Use the same selected-declaration encoding for Core; separately show Surface's
 resolved-call additions. Include every actual handler and entry cost from the
 matched direct-client inventory. No provider behavior, omitted defaults, free
 cached schema or successful agent interpretation follows from a byte round trip.
+
+### Recursive row screen
+
+The codec at `ddfee47a` preserves all eight frozen value cases and refuses nine
+malformed encodings. Eighteen actual provider queries and seven resolved contracts
+round-trip with object/list order intact. Unknown metadata and reserved marker
+names survive. Body-policy variants retain identical interface encodings, while
+new ambient inputs and swapped resolved bindings stay distinguishable.
+
+The [clean count](../../../docs/research/results/operation-context-rows.json) at
+`6ba16c91` charges requests, schemas and the full decoding legend. Values below
+are cl100k / o200k tokens:
+
+| Retrieved facts | JSON | Existing formal rows | Recursive rows |
+| --- | --- | --- | --- |
+| Seven checked declarations | 1,895 / 1,927 | 1,518 / 1,520 | 1,451 / 1,448 |
+| Declarations and Surface resolved bindings | 3,820 / 3,837 | 3,443 / 3,430 | 2,545 / 2,558 |
+
+Recursive rows save about 23–25% for declarations and 33% for the expanded
+Surface context. They improve only about 4–5% over formal rows for declarations;
+the larger gain comes from repeated call-binding objects. Both languages receive
+the same declaration encoding. With complete authored source and equal recursive
+declarations, Surface/Core totals are 2,690/2,819 and 2,683/2,812: about 4.6%
+less, still far from 2x. Optional full Surface-binding retrieval remains extra
+cost; it is a disclosed scenario, not a mandatory per-task charge.
+
+Keep ordinary JSON as the public format. This screen establishes reversible
+fact preservation and offline size, not agent comprehension, repair cost or a
+whole-agent win. No paid authoring run was restarted. Continue toward useful
+checked handler composition; table formatting alone cannot satisfy the target.

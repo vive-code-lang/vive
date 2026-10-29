@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "direct-lexical-client-qualified-context-cost-next",
-    "summary": "D59/C58 unchanged. Direct private test entry and matched fixed-zero Core qualify; isolated selector/client72/191tokens(2.65x), complete source savings9.4%, equal selected context4%. Aggregate/whole-agent floors remain open.",
+    "status": "context-row-screen-complete-lexical-admission-review-next",
+    "summary": "D59/C58 unchanged. Direct lexical source and edited providers qualified;72/191tokens is only a local client result. Lossless context rows save23-33% offline; equal Core treatment leaves4.6% complete saving. Public format unchanged; admission/composition review next.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -306,12 +306,12 @@
       "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Compare reversible checked-declaration and resolved-call encodings; preserve exact facts/order/anchors and charge schema guidance equally",
-      "Extend checked handler composition to reduce real shared source costs; do not treat local client2.65x as aggregate acceptance"
+      "Review ordinary module admission for explicit lexical inputs and handler exits, preserving existing grammar and private/import boundaries",
+      "Coordinate paired spec handback before public admission; broaden checked handler composition without hiding context/implementation costs"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "2506915f",
+    "published_checkpoint": "23dc34ed",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -708,7 +708,7 @@
       }
     },
     "current_validation": {
-      "full_unit_tests": 613,
+      "full_unit_tests": 617,
       "paired_static": "passed",
       "qualification_source_and_tools": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
       "no_reader_changes": true
@@ -776,6 +776,18 @@
         "selector_tokens": 72,
         "core_tokens": 191,
         "isolated_factor": 2.6527777777777777,
+        "minimum_gate_established": false
+      },
+      "context_rows": {
+        "guide": "surface/authoring/operations/CONTEXT.md",
+        "report": "docs/research/results/operation-context-rows.json",
+        "study_revision": "6ba16c91",
+        "actual_queries_round_tripped": 18,
+        "actual_contracts_round_tripped": 7,
+        "frozen_value_cases": 8,
+        "malformed_encodings": 9,
+        "public_protocol": false,
+        "authoring_trial": false,
         "minimum_gate_established": false
       }
     }

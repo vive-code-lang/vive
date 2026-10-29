@@ -205,11 +205,14 @@ about 4% savings. The compact Core control is a stronger matched comparator,
 not a claim of the smallest possible Core program. Full resolved-context
 retrieval still adds cost. The aggregate and whole-agent minimum remain unmet.
 
-Shared handler source and context dominate even after adapter removal. Next
-compare a reversible, schema-declared representation of checked declarations
-and resolved calls against the existing JSON and formal-row controls. Apply the
-same declaration compression to Core, retain every fact/order/anchor and count
-its schema/decoder guidance. Then pursue broader checked handler composition;
+Shared handler source and context dominate even after adapter removal. The
+[recursive-row screen](../../surface/authoring/operations/CONTEXT.md#recursive-row-screen)
+now preserves every recorded fact and order while saving 23–25% of declaration
+context and 33% of expanded Surface context, including its decoding legend.
+Core receives the same declaration compression. Complete source plus equal
+context still saves only about 4.6%; optional full binding retrieval costs more.
+This is an offline encoding, not a public format or measured agent success.
+Next review ordinary lexical module admission and broader checked composition;
 do not hide shared implementation cost or assume free reuse to pass a gate.
 
 ## Decisions to test before notation

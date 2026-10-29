@@ -60,7 +60,12 @@ a concise fixed-zero Core control: each route passes 320 Reference/960 native
 observations. Selector/client cost is 72/191 tokens (2.65x); complete source
 savings remain about 9.4%, equal selected context about 4%. Next compare lossless
 checked-context encodings with equal Core treatment and schema costs, then
-broader checked handler composition. Declared-name inference remains deferred;
+broader checked handler composition. The first recursive-row screen now saves
+23–25% of declaration context and 33% of expanded resolved context, including
+schema guidance; equal treatment still leaves only about 4.6% complete savings.
+It remains offline because agent comprehension is unmeasured. Next review
+lexical module admission and broader checked composition instead of treating
+serialization alone as the route to the minimum. Declared-name inference remains deferred;
 no new public grammar or whole-agent efficiency result is established.
 
 In parallel, the [complete operation holdout](../docs/research/operation-composition.md)
