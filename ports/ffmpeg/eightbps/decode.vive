@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# QuickTime 8BPS decoder, copyright 2003 Roberto Togni.
+import ../../../core/std/byte_ranges.vive
+
+proc eightbps_layout in depth:word pal:word gbr:word alpha:word map:mutbytes planes?:word format?:word ok = planes format err =
+  eq depth 8 -> indexed color
+indexed: bytes.store map 0 0 ?
+  set planes 1
+  set format pal
+  return ok
+color: eq depth 24 -> rgb rgba
+rgba: eq depth 32 ?
+  bytes.store map 3 3 ?
+rgb: bytes.store map 0 2 ?
+  bytes.store map 1 0 ?
+  bytes.store map 2 1 ?
+  select.eq planes depth 24 3 4
+  select.eq format depth 24 gbr alpha
+  return ok
+end
+
+# For a shared AVBuffer, the compressed bytes must be read from the live
+# mutable view. An earlier run can overwrite a later run's control or value.
+private proc packet_byte in packet:bytes dst:mutbytes position:word shared:word offset:word out?:word ok = out err =
+  locals address:word
+  eq shared 0 -> external inside
+external: bytes.load out packet position ?
+  return ok
+inside: add address offset position
+  bytes.load out dst address ?
+  return ok
+end
+
+# 8BPS run lengths count encoded bytes as an unsigned 32-bit value. A run too
+# wide for the line consumes its control byte only. The native line limit
+# includes padding, while every actual store also stays within the AVBufferRef.
+private proc scanline in packet:bytes dst:mutbytes shared:word offset:word size:word pos:word left:word base:word room:word stride:word ok = err =
+  locals available:word put:word ctrl:word n:word end:word value:word copied:word at:word src:word
+  set put 0
+run: eq left 0 -> done have
+have: lt pos size ?
+  sub available size pos
+  lt 1 available ?
+  call packet_byte packet dst pos shared offset ctrl ?
+  add pos pos 1
+  le ctrl 127 -> literal repeat
+literal: add n ctrl 1
+  add end put n
+  le end stride else done
+  le end room ?
+  sub available size pos
+  le n available ?
+  add at base put
+  eq shared 0 -> copy move
+copy: call byte_copy packet[pos,n] dst[at,n] copied ?
+  drop copied
+  jump literal_done
+move: add src offset pos
+  call byte_move dst src at n ?
+literal_done: add pos pos n
+  sub left left n
+  sub left left 1
+  jump advance
+repeat: sub n 257 ctrl
+  add end put n
+  le end stride else done
+  le end room ?
+  call packet_byte packet dst pos shared offset value ?
+  add at base put
+  call byte_fill dst at n value ?
+  drop value
+  add pos pos 1
+  sub left left 2
+advance: drop ctrl
+  and left left 0xffffffff
+  set put end
+  jump run
+done: return ok
+end
+
+private proc decode_plane in packet:bytes dst:mutbytes shared:word offset:word size:word begin:word capacity:word origin:word stride:word height:word plane:word start:word next?:word ok = next err =
+  locals row:word line:word lp:word pos:word len:word room:word logical:word signed:word src:word available:word
+  set row 0
+  set pos start
+  set line origin
+  shr signed stride 63
+  select.eq logical signed 0 stride 0
+  mul lp plane height
+  shl lp lp 1
+loop: lt row height else done
+  le lp size ?
+  sub available size lp
+  le 2 available ?
+  eq shared 0 -> separate inside
+separate: call read_u16_order packet lp 1 len ?
+  jump bound
+inside: add src offset lp
+  call read_u16_order dst src 1 len ?
+bound: le begin line ?
+  le line capacity ?
+  sub room capacity line
+  call scanline packet dst shared offset size pos len line room logical ?
+  drop len
+  add lp lp 2
+  add line line stride
+  add row row 1
+  jump loop
+done: set next pos
+  return ok
+end
+
+proc eightbps_plane in packet:bytes dst:mutbytes origin:word stride:word height:word plane:word start:word next?:word ok = next err =
+  locals size:word cap:word
+  bytes.len size packet
+  bytes.len cap dst
+  call decode_plane packet dst 0 0 size 0 cap origin stride height plane start next ?
+  return ok
+end
+
+proc eightbps_owned_plane in empty:bytes dst:mutbytes offset:word size:word begin:word capacity:word origin:word stride:word height:word plane:word start:word next?:word ok = next err =
+  call decode_plane empty dst 1 offset size begin capacity origin stride height plane start next ?
+  return ok
+end
+
+proc eightbps_palette in src:bytes dst:mutbytes ok = err =
+  locals written:word
+  call byte_copy src[0,1024] dst[0,1024] written ?
+  return ok
+end
+
+private foreign trusted nounwind proc allocate c ff_vive_eightbps_buffer in job:word status?:word ok = status err =
+private foreign trusted nounwind proc decode c ff_vive_eightbps_plane in job:word plane:word pos:word next?:word ok = next err =
+private foreign trusted nounwind proc palette c ff_vive_eightbps_palette in job:word ok = err =
+
+proc eightbps_frame in job:word size:word width:word height:word planes:word depth:word invalid:word result?:word ok = result err =
+  locals blocks:word rem:word limit:word pos:word plane:word next:word ret:word
+  add blocks width 128
+  divmod blocks rem blocks 129 ?
+  add limit blocks 1
+  shl limit limit 1
+  mul limit limit height
+  mul limit limit planes
+  and limit limit 0xffffffff
+  le limit size else refuse
+  call allocate job ret ?
+  lt ret 0x8000000000000000 else native_error
+  mul pos planes height
+  shl pos pos 1
+  set plane 0
+loop: lt plane planes else finish
+  call decode job plane pos next else refuse
+  set pos next
+  drop next
+  add plane plane 1
+  jump loop
+finish: le depth 8 -> copy done
+copy: call palette job else refuse
+done: set result size
+  return ok
+native_error: set result ret
+  return ok
+refuse: set result invalid
+  return ok
+end
