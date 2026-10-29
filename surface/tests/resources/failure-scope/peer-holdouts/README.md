@@ -16,3 +16,7 @@ The output directory must be fresh. `original-stdout.json` holds the 108 observa
 ## Shared-copy provenance
 
 Provided by Jeff’s Vive Core reviewer for repository qualification. The original packet remains in private local storage. Private board links were removed from this README and the manifest; source pins, exact provider edits, expected stdout and replay source are unchanged. The original 108 observations remain peer evidence until a separately pinned local replay is retained. The script is project contribution under the repository license.
+
+## Local merged-Core replay
+
+At matching `3507ed4d` source/tools, all 72 GCC/Clang O2 and 36 scripted Reference observations pass and equal the original 108 full rows. [Local command receipts](../../../../../docs/research/results/failure-scope-peer-holdouts.json) retain the actual run; repeated interface replies reference their earlier identical receipt. The native host keeps both output sentinels intact, closes all three real descriptors, and frees both allocations. This is finite additional coverage; no sanitizer, native-fault recovery, general provider equivalence or normal source admission is claimed.

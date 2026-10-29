@@ -295,7 +295,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "failure-scope-qualified-costs-recorded-normal-admission-open",
-    "summary": "Both layer plans are updated. Isolated failure scopes and shared cleanup joins qualify all 945 native/315 Reference observations; 687 tests pass. Complete client/shared/context/artifact costs are recorded. Core supports the reviewed bounded semantics, while its extra holdouts remain peer-only. The paired normal-admission review is prepared; source/API/context integration and whole-agent cost gates remain open.",
+    "summary": "Both layer plans are updated; isolated failure scopes/shared joins pass 945 native/315 Reference observations, including a fresh merged-Core replay at 3507ed4d. Legacy 279/93 controls and all 24 scope C artifacts are unchanged. The independent six-case Core packet now also passes 72 GCC/Clang and 36 Reference observations locally. All 689 Surface tests pass. Costs and bounded admission review are retained; normal syntax/whole-agent gates stay open.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -307,7 +307,7 @@
       "surface/tests/resources/failure-scope"
     ],
     "next": [
-      "Obtain exact Core-reviewed holdout inputs/provider variants and freeze their independent local replay; extend positive admission-neighbor runtime checks",
+      "Execute positive admission-neighbor bodies and qualify normal standalone loader/API/context behavior against the paired contracts",
       "Coordinate paired spec/grammar/manifest updates and normal standalone loader/API/context qualification with Core; normal using remains closed until then",
       "Extend fresh independent resource cases and translation obligations without weakening existing guards or custody",
       "Measure matched closed-interface retrieval/edit tasks and investigate a bounded numeric-fact translation rule with independent overflow/provider/resource controls"
@@ -935,7 +935,7 @@
       "malformed_finalizer_histories": 8,
       "explicit_return_controls": 2,
       "implementation_entry": "surface.compiler.failure_scopes.probe",
-      "unit_suite_tests": 687,
+      "unit_suite_tests": 689,
       "experimental_unit_tests": 7,
       "evidence": "docs/research/results/failure-scope-experiment.json",
       "source_and_tools": "b298066ed5a0fe0842e4b2b4a34228be1e788b54",
@@ -968,6 +968,17 @@
         "raw_with_shared_fixture_ratio": "about 0.900-0.906; no amortization assumed",
         "whole_agent_measured": false,
         "native_text_gain": false
+      },
+      "merged_core_replay": {
+        "source_and_tools": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295",
+        "evidence": "docs/research/results/failure-scope-core-reconciled.json",
+        "native_observations": 945,
+        "reference_observations": 315,
+        "identical_generated_c_files": 24,
+        "legacy_evidence": "docs/research/results/failure-scope-legacy-reconciled.json",
+        "legacy_native_observations": 279,
+        "legacy_reference_observations": 93,
+        "build_limit": "Bundled Clang 15 crashed once compiling declarations projection; unchanged-source retry succeeded. Initial local failure log retained."
       }
     },
     "cross_layer_research": {
@@ -995,7 +1006,7 @@
       ],
       "peer_execution_scope": "Core reviewer reports explicit Core and ordinary Surface policy controls; not execution of the candidate syntax and not local reproductions",
       "additional_peer_cases": {
-        "status": "peer-reported; exact artifacts requested before local replay",
+        "status": "peer packet retained and locally replayed against merged Core",
         "reviewed_revision": "dfebf86f",
         "cases": [
           "Invalid outer finalizer Err(5) after inner success/refusal",
@@ -1003,8 +1014,13 @@
         ],
         "reported_native_observations": 72,
         "reported_reference_observations": 36,
-        "local_reproduction": false,
-        "semantics_review": "Core supports both-exit consumption and invalid-error trapping in this bounded profile; cost and public admission remain separate"
+        "local_reproduction": true,
+        "semantics_review": "Core supports both-exit consumption and invalid-error trapping in this bounded profile; cost and public admission remain separate",
+        "local_source_and_tools": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295",
+        "local_native_observations": 72,
+        "local_reference_observations": 36,
+        "evidence": "docs/research/results/failure-scope-peer-holdouts.json",
+        "packet": "surface/tests/resources/failure-scope/peer-holdouts/README.md"
       }
     },
     "layer_plans": {

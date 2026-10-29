@@ -69,16 +69,18 @@ class FailureScopeEvidence(unittest.TestCase):
                 evidence.validate(data)
 
     def test_unmarked_manual_clients_preserve_original_receipts(self):
-        runs = replay.materialize(json.loads(
-            (ROOT / 'docs/research/results/failure-scope-unmarked-replay.json').read_text()))
-        self.assertEqual(runs['native']['native_observations'], 279)
-        self.assertEqual(runs['reference']['reference_observations'], 93)
+        for name in ('failure-scope-unmarked-replay.json','failure-scope-legacy-reconciled.json'):
+            with self.subTest(report=name):
+                runs = replay.materialize(json.loads((ROOT/'docs/research/results'/name).read_text()))
+                self.assertEqual(runs['native']['native_observations'], 279)
+                self.assertEqual(runs['reference']['reference_observations'], 93)
 
     def test_shared_joins_preserve_the_entire_runtime_matrix(self):
-        data = json.loads((ROOT / 'docs/research/results/failure-scope-shared-joins.json').read_text())
-        result = joins.materialize(data)
-        self.assertEqual(len(result['commands']), 691)
-        self.assertEqual(len(result['runs']), 191)
+        for name in ('failure-scope-shared-joins.json','failure-scope-core-reconciled.json'):
+            with self.subTest(report=name):
+                result = joins.materialize(json.loads((ROOT/'docs/research/results'/name).read_text()))
+                self.assertEqual(len(result['commands']), 691)
+                self.assertEqual(len(result['runs']), 191)
 
     def test_shared_join_replay_cannot_rewrite_authority_or_outcome_receipts(self):
         for defect in ('authority','outcome','pin'):

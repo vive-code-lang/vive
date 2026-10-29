@@ -1,0 +1,2834 @@
+{
+  "format": "failure-scope-peer-holdouts-v1",
+  "status": "passed",
+  "source_revision": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295",
+  "core_tools_built_from": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295",
+  "native_observations": 72,
+  "reference_observations": 36,
+  "scope": "Six independent peer-authored histories replayed locally with GCC/Clang O2 and scripted Core Reference; no sanitizer, native-fault recovery, general provider equivalence or public syntax admission is implied by this additional packet.",
+  "public_admission": false,
+  "commands": [
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/outer-keep-inline/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"SocketPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/outer-keep-inline/client.vive",
+        "--provider",
+        "$RUNS/outer-keep-inline/provider.vive",
+        "--interface",
+        "$RUNS/outer-keep-inline/interface.json",
+        "--output",
+        "$RUNS/outer-keep-inline/emitted.vive",
+        "--calls",
+        "inline"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Core export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/outer-keep-inline/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/outer-keep-inline/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_bytes": 28307
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/outer-keep-inline",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/outer-keep-inline/gcc"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/outer-keep-inline/gcc"
+      ],
+      "stdin": "0 1 7 11 1 -1 0 2 0\n0 1 7 11 3 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/outer-keep-inline",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/outer-keep-inline/clang-18"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/outer-keep-inline/clang-18"
+      ],
+      "stdin": "0 1 7 11 1 -1 0 2 0\n0 1 7 11 3 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/outer-keep-inline/reference-0/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"observe_open\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"outcome\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"observe_release\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"refused\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"observe_primary\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"ScriptFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"ScriptPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/outer-keep-inline/reference-0/client.vive",
+        "--provider",
+        "$RUNS/outer-keep-inline/reference-0/provider.vive",
+        "--interface",
+        "$RUNS/outer-keep-inline/reference-0/interface.json",
+        "--output",
+        "$RUNS/outer-keep-inline/reference-0/emitted.vive",
+        "--calls",
+        "inline"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/outer-keep-inline/reference-0/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/outer-keep-inline/reference-1/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/outer-keep-inline/reference-1/client.vive",
+        "--provider",
+        "$RUNS/outer-keep-inline/reference-1/provider.vive",
+        "--interface",
+        "$RUNS/outer-keep-inline/reference-1/interface.json",
+        "--output",
+        "$RUNS/outer-keep-inline/reference-1/emitted.vive",
+        "--calls",
+        "inline"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/outer-keep-inline/reference-1/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/outer-keep-shared/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 0
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/outer-keep-shared/client.vive",
+        "--provider",
+        "$RUNS/outer-keep-shared/provider.vive",
+        "--interface",
+        "$RUNS/outer-keep-shared/interface.json",
+        "--output",
+        "$RUNS/outer-keep-shared/emitted.vive",
+        "--calls",
+        "shared"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Core export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/outer-keep-shared/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/outer-keep-shared/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_bytes": 28307
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/outer-keep-shared",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/outer-keep-shared/gcc"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/outer-keep-shared/gcc"
+      ],
+      "stdin": "0 1 7 11 1 -1 0 2 0\n0 1 7 11 3 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/outer-keep-shared",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/outer-keep-shared/clang-18"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/outer-keep-shared/clang-18"
+      ],
+      "stdin": "0 1 7 11 1 -1 0 2 0\n0 1 7 11 3 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/outer-keep-shared/reference-0/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/outer-keep-shared/reference-0/client.vive",
+        "--provider",
+        "$RUNS/outer-keep-shared/reference-0/provider.vive",
+        "--interface",
+        "$RUNS/outer-keep-shared/reference-0/interface.json",
+        "--output",
+        "$RUNS/outer-keep-shared/reference-0/emitted.vive",
+        "--calls",
+        "shared"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/outer-keep-shared/reference-0/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/outer-keep-shared/reference-1/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/outer-keep-shared/reference-1/client.vive",
+        "--provider",
+        "$RUNS/outer-keep-shared/reference-1/provider.vive",
+        "--interface",
+        "$RUNS/outer-keep-shared/reference-1/interface.json",
+        "--output",
+        "$RUNS/outer-keep-shared/reference-1/emitted.vive",
+        "--calls",
+        "shared"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/outer-keep-shared/reference-1/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "Core export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/outer-keep-manual/emitted.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/outer-keep-manual/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_bytes": 12798
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/outer-keep-manual",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/outer-keep-manual/gcc"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/outer-keep-manual/gcc"
+      ],
+      "stdin": "0 1 7 11 1 -1 0 2 0\n0 1 7 11 3 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/outer-keep-manual",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/outer-keep-manual/clang-18"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/outer-keep-manual/clang-18"
+      ],
+      "stdin": "0 1 7 11 1 -1 0 2 0\n0 1 7 11 3 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/outer-keep-manual/reference-0/emitted.vive",
+        "observe"
+      ],
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/outer-keep-manual/reference-1/emitted.vive",
+        "observe"
+      ],
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/outer-replace-inline/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 0
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/outer-replace-inline/client.vive",
+        "--provider",
+        "$RUNS/outer-replace-inline/provider.vive",
+        "--interface",
+        "$RUNS/outer-replace-inline/interface.json",
+        "--output",
+        "$RUNS/outer-replace-inline/emitted.vive",
+        "--calls",
+        "inline"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Core export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/outer-replace-inline/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/outer-replace-inline/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_bytes": 28707
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/outer-replace-inline",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/outer-replace-inline/gcc"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/outer-replace-inline/gcc"
+      ],
+      "stdin": "0 1 7 11 1 -1 0 2 0\n0 1 7 11 3 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/outer-replace-inline",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/outer-replace-inline/clang-18"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/outer-replace-inline/clang-18"
+      ],
+      "stdin": "0 1 7 11 1 -1 0 2 0\n0 1 7 11 3 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/outer-replace-inline/reference-0/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/outer-replace-inline/reference-0/client.vive",
+        "--provider",
+        "$RUNS/outer-replace-inline/reference-0/provider.vive",
+        "--interface",
+        "$RUNS/outer-replace-inline/reference-0/interface.json",
+        "--output",
+        "$RUNS/outer-replace-inline/reference-0/emitted.vive",
+        "--calls",
+        "inline"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/outer-replace-inline/reference-0/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/outer-replace-inline/reference-1/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/outer-replace-inline/reference-1/client.vive",
+        "--provider",
+        "$RUNS/outer-replace-inline/reference-1/provider.vive",
+        "--interface",
+        "$RUNS/outer-replace-inline/reference-1/interface.json",
+        "--output",
+        "$RUNS/outer-replace-inline/reference-1/emitted.vive",
+        "--calls",
+        "inline"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/outer-replace-inline/reference-1/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/outer-replace-shared/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 0
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/outer-replace-shared/client.vive",
+        "--provider",
+        "$RUNS/outer-replace-shared/provider.vive",
+        "--interface",
+        "$RUNS/outer-replace-shared/interface.json",
+        "--output",
+        "$RUNS/outer-replace-shared/emitted.vive",
+        "--calls",
+        "shared"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Core export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/outer-replace-shared/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/outer-replace-shared/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_bytes": 28707
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/outer-replace-shared",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/outer-replace-shared/gcc"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/outer-replace-shared/gcc"
+      ],
+      "stdin": "0 1 7 11 1 -1 0 2 0\n0 1 7 11 3 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/outer-replace-shared",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/outer-replace-shared/clang-18"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/outer-replace-shared/clang-18"
+      ],
+      "stdin": "0 1 7 11 1 -1 0 2 0\n0 1 7 11 3 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/outer-replace-shared/reference-0/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/outer-replace-shared/reference-0/client.vive",
+        "--provider",
+        "$RUNS/outer-replace-shared/reference-0/provider.vive",
+        "--interface",
+        "$RUNS/outer-replace-shared/reference-0/interface.json",
+        "--output",
+        "$RUNS/outer-replace-shared/reference-0/emitted.vive",
+        "--calls",
+        "shared"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/outer-replace-shared/reference-0/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/outer-replace-shared/reference-1/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/outer-replace-shared/reference-1/client.vive",
+        "--provider",
+        "$RUNS/outer-replace-shared/reference-1/provider.vive",
+        "--interface",
+        "$RUNS/outer-replace-shared/reference-1/interface.json",
+        "--output",
+        "$RUNS/outer-replace-shared/reference-1/emitted.vive",
+        "--calls",
+        "shared"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/outer-replace-shared/reference-1/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "Core export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/outer-replace-manual/emitted.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/outer-replace-manual/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_bytes": 12722
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/outer-replace-manual",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/outer-replace-manual/gcc"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/outer-replace-manual/gcc"
+      ],
+      "stdin": "0 1 7 11 1 -1 0 2 0\n0 1 7 11 3 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/outer-replace-manual",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/outer-replace-manual/clang-18"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/outer-replace-manual/clang-18"
+      ],
+      "stdin": "0 1 7 11 1 -1 0 2 0\n0 1 7 11 3 -1 0 2 0\n0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/outer-replace-manual/reference-0/emitted.vive",
+        "observe"
+      ],
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/outer-replace-manual/reference-1/emitted.vive",
+        "observe"
+      ],
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/take-keep-inline/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 0
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/take-keep-inline/client.vive",
+        "--provider",
+        "$RUNS/take-keep-inline/provider.vive",
+        "--interface",
+        "$RUNS/take-keep-inline/interface.json",
+        "--output",
+        "$RUNS/take-keep-inline/emitted.vive",
+        "--calls",
+        "inline"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Core export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/take-keep-inline/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/take-keep-inline/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_bytes": 28210
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/take-keep-inline",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/take-keep-inline/gcc"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/take-keep-inline/gcc"
+      ],
+      "stdin": "0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/take-keep-inline",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/take-keep-inline/clang-18"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/take-keep-inline/clang-18"
+      ],
+      "stdin": "0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/take-keep-inline/reference-0/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/take-keep-inline/reference-0/client.vive",
+        "--provider",
+        "$RUNS/take-keep-inline/reference-0/provider.vive",
+        "--interface",
+        "$RUNS/take-keep-inline/reference-0/interface.json",
+        "--output",
+        "$RUNS/take-keep-inline/reference-0/emitted.vive",
+        "--calls",
+        "inline"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/take-keep-inline/reference-0/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 0 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/take-keep-inline/reference-1/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/take-keep-inline/reference-1/client.vive",
+        "--provider",
+        "$RUNS/take-keep-inline/reference-1/provider.vive",
+        "--interface",
+        "$RUNS/take-keep-inline/reference-1/interface.json",
+        "--output",
+        "$RUNS/take-keep-inline/reference-1/emitted.vive",
+        "--calls",
+        "inline"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/take-keep-inline/reference-1/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 0 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/take-keep-shared/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 0
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/take-keep-shared/client.vive",
+        "--provider",
+        "$RUNS/take-keep-shared/provider.vive",
+        "--interface",
+        "$RUNS/take-keep-shared/interface.json",
+        "--output",
+        "$RUNS/take-keep-shared/emitted.vive",
+        "--calls",
+        "shared"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Core export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/take-keep-shared/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/take-keep-shared/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_bytes": 28210
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/take-keep-shared",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/take-keep-shared/gcc"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/take-keep-shared/gcc"
+      ],
+      "stdin": "0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/take-keep-shared",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/take-keep-shared/clang-18"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/take-keep-shared/clang-18"
+      ],
+      "stdin": "0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/take-keep-shared/reference-0/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/take-keep-shared/reference-0/client.vive",
+        "--provider",
+        "$RUNS/take-keep-shared/reference-0/provider.vive",
+        "--interface",
+        "$RUNS/take-keep-shared/reference-0/interface.json",
+        "--output",
+        "$RUNS/take-keep-shared/reference-0/emitted.vive",
+        "--calls",
+        "shared"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/take-keep-shared/reference-0/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 0 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/take-keep-shared/reference-1/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/take-keep-shared/reference-1/client.vive",
+        "--provider",
+        "$RUNS/take-keep-shared/reference-1/provider.vive",
+        "--interface",
+        "$RUNS/take-keep-shared/reference-1/interface.json",
+        "--output",
+        "$RUNS/take-keep-shared/reference-1/emitted.vive",
+        "--calls",
+        "shared"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/take-keep-shared/reference-1/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 0 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "Core export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/take-keep-manual/emitted.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/take-keep-manual/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_bytes": 12701
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/take-keep-manual",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/take-keep-manual/gcc"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/take-keep-manual/gcc"
+      ],
+      "stdin": "0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/take-keep-manual",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/take-keep-manual/clang-18"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/take-keep-manual/clang-18"
+      ],
+      "stdin": "0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/take-keep-manual/reference-0/emitted.vive",
+        "observe"
+      ],
+      "stdin": "0 1 7 11 0 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/take-keep-manual/reference-1/emitted.vive",
+        "observe"
+      ],
+      "stdin": "0 1 7 11 0 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/take-replace-inline/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 0
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/take-replace-inline/client.vive",
+        "--provider",
+        "$RUNS/take-replace-inline/provider.vive",
+        "--interface",
+        "$RUNS/take-replace-inline/interface.json",
+        "--output",
+        "$RUNS/take-replace-inline/emitted.vive",
+        "--calls",
+        "inline"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Core export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/take-replace-inline/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/take-replace-inline/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_bytes": 28610
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/take-replace-inline",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/take-replace-inline/gcc"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/take-replace-inline/gcc"
+      ],
+      "stdin": "0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/take-replace-inline",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/take-replace-inline/clang-18"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/take-replace-inline/clang-18"
+      ],
+      "stdin": "0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/take-replace-inline/reference-0/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/take-replace-inline/reference-0/client.vive",
+        "--provider",
+        "$RUNS/take-replace-inline/reference-0/provider.vive",
+        "--interface",
+        "$RUNS/take-replace-inline/reference-0/interface.json",
+        "--output",
+        "$RUNS/take-replace-inline/reference-0/emitted.vive",
+        "--calls",
+        "inline"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/take-replace-inline/reference-0/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 0 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/take-replace-inline/reference-1/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/take-replace-inline/reference-1/client.vive",
+        "--provider",
+        "$RUNS/take-replace-inline/reference-1/provider.vive",
+        "--interface",
+        "$RUNS/take-replace-inline/reference-1/interface.json",
+        "--output",
+        "$RUNS/take-replace-inline/reference-1/emitted.vive",
+        "--calls",
+        "inline"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/take-replace-inline/reference-1/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 0 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/take-replace-shared/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 0
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/take-replace-shared/client.vive",
+        "--provider",
+        "$RUNS/take-replace-shared/provider.vive",
+        "--interface",
+        "$RUNS/take-replace-shared/interface.json",
+        "--output",
+        "$RUNS/take-replace-shared/emitted.vive",
+        "--calls",
+        "shared"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Core export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/take-replace-shared/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/take-replace-shared/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_bytes": 28610
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/take-replace-shared",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/take-replace-shared/gcc"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/take-replace-shared/gcc"
+      ],
+      "stdin": "0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/take-replace-shared",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/take-replace-shared/clang-18"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/take-replace-shared/clang-18"
+      ],
+      "stdin": "0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/take-replace-shared/reference-0/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/take-replace-shared/reference-0/client.vive",
+        "--provider",
+        "$RUNS/take-replace-shared/reference-0/provider.vive",
+        "--interface",
+        "$RUNS/take-replace-shared/reference-0/interface.json",
+        "--output",
+        "$RUNS/take-replace-shared/reference-0/emitted.vive",
+        "--calls",
+        "shared"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/take-replace-shared/reference-0/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 0 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stderr": ""
+    },
+    {
+      "label": "interface",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/take-replace-shared/reference-1/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_receipt_index": 7
+    },
+    {
+      "label": "Surface expansion",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py",
+        "$RUNS/take-replace-shared/reference-1/client.vive",
+        "--provider",
+        "$RUNS/take-replace-shared/reference-1/provider.vive",
+        "--interface",
+        "$RUNS/take-replace-shared/reference-1/interface.json",
+        "--output",
+        "$RUNS/take-replace-shared/reference-1/emitted.vive",
+        "--calls",
+        "shared"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "{\"status\": \"checked-experimental\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/take-replace-shared/reference-1/emitted.vive",
+        "surface_export"
+      ],
+      "stdin": "0 1 7 11 0 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "Core export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/take-replace-manual/emitted.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/take-replace-manual/provider.vive"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stderr": "",
+      "stdout_bytes": 12625
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/take-replace-manual",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/take-replace-manual/gcc"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/take-replace-manual/gcc"
+      ],
+      "stdin": "0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "compile native host",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/take-replace-manual",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/take-replace-manual/clang-18"
+      ],
+      "stdin": null,
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "physical host",
+      "argv": [
+        "$RUNS/take-replace-manual/clang-18"
+      ],
+      "stdin": "0 1 7 11 0 -1 0 1 0\n0 1 7 11 0 -1 0 3 0\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/take-replace-manual/reference-0/emitted.vive",
+        "observe"
+      ],
+      "stdin": "0 1 7 11 0 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok\n",
+      "stderr": ""
+    },
+    {
+      "label": "reference",
+      "argv": [
+        "$LEAN",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/take-replace-manual/reference-1/emitted.vive",
+        "observe"
+      ],
+      "stdin": "0 1 7 11 0 none\n",
+      "status": 0,
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused\n",
+      "stderr": ""
+    }
+  ],
+  "observed": [
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "outer-flow-1-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "outer-flow-3-mask-2",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "outer-flow-1-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "outer-flow-3-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "manual",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "gcc",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "clang-18",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "take-flow-0-mask-1",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "manual",
+      "case": "take-flow-0-mask-3",
+      "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+    }
+  ]
+}

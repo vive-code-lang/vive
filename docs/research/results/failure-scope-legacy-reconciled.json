@@ -1,0 +1,34 @@
+{
+  "format": "lossless-resource-replay-v1",
+  "status": "passed",
+  "source_and_tools": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295",
+  "runs": {
+    "native": {
+      "base_report": "docs/research/results/stored-choice-lossless-native.json",
+      "original_source_and_tools": "5393ff1c7940c877e99678223798fe3bde71d084",
+      "command_count": 28,
+      "overrides": {
+        "source_revision": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295",
+        "core_tools_built_from": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295"
+      }
+    },
+    "reference": {
+      "base_report": "docs/research/results/stored-choice-lossless-reference.json",
+      "original_source_and_tools": "4b084b8374b9c8001e8549fba0b7971d93a28eed",
+      "command_count": 81,
+      "overrides": {
+        "source_revision": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295",
+        "core_tools_built_from": "3507ed4dcd96f90d0b6d95d66362cbe82a0cf295"
+      }
+    }
+  },
+  "native_observations": 279,
+  "reference_observations": 93,
+  "identical_emitted_c_bytes": {
+    "inline/generated.c": 25447,
+    "shared/generated.c": 25447,
+    "core/generated.c": 12625
+  },
+  "comparison_source_and_tools": "ca73fe1b",
+  "comparison_scope": "Actual post-Core-merge replay; all normalized original receipts equal apart from source/tool revisions; generated C compares byte for byte against the fresh pre-experiment control."
+}

@@ -72,10 +72,11 @@ deployments or useful-execution timing results.
 
 ## Continue beyond this screen
 
-Keep the original behavioral controls. First replay the Core reviewer's additional
-invalid outer-finalizer and consumed-take holdouts with their independent source
-and exact provider variants. Then qualify normal standalone source/API/context
-admission through the paired spec process.
+Keep the original behavioral controls. The Core reviewer's additional invalid
+outer-finalizer and consumed-take [holdouts](peer-holdouts/README.md) now also
+pass locally with their independent source and exact provider variants. Next
+qualify normal standalone source/API/context admission through the paired spec
+process.
 
 For the remaining native code difference, investigate a small interval-fact
 translation pilot: preserve each foreign/output domain guard, then reuse checked

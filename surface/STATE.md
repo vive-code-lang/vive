@@ -84,10 +84,17 @@ unchanged. All 687 Surface tests pass. Six additional source neighbors are unit
 checked separately and are not included in that runtime matrix.
 [Preservation record](../docs/research/results/failure-scope-shared-joins.json).
 
-Core reviewed both-exit consumption and invalid-error trapping at `dfebf86f` and
-supports those bounded semantics. Its additional invalid outer-finalizer and
-consumed-take observations remain peer evidence; exact artifacts were requested
-before local replay. Public admission and whole-agent costs remain separate.
+A fresh merged-Core replay at `3507ed4d` passes the same 945/315 matrix,
+legacy 279/93 controls and byte-identical C across all 24 scope artifacts and
+three legacy artifacts. All 689 Surface tests pass. The bundled Clang crashed
+once rebuilding the declaration object; the unchanged-source retry succeeded.
+[Reconciled receipts](../docs/research/results/failure-scope-core-reconciled.json).
+
+Core's independent six-case outer-finalizer/consumed-take packet is preserved
+separately. Its local replay at the same pin passes all 72 GCC/Clang O2 and 36
+scripted Reference rows, exactly matching the original full observations.
+[Packet and scope](tests/resources/failure-scope/peer-holdouts/README.md).
+Public admission and whole-agent costs remain separate.
 The [complete cost inventory](tests/resources/failure-scope/COSTS.md) records
 about 2.09–2.18x comment-free main-client compression. Charging shared fixture
 source leaves ratios around 0.90; actual whole-agent cost and compiler timing

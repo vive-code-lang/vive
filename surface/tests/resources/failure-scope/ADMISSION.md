@@ -106,8 +106,9 @@ families: invalid outer-finalizer Err(5), and invalid consumed-take Err(5) while
 the older owner's cleanup could refuse. Output sentinels, actual descriptor
 settlement and zero model-held bytes remained correct in that peer run.
 
-These are **peer reports**, not local executions or a public-admission approval.
-Exact inputs, provider changes and source/receipt pins have been requested before
-freezing a local replay. The shared-join candidate has its separate matching
+The [original packet](peer-holdouts/README.md) is now preserved separately. A
+local replay at `3507ed4d` passes all 72 GCC/Clang and 36 Reference rows, matching
+the original independent full stdout. These finite local executions are not a
+public-admission approval. The shared-join candidate has its separate matching
 `a3b9f571` local matrix. Complete costs, normal API/context admission, affected
 paired documentation and broader resource guarantees remain separate gates.
