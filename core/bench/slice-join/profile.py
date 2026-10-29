@@ -40,7 +40,7 @@ def native(role,target,include):
     text=text.replace("@GENERIC@",(here/"generic.vive.in").read_text() if role=="generic" else "")
     src.write_text(text.replace("@JOIN@","join_generic" if role=="generic" else "slice_join_words"))
     checked=run([bins/"vive","check",src]).strip()
-    body=run([bins/"nativeC","export",src,"measure_join","measure_join"])
+    body=run([bins/"nativeC","export",src,"measure_join","vive_measure_join"])
     (target/"unit.c").write_text(body)
     args="const vv_slice *restrict a0, const vv_slice *restrict a1, vv_buffer *restrict a2"
     signatures=re.findall(r"^static inline bool (vv_p_[0-9]+)\("+re.escape(args)+r"\);$",body,re.M)

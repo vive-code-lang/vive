@@ -15,7 +15,7 @@ static Row join_rows(const std::vector<Row>& rows,const Row& sep) {
     }
     return dest;
 }
-extern "C" bool measure_join(Word n,Word width,Word gap,Word *digest) {
+extern "C" bool vive_measure_join(Word n,Word width,Word gap,Word *digest) {
     std::vector<Row> rows;
     rows.reserve(n);
     for(Word i=0;i<n;++i) {

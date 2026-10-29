@@ -30,14 +30,14 @@ void join_stop(void) {
     elapsed+=now()-start_time;
 #endif
 }
-extern bool measure_join(uint64_t,uint64_t,uint64_t,uint64_t*);
+extern bool vive_measure_join(uint64_t,uint64_t,uint64_t,uint64_t*);
 int main(int argc,char **argv) {
     assert(argc==5);
     uint64_t rows=strtoull(argv[1],NULL,10), width=strtoull(argv[2],NULL,10);
     uint64_t gap=strtoull(argv[3],NULL,10), calls=strtoull(argv[4],NULL,10), digest=0;
     for(uint64_t i=0;i<calls;++i) {
         uint64_t value=0;
-        assert(measure_join(rows,width,gap,&value));
+        assert(vive_measure_join(rows,width,gap,&value));
         digest+=value;
     }
     printf("%"PRIu64" %"PRIu64"\n",digest,elapsed);

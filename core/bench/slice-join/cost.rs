@@ -1,7 +1,7 @@
 extern "C" { fn join_start(); fn join_stop(); }
 
 #[no_mangle]
-pub extern "C" fn measure_join(n:usize,width:usize,gap:usize,digest:&mut u64)->bool {
+pub extern "C" fn vive_measure_join(n:usize,width:usize,gap:usize,digest:&mut u64)->bool {
     let rows: Vec<Vec<u64>> = (0..n).map(|i|(0..width).map(|j|(i*width+j+1) as u64).collect()).collect();
     let sep: Vec<u64> = (0..gap).map(|i|(n*width+i+1) as u64).collect();
     unsafe { join_start(); }
