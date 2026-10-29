@@ -160,13 +160,8 @@ proc utf8_char_indices_next in text:ref<Utf8String> chars:Utf8Chars@text index?:
   unpack chars start front back
   lt front back else empty
   call utf8_string_byte text front byte else empty
-  add pos front 1
-  lt byte 128 -> ascii classify
-ascii:
-  pack scalar byte
-  jump finish
-classify:
   call utf8_lead byte code tails else empty
+  add pos front 1
 tail:
   eq tails 0 -> done continuation
 continuation:
@@ -179,9 +174,8 @@ continuation:
   sub tails tails 1
   jump tail
 done:
-  pack scalar code
-finish:
   sub index front start
+  pack scalar code
   set front pos
   pack chars start front back
   return ok
