@@ -1,0 +1,698 @@
+{
+  "schema_version": 1,
+  "status": "frozen before independent oracle and Surface syntax",
+  "roots": ["slot", "other-slot"],
+  "types": {
+    "File": {
+      "roots": [],
+      "disposable": false
+    },
+    "Pair": {
+      "roots": [],
+      "disposable": false
+    },
+    "Heap": {
+      "roots": [],
+      "disposable": true
+    },
+    "Notice": {
+      "roots": ["slot"],
+      "disposable": false
+    },
+    "Files": {
+      "arms": ["File", "Pair"]
+    },
+    "Heaps": {
+      "arms": ["Heap", "Heap"]
+    },
+    "FileHeap": {
+      "arms": ["File", "Heap"]
+    },
+    "FileNotice": {
+      "arms": ["File", "Notice"]
+    },
+    "Nested": {
+      "arms": ["Heap", "Files"]
+    }
+  },
+  "cases": [
+    {
+      "id": "two-held-00",
+      "profile": "library",
+      "steps": [
+        ["acquire", "a", "File", "first-id", 7],
+        ["put", "a", "first", "Files", 0, false],
+        ["acquire", "b", "File", "second-id", 11],
+        ["put", "b", "second", "Files", 0, false],
+        ["take", "second", "b"],
+        ["settle", "b"],
+        ["take", "first", "a"],
+        ["settle", "a"]
+      ],
+      "checkpoints": [
+        {
+          "after": 3,
+          "expected": {
+            "live": {
+              "first": [
+                "Files",
+                0,
+                ["File", "first-id", 7]
+              ],
+              "second": [
+                "Files",
+                0,
+                ["File", "second-id", 11]
+              ]
+            },
+            "settled": [],
+            "carrier_allocations": 2,
+            "last": "ok"
+          }
+        },
+        {
+          "after": 4,
+          "expected": {
+            "live": {
+              "first": [
+                "Files",
+                0,
+                ["File", "first-id", 7]
+              ],
+              "b": ["File", "second-id", 11]
+            },
+            "settled": [],
+            "carrier_allocations": 2,
+            "last": "left"
+          }
+        },
+        {
+          "after": 7,
+          "expected": {
+            "live": {},
+            "settled": ["second-id", "first-id"],
+            "carrier_allocations": 2,
+            "last": "ok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "two-held-01",
+      "profile": "library",
+      "steps": [
+        ["acquire", "a", "File", "first-id", 7],
+        ["put", "a", "first", "Files", 0, false],
+        ["acquire", "b", "Pair", "second-id", 11],
+        ["put", "b", "second", "Files", 1, false],
+        ["take", "second", "b"],
+        ["settle", "b"],
+        ["take", "first", "a"],
+        ["settle", "a"]
+      ],
+      "checkpoints": [
+        {
+          "after": 3,
+          "expected": {
+            "live": {
+              "first": [
+                "Files",
+                0,
+                ["File", "first-id", 7]
+              ],
+              "second": [
+                "Files",
+                1,
+                ["Pair", "second-id", 11]
+              ]
+            },
+            "settled": [],
+            "carrier_allocations": 2,
+            "last": "ok"
+          }
+        },
+        {
+          "after": 4,
+          "expected": {
+            "live": {
+              "first": [
+                "Files",
+                0,
+                ["File", "first-id", 7]
+              ],
+              "b": ["Pair", "second-id", 11]
+            },
+            "settled": [],
+            "carrier_allocations": 2,
+            "last": "right"
+          }
+        },
+        {
+          "after": 7,
+          "expected": {
+            "live": {},
+            "settled": ["second-id", "first-id"],
+            "carrier_allocations": 2,
+            "last": "ok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "two-held-10",
+      "profile": "library",
+      "steps": [
+        ["acquire", "a", "Pair", "first-id", 7],
+        ["put", "a", "first", "Files", 1, false],
+        ["acquire", "b", "File", "second-id", 11],
+        ["put", "b", "second", "Files", 0, false],
+        ["take", "second", "b"],
+        ["settle", "b"],
+        ["take", "first", "a"],
+        ["settle", "a"]
+      ],
+      "checkpoints": [
+        {
+          "after": 3,
+          "expected": {
+            "live": {
+              "first": [
+                "Files",
+                1,
+                ["Pair", "first-id", 7]
+              ],
+              "second": [
+                "Files",
+                0,
+                ["File", "second-id", 11]
+              ]
+            },
+            "settled": [],
+            "carrier_allocations": 2,
+            "last": "ok"
+          }
+        },
+        {
+          "after": 4,
+          "expected": {
+            "live": {
+              "first": [
+                "Files",
+                1,
+                ["Pair", "first-id", 7]
+              ],
+              "b": ["File", "second-id", 11]
+            },
+            "settled": [],
+            "carrier_allocations": 2,
+            "last": "left"
+          }
+        },
+        {
+          "after": 7,
+          "expected": {
+            "live": {},
+            "settled": ["second-id", "first-id"],
+            "carrier_allocations": 2,
+            "last": "ok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "two-held-11",
+      "profile": "library",
+      "steps": [
+        ["acquire", "a", "Pair", "first-id", 7],
+        ["put", "a", "first", "Files", 1, false],
+        ["acquire", "b", "Pair", "second-id", 11],
+        ["put", "b", "second", "Files", 1, false],
+        ["take", "second", "b"],
+        ["settle", "b"],
+        ["take", "first", "a"],
+        ["settle", "a"]
+      ],
+      "checkpoints": [
+        {
+          "after": 3,
+          "expected": {
+            "live": {
+              "first": [
+                "Files",
+                1,
+                ["Pair", "first-id", 7]
+              ],
+              "second": [
+                "Files",
+                1,
+                ["Pair", "second-id", 11]
+              ]
+            },
+            "settled": [],
+            "carrier_allocations": 2,
+            "last": "ok"
+          }
+        },
+        {
+          "after": 4,
+          "expected": {
+            "live": {
+              "first": [
+                "Files",
+                1,
+                ["Pair", "first-id", 7]
+              ],
+              "b": ["Pair", "second-id", 11]
+            },
+            "settled": [],
+            "carrier_allocations": 2,
+            "last": "right"
+          }
+        },
+        {
+          "after": 7,
+          "expected": {
+            "live": {},
+            "settled": ["second-id", "first-id"],
+            "carrier_allocations": 2,
+            "last": "ok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "first-carrier-refuses",
+      "profile": "library",
+      "steps": [
+        ["acquire", "a", "File", "f", 7],
+        ["put", "a", "first", "Files", 0, true],
+        ["settle", "a"]
+      ],
+      "checkpoints": [
+        {
+          "after": 1,
+          "expected": {
+            "live": {
+              "a": ["File", "f", 7]
+            },
+            "settled": [],
+            "carrier_allocations": 1,
+            "last": "refused"
+          }
+        },
+        {
+          "after": 2,
+          "expected": {
+            "live": {},
+            "settled": ["f"],
+            "carrier_allocations": 1,
+            "last": "ok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "second-carrier-refuses",
+      "profile": "library",
+      "steps": [
+        ["acquire", "a", "File", "f", 7],
+        ["put", "a", "first", "Files", 0, false],
+        ["acquire", "b", "Pair", "p", 11],
+        ["put", "b", "second", "Files", 1, true],
+        ["settle", "b"],
+        ["take", "first", "a"],
+        ["settle", "a"]
+      ],
+      "checkpoints": [
+        {
+          "after": 3,
+          "expected": {
+            "live": {
+              "first": [
+                "Files",
+                0,
+                ["File", "f", 7]
+              ],
+              "b": ["Pair", "p", 11]
+            },
+            "settled": [],
+            "carrier_allocations": 2,
+            "last": "refused"
+          }
+        },
+        {
+          "after": 6,
+          "expected": {
+            "live": {},
+            "settled": ["p", "f"],
+            "carrier_allocations": 2,
+            "last": "ok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inline-no-carrier-allocation",
+      "profile": "inline-model",
+      "steps": [
+        ["acquire", "a", "File", "f", 7],
+        ["put", "a", "first", "Files", 0, true],
+        ["take", "first", "a"],
+        ["settle", "a"]
+      ],
+      "checkpoints": [
+        {
+          "after": 1,
+          "expected": {
+            "live": {
+              "first": [
+                "Files",
+                0,
+                ["File", "f", 7]
+              ]
+            },
+            "settled": [],
+            "carrier_allocations": 0,
+            "last": "ok"
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "live": {},
+            "settled": ["f"],
+            "carrier_allocations": 0,
+            "last": "ok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selected-independent-arm-can-leave",
+      "profile": "inline-model",
+      "steps": [
+        ["acquire", "a", "File", "f", 7],
+        ["put", "a", "choice", "FileNotice", 0, false],
+        ["take", "choice", "a"],
+        [
+          "leave",
+          "a",
+          []
+        ],
+        ["settle", "a"]
+      ],
+      "checkpoints": [
+        {
+          "after": 3,
+          "expected": {
+            "live": {
+              "a": ["File", "f", 7]
+            },
+            "settled": [],
+            "carrier_allocations": 0,
+            "last": "ok"
+          }
+        },
+        {
+          "after": 4,
+          "expected": {
+            "live": {},
+            "settled": ["f"],
+            "carrier_allocations": 0,
+            "last": "ok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "nested-active-owner",
+      "profile": "inline-model",
+      "steps": [
+        ["acquire", "a", "Pair", "p", 11],
+        ["put", "a", "inner", "Files", 1, false],
+        ["put", "inner", "outer", "Nested", 1, false],
+        ["take", "outer", "inner"],
+        ["take", "inner", "a"],
+        ["settle", "a"]
+      ],
+      "checkpoints": [
+        {
+          "after": 2,
+          "expected": {
+            "live": {
+              "outer": [
+                "Nested",
+                1,
+                [
+                  "Files",
+                  1,
+                  ["Pair", "p", 11]
+                ]
+              ]
+            },
+            "settled": [],
+            "carrier_allocations": 0,
+            "last": "ok"
+          }
+        },
+        {
+          "after": 5,
+          "expected": {
+            "live": {},
+            "settled": ["p"],
+            "carrier_allocations": 0,
+            "last": "ok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ordinary-refusal-retains-mandatory-choice",
+      "profile": "library",
+      "steps": [
+        ["acquire", "a", "File", "f", 7],
+        ["put", "a", "choice", "Files", 0, false],
+        ["call", "refuse"],
+        ["take", "choice", "a"],
+        ["settle", "a"]
+      ],
+      "checkpoints": [
+        {
+          "after": 2,
+          "expected": {
+            "live": {
+              "choice": [
+                "Files",
+                0,
+                ["File", "f", 7]
+              ]
+            },
+            "settled": [],
+            "carrier_allocations": 1,
+            "last": "refused"
+          }
+        },
+        {
+          "after": 4,
+          "expected": {
+            "live": {},
+            "settled": ["f"],
+            "carrier_allocations": 1,
+            "last": "ok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inline-fault-releases-child-before-caller",
+      "profile": "inline-model",
+      "steps": [
+        ["acquire", "a", "Heap", "parent", 7],
+        ["put", "a", "choice", "Heaps", 1, false],
+        ["call", "fault", "child", 11]
+      ],
+      "checkpoints": [
+        {
+          "after": 2,
+          "expected": {
+            "live": {},
+            "settled": ["child", "parent"],
+            "carrier_allocations": 0,
+            "last": "fault"
+          }
+        }
+      ]
+    },
+    {
+      "id": "match-narrows-disposal",
+      "profile": "inline-model",
+      "steps": [
+        ["acquire", "a", "Heap", "parent", 7],
+        ["put", "a", "choice", "FileHeap", 1, false],
+        ["take", "choice", "a"],
+        ["call", "fault", "child", 11]
+      ],
+      "checkpoints": [
+        {
+          "after": 2,
+          "expected": {
+            "live": {
+              "a": ["Heap", "parent", 7]
+            },
+            "settled": [],
+            "carrier_allocations": 0,
+            "last": "right"
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "live": {},
+            "settled": ["child", "parent"],
+            "carrier_allocations": 0,
+            "last": "fault"
+          }
+        }
+      ]
+    }
+  ],
+  "rejections": [
+    {
+      "id": "use-after-move",
+      "profile": "library",
+      "prefix": [
+        ["acquire", "a", "File", "f", 7],
+        ["put", "a", "choice", "Files", 0, false]
+      ],
+      "action": ["settle", "a"],
+      "error": "vacant"
+    },
+    {
+      "id": "duplicate-match",
+      "profile": "library",
+      "prefix": [
+        ["acquire", "a", "File", "f", 7],
+        ["put", "a", "choice", "Files", 0, false],
+        ["take", "choice", "a"]
+      ],
+      "action": ["take", "choice", "b"],
+      "error": "vacant"
+    },
+    {
+      "id": "occupied-match-target",
+      "profile": "library",
+      "prefix": [
+        ["acquire", "a", "File", "f", 7],
+        ["put", "a", "choice", "Files", 0, false],
+        ["acquire", "b", "Pair", "p", 11]
+      ],
+      "action": ["take", "choice", "b"],
+      "error": "occupied"
+    },
+    {
+      "id": "wrong-arm-type",
+      "profile": "library",
+      "prefix": [
+        ["acquire", "a", "File", "f", 7]
+      ],
+      "action": ["put", "a", "choice", "Files", 1, false],
+      "error": "type"
+    },
+    {
+      "id": "duplicate-owner-identity",
+      "profile": "library",
+      "prefix": [
+        ["acquire", "a", "File", "f", 7]
+      ],
+      "action": ["acquire", "b", "File", "f", 11],
+      "error": "identity"
+    },
+    {
+      "id": "library-anchored-generic",
+      "profile": "library",
+      "prefix": [
+        ["acquire", "a", "Notice", "n", 7]
+      ],
+      "action": ["put", "a", "choice", "FileNotice", 1, false],
+      "error": "anchored-generic"
+    },
+    {
+      "id": "hidden-independent-arm-cannot-escape",
+      "profile": "inline-model",
+      "prefix": [
+        ["acquire", "a", "File", "f", 7],
+        ["put", "a", "choice", "FileNotice", 0, false]
+      ],
+      "action": [
+        "leave",
+        "choice",
+        []
+      ],
+      "error": "root"
+    },
+    {
+      "id": "same-shaped-root-is-not-anchor",
+      "profile": "inline-model",
+      "prefix": [
+        ["acquire", "a", "Notice", "n", 7]
+      ],
+      "action": [
+        "leave",
+        "a",
+        ["other-slot"]
+      ],
+      "error": "root"
+    },
+    {
+      "id": "live-root-cannot-end",
+      "profile": "inline-model",
+      "prefix": [
+        ["acquire", "a", "Notice", "n", 7]
+      ],
+      "action": ["end-root", "slot"],
+      "error": "root-live"
+    },
+    {
+      "id": "mandatory-hidden-arm-blocks-fault",
+      "profile": "inline-model",
+      "prefix": [
+        ["acquire", "a", "Heap", "parent", 7],
+        ["put", "a", "choice", "FileHeap", 1, false]
+      ],
+      "action": ["call", "fault", "child", 11],
+      "error": "disposal"
+    },
+    {
+      "id": "library-choice-remains-mandatory",
+      "profile": "library",
+      "prefix": [
+        ["acquire", "a", "Heap", "parent", 7],
+        ["put", "a", "choice", "Heaps", 0, false]
+      ],
+      "action": ["call", "fault", "child", 11],
+      "error": "disposal"
+    },
+    {
+      "id": "matched-file-blocks-fault",
+      "profile": "inline-model",
+      "prefix": [
+        ["acquire", "a", "File", "f", 7],
+        ["put", "a", "choice", "FileHeap", 0, false],
+        ["take", "choice", "a"]
+      ],
+      "action": ["call", "fault", "child", 11],
+      "error": "disposal"
+    },
+    {
+      "id": "carrier-is-not-leaf-finalizer",
+      "profile": "library",
+      "prefix": [
+        ["acquire", "a", "File", "f", 7],
+        ["put", "a", "choice", "Files", 0, false]
+      ],
+      "action": ["settle", "choice"],
+      "error": "carrier"
+    }
+  ],
+  "limits": "Fixture operations and proposed inline-model profile are not Vive syntax. No source admission, Core/native/OS execution, fault-refinement proof or token improvement is claimed. Pending independent oracle and separately implemented receiver; preserve all expected frames on future changes."
+}
