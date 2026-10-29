@@ -161,19 +161,21 @@ def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
     some (live.extract 0 dest ++ live.extract first stop ++ live.extract (dest+(stop-first)) live.size)
   else none
 
+private def admitsMove (cells : Array (Option α)) (first stop dest : Nat) : Bool :=
+  let count := stop - first
+  if first ≤ stop ∧ stop ≤ cells.size ∧ dest ≤ cells.size ∧ count ≤ cells.size - dest then
+    (List.range count).all fun i =>
+      cells[first + i]!.isSome &&
+        (decide (first ≤ dest + i ∧ dest + i < stop) || cells[dest + i]!.isNone)
+  else false
+
 /-- Move an occupied run into its new position in the same sparse backing.
     Overlap reuses the original values; only newly covered slots must be vacant. -/
 def moveWithin (cells : Array (Option α)) (first stop dest : Nat) : Option (Array (Option α)) :=
-  let count := stop - first
-  if first ≤ stop ∧ stop ≤ cells.size ∧ dest ≤ cells.size ∧ count ≤ cells.size - dest then
-    let positions := List.range count
-    let usable := positions.all fun i =>
-      cells[first + i]!.isSome &&
-        (decide (first ≤ dest + i ∧ dest + i < stop) || cells[dest + i]!.isNone)
-    if usable then
-      let order := if first < dest then positions.reverse else positions
-      some (order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells)
-    else none
+  if admitsMove cells first stop dest then
+    let positions := List.range (stop - first)
+    let order := if first < dest then positions.reverse else positions
+    some (order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells)
   else none
 
 private theorem moveRun_perm (order : List Nat) (first dest : Nat) (cells : Array α) :
@@ -193,10 +195,10 @@ private theorem moveRun_perm (order : List Nat) (first dest : Nat) (cells : Arra
     created or destroyed by a successful range transfer. -/
 theorem moveWithin_perm {cells moved : Array (Option α)} {first stop dest : Nat}
     (ok : moveWithin cells first stop dest = some moved) : moved.Perm cells := by
-  unfold moveWithin at ok
-  split at ok <;> try contradiction
-  split at ok <;> try contradiction
-  cases ok
-  apply moveRun_perm
+  by_cases valid : admitsMove cells first stop dest = true
+  · simp only [moveWithin, if_pos valid, Option.some.injEq] at ok
+    subst moved
+    apply moveRun_perm
+  · simp [moveWithin, valid] at ok
 
 end Vive.Values.IndexedBuffer
