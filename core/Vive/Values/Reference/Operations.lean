@@ -9,6 +9,21 @@ private def ByteView.window (parent : ByteView) (start count : Nat) : Option Byt
   if start > parent.length || count > parent.length - start then none else
     some { parent with start := if count == 0 then parent.start else parent.start + start, length := count }
 
+private def ByteView.Within (child parent : ByteView) : Prop :=
+  child.region = parent.region ∧ parent.start ≤ child.start ∧
+    child.start + child.length ≤ parent.start + parent.length
+
+private theorem ByteView.window_within {parent child : ByteView} {start count : Nat}
+    (selected : parent.window start count = some child) :
+    child.Within parent := by
+  by_cases after : start > parent.length
+  · simp [ByteView.window, after] at selected
+  by_cases long : count > parent.length - start
+  · simp [ByteView.window, long] at selected
+  simp [ByteView.window, after, long] at selected
+  subst child
+  by_cases empty : count = 0 <;> simp [ByteView.Within, empty] <;> omega
+
 /-- A call moves its arguments out of the caller, then restores exactly those
     slots on either ordinary return. The callee can change every passed slot. -/
 def moveArgs (slots : Slots) (args : List Nat) : Slots :=
@@ -178,19 +193,23 @@ private theorem view_slot {slots : Slots} (h : readByteView slots i = .ok v) :
         simp [liveAt,slot] at live
         simpa using live
 
-/-- Child window descriptors may differ on entry. Every saved parent for one
-    position is read from the untouched caller, even if views are repeated. -/
+private def ViewsFrom (source : Option Value) (entry : Option (Option Value)) : Prop :=
+  ∀ child, entry = some (some (.byteView child)) →
+    ∃ parent, source = some (.byteView parent) ∧ child.Within parent
+
+/-- All projections read the original caller, even when an argument position repeats. -/
 private theorem projected_actual {slots : Slots} {args : List Nat} {i j : Nat}
     (arg : args[j]? = some i) (windows : List CallWindow) :
     ∀ {initial parents actual kept}, prepareWindows slots args windows initial parents = .ok (some (actual,kept)) →
     (initial[j]? = some slots[i]! ∨ ∃ v, (j,v) ∈ parents) →
     (∀ v, (j,v) ∈ parents → some (.byteView v) = slots[i]!) →
-    (actual[j]? = some slots[i]! ∨ ∃ v, (j,v) ∈ kept) ∧
-      ∀ v, (j,v) ∈ kept → some (.byteView v) = slots[i]! := by
+    ViewsFrom slots[i]! initial[j]? →
+    ((actual[j]? = some slots[i]! ∨ ∃ v, (j,v) ∈ kept) ∧
+      ∀ v, (j,v) ∈ kept → some (.byteView v) = slots[i]!) ∧ ViewsFrom slots[i]! actual[j]? := by
   induction windows with
-  | nil => intro _ _ _ _ done atSlot parents; cases done; exact ⟨atSlot,parents⟩
+  | nil => intro _ _ _ _ done atSlot parents views; cases done; exact ⟨⟨atSlot,parents⟩,views⟩
   | cons w ws ih =>
-    intro initial parents actual kept done atSlot saved
+    intro initial parents actual kept done atSlot saved views
     obtain ⟨parent,read,next⟩ := bind_ok done
     obtain ⟨a,_,next⟩ := bind_ok next
     obtain ⟨n,_,next⟩ := bind_ok next
@@ -199,6 +218,10 @@ private theorem projected_actual {slots : Slots} {args : List Nat} {i j : Nat}
     | some child =>
       have step : prepareWindows slots args ws (initial.set! w.position (some (.byteView child)))
           ((w.position,parent)::parents) = .ok (some (actual,kept)) := by simpa [narrowed] using next
+      have original (same : w.position = j) : slots[i]! = some (.byteView parent) := by
+        have atArg : args[w.position]! = i := by rw [same,List.getElem!_eq_getElem?_getD,arg]; rfl
+        rw [atArg] at read
+        exact view_slot read
       apply ih step
       · by_cases same : w.position = j
         · right; exact ⟨parent,by simp [same]⟩
@@ -208,18 +231,41 @@ private theorem projected_actual {slots : Slots} {args : List Nat} {i j : Nat}
       · intro v member
         rcases List.mem_cons.mp member with pair | member
         · obtain ⟨pos,view⟩ := Prod.mk.inj pair
-          have atArg : args[w.position]! = i := by
-            rw [← pos,List.getElem!_eq_getElem?_getD,arg]; rfl
-          rw [atArg] at read
-          simpa [view] using (view_slot read).symm
+          simpa [view] using (original pos.symm).symm
         · exact saved v member
+      · intro seen live
+        by_cases same : w.position = j
+        · subst j
+          have inside : w.position < initial.size := by
+            simpa [Array.set!_eq_setIfInBounds] using (Array.getElem?_eq_some_iff.mp live).choose
+          have agree : child = seen := by simpa [Array.set!_eq_setIfInBounds,inside] using live
+          exact ⟨parent, original rfl, agree ▸ ByteView.window_within narrowed⟩
+        · apply views seen
+          simpa [Array.set!_eq_setIfInBounds,same] using live
+
+private theorem projected_call (done : Reference.prepareCall s args windows = .ok (some (actual,parents)))
+    (arg : args[j]? = some i) :
+    ((actual[j]? = some s[i]! ∨ ∃ v, (j,v) ∈ parents) ∧ ∀ v, (j,v) ∈ parents → some (.byteView v) = s[i]!) ∧
+    ViewsFrom s[i]! actual[j]? := by
+  have original : (gatherArgs s args)[j]? = some s[i]! := by
+    simp [gatherArgs,List.getElem?_toArray,List.getElem?_map,arg]
+  apply projected_actual arg windows done (Or.inl original) (by simp)
+  intro child live
+  exact ⟨child, Option.some.inj (original.symm.trans live), ⟨rfl, Nat.le_refl _, Nat.le_refl _⟩⟩
 
 theorem Reference.prepare_projection (done : prepareCall s args windows = .ok (some (actual,parents)))
     (pair : (i,j) ∈ args.zipIdx) :
-    (actual[j]? = some s[i]! ∨ ∃ v, (j,v) ∈ parents) ∧ ∀ v, (j,v) ∈ parents → some (.byteView v) = s[i]! := by
-  have atArg := List.mem_zipIdx_iff_getElem?.mp pair
-  apply projected_actual atArg windows done _ (by simp)
-  left; simp [gatherArgs,List.getElem?_toArray,List.getElem?_map, atArg]
+    (actual[j]? = some s[i]! ∨ ∃ v, (j,v) ∈ parents) ∧ ∀ v, (j,v) ∈ parents → some (.byteView v) = s[i]! :=
+  (projected_call done (List.mem_zipIdx_iff_getElem?.mp pair)).1
+
+/-- A live byte argument in the actual callee frame belongs to the caller's original
+    region and cannot address bytes before or past that caller's view. -/
+theorem Reference.prepare_byte_view {s actual : Slots} {args : List Nat} {windows : List CallWindow}
+    {parents : List (Nat × ByteView)} {i j : Nat} {child : ByteView} (done : prepareCall s args windows = .ok (some (actual,parents)))
+    (arg : args[j]? = some i) (live : actual[j]? = some (some (.byteView child))) :
+    ∃ parent, s[i]! = some (.byteView parent) ∧ child.region = parent.region ∧
+      parent.start ≤ child.start ∧ child.start + child.length ≤ parent.start + parent.length :=
+  (projected_call done arg).2 child live
 
 theorem Reference.moveArgs_size (s : Slots) (args : List Nat) : (moveArgs s args).size = s.size :=
   args.foldlRecOn (motive := fun t : Slots => t.size = s.size) _ rfl fun _ size _ _ => by

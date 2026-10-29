@@ -43,6 +43,62 @@ theorem entered_slot (prepared : prepareCall s args windows = .ok (some (actual,
   · simpa [held] using unchanged
   · exact False.elim (uncaptured view saved)
 
+/-- An actual call step that pushes a frame can only give the callee bytes from
+    the original caller slot, including when multiple windows name the same slot. -/
+theorem call_byte_subspan (program : Checked) (policy : RunPolicy) (f : Machine.Frame)
+    (stack : List Machine.Continuation) (mem : Memory) {next : Machine.Frame}
+    {saved : Machine.Continuation} {mem' : Memory} {i j : Nat} {child : ByteView}
+    (site : f.proc.code[f.pc]? = some (.step (.call name types args windows) yes no))
+    (stepped : Machine.advance program policy f stack mem = .ok (.next next (saved :: stack) mem'))
+    (arg : args[j]? = some i) (live : next.slots[j]? = some (some (.byteView child))) :
+    ∃ parent : ByteView, f.slots[i]! = some (.byteView parent) ∧
+      (Memory.Span.mk child.region child.start child.length).within ⟨parent.region, parent.start, parent.length⟩ := by
+  cases prepared : prepareCall f.slots args windows with
+  | error msg => simp [Machine.advance,site,prepared,bind,Except.bind] at stepped
+  | ok result =>
+    cases result with
+    | none =>
+      simp [Machine.advance,site,prepared,bind,Except.bind,pure,Except.pure] at stepped
+    | some pair =>
+      obtain ⟨actual,parents⟩ := pair
+      cases resolved : Machine.findProc program name with
+      | error msg => simp [Machine.advance,site,prepared,resolved,bind,Except.bind] at stepped
+      | ok callee =>
+        by_cases foreign : callee.decl.foreignSymbol.isSome
+        · simp [Machine.advance,site,prepared,resolved,foreign,bind,Except.bind,throw] at stepped
+        · simp only [Machine.advance,site,prepared,resolved,foreign,bind,Except.bind,pure,Except.pure] at stepped
+          cases stepped
+          have inside : j < actual.size := by
+            rw [prepare_size prepared]
+            exact (List.getElem?_eq_some_iff.mp arg).1
+          have inArgs : actual[j]? = some (some (.byteView child)) := by
+            simpa [Machine.frame,entrySlots,Array.getElem?_append_left inside] using live
+          exact prepare_byte_view prepared arg inArgs
+
+/-- If the caller's views were disjoint, two callee arguments obtained from
+    them cannot name the same byte at any valid pair of offsets. -/
+theorem call_disjoint_bytes (program : Checked) (policy : RunPolicy) (f : Machine.Frame)
+    (stack : List Machine.Continuation) (mem : Memory) {next : Machine.Frame}
+    {saved : Machine.Continuation} {mem' : Memory} {i j k l : Nat}
+    {left right leftParent rightParent : ByteView}
+    (site : f.proc.code[f.pc]? = some (.step (.call name types args windows) yes no))
+    (stepped : Machine.advance program policy f stack mem = .ok (.next next (saved :: stack) mem'))
+    (leftArg : args[j]? = some i) (rightArg : args[l]? = some k)
+    (leftOrigin : f.slots[i]! = some (.byteView leftParent))
+    (rightOrigin : f.slots[k]! = some (.byteView rightParent))
+    (apart : (Memory.Span.mk leftParent.region leftParent.start leftParent.length).disjoint
+      ⟨rightParent.region, rightParent.start, rightParent.length⟩)
+    (leftLive : next.slots[j]? = some (some (.byteView left)))
+    (rightLive : next.slots[l]? = some (some (.byteView right))) :
+    ∀ a b, a < left.length → b < right.length → (left.region, left.start + a) ≠ (right.region, right.start + b) := by
+  obtain ⟨_,source,leftInside⟩ := call_byte_subspan program policy f stack mem site stepped leftArg leftLive
+  rw [leftOrigin] at source
+  cases source
+  obtain ⟨_,source,rightInside⟩ := call_byte_subspan program policy f stack mem site stepped rightArg rightLive
+  rw [rightOrigin] at source
+  cases source
+  exact Memory.Span.disjoint_iff.mp (Memory.Span.disjoint_subspans apart leftInside rightInside)
+
 /-- The complete ordinary argument checker uses a unique source index for a
     formal that needs exclusive transfer. The resolved type can be generic. -/
 theorem plain_once {indices : List Nat} {formals : List Slot} (bindings : List (String × Ty))
