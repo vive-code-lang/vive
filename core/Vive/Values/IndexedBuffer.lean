@@ -217,4 +217,8 @@ theorem moveWithin_perm {cells moved : Array (Option α)} {first stop dest : Nat
     apply moveRun_perm
   · simp [moveWithin, valid] at ok
 
+/-- Append the complete immutable scalar view if it fits the destination's backing. -/
+def appendSlice (live : Array α) (capacity : Nat) (source : Subarray α) : Option (Array α) :=
+  if live.size + source.size ≤ capacity then some (live ++ source.toArray) else none
+
 end Vive.Values.IndexedBuffer

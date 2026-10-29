@@ -292,6 +292,13 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     let elem ← bufferElem d j
     unless elem.isScalar do throw s!"'{a}' needs a buffer of scalar elements"
     return .copyWithin j (← w first) (← w stop) (← w dest)
+  | ["buffer.extend_from_slice", a, b] =>
+    let buf ← i a
+    let elem ← bufferElem d buf
+    unless elem.isScalar do throw s!"'{a}' needs a buffer of scalar elements"
+    let src ← i b
+    unless (slotAt d src).ty == .slice elem do throw "buffer.extend_from_slice requires a slice of the same scalar type"
+    return .appendSlice buf src
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
   | ["slots.reserve", a, b] => return .reserve (← indexed a) (← w b)

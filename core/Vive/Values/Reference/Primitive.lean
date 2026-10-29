@@ -58,6 +58,10 @@ private def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) :
   | .buffer cap live | .reference (.buffer cap live) => return (cap, live)
   | _ => throw "reference: expected buffer"
 
+private def readScalarSlice (slots : Slots) (i : Nat) : Result (Subarray Value) := do
+  let .slice values lo hi ← liveAt slots i | throw "reference: expected a scalar slice"
+  return values.toSubarray lo hi
+
 private def readCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
   let .compact cap state ← liveAt slots i | throw "reference: expected compaction cursor"
   return (cap, state)
@@ -386,6 +390,11 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let some updated := IndexedBuffer.copyWithin live (← readArg slots first).toNat
         (← readArg slots stop).toNat (← readArg slots dest).toNat | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+  | .appendSlice buf src => do
+    let (cap, live) ← readBuffer slots buf
+    let source ← readScalarSlice slots src
+    let some updated := IndexedBuffer.appendSlice live cap source | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
   | .releaseEmpty src => do
     let (count, capacity) ← match ← liveAt slots src with
       | .buffer cap live => pure (live.size, cap)

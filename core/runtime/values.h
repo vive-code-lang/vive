@@ -330,6 +330,17 @@ static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
     return true;
 }
 
+/* Admission excludes any source view of the exclusive destination. */
+static inline bool vv_buffer_append_slice(vv_buffer *buf, const vv_slice *source, size_t stride) {
+    if (source->len > buf->cap - buf->len) return false;
+    if (source->len) {
+        unsigned char *bytes = buf->data;
+        memcpy(bytes + buf->len * stride, source->data, source->len * stride);
+        buf->len += source->len;
+    }
+    return true;
+}
+
 /* The live prefix owns every element. The floor never enlarges the buffer. */
 static inline size_t vv_buffer_shrink_target(const vv_buffer *buf, uint64_t floor) {
     if (floor >= buf->cap) return buf->cap;
