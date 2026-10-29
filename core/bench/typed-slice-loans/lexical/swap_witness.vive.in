@@ -1,0 +1,17 @@
+proc swap_witness in cut:word i:word j:word selector:word out?:word ok = out err =
+  locals root:Vector<Duty> ordinal:word mode:word status:word end:word result:word
+  call build_four root ?
+  and ordinal selector 7
+  shr mode selector 3
+  set status 1
+  split.call mutate_halves<Duty> root cut i j mode status -> restored restored
+restored:
+  set result 0
+  select.eq result ordinal 4 status result
+  set end 4
+  call observe_backing root end ordinal result else refused
+  move result out
+  return ok
+refused:
+  return err
+end

@@ -5,9 +5,9 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 41 |
+| Limited by input type, output type or failure behavior | 43 |
 | Composable from existing operations | 5 |
-| Missing | 35 |
+| Missing | 33 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
@@ -28,3 +28,5 @@ Adjacent grouping asks the caller about two neighboring elements in their origin
 A caller can supply the ordering or partition predicate for each borrowed resident. A projected-key search uses the same probe and computes its key in the caller. The search table cites `56a166fc` for these three rows. Its checks compare each comparison ordinal and the final position with Rust 1.88. [Checked search](../slice_search_by.vive) · [Rust comparison cases](../../bench/slice-search-by/check.py)
 
 An owning boxed slice can transfer its backing allocation to a vector. The resulting capacity equals the slice length. [Boxed-slice conversions](../../bench/boxed-slice/README.md)
+
+A synchronous `split.call` lends the two checked halves of one initialized vector and restores the owner after the callback. Within a child, `slice.swap` checks child-relative positions and `slice_reverse_mut<T>` reverses its original residents. Both halves stay tied to the call. [Exclusive child implementation](../mutable_slice.vive) · [Owning-element receiver](../../bench/typed-slice-loans/lexical/check_swap.py)

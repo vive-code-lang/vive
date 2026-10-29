@@ -1,0 +1,85 @@
+import storage
+import ../../../std/mutable_slice.vive
+
+private foreign trusted nounwind proc tick c reverse_start in mark:word ok = err =
+private foreign trusted nounwind proc tock c reverse_stop in mark:word ok = err =
+
+private proc reverse_parts<T> in left:mutslice<T> right:mutslice<T> both:word ok = err =
+  call slice_reverse_mut<T> left ?
+  eq both 0 -> done other
+other:
+  call slice_reverse_mut<T> right ?
+done:
+  return ok
+end
+
+proc reverse_words in n:word cut:word both:word result?:word ok = result err =
+  locals root:buffer<word> i:word item:word h:word
+  buffer.init root n ?
+  set i 0
+fill:
+  lt i n else measure
+  add i i 1
+  set item i
+  buffer.put root item else failed
+  jump fill
+measure:
+  call tick both -> run run
+run:
+  split.call reverse_parts<word> root cut both else fail_clock
+  call tock both -> start_read start_read
+start_read:
+  set h 7
+read:
+  buffer.take root item else done
+  mul h h 33
+  add h h item
+  drop item
+  jump read
+done:
+  drop root
+  move h result
+  return ok
+fail_clock:
+  call tock both -> failed failed
+failed:
+  drop root
+  return err
+end
+
+proc reverse_boxes in n:word cut:word both:word result?:word ok = result err =
+  locals root:buffer<owner> i:word item:owner tag:word h:word
+  buffer.init root n ?
+  set i 0
+fill:
+  lt i n else measure
+  add i i 1
+  owner.from item i else failed
+  buffer.put root item else release_item
+  jump fill
+measure:
+  call tick both -> run run
+run:
+  split.call reverse_parts<owner> root cut both else fail_clock
+  call tock both -> start_read start_read
+start_read:
+  set h 7
+read:
+  buffer.take root item else done
+  owner.load tag item 0 else release_item
+  mul h h 33
+  add h h tag
+  drop item
+  jump read
+done:
+  drop root
+  move h result
+  return ok
+fail_clock:
+  call tock both -> failed failed
+release_item:
+  drop item
+failed:
+  drop root
+  return err
+end
