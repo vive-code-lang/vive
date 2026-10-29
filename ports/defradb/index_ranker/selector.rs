@@ -50,3 +50,12 @@ fn secondary_none_covers_the_prefix_but_does_not_supply_equality() {
     let unusable = json!({"a": {"_none": {"_eq": 1}}});
     assert_eq!(winner(unusable, &indexes, &[]), None);
 }
+
+#[test]
+fn estimates_can_select_the_last_of_many_indexes_on_the_same_fields() {
+    let indexes: Vec<_> = (0..100).map(|i| index(&format!("index{i}"), &["a", "b", "c"])).collect();
+    let estimates: Vec<_> = indexes.iter().enumerate()
+        .map(|(i, index)| (index.name.as_str(), (100 - i) as u64)).collect();
+    let filter = json!({"a": {"_gt": 1, "_lt": 5}, "b": {"_eq": 3}});
+    assert_eq!(winner(filter, &indexes, &estimates), Some(99));
+}

@@ -102,31 +102,11 @@ done: set score value
   return ok
 end
 
-# The independent estimate dictionary has (index name identity, count) pairs.
-# A present zero count differs from a missing entry.
-private proc lookup_count in estimates:bytes name:word present?:word count?:word ok = present count err =
-  locals size:word at:word key:word
-  bytes.len size estimates
-  set at 0
-loop: lt at size else missing
-  bytes.read key estimates at u64le ?
-  eq key name -> found next
-next: add at at 16
-  jump loop
-found: add at at 8
-  bytes.read count estimates at u64le ?
-  set present 1
-  return ok
-missing: set present 0
-  set count 0
-  return ok
-end
-
-# Index records retain input order. Each has flags:u8, name:u64le,
-# fields byte length:u64le and its field identities:u64le[]. Zero selected
-# means no index; otherwise it is the original ordinal plus one.
-proc rank_select in indexes:bytes conditions:bytes estimates:bytes selected?:word wide?:word ok = selected wide err =
-  locals size:word at:word flags:word name:word width:word end:word ordinal:word vector:word unique:word shape:word overflow:word saw_wide:word shape_best:word shape_ordinal:word missing:word present:word count:word count_best:word count_shape:word count_ordinal:word result_a:word result_b:word
+# Index records retain input order. Flag bits encode unique, vector and estimate
+# presence. Each record carries its count and the byte length of its field IDs.
+# Zero selected means no index; otherwise it is the original ordinal plus one.
+proc rank_select in indexes:bytes conditions:bytes selected?:word wide?:word ok = selected wide err =
+  locals size:word at:word flags:word width:word end:word ordinal:word vector:word unique:word shape:word overflow:word saw_wide:word shape_best:word shape_ordinal:word missing:word present:word count:word count_best:word count_shape:word count_ordinal:word result_a:word result_b:word
   bytes.len size indexes
   set at 0
   set ordinal 0
@@ -141,7 +121,7 @@ loop: lt at size else finish
   add ordinal ordinal 1
   bytes.load flags indexes at ?
   add at at 1
-  bytes.read name indexes at u64le ?
+  bytes.read count indexes at u64le ?
   add at at 8
   bytes.read width indexes at u64le ?
   add at at 8
@@ -161,11 +141,7 @@ span_valid: add end at width
 compare_shape: lt shape_best shape -> replace_shape estimate
 replace_shape: set shape_best shape
   set shape_ordinal ordinal
-estimate: call lookup_count estimates name result_a result_b ?
-  set present result_a
-  drop result_a
-  set count result_b
-  drop result_b
+estimate: and present flags 4
   eq present 0 -> absent compare_count
 absent: set missing 1
   jump next

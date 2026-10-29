@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-use std::collections::HashMap;
-
 use crate::mapper::FilterOp;
 use schema::IndexDescription;
 
@@ -11,16 +9,15 @@ unsafe extern "C" {
     fn vive_rank_select(
         indexes: *const u8, indexes_len: usize,
         conditions: *const u8, conditions_len: usize,
-        estimates: *const u8, estimates_len: usize,
         selected: *mut u64, wide: *mut u64,
     ) -> bool;
 }
 
-// Identities are local to one batch. They preserve exact Rust string equality
-// without exposing String, Vec, NormalValue, or Rust enum layout to C.
-fn name_id<'a>(names: &mut HashMap<&'a str, u64>, name: &'a str) -> u64 {
-    let next = names.len() as u64;
-    *names.entry(name).or_insert(next)
+// Field names only need to compare equal inside this filter. The first matching
+// condition supplies a batch-local identity. Zero never matches a condition.
+fn field_id(conditions: &[FieldCondition], name: &str) -> u64 {
+    conditions.iter().position(|condition| condition.field_name == name)
+        .map_or(0, |index| index as u64 + 1)
 }
 
 // Stable wire tags. Zero is reserved for a missing array wrapper.
@@ -55,36 +52,47 @@ pub(super) fn select(
     conditions: &[FieldCondition],
     estimates: &IndexEstimates,
 ) -> Option<usize> {
-    let mut names = HashMap::new();
-    let mut index_bytes = Vec::new();
+    const HEADER: usize = 17;
+    const CONDITION: usize = 10;
+    let index_len = indexes.iter().map(|index| HEADER + 8 * index.fields.len()).sum::<usize>();
+    let size = index_len + CONDITION * conditions.len();
+    let mut inline = [0; 2048];
+    let mut heap;
+    let batch = if size <= inline.len() {
+        &mut inline[..size]
+    } else {
+        heap = vec![0; size];
+        &mut heap
+    };
+    let (index_bytes, condition_bytes) = batch.split_at_mut(index_len);
+
+    let mut records = &mut *index_bytes;
     for index in indexes {
-        index_bytes.push(u8::from(index.unique) | (u8::from(index.is_vector()) << 1));
-        index_bytes.extend(name_id(&mut names, &index.name).to_le_bytes());
-        index_bytes.extend(((index.fields.len() as u64) * 8).to_le_bytes());
-        for field in &index.fields {
-            index_bytes.extend(name_id(&mut names, &field.name).to_le_bytes());
+        let width = 8 * index.fields.len();
+        let (record, rest) = records.split_at_mut(HEADER + width);
+        records = rest;
+        let estimate = estimates.get(&index.name);
+        record[0] = u8::from(index.unique) | (u8::from(index.is_vector()) << 1)
+            | (u8::from(estimate.is_some()) << 2);
+        record[1..9].copy_from_slice(&estimate.copied().unwrap_or(0).to_le_bytes());
+        record[9..HEADER].copy_from_slice(&(width as u64).to_le_bytes());
+        for (field, slot) in index.fields.iter().zip(record[HEADER..].chunks_exact_mut(8)) {
+            slot.copy_from_slice(&field_id(conditions, &field.name).to_le_bytes());
         }
     }
-    let mut condition_bytes = Vec::with_capacity(conditions.len() * 10);
-    for condition in conditions {
-        condition_bytes.extend(name_id(&mut names, &condition.field_name).to_le_bytes());
-        condition_bytes.push(op_tag(condition.op));
-        condition_bytes.push(condition.array_op.map_or(0, op_tag));
-    }
-    let mut estimate_bytes = Vec::with_capacity(estimates.len() * 16);
-    for (name, count) in estimates {
-        estimate_bytes.extend(name_id(&mut names, name).to_le_bytes());
-        estimate_bytes.extend(count.to_le_bytes());
+    for (condition, slot) in conditions.iter().zip(condition_bytes.chunks_exact_mut(CONDITION)) {
+        slot[..8].copy_from_slice(&field_id(conditions, &condition.field_name).to_le_bytes());
+        slot[8] = op_tag(condition.op);
+        slot[9] = condition.array_op.map_or(0, op_tag);
     }
 
     let mut selected = 0;
     let mut wide = 0;
-    // The three borrowed byte views are immutable for the entire call.
+    // Both views borrow the same batch for the entire call.
     let valid = unsafe {
         vive_rank_select(
             index_bytes.as_ptr(), index_bytes.len(),
             condition_bytes.as_ptr(), condition_bytes.len(),
-            estimate_bytes.as_ptr(), estimate_bytes.len(),
             &mut selected, &mut wide,
         )
     };
