@@ -67,26 +67,29 @@ private def collect (scope : Condition) (uses : Targets) : Statement → Targets
 
 private def targets (lines : List Statement) : Targets := lines.foldl (collect .always) {}
 
-private def write (uses : Targets) (scope : Condition) : Statement → String
-  | .text s => s
-  | .jump name => "goto " ++ name ++ ";"
+private def write (uses : Targets) (scope : Condition) (out : String) : Statement → String
+  | .text s => out ++ s
+  | .jump name => out ++ "goto " ++ name ++ ";"
   | .mark name => match uses[name]? with
-    | none => ""
+    | none => out
     | some cond =>
-      if cond == .always || cond == scope then name ++ ":"
-      else "#if " ++ cond.code ++ "\n" ++ name ++ ":\n#endif\n"
-  | .append l r => write uses scope l ++ write uses scope r
+      if cond == .always || cond == scope then out ++ name ++ ":"
+      else out ++ "#if " ++ cond.code ++ "\n" ++ name ++ ":\n#endif\n"
+  | .append l r => write uses scope (write uses scope out l) r
   | .whenTarget test y =>
-    "\n#if " ++ test ++ "\n" ++ write uses (scope.under test true) y ++ "\n#endif"
+    write uses (scope.under test true) (out ++ "\n#if " ++ test ++ "\n") y ++ "\n#endif"
   | .target test y n =>
-    "\n#if " ++ test ++ "\n" ++ write uses (scope.under test true) y ++
-      "\n#else\n" ++ write uses (scope.under test false) n ++ "\n#endif"
+    let out := write uses (scope.under test true) (out ++ "\n#if " ++ test ++ "\n") y
+    write uses (scope.under test false) (out ++ "\n#else\n") n ++ "\n#endif"
 
 /-- Each retained jump has a label under exactly the configurations where it
     is referenced. Omitting a label never removes its underlying statement. -/
 def renderLines (lines : List Statement) : String :=
   let uses := targets lines
-  String.intercalate "\n" (lines.map (write uses .always))
+  match lines with
+  | [] => ""
+  | first :: rest =>
+    rest.foldl (fun out line => write uses .always (out ++ "\n") line) (write uses .always "" first)
 
 private def Condition.holds (features : String → Bool) : Condition → Bool
   | .always => true
