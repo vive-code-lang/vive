@@ -20,8 +20,8 @@ private theorem kept_at {proc : CheckedProc} {i pc yes no : Nat} {op : Op}
   simpa [same,keeps] using (Array.all_eq_true.mp all) pc bound
 
 theorem untouched_on_edge {op : Op} {i : Nat} (kept : untouched i op = true) (ok : Bool) :
-    ∃ changed, Range.writtenSlots ok op = some changed ∧ i ∉ changed := by
-  cases op <;> cases ok <;> simp_all [untouched,Range.writtenSlots,List.contains_iff_mem]
+    ∃ changed, Range.writtenSlots ok op = some changed ∧ i ∉ changed :=
+  Range.preservesSlot_on_edge kept ok
 
 /-- A selected input retains its actual slot value and occupancy on every
     reachable reference-machine visit. A returning call may replace all

@@ -109,9 +109,6 @@ private theorem set_preserves (keep : At s i) (assign : i = d → Fits v) :
     exact keep w read
 
 
-private def elsewhere (i : Nat) (op : Op) :=
-  [true,false].all fun ok => (Range.writtenSlots ok op).any fun changed => !changed.contains i
-
 private def smallScalar : ScalarInstr → Bool
   | .bits .binary32 _ => true
   | _ => false
@@ -139,7 +136,7 @@ private def keeps (narrow : List Nat) (callee : String → Bool) (i : Nat) (op :
   | .byteStore .. => true
   | .call name _ actual windows =>
     !actual.contains i || (actual == [i] && windows.isEmpty && callee name)
-  | _ => elsewhere i op
+  | _ => Range.preservesSlot i op
 
 private def allowed (proc : CheckedProc) (narrow : List Nat) (callee : String → Bool) (i : Nat) :=
   proc.code.all fun
@@ -151,16 +148,12 @@ private theorem at_pc {proc : CheckedProc} {pc yes no : Nat} (closed : allowed p
   obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
   simpa [same] using Array.all_eq_true.mp closed pc bound
 
-private theorem unchanged (raw : runOp policy s m op = .ok out) (known : elsewhere i op = true)
+private theorem unchanged (raw : runOp policy s m op = .ok out) (known : Range.preservesSlot i op = true)
     (old : At s i) : At out.slots i := by
-  have edge := List.all_eq_true.mp known out.ok (by cases out.ok <;> simp)
-  cases found : Range.writtenSlots out.ok op with
-  | none => simp [found] at edge
-  | some changed =>
-    have away : i ∉ changed := by simpa [found,List.contains_iff_mem] using edge
-    intro w read
-    rw [Range.reference_writes raw found i away] at read
-    exact old _ read
+  obtain ⟨changed,found,away⟩ := Range.preservesSlot_on_edge known out.ok
+  intro w read
+  rw [Range.reference_writes raw found i away] at read
+  exact old _ read
 
 private theorem lane_fits (b : UInt8) {n : Nat} (count : n ≤ 24) :
     (b.toNat <<< n) % 2^64 < 2^32 := by
@@ -350,7 +343,7 @@ private def writes : Op → Option (List Nat)
 
 private theorem not_written (known : writes op = some dsts) (away : i ∉ dsts) :
     keeps narrow f i op = true := by
-  cases op <;> simp_all [writes,keeps,elsewhere,Range.writtenSlots,List.contains_iff_mem] <;>
+  cases op <;> simp_all [writes,keeps,Range.preservesSlot,Range.writtenSlots,List.contains_iff_mem] <;>
     subst dsts <;> simp_all
 
 private def inputs : Op → List Nat
