@@ -88,13 +88,6 @@ theorem checked_call_loans (d : Proc) (indices : List Nat) (args : List (Nat × 
   · exact Loan.compatible_reborrow (parents _ _ same (actual_isByte ca.2) (actual_isByte cb.2))
       (inheritLoan a ha x left) (inheritLoan b hb y right)
 
-/-- A transfer between two byte parameters inherits separation when its destination
-    is exclusive. Using the same mutable parameter twice gives no such fact. -/
-def separateArgs (d : Proc) (src dst : Nat) : Bool :=
-  match d.args[src]?, d.args[dst]? with
-  | some a, some b => src != dst && a.ty.isByteView && b.ty == .mutbytes
-  | _, _ => false
-
 /-- Admitted whole arguments, including reborrowed windows, have compatible loans.
     Every in-bounds pair of subranges selected for a transfer is therefore disjoint. -/
 theorem separateArgs_subspans (d : Proc) (frame : Nat → View) {s t : Span}
