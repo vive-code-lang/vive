@@ -70,11 +70,11 @@ for kind, bits in patterns.items():
 
 header = "import storage\n"
 def operation(kind, src):
-    return f"proc bad in v:buffer<{kind}> src:slice<{src}> ok = v err = v\n  buffer.extend_from_slice v src ?\n  return ok\nend\n"
+    return f"proc bad in v:buffer<{kind}> src:slice<{src}> ok = err =\n  buffer.extend_from_slice v src ?\n  return ok\nend\n"
 
-call = "proc helper in v:buffer<word> src:slice<word> ok = v err = v\n  buffer.extend_from_slice v src ?\n  return ok\nend\n"
+call = "proc helper in v:buffer<word> src:slice<word> ok = err =\n  buffer.extend_from_slice v src ?\n  return ok\nend\n"
 def alias(instruction):
-    return ("proc bad in v:buffer<word> ok = v err = v\n"
+    return ("proc bad in v:buffer<word> ok = err =\n"
             "  locals root:ref<buffer<word>> view:slice<word>\n"
             "  ref.local root v\n  slice.open view root 0 0 else bad_root\n"
             f"  {instruction} else bad_view\n  drop view\n  drop root\n  return ok\n"

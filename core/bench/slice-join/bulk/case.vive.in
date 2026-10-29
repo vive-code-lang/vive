@@ -22,7 +22,7 @@ discard:
   return err
 end
 
-private proc write_words in out:mutbytes offset:word vec:buffer<@T@> ok = err =
+private proc write_words in out:mutbytes offset:word vec:buffer<@T@> ok out offset err out offset
   locals i:word at:word bits:word item:@T@
   buffer.len i vec
 drain:
