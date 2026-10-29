@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../avutil/scanf_integer.vive
+import ../../../core/std/ascii_prefix.vive
+
+proc scc_probe in decoded:bytes signature:bytes maximum:word score?:word ok = score err =
+  locals equal:word
+  set equal 0
+  call ascii_prefix decoded 0 signature 0 equal ?
+  select.eq score equal 1 maximum 0
+  return ok
+end
+
+private proc scc_integer in line:bytes at:word prior:word next:word signed:word effect:word ok = err =
+  locals raw:word end:word
+  set raw 0
+  set end at
+  call ff_avscan_decimal line at prior end raw effect ?
+  set next end
+  sext signed raw 32
+  return ok
+end
+
+# Timestamp fields use FFmpeg's own %d conversion. The third separator is
+# a nonempty scanset of colons or semicolons, not a drop-frame time formula.
+proc scc_time in line:bytes previous:word valid?:word stamp?:word delta?:word effect?:word ok = valid stamp delta effect err =
+  locals i:word j:word at:word c:word h:word m:word s:word f:word one:word two:word status:word time:word n:word
+  set i 0
+  set j 0
+  set h 0
+  set m 0
+  set s 0
+  set f 0
+  set status 0
+  set one 0
+  set two 0
+  bytes.len n line
+  lt 13 n else ignored
+  call scc_integer line 0 0 i h status ?
+  lt 0 i else ignored
+  bytes.load c line i else ignored
+  eq c 58 else ignored
+  add at i 1
+  call scc_integer line at status j m one ?
+  set status one
+  lt at j else ignored
+  bytes.load c line j else ignored
+  eq c 58 else ignored
+  add at j 1
+  call scc_integer line at status i s two ?
+  set status two
+  lt at i else ignored
+  set at i
+separator: bytes.load c line at else ignored
+  eq c 58 -> sep semi
+semi: eq c 59 -> sep frame
+sep: add at at 1
+  jump separator
+frame: lt i at else ignored
+  call scc_integer line at status j f one ?
+  set status one
+  lt at j else ignored
+  mul time h 3600
+  mul m m 60
+  add time time m
+  add time time s
+  mul time time 1000
+  mul f f 33
+  add time time f
+  set stamp time
+  sub delta time previous
+  set valid 1
+  set effect status
+  return ok
+ignored: set valid 0
+  set stamp 0
+  set delta 0
+  set effect status
+  return ok
+end
+
+# The original byte converter accepts every byte, including non-hex input.
+private proc scc_nibble in c:word value:word ok = err =
+  lt c 97 -> uppercase lower
+lower: sub value c 87
+  jump finish
+uppercase: lt c 65 -> digit upper
+upper: sub value c 55
+  jump finish
+digit: sub value c 48
+finish: and value value 255
+  return ok
+end
+
+private proc scc_pair in text:bytes at:word byte:word ok = err =
+  locals c:word hi:word lo:word p:word
+  set hi 0
+  set lo 0
+  bytes.load c text at ?
+  call scc_nibble c hi ?
+  add p at 1
+  bytes.load c text p ?
+  call scc_nibble c lo ?
+  shl hi hi 4
+  or byte hi lo
+  and byte byte 255
+  return ok
+end
+
+# One original queue event. At a split the same word starts the next event.
+proc scc_words in line:bytes start:word dst:mutbytes next?:word used?:word split?:word ok = next used split err =
+  locals limit:word n:word p:word token:word end:word c:word first:word second:word at:word bytes:word past:word save:word look:word
+  bytes.len limit line
+  bytes.len n dst
+  le 4095 n ?
+  set p start
+  set bytes 0
+  set first 0
+  set second 0
+words: lt bytes 4095 else done
+space: lt p limit else done
+  bytes.load c line p ?
+  eq c 32 -> advancing token_start
+advancing: add p p 1
+  jump space
+token_start: set token p
+walk: add p p 1
+  lt p limit else last
+  bytes.load c line p ?
+  eq c 32 -> delimiter walk
+last: set end p
+  set save p
+  jump word_size
+delimiter: set end p
+  add save p 1
+word_size: sub past end token
+  le 4 past else done
+  call scc_pair line token first ?
+  add at token 2
+  call scc_pair line at second ?
+  lt 12 bytes else write
+  eq first 148 else write
+  eq second 32 else write
+  bytes.read look line save u32be else write
+  or look look 32
+  eq look 0x39343263 -> boundary write
+write: bytes.write dst bytes u8 252 ?
+  add at bytes 1
+  bytes.write dst at u8 first ?
+  add at at 1
+  bytes.write dst at u8 second ?
+  add bytes bytes 3
+  set p save
+  jump words
+boundary: set next token
+  set used bytes
+  set split 1
+  return ok
+done: set next limit
+  set used bytes
+  set split 0
+  return ok
+end
+
+proc scc_split in pos:word ts:word bytes:word nextpos?:word nextpts?:word duration?:word ok = nextpos nextpts duration err =
+  locals d:word
+  mul d bytes 11
+  add nextpos pos bytes
+  add nextpts ts d
+  set duration d
+  return ok
+end

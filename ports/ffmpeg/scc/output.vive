@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../avutil/decimal.vive
+import ../../../core/std/signed_divmod.vive
+
+private proc scc_field in out:mutbytes pos:word val:word next:word ok = err =
+  locals sign:word mag:word p:word end?:word
+  shr sign val 63
+  set p pos
+  set mag val
+  eq sign 0 -> positive negative
+negative: sub mag 0 val
+  jump emit
+positive: lt val 10 else emit
+  bytes.write out p u8 48 ?
+  add p p 1
+emit: call ff_decimal out p mag sign end ?
+  set next end
+  return ok
+end
+
+# C narrows minutes and seconds to an int before taking their signed remainder.
+proc scc_stamp in out:mutbytes pts:word oldh:word oldm:word olds:word oldf:word inside:word length?:word h?:word m?:word s?:word f?:word close?:word ok = length h m s f close err =
+  locals hd?:word md?:word sd?:word msec?:word q1?:word mm?:word q2?:word ss?:word fd?:word r1?:word r2?:word r3?:word
+  locals hours:word minutes:word seconds:word changed:word cursor:word p:word
+  call signed_divmod pts 3600000 hd r1 ?
+  call signed_divmod pts 60000 md r2 ?
+  call signed_divmod pts 1000 sd msec ?
+  sext hours hd 32
+  sext minutes md 32
+  sext seconds sd 32
+  call signed_divmod minutes 60 q1 mm ?
+  call signed_divmod seconds 60 q2 ss ?
+  call signed_divmod msec 33 fd r3 ?
+  set changed 1
+  eq hours oldh else publish
+  eq mm oldm else publish
+  eq ss olds else publish
+  eq fd oldf else publish
+  set changed 0
+publish: eq inside 0 else continuation
+  bytes.write out 0 u8 10 ?
+  set cursor 1
+  set p 0
+  call scc_field out cursor hours p ?
+  bytes.write out p u8 58 ?
+  add cursor p 1
+  call scc_field out cursor mm p ?
+  bytes.write out p u8 58 ?
+  add cursor p 1
+  call scc_field out cursor ss p ?
+  bytes.write out p u8 58 ?
+  add cursor p 1
+  call scc_field out cursor fd p ?
+  bytes.write out p u8 9 ?
+  add cursor p 1
+  jump finished
+continuation: set cursor 0
+finished: set length cursor
+  set h hours
+  set m mm
+  set s ss
+  set f fd
+  set close changed
+  return ok
+end
+
+private proc scc_hex in c:word digit:word ok = err =
+  lt c 10 -> number letter
+number: add digit c 48
+  return ok
+letter: add digit c 87
+  return ok
+end
+
+# Scan complete 3-byte EIA-608 entries; paired padding and other types are ignored.
+proc scc_word in data:bytes start:word pts:word count:word out:mutbytes next?:word found?:word space?:word nextcount?:word ok = next found space nextcount err =
+  locals p:word n:word left:word flags:word i:word a:word b:word hi:word lo:word ch:word
+  eq pts 0x8000000000000000 -> missing input
+input: bytes.len n data
+  set p start
+  set ch 0
+loop: le p n else done
+  sub left n p
+  le 3 left else done
+  bytes.load flags data p ?
+  add i p 1
+  bytes.load a data i ?
+  add i i 1
+  bytes.load b data i ?
+  add p p 3
+  eq flags 252 else loop
+  eq a 128 -> padding emit
+padding: eq b 128 -> loop emit
+emit: shr hi a 4
+  and lo a 15
+  call scc_hex hi ch ?
+  bytes.write out 0 u8 ch ?
+  call scc_hex lo ch ?
+  bytes.write out 1 u8 ch ?
+  shr hi b 4
+  and lo b 15
+  call scc_hex hi ch ?
+  bytes.write out 2 u8 ch ?
+  call scc_hex lo ch ?
+  bytes.write out 3 u8 ch ?
+  set next p
+  set found 1
+  and i count 0xffffffff
+  sub i i 1
+  lt i 0x7fffffff -> has_space no_space
+has_space: set space 1
+  jump advance
+no_space: set space 0
+advance: add i count 1
+  sext nextcount i 32
+  return ok
+missing: set next start
+  set found 2
+  set space 0
+  set nextcount count
+  return ok
+done: set next n
+  set found 0
+  set space 0
+  set nextcount count
+  return ok
+end

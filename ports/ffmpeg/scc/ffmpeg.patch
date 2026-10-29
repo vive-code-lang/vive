@@ -1,0 +1,69 @@
+--- a/configure
++++ b/configure
+@@ -278,6 +278,7 @@
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
++  --enable-libvive-scc     use checked Vive Scenarist captions demuxer and muxer [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+@@ -2085,6 +2086,7 @@
+     libsmbclient
+     libsnappy
+     libsoxr
++    libvive_scc
+     libspeex
+     libsrt
+     libssh
+@@ -7371,6 +7373,8 @@
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
++enabled libvive_scc && { require libvive_scc vive_scc.h vive_scc_probe -lvive_scc;
++                         avformat_extralibs="$avformat_extralibs libvive_scc_extralibs"; }
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
+ enabled libsrt            && require_pkg_config libsrt "srt >= 1.3.0" srt/srt.h srt_socket
+--- a/libavformat/sccdec.c
++++ b/libavformat/sccdec.c
+@@ -30,6 +30,9 @@
+     FFDemuxSubtitlesQueue q;
+ } SCCContext;
+ 
++#if CONFIG_LIBVIVE_SCC
++#include <scc_input.h>
++#else
+ static int scc_probe(const AVProbeData *p)
+ {
+     char buf[18];
+@@ -147,6 +150,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const FFInputFormat ff_scc_demuxer = {
+     .p.name         = "scc",
+     .p.long_name    = NULL_IF_CONFIG_SMALL("Scenarist Closed Captions"),
+--- a/libavformat/sccenc.c
++++ b/libavformat/sccenc.c
+@@ -31,6 +31,9 @@
+     int n;
+ } SCCContext;
+ 
++#if CONFIG_LIBVIVE_SCC
++#include <scc_output.h>
++#else
+ static int scc_write_header(AVFormatContext *avf)
+ {
+     SCCContext *scc = avf->priv_data;
+@@ -100,6 +103,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const FFOutputFormat ff_scc_muxer = {
+     .p.name           = "scc",
+     .p.long_name      = NULL_IF_CONFIG_SMALL("Scenarist Closed Captions"),
