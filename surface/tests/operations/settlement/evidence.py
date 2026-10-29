@@ -23,8 +23,8 @@ def validate(record, *, generation=False, planned=False, ambient=False, ambient_
         assert generation and planned and not ambient
         expected_kind='internal declared-word generation plan'
     if source:
-        assert source in ('inferred','explicit','generation') and planned and not ambient and not declared_results
-        assert generation==(source=='generation')
+        assert source in ('inferred','explicit','generation','ambient') and planned and not declared_results
+        assert generation==(source=='generation') and ambient==(source=='ambient')
         expected_kind='experimental nested source: '+source
     assert record['source_kind']==expected_kind+(' (forced helper refusal)' if ambient_refusal else '')
     fixtures=HERE/'generation' if generation else HERE

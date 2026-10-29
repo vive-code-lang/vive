@@ -24,15 +24,15 @@ def main():
     parser.add_argument('--ambient',action='store_true',help='retain Settled across a public read-only test helper; uses the original settlement receiver')
     parser.add_argument('--ambient-refusal',action='store_true',help='force the read-only helper to take its declared err exit')
     parser.add_argument('--declared-results',action='store_true',help='qualify declared word order and exact transfer with the generation receiver')
-    parser.add_argument('--source',choices=('inferred','explicit','generation'),help='parse an isolated experimental source candidate; public loader remains closed')
+    parser.add_argument('--source',choices=('inferred','explicit','generation','ambient'),help='parse an isolated experimental source candidate; public loader remains closed')
     args=parser.parse_args()
     if args.ambient and args.generation: parser.error('--ambient and --generation are separate receivers')
     if args.ambient_refusal and not args.ambient: parser.error('--ambient-refusal requires --ambient')
     if args.declared_results and not (args.planned and args.generation):
         parser.error('--declared-results requires --planned --generation')
-    if args.source and (not args.planned or args.ambient or args.declared_results or
-                        args.generation != (args.source=='generation')):
-        parser.error('--source requires --planned and its matching generation profile, without ambient/declared-results')
+    if args.source and (not args.planned or args.declared_results or
+                        args.generation != (args.source=='generation') or args.ambient != (args.source=='ambient')):
+        parser.error('--source requires --planned and matching generation/ambient profile, without declared-results')
     out=args.artifacts.resolve(); out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
@@ -48,9 +48,9 @@ def main():
         source_revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
         core_tools_built_from=tools,working_changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines(),
         commands=[],observations={})
-    if args.ambient_refusal: report['source_kind']+=' (forced helper refusal)'
     if args.declared_results: report['source_kind']='internal declared-word generation plan'
     if args.source: report['source_kind']='experimental nested source: '+args.source
+    if args.ambient_refusal: report['source_kind']+=' (forced helper refusal)'
     cases=json.loads((fixtures/'cases.json').read_text())
 
     def save():
