@@ -1,0 +1,16 @@
+import protocol.vive
+
+private proc finish in slot:slice<word> late:LateAck@slot notice:Receipt<Ack>@slot reused?:word ok slot reused err slot late
+  locals done:Settled@slot next:Ready@slot size:word
+  call late_ack slot late notice done ?
+  set reused 0
+  call fixture_measure_root slot size -> measured measured
+measured:
+  drop size
+  call recycle slot done next else finished
+  call close_ready slot next -> reusable reusable
+reusable:
+  set reused 1
+finished:
+  return ok
+end

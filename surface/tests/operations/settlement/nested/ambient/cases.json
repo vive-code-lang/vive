@@ -1,0 +1,173 @@
+{
+  "status": "preimplementation ambient-duty and signature-edit holdout",
+  "plan": {
+    "operation": "late_ack",
+    "arms": {
+      "ok": [
+        {
+          "set": "reused",
+          "value": 0
+        },
+        {
+          "call": "fixture_measure_root",
+          "actuals": {
+            "slot": "slot",
+            "size": "size"
+          },
+          "ok": [
+            {
+              "drop": "size"
+            },
+            {
+              "call": "recycle",
+              "actuals": {
+                "slot": "slot",
+                "done": "done",
+                "next": "next"
+              },
+              "ok": [
+                {
+                  "call": "close_ready",
+                  "actuals": {
+                    "slot": "slot",
+                    "ready": "next"
+                  },
+                  "ok": [
+                    {
+                      "set": "reused",
+                      "value": 1
+                    },
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "reused"
+                      ]
+                    }
+                  ],
+                  "err": [
+                    {
+                      "set": "reused",
+                      "value": 1
+                    },
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "reused"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "err": [
+                {
+                  "return": "ok",
+                  "roles": [
+                    "reused"
+                  ]
+                }
+              ]
+            }
+          ],
+          "err": [
+            {
+              "drop": "size"
+            },
+            {
+              "call": "recycle",
+              "actuals": {
+                "slot": "slot",
+                "done": "done",
+                "next": "next"
+              },
+              "ok": [
+                {
+                  "call": "close_ready",
+                  "actuals": {
+                    "slot": "slot",
+                    "ready": "next"
+                  },
+                  "ok": [
+                    {
+                      "set": "reused",
+                      "value": 1
+                    },
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "reused"
+                      ]
+                    }
+                  ],
+                  "err": [
+                    {
+                      "set": "reused",
+                      "value": 1
+                    },
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "reused"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "err": [
+                {
+                  "return": "ok",
+                  "roles": [
+                    "reused"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "err": [
+        {
+          "return": "err",
+          "roles": [
+            "late"
+          ]
+        }
+      ]
+    }
+  },
+  "expected_contract": {
+    "entry": [
+      "slot",
+      "late",
+      "notice"
+    ],
+    "ok": [
+      "slot",
+      "reused"
+    ],
+    "err": [
+      "slot",
+      "late"
+    ]
+  },
+  "receiver": "../../cases.json",
+  "signature_edit": {
+    "procedure": "fixture_measure_root",
+    "new_formal": "stamp",
+    "type": "word",
+    "entry": false,
+    "ok": true,
+    "err": true,
+    "value": 37,
+    "old_actual_map": "reject missing checked formal",
+    "new_actual_without_discharge": "reject unreturned live role",
+    "explicitly_bind_and_drop": "admit with the unchanged outer contract"
+  },
+  "renamed_formals": {
+    "slot": "view",
+    "size": "count"
+  },
+  "invalid_provider": "fresh query must reject after a prior successful query",
+  "same_path_requeries": true,
+  "private_constructor_grant": false,
+  "limits": "One same-root read while Settled stays live, plus fresh metadata edits; no arbitrary root mutation or whole-program proof. Independent original receiver stays unchanged."
+}
