@@ -1,0 +1,124 @@
+{
+  "status": "frozen before nested literal/exchange implementation",
+  "source": "literal-exchange.vive",
+  "legacy_controls": "../../../../composition/continuation-source.json",
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "helper": "proc fixture_choice in slot:slice<word> ok slot err slot\n  return ok\nend\n",
+  "expected": {
+    "entry": [
+      "slot",
+      "both",
+      "notice"
+    ],
+    "ok": [
+      "slot",
+      "observed",
+      "late"
+    ],
+    "err": [
+      "slot",
+      "both"
+    ]
+  },
+  "refusals": [
+    {
+      "id": "hidden-literal-shadow",
+      "old": "observed := 777;",
+      "new": "value := 777;",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "literal-is-not-returned-duty",
+      "old": "return (observed, late);",
+      "new": "return (observed, late, value);",
+      "code": "S_TREE_RETURN"
+    },
+    {
+      "id": "missing-literal",
+      "old": "value:0",
+      "new": "",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "resource-is-not-literal",
+      "old": "value:0",
+      "new": "value:0, both:0",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "duplicate-literal",
+      "old": "value:0",
+      "new": "value:0, value:1",
+      "code": "S_DUPLICATE"
+    },
+    {
+      "id": "too-large-literal",
+      "old": "value:0",
+      "new": "value:4294967296",
+      "code": "S_TREE_WORD"
+    },
+    {
+      "id": "negative-literal",
+      "old": "value:0",
+      "new": "value:-1",
+      "code": "S_TREE_WORD"
+    },
+    {
+      "id": "literal-expression",
+      "old": "value:0",
+      "new": "value:1+1",
+      "code": "S_TREE_WORD"
+    },
+    {
+      "id": "implicit-exchange-refusal",
+      "old": "exchange(data, 0, observed) else {}",
+      "new": "exchange(data, 0, observed);",
+      "code": "S_TREE_POLICY"
+    },
+    {
+      "id": "unhandled-exchange-refusal",
+      "old": "exchange(data, 0, observed) else {}",
+      "new": "exchange(data, 0, observed) else { drop(late); }",
+      "code": "S_TREE_POLICY"
+    },
+    {
+      "id": "exchange-released-buffer",
+      "old": "exchange(data, 0, observed) else {}\n    drop(data);",
+      "new": "drop(data);\n    exchange(data, 0, observed) else {}",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "exchange-unavailable-word",
+      "old": "exchange(data, 0, observed)",
+      "new": "exchange(data, 0, absent)",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "exchange-opaque-duty",
+      "old": "exchange(data, 0, observed)",
+      "new": "exchange(late, 0, observed)",
+      "code": "S_TREE_BIND"
+    },
+    {
+      "id": "oversized-exchange-index",
+      "old": "exchange(data, 0, observed)",
+      "new": "exchange(data, 4294967296, observed)",
+      "code": "S_TREE_WORD"
+    },
+    {
+      "id": "missing-backing-release",
+      "old": "    drop(data);\n",
+      "new": "",
+      "code": "S_TREE_RETURN"
+    }
+  ],
+  "holdouts": [
+    "No source/provider mutation in parse or repeated elaboration",
+    "Hidden literal operands count toward 256 complete frame slots",
+    "Fresh word exit-mask changes refuse specialization",
+    "Both initial exits dispose hidden operands exactly once before nested work",
+    "Exchange preserves explicit continuation on its own ordinary refusal",
+    "Native receiver includes denied allocation, stale notice and generation exhaustion",
+    "Public loader, API and host routes unchanged until separate admission"
+  ]
+}

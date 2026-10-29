@@ -1,0 +1,9 @@
+module completion;
+finish = core.target_first(value:0) {
+  fixture_choice() both {
+    observed := 777;
+    exchange(data, 0, observed) else {}
+    drop(data);
+    return (observed, late);
+  }
+}
