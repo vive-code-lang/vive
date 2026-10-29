@@ -46,7 +46,7 @@ groups=corpus(out/'corpus.bin')
 rustc=os.environ.get('RUSTC','rustc')
 version=run([rustc,'--version']).strip();assert version.startswith('rustc 1.88.0 ')
 run([rustc,'--edition=2021','-O',HERE/'stock.rs','-o',out/'stock'])
-stock=run([out/'stock',out/'corpus.bin',out/'oracle.bin']).strip()
+stock=run([out/'stock',out/'corpus.bin',out/'oracle.bin',out/'reference-cases.tsv']).strip()
 source=HERE/'client.vive';bins=issuer/'.lake/build/bin'
 checked=run([bins/'vive','check',source]);(out/'checked.stdout').write_text(checked)
 cc=os.environ.get('CC','clang-18')
@@ -61,6 +61,7 @@ for name in ('scan','owned'):
     run([cc,*flags,'-I',CORE/'bench/owned-vector','-c',path,'-o',out/(name+'.o')])
 run([cc,*flags,HERE/'native.c',out/'scan.o',out/'owned.o','-o',out/'native'])
 native=run([out/'native',out/'corpus.bin',out/'oracle.bin']).strip()
+reference=run(['lean','--run',HERE/'Reference.lean',source,out/'reference-cases.tsv']).strip()
 bad=out/'forge.vive'
 bad.write_text('import '+os.path.relpath(CORE/'std/utf8.vive',out)+"""
 proc bad in value:PackedBytes text?:Utf8String ok text err value
@@ -74,5 +75,5 @@ for name,args in [('check',[bins/'vive','check',bad]),('export',[bins/'nativeC',
     assert result.returncode==1 and 'private' in result.stderr.lower(),(name,result.stderr)
     reject[name]=result.stderr
 q=dict(source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
-       rust=version,groups=groups,rust_report=stock,native_report=native,checked=checked.strip(),refusals=reject)
+       rust=version,groups=groups,rust_report=stock,native_report=native,reference=reference,checked=checked.strip(),refusals=reject)
 (out/'qualification.json').write_text(json.dumps(q,indent=2)+'\n');print(q)
