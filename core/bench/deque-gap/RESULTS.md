@@ -26,3 +26,16 @@ The current revision is `cd8f9ab` with the growth implementation from `6474bcb`;
 | 65,536 | Owner | 1/4 | 1.018 [0.994–1.030] | 1.167 [1.142–1.184] | 0.962 [0.953–0.981] |
 | 65,536 | Owner | 1/2 | 0.992 [0.978–1.009] | 1.133 [1.107–1.149] | 1.063 [1.053–1.081] |
 | 65,536 | Owner | 3/4 | 0.974 [0.963–0.997] | 1.142 [1.108–1.167] | 1.080 [1.043–1.093] |
+
+## Outlining checked storage relocation with Clang 18
+
+The same library and callers ran with the compiler at `ee7c677e` and `60ff081f`. The latter keeps a worker that reserves and relocates the same backing out of the hot loop on optimized x86-64 Clang. Each workload fills a deque with 65,536 items, rotates half of them, appends one item, drains alternating ends and releases the container. The C++20 control uses libstdc++ `std::deque`. All three programs used Clang 18.1.3 with `-O3 -march=x86-64-v3` on an Intel Xeon Platinum 8573C.
+
+| Element | Link order | Previous Vive (µs) | Outlined Vive (µs) | C++ (µs) | Paired Vive / C++ |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Word | Driver first | 428.4 | 265.3 | 278.6 | 0.943 |
+| Word | Worker first | 432.8 | 265.8 | 279.3 | 0.951 |
+| Owned word pair | Driver first | 2,571.5 | 2,265.5 | 2,627.9 | 0.860 |
+| Owned word pair | Worker first | 2,585.1 | 2,273.8 | 2,667.3 | 0.865 |
+
+Each row covers all six program orders. Every accepted batch spent at least 98% of its elapsed interval on CPU, with zero busy ticks on the parked sibling. Twenty-four of 25 groups passed. The ratios are medians of within-group ratios. The complete word workload executed 7,255,328, 4,732,191 and 3,258,405 guest instructions for previous Vive, outlined Vive and C++ respectively. The owned workload executed 28,950,157, 26,754,714 and 31,572,450. [All samples, including pilots and the rejected group](results/clang-storage-relocation.tsv)
