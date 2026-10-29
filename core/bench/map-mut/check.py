@@ -22,7 +22,9 @@ def tape(rows):
 missing=2**64-1
 cases=sorted({(cap,n,salt,limit,mode,change)
               for n in (0,1,3,8,17,31)
-              for cap,salt,limit,mode,change in product({0,n,64},(0,1,11,31),{0,1,3,n,n+1},range(2),range(3))})
+              for cap,salt,limit,mode,change in product({0,n,64},(0,1,11,31),{0,1,3,n,n+1},range(2),range(3))} |
+             {(4*n,n,11,limit,mode,change) for n in (63,64,65,127,128,129)
+              for limit,mode,change in product((n-2,n+1),range(2),(1,2))})
 rustc=os.environ['RUSTC'];rust=run([rustc,'--version']).strip()
 assert rust.startswith('rustc 1.88.0 ')
 run([rustc,'--edition=2021','-O',here/'stock.rs','-o',out/'stock'])

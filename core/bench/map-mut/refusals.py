@@ -21,6 +21,15 @@ end"""),
   unpack entry old
   return ok
 end"""),
+ 'advance_open':("'iter' is not definitely live","""proc bad in iter:HashMapIterMut<word,word,MapOnlyValues> first?:HashMapMutEntry<word,word,MapOnlyValues> v?:word second?:HashMapMutEntry<word,word,MapOnlyValues> w?:word ok first v second w err iter
+  call map_iter_mut_next<word,word,MapOnlyValues> iter first v else empty
+  call map_iter_mut_next<word,word,MapOnlyValues> iter second w else restore
+  return ok
+restore:
+  call map_iter_mut_put<word,word,MapOnlyValues> first v iter else restore
+empty:
+  return err
+end"""),
  'abandon':('resource',"""proc bad in entry:HashMapMutEntry<word,owner,MapKeyValues> value:owner ok - err -
   drop value
   drop entry
