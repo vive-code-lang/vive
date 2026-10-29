@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "context-row-screen-complete-lexical-admission-review-next",
-    "summary": "D59/C58 unchanged. Direct lexical source and edited providers qualified;72/191tokens is only a local client result. Lossless context rows save23-33% offline; equal Core treatment leaves4.6% complete saving. Public format unchanged; admission/composition review next.",
+    "status": "lexical-module-integration-gated-native-replay-next",
+    "summary": "Internal default-off lexical module path passes nine new groups and626 total tests. Core handed back paired files for D60/C59; default/public admission awaits normal-tool/native qualification and paired review.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -306,8 +306,9 @@
       "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Review ordinary module admission for explicit lexical inputs and handler exits, preserving existing grammar and private/import boundaries",
-      "Coordinate paired spec handback before public admission; broaden checked handler composition without hiding context/implementation costs"
+      "Qualify the gated module route on fresh tools after Core call-resolver extraction",
+      "Process bounded read-only Opus admission review, reproduce findings and preserve old grammar/privacy",
+      "After qualified module and provider-edit receivers, deliberately publish D60/C59 with actual default-CLI acceptance/refusals and both generated readers"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -708,7 +709,7 @@
       }
     },
     "current_validation": {
-      "full_unit_tests": 617,
+      "full_unit_tests": 626,
       "paired_static": "passed",
       "qualification_source_and_tools": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
       "no_reader_changes": true
@@ -789,7 +790,24 @@
         "public_protocol": false,
         "authoring_trial": false,
         "minimum_gate_established": false
+      },
+      "module_integration": {
+        "proposal": "surface/tests/operations/whole_read/lexical/ADMISSION.md",
+        "corpus": "surface/tests/operations/whole_read/lexical/modules/cases.json",
+        "implementation": "8c8ff01f",
+        "tests": 9,
+        "default_admission": false,
+        "native_module_receiver": "pending",
+        "review": "read-only Opus5.5/max running; no paid authoring cohort"
       }
+    },
+    "shared_spec_ownership": {
+      "owner": "Shahzad/Codex",
+      "handoff_message": "1565262644649271367",
+      "ack_message": "1565266250022658079",
+      "current_edition": "D59/C58",
+      "next_edition": "D60/C59",
+      "status": "handed-back-for-qualified-lexical-admission"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

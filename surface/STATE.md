@@ -37,8 +37,9 @@ checks and 16 reader theme/viewport checks pass. Core's D57 exact-descriptor
 rules and reviewed `64c40a5e` inventory remain intact.
 
 Core handed back shared specs/atlas at `cc1dad12` for that edition, published at
-`79a79d79`. Shared paths are now back with Core; do not edit or rebuild them
-without a new handback. Preserve source/tool pins; this
+`79a79d79`. Core returned shared paths for D60/C59 in message `1565262644649271367`;
+Surface acknowledged in `1565266250022658079`. Surface now owns the paired
+spec/HTML, compatibility/CHANGES and reader/atlas paths for this admission slice. Preserve source/tool pins; this
 Surface change needs no Core source-lock refresh. No general owning host path,
 first-class linear-frame sum or physical adapter was added.
 
@@ -129,10 +130,13 @@ context after schema guidance. Equal Core treatment still leaves only about
 4.6% complete savings. Keep the public format unchanged: no agent comprehension
 or whole-agent win was measured. Read [the screen](authoring/operations/CONTEXT.md).
 Next review lexical source admission through the normal module path and broader
-checked handler composition. Shared paired paths still belong to Core; admission
-cannot be published without the paired review. Keep duties and complete inventory visible. Do not silently
-change existing initial-outcome returns or add automatic duty cleanup. All 617
-Surface tests pass after the context-row experiment. The bounded read-only Opus review is complete; see
+checked handler composition. Shared paired paths are now held by Surface for D60/C59; admission
+cannot be published without the paired review and actual normal-CLI receivers. Keep duties and complete inventory visible. Do not silently
+change existing initial-outcome returns or add automatic duty cleanup. All 626
+Surface tests pass after the gated lexical module integration at `8c8ff01f`.
+The internal flag remains default-off; no public CLI switch was added. Core
+call-resolution extraction is merged and fresh tools are building before native
+module qualification. A read-only Opus 5.5/max admission review is running. The bounded read-only Opus review is complete; see
 [disposition](tests/operations/whole_read/lexical/source/REVIEW.md). Start with the
 explicit selector and independent typed boundary; defer unconstrained entry-name
 inference. Expose resolved call bindings so ambient capture after provider edits
