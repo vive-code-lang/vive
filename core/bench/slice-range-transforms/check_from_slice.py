@@ -52,7 +52,9 @@ for kind,bits in patterns.items():
         if m: views.update({(1,m-1),(0,1)})
         for lo,count in sorted(views):
             intervals={(0,n),(0,count),(n,n),(n+1,n+1),(maximum,maximum),(1,0),(0,maximum)}
-            if n: intervals.update({(1,1+count),(n-1,n)})
+            if n:
+                intervals.add((n-1,n))
+                if count < maximum: intervals.add((1,1+count))
             for cap,interval in product(sorted({n,n+2}),sorted(intervals)):
                 first,stop=interval
                 flag=2 if lo>m or count>m-lo else int(first<=stop<=n and stop-first==count)
@@ -82,7 +84,7 @@ def reject(name,source,reason):
 
 for item,source,reason in [('owner','owner','scalar elements'),('f32','word','same scalar type')]:
     reject(item,'proc bad in dst:buffer<'+item+'> src:slice<'+source+'> ok = err =\n  buffer.copy_from_slice dst 0 0 src ?\n  return ok\nend',reason)
-reject('borrowed-destination','''proc bad in dst:buffer<word> ok = err =
+aliased='''proc bad in dst:buffer<word> ok = err =
   locals root:ref<buffer<word>> src:slice<word>
   ref.local root dst
   slice.open src root 0 0 else close
@@ -95,7 +97,15 @@ failed:
 close:
   drop root
   return err
-end''','live read span or reference')
+end'''
+reject('borrowed-destination',aliased,'live read span or reference')
+helper='''proc apply in dst:buffer<word> src:slice<word> ok = err =
+  buffer.copy_from_slice dst 0 0 src ?
+  return ok
+end
+'''
+reject('borrowed-call',helper+aliased.replace('buffer.copy_from_slice dst 0 0 src','call apply dst src'),
+       'live read span or reference')
 summary.update(source=run(['git','-C',here,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),rust=version)
 (out/'qualification.json').write_text(json.dumps(summary,indent=2)+'\n')
 print({k:v for k,v in summary.items() if k in patterns})
