@@ -1,0 +1,147 @@
+import packed_bytes.vive
+
+# A zero error length denotes an incomplete scalar at the end of the input.
+# A nonzero length counts the bytes of the malformed scalar before the first
+# invalid continuation. In both cases valid is the offset of its leading byte.
+proc utf8_validate in src:bytes valid?:word error?:word ok = valid err = valid error
+  locals n:word room:word mask:word skip:word byte:word width:word low:word high:word consumed:word pos:word
+  bytes.len n src
+  set valid 0
+scan:
+  sub room n valid
+  lt room 8 -> tail word_block
+word_block:
+  bytes.read mask src valid u64le else truncated
+  and mask mask 0x8080808080808080
+  eq mask 0 -> ascii_block first_high
+ascii_block:
+  add valid valid 8
+  jump scan
+first_high:
+  ctz skip mask
+  shr skip skip 3
+  add valid valid skip
+  jump lead
+tail:
+  eq valid n -> done lead
+lead:
+  bytes.load byte src valid else truncated
+  lt byte 128 -> ascii classify
+ascii:
+  add valid valid 1
+  jump scan
+classify:
+  set consumed 1
+  lt byte 194 -> malformed allowed
+allowed:
+  set low 128
+  set high 191
+  lt byte 224 -> two wider
+two:
+  set width 2
+  jump second
+wider:
+  lt byte 240 -> three four_or_invalid
+three:
+  set width 3
+  select.eq low byte 224 160 low
+  select.eq high byte 237 159 high
+  jump second
+four_or_invalid:
+  le byte 244 else malformed
+  set width 4
+  select.eq low byte 240 144 low
+  select.eq high byte 244 143 high
+second:
+  add pos valid 1
+continuation:
+  lt pos n else truncated
+  bytes.load byte src pos else truncated
+  le low byte else malformed
+  le byte high else malformed
+  add consumed consumed 1
+  add pos pos 1
+  eq consumed width -> complete ordinary
+ordinary:
+  set low 128
+  set high 191
+  jump continuation
+complete:
+  set valid pos
+  jump scan
+malformed:
+  set error consumed
+  return err
+truncated:
+  set error 0
+  return err
+done:
+  return ok
+end
+
+# Packing is private. Every instance owns a copy of a validated byte sequence.
+private record Utf8String encoded:PackedBytes
+
+proc utf8_string_from_bytes in src:bytes text?:Utf8String ok = text err =
+  locals size:word error:word zero:word packed:PackedBytes
+  call utf8_validate src size error else invalid
+  set zero 0
+  call packed_from src zero size packed else refused
+  pack text packed
+  return ok
+invalid:
+  drop error
+refused:
+  return err
+end
+
+proc utf8_string_len in text:ref<Utf8String> size?:word ok = size err =
+  locals encoded:ref<PackedBytes>
+  ref.field encoded text encoded
+  call packed_len encoded size -> finish refused
+finish:
+  drop encoded
+  return ok
+refused:
+  drop encoded
+  return err
+end
+
+proc utf8_string_is_empty in text:ref<Utf8String> result?:word ok = result err =
+  locals size:word
+  call utf8_string_len text size ?
+  select.eq result size 0 1 0
+  return ok
+end
+
+proc utf8_string_is_char_boundary in text:ref<Utf8String> index:word result?:word ok = result err =
+  locals encoded:ref<PackedBytes> size:word byte:word
+  ref.field encoded text encoded
+  call packed_len encoded size else refused
+  lt index size -> inside at_end
+at_end:
+  select.eq result index size 1 0
+  jump done
+inside:
+  call packed_get encoded index byte else refused
+  and byte byte 192
+  select.eq result byte 128 0 1
+done:
+  drop encoded
+  return ok
+refused:
+  drop encoded
+  return err
+end
+
+proc utf8_string_write in text:ref<Utf8String> out:mutbytes offset:word ok = err =
+  locals encoded:ref<PackedBytes>
+  ref.field encoded text encoded
+  call packed_write encoded out offset -> done refused
+done:
+  drop encoded
+  return ok
+refused:
+  drop encoded
+  return err
+end
