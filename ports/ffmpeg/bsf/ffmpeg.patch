@@ -20,7 +20,7 @@
  enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
                                 require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
  enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
-+enabled libvive_bsf        && { require libvive_bsf bsf_vive.h "vive_bsf_chomp vive_bsf_prefix vive_bsf_prepend vive_bsf_movtext_slice vive_bsf_textmov_write" -lvive_bsf;
++enabled libvive_bsf        && { require libvive_bsf bsf_vive.h "vive_bsf_chomp vive_bsf_prefix vive_bsf_prepend vive_bsf_movtext_slice vive_bsf_textmov_write vive_bsf_imx_write" -lvive_bsf;
 +                               avcodec_extralibs="$avcodec_extralibs libvive_bsf_extralibs"; }
  enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
  enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
@@ -239,6 +239,38 @@
 @@ -73,6 +86,7 @@
  fail:
      av_packet_unref(pkt);
+     return ret;
++#endif
+ }
+ 
+ static const enum AVCodecID codec_ids[] = {
+--- a/libavcodec/bsf/imx_dump_header.c
++++ b/libavcodec/bsf/imx_dump_header.c
+@@ -25,6 +25,11 @@
+  * modifies bitstream to fit in mov and be decoded by final cut pro decoder
+  */
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_BSF
++#include "bsf_vive.h"
++#endif
++
+ #include "bsf.h"
+ #include "bsf_internal.h"
+ #include "bytestream.h"
+@@ -32,6 +37,9 @@
+ 
+ static int imx_dump_header(AVBSFContext *ctx, AVPacket *out)
+ {
++#if CONFIG_LIBVIVE_BSF
++    return ff_vive_bsf_run(ctx, NULL, out, 0, vive_bsf_filter_imx, NULL);
++#else
+     /* MXF essence element key */
+     static const uint8_t imx_header[16] = { 0x06,0x0e,0x2b,0x34,0x01,0x02,0x01,0x01,0x0d,0x01,0x03,0x01,0x05,0x01,0x01,0x00 };
+ 
+@@ -63,6 +71,7 @@
+         av_packet_unref(out);
+     av_packet_free(&in);
      return ret;
 +#endif
  }

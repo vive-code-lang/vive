@@ -24,6 +24,7 @@ private foreign trusted nounwind proc io_allocate c vbsf_allocate in h:word size
 private foreign trusted nounwind proc io_props c vbsf_props in input:word out:word why?:word ok = err = why
 private foreign trusted nounwind proc io_fill c vbsf_fill in input:word out:word why?:word ok = err = why
 private foreign trusted nounwind proc io_text_fill c vbsf_text_fill in input:word out:word why?:word ok = err = why
+private foreign trusted nounwind proc io_imx_fill c vbsf_imx_fill in input:word out:word why?:word ok = err = why
 private foreign trusted nounwind proc io_forward c vbsf_forward in h:word ok = err =
 private foreign trusted nounwind proc io_unref_input c vbsf_unref_input in h:word ok = err =
 private foreign trusted nounwind proc io_free_input c vbsf_free_input in h:word ok = err =
@@ -214,4 +215,33 @@ done: return ok
 discard: call free_input input -> done done
 invalid: call free_input input -> rejected rejected
 rejected: return err
+end
+
+# The MXF writer fills the packet before FFmpeg copies side data and timestamps.
+private proc fill_imx in input:BsfDetached out:BsfAllocated why?:word ok = err = why
+  locals i:word o:word
+  unpack input i
+  unpack out o
+  call io_imx_fill i o why else retained
+  pack input i
+  pack out o
+  return ok
+retained: pack input i
+  pack out o
+  return err
+end
+
+proc bsf_filter_imx in option:word status?:word ok = status err =
+  locals input:BsfDetached out:BsfAllocated copied:BsfWithProperties size:word published:word
+  call acquire_heap input size status else done
+  add size size 20
+  call allocate<BsfHeap> input size out status else finish
+  call fill_imx input out status else discard_output
+  call copy_props<BsfHeap> input out copied status else discard_output
+  unpack copied published
+  set status 0
+  jump finish
+discard_output: call release_output<BsfDataOnly> out -> finish finish
+finish: call free_input input -> done done
+done: return ok
 end

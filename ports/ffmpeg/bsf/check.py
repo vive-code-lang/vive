@@ -47,7 +47,7 @@ def checked_objects(build, work, runtime, cc):
     # Instrument the same registered callbacks and physical AVPacket leaves as the checked procedures.
     src = (build / "src").resolve()
     for name in ("bsf", "bsf/chomp", "bsf/dump_extradata", "bsf/movsub", "bsf/aac_adtstoasc",
-                 "bsf/dca_core", "bsf/eac3_core"):
+                 "bsf/dca_core", "bsf/eac3_core", "bsf/imx_dump_header"):
         obj = work / (name.replace("/", "_") + "-ff.o")
         subprocess.run([cc, "-std=c17", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
                         "-I", HERE, "-I", build, "-I", src, "-I", src / "libavcodec", "-I", src / "compat/stdbit",
@@ -92,6 +92,15 @@ def commands(stock, vive, reference, work):
             assert ffmpeg(vive, args, stdin) == baseline
             comparisons[f"dump_{transport}_{mode}"] = len(baseline)
         assert comparisons[f"dump_{transport}_copy"] < comparisons[f"dump_{transport}_keyframe"] < comparisons[f"dump_{transport}_all"]
+    movie = work / "mpeg2.mov"
+    ffmpeg(reference, ["-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "32x32", "-r", "25", "-i", "pipe:0",
+                       "-c:v", "mpeg2video", "-g", "3", "-bf", "0", "-movflags", "+faststart", movie], frames)
+    for transport in ("file", "pipe"):
+        src, stdin = (movie, None) if transport == "file" else ("pipe:0", movie.read_bytes())
+        args = ["-i", src, "-map", "0:v:0", "-c:v", "copy", "-bsf:v", "imxdump", "-f", "data", "pipe:1"]
+        baseline = ffmpeg(stock, args, stdin)
+        assert baseline and ffmpeg(vive, args, stdin) == baseline
+        comparisons["imxdump_" + transport] = len(baseline)
     return comparisons
 
 
@@ -99,7 +108,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--stock-build", type=Path, required=True)
     p.add_argument("--vive-build", type=Path, required=True)
-    p.add_argument("--reference", type=Path, required=True, help="stock FFmpeg with the MPEG-4/MP4 encoder")
+    p.add_argument("--reference", type=Path, required=True, help="stock FFmpeg with MPEG-4 and MPEG-2 video encoding")
     p.add_argument("--runtime", type=Path, default=PORT.parents[1] / "core/runtime")
     p.add_argument("--cc", default=os.environ.get("CC", "cc"))
     p.add_argument("--report", type=Path)
@@ -109,11 +118,15 @@ def main():
         work = Path(tmp)
         controls = output(client(stock, work)).decode()
         normal = output(client(vive, work)).decode()
-        sanitized = output(client(vive, work, instrumentation=checked_objects(vive, work, args.runtime, args.cc))).decode()
+        objects = checked_objects(vive, work, args.runtime, args.cc)
+        sanitized = output(client(vive, work, instrumentation=objects)).decode()
         assert controls == normal == sanitized
+        imx = output(client(stock, work, fixture="imx_probe.c")).decode().strip()
+        for instrumentation in ((), objects):
+            assert output(client(vive, work, fixture="imx_probe.c", instrumentation=instrumentation)).decode().strip() == imx
         refusals = {name: output(client(vive, work, refuse=name), name).decode().strip()
                     for name in ("chomp", "prefix", "prepend")}
-        result = dict(ffmpeg="8.1.1", public_api=controls.splitlines(),
+        result = dict(ffmpeg="8.1.1", public_api=controls.splitlines(), imxdump=imx,
                       refusals=refusals, commands=commands(stock/"ffmpeg", vive/"ffmpeg", args.reference.resolve(), work))
     report = json.dumps(result, indent=2) + "\n"
     if args.report:

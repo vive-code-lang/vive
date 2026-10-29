@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_copy.vive
+
+# MXF essence element key followed by the three-byte BER length and MPEG-2 payload.
+proc bsf_imx_write in packet:bytes dst:mutbytes ok = err =
+  locals size:word room:word length:word copied?:word
+  bytes.len size packet
+  bytes.len room dst
+  le 20 room ?
+  sub room room 20
+  le size room ?
+  bytes.write dst 0 u64be 0x060e2b3401020101 ?
+  bytes.write dst 8 u64be 0x0d01030105010100 ?
+  and length size 0xffffff
+  or length length 0x83000000
+  bytes.write dst 16 u32be length ?
+  call byte_copy packet dst[20,size] copied ?
+  return ok
+end
