@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Compare a bounded byte prefix. Folding accepts only ASCII letter pairs.
+proc ascii_prefix in src:bytes at:word pattern:bytes fold:word yes:word ok = err =
+  locals n:word size:word available:word i:word pos:word a:word b:word delta:word letter:word left:word
+  bytes.len n pattern
+  eq n 0 -> hit extent
+extent: bytes.len size src
+  le at size -> room miss
+room: sub available size at
+  le n available -> begin miss
+begin: set i 0
+block: sub left n i
+  lt left 8 -> tail word
+word: add pos at i
+  bytes.read a src pos u64le ?
+  bytes.read b pattern i u64le ?
+  xor delta a b
+  eq delta 0 -> advance folded
+folded: eq fold 0 -> miss case_bits
+# A change outside the case bit cannot be an ASCII letter pair.
+case_bits: and letter delta 0xdfdfdfdfdfdfdfdf
+  eq letter 0 -> tail miss
+advance: add i i 8
+  lt i n -> block hit
+tail: add pos at i
+  bytes.read a src pos u8 ?
+  bytes.read b pattern i u8 ?
+  eq a b -> next different
+different: eq fold 0 -> miss toggle
+toggle: xor delta a b
+  eq delta 32 -> letter_pair miss
+letter_pair: and letter a 0xdf
+  sub letter letter 65
+  lt letter 26 -> next miss
+next: add i i 1
+  lt i n -> tail hit
+hit: set yes 1
+  return ok
+miss: set yes 0
+  return ok
+end
