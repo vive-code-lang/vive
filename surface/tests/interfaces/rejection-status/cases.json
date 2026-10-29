@@ -1,0 +1,21 @@
+{
+  "status": "frozen before combined Core and Surface status receiver",
+  "cases": [
+    {"id": "valid", "source": "import storage\nproc keep in value:word ok value err value\n  return ok\nend\n", "core_exit": 0, "surface_exit": 0},
+    {"id": "parse-refusal", "source": "import storage\nnot-a-procedure\n", "core_exit": 65, "surface_exit": 2, "surface_status": "rejected"},
+    {"id": "check-refusal", "source": "import storage\nresource Held id:word\nproc leak in item:Held ok - err -\n  return ok\nend\n", "core_exit": 65, "surface_exit": 2, "surface_status": "rejected"},
+    {"id": "missing-import", "source": "import does-not-exist.vive\n", "core_exit": 1, "surface_exit": 3, "surface_status": "tool-error"}
+  ],
+  "engines": ["interpreted", "compiled"],
+  "lexical_provider": {
+    "base": "core/bench/resource/owned-read/protocol.vive",
+    "handlers": "core/bench/resource/read-continuations/fixture.vive.in",
+    "source": "surface/tests/operations/whole_read/lexical/source/selector.vive",
+    "unsafe_edit": "Insert fault as the first instruction of on_late, before its LateAck is consumed",
+    "core_exit": 65,
+    "surface_exit": 2,
+    "surface_status": "rejected",
+    "artifact_before": "previous artifact must survive refusal\n"
+  },
+  "limits": "Query, source classification and output-publication checks only. Native program execution, build failures and crashes have separate controls. No new provider or Surface source is admitted by exit-status classification."
+}
