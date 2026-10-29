@@ -1,0 +1,42 @@
+"""Actual module routing preserves independently specified native behavior."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import unittest
+
+from surface.tests.operations.split.evidence import validate as split
+from surface.tests.operations.settlement.evidence import validate as settlement
+
+RESULTS=Path(__file__).resolve().parents[2]/'docs/spec/results'
+def read(name):return json.loads((RESULTS/name).read_text())
+
+
+class OperationNestedModuleEvidence(unittest.TestCase):
+    def test_five_module_profiles_retain_all_observations_and_explicit_route(self):
+        report=read('surface-nested-module-runtime.json')
+        self.assertEqual(report['status'],'passed')
+        self.assertEqual([r['profile'] for r in report['profiles']],['helper','helper-refusal','generation','inferred','ambient-refusal'])
+        for row in report['profiles']:
+            mode=row['profile'];base=read(row['base_report']);fields=row.get('replace_command_fields',{})
+            allowed={'source_revision','core_tools_built_from','source_kind','entry_route'}
+            helper=mode in ('helper','helper-refusal')
+            allowed|={'source_maps','derived_contracts'} if helper else {'limits'}
+            self.assertEqual(set(row['replace_top_level']),allowed)
+            self.assertLessEqual(set(fields),{c['label'] for c in base['commands']})
+            for label,change in fields.items():
+                self.assertTrue(label.endswith(('-export','-check','-nested-query')))
+                self.assertEqual(set(change),{'stdout_bytes'} if label.endswith('-export') else {'stdout'})
+            run={**base,**row['replace_top_level'],'commands':[{**c,**fields.get(c['label'],{})} for c in base['commands']]}
+            self.assertTrue(run['source_revision'].startswith('88b9bc2a'))
+            def validate(value):
+                if helper:split(value,nested_source=mode,nested_module=True)
+                else:settlement(value,planned=True,source='ambient' if mode=='ambient-refusal' else mode,
+                    generation=mode=='generation',ambient=mode=='ambient-refusal',ambient_refusal=mode=='ambient-refusal',
+                    provider_scoped=True,source_module=True)
+            with self.subTest(mode=mode):
+                validate(run)
+                bad=deepcopy(run);bad['entry_route']='public Surface CLI'
+                with self.assertRaises(AssertionError):validate(bad)
+
+
+if __name__=='__main__':unittest.main()
