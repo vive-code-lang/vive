@@ -92,6 +92,40 @@ done:
   return ok
 end
 
+private proc replace_argument in x:word value:word mode:word ok = err =
+  set x value
+  eq mode 1 -> accept refuse
+accept:
+  return ok
+refuse:
+  return err
+end
+
+private proc increment_argument in x:word ok = err =
+  add x x 1
+  return ok
+end
+
+# Both returns from replace_argument can expose upper bits to the next call.
+proc word_call_operand in src:mutbytes mode:word value:word out?:word ok = out err =
+  locals x:word arg:word
+  and x value 0xffffffff
+  eq mode 0 -> bounded replace
+bounded:
+  set arg x
+  call increment_argument arg -> done return_err
+replace:
+  call replace_argument x value mode -> consume consume
+consume:
+  set arg x
+  call increment_argument arg -> done return_err
+done:
+  set out arg
+  return ok
+return_err:
+  return err
+end
+
 # A four-word lookup table can share its backing bytes with the running result.
 # Short views keep every write made before the first missing word.
 proc indexed_lanes in src:mutbytes count:word seed:word out?:word ok = out err =
