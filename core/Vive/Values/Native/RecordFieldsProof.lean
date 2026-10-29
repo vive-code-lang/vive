@@ -1,4 +1,4 @@
-import Vive.Values.Native.RecordFields
+import Vive.Values.Native.RecordFields.Transfer
 import Vive.Values.Native.OutputCommitProof
 import Vive.Values.Reference.Machine
 import Vive.Values.RangeReference
