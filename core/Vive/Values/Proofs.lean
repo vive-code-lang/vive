@@ -39,7 +39,7 @@ import Vive.Values.Optimize.MaskedRotateProof
 import Vive.Values.Optimize.WordCircuit.Proof
 import Vive.Values.Reference.ReleaseProof
 import Vive.Values.Reference.ReturnInventory
-import Vive.Values.Reference.ParallelReturn
+import Vive.Values.Reference.WorkerExecution
 import Vive.Values.Reference.FrameOccupancy.Certificate
 import Vive.Values.Reference.FrameOccupancy.Return
 

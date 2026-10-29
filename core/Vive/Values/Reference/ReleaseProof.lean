@@ -192,6 +192,19 @@ theorem fault_inventory (p : Checked) (policy : RunPolicy) (f : Machine.Frame)
   rw [execution]
   rfl
 
+/-- Adding suspended callers to a fault preserves its diagnostic and releases
+    precisely their live slots in the machine's usual destruction order. -/
+theorem fault_with_callers (p : Checked) (policy : RunPolicy) (f : Machine.Frame)
+    (stack extra : List Machine.Continuation) (m : Memory)
+    (fault : f.proc.code[f.pc]? = some .fault)
+    (step : Machine.advance p policy f stack m = .ok (.stop (.fault why) after)) :
+    Machine.advance p policy f (stack ++ extra) m = .ok (.stop (.fault why)
+      ((unwindValues (extra.map (·.caller))).foldl (fun state value => release value state) after)) := by
+  simp only [Machine.advance,fault,pure,Except.pure] at step ⊢
+  cases step
+  rw [List.foldl_append, ← frames_in_order, List.foldl_map]
+  rfl
+
 /-- The starting frames own distinct identities disjoint from the old release logs,
     and their stored capacity fits in the memory they hold. -/
 structure Separated (m : Memory) (t : Inventory) : Prop where
