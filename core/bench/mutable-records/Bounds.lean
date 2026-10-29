@@ -24,13 +24,13 @@ def swapSource (a b width k : Nat) : Nat :=
   else if b ≤ k && k < b + width then a + (k - b)
   else k
 
-theorem swap_left (disjoint : a + width ≤ b) (inside : j < width) :
+theorem swap_left (inside : j < width) :
     swapSource a b width (a + j) = b + j := by
-  simp [swapSource, show a + j < a + width by omega]
+  simp [swapSource, show a + j < a + width by omega] <;> omega
 
 theorem swap_right (disjoint : a + width ≤ b) (inside : j < width) :
     swapSource a b width (b + j) = a + j := by
-  simp [swapSource, show ¬ b + j < a + width by omega, show b + j < b + width by omega]
+  simp [swapSource, show ¬ b + j < a + width by omega, show b + j < b + width by omega] <;> omega
 
 theorem outside (left : k < a ∨ a + width ≤ k) (right : k < b ∨ b + width ≤ k) :
     swapSource a b width k = k := by
