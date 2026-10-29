@@ -10,6 +10,10 @@ def Instr.faultArgs (faulty : List String) : Instr → Option (List Nat)
   | .step (.call name _ args _) .. => if faulty.contains name then some args else none
   | _ => none
 
+private inductive FaultSite where
+  | direct
+  | call (callee : String)
+
 /-- Key derivation may introduce a fault before specialization. After
     lowering, only real faults and calls that can reach them remain. -/
 def Checked.faultingProcs (p : Checked) : Result (List String) := do
@@ -17,10 +21,13 @@ def Checked.faultingProcs (p : Checked) : Result (List String) := do
   let mut calls := []
   for proc in p.procs do
     let name := proc.decl.name
-    for (ins, _) in ← proc.reachable do
-      match ins with
-      | .step (.call callee ..) .. => calls := (name, callee) :: calls
-      | _ => if (ins.faultArgs []).isSome then faulty := name :: faulty
+    let sites ← proc.filterMapReachable fun ins _ => match ins with
+      | .step (.call callee ..) .. => some (FaultSite.call callee)
+      | _ => if (ins.faultArgs []).isSome then some .direct else none
+    for site in sites do
+      match site with
+      | .direct => faulty := name :: faulty
+      | .call callee => calls := (name, callee) :: calls
   for _ in p.procs do
     let before := faulty.length
     for (caller, callee) in calls do
