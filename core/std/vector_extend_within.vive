@@ -68,27 +68,24 @@ proc vector_extend_within_into_partial<T> in edit:VectorExtendWithin<T> vec?:Vec
   return ok
 end
 
-# Word copies have no observable Clone callback. Read the original slot and
-# release its borrow before marking the next destination initialized.
+# Word copies have no observable Clone callback. Establish the initialized
+# destination first, then copy the original range through the checked buffer.
 proc vector_extend_words_within in vec:Vector<word> first:word stop:word ok = err =
-  locals edit:VectorExtendWithin<word> pos:word end:word view:ref<Vector<word>> source:ref<word> word:word
+  locals edit:VectorExtendWithin<word> pos:word end:word dst:word count:word word:word
   call vector_extend_from_within<word> vec first stop edit else refused
   unpack edit vec pos end
-next:
-  lt pos end else done
-  ref.local view vec
-  buffer.borrow source view pos else absent
-  ref.word word source
-  drop source
-  drop view
+  buffer.len dst vec
+  sub count end pos
+  eq count 0 -> done fill
+fill:
+  set word 0
   buffer.put vec word else no_space
-  add pos pos 1
-  jump next
+  sub count count 1
+  eq count 0 -> copy fill
+copy:
+  buffer.copy_within vec pos end dst else refused
 done:
   return ok
-absent:
-  drop view
-  return err
 no_space:
   drop word
 refused:
