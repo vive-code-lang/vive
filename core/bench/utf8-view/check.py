@@ -2,6 +2,7 @@
 import json
 import os
 from itertools import product
+from io import BytesIO
 from pathlib import Path
 import struct
 import subprocess as sp
@@ -31,6 +32,22 @@ version=run([rustc,'--version']).strip()
 assert version.startswith('rustc 1.88.0 ')
 run([rustc,'--edition=2021','-O',HERE/'stock.rs','-o',out/'stock'])
 stock=run([out/'stock',out/'cases.bin',out/'oracle.bin']).strip()
+(out/'rust-report.txt').write_text(stock+'\n')
+cases=BytesIO((out/'cases.bin').read_bytes())
+oracle=BytesIO((out/'oracle.bin').read_bytes())
+selected=set()
+with (out/'reference.tsv').open('w') as reference:
+    while length:=cases.read(1):
+        raw=cases.read(length[0])
+        lo,hi,mid,index=struct.unpack('<QQQQ',cases.read(32))
+        valid,digest=struct.unpack('<BQ',oracle.read(9))
+        n=len(raw)
+        probes={(0,n,0,n),(0,n,n,maximum),(0,n,1,0),(0,0,0,0),
+                (1,n,0,1),(0,n//2,2,0),(n,n,0,n),(maximum,0,0,0)}
+        key=(raw,lo,hi,mid,index)
+        if (lo,hi,mid,index) in probes and key not in selected:
+            print(lo,hi,mid,index,valid,digest,*raw,file=reference)
+            selected.add(key)
 source=HERE/'client.vive';bins=issuer/'.lake/build/bin'
 checked=run([bins/'vive','check',source])
 (out/'checked.stdout').write_text(checked)
@@ -38,6 +55,8 @@ checked=run([bins/'vive','check',source])
 run([os.environ.get('CC','clang-18'),'-O2','-std=c11','-fsanitize=address,undefined','-fno-sanitize-recover=all',
      '-I',issuer/'runtime','-I',out,HERE/'native.c','-o',out/'native'])
 native=run([out/'native',out/'cases.bin',out/'oracle.bin']).strip()
+(out/'native-report.txt').write_text(native+'\n')
+reference=run(['lean','--run',HERE/'Reference.lean',source,out/'reference.tsv']).strip()
 bad=out/'retarget.vive'
 bad.write_text('import '+os.path.relpath(CORE/'std/utf8_view.vive',out)+"""
 proc bad in a:ref<Utf8String> b:ref<Utf8String> size?:word ok = size err =
@@ -58,5 +77,5 @@ for name,args in [('check',[bins/'vive','check',bad]),('export',[bins/'nativeC',
     assert p.returncode==1 and ('anchor' in p.stderr.lower() or 'origin' in p.stderr.lower()),(name,p.stderr)
     diagnostics[name]=p.stderr
 q=dict(source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
-       rust=version,queries=queries,stock=stock,native=native,checked=checked.strip(),refusals=diagnostics)
+       rust=version,queries=queries,stock=stock,native=native,reference=reference,checked=checked.strip(),refusals=diagnostics)
 (out/'qualification.json').write_text(json.dumps(q,indent=2)+'\n');print(q)
