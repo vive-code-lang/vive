@@ -1,0 +1,54 @@
+{
+  "compiler_source": "26c81bf25f8ca437271a144116630cd07861a054",
+  "baseline_compiler": "07792f6db13fe13dd6ad50cdb73853e8dcd395a9",
+  "utf8_library_source": "8fff81a502a50a9075a4a645756a688b45d96b66",
+  "compiler_origin": {
+    "source": "26c81bf25f8ca437271a144116630cd07861a054",
+    "seed": "07792f6db13fe13dd6ad50cdb73853e8dcd395a9",
+    "targets": 365,
+    "products": {
+      "nativeC": {
+        "linked_c_objects": 179,
+        "toolchain": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+        "build_id": "e24eb876f21beec0d5e190b0f85c4b80fef1b660",
+        "bytes": 36604912
+      },
+      "vive": {
+        "linked_c_objects": 90,
+        "toolchain": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+        "build_id": "e471bc401a092368a837016234da6a6f83dd7231",
+        "bytes": 32160680
+      }
+    }
+  },
+  "baseline_rejection": "a borrowed byte view cannot be stored or used as a type argument",
+  "reference": [
+    "645 raw byte-position Reference calls agree with Rust; inputs intact and zero modeled allocations",
+    "5 paired byte-position Reference calls agree with Rust"
+  ],
+  "native_profiles": [
+    "Clang 18.1.3 -O3",
+    "Clang 18.1.3 -O1 with fatal ASan and UBSan"
+  ],
+  "host_rust": "1.88.0",
+  "single_calls_per_profile": 645,
+  "paired_calls_per_profile": 5,
+  "source_misuses": [
+    "projected-open",
+    "projected-read",
+    "projected-refusal",
+    "sibling",
+    "mutable-root",
+    "stored-bytes",
+    "pair-first",
+    "pair-second"
+  ],
+  "native_host_position_result": "value entry needs a non-generic procedure with word or borrowed word/byte views",
+  "lean": "'Vive.Values.BytePositions.exact_call_view' depends on axioms: [propext, Quot.sound]",
+  "unchanged_existing_units": {
+    "scan": 10775,
+    "owned": 19955
+  },
+  "previous_window_run": "native byte windows: guarded ranges, full parent restoration, retained effects on refusal/fault, ownership and invalid actuals passed",
+  "scope": "Raw immutable inputs, exact source slot identity and ordinary calls. The resource is numeric metadata. The library establishes UTF-8 validity. Whole-program native refinement, general borrowed storage and elapsed throughput were not evaluated."
+}

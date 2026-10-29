@@ -1,0 +1,28 @@
+import raw-view.vive
+
+private record TextPair paired left right left:Utf8Bytes right:Utf8Bytes
+
+proc text_pair in first:bytes second:bytes pair?:TextPair@first&second ok = pair err =
+  locals left:Utf8Bytes@first right:Utf8Bytes@second prefix:word bad:word
+  call utf8_bytes first left prefix bad ?
+  call utf8_bytes second right prefix bad else invalid
+  pack pair left right
+  return ok
+invalid:
+  drop left
+  return err
+end
+
+proc right_first in first:bytes second:bytes value?:word ok = value err =
+  locals pair:TextPair@first&second left:Utf8Bytes@first right:Utf8Bytes@second zero:word
+  call text_pair first second pair ?
+  unpack pair left right
+  drop left
+  set zero 0
+  call utf8_byte second right zero value else empty
+  drop right
+  return ok
+empty:
+  drop right
+  return err
+end
