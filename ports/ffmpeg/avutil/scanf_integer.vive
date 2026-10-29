@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/ascii_unsigned.vive
+
+# av_sscanf skips whitespace before calling ffintscan. EOF before a field
+# preserves errno, a nonnumeric field sets EINVAL, and overflow sets ERANGE.
+proc ff_avscan_decimal in text:bytes start:word previous:word cursor:word value:word effect:word ok = err =
+  locals next?:word number?:word large?:word pos:word n:word
+  call ascii_unsigned_decimal text start 0xffffffffffffffff next number large ?
+  set cursor next
+  set value number
+  set effect previous
+  lt start next -> digits missing
+digits: eq large 0 else range
+  return ok
+range: set effect 2
+  return ok
+missing: bytes.len n text
+  set pos start
+  call ascii_skip_space text start pos ?
+  lt pos n else done
+  set effect 1
+done: return ok
+end
+

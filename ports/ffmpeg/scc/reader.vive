@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import input.vive
+private foreign trusted nounwind proc peek c ff_vive_scc_peek in job:word value?:word ok = value err =
+private foreign trusted nounwind proc take c ff_vive_scc_take in job:word ok = err =
+private foreign trusted nounwind proc prefix c ff_vive_scc_prefix in job:word score?:word ok = score err =
+private foreign trusted nounwind proc stream c ff_vive_scc_stream in job:word ticks:word ok = err =
+private foreign trusted nounwind proc line c ff_vive_scc_line in job:word pos?:word length?:word ok = pos length err =
+private foreign trusted nounwind proc eof c ff_vive_scc_eof in job:word flag?:word ok = flag err =
+private foreign trusted nounwind proc time c ff_vive_scc_time in job:word length:word prior:word valid?:word stamp?:word delta?:word ok = valid stamp delta err =
+private foreign trusted nounwind proc words c ff_vive_scc_words in job:word length:word cursor:word next?:word bytes?:word split?:word ok = next bytes split err =
+private foreign trusted nounwind proc insert c ff_vive_scc_insert in job:word pos:word stamp:word count:word ok = err =
+private foreign trusted nounwind proc duration c ff_vive_scc_duration in job:word span:word ok = err =
+private foreign trusted nounwind proc finalize c ff_vive_scc_finalize in job:word ok = err =
+
+proc scc_probe_reader in job:word score?:word ok = score err =
+  locals c:word hit:word
+poll: call peek job c ?
+  eq c 13 -> consume second
+second: drop c
+  call peek job c ?
+  eq c 10 -> consume match
+consume: call take job ?
+  drop c
+  jump poll
+match: call prefix job hit ?
+  set score hit
+  return ok
+end
+
+proc scc_read_header in job:word ok = err =
+  locals last:word have:word pos:word n:word sign:word flag:word valid:word stamp:word delta:word cursor:word next:word count:word split:word p?:word t?:word span?:word
+  set have 0
+  set last 0
+  call stream job 1000 ?
+poll: call line job pos n ?
+  shr sign n 63
+  eq sign 0 else short
+  lt 13 n else short
+  call time job n last valid stamp delta ?
+  eq valid 1 else unmatched
+  eq have 1 -> finish_old start
+finish_old: call duration job delta ?
+start: set cursor 12
+packet: call words job n cursor next count split ?
+  call insert job pos stamp count ?
+  set have 1
+  set last stamp
+  eq split 0 -> last_packet advance
+advance: call scc_split pos stamp count p t span ?
+  call duration job span ?
+  set pos p
+  set stamp t
+  set cursor next
+  drop p
+  drop t
+  drop span
+  drop next
+  drop count
+  drop split
+  jump packet
+last_packet: drop next
+  drop count
+  drop split
+  drop cursor
+unmatched: drop valid
+  drop stamp
+  drop delta
+  jump again
+short: call eof job flag ?
+  eq flag 0 -> retry done
+retry: drop flag
+again: drop pos
+  drop n
+  jump poll
+done: call finalize job ?
+  return ok
+end
