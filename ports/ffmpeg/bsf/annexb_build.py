@@ -13,11 +13,13 @@ COMMON = ["--disable-everything", "--disable-autodetect", "--disable-network", "
           "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le", "--enable-filter=scale,format,anull,null"]
 
 
-def library(here, out, core, native, cc, cflags, local, groups, header, macro):
+def library(here, out, core, native, cc, cflags, local, groups, header, macro, *, extra_headers=()):
     out.mkdir(exist_ok=True, parents=True)
     adapter = here.name + "_adapter.h"
     for name in (header, adapter):
         shutil.copyfile(here/name, out/name)
+    for dependency in extra_headers:
+        shutil.copyfile(dependency, out/dependency.name)
     if local:
         from avutil.local_exports import embed_exports
         entries = [(here/file, names, True) for file, names in groups.items()]

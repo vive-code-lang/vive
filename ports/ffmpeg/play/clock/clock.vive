@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import storage
+
+# Return the ordinary numeric ordering for non-NaN doubles, identifying the two
+# zeros. The original explicit isnan guards run before these comparisons.
+proc play_key in input:word key:word ok = err =
+  locals mag:word
+  and mag input 0x7fffffffffffffff
+  eq mag 0 -> zero nonzero
+zero: set key 0x8000000000000000
+  return ok
+nonzero: lt input 0x8000000000000000 -> positive negative
+positive: xor key input 0x8000000000000000
+  return ok
+negative: xor key input 0xffffffffffffffff
+  return ok
+end
+
+proc play_clock_read in serial:word queued:word paused:word pts:word drift:word last:word speed:word now:word out?:word ok = out err =
+  locals mag:word d:f64 t:f64 updated:f64 rate:f64 one:f64 base:f64 elapsed:f64 adjust:f64 product:f64 result:f64
+  eq serial queued -> current stale
+stale: set out 0x7ff8000000000000
+  return ok
+current: eq paused 0 -> running stopped
+stopped: set out pts
+  return ok
+running: and mag last 0x7fffffffffffffff
+  lt mag 0x7ff0000000000000 ?
+  and mag speed 0x7fffffffffffffff
+  lt mag 0x7ff0000000000000 ?
+  fp.from_bits d drift
+  fp.from_bits t now
+  fp.from_bits updated last
+  fp.from_bits rate speed
+  fp.from_bits one 0x3ff0000000000000
+  fp.add base d t
+  fp.sub elapsed t updated
+  fp.sub adjust one rate
+  fp.mul product elapsed adjust
+  fp.sub result base product
+  fp.bits out result
+  return ok
+end
+
+proc play_clock_set in pts:word serial:word now:word base?:word last?:word drift?:word new_serial?:word ok = base last drift new_serial err =
+  locals value:f64 t:f64 delta:f64
+  fp.from_bits value pts
+  fp.from_bits t now
+  fp.sub delta value t
+  fp.bits drift delta
+  set base pts
+  set last now
+  set new_serial serial
+  return ok
+end
+
+# Testing a signaling NaN in FFplay's isnan raises FE_INVALID, including when
+# the decision short-circuits before subtraction. Quiet the operand in this
+# branch only, then inspect its resulting binary64 classification.
+private proc play_nan in bits:word answer:word ok = err =
+  locals mag:word input:f64 zero:f64 quiet:f64
+  and mag bits 0x7fffffffffffffff
+  lt 0x7ff0000000000000 mag -> nan number
+nan: fp.from_bits input bits
+  fp.from_bits zero 0
+  fp.add quiet input zero
+  fp.bits mag quiet
+  and mag mag 0x7fffffffffffffff
+  select.lt answer 0x7ff0000000000000 mag 1 0
+  return ok
+number: set answer 0
+  return ok
+end
+
+proc play_clock_sync in clock:word slave:word copy?:word ok = copy err =
+  locals mag:word invalid:word c:f64 s:f64 difference:f64 bits:word
+  set invalid 0
+  call play_nan slave invalid ?
+  eq invalid 0 -> master no
+master: call play_nan clock invalid ?
+  eq invalid 0 -> difference yes
+difference: fp.from_bits c clock
+  fp.from_bits s slave
+  fp.sub difference c s
+  fp.bits bits difference
+  and mag bits 0x7fffffffffffffff
+  le mag 0x7ff0000000000000 -> threshold no
+threshold: lt 0x4024000000000000 mag -> yes no
+yes: set copy 1
+  return ok
+no: set copy 0
+  return ok
+end
+
+# FFplay's audio (0), video (1) and external (2) master selection.
+proc play_clock_master in wanted:word video:word audio:word result?:word ok = result err =
+  eq wanted 1 -> video_master other
+video_master: select.eq result video 0 0 1
+  return ok
+other: eq wanted 0 -> audio_master external
+audio_master: select.eq result audio 0 2 0
+  return ok
+external: set result 2
+  return ok
+end
+
+# When video is master the original code does not sample either clock.
+proc play_target_delay in delay:word slave:word video:word master:word maximum:word out?:word diff?:word ok = out diff err =
+  locals d:f64 a:f64 b:f64 delta:f64 sum:f64 two:f64 result:f64 bits:word mag:word k:word maxkey:word threshold:word key:word neg:word delaykey:word
+  eq slave 0 -> independent compare
+independent: set out delay
+  set diff 0
+  return ok
+compare: and mag delay 0x7fffffffffffffff
+  le mag 0x7ff0000000000000 ?
+  and mag maximum 0x7fffffffffffffff
+  le mag 0x7ff0000000000000 ?
+  fp.from_bits a video
+  fp.from_bits b master
+  fp.sub delta a b
+  fp.bits bits delta
+  and mag bits 0x7fffffffffffffff
+  le mag 0x7ff0000000000000 -> distance unchanged
+distance: set k 0
+  set maxkey 0
+  call play_key mag k ?
+  call play_key maximum maxkey ?
+  lt k maxkey -> limits unchanged
+limits: set delaykey 0
+  call play_key delay delaykey ?
+  set threshold 0x3fb999999999999a
+  set key 0
+  call play_key threshold key ?
+  lt delaykey key -> below_maximum floor
+below_maximum: set threshold delay
+floor: call play_key threshold key ?
+  set neg 0x3fa47ae147ae147b
+  call play_key neg k ?
+  lt key k -> minimum choose
+minimum: set threshold neg
+choose: xor neg threshold 0x8000000000000000
+  call play_key neg k ?
+  call play_key bits key ?
+  le key k -> shorten ahead
+shorten: fp.from_bits d delay
+  fp.add sum d delta
+  fp.bits mag sum
+  call play_key mag k ?
+  lt k 0x8000000000000000 -> zero summed
+zero: set out 0
+  jump finished
+summed: set out mag
+  jump finished
+ahead: call play_key threshold k ?
+  le k key -> extend unchanged
+extend: set neg 0x3fb999999999999a
+  call play_key neg k ?
+  fp.from_bits d delay
+  lt k delaykey -> add difference_twice
+add: fp.add result d delta
+  jump scaled
+difference_twice: fp.from_bits two 0x4000000000000000
+  fp.mul result two d
+scaled: fp.bits out result
+  jump finished
+unchanged: set out delay
+finished: set diff bits
+  return ok
+end
+
+proc play_frame_duration in serial:word next_serial:word pts:word next_pts:word fallback:word maximum:word out?:word ok = out err =
+  locals current:f64 next:f64 duration:f64 bits:word mag:word limit:word key:word
+  eq serial next_serial -> same changed
+changed: set out 0
+  return ok
+same: fp.from_bits current pts
+  fp.from_bits next next_pts
+  fp.sub duration next current
+  fp.bits bits duration
+  and mag bits 0x7fffffffffffffff
+  le mag 0x7ff0000000000000 -> positive use_fallback
+positive: eq mag 0 -> use_fallback sign
+sign: lt bits 0x8000000000000000 -> bound use_fallback
+bound: and mag maximum 0x7fffffffffffffff
+  le mag 0x7ff0000000000000 ?
+  set key 0
+  set limit 0
+  call play_key bits key ?
+  call play_key maximum limit ?
+  le key limit -> valid use_fallback
+valid: set out bits
+  return ok
+use_fallback: set out fallback
+  return ok
+end

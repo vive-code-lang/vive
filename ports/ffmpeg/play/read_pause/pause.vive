@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import ../../../../core/std/ascii_prefix.vive
+
+# The demuxer name must equal "rtsp". A URL may continue after "mmsh:".
+proc play_pause_match in text:bytes url:word matched?:word ok = matched err =
+  locals size:word hit:word
+  set hit 0
+  eq url 0 -> format scheme
+format: bytes.len size text
+  eq size 4 -> name done
+name: call ascii_prefix text 0 "rtsp" 0 hit ?
+  jump done
+scheme: call ascii_prefix text 0 "mmsh:" 0 hit ?
+done: set matched hit
+  return ok
+end
+
+private foreign trusted nounwind proc remember c vive_ffplay_pause_remember in frame:word ok = err =
+private foreign trusted nounwind proc paused c vive_ffplay_pause_paused in frame:word ok = err =
+private foreign trusted nounwind proc pause c vive_ffplay_pause_read in frame:word ok = err =
+private foreign trusted nounwind proc play c vive_ffplay_pause_play in frame:word ok = err =
+private foreign trusted nounwind proc can_wait c vive_ffplay_pause_can_wait in frame:word ok = err =
+private foreign trusted nounwind proc rtsp c vive_ffplay_pause_rtsp in frame:word ok = err =
+private foreign trusted nounwind proc mmsh c vive_ffplay_pause_mmsh in frame:word ok = err =
+private foreign trusted nounwind proc delay c vive_ffplay_pause_delay in frame:word ok = err =
+
+# Re-read the shared pause state after the AVFormat callback. An SDL key can
+# change it while av_read_pause waits for a response from the remote server.
+proc play_read_pause in frame:word current:word previous:word defer?:word ok = defer err =
+  eq current previous -> wait_policy record
+record:
+  call remember frame -> choose choose
+choose:
+  call paused frame -> stop resume
+stop:
+  call pause frame -> wait_policy wait_policy
+resume:
+  call play frame -> wait_policy wait_policy
+wait_policy:
+  call can_wait frame -> demuxer read
+demuxer:
+  call rtsp frame -> sleep url
+url:
+  call mmsh frame -> sleep read
+sleep:
+  call delay frame -> deferred deferred
+deferred:
+  set defer 1
+  return ok
+read:
+  set defer 0
+  return ok
+end

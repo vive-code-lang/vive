@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's RealText and SubViewer timestamp grammars, copyright 2012 Clément Bœsch.
+import ../../../core/std/ascii_prefix.vive
+import ../subtitles/scan.vive
+
+# scanf stores %u through a native unsigned long into a 32-bit int here.
+private proc clock_field in src:bytes pos:word max:word continues:word state:word value:word ok = err =
+  call subtitle_scan_decimal src pos 0 max continues state value ?
+  and value value 0xffffffff
+  xor value value 0x80000000
+  sub value value 0x80000000
+  return ok
+end
+
+private proc realtext_fields in src:bytes max:word fields:word fraction:word state:word stamp:word ok = err =
+  locals pos:word value:word total:word cs:word remaining:word following:word
+  set remaining fields
+  set pos 0
+  set value 0
+  set total 0
+  set cs 0
+field: select.eq following remaining 1 fraction 1
+  call clock_field src pos max following state value ?
+  mul total total 60
+  add total total value
+  sub remaining remaining 1
+  eq remaining 0 -> fractional colon
+colon: call subtitle_scan_literal src pos 58 ?
+  jump field
+fractional: eq fraction 0 -> done decimal
+decimal: call subtitle_scan_literal src pos 46 ?
+  call clock_field src pos max 0 state cs ?
+done: mul total total 100
+  add stamp total cs
+  return ok
+end
+
+# Try the same formats in the same order as the original. Conversions in a
+# failed longer format can change errno before a shorter timestamp matches.
+proc realtext_clock in src:bytes max:word stamp?:word effect?:word ok = stamp effect err =
+  locals state:word value:word next?:word signed?:word large?:word
+  set state 0
+  set value 0
+  call realtext_fields src max 3 1 state value -> done three
+three: call realtext_fields src max 3 0 state value -> done two_fraction
+two_fraction: call realtext_fields src max 2 1 state value -> done two
+two: call realtext_fields src max 2 0 state value -> done one
+one: call realtext_fields src max 1 1 state value -> done fallback
+fallback: call ascii_signed src 0 10 next signed large ?
+  mul value signed 100
+  eq large 0 -> done range
+range: set state 2
+done: set stamp value
+  set effect state
+  return ok
+end
+
+# SubViewer's %n includes the whitespace and sign consumed by the fractional
+# field. The native reader accepts only one, two or three consumed bytes.
+private proc subviewer_clock_part in src:bytes pos:word max:word follows:word state:word millis:word width:word ok = err =
+  locals h:word m:word s:word ms:word at:word factor:word
+  set h 0
+  set m 0
+  set s 0
+  set ms 0
+  call clock_field src pos max 1 state h ?
+  call subtitle_scan_literal src pos 58 ?
+  call clock_field src pos max 1 state m ?
+  call subtitle_scan_literal src pos 58 ?
+  call clock_field src pos max 1 state s ?
+  call subtitle_scan_literal src pos 46 ?
+  set at pos
+  call clock_field src pos max follows state ms ?
+  sub width pos at
+  select.eq factor width 1 100 1
+  select.eq factor width 2 10 factor
+  mul millis h 60
+  add millis millis m
+  mul millis millis 60
+  add millis millis s
+  mul millis millis 1000
+  mul ms ms factor
+  add millis millis ms
+  return ok
+end
+
+private proc subviewer_pair in src:bytes pos:word max:word follows:word state:word begin:word end:word a:word b:word ok = err =
+  call subviewer_clock_part src pos max 1 state begin a ?
+  call subtitle_scan_literal src pos 44 ?
+  call subviewer_clock_part src pos max follows state end b ?
+  return ok
+end
+
+proc subviewer_event_clock in src:bytes max:word pts?:word duration?:word matched?:word effect?:word ok = pts duration matched effect err =
+  locals pos:word begin:word end:word a:word b:word delta:word state:word
+  set pos 0
+  set begin 0
+  set end 0
+  set a 0
+  set b 0
+  set state 0
+  call subviewer_pair src pos max 0 state begin end a b else miss
+  le a 3 else miss
+  le b 3 else miss
+  sub delta end begin
+  and delta delta 0xffffffff
+  xor delta delta 0x80000000
+  sub duration delta 0x80000000
+  set pts begin
+  set matched 1
+  jump done
+miss: set pts 0
+  set duration 0
+  set matched 0
+done: set effect state
+  return ok
+end
+
+proc subviewer_detect in src:bytes information:bytes max:word score?:word effect?:word ok = score effect err =
+  locals pos:word start:word c:word begin:word end:word a:word b:word match:word state:word
+  set state 0
+  set pos 0
+  bytes.read c src 0 u24be else tagged
+  select.eq pos c 0xefbbbf 3 0
+tagged: set start pos
+  set begin 0
+  set end 0
+  set a 0
+  set b 0
+  call subviewer_pair src pos max 1 state begin end a b else information
+  bytes.load c src pos else information
+  lt 0 c -> found information
+found: set score 50
+  jump done
+information: set match 0
+  call ascii_prefix src start information 0 match ?
+  eq match 1 else miss
+  set score 33
+  jump done
+miss: set score 0
+done: set effect state
+  return ok
+end
+
+# The native text reader already decoded the input's BOM and byte encoding.
+proc realtext_detect in src:bytes window:bytes score?:word ok = score err =
+  locals match:word
+  set match 0
+  call ascii_prefix src 0 window 1 match ?
+  select.eq score match 1 50 0
+  return ok
+end
