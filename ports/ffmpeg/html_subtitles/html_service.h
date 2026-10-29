@@ -2,36 +2,11 @@
 #include <limits.h>
 #include <html_subtitles.h>
 
-typedef struct {
-    void *log;
-    AVBPrint *out;
-    const uint8_t *text;
-    size_t proved;
-    uint8_t *tag;
-    uint8_t *fonts;
-} HTMLService;
+
 
 /* FFmpeg supplies a live C string. Extend the known prefix only as a checked
  * token requests a byte. A blank line can finish a cue before its first NUL. */
-bool ff_vive_html_peek(uint64_t job, uint64_t at, uint64_t *value)
-{
-    HTMLService *s = (void *)(uintptr_t)job;
-    while (at > s->proved) {
-        if (!s->text[s->proved]) { *value = 0; return true; }
-        s->proved++;
-    }
-    *value = s->text[at];
-    if (at == s->proved && *value)
-        s->proved++;
-    return true;
-}
 
-bool ff_vive_html_character(uint64_t job, uint64_t value)
-{
-    HTMLService *s = (void *)(uintptr_t)job;
-    av_bprint_chars(s->out, value, 1);
-    return true;
-}
 
 /* Preserve FFmpeg's public log format string and its native BPrint formatting. */
 bool ff_vive_html_output(uint64_t job, uint64_t kind, uint64_t value,

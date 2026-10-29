@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ./font.vive
+import ../../../core/std/byte_ranges.vive
 import ../../../core/std/byte_search.vive
 
 private foreign trusted nounwind proc peek c ff_vive_html_peek in job:word at:word value?:word ok = value err =
@@ -48,15 +49,8 @@ private proc open_font in job:word stack:mutbytes depth:word params:bytes base:w
   locals old:word dst:word i:word at:word off:word j:word c:word n:word next?:word kind?:word start?:word count?:word number?:word rgb?:word
   mul old depth 136
   add dst old 136
+  call byte_move stack old dst 136 ?
   set i 0
-copy: lt i 136 else attrs
-  add at old i
-  bytes.load c stack at ?
-  add at dst i
-  bytes.store stack at c ?
-  add i i 1
-  jump copy
-attrs: set i 0
   bytes.len n params
 loop: lt i n else done
   sub j n i
@@ -292,12 +286,8 @@ end
 
 proc html_convert in job:word tagbuf:mutbytes fonts:mutbytes max:word ok = err =
   locals pos:word line:word align:word missing:word depth:word i:word c?:word used?:word
-  set i 0
-clear: lt i 136 else begin
-  bytes.store fonts i 0 ?
-  add i i 1
-  jump clear
-begin: set pos 0
+  call byte_fill fonts 0 136 0 ?
+  set pos 0
   set line 1
   set align 0
   set missing 0
