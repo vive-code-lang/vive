@@ -1,0 +1,14 @@
+import raw-view.vive
+
+proc bad in data:bytes at:word count:word result?:word ok = result err =
+  locals view:Utf8Bytes@data prefix:word bad:word zero:word
+  call utf8_bytes data view prefix bad else invalid
+  set zero 0
+  call utf8_byte data[at,count] view zero result else empty
+  drop view
+  return ok
+empty:
+  drop view
+invalid:
+  return err
+end
