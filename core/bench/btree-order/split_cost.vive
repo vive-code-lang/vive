@@ -1,42 +1,9 @@
 import storage
 import keys.vive
+import bulk_drain.vive
 
 private foreign trusted nounwind proc split_begin c split_clock_begin in mark:word ok = err =
 private foreign trusted nounwind proc split_end c split_clock_end in mark:word ok = err =
-
-private proc word_split_drain_map in tree:BTreeMap<word,word> h:word ok h err h
-  locals iter:BTreeIntoIter<word,word> pair:KeyValue<word,word> k:word v:word
-open:
-  call btree_into_iter<word,word> tree iter else open
-next:
-  call btree_into_next<word,word> iter pair else close
-  unpack pair k v
-  mul h h 33
-  add h h k
-  mul h h 33
-  add h h v
-  drop k
-  drop v
-  jump next
-close:
-  call btree_into_release_empty<word,word> iter else next
-  return ok
-end
-
-private proc word_split_drain_set in tree:BTreeSet<word> h:word ok h err h
-  locals iter:BTreeSetIntoIter<word> k:word
-open:
-  call btree_set_into_iter<word> tree iter else open
-next:
-  call btree_set_into_next<word> iter k else close
-  mul h h 33
-  add h h k
-  drop k
-  jump next
-close:
-  call btree_set_into_release_empty<word> iter else next
-  return ok
-end
 
 proc split_word_map in n:word q:word shape:word result?:word ok = result err =
   locals tree:BTreeMap<word,word> upper:BTreeMap<word,word> query:ref<word> i:word k:word v:word h:word
@@ -58,11 +25,11 @@ partition:
   call split_end shape -> scanned scanned
 scanned:
   drop query
-  call word_split_drain_map tree h -> boundary boundary
+  call bulk_drain_map tree h -> boundary boundary
 boundary:
   mul h h 33
   add h h 0xfeed
-  call word_split_drain_map upper h -> done done
+  call bulk_drain_map upper h -> done done
 done:
   set result h
   return ok
@@ -93,11 +60,11 @@ partition:
   call split_end shape -> scanned scanned
 scanned:
   drop query
-  call word_split_drain_set tree h -> boundary boundary
+  call bulk_drain_set tree h -> boundary boundary
 boundary:
   mul h h 33
   add h h 0xfeed
-  call word_split_drain_set upper h -> done done
+  call bulk_drain_set upper h -> done done
 done:
   set result h
   return ok
