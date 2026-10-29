@@ -20,7 +20,7 @@ pub fn range_loop(text: &str, rounds: u64) -> u64 {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn ranges(p: *const u8, n: usize, rounds: u64, out: *mut u64) -> bool {
+pub unsafe extern "C" fn vive_ranges(p: *const u8, n: usize, rounds: u64, out: *mut u64) -> bool {
     let data = if n == 0 { &[] } else { slice::from_raw_parts(p,n) };
     let Ok(checked) = str::from_utf8(data) else { return false };
     let text = checked.to_owned();

@@ -26,7 +26,7 @@ extern "C" __attribute__((noinline)) Word range_loop(std::string_view text, Word
     return h;
 }
 
-extern "C" bool ranges(const std::uint8_t *p, std::size_t n, Word rounds, Word *out) {
+extern "C" bool vive_ranges(const std::uint8_t *p, std::size_t n, Word rounds, Word *out) {
     for (std::size_t i = 0; i < n;) {
         UChar32 code;
         U8_NEXT(p,i,n,code);

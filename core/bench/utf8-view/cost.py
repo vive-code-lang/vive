@@ -28,7 +28,7 @@ assert version.startswith('rustc 1.88.0 ')
 source = here / 'ranges.vive'
 bins = issuer / '.lake/build/bin'
 checked = run([bins/'vive','check',source])
-unit = run([bins/'nativeC','export',source,'ranges','ranges'])
+unit = run([bins/'nativeC','export',source,'ranges','vive_ranges'])
 symbol = run(['lean','--run',core/'bench/slice-match/query-only/Worker.lean',source,'ranges','range_loop']).strip()
 decl = 'static inline bool '+symbol+'('
 assert unit.count(decl) == 2
@@ -52,7 +52,7 @@ for n, shape, rounds in product((0,7,64,65536),(0,1),(0,64,4096)):
         controls.append([role,n,shape,rounds,gold])
         if n < 64 or rounds == 0:
             continue
-        for scope,sym in [('whole','ranges'),('views','range_loop')]:
+        for scope,sym in [('whole','vive_ranges'),('views','range_loop')]:
             path = out/f'{role}-{n}-{shape}-{rounds}-{scope}.callgrind'
             assert int(run(['valgrind','--tool=callgrind','--quiet','--collect-atstart=no','--toggle-collect='+sym,
                             '--callgrind-out-file='+str(path),exe,*args])) == gold
