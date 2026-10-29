@@ -1,0 +1,111 @@
+import ../../std/vector_extend_within.vive
+
+resource Ticket payload:owner
+
+private proc ticket in tag:word item?:Ticket ok tag item err tag
+  locals raw:owner tail:word
+  xor tail tag 90
+  owner.from raw tag tail else refused
+  pack item raw
+  return ok
+refused:
+  return err
+end
+
+private proc pay in item:Ticket tag?:word ok tag err tag
+  locals raw:owner
+  unpack item raw
+  owner.load tag raw 0 else malformed
+  drop raw
+  return ok
+malformed:
+  drop raw
+  set tag 0
+  return err
+end
+
+private proc close in vec:Vector<Ticket> code:word ok code err code
+  locals item:Ticket tag:word
+next:
+  buffer.take vec item else release
+  call pay item tag -> fold fold
+fold:
+  mul code code 257
+  add code code tag
+  drop tag
+  jump next
+release:
+  buffer.release_empty vec -> done next
+done:
+  return ok
+end
+
+proc ticket_within in mode:word result?:word ok = result err =
+  locals vec:Vector<Ticket> edit:VectorExtendWithin<Ticket> view:ref<VectorExtendWithin<Ticket>> src:ref<Ticket> raw:ref<owner> item:Ticket first:word stop:word id:word code:word
+  buffer.init vec 1 else failed
+  set id 11
+  call ticket id item else no_ticket
+  buffer.put vec item else bad_original
+  set stop 1
+  select.eq first mode 2 1 0
+  call vector_extend_from_within<Ticket> vec first stop edit else no_space
+  eq mode 1 -> stop_early borrow
+borrow:
+  ref.local view edit
+  call vector_extend_within_source<Ticket> view src else exhausted
+  ref.field raw src payload
+  ref.load id raw 0 else bad_src
+  drop raw
+  drop src
+  drop view
+  call vector_extend_within_finish<Ticket> edit vec -> premature clone
+clone:
+  add id id 100
+  call ticket id item else stop_early
+  call vector_extend_within_put<Ticket> edit item else bad_item
+  jump extra
+exhausted:
+  drop view
+extra:
+  set id 880
+  call ticket id item else stop_early
+  call vector_extend_within_put<Ticket> edit item -> bad_advance reclaimed
+reclaimed:
+  call pay item id -> finish finish
+finish:
+  call vector_extend_within_finish<Ticket> edit vec else stop_early
+  set code 1
+  jump drain
+bad_original:
+  call pay item id -> no_ticket no_ticket
+no_ticket:
+  set code 4
+  jump drain
+no_space:
+  set code 3
+  jump drain
+premature:
+  set code 9
+  jump drain
+bad_src:
+  drop raw
+  drop src
+  drop view
+  jump stop_early
+bad_item:
+  call pay item id -> bad_advance bad_advance
+bad_advance:
+  set code 9
+  jump partial
+stop_early:
+  set code 2
+partial:
+  call vector_extend_within_into_partial<Ticket> edit vec -> drain drain
+drain:
+  call close vec code -> done done
+done:
+  set result code
+  return ok
+failed:
+  return err
+end
