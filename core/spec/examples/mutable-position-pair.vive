@@ -1,0 +1,9 @@
+import storage
+
+private record ReadPosition<T> anchored slice<T> index:word
+private record WritePosition anchored mutbytes offset:word
+private record InvalidPair<T> paired left right left:ReadPosition<T> right:WritePosition
+
+proc control in value:word ok = err =
+  return ok
+end

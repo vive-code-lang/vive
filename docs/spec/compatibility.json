@@ -3,8 +3,8 @@
   "edition": "0.1-draft.62",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 61,
-  "core_reviewed_commit": "2a0ff3db2a4bb6cc713eefed182a1c4cc6eff404",
+  "contract_revision": 62,
+  "core_reviewed_commit": "90006b868734b5cebb9375f1af46140106c2e8d9",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -161,7 +161,10 @@
       "lexical_operation_qualification": "Normal public source and matching Core tools at bb7619c0:54 tool receipts;320 Reference/960 native observations per spelling;280/840 provider edits plus2 refusals. Fresh462e9907 reconciliation preserves all observations and23 Cfiles.",
       "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
       "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
-      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json"
+      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json",
+      "mutable_position_example": "core/bench/mutable-records/swap.vive",
+      "mutable_position_admission": "core/bench/mutable-records/check_safety.py",
+      "mutable_position_bounds": "core/bench/mutable-records/Bounds.lean"
     },
     {
       "id": "VC-006",
@@ -2313,6 +2316,39 @@
       "contracts": [
         "VC-005",
         "VC-013"
+      ]
+    },
+    {
+      "id": "mutable-record-swap",
+      "path": "core/bench/mutable-records/swap.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "mutable-position-call-bypass",
+      "path": "core/spec/examples/mutable-position-call-bypass.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "mutable byte call would bypass a live record position",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "mutable-position-pair",
+      "path": "core/spec/examples/mutable-position-pair.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "a paired record requires two distinct fields with single scoped roots",
+      "contracts": [
+        "VC-005"
       ]
     }
   ],

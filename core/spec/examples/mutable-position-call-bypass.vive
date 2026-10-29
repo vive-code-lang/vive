@@ -1,0 +1,13 @@
+import storage
+
+private record Position anchored mutbytes index:word
+
+proc write_at_start in data:mutbytes ok = err =
+  bytes.store data 0 1 ?
+  return ok
+end
+
+proc bypass in data:mutbytes pos:Position@data ok = err =
+  call write_at_start data ?
+  return ok
+end

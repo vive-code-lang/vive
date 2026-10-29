@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2a0ff3db2a4bb6cc713eefed182a1c4cc6eff404",
+  "reviewed_commit": "90006b868734b5cebb9375f1af46140106c2e8d9",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1040,7 +1040,28 @@
     },
     {
       "path": "core/bench/foreign/readonly-view/check.py"
+    },
+    {
+      "path": "core/bench/mutable-records/swap.vive"
+    },
+    {
+      "path": "core/bench/mutable-records/check_safety.py"
+    },
+    {
+      "path": "core/bench/mutable-records/Bounds.lean"
+    },
+    {
+      "path": "core/spec/examples/mutable-position-call-bypass.vive"
+    },
+    {
+      "path": "core/std/record_span.vive"
+    },
+    {
+      "path": "core/bench/mutable-records/borrowed.vive"
+    },
+    {
+      "path": "core/spec/examples/mutable-position-pair.vive"
     }
   ],
-  "review_reason": "Reviewed ordinary Core word-result lowering, the existing scalar checker and reference/native call edges. Surface scalar lowering keeps the existing call ABI."
+  "review_reason": "Reviewed VC-005 exclusive mutable byte positions at entry and on both ordinary exits, exact descriptor transfer, and the checked record swap and rejected mutating call. Surface lowering for mutable positions remains pending."
 }
