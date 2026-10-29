@@ -1,0 +1,1952 @@
+{
+  "status": "passed",
+  "source_kind": "public module provider-scoped row: ambient (forced helper refusal)",
+  "source_revision": "345647e97e729d1c43fb2bdb210f4b70bd150383",
+  "core_tools_built_from": "345647e97e729d1c43fb2bdb210f4b70bd150383",
+  "working_changes": [],
+  "commands": [
+    {
+      "label": "clang-version",
+      "argv": [
+        "/usr/sbin/clang",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stdout": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-provider-query",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/baseline/protocol.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"fixture_measure_root\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"size\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Permit\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-surface-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/baseline/client.surface.vive",
+        "--core-library",
+        "$RUNS/baseline/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\", \"private_unit_profile\": \"private-nested-operation-continuation\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-surface-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/baseline/client.surface.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/baseline/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--output",
+        "$RUNS/baseline/emitted.vive",
+        "--map",
+        "$RUNS/baseline/client.map.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/baseline/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/baseline/protocol.vive",
+        "fixture_observe",
+        "0,0",
+        "0,1",
+        "7,0",
+        "7,1",
+        "18446744073709551615,0",
+        "18446744073709551615,1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[0,1],\"ok\":true,\"inputs\":[0,0],\"fault\":null}\n{\"words\":[1,1],\"ok\":true,\"inputs\":[0,1],\"fault\":null}\n{\"words\":[0,1],\"ok\":true,\"inputs\":[7,0],\"fault\":null}\n{\"words\":[1,1],\"ok\":true,\"inputs\":[7,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[18446744073709551615,0],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[18446744073709551615,1],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/baseline/protocol.vive",
+        "fixture_observe",
+        "vive_settle_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 9168
+    },
+    {
+      "label": "baseline-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline",
+        "$VIVE_ROOT/surface/tests/operations/settlement/observer.c",
+        "-o",
+        "$RUNS/baseline/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-zero-fresh-0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "0",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-zero-stale-0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "0",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-seven-fresh-0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "7",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-seven-stale-0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "7",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-maximum-fresh-0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "18446744073709551615",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-maximum-stale-0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "18446744073709551615",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-zero-fresh-1",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "0",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-zero-stale-1",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "0",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-seven-fresh-1",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "7",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-seven-stale-1",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "7",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-maximum-fresh-1",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "18446744073709551615",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-maximum-stale-1",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "18446744073709551615",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline",
+        "$VIVE_ROOT/surface/tests/operations/settlement/observer.c",
+        "-o",
+        "$RUNS/baseline/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-zero-fresh-0",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "0",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-zero-stale-0",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "0",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-seven-fresh-0",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "7",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-seven-stale-0",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "7",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-maximum-fresh-0",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "18446744073709551615",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-maximum-stale-0",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "18446744073709551615",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-zero-fresh-1",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "0",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-zero-stale-1",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "0",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-seven-fresh-1",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "7",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-seven-stale-1",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "7",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-maximum-fresh-1",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "18446744073709551615",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-maximum-stale-1",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "18446744073709551615",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline",
+        "$VIVE_ROOT/surface/tests/operations/settlement/observer.c",
+        "-o",
+        "$RUNS/baseline/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-zero-fresh-0",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "0",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-zero-stale-0",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "0",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-seven-fresh-0",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "7",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-seven-stale-0",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "7",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-maximum-fresh-0",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "18446744073709551615",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-maximum-stale-0",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "18446744073709551615",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-zero-fresh-1",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "0",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-zero-stale-1",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "0",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-seven-fresh-1",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "7",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-seven-stale-1",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "7",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-maximum-fresh-1",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "18446744073709551615",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-maximum-stale-1",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "18446744073709551615",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-provider-query",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/claim-retired-after-reuse/protocol.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"fixture_measure_root\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"size\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Permit\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-surface-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/claim-retired-after-reuse/client.surface.vive",
+        "--core-library",
+        "$RUNS/claim-retired-after-reuse/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\", \"private_unit_profile\": \"private-nested-operation-continuation\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-surface-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/claim-retired-after-reuse/client.surface.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/claim-retired-after-reuse/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--output",
+        "$RUNS/claim-retired-after-reuse/emitted.vive",
+        "--map",
+        "$RUNS/claim-retired-after-reuse/client.map.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/claim-retired-after-reuse/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/claim-retired-after-reuse/protocol.vive",
+        "fixture_observe",
+        "0,0",
+        "0,1",
+        "7,0",
+        "7,1",
+        "18446744073709551615,0",
+        "18446744073709551615,1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[0,0],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[0,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[7,0],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[7,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[18446744073709551615,0],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[18446744073709551615,1],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/claim-retired-after-reuse/protocol.vive",
+        "fixture_observe",
+        "vive_settle_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 9168
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/claim-retired-after-reuse",
+        "$VIVE_ROOT/surface/tests/operations/settlement/observer.c",
+        "-o",
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-zero-fresh-0",
+      "argv": [
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin",
+        "0",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-zero-stale-0",
+      "argv": [
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin",
+        "0",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-seven-fresh-0",
+      "argv": [
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin",
+        "7",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-seven-stale-0",
+      "argv": [
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin",
+        "7",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-maximum-fresh-0",
+      "argv": [
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin",
+        "18446744073709551615",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-maximum-stale-0",
+      "argv": [
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin",
+        "18446744073709551615",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-provider-query",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/accept-stale-ack/protocol.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"fixture_measure_root\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"size\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Permit\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-surface-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/accept-stale-ack/client.surface.vive",
+        "--core-library",
+        "$RUNS/accept-stale-ack/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\", \"private_unit_profile\": \"private-nested-operation-continuation\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-surface-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/accept-stale-ack/client.surface.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/accept-stale-ack/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--output",
+        "$RUNS/accept-stale-ack/emitted.vive",
+        "--map",
+        "$RUNS/accept-stale-ack/client.map.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/accept-stale-ack/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/accept-stale-ack/protocol.vive",
+        "fixture_observe",
+        "0,0",
+        "0,1",
+        "7,0",
+        "7,1",
+        "18446744073709551615,0",
+        "18446744073709551615,1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[0,1],\"ok\":true,\"inputs\":[0,0],\"fault\":null}\n{\"words\":[0,1],\"ok\":true,\"inputs\":[0,1],\"fault\":null}\n{\"words\":[0,1],\"ok\":true,\"inputs\":[7,0],\"fault\":null}\n{\"words\":[0,1],\"ok\":true,\"inputs\":[7,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[18446744073709551615,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[18446744073709551615,1],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/accept-stale-ack/protocol.vive",
+        "fixture_observe",
+        "vive_settle_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 9079
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/accept-stale-ack",
+        "$VIVE_ROOT/surface/tests/operations/settlement/observer.c",
+        "-o",
+        "$RUNS/accept-stale-ack/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-zero-fresh-0",
+      "argv": [
+        "$RUNS/accept-stale-ack/clang_O2.bin",
+        "0",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-zero-stale-0",
+      "argv": [
+        "$RUNS/accept-stale-ack/clang_O2.bin",
+        "0",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-seven-fresh-0",
+      "argv": [
+        "$RUNS/accept-stale-ack/clang_O2.bin",
+        "7",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-seven-stale-0",
+      "argv": [
+        "$RUNS/accept-stale-ack/clang_O2.bin",
+        "7",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-maximum-fresh-0",
+      "argv": [
+        "$RUNS/accept-stale-ack/clang_O2.bin",
+        "18446744073709551615",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-maximum-stale-0",
+      "argv": [
+        "$RUNS/accept-stale-ack/clang_O2.bin",
+        "18446744073709551615",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    }
+  ],
+  "observations": {
+    "baseline-reference": [
+      {
+        "words": [
+          0,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          7,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          7,
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615,
+          1
+        ],
+        "fault": null
+      }
+    ],
+    "baseline-clang_O0": [
+      {
+        "case": "zero-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      }
+    ],
+    "baseline-clang_O2": [
+      {
+        "case": "zero-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      }
+    ],
+    "baseline-sanitized": [
+      {
+        "case": "zero-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      }
+    ],
+    "claim-retired-after-reuse-reference": [
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          7,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          7,
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615,
+          1
+        ],
+        "fault": null
+      }
+    ],
+    "claim-retired-after-reuse-clang_O2": [
+      {
+        "case": "zero-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      }
+    ],
+    "accept-stale-ack-reference": [
+      {
+        "words": [
+          0,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          7,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          7,
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615,
+          1
+        ],
+        "fault": null
+      }
+    ],
+    "accept-stale-ack-clang_O2": [
+      {
+        "case": "zero-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      }
+    ]
+  },
+  "entry_route": "normal public CLI",
+  "reference_observations": 6,
+  "native_observations": 36,
+  "mutant_reference_observations": 12,
+  "mutant_native_observations": 12,
+  "limits": "Isolated parsed source experiment, not admitted by the public Surface loader. Hand-Core control only. No Surface nested call, stored outcome, host grant, new proof, timing or token-efficiency result. Original split/body fixtures stay unchanged."
+}
