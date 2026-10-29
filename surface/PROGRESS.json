@@ -955,6 +955,14 @@
         "Call-edge custody distinguishes consumes-on-both-exits from owner returned on refusal"
       ],
       "peer_execution_scope": "Core reviewer reports explicit Core and ordinary Surface policy controls; not execution of the candidate syntax and not local reproductions"
+    },
+    "layer_plans": {
+      "surface": "surface/PLAN.md",
+      "core": "core/PLAN.md",
+      "status": "owner-approved sequence; Core acknowledged documentation scope",
+      "normal_admission": "unchanged; isolated failure-scope experiment remains closed in normal loader",
+      "core_work": "Jeff team: obligations, phase costs, retention attribution, refusal-preserving optimization, bounded native disposal and optional runtime trials",
+      "surface_work": "Shahzad team: complete independent failure-scope cases, isolated checked implementation, full-flow qualification and complete authoring costs"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

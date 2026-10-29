@@ -10,6 +10,7 @@ local research atlas and browser editions.
 | [Research](research/README.md) | Cross-layer studies, prior art, experiments and deferred leads |
 | [Surface plan](../surface/PLAN.md) | Current frontend work, acceptance gates and implementation sequence |
 | [Core guide](../core/README.md) | Systems language, compiler, libraries and verification entrypoints |
+| [Core plan](../core/PLAN.md) | Checked obligations, compiler phase costs, retained-code attribution and native/runtime validation gates |
 | [Specification maintenance](spec/README.md) | Paired references, compatibility contracts and conformance workflow |
 | [Design system](design/DESIGN.md) | Approved Butter & Ink UI, typography and motion rules |
 | [Design context](design/CONTEXT.md) | Audience, voice and visual principles for agents |

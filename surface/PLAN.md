@@ -4,6 +4,34 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+### Approved execution order after the Bend study
+
+The owner approved applying the [Bend findings](../docs/research/bend-2-source-study.md)
+to both layer plans. Core's execution priorities belong in [its plan](../core/PLAN.md);
+Surface follows the sequence below. Preserve existing S1–S7/G0–G6 contracts and
+the minimum 2x whole-agent gate; no new backend or mandatory runtime is selected.
+
+| Order | Deliverable | Exit evidence |
+| --- | --- | --- |
+| First | Freeze the remaining failure-scope histories, then implement the isolated `keep`/`replace` experiment | Distinct malformed finalizer errors and explicit `return Err(e)`; exact call-edge custody; normal loader closed; unchanged legacy behavior |
+| Alongside it | Add an obligation report for this slice using existing VC/SF/RP IDs | Statement and specification dependencies, exact evidence scope, unsupported/missing cases and assumptions remain visible; deleting or weakening an obligation cannot silently pass |
+| Before syntax admission | Execute Surface → admitted Core → scripted Reference/native comparison | Both policies, inline/shared calls, actual errors/traps/events, refusal and malformed-provider controls; companion spec review before normal CLI admission |
+| Then | Measure complete authoring and edit-to-result cost | Client/bindings/context/tool/repair tokens, cold/warm compiler phase CPU/RSS, runtime roots and full-call behavior; minimum ratios at most 0.50, with continued improvement |
+| Next bounded proof step | Validate one lowering rule against its intended statement and both ownership exits | Translation evidence identifies its assumptions; proof-only changes preserve the selected native artifact; no proof runtime in deployment |
+| Later | Broader resources, richer layouts and optional pure fork/join trials | Independent RP-family and protocol tests; refusal/partial-effect/alias behavior preserved; full deployment, skew and fallback costs justify expansion |
+
+The additional finalizer matrix crosses `keep`/`replace`, primary `Err(0)`/`Err(2)`
+and older cleanup success/refusal. A consuming inner finalizer returning `Err(5)`
+outside Code 0..4 must trap after consuming once, then settle the older owner
+exactly once. Keep-policy discard never bypasses that guard. Positive explicit
+failure returns must receive the same ordered cleanup as statement propagation.
+
+Compiler optimizations must preserve the observable failure path as well as
+successful values. Include earlier writes, denied allocations, empty views,
+returned-owner refusals and cleanup. Improve the phase actually dominating total
+latency; a check-only win is not automatically a full compile-time win. Runtime
+representation limits must be enforced or represented by explicit outcomes.
+
 The first scalar implementation checkpoint now has independent behavior and native integration evidence. Keep implemented scope and remaining work distinct:
 
 | Area | State | What that means |
