@@ -70,8 +70,8 @@ proc exact_trace in out:mutbytes n:word cap:word pivot:word extra:word mode:word
   ref.local view q
   call deque_capacity_ref<word> view actual else bad_view
   drop view
-  call extend q actual n mode else discard
   shr key n 1
+  call extend q actual n mode else discard
   ref.local needle key
   ref.local view q
   call deque_binary_search<word> view needle pos found else bad_search
