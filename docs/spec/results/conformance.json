@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.65",
-  "contract_revision": 67,
+  "edition": "0.1-draft.67",
+  "contract_revision": 69,
   "passed": true,
-  "git_base": "98a04476287ca891ca391e04e3dfe12ce68b2ea8",
-  "reviewed_core_revision": "d9cffebdd188b865b1db621ca1100e8023288f41",
+  "git_base": "db3d1716808ec5556dbc3e2e7b2067b80fbb7f15",
+  "reviewed_core_revision": "2f342e31daba3517105e5716a06c772a11ed2f4b",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -149,7 +149,10 @@
     "core/spec/examples/storage-reverse-shared.vive",
     "core/bench/typed-slice-loans/lexical/borrowed_reverse.vive",
     "core/spec/examples/recursive-stored-record.vive",
-    "core/spec/examples/recursive-expanding-record.vive"
+    "core/spec/examples/recursive-expanding-record.vive",
+    "core/spec/examples/static-order-policy.vive",
+    "core/spec/examples/static-missing-policy.vive",
+    "core/spec/examples/ordering-private.vive"
   ],
   "fixtures": [
     {
@@ -1015,6 +1018,24 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "static-order-policy",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "static-missing-policy",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "ordering-private",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1062,7 +1083,8 @@
     "storage-copy-from-slice",
     "storage-mutable-child-swap",
     "storage-reverse-range",
-    "recursive-stored-record"
+    "recursive-stored-record",
+    "static-order-policy"
   ],
   "native_rust_host_inputs": [
     "0",

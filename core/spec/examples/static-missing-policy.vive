@@ -1,0 +1,11 @@
+import storage
+record Unbound seed:word
+method mix<P> in val input:word out?:word ok out err -
+private proc helper<P> in val input:word out?:word ok out err -
+  call mix<P> input out ?
+  return ok
+end
+proc main in result?:word ok result err -
+  call helper<Unbound> 7 result ?
+  return ok
+end
