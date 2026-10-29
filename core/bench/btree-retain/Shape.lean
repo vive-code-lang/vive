@@ -55,7 +55,7 @@ theorem fanout_capacity (t u m : Nat) (positive : 0 < u) (bound : t ≤ 10*u) (l
       have zero : t%u = 0 := empty
       simp [childCount,q,zero]
     rw [value]
-    refine ⟨Nat.le_max_left ..,max_le lower quota,?_⟩
+    refine ⟨Nat.le_max_left ..,Nat.max_le_of_le_of_le lower quota,?_⟩
     have h := Nat.mul_le_mul_right u (Nat.le_max_right m q)
     rw [Nat.mul_comm q u] at h
     omega
@@ -68,10 +68,35 @@ theorem fanout_capacity (t u m : Nat) (positive : 0 < u) (bound : t ≤ 10*u) (l
       have nonzero : t%u ≠ 0 := empty
       simp [childCount,q,nonzero]
     rw [value]
-    refine ⟨Nat.le_max_left ..,max_le lower (by omega),?_⟩
+    refine ⟨Nat.le_max_left ..,Nat.max_le_of_le_of_le lower (by omega),?_⟩
     have h := Nat.mul_le_mul_right u (Nat.le_max_right m (q+1))
     rw [Nat.add_mul,Nat.one_mul,Nat.mul_comm q u] at h
     omega
+
+/-- The same fanout gives every child its required minimum capacity. At a
+    nonroot the five mandatory children already fit. Rounding the large
+    capacity upwards cannot crowd out the smaller child minimum. -/
+theorem fanout_minimum (t u m v : Nat) (positive : 0 < u) (atLeastOne : 1 ≤ m)
+    (room : m*v ≤ t) (spread : v+v ≤ u) : childCount t u m*v ≤ t := by
+  have division := Nat.mod_add_div t u
+  unfold childCount
+  by_cases small : t/u + (if t%u=0 then 0 else 1) ≤ m
+  · simpa [Nat.max_eq_left small] using room
+  · rw [Nat.max_eq_right (Nat.le_of_lt (Nat.lt_of_not_ge small))]
+    by_cases exactFit : t%u=0
+    · simp only [if_pos exactFit,Nat.add_zero]
+      have h := Nat.mul_le_mul_left (t/u) (show v ≤ u by omega)
+      rw [Nat.mul_comm (t/u) u] at h
+      omega
+    · simp only [if_neg exactFit]
+      have nonzero : 0 < t/u := by
+        simp only [if_neg exactFit] at small
+        omega
+      have h := Nat.mul_le_mul_right v (show t/u+1 ≤ t/u+t/u by omega)
+      rw [Nat.add_mul] at h
+      have more := Nat.mul_le_mul_left (t/u) spread
+      rw [Nat.mul_add,Nat.mul_comm (t/u) u] at more
+      omega
 
 /-- Each nonroot node owns at least four entries. The existing arena has
     space for the sentinel, the packed root and every other node. -/
@@ -82,5 +107,6 @@ theorem packed_nodes_fit (nodes residents capacity : Nat)
 #print axioms children_conserve
 #print axioms child_bounds
 #print axioms fanout_capacity
+#print axioms fanout_minimum
 #print axioms packed_nodes_fit
 end Vive.Std.OrderedRetain
