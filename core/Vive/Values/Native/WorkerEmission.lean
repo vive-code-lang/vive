@@ -683,6 +683,13 @@ private def Emitter.countedBody (e : Emitter) (p : Checked) (plans : List (List 
     return Statement.mark (fast pc) ++ " " ++ stmt
   return Statement.whenTarget countedSpeed (Statement.join "\n" ((Statement.mark (fast loop.head) ++ " " ++ test) :: steps))
 
+/-- A C string has static storage duration. Three octal digits per byte
+    keep arbitrary data independent of source encoding and adjacent digits. -/
+private def byteString (data : Array UInt8) : String :=
+  "\"" ++ String.mk (data.toList.flatMap fun b =>
+    let n := b.toNat
+    ['\\', (n / 64).digitChar, (n / 8 % 8).digitChar, (n % 8).digitChar]) ++ "\""
+
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
@@ -786,7 +793,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     return Statement.mark ("F" ++ toString i) ++ " " ++ String.intercalate " " (drops ++ ["return -1;"])
   let locals := e.proc.decl.locals.zipIdx.filterMap fun (s,j) => do
     let i := e.argumentCount + j
-    if e.discardedDivResults.contains i || e.recordFields.any (fun p => (p.field? i).isSome) then none else
+    if let some literal := s.byteLiteral then
+      some ("  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++ byteString literal.data ++
+        ", " ++ toString literal.data.size ++ " };")
+    else if e.discardedDivResults.contains i || e.recordFields.any (fun p => (p.field? i).isSome) then none else
       let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
       if e.lowWords.contains i then some ("#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif")
       else some ordinary

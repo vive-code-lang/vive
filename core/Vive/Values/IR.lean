@@ -170,6 +170,12 @@ partial def Ty.embedsHostOwned (rs : List Record) : Ty → Bool
     | some r => r.isHostOwned || (r.fieldsAt args).any (fun f => f.ty.embedsHostOwned rs)
   | _ => false
 
+/-- Program-owned immutable bytes, interned alongside the checked procedures. -/
+structure ByteLiteral where
+  data : Array UInt8
+  region : Nat := 0
+  deriving Repr, Inhabited
+
 structure Slot extends Field where
   live : Bool := false
   loanFrom : Option String := none
@@ -177,6 +183,7 @@ structure Slot extends Field where
   otherOrigins : List String := []
   /-- The exact second view of a paired scoped position. -/
   secondView : Option String := none
+  byteLiteral : Option ByteLiteral := none
   deriving Repr, Inhabited
 
 /-- Width of a scalar operation or of a table element. -/
@@ -477,6 +484,7 @@ structure CheckedProc where
 structure Checked where
   records : List Record
   procs : List CheckedProc
+  byteData : Array (Array UInt8) := #[]
   deriving Repr, Inhabited
 
 /-- Find the first named declaration in source order. The concrete name projection

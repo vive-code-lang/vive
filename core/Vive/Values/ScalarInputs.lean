@@ -1,4 +1,5 @@
 import Vive.Values.LiteralTable
+import Vive.Values.ByteLiterals
 import Vive.Values.SourceScope
 import Vive.Values.ScalarInputs.Preservation
 import Vive.Values.ValueInputs
@@ -14,10 +15,11 @@ private def isLiteralSlot (name : String) := name.startsWith "(call word "
     keep their original source locations. Checked calls cannot write this local. -/
 def expandLiterals (d : Proc) : Result Proc := do
   let hasLiteral := d.body.any fun line => match line.words with
-    | "call" :: _ :: actuals => actuals.any fun token => token.front.isDigit
+    | "call" :: _ :: actuals => actuals.any fun token => token.front.isDigit || token.front == '"'
     | _ => false
   unless hasLiteral do return d
   let mut values : Array UInt64 := #[]
+  let mut byteSlots : Array Slot := #[]
   let mut body := #[]
   for line in d.body do
     match line.words with
@@ -25,13 +27,18 @@ def expandLiterals (d : Proc) : Result Proc := do
       let (actuals, suffix) := rest.span (fun s => s != "?" && s != "->" && s != "else")
       let mut names := #[]
       for actual in actuals do
-        if let some value ← problemAt line.location (wordLiteral? actual) then
+        if actual.front == '"' then
+          let data ← problemAt line.location (ByteLiterals.decode actual)
+          let (name, slots) := ByteLiterals.bind byteSlots data line.location
+          byteSlots := slots
+          names := names.push name
+        else if let some value ← problemAt line.location (wordLiteral? actual) then
           unless values.contains value do values := values.push value
           names := names.push (literalSlot value)
         else names := names.push actual
       body := body.push { line with words := "call" :: callee :: (names.toList ++ suffix) }
     | _ => body := body.push line
-  if values.isEmpty then return d
+  if values.isEmpty && byteSlots.isEmpty then return d
   let slots : List Slot := values.toList.map fun value =>
     { name := literalSlot value, ty := .word, location := some d.location }
   if d.slots.any (fun slot => isLiteralSlot slot.name) || d.body.any (fun line => line.words.any isLiteralSlot) then
@@ -39,7 +46,7 @@ def expandLiterals (d : Proc) : Result Proc := do
   let initializers : Array Line := values.map fun value =>
     { location := d.location, words := ["set", literalSlot value, toString value] }
   return { d with
-    locals := d.locals ++ slots
+    locals := d.locals ++ byteSlots.toList ++ slots
     body := initializers ++ body
     labels := d.labels.map fun (label, pc) => (label, pc + values.size) }
 
@@ -67,7 +74,7 @@ def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
     let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
     for (pc, name, args) in candidateCalls caller slots.size firstLiteral do
       let selected := args.zipIdx.filter fun (slot, _) =>
-        slot ≥ firstLiteral || (slots[slot]!.ty.isScalar && args.count slot > 1)
+        slots[slot]!.ty.isScalar && (slot ≥ firstLiteral || args.count slot > 1)
       if selected.isEmpty then continue
       let some target := program.findProc? name | throw s!"unknown procedure '{name}'"
       for (slot, position) in selected do
