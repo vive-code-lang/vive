@@ -171,7 +171,7 @@ theorem reverseRange_perm {cells updated : Array α} {first count : Nat}
     let tail := cells.toList.drop first
     have perm := ((List.reverse_perm (tail.take count)).append_left
       (cells.toList.take first)).append_right (tail.drop count)
-    simpa [tail, List.append_assoc] using perm
+    simpa [tail, List.append_assoc, -List.drop_drop] using perm
   · contradiction
 
 /-- The source slice is read from the original array in either overlap direction. -/
