@@ -1,0 +1,42 @@
+proc edited in out:mutbytes cap:word n:word salt:word limit:word mode:word change:word result?:word ok = result err =
+  locals table:HashMap<@T@,@T@> drain:HashMapIntoIter<@T@,@T@> key:@T@ value:@T@ id:word part:word payload:word pos:word seen:word
+  call map_init<@T@,@T@> table cap else refused
+  call fill table n salt else release
+  set seen 0
+  eq mode 0 -> keys values
+keys:
+  call edit_keys table out n salt limit change seen else release
+  jump drain
+values:
+  call edit_values table out n salt limit change seen else release
+drain:
+  call map_into_iter<@T@,@T@> table drain else release
+next:
+  call map_into_next<@T@,@T@> drain key value else done
+  @DRAIN_KEY@
+  and part id 63
+  eq part salt else bad_pair
+  shr id id 6
+  lt id n else bad_pair
+  @DRAIN_VALUE@
+  add pos n id
+  shl pos pos 3
+  bytes.write out pos u64le payload else bad_pair
+  drop key
+  drop value
+  jump next
+done:
+  call map_into_release_empty<@T@,@T@> drain else bad_drain
+  set result seen
+  return ok
+bad_pair:
+  drop key
+  drop value
+bad_drain:
+  drop drain
+  return err
+release:
+  drop table
+refused:
+  return err
+end
