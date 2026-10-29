@@ -154,8 +154,10 @@ def libraries(out, compiler, cc):
     run(sys.executable, PORT / "build.py", "--audio-only", "--out", standalone, "--native-c", compiler, "--cc", cc)
     shutil.copyfile(standalone / "libvive_g711.a", link / "libvive_g711.a")
     for library in (qoi_library, ima_library, y4m_library, pcm24_library, linear_pcm_library, special_pcm_library,
-                    nal_library, idct_library, pred_library, chroma_library, png_library, qtrle_library, bsf_library, mpaudio_library):
+                    nal_library, idct_library, pred_library, chroma_library, png_library, qtrle_library):
         library(link, compiler, cc)
+    bsf_library(link, compiler, cc, ROOT / "core/runtime")
+    mpaudio_library(link, compiler, cc)
     pcm_codec_library(link, compiler, ROOT / "core/runtime", cc)
     disc_pcm_library(link, ROOT / "core", cc, native=compiler)
     disc_framing_library(link, ROOT / "core", cc, native=compiler)
