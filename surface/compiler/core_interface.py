@@ -14,6 +14,21 @@ from copy import deepcopy
 CORE = Path(__file__).resolve().parents[2] / 'core'
 
 
+class CoreSourceRejected(RuntimeError):
+    """Core's declaration process explicitly rejected loaded source (exit 65).
+
+    The dependency path is known; a Surface span is not. Keep the bounded Core
+    diagnostic without guessing line numbers from its text.
+    """
+    def __init__(self, source, detail):
+        self.source, self.detail = str(source), detail
+        super().__init__(f'Core rejected dependency {self.source}:\n{detail}')
+
+    def record(self):
+        return dict(code='S_CORE_REJECTED', source=self.source,
+                    phase='core-declarations', message=self.detail)
+
+
 def select_declarations(interface, names):
     """Select checked metadata without widening visibility or granting admission.
 
@@ -103,8 +118,8 @@ def query(source, *, within=False, lake=None, engine='interpreted'):
     # `lake env lean --run` does not rebuild imported oleans. After a Core
     # structure changes, a stale declaration projection can misread its fields.
     # Let Lake refresh this exact query dependency before publishing any facts.
-    stages = [('dependency build failed', [executable, 'build', dependency], 600),
-              ('rejected the program', arguments, 120)]
+    stages = [(False, 'dependency build failed', [executable, 'build', dependency], 600),
+              (True, 'rejected the program', arguments, 120)]
     # Lake writes shared dependency artifacts. Cooperating Surface processes
     # must not rebuild them concurrently or read midway through another refresh.
     # Direct Lake invocations still require ordinary checkout coordination.
@@ -112,13 +127,15 @@ def query(source, *, within=False, lake=None, engine='interpreted'):
     cache.mkdir(exist_ok=True)
     with (cache / 'surface-query.lock').open('a') as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        for failure, command, timeout in stages:
+        for is_query, failure, command, timeout in stages:
             result = subprocess.run([str(arg) for arg in command], cwd=CORE, env=env,
                                     capture_output=True, text=True, timeout=timeout)
             if result.returncode:
                 diagnostic = '\n'.join(f'{name}:\n{text[-3000:]}' for name, text in
                                        (('stdout', result.stdout.strip()), ('stderr', result.stderr.strip())) if text)
                 diagnostic = diagnostic or f'process exited with status {result.returncode}'
+                if is_query and result.returncode == 65:
+                    raise CoreSourceRejected(source, diagnostic)
                 raise RuntimeError(f'Core declaration query {failure}:\n{diagnostic}')
     try:
         interface = json.loads(result.stdout)

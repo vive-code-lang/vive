@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from surface.compiler.frontend import Diagnostic, Node, OutcomeType, SumType, PROFILE
+from surface.compiler.core_interface import CoreSourceRejected
 from surface.tools.edit import EditError, body_span, read_source, source_graph, source_revision, revision_scope
 
 
@@ -202,7 +203,7 @@ def main(argv=None):
         result = inspect(args.source, args.entry, args.expand, library, args.dependencies, args.format)
         print(serialized(result))
         return 0
-    except Diagnostic as error:
+    except (Diagnostic, CoreSourceRejected) as error:
         result = dict(status='rejected', diagnostic=error.record())
     except EditError as error:
         result = dict(status='rejected', code=error.code, message=str(error))

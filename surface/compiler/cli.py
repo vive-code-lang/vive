@@ -10,6 +10,7 @@ import tempfile
 
 from .frontend import Checked, Diagnostic, Emitter, PROFILE
 from .shared import emit_shared
+from .core_interface import CoreSourceRejected
 
 ROOT = Path(__file__).resolve().parents[2]
 CORE = ROOT / 'core'
@@ -158,7 +159,7 @@ def main(argv=None):
                               'format': 'Core observation JSON executable',
                               'bytes': output.stat().st_size}))
             return 0
-    except Diagnostic as error:
+    except (Diagnostic, CoreSourceRejected) as error:
         print(json.dumps({'status': 'rejected', 'diagnostic': error.record()}), file=sys.stderr)
         return 2
     except (OSError, UnicodeError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
