@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.62 - contract revision 65
+
+Core VC-005 and VC-007 allow an ordinary caller to snapshot a visible word field before transferring a record. The path works in `set`, at a checked read-only input, or as the input to a success-only scalar result. When a local record and a byte layout share a name, their qualified extent must be disambiguated. Surface programs keep their current argument syntax and lowering. [Core field reads](../../core/spec/SPEC.md#vc-007) · [Executable example](../../core/spec/examples/scalar-field-snapshot.vive)
+
 ## 0.1-draft.62 - contract revision 64
 
 Core VC-005 and VC-007 admit two checked operations. A mutable child can swap two original residents, preserving the sibling and each resident's disposal duty. An exclusive scalar buffer can replace an initialized interval from a disjoint shared slice of the same length. Both operations check their bounds before writing. Existing source programs need no migration. Surface still exposes these operations only through its existing provider boundary. [Mutable children](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Disjoint scalar copy](../../core/spec/SPEC.md#scalar-buffer-copy-from)
@@ -1258,3 +1262,5 @@ Interface review at `ee7dadf2a9550129087f54a46ef66155d1bd12aa`: Reviewed foreign
 Interface review at `ad38ea5329326a1c1d3ad6d9239eae7e026cb2f6`: Reviewed disjoint scalar copy and mutable-child swap in the checker, reference machine, native lowering and library. The executable fixtures exercise refusal without writes and a sibling refusal after an earlier committed swap.
 
 Interface review at `36fcf7a4b4f21ea0eb89d5e94bda7c2223911d9f`: Reviewed disjoint scalar copy and checked mutable-child swap on the preserving source, including the raw C0 types, procedure exits and host-view declarations in IR/Declarations. The paired reference keeps the newer model and Surface provider boundaries.
+
+Interface review at `13806a835d5f8f9cd1884ef40d858ae6d36241e4`: Reviewed checked scalar field snapshots on public contract 64, including record/layout precedence, the two source-located refusals and the retained-owner receiver.
