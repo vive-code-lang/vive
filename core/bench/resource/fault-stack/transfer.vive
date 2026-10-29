@@ -1,0 +1,51 @@
+import storage
+
+private record Pair first:owner second:owner
+
+private proc descend in depth:word crash:word trace:mutbytes ok = err =
+  locals first:owner second:owner pair:Pair width:word
+  owner.from first depth else refused
+  owner.from second depth else drop_first
+  pack pair first second
+  bytes.len width trace
+  eq depth 0 -> bottom pass
+bottom:
+  eq width 0 -> oversized pass
+oversized:
+  set width 1
+pass:
+  call traverse pair depth crash trace[0,width] -> settle settle
+settle:
+  drop pair
+refused:
+  return err
+drop_first:
+  drop first
+  return err
+end
+
+private proc traverse in pair:Pair depth:word crash:word trace:mutbytes ok pair depth crash trace err pair depth crash trace
+  locals next:word
+  eq depth 0 -> bottom recurse
+bottom:
+  eq crash 0 -> success mark
+mark:
+  bytes.store trace 0 171 else terminal
+terminal:
+  fault
+recurse:
+  sub next depth 1
+  call descend next crash trace -> refused refused
+success:
+  return ok
+refused:
+  return err
+end
+
+proc fault_stack in depth:word crash:word trace:mutbytes ok = err =
+  call descend depth crash trace -> returned returned
+returned:
+  bytes.store trace 0 85 else done
+done:
+  return err
+end

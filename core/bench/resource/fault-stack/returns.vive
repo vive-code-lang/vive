@@ -1,0 +1,33 @@
+import storage
+
+private proc choose in item:owner replace:word ok item replace err replace
+  drop item
+  eq replace 0 -> consumed make
+make:
+  owner.from item 41 else consumed
+  return ok
+consumed:
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals keeper:owner item:owner mode:word observed:word base:word
+  owner.from keeper 7 ?
+  owner.from item 11 else drop_keeper
+  set mode 1
+  call choose item mode -> replaced drop_keeper
+replaced:
+  owner.load observed item 0 else drop_both
+  set mode 0
+  call choose item mode -> drop_both consumed
+consumed:
+  owner.load base keeper 0 else drop_keeper
+  add result observed base
+  drop keeper
+  return ok
+drop_both:
+  drop item
+drop_keeper:
+  drop keeper
+  return err
+end
