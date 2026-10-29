@@ -46,17 +46,6 @@ private theorem reference_writes (raw : runOp policy s m op = .ok out)
     cases done; cases known; exact Range.set_other dst _
   case relateRefs => cases raw
 
-private theorem parents_plain (parents : List (Nat × ByteView)) (s : Slots)
-    (outside : ∀ pair ∈ parents, pair.1 ≠ j) : (restoreParents parents s)[j]? = s[j]? := by
-  induction parents generalizing s with
-  | nil => rfl
-  | cons p tail ih =>
-    obtain ⟨i,view⟩ := p
-    have different : i ≠ j := outside (i,view) (by simp)
-    change (restoreParents tail (s.set! i (some (.byteView view))))[j]? = _
-    rw [ih _ (fun p h => outside p (List.mem_cons_of_mem _ h))]
-    simp [Array.set!_eq_setIfInBounds,different]
-
 /-- The caller's saved byte descriptor replaces the narrowed child on
     either return edge, independently of the callee's final formal. -/
 theorem restored_parent (returned : Slots) (others : List (Nat × ByteView)) (position : Nat)
@@ -64,7 +53,7 @@ theorem restored_parent (returned : Slots) (others : List (Nat × ByteView)) (po
     (last : ∀ pair ∈ others, pair.1 ≠ position) :
     (restoreParents ((position,parent) :: others) returned)[position]? = some (some (.byteView parent)) := by
   change (restoreParents others (returned.set! position (some (.byteView parent))))[position]? = _
-  rw [parents_plain _ _ last]
+  rw [Reference.restoreParents_other _ _ last]
   simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside]
 
 private theorem entry_plain (done : prepareCall s args windows = .ok (some (actual,parents)))
@@ -158,7 +147,7 @@ private theorem plan_slot (closed : formals.all (validates p formals) = true)
       rw [both.2] at present
       contradiction
     obtain ⟨initial,outside⟩ := entry_plain (proc := callee) prepared plain pair
-    rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,parents_plain _ _ outside,
+    rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Reference.restoreParents_other _ _ outside,
       child j calleeRow.2,initial]
     rfl
 

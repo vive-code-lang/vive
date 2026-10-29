@@ -70,6 +70,18 @@ theorem Reference.prepare_empty (s : Slots) (args : List Nat) :
 def Reference.restoreParents (views : List (Nat × ByteView)) (returned : Slots) : Slots :=
   views.foldl (fun s (i,view) => s.set! i (some (.byteView view))) returned
 
+/-- Restoring captured byte descriptors leaves every other returned slot intact. -/
+theorem Reference.restoreParents_other (parents : List (Nat × ByteView)) (s : Slots)
+    (outside : ∀ pair ∈ parents, pair.1 ≠ j) : (restoreParents parents s)[j]? = s[j]? := by
+  induction parents generalizing s with
+  | nil => rfl
+  | cons p tail ih =>
+    obtain ⟨i,view⟩ := p
+    have different : i ≠ j := outside (i,view) (by simp)
+    change (restoreParents tail (s.set! i (some (.byteView view))))[j]? = _
+    rw [ih _ (fun p h => outside p (List.mem_cons_of_mem _ h))]
+    simp [Array.set!_eq_setIfInBounds,different]
+
 private def initialLocal (s : Slot) : Option Reference.Value :=
   s.byteLiteral.map fun literal => .byteView ⟨literal.region, 0, literal.data.size⟩
 
