@@ -1,0 +1,196 @@
+{
+  "status": "frozen public admission expectations; normal CLI still rejects new syntax",
+  "profile": "private-nested-operation-continuation",
+  "positive": [
+    {
+      "id": "inferred",
+      "source": "../scoped/inferred.vive",
+      "helper": null,
+      "entry": [
+        "slot",
+        "late",
+        "notice"
+      ],
+      "ok": [
+        "slot",
+        "reused"
+      ],
+      "err": [
+        "slot",
+        "late"
+      ],
+      "identity": [
+        "err"
+      ],
+      "literals": {}
+    },
+    {
+      "id": "explicit",
+      "source": "../scoped/explicit.vive",
+      "helper": null,
+      "entry": [
+        "slot",
+        "late",
+        "notice"
+      ],
+      "ok": [
+        "slot",
+        "reused"
+      ],
+      "err": [
+        "slot",
+        "late"
+      ],
+      "identity": [
+        "err"
+      ],
+      "literals": {}
+    },
+    {
+      "id": "generation",
+      "source": "../scoped/generation.vive",
+      "helper": "generation",
+      "entry": [
+        "slot",
+        "late",
+        "notice"
+      ],
+      "ok": [
+        "slot",
+        "reused",
+        "revision"
+      ],
+      "err": [
+        "slot",
+        "late"
+      ],
+      "identity": [
+        "err"
+      ],
+      "literals": {}
+    },
+    {
+      "id": "ambient",
+      "source": "../scoped/ambient.vive",
+      "helper": "ambient",
+      "entry": [
+        "slot",
+        "late",
+        "notice"
+      ],
+      "ok": [
+        "slot",
+        "reused"
+      ],
+      "err": [
+        "slot",
+        "late"
+      ],
+      "identity": [
+        "err"
+      ],
+      "literals": {}
+    },
+    {
+      "id": "named-only",
+      "source": "named-only.vive",
+      "helper": null,
+      "entry": [
+        "slot",
+        "ready"
+      ],
+      "ok": [
+        "slot",
+        "first",
+        "second"
+      ],
+      "err": [
+        "slot"
+      ],
+      "identity": [
+        "err"
+      ],
+      "literals": {}
+    },
+    {
+      "id": "named-permuted",
+      "source": "named-permuted.vive",
+      "helper": null,
+      "entry": [
+        "slot",
+        "ready"
+      ],
+      "ok": [
+        "slot",
+        "first",
+        "second"
+      ],
+      "err": [
+        "slot"
+      ],
+      "identity": [
+        "err"
+      ],
+      "literals": {}
+    },
+    {
+      "id": "literal-exchange",
+      "source": "literal-exchange.vive",
+      "helper": "choice",
+      "entry": [
+        "slot",
+        "both",
+        "notice"
+      ],
+      "ok": [
+        "slot",
+        "observed",
+        "late"
+      ],
+      "err": [
+        "slot",
+        "both"
+      ],
+      "identity": [
+        "err"
+      ],
+      "literals": {
+        "value": 0
+      }
+    }
+  ],
+  "legacy_required": {
+    "source": "../../../../composition/continuation-source.json",
+    "modules": "../../../../composition/public-source.json",
+    "positive_count": 5,
+    "source_refusal_count": 26,
+    "module_refusal_count": 18
+  },
+  "helpers": {
+    "generation": "../../../generation/provider.vive.inc",
+    "ambient": "../../ambient/provider.vive.inc",
+    "choice": "cases.json#helper"
+  },
+  "tools": {
+    "check": "new profile and core_admission:not-run",
+    "api": "empty public functions",
+    "emit-core-unit": "actual complete Core admission and maps",
+    "context": [
+      "structured",
+      "source",
+      "auto"
+    ]
+  },
+  "closed_routes": {
+    "api_selected": "S_ENTRY",
+    "emit-core": "S_ENTRY",
+    "emit-core-export": "S_ENTRY",
+    "emit-core-export-shared": "S_ENTRY",
+    "run": "S_ENTRY",
+    "build": "S_ENTRY",
+    "unknown-unit": "S_OPERATION",
+    "import-unit": "S_OPERATION",
+    "scalar-body-edit": "E_ENTRY"
+  },
+  "limits": "No actual public admission or native qualification follows from this frozen corpus. Preserve current gated module and probe receipts at their own revisions."
+}
