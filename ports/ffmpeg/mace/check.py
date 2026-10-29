@@ -48,11 +48,16 @@ def qualify(build, samples, output, cc):
         dest = output / arm
         dest.mkdir(exist_ok=True)
         subprocess.run(["make", "-j1", "SAMPLES=" + str(samples), *fate], cwd=target, check=True)
+        fate_results = {}
+        for name in cases:
+            receipt = (target / "tests/data/fate" / ("qt-" + name + ".rep")).read_text().strip()
+            assert receipt == f"qt-{name}:0::", receipt
+            fate_results[name] = receipt
         member = target / "libavcodec/mace.o"
         archived = subprocess.check_output(["ar", "p", target / "libavcodec/libavcodec.a", "mace.o"])
         assert member.read_bytes() == archived
         symbols = subprocess.check_output(["nm", "-u", member], text=True).splitlines()
-        imports = sorted(row.split()[-1] for row in symbols if "vive_mace_" in row)
+        imports = sorted(row.split()[-1].lstrip("_") for row in symbols if "vive_mace_" in row)
         config = (target / "config.h").read_text()
         if arm == "vive":
             assert "#define CONFIG_LIBVIVE_MACE 1" in config
@@ -88,7 +93,7 @@ def qualify(build, samples, output, cc):
                     assert pcm == (dest / (name + "-file.pcm")).read_bytes()
                     assert held == (dest / (name + "-file.held")).read_bytes()
         report["builds"][arm] = {"mace_object_bytes": len(archived), "external_mace_imports": imports,
-                                 "products": sizes}
+                                 "fate_results": fate_results, "products": sizes}
     return report
 
 
