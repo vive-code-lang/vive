@@ -8,6 +8,7 @@ import Vive.Values.Foreign
 import Vive.Values.PackedLane
 import Vive.Values.CByteIO
 import Vive.Values.BytePrefix
+import Vive.Values.ByteCalls
 import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs.Select
@@ -603,16 +604,19 @@ private def Emitter.indexedFill (e : Emitter) (loop : IndexedFill.Loop p head) (
 private def boundedCopyHelper (name : String) := String.intercalate "\n" [
   "#if " ++ Target.boundedCopySpeed,
   "static __attribute__((noinline)) size_t " ++ name ++ "(const uint8_t *src, size_t size, uint64_t i, uint64_t read_stop,",
-  "    uint8_t *dst, size_t capacity, uint64_t j, uint64_t write_stop) {",
+  "    uint8_t *dst, size_t capacity, uint64_t j, uint64_t write_stop, bool check_overlap) {",
   "  uint64_t src_end = read_stop < size ? read_stop : size;",
   "  uint64_t dst_end = write_stop < capacity ? write_stop : capacity;",
   "  if (i >= src_end || j >= dst_end) return 0;",
   "  size_t n = (size_t)(src_end - i), room = (size_t)(dst_end - j);",
   "  if (room < n) n = room;",
   "  src += (size_t)i; dst += (size_t)j;",
-  "  if (vv_byte_ranges_overlap(src, n, dst, n)) return 0;",
+  "  if (check_overlap && vv_byte_ranges_overlap(src, n, dst, n)) return 0;",
   "  (memcpy)(dst, src, n);",
   "  return n;", "}", "#endif"]
+
+private def Emitter.separateArgs (e : Emitter) (src dst : Nat) : Bool :=
+  e.admittedByteLoans && ByteRanges.separateArgs e.proc.decl src dst
 
 /-- Copy up to the first limit or view boundary. After a short view, the
     scalar header performs the original failing read or write. -/
@@ -622,11 +626,12 @@ private def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) (
   let dstView := e.place loop.dst
   let i := e.place loop.read
   let j := e.place loop.written
+  let checkOverlap := if e.separateArgs loop.src loop.dst then "false" else "true"
   let fast := Statement.join "\n" [
     "{", s!"const uint64_t read_stop = {e.arg loop.readStop}, write_stop = {e.arg loop.writeStop};",
     s!"if ({i} < read_stop && read_stop - {i} >= 8) " ++ "{",
     s!"  const size_t n = {e.copySymbol}({srcView}.data, {srcView}.len, {i}, read_stop,",
-    s!"      {dstView}.data, {dstView}.len, {j}, write_stop);",
+    s!"      {dstView}.data, {dstView}.len, {j}, write_stop, {checkOverlap});",
     "  if (n) {",
     s!"    {i} += n; {j} += n;",
     s!"    {e.place loop.byte} = {srcView}.data[{i} - 1];",
@@ -680,6 +685,10 @@ private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (sc
     s!"{src} {change} {left};", s!"{dst} {change} {left};", s!"{left} = 0;", go scan.finish]
   return "if (" ++ checks ++ ") { " ++ Statement.join " " work ++ " } " ++ scalar
 
+private def Emitter.overlapGuard (e : Emitter) (src dst : Nat) (read written : String) : List String :=
+  if e.separateArgs src dst then [] else
+    [s!"!vv_byte_ranges_overlap({e.place src}.data, {read}, {e.place dst}.data, {written})"]
+
 /-- Leave the final pair to the checked CFG so the private scalar temporaries,
     both cursors and the result assignment reach their real continuation. -/
 private def Emitter.swapPairPrefix (e : Emitter) (b : IdentityMap.Body) (scalar : Statement) : Statement :=
@@ -689,8 +698,7 @@ private def Emitter.swapPairPrefix (e : Emitter) (b : IdentityMap.Body) (scalar 
   let written := e.place b.written
   let length := e.place b.length
   let tests := [s!"{read} == 0", s!"{written} == 0", s!"{length} > 2", s!"{length} % 2 == 0",
-    s!"{length} == {src}.len", s!"{length} <= {dst}.len",
-    s!"!vv_byte_ranges_overlap({src}.data, {length}, {dst}.data, {length})"]
+    s!"{length} == {src}.len", s!"{length} <= {dst}.len"] ++ e.overlapGuard b.source b.dest length length
   let steps := [s!"const size_t stop = (size_t){length} - 2;",
     s!"const uint8_t *restrict from = {src}.data;", s!"uint8_t *restrict to = {dst}.data;",
     "for (size_t pos = 0; pos < stop; pos += 2) {",
@@ -714,7 +722,7 @@ private def Emitter.packedPrefix (e : Emitter) (b : IdentityMap.Body) (layout : 
   let w := layout.bytes
   let guards := [s!"{read} == 0", s!"{written} == 0", s!"{length} > {w}", s!"{length} == {src}.len",
     s!"{length} % {w} == 0", s!"{length} / {w} <= {dst}.len", s!"({selector} & 7) == 0",
-    s!"{selector} < {w*8}", s!"!vv_byte_ranges_overlap({src}.data, {length}, {dst}.data, {length} / {w})"]
+    s!"{selector} < {w*8}"] ++ e.overlapGuard b.source b.dest length s!"{length} / {w}"
   let byte := if layout.bigEndian then s!"{w-1} - ({selector} >> 3)" else s!"({selector} >> 3)"
   let steps := [s!"const size_t last = (size_t){length} / {w} - 1;",
     s!"const uint8_t *restrict lane = {src}.data + ({byte});", s!"uint8_t *restrict out = {dst}.data;",
@@ -816,8 +824,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         let mut guards := [index ++ " == 0", written ++ " == 0", length ++ " == " ++ src ++ ".len"]
         let mut work : List Statement := []
         if b.dest != b.source then
-          guards := guards ++ [length ++ " <= " ++ dst ++ ".len",
-            s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)"]
+          guards := guards ++ [length ++ " <= " ++ dst ++ ".len"] ++
+            e.overlapGuard b.source b.dest (src ++ ".len") (dst ++ ".len")
           work := [s!"vv_copy_disjoint({dst}.data, {src}.data, {length});"]
         work := work ++ ([index ++ " = " ++ length ++ ";", written ++ " = " ++ length ++ ";", go b.finish] : List Statement)
         return "if (" ++ String.intercalate " && " guards ++ ") { " ++ Statement.join " " work ++ " } " ++ stmt
@@ -906,8 +914,8 @@ private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Resu
 
 def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
-    (inlineRoot : Option String := none) : Result (List String) := do
-  let emitters := Emitter.plan p layout names faulty fpEnvironment workers inputsByName
+    (inlineRoot : Option String := none) (admittedByteLoans : Bool := false) : Result (List String) := do
+  let emitters := Emitter.plan p layout names faulty fpEnvironment admittedByteLoans workers inputsByName
   -- A large block handler runs only after the destination fills. Keeping it
   -- separate avoids carrying its register pressure into a GCC x86 copy loop.
   let boundaries : List String := emitters.flatMap fun (e : Emitter) => e.boundedCopies.filterMap fun site =>

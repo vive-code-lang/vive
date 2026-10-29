@@ -1,4 +1,5 @@
 import Vive.Values.CopyBytes
+import Vive.Memory
 
 /-! Composition of field stores over disjoint borrowed byte views. -/
 namespace Vive.Values.CopyBytes
@@ -48,6 +49,16 @@ structure Backed (m : Memory) (v : ByteView) : Prop where
 
 def Separated (a b : ByteView) :=
   a.region ≠ b.region ∨ a.start + a.length ≤ b.start ∨ b.start + b.length ≤ a.start
+
+/-- A successful nonempty bulk transfer uses two disjoint spans from its
+    admitted loans. This is the separation premise of the snapshot equations. -/
+theorem separated_of_disjoint {a b : ByteView} (ha : 0 < a.length) (hb : 0 < b.length)
+    (apart : Vive.Memory.Span.disjoint ⟨a.region,a.start,a.length⟩ ⟨b.region,b.start,b.length⟩) :
+    Separated a b := by
+  change a.region ≠ b.region ∨ a.length = 0 ∨ b.length = 0 ∨
+    a.start + a.length ≤ b.start ∨ b.start + b.length ≤ a.start at apart
+  unfold Separated
+  omega
 
 private theorem region_same (regions : Array ByteArray) (valid : j < regions.size) (b : ByteArray) :
     (regions.set! j b)[j]! = b := by

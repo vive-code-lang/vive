@@ -24,6 +24,7 @@ structure Emitter where
   names : List String
   faulty : List String
   fpEnvironment : Bool := false
+  admittedByteLoans : Bool := false
   proc : CheckedProc
   argumentCount : Nat := proc.decl.args.length
   valueInputs : List Nat := []
@@ -47,7 +48,7 @@ structure Emitter where
   vacancies : CursorVacancy.Plan proc := []
 
 def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
-    (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan) : List Emitter :=
+    (fpEnvironment admittedByteLoans : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan) : List Emitter :=
   let direct := CallBounds.directCalls workers
   let foreigns := p.procs.filterMap (·.decl.foreignSymbol)
   let copySymbol := Id.run do
@@ -63,7 +64,7 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
     let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity p w.proc
     let joined := Parallel.hasGate w.proc
     let low := if joined then [] else LowWord.select w.proc
-    ({ layout, names, faulty, fpEnvironment, inputsByName, proc := w.proc,
+    ({ layout, names, faulty, fpEnvironment, admittedByteLoans, inputsByName, proc := w.proc,
        valueInputs := inputsByName[w.proc.decl.name]?.getD [], remaining := Remaining.analyze w.proc,
        fixedBytes := FixedBytes.analyze w.proc, fixedGroups := if arity then groups else [],
        storedWords := StoredWord.analyze w.proc,

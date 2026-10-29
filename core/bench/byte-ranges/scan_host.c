@@ -12,6 +12,8 @@ typedef bool (*Scan)(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 extern bool vive_observe_up(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 extern bool vive_observe_down(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 extern bool vive_observe_bounded(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+extern bool vive_copy_or_propagate(uint8_t *,size_t,uint64_t,uint64_t,uint64_t *);
+extern bool vive_raw_copy(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t *);
 
 static uint64_t bounded(uint8_t *p, size_t size, uint64_t a, uint64_t b,
                         uint64_t read_stop, uint64_t write_stop, bool interior) {
@@ -88,12 +90,30 @@ int main(void) {
     for (size_t n=0;n<sizeof spans/sizeof *spans;++n) for (unsigned interior=0;interior<2;++interior) {
         size_t len=16, start=page-len;
         const uint64_t *s=spans[n];
-        memcpy(got+start,seed+start,len); memcpy(want+start,seed+start,len);
+        memcpy(got,seed,page); memcpy(want,seed,page);
         uint64_t expected=bounded(want+start,len,s[0],s[1],s[2],s[3],interior), out;
         assert(vive_observe_bounded(got+start,len,s[0],s[1],s[2],s[3],interior,&out));
-        assert(out==expected && !memcmp(got+start,want+start,len));
+        assert(out==expected && !memcmp(got,want,page));
     }
-    printf("%zu sequential scans, %zu one-byte propagations, %zu refusals after writes and %zu bounded scans matched full memory and registers\n",
+    const size_t widths[]={0,1,7,8,9,16,31,32};
+    for (size_t n=0;n<sizeof widths/sizeof *widths;++n) {
+        size_t width=widths[n], start=page-63;
+        uint64_t out=91;
+        memcpy(got,seed,page); memcpy(want,seed,page);
+        bool fits=2*width<=63;
+        if (fits) memcpy(want+start+width,want+start,width);
+        assert(vive_copy_or_propagate(got+start,63,width,0,&out)==fits);
+        assert(out==(fits?width:91) && !memcmp(got,want,page));
+        memcpy(got,seed,page); memcpy(want,seed,page);
+        uint64_t expected=bounded(want+start,63,0,1,width,width,false);
+        assert(vive_copy_or_propagate(got+start,63,width,1,&out));
+        assert(out==expected && !memcmp(got,want,page));
+        memcpy(got,seed,page); memcpy(want,seed,page);
+        for (size_t i=0;i<width;++i) want[start+1+i]=want[start+i];
+        assert(vive_raw_copy(got+start,62,got+start+1,62,width,&out));
+        assert(out==width && !memcmp(got,want,page));
+    }
+    printf("%zu sequential scans, %zu one-byte propagations, %zu refusals after writes and %zu bounded scans matched memory and scalar results\n",
            cases,propagated,partial,2*sizeof spans/sizeof *spans);
     free(want); free(seed);
     assert(munmap(map,3*page)==0);
