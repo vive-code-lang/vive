@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "nested-public-qualified-preparing-publication",
-    "summary": "Bounded nested continuations pass actual normal CLI/Core/Reference/native gates at345647e9 with D58/C57. Next: publish checkpoint, then explicit staged whole-client holdout.",
+    "status": "whole-operation-staged-control-frozen",
+    "summary": "D58/C57 published at79a79d79; next staged whole-client corpus is frozen before its implementation. Both original source refusals remain.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -303,14 +303,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Finish paired publication, fetch/reconcile main, push and notify; hand shared references back to Core",
-      "Freeze a staged whole-client driver with separate target/ack/recycle outcomes and explicit later receipt input",
+      "Implement and qualify the frozen eight-case staged hand-Core driver; then substitute actual generated Surface units",
       "Exercise real roles/labels with Core review; preserve both original whole-client refusals",
       "Compare complete generated Surface-unit/Core client and context cost before choosing broader syntax"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "ac3efd56",
+    "published_checkpoint": "79a79d79",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -371,7 +370,7 @@
       ],
       "public_source_admitted": false,
       "review": "Read-only Claude Opus5.5 max; recommendations evaluated in the guide, no proof or blanket adoption",
-      "paired_paths": "Handed back atcc1dad12; Surface currently holds for D58/C57 publication",
+      "paired_paths": "Returned to Core after D58/C57 publication; handback message1565232078747082864",
       "refusal_followup": {
         "source_and_tools": "e5767a163fc5593c506cd696abeb0c4b7d6029ed",
         "report": "docs/spec/results/surface-nested-operation-refusals.json",
@@ -671,6 +670,14 @@
       "subsequent_evidence_checks": 3,
       "limits": "Finite fixture observations; whole-client, aggregate token, application parity and physical adapter gates remain open",
       "full_unit_tests": 583
+    },
+    "staged_whole_client": {
+      "guide": "surface/tests/operations/whole_read/staged/README.md",
+      "corpus": "surface/tests/operations/whole_read/staged/cases.json",
+      "status": "frozen-before-implementation",
+      "cases": 8,
+      "policy_controls": 2,
+      "native_execution": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

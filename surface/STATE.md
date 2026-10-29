@@ -35,9 +35,8 @@ All 583 tests, paired static
 checks and 16 reader theme/viewport checks pass. Core's D57 exact-descriptor
 rules and reviewed `64c40a5e` inventory remain intact.
 
-Core handed back shared specs/atlas at `cc1dad12`; Surface holds them for this
-edition. Finish the publication checkpoint, fetch/reconcile, push and notify,
-then explicitly hand the paired paths back. Preserve source/tool pins; this
+Core handed back shared specs/atlas at `cc1dad12` for this edition. Publication79a79d79 and board receipt1565232078747082864 are complete.
+Shared paths are handed back to Core; do not edit them without a new handback. Preserve source/tool pins; this
 Surface change needs no Core source-lock refresh. No general owning host path,
 first-class linear-frame sum or physical adapter was added.
 
@@ -51,7 +50,9 @@ Core confirmed both [whole-operation](../docs/research/operation-composition.md)
 refusals should stand. A later acknowledgement needs an explicit staged-call
 input; heterogeneous live resource frames cannot rejoin before their obligations
 agree. Current Core has no general stored linear-frame sum or captured region.
-Prepare an explicit staged client after the bounded admission slice; Core offered
+The [eight-case staged corpus](tests/operations/whole_read/staged/README.md) is
+now frozen before its implementation. Qualify a hand-Core driver, then separately
+generated Surface units with the same observations. Core offered
 to exercise its actual roles/labels. Diagnostic replay at `ad5db659` identifies
 typed differences and the earlier return. No whole-client outcome has run.
 
