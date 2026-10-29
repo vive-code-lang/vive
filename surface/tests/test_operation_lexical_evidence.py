@@ -21,6 +21,16 @@ class LexicalEvidence(unittest.TestCase):
     def test_all_actual_queries_frames_refusals_and_native_modes(self):
         validate(self.record)
 
+    def test_extracted_native_renderer_preserves_complete_receipts(self):
+        replay = json.loads((ROOT / 'docs/research/results/operation-lexical-renderer-replay.json').read_text())
+        self.assertEqual(replay['status'], 'passed')
+        self.assertEqual(replay['base_report'], 'docs/research/results/operation-lexical-plan.json')
+        self.assertEqual(set(replay['replace_top_level']), {'source_revision', 'core_tools_built_from'})
+        validate({**self.record, **replay['replace_top_level']})
+        self.assertEqual(replay['emitted_c_equal_bytes'], {
+            c['label'].removesuffix('-export'): c['stdout_bytes']
+            for c in self.record['commands'] if c['label'].endswith('-export')})
+
     def test_unchanged_public_routes_have_fresh_complete_receipts(self):
         replay = json.loads((ROOT / 'docs/research/results/operation-lexical-public-regression.json').read_text())
         self.assertEqual(replay['status'], 'passed')

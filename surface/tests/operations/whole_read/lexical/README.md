@@ -80,6 +80,12 @@ list inferred from checked uses, and explicit handler forwarding with the full
 two-branch spelling. Freeze source diagnostics and provider-edit expectations
 before implementing either parser. No public grammar choice has been made.
 
+Fresh tools at `73085369`, after Core's native instruction-renderer extraction
+and mutable-map library merge, reproduce all receipts apart from revision pins.
+All eight emitted C files are byte-identical; the
+[separate replay](../../../../../docs/research/results/operation-lexical-renderer-replay.json)
+retains that comparison without relabeling the original qualification.
+
 ```sh
 .venv/bin/python surface/tests/operations/whole_read/lexical/check.py \
   --lake PATH --core-tools-built-from REV --artifacts FRESH_DIRECTORY
