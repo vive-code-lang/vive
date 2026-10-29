@@ -1,4 +1,4 @@
-import Init.Data.Nat.Div.Mod
+import Init.Data.Nat.Bitwise.Lemmas
 import Init.Omega
 
 namespace Vive.Std.DequeExact
