@@ -1,0 +1,25 @@
+{
+  "status": "frozen-before-codec",
+  "version": 1,
+  "round_trips": [
+    {"id": "empty-and-null", "value": [null, false, true, 0, "", [], {}]},
+    {"id": "formal-order-and-unknown-facts", "value": [{"name":"ack","entry":true,"ok":false,"err":false,"root":"slot","future":null},{"name":"data","entry":false,"ok":true,"err":false,"root":null,"future":[1,2]}]},
+    {"id": "different-key-order", "value": [{"a":1,"b":2},{"b":3,"a":4}]},
+    {"id": "missing-is-not-null", "value": [{"a":null},{"b":null}]},
+    {"id": "marker-collision", "value": {"@":0,"rows":[["literal"]],"extra":"keep"}},
+    {"id": "raw-marker-collision", "value": {"@":null,"pairs":[["a",1]]}},
+    {"id": "nested-tables", "value": [{"calls":[{"actual":"slot","type":"slice<word>"},{"actual":"ack","type":"Receipt<Ack>"}]},{"calls":[{"actual":"data","type":"buffer<word>"},{"actual":"done","type":"Settled"}]}]},
+    {"id": "empty-objects", "value": [{},{}]}
+  ],
+  "reject": [
+    {"id":"version","value":{"v":2,"columns":[],"value":null}},
+    {"id":"boolean-schema","value":{"v":1,"columns":[["x"]],"value":{"@":false,"rows":[[0]]}}},
+    {"id":"unknown-schema","value":{"v":1,"columns":[],"value":{"@":0,"rows":[[]]}}},
+    {"id":"duplicate-column","value":{"v":1,"columns":[["x","x"]],"value":{"@":0,"rows":[[0,1]]}}},
+    {"id":"short-row","value":{"v":1,"columns":[["x","y"]],"value":{"@":0,"rows":[[0]]}}},
+    {"id":"extra-marker-field","value":{"v":1,"columns":[["x"]],"value":{"@":0,"rows":[[0]],"extra":true}}},
+    {"id":"duplicate-raw-key","value":{"v":1,"columns":[],"value":{"@":null,"pairs":[["x",0],["x",1]]}}},
+    {"id":"negative-schema","value":{"v":1,"columns":[["x"]],"value":{"@":-1,"rows":[[0]]}}},
+    {"id":"missing-envelope-field","value":{"v":1,"value":null}}
+  ]
+}

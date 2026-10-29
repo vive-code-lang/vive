@@ -101,3 +101,33 @@ The immediate direction is selective retrieval with ordinary metadata, larger
 independent client tasks, and explicit behavior evidence. Keep the table as an
 experiment until agent reliability justifies a second encoding. Neither a new
 public schema nor a winning whole-agent result follows from this screen.
+
+## Recursive row experiment
+
+The newer lexical client exposes repeated resolved-call facts as well as checked
+declarations. Its complete count still misses the minimum despite a 2.65x isolated
+client factor. Compare the existing JSON and formal-row controls with a recursive
+row encoding; keep this offline until independent authoring reliability supports
+it. This is a representation experiment, not a new information guarantee.
+
+The frozen envelope has `v:1`, an ordered `columns` registry and `value`.
+Arrays of at least two objects with exactly the same ordered keys may become
+`{"@":i,"rows":[...]}`: zip each value row with `columns[i]` to recover its
+object. Recursively encode cell values. Other arrays and ordinary objects keep
+their structure. An original object containing `@` is escaped as
+`{"@":null,"pairs":[[key,value],...]}`. This prevents a user's ordinary metadata
+from being mistaken for an encoded table. Preserve missing versus null, unknown
+fields, empty records, every list order and every object-key order. Reject invalid
+indices, duplicate keys, incorrect row widths and ambiguous marker shapes.
+
+[Frozen edge cases](context-row-cases.json) precede the codec. Round-trip the
+actual two-engine provider queries and resolved contracts from every lexical edit,
+including new ambient inputs, renamed/reordered formals, swapped output bindings
+and retained refusal duties. Encoding must preserve their differences; identical
+custody declarations after a body-policy change must remain identical.
+
+Charge the entire schema registry, envelope, request and decoding legend.
+Use the same selected-declaration encoding for Core; separately show Surface's
+resolved-call additions. Include every actual handler and entry cost from the
+matched direct-client inventory. No provider behavior, omitted defaults, free
+cached schema or successful agent interpretation follows from a byte round trip.
