@@ -1,40 +1,6 @@
 import ../../std/btree_set.vive
 
-private proc insertion_key in n:word order:word i:word key?:word ok = key err =
-  locals side:word half:word
-  eq order 0 -> ascending other
-ascending:
-  add key i 1
-  return ok
-other:
-  eq order 1 -> descending ends
-descending:
-  sub key n i
-  return ok
-ends:
-  shr half i 1
-  and side i 1
-  select.eq key side 0 half 0
-  eq side 0 -> left right
-left:
-  add key half 1
-  return ok
-right:
-  sub key n half
-  return ok
-end
-
-private proc note in out:mutbytes pos:word kind:word key:word value:word ok = err =
-  locals bits:word at:word
-  shl bits kind 60
-  shl at key 32
-  or bits bits at
-  or bits bits value
-  shl at pos 3
-  bytes.write out at u64le bits ?
-  add pos pos 1
-  return ok
-end
+import cases.vive
 
 private proc build_map in n:word order:word tree?:BTreeMap<word,word> ok = tree err =
   locals i:word k:word v:word cap:word
