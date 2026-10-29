@@ -41,5 +41,11 @@ class OperationProviderScopeEvidence(unittest.TestCase):
             changed=deepcopy(run);changed['observations'][label]['words'].reverse()
             with self.subTest(label=label),self.assertRaises(AssertionError):ordered(changed,candidate='scoped-branches')
 
+    def test_public_ordering_requires_fresh_normal_cli_receipts(self):
+        run=replay(read('surface-provider-scope-branches.json'))
+        run.update(scope='public CLI provider-scoped result row',entry_route='normal public CLI')
+        with self.assertRaises((AssertionError,KeyError)):
+            ordered(run,candidate='scoped-branches',public_source=True)
+
 
 if __name__=='__main__':unittest.main()

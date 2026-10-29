@@ -24,15 +24,16 @@ PROFILES={'clang_O0':['-O0'],'clang_O2':['-O2'],
 ENVIRONMENT={'ASAN_OPTIONS':'detect_leaks=1','UBSAN_OPTIONS':'halt_on_error=1'}
 
 
-def groups(corpus, *, source=False):
+def groups(corpus, *, source=False, public_source=False):
+    source_mode='public-source' if public_source else 'experimental-source'
     for profile in corpus['profiles']:
-        for mode in (['experimental-source'] if source else corpus['client_modes']):
+        for mode in ([source_mode] if source else corpus['client_modes']):
             yield profile,mode,None
     for mutant in corpus['mutation_controls']:
-        yield next(p for p in corpus['profiles'] if p['id']==mutant['profile']),('experimental-source' if source else mutant['client']),mutant
+        yield next(p for p in corpus['profiles'] if p['id']==mutant['profile']),(source_mode if source else mutant['client']),mutant
 
 
-def validate(record, *, source=False, named_results=False, result_row=False, provider_scoped=False, source_module=False):
+def validate(record, *, source=False, named_results=False, result_row=False, provider_scoped=False, source_module=False, public_source=False):
     """Check every command against preimplementation behavior, without planning."""
     assert __debug__ and record['status']=='passed' and not record['working_changes']
     assert record['source_revision']==record['core_tools_built_from']
@@ -43,7 +44,10 @@ def validate(record, *, source=False, named_results=False, result_row=False, pro
     if named_results:expected_scope='named result source forced ordinary exits; no public Surface nesting'
     if result_row:expected_scope='canonical result row forced ordinary exits; no public Surface nesting'
     if provider_scoped:expected_scope='provider-scoped row forced ordinary exits; no public Surface nesting'
-    if source_module:
+    if public_source:
+        assert source and provider_scoped and not source_module and record['entry_route']=='normal public CLI'
+        expected_scope='public module provider-scoped forced ordinary exits'
+    elif source_module:
         assert source and provider_scoped and record['entry_route']=='modules.load(experimental_nested=True)'
         expected_scope='internal module provider-scoped forced ordinary exits; no public Surface nesting'
     else:assert 'entry_route' not in record
@@ -58,7 +62,7 @@ def validate(record, *, source=False, named_results=False, result_row=False, pro
     cc=receipts['clang-version']['argv'][0]
     assert 'clang version' in row('clang-version',[cc,'--version'])['stdout'].lower()
     totals={'reference':0,'native':0,'mutant_reference':0,'mutant_native':0}
-    for profile,mode,mutant in groups(corpus,source=source):
+    for profile,mode,mutant in groups(corpus,source=source,public_source=public_source):
         key=(mutant['id'] if mutant else profile['id'])+'-'+mode
         directory='$RUNS/'+key; path=directory+'/protocol.vive'
         fixtures=SETTLEMENT/'generation' if profile['generation'] else SETTLEMENT
@@ -66,6 +70,16 @@ def validate(record, *, source=False, named_results=False, result_row=False, pro
         query=row(key+'-query',['$VIVE_ROOT/surface/vive','core-api',path,'--lake','$LAKE','--core-query','compiled'])
         metadata=json.loads(query['stdout'])
         assert {'late_ack','recycle','close_ready'} <= {p['name'] for p in metadata['procedures']}
+        if public_source:
+            checked=row(key+'-surface-check',['$VIVE_ROOT/surface/vive','check',directory+'/candidate.vive',
+                '--core-library',path,'--core-query','compiled','--lake','$LAKE'])
+            checked=json.loads(checked['stdout'])
+            assert checked['private_unit_profile']=='private-nested-operation-continuation'
+            assert checked['core_admission']=='not-run'
+            emitted=row(key+'-surface-emit',['$VIVE_ROOT/surface/vive','emit-core-unit',directory+'/candidate.vive',
+                '--entry','finish','--core-library',path,'--core-query','compiled','--lake','$LAKE',
+                '--output',directory+'/emitted.vive','--map',directory+'/client.map.json'])
+            assert emitted['stdout']==''
         row(key+'-check',['$VIVE_ROOT/core/.lake/build/bin/vive','check',path])
         reference=row(key+'-reference',['$LAKE','env','lean','--run',
             '$VIVE_ROOT/surface/tests/results/Reference.lean',path,'fixture_observe',
@@ -115,8 +129,11 @@ def main():
     parser.add_argument('--result-row',action='store_true',help='run the canonical result-row control sources')
     parser.add_argument('--provider-scoped',action='store_true',help='run the lexical checked-provider controls')
     parser.add_argument('--source-module',action='store_true',help='use the internal module loader gate')
+    parser.add_argument('--public-source',action='store_true',help='require normal CLI check/emission with no internal fallback')
     args=parser.parse_args()
     if args.source_module and not args.provider_scoped:parser.error('--source-module requires --provider-scoped')
+    if args.public_source and (not args.provider_scoped or args.source_module):
+        parser.error('--public-source requires --provider-scoped without --source-module')
     if (args.named_results or args.result_row or args.provider_scoped) and not args.source:parser.error('result profiles require --source')
     if sum((args.named_results,args.result_row,args.provider_scoped))>1:parser.error('select one result profile')
     result_mode='scoped-row' if args.provider_scoped else 'canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
@@ -127,6 +144,7 @@ def main():
     assert tools==revision,'qualify source and tools at the same checkpoint'
     status=['git','status','--porcelain','--','surface/compiler','surface/tests/operations/settlement',
             'surface/tests/results/Reference.lean','core']
+    if args.public_source:status+=['surface/tools']
     changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines()
     assert not changes,'commit the receiver and planner first'
     corpus=json.loads((HERE/'continuations.json').read_text())
@@ -143,6 +161,9 @@ def main():
     if args.source_module:
         report['scope']='internal module provider-scoped forced ordinary exits; no public Surface nesting'
         report['entry_route']='modules.load(experimental_nested=True)'
+    if args.public_source:
+        report['scope']='public module provider-scoped forced ordinary exits'
+        report['entry_route']='normal public CLI'
 
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
@@ -162,7 +183,7 @@ def main():
     try:
         cc=shutil.which('clang'); assert cc,'Clang required'
         run('clang-version',[cc,'--version'])
-        for profile,mode,mutant in groups(corpus,source=args.source):
+        for profile,mode,mutant in groups(corpus,source=args.source,public_source=args.public_source):
             key=(mutant['id'] if mutant else profile['id'])+'-'+mode
             directory=out/key;directory.mkdir();path=directory/'protocol.vive'
             fixtures=SETTLEMENT/'generation' if profile['generation'] else SETTLEMENT
@@ -192,13 +213,23 @@ def main():
                             mutate(action['ok']);mutate(action['err'])
                     mutate(tree['arms']['ok']);assert changed>0
                 client='import protocol.vive\n\n'+emit_private(derive(CoreLibrary(path,interface),tree['operation'],tree['arms']),'finish')
-            elif mode=='experimental-source':
+            elif mode in ('experimental-source','public-source'):
                 from surface.compiler.operation_source import probe
                 filename=(source_corpus['mutation_clients'][mutant['id']] if mutant else
                           source_corpus['baseline_clients']['generation' if profile['generation'] else 'settlement'])
                 candidate=sources/filename
                 library=CoreLibrary(path,interface,output_directory=directory)
-                if args.source_module:
+                if args.public_source:
+                    authored=directory/'candidate.vive';authored.write_text(candidate.read_text())
+                    emitted=directory/'emitted.vive';mapping=directory/'client.map.json'
+                    checked=json.loads(run(key+'-surface-check',[ROOT/'surface/vive','check',authored,
+                        '--core-library',path,'--core-query','compiled','--lake',lake]))
+                    assert checked['private_unit_profile']=='private-nested-operation-continuation'
+                    assert checked['core_admission']=='not-run'
+                    run(key+'-surface-emit',[ROOT/'surface/vive','emit-core-unit',authored,'--entry','finish',
+                        '--core-library',path,'--core-query','compiled','--lake',lake,'--output',emitted,'--map',mapping])
+                    client=emitted.read_text();mappings=json.loads(mapping.read_text())['mappings']
+                elif args.source_module:
                     from surface.compiler.modules import load
                     from surface.compiler.operation_units import emit_unit
                     authored=directory/'candidate.vive';authored.write_text(candidate.read_text())
@@ -227,7 +258,7 @@ def main():
                         report['counts']['mutant_native' if mutant else 'native']+=1
         assert subprocess.check_output(status,cwd=ROOT,text=True).splitlines()==changes
         assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==revision
-        report['status']='passed';validate(report,source=args.source,named_results=args.named_results,result_row=args.result_row,provider_scoped=args.provider_scoped,source_module=args.source_module);save();print('PASS:',report['counts'])
+        report['status']='passed';validate(report,source=args.source,named_results=args.named_results,result_row=args.result_row,provider_scoped=args.provider_scoped,source_module=args.source_module,public_source=args.public_source);save();print('PASS:',report['counts'])
     except BaseException:
         report['status']='failed';save();raise
 

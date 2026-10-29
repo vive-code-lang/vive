@@ -138,8 +138,22 @@ baseline and policy mutation. It has no internal-loader fallback. At matching
 source/tools `2f97d5c8`, the inferred preflight stops at the real `S_BODY_SCOPE`
 boundary before native execution, as expected. Its positive public qualification
 remains unrun. An internal report relabeled as public fails evidence validation.
-The literal/exchange, forced-exit and ordering receivers still need their normal
-CLI routes before the complete admission gate can pass.
+The remaining normal routes are prepared, with actual closed-boundary preflights:
+
+| Receiver | Normal route | Prepared revision |
+| --- | --- | --- |
+| Forced ordinary exits | `nested/continuations.py --source --provider-scoped --public-source` | `829a0e33` |
+| Literal/exchange | `split/control.py --nested-source helper --public-source` (also `helper-refusal`) | `95c74f45` |
+| Named result order | `source/ordering/check.py --candidate scoped-branches --public-source` | `fe2020f1` |
+| Same-path provider edits and repairs | `source/edits.py --provider-scoped --public-source` | `4c93ccb9` |
+
+Paths above are relative to `surface/tests/operations/settlement/`, except
+`split/`, which is its sibling. All retain their independent assertions and
+require actual normal-tool receipts. Each closed preflight stops at
+`S_BODY_SCOPE`, before native execution; none is positive admission evidence.
+The full 579-test suite and paired static checks pass before Core reconciliation.
+After the D57/C56 handback, implement and qualify the normal path locally, then
+publish its implementation, evidence and coordinated paired edition together.
 
 The experimental `S_TREE_RETURN` frame-mismatch diagnostic retains its code,
 message and current source position, and adds `details` with the outer exit,

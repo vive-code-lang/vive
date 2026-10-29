@@ -23,7 +23,9 @@ def main():
     parser.add_argument('--lake',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
     parser.add_argument('--candidate',choices=('named','membership','row','row-branches','scoped-branches'),help='isolated repair probe; omit for the actual public loader control')
+    parser.add_argument('--public-source',action='store_true',help='require normal CLI emission of the scoped branch corpus; no probe fallback')
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
+    if args.public_source and args.candidate!='scoped-branches':parser.error('--public-source requires --candidate scoped-branches')
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
@@ -31,6 +33,8 @@ def main():
     status=['git','status','--porcelain','--','surface/compiler','surface/tests/operations/settlement',
             'surface/tests/results/Reference.lean','core']
     changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines();assert not changes
+    if args.public_source:
+        assert not subprocess.check_output(['git','status','--porcelain','--','surface/tools'],cwd=ROOT,text=True).strip()
     corpus=json.loads((HERE/'cases.json').read_text())
     scoped=args.candidate=='scoped-branches'
     row_mode=args.candidate in ('row','row-branches','scoped-branches')
@@ -47,6 +51,7 @@ def main():
                       candidate=args.candidate,derived_contracts={})
     if row_mode:report['scope']='isolated canonical result row; public loader unchanged'
     if scoped:report['scope']='isolated provider-scoped result row; public loader unchanged'
+    if args.public_source:report.update(scope='public CLI provider-scoped result row',entry_route='normal public CLI')
 
     def expectation(variant, *, reference=False):
         if variant=='refused':return corpus['reference_refusal' if reference else 'ordinary_refusal']
@@ -120,11 +125,24 @@ def main():
                 from surface.compiler.operation_source import probe
                 interface=json.loads(run(variant+'-provider-query',[ROOT/'surface/vive','core-api',path,
                     '--core-query','compiled','--lake',lake]))
-                unit=probe(candidate,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive',
-                           result_mode='scoped-row' if scoped else 'canonical-row' if row_mode else 'named')
-                emitted,mappings=unit.emit();client.write_text(emitted)
-                (directory/'source-map.json').write_text(json.dumps(mappings,indent=2)+'\n')
-                report['derived_contracts'][variant]={edge:list(unit.plan.boundary.roles(edge)) for edge in ('entry','ok','err')}
+                if args.public_source:
+                    checked=json.loads(run(variant+'-surface-check',[ROOT/'surface/vive','check',source,
+                        '--core-library',path,'--core-query','compiled','--lake',lake]))
+                    assert checked['private_unit_profile']=='private-nested-operation-continuation' and checked['core_admission']=='not-run'
+                    run(variant+'-surface-emit',[ROOT/'surface/vive','emit-core-unit',source,'--entry','finish',
+                        '--core-library',path,'--core-query','compiled','--lake',lake,'--output',client,'--map',directory/'source-map.json'])
+                    context=json.loads(run(variant+'-surface-context',[sys.executable,ROOT/'surface/tools/context.py',source,
+                        '--entry','finish','--format','structured','--core-library',path,'--lake',lake]))
+                    contract=context['functions']['finish']
+                    assert contract['admission']=='private-nested-operation-continuation' and not contract.get('experimental',False)
+                    assert contract['result_fields']==['first','second'] and context['boundaries']['core_admission']=='not-run'
+                    report['derived_contracts'][variant]={edge:[f['name'] for f in contract['roles'] if f[edge]] for edge in ('entry','ok','err')}
+                else:
+                    unit=probe(candidate,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive',
+                               result_mode='scoped-row' if scoped else 'canonical-row' if row_mode else 'named')
+                    emitted,mappings=unit.emit();client.write_text(emitted)
+                    (directory/'source-map.json').write_text(json.dumps(mappings,indent=2)+'\n')
+                    report['derived_contracts'][variant]={edge:list(unit.plan.boundary.roles(edge)) for edge in ('entry','ok','err')}
             else:
                 run(variant+'-surface',[ROOT/'surface/vive','emit-core-unit',source,'--entry','finish',
                     '--core-library',path,'--core-query','compiled','--lake',lake,'--output',client,

@@ -66,5 +66,29 @@ class OperationNestedModuleEvidence(unittest.TestCase):
         with self.assertRaises((AssertionError,KeyError)):
             settlement(run,planned=True,source='inferred',provider_scoped=True,public_source=True)
 
+    def test_forced_exit_public_gate_requires_its_own_cli_receipts(self):
+        row=read('surface-nested-module-refusals.json')
+        run={**read(row['base_report']),**row['replace_top_level']}
+        run=json.loads(json.dumps(run).replace('experimental-source','public-source'))
+        run.update(entry_route='normal public CLI',scope='public module provider-scoped forced ordinary exits')
+        with self.assertRaises((AssertionError,KeyError)):
+            forced(run,source=True,provider_scoped=True,public_source=True)
+
+    def test_literal_exchange_public_gate_requires_check_emission_and_context(self):
+        report=read('surface-nested-module-runtime.json')
+        row=next(r for r in report['profiles'] if r['profile']=='helper')
+        base=read(row['base_report']);fields=row.get('replace_command_fields',{})
+        run={**base,**row['replace_top_level'],'commands':[{**c,**fields.get(c['label'],{})} for c in base['commands']]}
+        run.update(entry_route='normal public CLI',source_kind='public nested compatibility: helper')
+        with self.assertRaises((AssertionError,KeyError)):
+            split(run,nested_source='helper',public_source=True)
+
+    def test_public_provider_edits_require_real_cli_repairs_and_refusals(self):
+        row=read('surface-nested-module-edits.json')
+        run={**read(row['base_report']),**row['replace_top_level']}
+        run.update(entry_route='normal public CLI',public_surface_nesting=True)
+        with self.assertRaises((AssertionError,KeyError)):
+            validate_edits(run,provider_scoped=True,public_source=True)
+
 
 if __name__=='__main__':unittest.main()

@@ -25,14 +25,18 @@ def main():
     parser.add_argument('--result-row',action='store_true',help='use the canonical result-row source controls')
     parser.add_argument('--provider-scoped',action='store_true',help='use the lexical checked-provider controls')
     parser.add_argument('--source-module',action='store_true',help='use the internal module loader gate')
+    parser.add_argument('--public-source',action='store_true',help='require normal CLI check, emission, context and refusals after each edit')
     args=parser.parse_args()
     if args.source_module and not args.provider_scoped:parser.error('--source-module requires --provider-scoped')
+    if args.public_source and (not args.provider_scoped or args.source_module):
+        parser.error('--public-source requires --provider-scoped without --source-module')
     out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert revision==tools,'qualify matching source and tools'
     status=['git','status','--porcelain','--','surface/compiler','surface/tests/operations/settlement','core']
+    if args.public_source:status+=['surface/tools']
     changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines();assert not changes
     if sum((args.named_results,args.result_row,args.provider_scoped))>1:parser.error('select one result profile')
     result_mode='scoped-row' if args.provider_scoped else 'canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
@@ -45,6 +49,7 @@ def main():
     if args.result_row:report['source_form']='canonical-result-row'
     if args.provider_scoped:report['source_form']='provider-scoped-row'
     if args.source_module:report['entry_route']='modules.load(experimental_nested=True)'
+    if args.public_source:report['entry_route']='normal public CLI'
 
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
@@ -93,6 +98,7 @@ def main():
                 return json.loads(result.stdout if expected==0 else result.stderr)
 
             def unit(source,interface):
+                assert not args.public_source,'public qualification cannot fall back to a probe or internal loader'
                 if args.source_module:
                     from surface.compiler.modules import load
                     authored=directory/'candidate.vive';authored.write_text(source)
@@ -103,15 +109,38 @@ def main():
 
             def check(stage,source=None,interface=None,contract=None,expected=0):
                 if source is not None:
-                    result=unit(source,interface);emitted,mappings=result.emit()
-                    actual={edge:list(result.plan.boundary.roles(edge)) for edge in ('entry','ok','err')}
+                    if args.public_source:
+                        candidate=directory/'candidate.vive';candidate.write_text(source)
+                        key=engine+'-'+stage
+                        checked=json.loads(run(key+'-surface-check',[ROOT/'surface/vive','check',candidate,
+                            '--core-library',path,'--core-query',engine,'--lake',lake]).stdout)
+                        assert checked['private_unit_profile']=='private-nested-operation-continuation' and checked['core_admission']=='not-run'
+                        run(key+'-surface-emit',[ROOT/'surface/vive','emit-core-unit',candidate,'--entry','finish',
+                            '--core-library',path,'--core-query',engine,'--lake',lake,'--output',client,'--map',directory/(stage+'.map.json')])
+                        context=json.loads(run(key+'-surface-context',[sys.executable,ROOT/'surface/tools/context.py',candidate,
+                            '--entry','finish','--format','structured','--core-library',path,'--lake',lake]).stdout)
+                        fields=context['functions']['finish']
+                        assert fields['admission']=='private-nested-operation-continuation' and not fields.get('experimental',False)
+                        assert context['boundaries']['core_admission']=='not-run'
+                        actual={edge:[f['name'] for f in fields['roles'] if f[edge]] for edge in ('entry','ok','err')}
+                    else:
+                        result=unit(source,interface);emitted,mappings=result.emit()
+                        actual={edge:list(result.plan.boundary.roles(edge)) for edge in ('entry','ok','err')}
+                        client.write_text(emitted)
+                        (directory/(stage+'.map.json')).write_text(json.dumps(mappings,indent=2)+'\n')
                     assert actual==contract
-                    client.write_text(emitted)
-                    (directory/(stage+'.map.json')).write_text(json.dumps(mappings,indent=2)+'\n')
                     report['contracts'].append(dict(engine=engine,stage=stage,outer=actual))
                 return run(engine+'-'+stage+'-check',[CORE/'.lake/build/bin/vive','check',client],expected)
 
             def reject(stage,source,interface):
+                if args.public_source:
+                    candidate=directory/'candidate.vive';candidate.write_text(source)
+                    result=run(engine+'-'+stage+'-surface-refusal',[ROOT/'surface/vive','check',candidate,
+                        '--core-library',path,'--core-query',engine,'--lake',lake],2)
+                    diagnostic=json.loads(result.stderr)['diagnostic']
+                    assert diagnostic['code']==corpus['source_refusals_per_engine'][stage]
+                    report['source_rejections'].append(dict(engine=engine,stage=stage,diagnostic=diagnostic))
+                    save();return
                 try:unit(source,interface)
                 except Diagnostic as error:
                     assert error.code==corpus['source_refusals_per_engine'][stage]
@@ -144,9 +173,10 @@ def main():
             assert invalid['status']=='tool-error' and 'rejected the program' in invalid['message']
         assert subprocess.check_output(status,cwd=ROOT,text=True).splitlines()==changes
         assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==revision
-        assert len(report['commands'])==24 and len(report['source_rejections'])==8 and len(report['contracts'])==10
+        assert len(report['commands'])==(62 if args.public_source else 24) and len(report['source_rejections'])==8 and len(report['contracts'])==10
+        if args.public_source:report['public_surface_nesting']=True
         report['status']='passed';save()
-        print('PASS: 24 actual query/check receipts, eight source refusals, both engines and explicit repairs')
+        print(f'PASS: {len(report["commands"])} actual tool receipts, eight source refusals, both engines and explicit repairs')
     except BaseException:
         report['status']='failed';save();raise
 
