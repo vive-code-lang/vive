@@ -1,0 +1,218 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg SubViewer demuxer, copyright 2012 Clément Bœsch.
+import timestamp.vive
+import ../avutil/subtitle_line.vive
+
+# Patterns share a read-only byte span in the same order as the native tags.
+private table tag_start u8
+  0 4 10 16 22 29 46 56
+end
+private table tag_width u8
+  4 6 6 6 7 17 10 13
+end
+
+private proc tag_at in text:bytes at:word tags:bytes tag:word yes:word ok = err =
+  locals start:word n:word
+  set start tag
+  set n tag
+  call tag_start start ?
+  call tag_width n ?
+  call ascii_prefix text at tags[start,n] 0 yes ?
+  return ok
+end
+
+# Return 3 for an ignored style, 4 for a metadata header, 5 for INFORMATION
+# and 6 for a closing header. Styles may occur anywhere in a bracket line.
+private proc header_kind in text:bytes tags:bytes kind:word ok = err =
+  locals i:word c:word tag:word found:word
+  set i 0
+  set found 0
+scan: bytes.load c text i else header
+  eq c 91 -> candidates next
+candidates: set tag 1
+style: call tag_at text i tags tag found ?
+  eq found 1 -> skip more
+more: add tag tag 1
+  lt tag 5 -> style next
+next: add i i 1
+  jump scan
+skip: set kind 3
+  return ok
+header: call tag_at text 0 tags 5 found ?
+  eq found 1 -> close subtitle
+subtitle: call tag_at text 0 tags 6 found ?
+  eq found 1 -> close info
+info: call tag_at text 0 tags 7 found ?
+  select.eq kind found 1 5 4
+  return ok
+close: set kind 6
+  return ok
+end
+
+# Text and empty lines both try the native timestamp grammar. Even a failed
+# scan on an empty input can clear errno.
+proc subviewer_line in text:bytes tags:bytes max:word count?:word kind?:word pts?:word span?:word effect?:word ok = count kind pts span effect err =
+  locals n:word c:word found:word k:word stamp?:word duration?:word hit?:word state?:word
+  set n 0
+  call subtitle_line_length text n ?
+  bytes.load c text 0 else event
+  eq c 91 -> br event
+br: set found 0
+  call tag_at text[0,n] 0 tags 0 found ?
+  eq found 0 -> bracket event
+bracket: set k 0
+  call header_kind text[0,n] tags k ?
+  set count n
+  set kind k
+  set pts 0
+  set span 0
+  set effect 0
+  return ok
+event: call subviewer_event_clock text[0,n] max stamp duration hit state ?
+  set count n
+  select.eq k n 0 0 1
+  select.eq kind hit 1 2 k
+  set pts stamp
+  set span duration
+  set effect state
+  return ok
+end
+
+# Demuxer metadata has a 32-byte key and 128-byte value, including the NUL.
+# A long key stops at the original cursor, even without a closing bracket.
+proc subviewer_metadata in text:bytes key:mutbytes value:mutbytes ok = err =
+  locals i:word j:word c:word delta:word lower:word out:word
+  set i 1
+key_byte: lt i 31 else key_done
+  bytes.load c text i else key_done
+  eq c 93 -> key_done key_copy
+key_copy: sub delta c 65
+  or lower c 32
+  select.lt c delta 26 lower c
+  sub out i 1
+  bytes.store key out c ?
+  add i i 1
+  jump key_byte
+key_done: sub out i 1
+  bytes.store key out 0 ?
+  bytes.load c text i else value_start
+  eq c 93 -> bracket spaces
+bracket: add i i 1
+spaces: bytes.load c text i else value_start
+  eq c 32 -> space value_start
+space: add i i 1
+  jump spaces
+value_start: set j 0
+value_byte: lt j 127 else done
+  bytes.load c text i else done
+  eq c 93 -> done copy
+copy: bytes.store value j c ?
+  add i i 1
+  add j j 1
+  jump value_byte
+done: bytes.store value j 0 ?
+  return ok
+end
+
+resource SubViewerBuffer job:word
+
+private foreign trusted nounwind proc stream c ff_vive_sv_stream in job:word ok = err =
+private foreign trusted nounwind proc seekback c ff_vive_sv_seekback in job:word size:word answer?:word ok = answer err =
+private foreign trusted nounwind proc prefix c ff_vive_sv_prefix in job:word tag?:word ok = tag err =
+private foreign trusted nounwind proc rewind c ff_vive_sv_rewind in job:word ok = err =
+private foreign trusted nounwind proc begin c ff_vive_sv_begin in job:word ticks:word ok = err =
+private foreign trusted nounwind proc line c ff_vive_sv_line in job:word raw?:word kind?:word pts?:word duration?:word ok = raw kind pts duration err =
+private foreign trusted nounwind proc stored c ff_vive_sv_stored in job:word found?:word ok = found err =
+private foreign trusted nounwind proc append c ff_vive_sv_append in job:word ok = err =
+private foreign trusted nounwind proc extradata c ff_vive_sv_extradata in job:word status?:word ok = status err =
+private foreign trusted nounwind proc metadata c ff_vive_sv_metadata in job:word ok = err =
+private foreign trusted nounwind proc tell c ff_vive_sv_tell in job:word ok = err =
+private foreign trusted nounwind proc insert c ff_vive_sv_insert in job:word newline:word merge:word ok = err =
+private foreign trusted nounwind proc stamp c ff_vive_sv_stamp in job:word pos:word pts:word duration:word ok = err =
+private foreign trusted nounwind proc finish c ff_vive_sv_finalize in job:word ok = err =
+private foreign trusted nounwind proc free_print c ff_vive_sv_free in job:word ok = err =
+
+private proc lines in buffer:SubViewerBuffer invalid:word nomem:word status?:word ok buffer invalid nomem status err buffer invalid nomem
+  locals job:word fresh:word start:word span:word raw:word kind:word pts:word duration:word found:word code:word
+  unpack buffer job
+  set fresh 1
+  set start 0x8000000000000000
+  set span 0xffffffffffffffff
+read: call line job raw kind pts duration else broken
+  eq raw 0 -> done dispatch
+dispatch: lt kind 3 -> event header
+header: eq kind 3 -> next have
+have: call stored job found else broken
+  eq found 1 -> skip_header add_header
+skip_header: drop found
+  jump next
+add_header: drop found
+  call append job else broken
+  eq kind 6 -> close_header info
+close_header: call extradata job code else broken
+  lt code 0x8000000000000000 -> stored_header complete
+stored_header: drop code
+  jump next
+info: eq kind 4 else next
+  call metadata job else broken
+  jump next
+event: eq kind 2 -> timestamp text
+timestamp: set fresh 1
+  set start pts
+  set span duration
+  call tell job else broken
+  jump next
+text: eq kind 0 -> next valid
+valid: eq start 0x8000000000000000 -> broken continued
+continued: eq fresh 0 -> extend first
+extend: call insert job 1 1 else allocation
+  call insert job 0 1 else allocation
+  jump next
+first: call insert job 0 0 else allocation
+  # The original declares pos inside the line loop. A text line starts at 0.
+  call stamp job 0 start span else broken
+  set fresh 0
+next: drop raw
+  drop kind
+  drop pts
+  drop duration
+  jump read
+done: call finish job else broken
+  set code 0
+  jump complete
+allocation: set code nomem
+  jump complete
+broken: set code invalid
+complete: pack buffer job
+  set status code
+  return ok
+end
+
+private proc close in buffer:SubViewerBuffer ok - err -
+  locals job:word
+  unpack buffer job
+  call free_print job ?
+  return ok
+end
+
+proc subviewer_header in job:word invalid:word nomem:word result?:word ok = result err =
+  locals code:word tag:word handle:word buffer:SubViewerBuffer status?:word
+  call stream job else allocation
+  call seekback job 3 code ?
+  lt code 0x8000000000000000 -> prefix_read early
+prefix_read: call prefix job tag ?
+  eq tag 0xefbbbf -> buffer_start seek
+seek: call rewind job ?
+buffer_start: call begin job 1000 ?
+  set handle job
+  pack buffer handle
+  call lines buffer invalid nomem status -> complete failed
+complete: set code status
+  call close buffer ?
+early: set result code
+  return ok
+allocation: set result nomem
+  return ok
+failed: call close buffer -> bad bad
+bad: return err
+end

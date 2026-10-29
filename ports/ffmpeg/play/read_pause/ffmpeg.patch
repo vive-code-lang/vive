@@ -1,0 +1,46 @@
+--- a/configure
++++ b/configure
+@@ -137,2 +137,3 @@
++  --enable-libvive-ffplay-read-pause use checked FFplay reader pause and resume [no]
+   --disable-os2threads     disable OS/2 threads [autodetect]
+   --disable-network        disable network support [no]
+@@ -2126,2 +2127,3 @@
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_read_pause"
+ HWACCEL_AUTODETECT_LIBRARY_LIST="
+     amf
+@@ -7090,4 +7092,6 @@
+ test_code cc "windows.h d3d12video.h" "D3D12_FEATURE_DATA_VIDEO_MOTION_ESTIMATOR check = { 0 };" && enable d3d12_motion_estimator
+ test_code cc "windows.h d3d12video.h" "D3D12_FEATURE_DATA_VIDEO_PROCESS_REFERENCE_INFO check = { 0 };" && enable d3d12_video_process_reference_info
++enabled libvive_ffplay_read_pause && { require libvive_ffplay_read_pause vive_ffplay_read_pause.h vive_play_pause_match -lvive_ffplay_read_pause;
++                                       ffplay_extralibs="$ffplay_extralibs libvive_ffplay_read_pause_extralibs"; }
+ check_type "windows.h" "DPI_AWARENESS_CONTEXT" -D_WIN32_WINNT=0x0A00
+ check_type "windows.h security.h schnlsp.h" SecPkgContext_KeyingMaterialInfo -DSECURITY_WIN32
+--- a/fftools/ffplay.c
++++ b/fftools/ffplay.c
+@@ -2877,2 +2877,6 @@
++#if CONFIG_LIBVIVE_FFPLAY_READ_PAUSE
++#include "ffplay_read_pause_vive.h"
++#endif
++
+ /* this thread gets the stream from the disk or the network */
+ static int read_thread(void *arg)
+@@ -3072,4 +3076,12 @@
+         if (is->abort_request)
+             break;
++#if CONFIG_LIBVIVE_FFPLAY_READ_PAUSE
++        FFplayReadPause pause = { is, ic };
++        uint64_t defer;
++        av_assert0(vive_play_read_pause((uintptr_t)&pause, (uint32_t)is->paused,
++                                        (uint32_t)is->last_paused, &defer));
++        if (defer)
++            continue;
++#else
+         if (is->paused != is->last_paused) {
+             is->last_paused = is->paused;
+@@ -3086,5 +3098,6 @@
+             /* XXX: horrible */
+             SDL_Delay(10);
+             continue;
+         }
++#endif /* CONFIG_RTSP_DEMUXER || CONFIG_MMSH_PROTOCOL */
+ #endif

@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg RealText demuxer, copyright 2012 Clément Bœsch.
+import timestamp.vive
+
+resource RealTextBuffer job:word
+
+# Classify the chunk using the native tag prefixes: window (2), timed event
+# (1) or continuation (0). Both prefix matches ignore ASCII case.
+proc realtext_chunk in text:bytes kind?:word ok = kind err =
+  locals match:word
+  set match 0
+  call ascii_prefix text 0 "<window" 1 match ?
+  eq match 1 -> header next
+header: set kind 2
+  return ok
+next: call ascii_prefix text 0 "<time" 1 match ?
+  set kind match
+  return ok
+end
+
+private foreign trusted nounwind proc stream c ff_vive_rt_stream in job:word made?:word ok = made err =
+private foreign trusted nounwind proc scan_state c ff_vive_rt_scan_state in effect:word ok = err =
+private foreign trusted nounwind proc reader c ff_vive_rt_reader in job:word ok = err =
+private foreign trusted nounwind proc begin c ff_vive_rt_begin in job:word ticks:word ok = err =
+private foreign trusted nounwind proc chunk c ff_vive_rt_chunk in job:word n?:word kind?:word ok = n kind err =
+private foreign trusted nounwind proc present c ff_vive_rt_has_header in job:word found?:word ok = found err =
+private foreign trusted nounwind proc attr_clock c ff_vive_rt_clock in job:word field:word found?:word value?:word ok = found value err =
+private foreign trusted nounwind proc save_header c ff_vive_rt_save_header in job:word ok = err =
+private foreign trusted nounwind proc insert c ff_vive_rt_insert in job:word merge:word ok = err =
+private foreign trusted nounwind proc stamp c ff_vive_rt_stamp in job:word pts:word duration:word ok = err =
+private foreign trusted nounwind proc clear c ff_vive_rt_clear in job:word ok = err =
+private foreign trusted nounwind proc finish c ff_vive_rt_finalize in job:word ok = err =
+private foreign trusted nounwind proc free_print c ff_vive_rt_free in job:word ok = err =
+
+private proc events in buffer:RealTextBuffer duration:word invalid:word nomem:word status?:word ok buffer duration invalid nomem status err buffer duration invalid nomem
+  locals job:word n:word kind:word found:word has_end:word pts:word end:word span:word low:word high:word code:word
+  unpack buffer job
+read: call chunk job n kind else broken
+  eq n 0 -> finalize negative
+negative: lt n 0x8000000000000000 else native_error
+  eq kind 2 -> window packet
+window: call present job found else broken
+  eq found 0 else broken
+  drop found
+  call attr_clock job 0 found span else broken
+  eq found 0 -> store update
+update: sext duration span 32
+store: call save_header job else allocation
+  drop found
+  drop span
+  jump reset
+packet: eq kind 1 -> time merge
+merge: call insert job 1 else allocation
+  jump reset
+time: call insert job 0 else allocation
+  # The native demuxer reads end before begin, including their errno effects.
+  call attr_clock job 1 has_end end else broken
+  call attr_clock job 2 found pts else broken
+  set span duration
+  eq has_end 0 -> emit range
+range: xor low pts 0x8000000000000000
+  xor high end 0x8000000000000000
+  lt low high else emit
+  sub high end pts
+  le high 0x7fffffffffffffff else emit
+  set span high
+emit: call stamp job pts span else broken
+  drop has_end
+  drop end
+  drop found
+  drop pts
+  drop span
+reset: call clear job else broken
+  drop n
+  drop kind
+  jump read
+finalize: call finish job else broken
+  set code 0
+  jump done
+native_error: set code n
+  jump done
+allocation: set code nomem
+  jump done
+broken: set code invalid
+done: pack buffer job
+  set status code
+  return ok
+end
+
+private proc close_buffer in buffer:RealTextBuffer ok - err -
+  locals job:word
+  unpack buffer job
+  call free_print job ?
+  return ok
+end
+
+proc realtext_header in job:word default_text:bytes max:word invalid:word nomem:word result?:word ok = result err =
+  locals made?:word duration?:word effect?:word handle:word buffer:RealTextBuffer status?:word code:word
+  call stream job made ?
+  call realtext_clock default_text max duration effect ?
+  call scan_state effect ?
+  call reader job ?
+  eq made 0 -> allocation start
+allocation: set result nomem
+  return ok
+start: call begin job 100 ?
+  set handle job
+  pack buffer handle
+  call events buffer duration invalid nomem status -> complete failed
+complete: set code status
+  call close_buffer buffer ?
+  set result code
+  return ok
+failed: call close_buffer buffer -> bad bad
+bad: return err
+end

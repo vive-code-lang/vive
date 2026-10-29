@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ascii.vive
+
+private proc ascii_radix_digit in byte:word value:word ok = err =
+  locals digit:word folded:word
+  sub digit byte 48
+  lt digit 10 -> decimal letter
+letter: or folded byte 32
+  sub digit folded 97
+  lt digit 26 ?
+  add value digit 10
+  return ok
+decimal: set value digit
+  return ok
+end
+
+# Scan a signed 64-bit ASCII integer in an explicit radix from 2 through 36.
+# On overflow, consume every digit and saturate. No digits returns zero with
+# the original cursor, including when whitespace or a sign was examined.
+proc ascii_signed in src:bytes start:word radix:word next?:word value?:word overflow?:word ok = next value overflow err =
+  locals size:word pos:word neg:word cap:word marker:word c:word digit:word first:word after:word
+  locals high:word low:word n:word large:word end10?:word val10?:word over10?:word
+  bytes.len size src
+  le start size ?
+  le 2 radix ?
+  le radix 36 ?
+  set pos start
+  set digit 0
+  set neg 0
+  call ascii_skip_space src start pos ?
+  bytes.load c src pos else empty
+  eq c 45 -> minus plus
+minus: set neg 1
+  jump sign
+plus: eq c 43 -> sign limit
+sign: add pos pos 1
+limit: select.eq cap neg 0 0x7fffffffffffffff 0x8000000000000000
+  eq radix 10 -> decimal other
+decimal: call ascii_uint src pos cap end10 val10 over10 else empty
+  set pos end10
+  set n val10
+  set large over10
+  jump publish
+other: eq radix 16 -> hex binary
+hex: set marker 0x3078
+  jump prefix
+binary: eq radix 2 else digits
+  set marker 0x3062
+prefix: bytes.read c src pos u16be else digits
+  or c c 32
+  eq c marker -> prefix_digit digits
+prefix_digit: add after pos 2
+  bytes.load c src after else digits
+  call ascii_radix_digit c digit else digits
+  lt digit radix else digits
+  set pos after
+digits: set first pos
+  set large 0
+  set n 0
+  divmod high low cap radix ?
+scan: bytes.load c src pos else scanned
+  call ascii_radix_digit c digit else scanned
+  lt digit radix else scanned
+  lt n high -> append threshold
+threshold: eq n high -> last saturate
+last: le digit low -> append saturate
+append: mul n n radix
+  add n n digit
+  jump advance
+saturate: set n cap
+  set large 1
+advance: add pos pos 1
+  jump scan
+scanned: lt first pos else empty
+publish: eq neg 0 -> done negate
+negate: sub n 0 n
+done: set next pos
+  set value n
+  set overflow large
+  return ok
+empty: set next start
+  set value 0
+  set overflow 0
+  return ok
+end
