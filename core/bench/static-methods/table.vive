@@ -1,0 +1,27 @@
+import storage
+record Bias marker:word
+method adjust<P> in val seed:word out?:word ok out err -
+private proc increment in val local:word value?:word ok value err -
+  add value local 1
+  return ok
+end
+bind adjust<Bias> increment
+
+private proc via<P> in val a:word out?:word ok out err -
+  call adjust<P> a out ?
+  return ok
+end
+private proc lookup in x:word ok = err =
+  tabulate u8 4
+  locals result:word
+  call via<Bias> x result ?
+  set x result
+  return ok
+end
+proc calc in x:word out?:word ok = out err =
+  locals k:word
+  set k x
+  call lookup k ?
+  set out k
+  return ok
+end

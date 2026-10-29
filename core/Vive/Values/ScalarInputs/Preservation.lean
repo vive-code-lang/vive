@@ -21,6 +21,8 @@ def keeps (i : Nat) : Instr → Bool
 
 def eligible (callee : CheckedProc) (i : Nat) : Bool :=
   if callee.decl.foreignSymbol.isSome then Foreign.retainedInput callee.decl i
+  else if callee.decl.isMethod then
+    (callee.decl.args[i]?).any (fun s => callee.decl.valueInputs.contains s.name)
   else (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar)
 
 def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
@@ -70,6 +72,6 @@ def preserves (p : Checked) (callee : CheckedProc) (i : Nat) : Bool :=
 
 /-- A call can keep this actual in its caller. Local footprints also cover shared descriptors. -/
 def retainsFormal (p : Checked) (callee : CheckedProc) (i : Nat) : Bool :=
-  callee.code.all (keeps i) || (eligible callee i && preserves p callee i)
+  (!callee.decl.isMethod && callee.code.all (keeps i)) || (eligible callee i && preserves p callee i)
 
 end Vive.Values.ScalarInputs

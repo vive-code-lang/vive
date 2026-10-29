@@ -113,6 +113,8 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
     unless pc < d.body.size do throw s!"label '{name}' has no instruction"
   if let some symbol := d.foreignSymbol then
     Foreign.checkDeclaration d symbol
+  else if d.isMethod then
+    if d.params.isEmpty || d.floatFamily then throw "a method needs a nominal policy type parameter"
   else if d.body.isEmpty then throw "empty procedure"
 
 private def compactElem (d : Proc) (i : Nat) : Result Ty := do
@@ -164,7 +166,7 @@ private def resolveScalar (d : Proc) (name dst : String) (args : List String) : 
 private def resolveStorageOp (d : Proc) (words : List String) : Result Op :=
   if (words.headD "").startsWith "slots." then resolveSparseOp d words else resolveBufferOp d words
 
-private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words : List String) (callTypes : Option (List Ty)) : Result Op := do
+private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (words : List String) (callTypes : Option (List Ty)) : Result Op := do
   let i := slotIndex d
   let w := wordArg d
   let dst := fun n => typedSlot d n .word
@@ -198,7 +200,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     return .drop src
   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
-  | "call" :: spec :: names => resolveCall p scope d spec names callTypes
+  | "call" :: spec :: names => resolveCall p scope methods d spec names callTypes
   | ["owner.new", a, b] => return .alloc (← typedSlot d a .owner) (← w b)
   | ["owner.grow", a, b] => return .reserve (← typedSlot d a .owner) (← w b)
   | "owner.from" :: target :: values => return .fromWords (← typedSlot d target .owner) (← values.mapM w)
@@ -296,7 +298,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     return .cmp op (← w a) (← w b)
   | _ => resolveStorageOp d words
 
-def Check.resolveLine (p : Program) (scope : ProcedureScope) (d : Proc) (sourceSize pc : Nat) (line : Line) : Result Instr := do
+def Check.resolveLine (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (sourceSize pc : Nat) (line : Line) : Result Instr := do
   let label := fun (s : String) =>
     (d.labels.lookup s).elim (.error s!"unknown label '{s}'") (pure : Nat → Result Nat)
   let next : Result Nat := if pc+1 < sourceSize then pure (pc+1) else throw "control falls off the end of the procedure"
@@ -312,7 +314,7 @@ def Check.resolveLine (p : Program) (scope : ProcedureScope) (d : Proc) (sourceS
         let ["table.lookup", index] := words | throw "expected an indexed literal lookup"
         table.check
         pure (.lookup (← typedSlot d index .word) table)
-      | none => resolveOp p scope d words line.resolvedCall
+      | none => resolveOp p scope methods d words line.resolvedCall
     match suffix with
     | [] =>
       if op.mayFail then throw "a fallible operation requires a failure edge"

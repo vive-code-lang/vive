@@ -5,6 +5,7 @@ import Vive.Values.ExclusiveSlices
 import Vive.Values.ScalarInputs
 import Vive.Values.Parallel
 import Vive.Values.TableCheck
+import Vive.Values.Methods
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
     fallible move carries its own ownership state; a caller applies exactly the
@@ -37,8 +38,9 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
       bodies := d :: bodies
   let p : Program := { p with procs := bodies.reverse }
   let records ← Check.checkDeclarations p
+  let methods ← Methods.link p scope
   let procs ← p.procs.mapM fun d => do
-    if d.foreignSymbol.isSome then
+    if d.foreignSymbol.isSome || d.isMethod then
       return { decl := d, code := #[], unwind := #[] : CheckedProc }
     let d ← ScalarInputs.expandLiterals d
     let sourceSize := d.body.size -- success cannot fall through into an appended refusal
@@ -47,14 +49,15 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
     let mut code := #[]
     for h : pc in [:d.body.size] do
       let line := d.body[pc]
-      code := code.push (← atSource line.location (resolveLine p bodyCalls body sourceSize pc line))
+      code := code.push (← atSource line.location (resolveLine p bodyCalls methods body sourceSize pc line))
     let unwind ← Check.flow p body code
     pure { decl := d, code := code, unwind : CheckedProc }
-  let checked := ByteLiterals.intern { records, procs }
+  let checked := ByteLiterals.intern { records, procs, methods }
   ScalarInputs.checkCalls checked p.procs
   finiteNativeInstantiations checked
-  checkDisposal checked
-  Parallel.check checked
+  let instances ← checked.methodInstances
+  checkDisposal checked instances
+  Parallel.check checked instances
   checkTables checked
   return finish (authored.getD scope) checked
 

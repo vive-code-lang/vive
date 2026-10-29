@@ -313,6 +313,8 @@ structure Proc where
   foreignMode : ForeignMode := .localCall
   /-- Its sole type parameter ranges over the two IEEE precisions. -/
   floatFamily : Bool := false
+  /-- A source signature whose implementation is selected by concrete type arguments. -/
+  isMethod : Bool := false
   deriving Repr, Inhabited
 
 def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .transport
@@ -352,9 +354,20 @@ def Proc.wordEntryResult (d : Proc) : Result Nat := do
     throw "value entry needs a non-generic procedure with only word arguments"
   d.hostEntryResult
 
+structure MethodBinding where
+  method : String
+  types : List Ty
+  target : String
+  origin : String
+  location : String
+  deriving Repr, Inhabited
+
+abbrev MethodTable := List (String × List (List Ty × String))
+
 structure Program where
   records : List Record := []
   procs : List Proc := []
+  bindings : List MethodBinding := []
   deriving Repr, Inhabited
 
 end Vive.Values
