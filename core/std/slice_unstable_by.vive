@@ -117,7 +117,7 @@ end
 # The pivot stays in the last slot. Keep the equal band together so that
 # neither recursive call revisits those residents.
 private proc child_partition<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word low?:word high?:word ok = low high err =
-  locals last:word mid:word i:word left:word equal:word order:word
+  locals last:word mid:word i:word left:word equal:word order:word step:word
   sub last end 1
   sub mid end base
   shr mid mid 1
@@ -130,12 +130,10 @@ distinct:
   call child_order_at<P,T> child policy i last order ?
   eq order 1 -> first_tie separate
 separate:
-  eq order 0 -> smaller_distinct passed
-smaller_distinct:
   slice.swap child left i ?
-  add left left 1
-passed:
+  select.eq step order 0 1 0
   drop order
+  add left left step
   add i i 1
   jump distinct
 first_tie:
