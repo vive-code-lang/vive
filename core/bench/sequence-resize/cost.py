@@ -28,7 +28,7 @@ def cases(kind, n):
         ("same", n, pivot, n),
     ]
 
-def build(issuer, out):
+def build(issuer, out, *, repeated_words=False):
     out.mkdir()
     cc, cxx = "/usr/bin/clang-18", "/usr/bin/clang++-18"
     flags = ["-O3", "-march=x86-64-v3"]
@@ -40,11 +40,11 @@ def build(issuer, out):
     run([cc, *flags, "-std=c11", "-c", here/"cost.c", "-o", driver])
     controls, workers = [], {}
     for kind in ("vector", "deque"):
-        for payload in ("word", "owner"):
+        for payload in (("word",) if repeated_words else ("word", "owner")):
             name = f"{kind}-{payload}"
             directory = out/name
             directory.mkdir()
-            src = fixture(directory, kind, payload, interrupt=False)
+            src = fixture(directory, kind, payload, interrupt=False, repeated_words=repeated_words)
             checked = run([bins/"vive", "check", src]).strip()
             unit = run([bins/"nativeC", "export", src, "resize_trace", "vive_resize"])
             sym = run(["lean", "--run", core/"bench/slice-match/query-only/Worker.lean", src,
@@ -78,11 +78,11 @@ def build(issuer, out):
                       workers=workers, cases=len(controls), executions=len(controls)*3)
     (out/"bindings.json").write_text(json.dumps(provenance, indent=2) + "\n")
 
-def count(products, out):
+def count(products, out, *, seeded_words=False):
     out.mkdir()
     profiles, rows = [], []
     for name,operation,n,cap,pivot,target,method,digest in json.loads((products/"controls.json").read_text()):
-        if n < 4096:
+        if n < 4096 or (seeded_words and method != 0):
             continue
         kind, payload = name.split("-")
         row = dict(collection=kind, payload=payload, n=n, capacity=cap, pivot=pivot,
@@ -113,6 +113,10 @@ if __name__ == "__main__":
     mode, first, out = sys.argv[1:]
     if mode == "build":
         build(Path(first), Path(out))
+    elif mode == "build-words":
+        build(Path(first), Path(out), repeated_words=True)
+    elif mode == "count-words":
+        count(Path(first), Path(out), seeded_words=True)
     elif mode == "count":
         count(Path(first), Path(out))
     else:

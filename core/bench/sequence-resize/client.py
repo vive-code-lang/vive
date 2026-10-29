@@ -5,7 +5,7 @@ import os
 here = Path(__file__).resolve().parent
 library = here.parents[1] / "std/sequence_resize.vive"
 
-def fixture(directory, kind, payload="owner", *, interrupt=True):
+def fixture(directory, kind, payload="owner", *, interrupt=True, repeated_words=False):
     if kind == "vector":
         fields = {
             "C": "Vector<@T@>", "G": "VectorResize<@T@>",
@@ -39,6 +39,12 @@ def fixture(directory, kind, payload="owner", *, interrupt=True):
     if interrupt:
         clone = "add calls calls 1\n  eq calls stop -> interrupted clone\nclone:\n  add tag tag calls\n  " + clone
         generate = "eq calls stop -> interrupted make\nmake:\n  " + generate
+    fields["SEED_LOCALS"] = ""
+    fields["SEED_CALL"] = "call seeded seq target stop phase calls -> done refused"
+    if repeated_words:
+        fields["SEED_LOCALS"] = "locals value:word"
+        fields["SEED_CALL"] = (f"set value 60000\n  call {kind}_resize_words seq target value -> filled no_space\n"
+                               "filled:\n  set phase 1\n  jump done\nno_space:\n  set phase 3\n  jump done")
     fields.update(CLONE=clone, GENERATE=generate, T=payload)
     template = (here / "workload.vive.in").read_text()
     for name, value in fields.items():

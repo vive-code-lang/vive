@@ -97,9 +97,10 @@ no_space:
 end
 
 private proc resizing in seq:@C@ target:word stop:word method:word phase:word calls:word ok = err =
+  @SEED_LOCALS@
   eq method 0 -> seed generate
 seed:
-  call seeded seq target stop phase calls -> done refused
+  @SEED_CALL@
 generate:
   call generated seq target stop phase calls -> done refused
 done:
