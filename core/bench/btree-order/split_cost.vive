@@ -1,0 +1,77 @@
+import storage
+import keys.vive
+import bulk_drain.vive
+
+private foreign trusted nounwind proc split_begin c split_clock_begin in mark:word ok = err =
+private foreign trusted nounwind proc split_end c split_clock_end in mark:word ok = err =
+
+proc split_word_map in n:word q:word shape:word result?:word ok = result err =
+  locals tree:BTreeMap<word,word> upper:BTreeMap<word,word> query:ref<word> i:word k:word v:word h:word
+  set h 7
+  set i 0
+  call btree_init<word,word> tree n ?
+fill:
+  lt i n else pivot
+  call split_rank n shape i k else failed
+  add v k 2000000
+  call btree_try_insert<word,word> tree k v else failed
+  add i i 1
+  jump fill
+pivot:
+  ref.local query q
+  call split_begin shape -> partition partition
+partition:
+  call btree_split_off<word,word> tree query upper else refused
+  call split_end shape -> scanned scanned
+scanned:
+  drop query
+  call bulk_drain_map tree h -> boundary boundary
+boundary:
+  mul h h 33
+  add h h 0xfeed
+  call bulk_drain_map upper h -> done done
+done:
+  set result h
+  return ok
+refused:
+  drop query
+failed:
+  call btree_drop<word,word> tree -> failed_exit failed_exit
+failed_exit:
+  return err
+end
+
+proc split_word_set in n:word q:word shape:word result?:word ok = result err =
+  locals tree:BTreeSet<word> upper:BTreeSet<word> query:ref<word> i:word k:word h:word
+  set h 7
+  set i 0
+  call btree_set_init<word> tree n ?
+fill:
+  lt i n else pivot
+  call split_rank n shape i k else failed
+  call btree_set_try_insert<word> tree k else failed
+  add i i 1
+  jump fill
+pivot:
+  ref.local query q
+  call split_begin shape -> partition partition
+partition:
+  call btree_set_split_off<word> tree query upper else refused
+  call split_end shape -> scanned scanned
+scanned:
+  drop query
+  call bulk_drain_set tree h -> boundary boundary
+boundary:
+  mul h h 33
+  add h h 0xfeed
+  call bulk_drain_set upper h -> done done
+done:
+  set result h
+  return ok
+refused:
+  drop query
+failed:
+  call btree_set_drop<word> tree -> failed_exit failed_exit
+failed_exit:
+  return err
+end
