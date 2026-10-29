@@ -1,3 +1,4 @@
+import Vive.IEEE
 import Vive.Values.ByteLayout
 import Vive.Values.Span
 import Vive.Values.Compaction.Cursor

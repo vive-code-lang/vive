@@ -1,4 +1,4 @@
-import Vive.Values.IR
+import Vive.Values.IR.Program
 
 /-! Byte layout names, shifts and representable buffer extents. -/
 namespace Vive.Values
