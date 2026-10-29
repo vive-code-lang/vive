@@ -258,7 +258,7 @@ private def checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
         throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" (name :: arg.otherOrigins)}'"
     i := i + 1
   for localSlot in d.locals do
-    unless localSlot.ty.isScalar do requireState d s i false
+    unless localSlot.ty.isScalar || localSlot.byteLiteral.isSome do requireState d s i false
     i := i + 1
 
 private def joinLive (slots : Array Slot) (old incoming : Live) : Result Live := do
@@ -362,7 +362,7 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
       code := code.push (← atSource line.location (resolveLine p bodyCalls body sourceSize pc line))
     let unwind ← checkFlow p body code
     pure { decl := d, code := code, unwind : CheckedProc }
-  let checked : Checked := { records, procs }
+  let checked := ByteLiterals.intern { records, procs }
   ScalarInputs.checkCalls checked p.procs
   finiteNativeInstantiations checked
   checkDisposal checked

@@ -70,8 +70,21 @@ theorem Reference.prepare_empty (s : Slots) (args : List Nat) :
 def Reference.restoreParents (views : List (Nat × ByteView)) (returned : Slots) : Slots :=
   views.foldl (fun s (i,view) => s.set! i (some (.byteView view))) returned
 
+private def initialLocal (s : Slot) : Option Reference.Value :=
+  s.byteLiteral.map fun literal => .byteView ⟨literal.region, 0, literal.data.size⟩
+
 def Reference.entrySlots (p : CheckedProc) (args : Slots) : Slots :=
-  args ++ Array.replicate p.decl.locals.length none
+  args ++ p.decl.locals.toArray.map initialLocal
+
+/-- An initialized local is an immutable byte descriptor. Word locals still
+    enter vacant, including those selected for narrow arithmetic. -/
+theorem Reference.entry_local_not_word (p : CheckedProc) (args : Slots) (i : Nat)
+    (localSlot : args.size ≤ i) (v : UInt64) :
+    (entrySlots p args)[i]? ≠ some (some (.word v)) := by
+  rw [entrySlots, Array.getElem?_append_right localSlot, Array.getElem?_map]
+  cases found : p.decl.locals.toArray[i - args.size]? with
+  | none => simp
+  | some s => cases h : s.byteLiteral <;> simp [initialLocal, h]
 
 private theorem prepared_frame {slots : Slots} {args : List Nat} (windows : List CallWindow) :
     ∀ {initial parents actual kept}, prepareWindows slots args windows initial parents = .ok (some (actual,kept)) →
