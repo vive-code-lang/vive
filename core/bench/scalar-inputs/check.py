@@ -27,6 +27,7 @@ observations = [
     ("record_words", 0, None), ("record_words", 17, 49), ("record_words", 2**64-1, 31),
     ("weight_sum", 3, 14), ("weight_sum", 4, None),
     ("recover_state", 0, 20), ("recover_state", 9, 28),
+    ("counted_prefix", 0, 10), ("counted_prefix", 2, 11), ("counted_prefix", 4, 116),
 ]
 for name, input_word, expected in observations:
     result = invoke("reference", SOURCE, name, str(input_word))
@@ -58,7 +59,7 @@ for seed in (0, 1, 6, 7, 2**64 - 1):
 with tempfile.TemporaryDirectory() as scratch:
     temp = Path(scratch)
     units = []
-    for name in ("repeated", "mixed_divisor", "dynamic_state", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words", "weight_sum", "recover_state"):
+    for name in ("repeated", "mixed_divisor", "dynamic_state", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words", "weight_sum", "recover_state", "counted_prefix"):
         unit = temp / f"{name}.c"
         with unit.open("w") as output:
             subprocess.run([TOOL, "export", SOURCE, name, "vive_" + name], stdout=output, check=True)
