@@ -19,7 +19,7 @@ structure Partition (select : Inventory → Prop) (before entered saved : Slots)
 private theorem joined {x : Option (Option Value)} : x.join = some v ↔ x = some (some v) := by
   cases x <;> simp
 
-private theorem lookup (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
+theorem value_eq_join (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
   rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
   cases s[i]? <;> rfl
 
@@ -62,11 +62,11 @@ theorem step (program : Checked) (policy : RunPolicy) (f : Machine.Frame)
       · rintro ⟨v, t, live, account, selected⟩
         obtain ⟨i, index, source⟩ := (entered_iff prepared (whole_of_selected account selected empty)).mp
           (joined.mp live)
-        exact ⟨i, index, v, t, (lookup _ _).symm.trans source, account, selected⟩
+        exact ⟨i, index, v, t, (value_eq_join _ _).symm.trans source, account, selected⟩
       · rintro ⟨i, index, v, t, source, account, selected⟩
         refine ⟨v, t, joined.mpr ?_, account, selected⟩
         exact (entered_iff prepared (whole_of_selected account selected empty)).mpr
-          ⟨i, index, (lookup _ _).trans source⟩
+          ⟨i, index, (value_eq_join _ _).trans source⟩
     · intro k
       change Carries select (moveArgs f.slots args) k ↔ _
       unfold Carries
