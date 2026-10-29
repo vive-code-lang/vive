@@ -1,0 +1,58 @@
+{
+  "status": "passed",
+  "format": "lossless normalized command/observation replay",
+  "source_and_tools": "044be89f1ce5cbda83eabb0db8ed3672c38c3613",
+  "profiles": [
+    {
+      "profile": "selector",
+      "base_report": "docs/research/results/operation-lexical-source-selector.json",
+      "update_legacy_source": false,
+      "emitted_c_equal_bytes": {
+        "baseline": 16585,
+        "hand-core": 15799,
+        "late-refuses": 16650,
+        "mislabel-retirement": 16585,
+        "pending-refuses": 16650,
+        "ready-refuses": 16650,
+        "retired-refuses": 16642,
+        "write-before-target-validation": 16961
+      }
+    },
+    {
+      "profile": "explicit",
+      "base_report": "docs/research/results/operation-lexical-source-explicit.json",
+      "update_legacy_source": false,
+      "emitted_c_equal_bytes": {
+        "baseline": 16585,
+        "hand-core": 15799,
+        "late-refuses": 16650,
+        "mislabel-retirement": 16585,
+        "pending-refuses": 16650,
+        "ready-refuses": 16650,
+        "retired-refuses": 16642,
+        "write-before-target-validation": 16961
+      }
+    },
+    {
+      "profile": "public",
+      "base_report": "docs/spec/results/nested-public/tools.json",
+      "update_legacy_source": true
+    },
+    {
+      "profile": "generation",
+      "base_report": "docs/spec/results/nested-public/generation.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "forced",
+      "base_report": "docs/spec/results/nested-public/forced.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "boundary",
+      "base_report": "docs/research/results/operation-composition-public-boundaries.json",
+      "update_legacy_source": false
+    }
+  ],
+  "limits": "Actual fresh D59/C58 replays after immutable byte literals and shared slot-write changes. Every normalized receipt differs only in revision pins. Both lexical spellings keep all eight emitted C files byte-identical. Public admission unchanged; no physical adapter or native correctness proof."
+}
