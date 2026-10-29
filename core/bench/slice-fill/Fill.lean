@@ -20,12 +20,22 @@ theorem put_visit (kept : Array Value) (replacement : Value) (tail : List Value)
       .ok ⟨true, #[some (.compact cap after), none], mem⟩ := by
   rfl
 
+private theorem close_step (cur : Compaction Value) :
+    let slots : Slots := #[some (.compact cap cur), none]
+    runOp policy slots mem (.compactClose 1 0) =
+      (do
+        let some live := cur.close | return ⟨false, slots, mem⟩
+        return ⟨true, (slots.set! 0 none).set! 1 (some (.buffer cap live)), mem⟩) := by
+  rfl
+
 /-- Early close keeps precisely the completed destinations and the original suffix. -/
 theorem close_partial (kept : Array Value) (tail : List Value) :
     let cur := Compaction.mk kept 0 tail
     runOp policy #[some (.compact cap cur), none] mem (.compactClose 1 0) =
       .ok ⟨true, #[none, some (.buffer cap (kept.toList ++ tail).toArray)], mem⟩ := by
-  rfl
+  dsimp only
+  rw [close_step]
+  simp [Compaction.close, Compaction.finish, Compaction.contents] <;> rfl
 
 #print axioms open_visit
 #print axioms put_visit
