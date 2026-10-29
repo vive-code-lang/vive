@@ -18,13 +18,24 @@ def isCSymbol (name : String) : Bool :=
 /-- Private providers take live words and whole buffer descriptors by value.
     Vacant slots point to staged outputs of the declared type. -/
 inductive Param where
-  | wordIn | wordOut | bufferIn | bufferOut
+  | wordIn | wordOut | bufferIn | bufferOut | readBytes
   deriving BEq, Repr
 
 def param (s : Slot) : Param :=
   match s.ty with
   | .buf _ => if s.live then .bufferIn else .bufferOut
+  | .bytes => .readBytes
   | _ => if s.live then .wordIn else .wordOut
+
+/-- A foreign read borrows the incoming descriptor until the synchronous provider returns. -/
+def checkedParam (d : Proc) (s : Slot) : Result Param := do
+  if s.ty == .bytes then
+    unless d.foreignMode == .noescape do throw "foreign byte views require noescape"
+    unless s.live && d.liveOnExit true s && d.liveOnExit false s do
+      throw "foreign byte inputs must remain live on both exits"
+  else if d.foreignMode == .noescape && s.ty != .word then
+    throw "noescape leaves admit only words or immutable byte inputs"
+  return param s
 
 /-- A whole-buffer transfer changes custody on success. Ordinary refusal
 preserves its entry occupancy and a retained input keeps its original descriptor. -/
@@ -51,7 +62,13 @@ def checkDeclaration (d : Proc) (symbol : String) : Result Unit := do
   if d.foreignMode == .transport then
     unless declaration && !d.floatFamily && transportShape d do
       throw "descriptor transfer requires private words and whole buffers with one common element type"
+  else if d.foreignMode == .noescape then
+    unless declaration && d.params.isEmpty do
+      throw "noescape leaves must be private, non-generic declarations without a body"
+    for s in d.args do
+      discard <| checkedParam d s
   else unless declaration && d.params.isEmpty && d.args.all (fun s => s.ty == .word || s.ty == .buf .word) do
+    if d.args.any (·.ty == .bytes) then throw "foreign byte views require noescape"
     throw "foreign leaves must be private, non-generic declarations of words or owned word buffers without a body"
   unless d.args.all (transfersOnSuccess d) do
     let kind := if d.foreignMode == .transport then "transported buffer" else "foreign word buffer"
