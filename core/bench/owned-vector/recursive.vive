@@ -54,3 +54,90 @@ proc wrapped in value:word out?:word ok out err value
   drop shelf
   return ok
 end
+
+# The builder uses a loop, so the only depth-dependent operation under test
+# is the compiler's automatic disposer or the explicit iterative control.
+private proc build_depth in depth:word tree?:Node<word> ok = tree err =
+  locals children:slots<Node<word>> value:word remaining:word
+  slots.init children 0 ?
+  set value 0
+  pack tree value children
+  set remaining depth
+again:
+  eq remaining 0 -> ready extend
+extend:
+  slots.init children 1 else denied
+  slots.put children 0 tree else unused
+  set value remaining
+  pack tree value children
+  sub remaining remaining 1
+  jump again
+ready:
+  return ok
+unused:
+  drop children
+denied:
+  drop tree
+  return err
+end
+
+proc dispose_depth in depth:word out?:word ok = out err =
+  locals tree:Node<word>
+  call build_depth depth tree ?
+  drop tree
+  set out depth
+  return ok
+end
+
+proc drain_depth in depth:word out?:word ok = out err =
+  locals tree:Node<word> value:word children:slots<Node<word>>
+  call build_depth depth tree ?
+take:
+  unpack tree value children
+  slots.take children 0 tree else drained
+  drop children
+  jump take
+drained:
+  drop children
+  set out depth
+  return ok
+end
+
+# Each buffer element is the slot descriptor itself, including at a nonzero
+# buffer index. Each slot set has two live children separated by holes.
+private record Forest groups:buffer<slots<Forest>>
+
+proc dispose_forest in count:word out?:word ok = out err =
+  locals tree:Forest leaf:Forest forest:buffer<slots<Forest>> empty:buffer<slots<Forest>> cells:slots<Forest> group:word index:word
+  buffer.init forest count ?
+  set group 0
+again:
+  eq group count -> finish new_group
+new_group:
+  slots.init cells 4 else no_cells
+  set index 0
+new_leaf:
+  buffer.init empty 0 else no_leaf
+  pack leaf empty
+  slots.put cells index leaf else occupied
+  eq index 3 -> append second
+second:
+  set index 3
+  jump new_leaf
+append:
+  buffer.put forest cells else no_leaf
+  add group group 1
+  jump again
+finish:
+  pack tree forest
+  drop tree
+  set out count
+  return ok
+occupied:
+  drop leaf
+no_leaf:
+  drop cells
+no_cells:
+  drop forest
+  return err
+end

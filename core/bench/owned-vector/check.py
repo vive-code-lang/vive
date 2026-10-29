@@ -155,14 +155,14 @@ def check_native(backend, temp, sanitize):
     run(runtime)
     print("runtime: zero-size allocation, overflow, refused growth and relocation passed")
     units = []
-    for name in ("detach", "wrapped"):
+    for name in ("detach", "wrapped", "dispose_depth", "drain_depth", "dispose_forest"):
         unit = temp / (name + ".c")
         unit.write_text(run(backend, "export", HERE / "recursive.vive", name, "vive_" + name))
         units.append(unit)
     binary = temp / "recursive"
-    run(cc, *flags, "-I", CORE / "runtime", *units, HERE / "recursive_driver.c", "-o", binary)
+    run(cc, *flags, "-pthread", "-I", CORE / "runtime", *units, HERE / "recursive_driver.c", "-o", binary)
     run(binary)
-    print("native: recursive child transfers, retained refusals and generic slot wrappers passed")
+    print("native: recursive transfers, nested stores and deep automatic/explicit disposal passed")
 
 
 def main():
