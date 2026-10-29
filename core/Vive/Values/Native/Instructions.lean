@@ -2,6 +2,7 @@ import Vive.Values.Check.CallAccess
 import Vive.Values.Native.Workers
 import Vive.Values.Native.Statement
 import Vive.Values.Native.Target
+import Vive.Values.Native.FixedTripCalls
 import Vive.Values.CByteIO
 import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
@@ -486,7 +487,11 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !e.direct.contains pc then
       let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
       return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
-    unless e.faulty.contains name do return check ++ cond invocation yes no
+    unless e.faulty.contains name do
+      let call := cond invocation yes no
+      if !e.direct.contains pc && FixedTripCalls.selects e.proc callee args then
+        return check ++ Statement.target clangX86Speed ("[[clang::always_inline]] " ++ call) call
+      return check ++ call
     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
       " " ++ cond "status" yes no ++ " }"
 
