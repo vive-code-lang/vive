@@ -40,5 +40,23 @@ class OperationAmbientEvidence(unittest.TestCase):
             else:record['native_execution']=True
             with self.subTest(mutation=mutation),self.assertRaises((AssertionError,KeyError)):validate_edits(record)
 
+    def test_forced_cross_module_refusal_preserves_the_mandatory_duty(self):
+        records=[]
+        for mode,planned in (('direct',False),('plan',True)):
+            record=json.loads((RESULTS/f'surface-operation-ambient-refusal-{mode}.json').read_text())
+            validate(record,ambient=True,planned=planned,ambient_refusal=True);records.append(record)
+            with self.assertRaises(AssertionError):validate(record,ambient=True,planned=planned)
+        self.assertEqual(records[0]['observations'],records[1]['observations'])
+        self.assertEqual(records[1]['observations'],self.plan['observations'])
+
+    def test_actual_replays_after_reference_extraction(self):
+        replay=json.loads((RESULTS/'surface-operation-reference-extraction.json').read_text())
+        self.assertEqual(len(replay['profiles']),2)
+        for profile in replay['profiles']:
+            self.assertEqual(set(profile['replace_top_level']),{'source_revision','core_tools_built_from'})
+            base=profile['base_report'];record=json.loads((RESULTS/base).read_text())
+            ambient=base=='surface-operation-ambient-plan.json'
+            validate({**record,**profile['replace_top_level']},planned=True,ambient=ambient,generation=not ambient)
+
 
 if __name__=='__main__':unittest.main()

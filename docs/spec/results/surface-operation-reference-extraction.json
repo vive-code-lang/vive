@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "scope": "Actual reruns after Reference primitive extraction; replacements reconstruct complete executed reports.",
+  "profiles": [
+    {
+      "base_report": "surface-operation-ambient-plan.json",
+      "replace_top_level": {
+        "source_revision": "33f3be0ab9477f17ceb7b85e2310fe15154f34e6",
+        "core_tools_built_from": "33f3be0ab9477f17ceb7b85e2310fe15154f34e6"
+      }
+    },
+    {
+      "base_report": "surface-nested-operation-generation.json",
+      "replace_top_level": {
+        "source_revision": "33f3be0ab9477f17ceb7b85e2310fe15154f34e6",
+        "core_tools_built_from": "33f3be0ab9477f17ceb7b85e2310fe15154f34e6"
+      }
+    }
+  ]
+}
