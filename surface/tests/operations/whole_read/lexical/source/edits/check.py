@@ -107,7 +107,7 @@ def main():
     boundary = json.loads((LEXICAL / 'source/boundary.json').read_text())['formals']
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
         working_changes=[], public_admission=False, physical_adapter=False, commands=[],
-        cases=corpus['cases'], contracts={}, source_maps={}, refusals={}, environment=ENVIRONMENT,
+        cases=corpus['cases'], contracts={}, source_maps={}, execution_routes={}, refusals={}, environment=ENVIRONMENT,
         counts=dict(reference=0, native=0), limits=corpus['limits'])
 
     def save():
@@ -152,6 +152,7 @@ def main():
             contract = unit.contract(); assert contract['roles'] == boundary
             report['contracts'][key] = contract
             client, report['source_maps'][key] = unit.emit()
+            report['execution_routes'][key] = 'freshly generated against current provider'
             wrapper = replace_once((LEXICAL / 'wrapper.vive.inc').read_text(),
                 'call surface_finish_read slot both target ack kind payload identity receipt',
                 'call surface_finish slot both target ack identity kind payload receipt')
@@ -164,6 +165,8 @@ def main():
             elif key == 'reorder-stale':
                 assert baseline_client is not None and client != baseline_client
                 client = baseline_client
+                report['execution_routes'][key] = 'baseline Core reused; fresh candidate contract is not the executed binding'
+                report['source_maps'][key] = report['source_maps']['baseline']
             elif key == 'ambient-input':
                 original = report['contracts']['baseline']
                 assert contract['resolved_calls'] != original['resolved_calls']
