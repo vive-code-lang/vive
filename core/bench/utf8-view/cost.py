@@ -14,8 +14,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('issuer', type=Path)
 parser.add_argument('out', type=Path)
 parser.add_argument('--borrowed', type=Path, metavar='VIVE', help='run the raw-input client in all three languages')
-args = parser.parse_args()
-issuer, out = args.issuer, args.out
+options = parser.parse_args()
+issuer, out = options.issuer, options.out
 out.mkdir()
 sys.path.insert(0, str(core / 'bench/owned-vector'))
 from scoped_ir import read
@@ -31,9 +31,9 @@ flags = ['-O3', '-march=x86-64-v3']
 rustc = os.environ['RUSTC']
 version = run([rustc,'--version']).strip()
 assert version.startswith('rustc 1.88.0 ')
-source = args.borrowed or here / 'ranges.vive'
-cxx_mode = ['-DBORROWED_INPUT'] if args.borrowed else []
-rust_mode = ['--cfg','borrowed_input'] if args.borrowed else []
+source = options.borrowed or here / 'ranges.vive'
+cxx_mode = ['-DBORROWED_INPUT'] if options.borrowed else []
+rust_mode = ['--cfg','borrowed_input'] if options.borrowed else []
 bins = issuer / '.lake/build/bin'
 checked = run([bins/'vive','check',source])
 unit = run([bins/'nativeC','export',source,'ranges','vive_ranges'])
@@ -81,6 +81,6 @@ for name, data in [('controls',controls),('profiles',profiles)]:
     (out/(name+'.json')).write_text(json.dumps(data)+'\n')
 q=dict(source=run(['git','-C',core,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
        rust=version,clang=run([cc,'--version']).splitlines()[0],icu=run(['pkg-config','--modversion','icu-uc']).strip(),
-       input_mode='borrowed' if args.borrowed else 'owned',checked=checked.strip(),cells=len(rows),profiles=len(profiles),controls=len(controls))
+       input_mode='borrowed' if options.borrowed else 'owned',checked=checked.strip(),cells=len(rows),profiles=len(profiles),controls=len(controls))
 (out/'qualification.json').write_text(json.dumps(q,indent=2)+'\n')
 print(q)
