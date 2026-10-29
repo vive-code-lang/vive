@@ -1,0 +1,29 @@
+# Checked admission neighbor, not an OS/provider runtime replacement.
+import storage
+
+resource HeldChoice value:word
+
+proc make_choice in arm:word tag:word cleanup:word owner?:HeldChoice code?:word ok arm tag cleanup owner err arm tag cleanup code
+  locals stored:word
+  set stored tag
+  pack owner stored
+  return ok
+end
+
+# Success consumes; ordinary refusal returns exactly the original owner.
+proc take_choice in owner:HeldChoice value?:word code?:word ok value err owner code
+  set code 2
+  return err
+end
+
+proc close_choice in owner:HeldChoice done?:word code?:word ok done err code
+  locals value:word
+  unpack owner value
+  set done 0
+  return ok
+end
+
+proc fail_work in code:word result?:word ok code result err code result
+  set result code
+  return err
+end

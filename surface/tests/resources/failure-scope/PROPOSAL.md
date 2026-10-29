@@ -122,6 +122,27 @@ avoid capture, inserts ordinary match/cleanup nodes and constructs a fresh norma
 callback. Only the fully rechecked value is returned. Existing public CLI/API and
 context routes have no flag or metadata shortcut to this experiment.
 
-The first source/identity/refusal tests and one actual Core admission preflight
-pass. Full native/Reference qualification is still required; this paragraph is
-not execution evidence for all prospective histories or a grammar freeze.
+The isolated implementation is now qualified for the frozen finite histories;
+see the [actual receipts and limits](README.md). This original proposal and its
+frozen expectations remain distinct from execution evidence or a grammar freeze.
+
+## Full-flow receiver
+
+`check.py` queries real Core declarations and invokes the test-only `emit.py`
+entry point in a separate process. It checks all 16 normal-loader refusals,
+the five experimental source forms and 11 experimental refusals, and a checked
+Core provider whose refusal returns the input owner. Both experimental lowerings
+and independent manual Core keep/replace controls execute the literal histories.
+Malformed finalizer variants change only the checked provider's error payload;
+the physical provider and frozen expectations stay unchanged.
+
+```sh
+.venv/bin/python surface/tests/resources/failure-scope/check.py \
+  --artifacts .local/failure-scope/qualified --lake /path/to/lake \
+  --core-tools-built-from HEAD
+```
+
+Build `vive`, `nativeC` and `declarations` with the pinned Core Lake first, at the
+same clean source revision. The receiver requires 945 native observations across
+O0/O2/fatal sanitizers and 315 scripted Reference observations. Those are required
+counts, not a pass claim; preserve incomplete/failed reports when repairing it.

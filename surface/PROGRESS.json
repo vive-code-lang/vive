@@ -294,24 +294,26 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "isolated-failure-scope-implemented-runtime-qualification-pending",
-    "summary": "Both layer plans are aligned. The isolated failure-scope probe expands checked owner identities into ordinary matches and repeats typing/custody; all 680 Surface tests pass. Actual runtime matrix remains pending; normal CLI stays closed.",
+    "status": "isolated-failure-scope-qualified-public-admission-pending",
+    "summary": "Bend-aligned layer plans are published. The isolated failure-scope implementation passes 945 native and 315 scripted Reference observations at matching b298066e. All 16 normal source forms remain refused; provider-returned custody also refuses. Legacy 279/93 observations and emitted C remain unchanged. Next: complete costs and paired public-admission review.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
       "surface/compiler/frontend.py",
       "surface/STATE.md",
       "surface/PROGRESS.json",
-      "docs/research/stored-resource-outcomes.md"
+      "docs/research/stored-resource-outcomes.md",
+      "surface/compiler/failure_scopes.py",
+      "surface/tests/resources/failure-scope"
     ],
     "next": [
-      "Qualify the isolated implementation against actual Core declarations and the frozen native/scripted histories; retain source pins and both policies",
-      "Qualify both policies and source refusals through actual Surface to Core to scripted Reference/native execution, including malformed cleanup error payloads",
-      "Coordinate paired spec admission with Core before public source syntax; measure complete authoring/context costs after behavior qualifies"
+      "Measure complete source/provider/context costs and expansion overhead; the whole-agent minimum remains open",
+      "Prepare the paired admission review with Core before enabling any normal using spelling",
+      "Extend fresh independent resource cases and translation obligations without weakening existing guards or custody"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "cfccd3176a81240cf31d46dbe80ea0657f301802",
+    "published_checkpoint": "7073b781",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -920,7 +922,7 @@
       "additional_replay_tests": 2
     },
     "failure_scope_experiment": {
-      "status": "isolated-implementation-unit-checked-runtime-pending",
+      "status": "isolated-full-flow-qualified-normal-loader-closed",
       "proposal": "surface/tests/resources/failure-scope/PROPOSAL.md",
       "candidate": "surface/tests/resources/failure-scope/client.vive.in",
       "source_cases": 16,
@@ -928,12 +930,20 @@
       "implementation": true,
       "public_admission": false,
       "normal_loader_tests": 2,
-      "companion_compatibility": "No grammar, type, ABI or admission change. Existing paired Surface/Core contracts remain unchanged; Core owns shared specs and compatibility review before any future public admission.",
+      "companion_compatibility": "Normal grammar, type, ABI and admission remain unchanged. The isolated candidate reuses existing Core calls and ordinary custody; Core owns shared specs and compatibility review before any public admission.",
       "malformed_finalizer_histories": 8,
       "explicit_return_controls": 2,
       "implementation_entry": "surface.compiler.failure_scopes.probe",
-      "unit_suite_tests": 680,
-      "experimental_unit_tests": 6
+      "unit_suite_tests": 684,
+      "experimental_unit_tests": 6,
+      "evidence": "docs/research/results/failure-scope-experiment.json",
+      "source_and_tools": "b298066ed5a0fe0842e4b2b4a34228be1e788b54",
+      "native_observations": 945,
+      "reference_observations": 315,
+      "normal_source_refusals": 16,
+      "isolated_source_refusals": 11,
+      "retained_owner_source_refusals": 1,
+      "unmarked_preservation": "docs/research/results/failure-scope-unmarked-replay.json"
     },
     "cross_layer_research": {
       "study": "docs/research/bend-2-source-study.md",
@@ -951,7 +961,7 @@
       "followup": "Existing S1/S3/S4/S5/S6 gates: obligation closure, bounded checking, proof erasure/translation validation, retained roots, contract-aware reuse and transactional caches; optional pure parallelism only after contracts"
     },
     "core_review_followup": {
-      "status": "required independent histories and source variants frozen; execution pending",
+      "status": "Named invalid-finalizer, explicit-return and retained-refusal cases qualified locally in the isolated receiver; public admission still pending",
       "source": "Peer Core review of cdf7bb2c, 2026-10-29",
       "required_cases": [
         "Malformed finalizer Err(5) under both policies, primary Err(0)/Err(2), older cleanup success/refusal",
