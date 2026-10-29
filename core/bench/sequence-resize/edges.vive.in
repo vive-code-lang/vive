@@ -1,0 +1,74 @@
+import @LIB@
+
+# A premature final move, a refused clone, and cancellation all return the
+# original seed. Mode 3 also recovers the clone already appended.
+proc edges in mode:word result?:word ok = result err =
+  locals seq:@C@ edit:ResizeClone<@C@,owner> view:ref<ResizeClone<@C@,owner>> borrowed:ref<owner> seed:owner offered:owner target:word left:word more:word tag:word tail:word got:word copy:word
+  @INIT@
+  set tag 600
+  xor tail tag 90
+  owner.from seed tag tail else discard_seq
+  select.eq target mode 0 2 1
+  select.eq target mode 3 2 target
+  select.eq target mode 4 0 target
+  call @P@_resize<owner> seq target seed edit left else discard_seed
+  eq mode 0 -> early other
+early:
+  call @P@_resize_last<owner> edit seq -> discard_seq cancel
+other:
+  eq mode 4 -> early check_view
+check_view:
+  eq mode 2 -> view_last try_clone
+view_last:
+  ref.local view edit
+  call resize_clone_seed<@C@,owner> view borrowed else view_refused
+  drop borrowed
+  drop view
+  jump discard_edit
+view_refused:
+  drop view
+  jump cancel
+try_clone:
+  set tag 880
+  xor tail tag 90
+  owner.from offered tag tail else discard_edit
+  call @P@_resize_clone_put<owner> edit offered more -> accepted refused
+accepted:
+  eq mode 3 -> cancel discard_edit
+refused:
+  owner.load got offered 0 else discard_offered
+  drop offered
+  eq mode 1 else discard_edit
+  eq got 880 -> cancel discard_edit
+discard_offered:
+  drop offered
+discard_edit:
+  call resize_clone_cancel<@C@,owner> edit seq seed -> discard_seed discard_seed
+discard_seed:
+  drop seed
+discard_seq:
+  drop seq
+  return err
+cancel:
+  call resize_clone_cancel<@C@,owner> edit seq seed -> inspect inspect
+inspect:
+  owner.load got seed 0 else discard_seed
+  drop seed
+  set copy 0
+  eq mode 3 -> pop done
+pop:
+  @POP@
+  owner.load copy offered 0 else bad_value
+  drop offered
+  jump done
+bad_value:
+  drop offered
+  jump discard_seq
+done:
+  shl result got 32
+  or result result copy
+  drop seq
+  return ok
+empty:
+  return err
+end
