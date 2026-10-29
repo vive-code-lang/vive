@@ -294,38 +294,38 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "nested-public-implementation-awaiting-qualification",
-    "summary": "Normal loader and paired D58/C57 rules prepared locally; fresh public-tool and native evidence pending before publication.",
+    "status": "nested-public-qualified-preparing-publication",
+    "summary": "Bounded nested continuations pass actual normal CLI/Core/Reference/native gates at345647e9 with D58/C57. Next: publish checkpoint, then explicit staged whole-client holdout.",
     "paths": [
-      "surface/compiler/operation_trees.py",
-      "surface/tests/operations/settlement",
-      "surface/tests/test_operation_trees.py",
-      "surface/tests/test_operation_tree_evidence.py",
+      "surface/tests/operations/whole_read",
+      "docs/research/operation-composition.md",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Implement bounded normal CLI nesting with unchanged host/import boundaries",
-      "Run frozen normal-tool corpus and independent native receivers at matching committed source/tools",
-      "Update paired references after actual qualification; preserve incoming exact-descriptor rules and reviewed source inventory",
-      "Develop explicit staged whole-operation client with Core guidance; keep both existing refusals",
-      "Continue complete source/context accounting and Discord coordination"
+      "Finish paired publication, fetch/reconcile main, push and notify; hand shared references back to Core",
+      "Freeze a staged whole-client driver with separate target/ack/recycle outcomes and explicit later receipt input",
+      "Exercise real roles/labels with Core review; preserve both original whole-client refusals",
+      "Compare complete generated Surface-unit/Core client and context cost before choosing broader syntax"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "5114fe40",
+    "published_checkpoint": "ac3efd56",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
-    "qualified_source_and_tools": "54450d13d7720f4dac14ac4e5d1662682b59bd59",
+    "qualified_source_and_tools": "345647e97e729d1c43fb2bdb210f4b70bd150383",
     "reader_validation": {
-      "git_base": "0d1366bedc70730ba4031c58d5d9e567710072b2",
+      "git_base": "345647e97e729d1c43fb2bdb210f4b70bd150383",
       "chromium_layouts": 16,
-      "atlas_pages": 294,
-      "atlas_local_links": 51632,
-      "limits": "Selected Chromium geometry/reader and static link/contrast checks; no fresh Firefox/WebKit or complete accessibility audit"
+      "atlas_pages": 301,
+      "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
+      "atlas_html_pages": 309,
+      "atlas_local_links": 54260,
+      "atlas_browser_pages": 299,
+      "atlas_theme_viewports": 48
     },
-    "incoming_reconciliation": "D56/C55 at680df9f5 merged; source/tools8217c55a generation8/48+24/24 and public ordering3/9+1/3 unchanged apart from pins. All499 tests/static specs pass.",
+    "incoming_reconciliation": "D57/C56 atcc1dad12 merged; reviewed64c40a5e inventory preserved. All new public gates qualify against its Core source.",
     "selection_qualification": {
       "source": "a2d104185486afcabb5f4b09de73e62f33d141a2",
       "report": "docs/spec/results/surface-query-selection.json",
@@ -371,7 +371,7 @@
       ],
       "public_source_admitted": false,
       "review": "Read-only Claude Opus5.5 max; recommendations evaluated in the guide, no proof or blanket adoption",
-      "paired_paths": "Returned to Core for the exact immutable-bytes descriptor edition after provider-edit checkpoint57629b22. Core acknowledged ownership; do not edit paired specs/HTML/compatibility/CHANGES or atlas until handback.",
+      "paired_paths": "Handed back atcc1dad12; Surface currently holds for D58/C57 publication",
       "refusal_followup": {
         "source_and_tools": "e5767a163fc5593c506cd696abeb0c4b7d6029ed",
         "report": "docs/spec/results/surface-nested-operation-refusals.json",
@@ -574,7 +574,8 @@
           "subsequent_provider_scope_tests": 7,
           "paired_paths": "Core retains both specs/HTML/compatibility/CHANGES/atlas until explicit handback."
         }
-      }
+      },
+      "historical_scope": "Earlier internal-plan evidence; current public status is public_nested_qualification"
     },
     "admission_review": {
       "guide": "surface/tests/operations/settlement/nested/source/integration/REVIEW.md",
@@ -609,13 +610,8 @@
       "closed_preflight_source_and_tools": "2f97d5c8",
       "closed_diagnostic": "S_BODY_SCOPE",
       "native_observations": 0,
-      "positive_public_qualification": "unrun",
-      "remaining_routes": [
-        "literal/exchange",
-        "forced callee exits",
-        "ordering",
-        "provider edits"
-      ]
+      "positive_public_qualification": "passed at345647e9; see public_nested_qualification",
+      "remaining_routes": []
     },
     "whole_operation_holdout": {
       "corpus": "49f5d8fa",
@@ -652,6 +648,29 @@
       "contract": 56,
       "source_review": "64c40a5e",
       "shared_paths": "returned to Surface for nested admission edition"
+    },
+    "public_nested_qualification": {
+      "implementation": "345647e97e729d1c43fb2bdb210f4b70bd150383",
+      "evidence_commit": "9b76b8be",
+      "edition": "0.1-draft.58",
+      "contract_revision": 57,
+      "source_cases": 7,
+      "legacy_positives": 5,
+      "legacy_source_refusals": 26,
+      "legacy_module_refusals": 18,
+      "source_commands": 66,
+      "embedded_legacy_commands": 85,
+      "provider_edit_commands": 62,
+      "provider_edit_refusals": 8,
+      "reference_observations": 79,
+      "native_observations": 483,
+      "policy_reference_observations": 124,
+      "policy_native_observations": 128,
+      "evidence_directory": "docs/spec/results/nested-public",
+      "full_unit_tests_at_implementation": 580,
+      "subsequent_evidence_checks": 3,
+      "limits": "Finite fixture observations; whole-client, aggregate token, application parity and physical adapter gates remain open",
+      "full_unit_tests": 583
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

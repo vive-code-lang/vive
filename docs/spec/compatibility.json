@@ -92,7 +92,12 @@
       "nested_operation_guide": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
       "nested_operation_corpus": "surface/tests/operations/settlement/nested/source/integration/public-cases.json",
       "nested_operation_source_receiver": "surface/tests/operations/settlement/nested/source/integration/public_check.py",
-      "nested_operation_qualification": "public CLI implementation; fresh native qualification pending"
+      "nested_operation_qualification": "finite normal CLI/Core/Reference/native qualification at matching source/tools 345647e9",
+      "nested_operation_source_evidence": "docs/spec/results/nested-public/tools.json",
+      "nested_operation_edits_evidence": "docs/spec/results/nested-public/edits.json",
+      "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
+      "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
+      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json"
     },
     {
       "id": "VC-005",
@@ -130,7 +135,12 @@
       "nested_operation_guide": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
       "nested_operation_corpus": "surface/tests/operations/settlement/nested/source/integration/public-cases.json",
       "nested_operation_source_receiver": "surface/tests/operations/settlement/nested/source/integration/public_check.py",
-      "nested_operation_qualification": "public CLI implementation; fresh native qualification pending"
+      "nested_operation_qualification": "finite normal CLI/Core/Reference/native qualification at matching source/tools 345647e9",
+      "nested_operation_source_evidence": "docs/spec/results/nested-public/tools.json",
+      "nested_operation_edits_evidence": "docs/spec/results/nested-public/edits.json",
+      "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
+      "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
+      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json"
     },
     {
       "id": "VC-006",
@@ -238,7 +248,12 @@
       "nested_operation_guide": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
       "nested_operation_corpus": "surface/tests/operations/settlement/nested/source/integration/public-cases.json",
       "nested_operation_source_receiver": "surface/tests/operations/settlement/nested/source/integration/public_check.py",
-      "nested_operation_qualification": "public CLI implementation; fresh native qualification pending"
+      "nested_operation_qualification": "finite normal CLI/Core/Reference/native qualification at matching source/tools 345647e9",
+      "nested_operation_source_evidence": "docs/spec/results/nested-public/tools.json",
+      "nested_operation_edits_evidence": "docs/spec/results/nested-public/edits.json",
+      "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
+      "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
+      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json"
     },
     {
       "id": "VC-012",
@@ -275,7 +290,12 @@
       "nested_operation_guide": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
       "nested_operation_corpus": "surface/tests/operations/settlement/nested/source/integration/public-cases.json",
       "nested_operation_source_receiver": "surface/tests/operations/settlement/nested/source/integration/public_check.py",
-      "nested_operation_qualification": "public CLI implementation; fresh native qualification pending"
+      "nested_operation_qualification": "finite normal CLI/Core/Reference/native qualification at matching source/tools 345647e9",
+      "nested_operation_source_evidence": "docs/spec/results/nested-public/tools.json",
+      "nested_operation_edits_evidence": "docs/spec/results/nested-public/edits.json",
+      "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
+      "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
+      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json"
     },
     {
       "id": "VC-013",
@@ -316,7 +336,12 @@
       "nested_operation_guide": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
       "nested_operation_corpus": "surface/tests/operations/settlement/nested/source/integration/public-cases.json",
       "nested_operation_source_receiver": "surface/tests/operations/settlement/nested/source/integration/public_check.py",
-      "nested_operation_qualification": "public CLI implementation; fresh native qualification pending"
+      "nested_operation_qualification": "finite normal CLI/Core/Reference/native qualification at matching source/tools 345647e9",
+      "nested_operation_source_evidence": "docs/spec/results/nested-public/tools.json",
+      "nested_operation_edits_evidence": "docs/spec/results/nested-public/edits.json",
+      "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
+      "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
+      "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json"
     },
     {
       "id": "VC-014",
@@ -2228,6 +2253,11 @@
     "nested_operation_guide": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "nested_operation_corpus": "surface/tests/operations/settlement/nested/source/integration/public-cases.json",
     "nested_operation_source_receiver": "surface/tests/operations/settlement/nested/source/integration/public_check.py",
-    "nested_operation_qualification": "public CLI implementation; fresh native qualification pending"
+    "nested_operation_qualification": "finite normal CLI/Core/Reference/native qualification at matching source/tools 345647e9",
+    "nested_operation_source_evidence": "docs/spec/results/nested-public/tools.json",
+    "nested_operation_edits_evidence": "docs/spec/results/nested-public/edits.json",
+    "nested_operation_runtime_evidence": "docs/spec/results/nested-public/inferred.json",
+    "nested_operation_forced_exits_evidence": "docs/spec/results/nested-public/forced.json",
+    "nested_operation_ordering_evidence": "docs/spec/results/nested-public/ordering.json"
   }
 }

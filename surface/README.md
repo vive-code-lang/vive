@@ -19,7 +19,9 @@ Both ordinary owning exits and exact view dependencies remain explicit in
 authoring context. Bounded [private continuations](tests/operations/composition/ADMISSION.md)
 now let that caller exchange and release returned backing while retaining the
 late duty. Written exits must account for every live role; omitted exits forward
-them unchanged. Stored products, nested owning calls, general operation bodies
+them unchanged. Bounded [nested operation continuations](spec/SPEC.md#s-owner-010)
+compose checked provider calls with complete ordinary-exit contracts and named
+word results. Stored products, general operation bodies
 and owning host exports remain outside this profile.
 
 ## Start here

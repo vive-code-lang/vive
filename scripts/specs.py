@@ -247,6 +247,16 @@ def check():
     for rule in manifest['contracts']:
         if rule['id'] in ('VC-004', 'VC-005', 'VC-011', 'VC-012', 'VC-013'):
             assert all(rule.get(key) == value for key, value in body_fields.items()), rule['id']
+    from surface.tests.operations.settlement.nested.source.integration.public_evidence import validate_source as check_nested_source
+    nested_fields = {key: value for key, value in development.items() if key.startswith('nested_operation_')}
+    assert nested_fields.get('nested_operation_source_evidence'), 'missing normal nested admission evidence'
+    check_nested_source(read_json(ROOT / nested_fields['nested_operation_source_evidence']))
+    for key, value in nested_fields.items():
+        if key.endswith(('_guide', '_corpus', '_receiver', '_evidence')):
+            assert (ROOT / value).is_file(), key
+    for rule in manifest['contracts']:
+        if rule['id'] in ('VC-004', 'VC-005', 'VC-011', 'VC-012', 'VC-013'):
+            assert all(rule.get(key) == value for key, value in nested_fields.items()), rule['id']
     unit_path = manifest['surface_development_profile']['private_unit_evidence']
     check_private_unit(read_json(ROOT / unit_path))
     unit_replay = manifest['surface_development_profile']['private_unit_reconciliation']

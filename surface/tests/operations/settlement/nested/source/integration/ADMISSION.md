@@ -1,11 +1,41 @@
 # Bounded nested admission qualification
 
-Status: the normal CLI implementation is prepared with paired rule S-OWNER-010.
-Fresh public-tool and native qualification is pending; do not relabel internal
-receipts as public evidence. The language reference is the paired SPEC.md.
-D57/C56 was handed back by Core and its exact-descriptor rules remain intact.
+The normal CLI is qualified at matching source and tools `345647e9`, with paired
+rule [S-OWNER-010](../../../../../../spec/SPEC.md#s-owner-010) in D58/C57.
+The incoming D57 immutable-byte descriptor rules and reviewed `64c40a5e`
+source inventory remain intact. No Core implementation change was needed.
 
-## Surface rule to integrate
+## Actual public qualification
+
+Raw [receipts](../../../../../../../docs/spec/results/nested-public/tools.json)
+retain seven normal `check`/API/context/emission/Core cases, all three context
+formats, nine closed tool routes, and the original five positive, 26 source and
+18 module refusal cases. The source run retains 66 command receipts plus the
+85 embedded legacy receipts. Same-path provider edits add 62 receipts, eight
+refusals and ten checked contracts across both query engines.
+
+| Independent receiver | Reference / native observations | Policy-control observations |
+| --- | --- | --- |
+| Inferred, explicit, generation, ambient success/refusal | 32 / 192 | 72 / 72 |
+| Forced ordinary exits | 30 / 180 | 14 / 14 |
+| Literal/exchange with both helper outcomes | 12 / 96 | 36 / 36 |
+| Named ordering and both branch results | 5 / 15 | 2 / 6 |
+| **Total** | **79 / 483** | **124 / 128** |
+
+These are finite observations across selected fixtures and build profiles, not
+counts of distinct language guarantees. Native profiles retain Clang O0/O2 and
+fatal ASan/UBSan; allocation denial and untouched refusal outputs remain in their
+applicable receivers. Deliberately wrong policies still fail the independent
+expectations. No physical adapter, arbitrary owning sum, public owning export,
+complete application parity or aggregate token win follows.
+
+`public_evidence.py` and the existing independent native validators recheck every
+retained route; corrupted custody/context, false admission and substituted
+internal receipts fail. The full 583-test suite passes. The readers pass 16 Chromium theme/viewport cases
+plus keyboard, offline and motion flows. Old internal records retain their own
+source revisions and qualification boundaries.
+
+## Surface rule
 
 Within one standalone private operation, a written continuation may terminate
 with another checked operation call. The initial `core.NAME` selects the sole
@@ -79,7 +109,7 @@ list. It remains an ordinary identifier elsewhere. No explicit result header,
 positional-return alternative, multiple provider, stored closure or public owning
 export is added.
 
-The proposed new private-unit profile is `private-nested-operation-continuation`.
+The private-unit profile is `private-nested-operation-continuation`.
 Existing flat programs retain `private-operation-continuation`, their contract
 order and all frozen diagnostics. Complete context includes authored source,
 semantic result fields, actual ordered roles/types/anchors, initial bound
@@ -113,7 +143,7 @@ layers' implementation/proof limits. Keep historical records pinned to their
 actual sources. Internal module receipts at `88b9bc2a` and `1929b02b` establish
 finite evidence only; they cannot be relabeled as public CLI qualification.
 
-## Landing gates
+## Requalification gates
 
 1. Freeze the actual public source/context/tool corpus before enabling defaults.
    Preserve the old five positives, 26 source refusals and 18 module refusals.
@@ -130,32 +160,24 @@ finite evidence only; they cannot be relabeled as public CLI qualification.
    specified clients and full source/context accounting. Local source ratios
    above 2x do not settle the aggregate or whole-agent gate.
 
-The settlement native receiver now accepts `--public-source` with
-`--planned --provider-scoped --source NAME` and the matching generation/ambient
-flags. It requires actual normal CLI check and emission receipts for every
-baseline and policy mutation. It has no internal-loader fallback. At matching
-source/tools `2f97d5c8`, the inferred preflight stops at the real `S_BODY_SCOPE`
-boundary before native execution, as expected. Its positive public qualification
-remains unrun. An internal report relabeled as public fails evidence validation.
-The remaining normal routes are prepared, with actual closed-boundary preflights:
+## Receiver commands
 
-| Receiver | Normal route | Prepared revision |
-| --- | --- | --- |
-| Forced ordinary exits | `nested/continuations.py --source --provider-scoped --public-source` | `829a0e33` |
-| Literal/exchange | `split/control.py --nested-source helper --public-source` (also `helper-refusal`) | `95c74f45` |
-| Named result order | `source/ordering/check.py --candidate scoped-branches --public-source` | `fe2020f1` |
-| Same-path provider edits and repairs | `source/edits.py --provider-scoped --public-source` | `4c93ccb9` |
+Every receiver needs `--lake PATH`, `--core-tools-built-from REV` and a fresh
+`--artifacts DIR`. Commit relevant source first, build matching Core tools, and
+keep that revision fixed throughout each run.
 
-Paths above are relative to `surface/tests/operations/settlement/`, except
-`split/`, which is its sibling. All retain their independent assertions and
-require actual normal-tool receipts. Each closed preflight stops at
-`S_BODY_SCOPE`, before native execution; none is positive admission evidence.
-The full 579-test suite and paired static checks pass before Core reconciliation.
-After the D57/C56 handback, implement and qualify the normal path locally, then
-publish its implementation, evidence and coordinated paired edition together.
+| Receiver under `surface/tests/operations/` | Normal-route flags |
+| --- | --- |
+| `settlement/nested/source/integration/public_check.py` | none (omit historical `--closed`) |
+| `settlement/control.py` | `--planned --provider-scoped --public-source --source inferred` (also `explicit`) |
+| `settlement/control.py` | `--planned --provider-scoped --public-source --source generation --generation` |
+| `settlement/control.py` | `--planned --provider-scoped --public-source --source ambient --ambient` (also `--ambient-refusal`) |
+| `settlement/nested/continuations.py` | `--source --provider-scoped --public-source` |
+| `split/control.py` | `--nested-source helper --public-source` (also `helper-refusal`) |
+| `settlement/nested/source/ordering/check.py` | `--candidate scoped-branches --public-source` |
+| `settlement/nested/source/edits.py` | `--provider-scoped --public-source` |
 
-The experimental `S_TREE_RETURN` frame-mismatch diagnostic retains its code,
-message and current source position, and adds `details` with the outer exit,
-earlier return location and typed roles present only on either path. Exact
-anchors remain visible; no cleanup repair is inferred. Preserve this information
-when reporting the candidate's diagnostics through public tools.
+These routes require actual normal-tool receipts and have no internal-loader
+fallback. Their earlier closed preflights at `2f97d5c8`, `829a0e33`, `95c74f45`,
+`fe2020f1` and `4c93ccb9` stopped at `S_BODY_SCOPE` before native execution. Those
+historical runs remain boundary checks, not positive admission evidence.

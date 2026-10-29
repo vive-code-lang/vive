@@ -22,37 +22,34 @@ The [source probe](authoring/README.md) supplies the next decision input: declar
 
 ### Active operation-composition step
 
-Private forwarding and bounded flat continuations are publicly admitted. The
-[nested module route](tests/operations/settlement/nested/source/integration/README.md)
-is qualified internally, with named result fields and single-provider resolution;
-the normal CLI remains closed. The return-order compatibility counterexample is
-resolved in this candidate: old bare lists retain membership, named fields have
-canonical semantic order, and independent native ordering controls distinguish
-both branch results and refusal sentinels. Historical positional/header probes
-remain controls, not current public language rules.
+Private forwarding, flat continuations and bounded nested continuations now
+use the normal CLI. [D58/C57 qualification](tests/operations/settlement/nested/source/integration/ADMISSION.md)
+at matching `345647e9` preserves seven public source cases, all legacy boundaries,
+79 Reference/483 native observations, and 124/128 policy controls. Named fields
+have canonical semantic order; bare return lists remain membership. All calls
+resolve within one explicitly checked provider. Historical positional/header
+probes remain controls, not additional public language rules.
 
-Matching module/native, forced-exit and fresh-provider records preserve complete
-custody and explicit policies. The [admission review](tests/operations/settlement/nested/source/integration/REVIEW.md)
-reproduced and repaired syntax/budget/context gaps. Same-typed provider argument
-swaps have a separate [stale-unit counterexample](tests/operations/settlement/nested/source/integration/PROVIDER-ORDER.md):
-fresh emission is required; type-correct old output does not certify unchanged
-meaning. Current scoped client factors are 2.24x, 1.81x, 2.16x and 2.10x against
-the same concise Core controls. The explicit form still misses the floor, common
-context greatly reduces savings, and aggregate/whole-agent gates remain open.
+Fresh provider edits/repairs and forced exits preserve complete custody and
+explicit policies. The [admission review](tests/operations/settlement/nested/source/integration/REVIEW.md)
+repaired syntax/budget/context gaps. The [stale-unit counterexample](tests/operations/settlement/nested/source/integration/PROVIDER-ORDER.md)
+remains relevant: query and regenerate after provider edits; type-correct old
+output does not certify unchanged meaning. Recorded scoped source factors are
+2.24x, 1.81x, 2.16x and 2.10x against the same concise Core controls. The explicit
+form still misses the floor; common context greatly reduces savings. These are
+older source measurements, not a new whole-agent result from this qualification.
 
-The immediate step is the [normal-tool admission corpus](tests/operations/settlement/nested/source/integration/ADMISSION.md),
-then actual public emission through every independent native receiver and a
-coordinated paired edition. Core retains the shared spec/atlas paths until
-handback. The prepared public receiver's closed preflight is not a positive
-qualification. Keep every original flat refusal, source map, private boundary,
-allocation denial, full-width generation and admitted wrong-policy control.
+The immediate step is a staged useful client and complete source/context cost
+comparison. Preserve every refusal, source map, private boundary, allocation
+denial, full-width generation and wrong-policy control while extending it.
 
 In parallel, the [complete operation holdout](../docs/research/operation-composition.md)
 freezes the next useful client's four resource outcomes. Actual query/refusal
 receipts separate missing later inputs from unequal outer live frames; they do
-not execute that whole client. Evaluate explicit incoming roles and ephemeral
-linear alternatives/continuation regions with Core before extending the current
-profile. Include every wrapper and handling path in the next cost comparison.
+not execute that whole client. Core confirms that later acknowledgements must
+be explicit later-call inputs and heterogeneous resource frames must stay on
+separate paths. First qualify an explicit staged Core/Surface-unit driver; then
+evaluate lexical operation statements or linear alternatives with Core. Include every wrapper and handling path in the next cost comparison.
 No stored anchored sum, implicit pending finalizer, parallel Surface syntax or
 physical quiescence is granted. Continue beyond local 2x wins; paid authoring
 trials remain stopped.

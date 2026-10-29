@@ -22,21 +22,24 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Core returned both paired references, manifest/CHANGES and atlas/reader paths at
-published `cc1dad12` (D57/C56). Its exact immutable-byte descriptor rule and
-reviewed `64c40a5e` inventory are integrated without changing Core implementation.
-The four local receiver commits are reconciled with that publication.
+**Bounded nested admission is qualified. Continue with the staged whole-client
+holdout; this checkpoint is not a stopping instruction.**
 
-**Next: qualify the locally implemented nested admission through normal tools.**
-The [admission proposal](tests/operations/settlement/nested/source/integration/ADMISSION.md)
-and seven-case public corpus are frozen. Normal receivers now cover settlement,
-generation/ambient roots, forced exits, literal/exchange, named ordering and
-provider edits/repairs. Closed preflights stop at actual `S_BODY_SCOPE`; positive
-normal-route qualification is still unrun. The default loader now selects the
-private nested profile; explicitly selected research profiles retain their labels. All 579 unit tests and paired static
-checks passed before reconciliation. Publish no admission claim until fresh
-public receipts and the coordinated paired edition are complete. Preserve old
-five positives, 26 source refusals and 18 module refusals.
+Implementation `345647e9` and evidence `9b76b8be` prepare D58/C57. Normal CLI
+source/context/emission passes seven cases plus the original five positives,
+26 source refusals and 18 module refusals. Independent receivers retain 79
+Reference/483 native observations and 124/128 policy controls. Provider edits
+retain 62 real CLI receipts, eight refusals and ten checked contracts across both
+query engines. See [qualification and commands](tests/operations/settlement/nested/source/integration/ADMISSION.md).
+All 583 tests, paired static
+checks and 16 reader theme/viewport checks pass. Core's D57 exact-descriptor
+rules and reviewed `64c40a5e` inventory remain intact.
+
+Core handed back shared specs/atlas at `cc1dad12`; Surface holds them for this
+edition. Finish the publication checkpoint, fetch/reconcile, push and notify,
+then explicitly hand the paired paths back. Preserve source/tool pins; this
+Surface change needs no Core source-lock refresh. No general owning host path,
+first-class linear-frame sum or physical adapter was added.
 
 Internal modules remain qualified at `88b9bc2a` and `1929b02b`. Review fixes and
 semantic-field context are in `766ee097` and `40234e01`; the bounded read-only

@@ -1,8 +1,15 @@
 # Nested admission compatibility gates
 
-This is work toward public integration, not a new public profile. Preserve the
-existing continuation controls and all of their independent observations. Core
-owns the paired specs while its descriptor-witness edition is in progress.
+The normal CLI now admits bounded private nested continuations under D58/C57.
+[Actual qualification and commands](ADMISSION.md) retain source/tools `345647e9`,
+seven public source cases, preserved legacy boundaries, 79 Reference/483 native
+observations and 124/128 policy controls. The original exact roots, both exits,
+privacy, raw-word limits and explicit disposal rules remain.
+
+## Historical preparation
+
+The steps and source pins below describe the experiments before normal admission.
+Their earlier pending/closed statements are historical, not the current boundary.
 
 The initial scoped row lacked two existing flat-body actions: initial literal
 bindings and explicit buffer exchange. Their compatibility controls preceded

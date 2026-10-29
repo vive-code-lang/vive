@@ -4,7 +4,7 @@
 
 Surface admits bounded nested operation continuations in one standalone private unit. Calls resolve within the initial checked provider; exact anchors and all success/refusal duties remain explicit. Named word-result fields use canonical ASCII order, while bare return lists retain membership semantics. Existing flat contracts and diagnostics remain unchanged; no migration is needed. [Surface rule](../../surface/spec/SPEC.md#s-owner-010)
 
-Core semantics, instruction set, host admission and D57 exact-descriptor rules are unchanged. The connector emits ordinary checked calls, with no stored product or runtime allocation added by this source form. Public API selection, imported private units and owning host routes remain closed. Fresh public-tool and independent native qualification is pending at this implementation checkpoint; older internal receipts are not public evidence. [Admission gates](../../surface/tests/operations/settlement/nested/source/integration/ADMISSION.md)
+Core semantics, instruction set, host admission and D57 exact-descriptor rules are unchanged. The connector emits ordinary checked calls, with no stored product or runtime allocation added by this source form. Public API selection, imported private units and owning host routes remain closed. Matching source/tools `345647e9` pass seven public-tool cases, all legacy boundaries, 79 Reference/483 native observations and 124/128 policy controls. Same-path provider edits and repairs use actual CLI receipts. These finite results remain separate from older internal evidence and any general native-refinement proof. [Admission gates](../../surface/tests/operations/settlement/nested/source/integration/ADMISSION.md)
 
 ## 0.1-draft.57 - contract revision 56
 
