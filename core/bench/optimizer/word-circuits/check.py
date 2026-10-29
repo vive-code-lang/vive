@@ -50,6 +50,14 @@ def main():
     changed = original.replace(accumulate, accumulate + "  bytes.write context 32 u32be 235 ?\n")
     # The added high bit enters the low result of the following right shift.
     high = original.replace("shift_right:\n", "shift_right:\n  or value value 0x100000000\n")
+    # The conventional choose and majority formulas have the same truth tables.
+    choice = "  xor part f g\n  and part part e\n  xor part part g\n"
+    majority = "  xor part a b\n  and part part c\n  and w a b\n  xor part part w\n"
+    classic = original.replace(choice, "  and part e f\n  xor t2 e 0xffffffff\n  and t2 t2 g\n  xor part part t2\n")
+    classic = classic.replace(majority, "  and part a b\n  and w a c\n  xor part part w\n  and w b c\n  xor part part w\n")
+    near = classic.replace("  and w b c\n", "  or w b c\n")
+    sums = "  add t1 t1 part\n  add t1 t1 h\n  add t1 t1 w\n  add t1 t1 k\n"
+    grouped = "  add part part h\n  add t1 t1 w\n  add part part k\n  add t1 t1 part\n"
     with tempfile.TemporaryDirectory(prefix="vive-word-circuits-") as name:
         tmp = Path(name)
         for variant, source, worker, constant in (
@@ -57,9 +65,13 @@ def main():
             ("renamed", renamed, "mix_compress", str(0x0328251f)),
             ("extra-write", changed, "sha256_compress", "scalar"),
             ("high-shift", high, "sha256_compress", "scalar"),
+            ("classic", classic, "sha256_compress", str(0x428a2f98)),
+            ("different-majority", near, "sha256_compress", "scalar"),
+            ("regrouped", original.replace(sums, grouped), "sha256_compress", str(0x428a2f98)),
+            ("classic-regrouped", classic.replace(sums, grouped), "sha256_compress", str(0x428a2f98)),
         ):
             check_variant(tmp, variant, source, worker, constant, args.native_c.resolve(), args.cc)
-    print("Four circuit decisions, 96 complete reference frames and 192 native return/region/canary comparisons.")
+    print("Eight circuit decisions, 192 complete reference frames and 384 native return/region/canary comparisons.")
 
 
 if __name__ == "__main__":
