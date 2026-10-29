@@ -167,3 +167,50 @@ done:
   and out left 0xffffffff
   return ok
 end
+
+private proc next_octet in value:word stop:word ok = err =
+  add value value 1
+  and value value 255
+  eq value stop -> refuse pass
+pass: return ok
+refuse: return err
+end
+
+proc called_lanes in src:mutbytes count:word stop:word out?:word ok = out err =
+  locals i:word at:word value:word total:word
+  set i 0
+  set at 0
+  set total 0
+head: lt i count else done
+  bytes.load value src at ?
+  call next_octet value stop -> store refused
+store:
+  bytes.store src at value ?
+  add total total value
+  add at at 1
+  add i i 1
+  jump head
+done: set out total
+  return ok
+refused:
+  bytes.store src at value ?
+  return err
+end
+
+proc called_cursor in src:mutbytes count:word stop:word out?:word ok = out err =
+  locals i:word at:word value:word total:word
+  set i 0
+  set at 0
+  set total 0
+head: lt i count else done
+  bytes.load value src at ?
+  xor value value 255
+  bytes.store src at value ?
+  add total total value
+  call next_octet at stop ?
+  add at at 1
+  add i i 1
+  jump head
+done: set out total
+  return ok
+end
