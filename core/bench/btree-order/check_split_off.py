@@ -109,11 +109,10 @@ def run(kind, out, rust):
                 pivot_id = ids[tags[0]]
                 assert len(ids) == len(events) and len(set(ids.values())) == len(ids)
                 assert all(size == 8 for _,size,_ in events) and max(ids.values()) == pivot_id
-                # An empty side needs no destination storage. If there are no
-                # keys below q, the lower cursor alone resolves the partition.
-                reads = 0 if n == 0 else 1 if q <= 1 else 2
+                # Rank walks existing nodes without scratch. Only a nonempty
+                # destination obtains its three backing allocations.
                 reserves = 3 if 1 < q <= 2*n-1 else 0
-                assert calls-pivot_id-1 == reads+reserves, (case,pivot_id,calls)
+                assert calls-pivot_id-1 == reserves, (case,pivot_id,calls)
                 denied_rows = native(out/'trace', [(*case,d) for d in range(calls+1)])
                 for deny, row in enumerate(denied_rows):
                     print(*case, deny, row, sep='\t', file=journal)
