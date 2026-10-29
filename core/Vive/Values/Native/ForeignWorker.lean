@@ -1,5 +1,5 @@
 import Vive.Values.Native.CSignatures
-import Vive.Values.Native.Workers
+import Vive.Values.Native.Emitter
 
 /-! Render trusted foreign providers with the selected native worker calling convention. -/
 namespace Vive.Values.Native

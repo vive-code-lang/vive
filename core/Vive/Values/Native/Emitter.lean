@@ -1,0 +1,60 @@
+import Vive.Values.CLayout
+import Vive.Values.RemainingPlan
+import Vive.Values.FixedBytePlan
+import Vive.Values.Optimize.FixedGroups.Preflight
+import Vive.Values.StoredWordPlan
+import Vive.Values.SignedProductPlan
+import Vive.Values.StripLoop
+import Vive.Values.ConservedBounds
+import Vive.Values.CursorBounds
+import Vive.Values.Optimize.Compaction.Vacancy
+import Vive.Values.Optimize.BoundedCopy
+import Vive.Values.Optimize.StructuredLoop
+import Vive.Std.WordBlocks
+import Vive.Values.Native.RecordFields
+import Vive.Values.Native.Inputs
+import Vive.Values.Optimize.FiniteFma
+
+/-! Inputs used to render a specialized C worker. -/
+namespace Vive.Values.Native
+
+structure FoldSymbols where
+  products : String
+  lane : String
+
+structure Emitter where
+  layout : Layout
+  names : List String
+  faulty : List String
+  fpEnvironment : Bool := false
+  admittedByteLoans : Bool := false
+  proc : CheckedProc
+  argumentCount : Nat := proc.decl.args.length
+  valueInputs : List Nat := []
+  inputsByName : InputPlan := {}
+  finiteCaller : Option FiniteFma.Caller := none
+  finiteRow : Option FiniteFma.Row := none
+  narrowWords : List Nat := []
+  lowWords : List Nat := []
+  recordFields : List RecordFields.Plan := []
+  discardedDivResults : List Nat := []
+  strips : List (StripLoop.Loop proc) := []
+  boundedCopies : List (BoundedCopy.Site proc) := []
+  structuredLoops : List (StructuredLoop.Loop proc) := []
+  wordBlock : Option Vive.Std.WordBlocks.Plan := none
+  blockStreams : List (Nat × Vive.Std.WordBlocks.StreamPlan) := []
+  copySymbol : String := layout.namePrefix ++ "copy_bounded"
+  foldSymbols : Thunk FoldSymbols := Thunk.mk fun _ =>
+    ⟨layout.namePrefix ++ "fold_products",layout.namePrefix ++ "fold_lane"⟩
+  remaining : Remaining.Plan proc := []
+  fixedBytes : FixedBytes.Plan proc := []
+  fixedGroups : List (FixedGroups.Preflight.Field proc) := []
+  storedWords : StoredWord.Plan proc := none
+  signedProducts : SignedProduct.Plan proc := none
+  direct : List Nat := []
+  ranges : Range.Plan proc
+  stores : Option (Conserved.Plan proc) := none
+  cursors : CursorBounds.Plan proc := []
+  vacancies : CursorVacancy.Plan proc := []
+
+end Vive.Values.Native
