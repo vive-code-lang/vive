@@ -24,6 +24,8 @@ def main():
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--surface-units', action='store_true',
+                        help='emit three actual private Surface units, retaining the explicit Core driver')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute()
@@ -32,10 +34,12 @@ def main():
     assert revision == tools, 'qualify matching committed sources and tools'
     status = ['git', 'status', '--porcelain', '--', str(HERE.relative_to(ROOT)), 'core',
               'surface/tests/results/Reference.lean']
+    if args.surface_units:
+        status += ['surface/compiler', 'surface/tools']
     assert not subprocess.check_output(status, cwd=ROOT, text=True).strip()
     corpus = json.loads((HERE / 'cases.json').read_text())
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
-                  working_changes=[], route='hand-Core staged driver', surface_client=False,
+                  working_changes=[], route='Core driver with public Surface units' if args.surface_units else 'hand-Core staged driver', surface_client=False,
                   physical_adapter=False, environment=ENVIRONMENT, commands=[], observations={},
                   refusals=[], limits=corpus['limits'])
 
@@ -79,8 +83,35 @@ def main():
                 provider = provider.replace(marker, '  unpack source p data\n  set written value\n'
                     '  buffer.exchange data 0 written else wrong\n  call matches p n else wrong')
             path = directory / 'protocol.vive'
+            client = (HERE / 'client.vive').read_text()
+            if args.surface_units:
+                # Query only the real public provider before adding test issuer
+                # and observer authority in its defining module.
+                path.write_text(provider)
+                query = json.loads(run(variant + '-public-provider', [ROOT / 'surface/vive', 'core-api', path,
+                    '--core-query', 'compiled', '--lake', lake]))
+                names = {p['name'] for p in query['procedures']}
+                assert not {'fixture_ready', 'decode_ack', 'decode_target', 'fixture_pending', 'fixture_late'} & names
+                for stage, old, new in (
+                    ('target', 'call target_first slot both notice 0 data late', 'call surface_finish_target slot both notice data late'),
+                    ('ack', 'call late_ack slot late notice done', 'call surface_finish_ack slot late notice done'),
+                    ('recycle', 'call recycle slot done next', 'call surface_finish_recycle slot done next')):
+                    source = directory / (stage + '.surface.vive')
+                    source.write_text((HERE / (stage + '.vive')).read_text())
+                    unit = directory / (stage + '.unit.vive')
+                    checked = json.loads(run(variant + '-' + stage + '-surface-check', [ROOT / 'surface/vive',
+                        'check', source, '--core-library', path, '--core-query', 'compiled', '--lake', lake]))
+                    assert checked['private_unit_profile'] == 'private-operation-forwarding'
+                    assert checked['core_admission'] == 'not-run'
+                    run(variant + '-' + stage + '-surface-emit', [ROOT / 'surface/vive', 'emit-core-unit',
+                        source, '--entry', 'finish_' + stage, '--core-library', path, '--core-query', 'compiled',
+                        '--lake', lake, '--output', unit, '--map', directory / (stage + '.map.json')])
+                    run(variant + '-' + stage + '-unit-check', [CORE / '.lake/build/bin/vive', 'check', unit])
+                    body = '\n'.join(line for line in unit.read_text().splitlines() if not line.startswith('import '))
+                    assert client.count(old) == 1
+                    client = client.replace(old, new) + '\n' + body + '\n'
             path.write_text(provider + '\n' + driver)
-            (directory / 'client.vive').write_text((HERE / 'client.vive').read_text())
+            (directory / 'client.vive').write_text(client)
             run(variant + '-check', [CORE / '.lake/build/bin/vive', 'check', path])
             reference = run(variant + '-reference', [lake, 'env', 'lean', '--run',
                 ROOT / 'surface/tests/results/Reference.lean', path, 'fixture_observe',

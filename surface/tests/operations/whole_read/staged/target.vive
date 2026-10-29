@@ -1,0 +1,2 @@
+module stage_target;
+finish_target = core.target_first(value:0);

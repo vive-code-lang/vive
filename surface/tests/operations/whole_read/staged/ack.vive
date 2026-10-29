@@ -1,0 +1,2 @@
+module stage_ack;
+finish_ack = core.late_ack();
