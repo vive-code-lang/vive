@@ -267,6 +267,16 @@
     {
       "id": "retired-refuses",
       "handler_refuses": "on_retired"
+    },
+    {
+      "id": "mislabel-retirement",
+      "handler_refuses": null,
+      "policy_control": "Retired handler reports kind2 instead of3; original baseline oracle must detect it."
+    },
+    {
+      "id": "write-before-target-validation",
+      "handler_refuses": null,
+      "policy_control": "On stale target, pending backing and observed/released word change from99 to0 before receipt validation; original baseline oracle must detect it."
     }
   ],
   "refusal_behavior": {
