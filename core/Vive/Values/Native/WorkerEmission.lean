@@ -741,6 +741,13 @@ private def countedLabel (head pc : Nat) := label pc ++ "_bounded_" ++ toString 
 private def countedScalar (head : Nat) := label head ++ "_bounded_scalar"
 private def countedSpeed := "defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
 
+private def Emitter.loopHeader (e : Emitter) (loop : StructuredLoop.Loop e.proc) (scalar : Statement) : Statement :=
+  let test := e.arg (.reg loop.index) ++ " < " ++ e.arg (.lit loop.limit)
+  .target Target.clangX86Speed ("#pragma clang loop unroll_count(8)\nfor (; " ++ test ++ ";) {") scalar
+
+private def loopBack (loop : StructuredLoop.Loop p) (scalar : Statement) : Statement :=
+  .target Target.clangX86Speed ("continue;\n}\n" ++ go loop.finish) scalar
+
 private def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.storedWords)
     (scalar : Statement) : Statement := Id.run do
   let count := "(" ++ e.arg loop.bound ++ " - " ++ e.place loop.control ++ ")"
@@ -820,6 +827,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       !e.byteFits field.pc field.view field.index field.layout.bytes &&
       !(field.layout == .u8 && ranges.admits hot field.pc field.view field.index)
   let joined ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
+  let structured := e.structuredLoops.filter fun loop =>
+    !counted.any (·.head == loop.head) && !e.strips.any (·.header == loop.head)
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
@@ -899,6 +908,14 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         | none => pure (stmt, next)
       | _ => pure (stmt, next)
     next := after
+    -- Keep the original labelled body, including entry from outside the loop.
+    -- Only its comparison and latch acquire structured C syntax.
+    let text := match ins with
+      | .step (.cmp .lt (.reg _) (.lit _)) .. =>
+        (structured.find? (·.head == i)).elim text fun l => e.loopHeader l text
+      | .jump _ =>
+        (structured.find? (fun l => l.finish-1 == i)).elim text fun l => loopBack l text
+      | _ => text
     let text := (counted.find? (fun l => l.finish-1 == i)).elim text fun l =>
       .target countedSpeed (text.retarget (label l.head) (countedScalar l.head)) text
     let text := (counted.find? (·.head == i)).elim text fun l =>

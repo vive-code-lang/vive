@@ -13,6 +13,7 @@ import Vive.Values.CallBounds.Plan
 import Vive.Values.CursorBounds
 import Vive.Values.Optimize.Compaction.Vacancy
 import Vive.Values.Optimize.BoundedCopy
+import Vive.Values.Optimize.StructuredLoop
 import Vive.Values.Native.RecordFields
 import Vive.Values.Native.Inputs
 import Vive.Values.Optimize.FiniteFma
@@ -38,6 +39,7 @@ structure Emitter where
   discardedDivResults : List Nat := []
   strips : List (StripLoop.Loop proc) := []
   boundedCopies : List (BoundedCopy.Site proc) := []
+  structuredLoops : List (StructuredLoop.Loop proc) := []
   copySymbol : String := layout.namePrefix ++ "copy_bounded"
   remaining : Remaining.Plan proc := []
   fixedBytes : FixedBytes.Plan proc := []
@@ -85,6 +87,7 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
        lowWords := low, recordFields := if joined then [] else RecordFields.plans p w.proc low,
        strips := StripLoop.select w.proc low,
        boundedCopies := BoundedCopy.select w.proc, copySymbol,
+       structuredLoops := if joined then [] else StructuredLoop.select w.proc,
        cursors := if arity then cursors else [],
        vacancies := CursorVacancy.select w.proc } : Emitter)
 
