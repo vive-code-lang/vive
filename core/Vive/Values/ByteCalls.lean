@@ -88,4 +88,34 @@ theorem checked_call_loans (d : Proc) (indices : List Nat) (args : List (Nat × 
   · exact Loan.compatible_reborrow (parents _ _ same (actual_isByte ca.2) (actual_isByte cb.2))
       (inheritLoan a ha x left) (inheritLoan b hb y right)
 
+/-- A transfer between two byte parameters inherits separation when its destination
+    is exclusive. Using the same mutable parameter twice gives no such fact. -/
+def separateArgs (d : Proc) (src dst : Nat) : Bool :=
+  match d.args[src]?, d.args[dst]? with
+  | some a, some b => src != dst && a.ty.isByteView && b.ty == .mutbytes
+  | _, _ => false
+
+/-- Admitted whole arguments, including reborrowed windows, have compatible loans.
+    Every in-bounds pair of subranges selected for a transfer is therefore disjoint. -/
+theorem separateArgs_subspans (d : Proc) (frame : Nat → View) {s t : Span}
+    (typed : ∀ i a, d.args[i]? = some a → a.ty.isByteView = true → a.ty = byteTy (frame i).mode)
+    (loans : ∀ i j a b, i ≠ j → d.args[i]? = some a → d.args[j]? = some b →
+      a.ty.isByteView = true → b.ty.isByteView = true → (frame i).loan.compatible (frame j).loan)
+    (apart : separateArgs d src dst = true)
+    (hs : s.within (frame src).loan.span) (ht : t.within (frame dst).loan.span) : s.disjoint t := by
+  cases ha : d.args[src]? with
+  | none => simp [separateArgs, ha] at apart
+  | some a =>
+    cases hb : d.args[dst]? with
+    | none => simp [separateArgs, ha, hb] at apart
+    | some b =>
+      simp [separateArgs, ha, hb] at apart
+      obtain ⟨⟨ne, read⟩, write⟩ := apart
+      have view : b.ty.isByteView = true := by rw [write]; rfl
+      have mode := typed dst b hb view
+      have exclusive : (frame dst).mode = .write := by
+        cases h : (frame dst).mode <;> simp_all [byteTy]
+      have pair := loans src dst a b ne ha hb read view
+      exact Span.disjoint_subspans (pair.resolve_right (by simp [View.loan, exclusive])) hs ht
+
 end Vive.Values.ByteRanges

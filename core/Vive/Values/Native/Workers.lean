@@ -12,8 +12,11 @@ import Vive.Values.WordNarrow
 import Vive.Values.CallBounds.Plan
 import Vive.Values.CursorBounds
 import Vive.Values.Optimize.Compaction.Vacancy
+import Vive.Values.Optimize.BoundedCopy
+import Vive.Values.Optimize.StructuredLoop
 import Vive.Values.Native.RecordFields
 import Vive.Values.Native.Inputs
+import Vive.Values.Optimize.FiniteFma
 
 /-! Assemble the plans used to render each specialized worker. -/
 namespace Vive.Values.Native
@@ -23,15 +26,21 @@ structure Emitter where
   names : List String
   faulty : List String
   fpEnvironment : Bool := false
+  admittedByteLoans : Bool := false
   proc : CheckedProc
   argumentCount : Nat := proc.decl.args.length
   valueInputs : List Nat := []
   inputsByName : InputPlan := {}
+  finiteCaller : Option FiniteFma.Caller := none
+  finiteRow : Option FiniteFma.Row := none
   narrowWords : List Nat := []
   lowWords : List Nat := []
   recordFields : List RecordFields.Plan := []
   discardedDivResults : List Nat := []
   strips : List (StripLoop.Loop proc) := []
+  boundedCopies : List (BoundedCopy.Site proc) := []
+  structuredLoops : List (StructuredLoop.Loop proc) := []
+  copySymbol : String := layout.namePrefix ++ "copy_bounded"
   remaining : Remaining.Plan proc := []
   fixedBytes : FixedBytes.Plan proc := []
   fixedGroups : List (FixedGroups.Preflight.Field proc) := []
@@ -44,8 +53,19 @@ structure Emitter where
   vacancies : CursorVacancy.Plan proc := []
 
 def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
-    (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan) : List Emitter :=
+    (fpEnvironment admittedByteLoans : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan) : List Emitter :=
   let direct := CallBounds.directCalls workers
+  let foreigns := p.procs.filterMap (·.decl.foreignSymbol)
+  let copySymbol := Id.run do
+    let mut name := layout.namePrefix ++ "copy_bounded"
+    for _ in foreigns do
+      if !foreigns.contains name then break
+      name := name ++ "_"
+    return name
+  let finite := if fpEnvironment && admittedByteLoans then FiniteFma.build p inputsByName else {}
+  let eligible := finite.rows.filter fun row => workers.any fun w =>
+    w.proc.decl.name == row.name && w.ranges.guarded.isEmpty && w.stores.isNone &&
+    !faulty.contains row.name
   workers.map fun w =>
     let narrow := WordNarrow.select p w.proc
     let cursors := CursorBounds.select w.proc
@@ -53,7 +73,11 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
     let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity p w.proc
     let joined := Parallel.hasGate w.proc
     let low := if joined then [] else LowWord.select w.proc
-    ({ layout, names, faulty, fpEnvironment, inputsByName, proc := w.proc,
+    let caller := (finite.callers.find? (·.name == w.proc.decl.name)).bind fun c =>
+      let calls := c.calls.filter fun (_,name) => eligible.any (·.name == name)
+      if calls.isEmpty then none else some { c with calls }
+    ({ layout, names, faulty, fpEnvironment, admittedByteLoans, inputsByName, proc := w.proc,
+       finiteCaller := caller, finiteRow := eligible.find? (·.name == w.proc.decl.name),
        valueInputs := inputsByName[w.proc.decl.name]?.getD [], remaining := Remaining.analyze w.proc,
        fixedBytes := FixedBytes.analyze w.proc, fixedGroups := if arity then groups else [],
        storedWords := StoredWord.analyze w.proc,
@@ -62,6 +86,8 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
        narrowWords := if arity then narrow else [],
        lowWords := low, recordFields := if joined then [] else RecordFields.plans p w.proc low,
        strips := StripLoop.select w.proc low,
+       boundedCopies := BoundedCopy.select w.proc, copySymbol,
+       structuredLoops := if joined then [] else StructuredLoop.select w.proc,
        cursors := if arity then cursors else [],
        vacancies := CursorVacancy.select w.proc } : Emitter)
 
