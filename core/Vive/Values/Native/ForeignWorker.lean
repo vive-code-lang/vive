@@ -18,14 +18,15 @@ def Emitter.foreignBody (e : Emitter) (name symbol : String) : String := Id.run 
   let out := fun (i : Nat) => stem ++ "out" ++ toString i
   let status := stem ++ "status"
   let params := args.map fun (s, i) =>
-    if s.ty == .bytes then
-      "const vv_bytes " ++ (if e.valueInputs.contains i then "" else "*") ++ arg i
+    if s.ty.isByteView then
+      "const " ++ foreignObjectType (Foreign.param s) ++ " " ++
+        (if e.valueInputs.contains i then "" else "*") ++ arg i
     else foreignObjectType (Foreign.param s) ++ (if e.valueInputs.contains i then " " else " *restrict ") ++ arg i
   let signature := "static inline bool " ++ name ++ "(" ++
     HostABI.cParameters params ++ ")"
   let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (Foreign.param s) ++ " " ++ out i ++ ";"
   let actuals := args.flatMap fun (s, i) =>
-    if s.ty == .bytes then
+    if s.ty.isByteView then
       let view := arg i ++ (if e.valueInputs.contains i then "." else "->")
       [view ++ "data", view ++ "len"]
     else [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
