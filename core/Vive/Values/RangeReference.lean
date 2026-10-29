@@ -305,6 +305,14 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
       simp [found, pure, Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
+  case reverseRange d first count =>
+    obtain ⟨⟨cap, live⟩, _, next⟩ := bind_ok raw
+    obtain ⟨a, _, next⟩ := bind_ok next
+    obtain ⟨b, _, done⟩ := bind_ok next
+    cases found : IndexedBuffer.reverseRange live a.toNat b.toNat <;>
+      simp [found, pure, Except.pure] at done <;> subst out <;> cases known
+    · exact fun _ _ => rfl
+    · exact set_other d _
   case smask d arr start =>
     obtain ⟨⟨_,_⟩,_,first⟩ := bind_ok raw
     obtain ⟨_,_,done⟩ := bind_ok first

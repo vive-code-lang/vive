@@ -385,6 +385,11 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let i := (← readArg slots left).toNat; let j := (← readArg slots right).toNat
     let some updated := IndexedBuffer.swap live i j | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+  | .reverseRange buf first count => do
+    let (cap, live) ← readBuffer slots buf
+    let some updated := IndexedBuffer.reverseRange live (← readArg slots first).toNat
+        (← readArg slots count).toNat | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
   | .copyWithin buf first stop dest => do
     let (cap, live) ← readBuffer slots buf
     let some updated := IndexedBuffer.copyWithin live (← readArg slots first).toNat
@@ -489,6 +494,19 @@ theorem copyFromSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
     simp [readScalarSlice, view, bind, Except.bind, pure, Except.pure]
   by_cases fits : a.toNat ≤ b.toNat ∧ b.toNat ≤ live.size ∧ b.toNat - a.toNat = (cells.toSubarray lo hi).size <;>
     simp [runOp, dest, start, stopAt, source, IndexedBuffer.copyFromSlice, fits, bind, Except.bind, pure, Except.pure]
+
+/-- Reversal changes only the buffer slot. Refusal preserves the whole frame
+    and both outcomes preserve allocator state. -/
+theorem reverseRange_at (root : liveAt slots buf = .ok (.buffer cap live))
+    (start : readArg slots first = .ok a) (length : readArg slots count = .ok n) :
+    runOp policy slots mem (.reverseRange buf first count) =
+      match IndexedBuffer.reverseRange live a.toNat n.toNat with
+      | some updated => .ok ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
+      | none => .ok ⟨false, slots, mem⟩ := by
+  have dest : readBuffer slots buf = .ok (cap, live) := by
+    simp [readBuffer, root, bind, Except.bind, pure, Except.pure]
+  cases found : IndexedBuffer.reverseRange live a.toNat n.toNat <;>
+    simp [runOp, dest, start, length, found, bind, Except.bind, pure, Except.pure]
 
 /-- A borrowed run appends to one destination slot only. A capacity refusal preserves
     the complete incoming frame. Neither outcome takes an allocator step. -/
