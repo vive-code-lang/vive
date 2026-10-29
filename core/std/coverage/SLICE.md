@@ -5,9 +5,9 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 43 |
-| Composable from existing operations | 5 |
-| Missing | 33 |
+| Limited by input type, output type or failure behavior | 45 |
+| Composable from existing operations | 4 |
+| Missing | 32 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
@@ -30,3 +30,5 @@ A caller can supply the ordering or partition predicate for each borrowed reside
 An owning boxed slice can transfer its backing allocation to a vector. The resulting capacity equals the slice length. [Boxed-slice conversions](../../bench/boxed-slice/README.md)
 
 A synchronous `split.call` lends the two checked halves of one initialized vector and restores the owner after the callback. Within a child, `slice.swap` checks child-relative positions and `slice_reverse_mut<T>` reverses its original residents. Both halves stay tied to the call. [Exclusive child implementation](../mutable_slice.vive) · [Owning-element receiver](../../bench/typed-slice-loans/lexical/check_swap.py)
+
+A nominal comparator compares borrowed neighbors using the opaque three-valued `Ordering`. The same method sorts a mutable child in place. A temporary shared view of that child must end before the next write, and a refused comparison keeps every original element in the vector. The method table counts both operations as limited because Rust accepts mutable closures. [Scoped sorting and Rust comparison](../../bench/slice-bound-sort/README.md) · [Shared sortedness](../slice_order_by.vive)
