@@ -8,7 +8,10 @@ typedef struct {
     pthread_mutex_t lock;
     pthread_cond_t changed;
     bool sender, receiver, full;
-    vv_buffer message;
+    union {
+        vv_buffer data;
+        bool right;
+    } message;
 } buffer_channel;
 
 static buffer_channel *channel_from(uint64_t id) {
@@ -29,35 +32,63 @@ bool vv_owned_channel_new(uint64_t *id) {
     return true;
 }
 
-bool vv_owned_channel_send(uint64_t id, vv_buffer data, uint64_t wait) {
-    buffer_channel *q = channel_from(id);
+/* On acceptance the endpoint owns the locked slot until publish_slot. */
+static bool begin_send(buffer_channel *q, uint64_t wait) {
     pthread_mutex_lock(&q->lock);
     while (wait && q->full && q->receiver)
         pthread_cond_wait(&q->changed, &q->lock);
-    bool accepted = q->receiver && !q->full;
-    if (accepted) {
-        q->message = data;
-        q->full = true;
-        pthread_cond_signal(&q->changed);
-    }
+    if (q->receiver && !q->full) return true;
     pthread_mutex_unlock(&q->lock);
-    return accepted;
+    return false;
+}
+
+static bool begin_receive(buffer_channel *q, uint64_t wait) {
+    pthread_mutex_lock(&q->lock);
+    while (wait && !q->full && q->sender)
+        pthread_cond_wait(&q->changed, &q->lock);
+    if (q->full) return true;
+    pthread_mutex_unlock(&q->lock);
+    return false;
+}
+
+static void publish_slot(buffer_channel *q, bool full) {
+    q->full = full;
+    pthread_cond_signal(&q->changed);
+    pthread_mutex_unlock(&q->lock);
+}
+
+bool vv_owned_channel_send(uint64_t id, vv_buffer data, uint64_t wait) {
+    buffer_channel *q = channel_from(id);
+    if (!begin_send(q, wait)) return false;
+    q->message.data = data;
+    publish_slot(q, true);
+    return true;
 }
 
 bool vv_owned_channel_receive(uint64_t id, vv_buffer *data, uint64_t wait) {
     buffer_channel *q = channel_from(id);
-    pthread_mutex_lock(&q->lock);
-    while (wait && !q->full && q->sender)
-        pthread_cond_wait(&q->changed, &q->lock);
-    bool accepted = q->full;
-    if (accepted) {
-        *data = q->message;
-        q->message = (vv_buffer){0};
-        q->full = false;
-        pthread_cond_signal(&q->changed);
-    }
-    pthread_mutex_unlock(&q->lock);
-    return accepted;
+    if (!begin_receive(q, wait)) return false;
+    *data = q->message.data;
+    q->message.data = (vv_buffer){0};
+    publish_slot(q, false);
+    return true;
+}
+
+/* The sealed source endpoints agree on the slot member at every step. */
+bool vv_owned_channel_select(uint64_t id, uint64_t right, uint64_t wait) {
+    buffer_channel *q = channel_from(id);
+    if (!begin_send(q, wait)) return false;
+    q->message.right = right != 0;
+    publish_slot(q, true);
+    return true;
+}
+
+bool vv_owned_channel_offer(uint64_t id, uint64_t *right, uint64_t wait) {
+    buffer_channel *q = channel_from(id);
+    if (!begin_receive(q, wait)) return false;
+    *right = q->message.right;
+    publish_slot(q, false);
+    return true;
 }
 
 static bool end_channel(uint64_t id, bool sending) {
