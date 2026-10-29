@@ -48,6 +48,6 @@ def resolveBufferOp (d : Proc) (words : List String) : Result Op := do
   | ["buffer.extend_within", a, first, stop] =>
     return .extendWithin (← scalarBuffer d a) (← w first) (← w stop)
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
-  | _ => throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
+  | _ => malformedInstruction words
 
 end Vive.Values.Check
