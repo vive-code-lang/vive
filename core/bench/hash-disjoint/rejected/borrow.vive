@@ -1,6 +1,6 @@
 import ../../../std/owned_hash_map.vive
 
-proc bad in map:HashMap<word,owner> queries:slice<word> ok - err map queries
+proc bad in map:HashMap<word,owner> queries:slice<word> ok queries err map queries
   locals borrowed:ref<HashMap<word,owner>> held:MapDisjoint<word,owner> values:slots<owner>
   ref.local borrowed map
   call map_get_disjoint_mut<word,owner> map queries held values -> broken broken

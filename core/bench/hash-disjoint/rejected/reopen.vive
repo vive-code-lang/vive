@@ -1,6 +1,6 @@
 import ../../../std/owned_hash_map.vive
 
-proc bad in map:HashMap<word,owner> queries:slice<word> ok - err map queries
+proc bad in map:HashMap<word,owner> queries:slice<word> ok queries err map queries
   locals first:MapDisjoint<word,owner> second:MapDisjoint<word,owner> a:slots<owner> b:slots<owner>
   call map_get_disjoint_mut<word,owner> map queries first a ?
   call map_get_disjoint_mut<word,owner> map queries second b -> broken broken
