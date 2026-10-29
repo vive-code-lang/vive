@@ -1,0 +1,55 @@
+import ../../std/slice_unstable_by.vive
+import ../../std/owned_vector.vive
+
+private record HostOrder reverse:word
+private proc by_direction in order:ref<HostOrder> a:ref<word> b:ref<word> result?:Ordering ok = result err =
+  locals flag:ref<word> reverse:word
+  ref.field flag order reverse
+  ref.word reverse flag
+  drop flag
+  eq reverse 0 -> forward backward
+forward:
+  call order_refs<word> a b result ?
+  return ok
+backward:
+  call order_refs<word> b a result ?
+  return ok
+end
+bind compare_by<HostOrder,word> by_direction
+
+private proc selected_words in left:mutslice<word> right:mutslice<word> policy:ref<HostOrder> which:word ok = err =
+  eq which 0 -> first second
+first:
+  call slice_sort_unstable_by<HostOrder,word> left policy ?
+  return ok
+second:
+  call slice_sort_unstable_by<HostOrder,word> right policy ?
+  return ok
+end
+
+proc words_create in reserve:word data?:Vector<word> ok reserve data err reserve
+  call vector_init<word> data reserve ?
+  return ok
+end
+proc words_push in data:Vector<word> item:word ok data err data item
+  call vector_push<word> data item ?
+  return ok
+end
+proc words_sort_child in data:Vector<word> cut:word which:word reverse:word ok = err =
+  locals order:HostOrder policy:ref<HostOrder> flag:word
+  set flag reverse
+  pack order flag
+  ref.local policy order
+  split.call selected_words data cut policy which else failed
+  drop policy
+  drop order
+  return ok
+failed:
+  drop policy
+  drop order
+  return err
+end
+proc words_pop in data:Vector<word> item?:word ok data item err data
+  call vector_pop<word> data item ?
+  return ok
+end
