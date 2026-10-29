@@ -76,16 +76,6 @@ retained: pack input h
   return err
 end
 
-private proc prefix_size in input:BsfInput frequency:word prefix?:word why?:word ok = prefix err = why
-  locals h:word
-  unpack input h
-  call io_prefix h frequency prefix why else retained
-  pack input h
-  return ok
-retained: pack input h
-  return err
-end
-
 private proc forward in input:BsfInput ok - err -
   locals h:word
   unpack input h
@@ -94,44 +84,32 @@ private proc forward in input:BsfInput ok - err -
 end
 
 private proc allocate<Shell> in input:BsfPacket<Shell> size:word out?:BsfAllocated why?:word ok = out err = why
-  locals h:word allocated:word
-  unpack input h
-  call io_allocate h size allocated why else retained
-  pack input h
+  locals allocated:word
+  call io_allocate input.h size allocated why else retained
   pack out allocated
   return ok
-retained: pack input h
-  return err
+retained: return err
 end
 
 private proc copy_props<Shell> in input:BsfPacket<Shell> out:BsfAllocated copied?:BsfWithProperties why?:word ok input copied err = why
-  locals i:word o:word
-  unpack input i
+  locals o:word
+  call io_props input.h out.h why else retained
   unpack out o
-  call io_props i o why else retained
-  pack input i
   pack copied o
   return ok
-retained: pack input i
-  pack out o
-  return err
+retained: return err
 end
 
 # Successful fill publishes the output to the caller. On refusal both references stay live.
 private proc fill<Shell> in input:BsfPacket<Shell> copied:BsfWithProperties policy:word why?:word ok input policy err = why
-  locals i:word o:word
-  unpack input i
-  unpack copied o
+  locals o:word
   eq policy 0 -> extra timed_text
-extra: call io_fill i o why else retained
+extra: call io_fill input.h copied.h why else retained
   jump published
-timed_text: call io_text_fill i o why else retained
-published:
-  pack input i
+timed_text: call io_text_fill input.h copied.h why else retained
+published: unpack copied o
   return ok
-retained: pack input i
-  pack copied o
-  return err
+retained: return err
 end
 
 private proc release_output<Phase> in out:BsfOutput<Phase> ok - err -
@@ -182,7 +160,7 @@ proc bsf_filter_dump in frequency:word status?:word ok = status err =
   locals input:BsfInput kind:word prefix:word size:word policy:word
   set kind 1
   call acquire_inline kind input size status else done
-  call prefix_size input frequency prefix status else discard
+  call io_prefix input.h frequency prefix status else discard
   eq prefix 0 -> reuse rewrite
 reuse: call forward input -> success success
 rewrite: add size size prefix
@@ -218,25 +196,13 @@ rejected: return err
 end
 
 # The MXF writer fills the packet before FFmpeg copies side data and timestamps.
-private proc fill_imx in input:BsfDetached out:BsfAllocated why?:word ok = err = why
-  locals i:word o:word
-  unpack input i
-  unpack out o
-  call io_imx_fill i o why else retained
-  pack input i
-  pack out o
-  return ok
-retained: pack input i
-  pack out o
-  return err
-end
 
 proc bsf_filter_imx in option:word status?:word ok = status err =
   locals input:BsfDetached out:BsfAllocated copied:BsfWithProperties size:word published:word
   call acquire_heap input size status else done
   add size size 20
   call allocate<BsfHeap> input size out status else finish
-  call fill_imx input out status else discard_output
+  call io_imx_fill input.h out.h status else discard_output
   call copy_props<BsfHeap> input out copied status else discard_output
   unpack copied published
   set status 0
