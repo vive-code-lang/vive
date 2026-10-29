@@ -911,3 +911,137 @@ refused:
   pack iter scan
   return err
 end
+
+# One private ticket per selected position keeps its original key, hash and
+# bucket until the caller returns the values. Empty query positions stay empty.
+private record HmDisjointKey<K> bucket:word hash:word key:K
+resource MapDisjoint<K,V> map:HashMap<K,V> keys:slots<HmDisjointKey<K>> count:word
+
+private proc hm_disjoint_plan<K:key,V> in cells:ref<slots<HmBucket<K,V>>> mask:word queries:slice<K> positions:owner ok = err =
+  locals query:ref<K> bucket:ref<HmBucket<K,V>> hash:word pos:word n:word i:word j:word marker:word earlier:word
+  slice.len n queries
+  set i 0
+next:
+  lt i n else done
+  slice.get query queries i else invalid
+  ref.hash hash query
+  call hm_find<K,V> cells mask query hash pos bucket -> found absent
+found:
+  drop bucket
+  drop query
+  drop hash
+  add marker pos 1
+  drop pos
+  set j 0
+distinct:
+  lt j i else save
+  owner.load earlier positions j else invalid
+  eq earlier marker -> invalid advance
+advance:
+  add j j 1
+  jump distinct
+absent:
+  drop query
+  drop hash
+  drop pos
+  set marker 0
+save:
+  owner.store positions i marker else invalid
+  add i i 1
+  jump next
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Resolve every query and reserve both result stores before vacating a bucket.
+proc map_get_disjoint_mut<K:key,V> in map:HashMap<K,V> queries:slice<K> held?:MapDisjoint<K,V> values?:slots<V> ok queries held values err map queries
+  locals cells:slots<HmBucket<K,V>> view:ref<slots<HmBucket<K,V>>> keys:slots<HmDisjointKey<K>> positions:owner original:HmBucket<K,V> ticket:HmDisjointKey<K> key:K value:V mask:word n:word i:word pos:word tag:word
+  slice.len n queries
+  owner.new positions n else refused
+  unpack map cells mask
+  ref.local view cells
+  call hm_disjoint_plan<K,V> view mask queries positions else bad_view
+  drop view
+  slots.init keys n else recover
+  slots.init values n else empty_keys
+  set i 0
+next:
+  lt i n else opened
+position:
+  owner.load pos positions i else position
+  eq pos 0 -> advance lift
+lift:
+  sub pos pos 1
+take:
+  slots.take cells pos original else take
+  unpack original tag key value
+  pack ticket pos tag key
+save_key:
+  slots.put keys i ticket else save_key
+save_value:
+  slots.put values i value else save_value
+advance:
+  add i i 1
+  jump next
+opened:
+  drop positions
+  pack map cells mask
+  pack held map keys n
+  return ok
+bad_view:
+  drop view
+  jump recover
+empty_keys:
+  slots.release_empty keys else empty_keys
+recover:
+  pack map cells mask
+  drop positions
+refused:
+  return err
+end
+
+# Before changing the table, check that the returned storage contains one value
+# at each selected query position and no other values. A caller can exchange
+# values between positions or supply replacements of the same type.
+proc map_disjoint_close<K,V> in held:MapDisjoint<K,V> values:slots<V> map?:HashMap<K,V> ok map err held values
+  locals keys:slots<HmDisjointKey<K>> cells:slots<HmBucket<K,V>> ticket:HmDisjointKey<K> original:HmBucket<K,V> key:K value:V mask:word n:word i:word present:word returned:word pos:word tag:word
+  unpack held map keys n
+  slots.len present keys
+  slots.len returned values
+  eq present returned else refused
+  set i 0
+check:
+  lt i n else restore
+  slots.has keys i -> selected advance_check
+selected:
+  slots.has values i else refused
+advance_check:
+  add i i 1
+  jump check
+restore:
+  unpack map cells mask
+  set i 0
+next:
+  lt i n else empty_keys
+  slots.take keys i ticket else advance
+take:
+  slots.take values i value else take
+  unpack ticket pos tag key
+  pack original tag key value
+put:
+  slots.put cells pos original else put
+advance:
+  add i i 1
+  jump next
+empty_keys:
+  slots.release_empty keys else empty_keys
+empty_values:
+  slots.release_empty values else empty_values
+  pack map cells mask
+  return ok
+refused:
+  pack held map keys n
+  return err
+end

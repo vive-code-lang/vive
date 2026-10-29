@@ -684,3 +684,81 @@ proc list_iter_next_back<T> in list:ref<LinkedList<T>> iter:ListIter<T>@list ite
   call list_iter_step<T> list iter reverse item ?
   return ok
 end
+
+# The two ends share a remaining count. Each visit holds the list until the
+# caller fills the vacated slot, so mixed ends cannot yield a value twice.
+resource ListIterMut<T> list:LinkedList<T> front:word back:word left:word
+resource ListIterMutVisit<T> visit:ListVisit<T> front:word back:word left:word
+
+proc list_iter_mut<T> in list:LinkedList<T> iter?:ListIterMut<T> ok iter err list
+  locals entries:slots<T> links:owner first:word last:word top:word free:word front:word back:word left:word
+  unpack list entries links first last top free
+  slots.len left entries
+  set front first
+  set back last
+  pack list entries links first last top free
+  pack iter list front back left
+  return ok
+end
+
+proc list_iter_mut_len<T> in iter:ref<ListIterMut<T>> n?:word ok = n err =
+  locals field:ref<word>
+  ref.field field iter left
+  ref.word n field
+  drop field
+  return ok
+end
+
+private proc list_iter_mut_step<T> in iter:ListIterMut<T> reverse:word held?:ListIterMutVisit<T> item?:T ok reverse held item err iter reverse
+  locals list:LinkedList<T> visit:ListVisit<T> entries:slots<T> links:owner first:word last:word top:word free:word front:word back:word left:word node:word direction:word neighbor:word index:word
+  unpack iter list front back left
+  eq left 0 -> exhausted step
+step:
+  unpack list entries links first last top free
+  select.eq node reverse 0 front back
+  select.eq direction reverse 0 1 0
+  set neighbor 0
+  call list_neighbor links node direction neighbor else missing
+  sub index node 1
+  slots.take entries index item else missing
+  pack list entries links first last top free
+  pack visit list node
+  select.eq front reverse 0 neighbor front
+  select.eq back reverse 0 back neighbor
+  sub left left 1
+  pack held visit front back left
+  return ok
+missing:
+  pack list entries links first last top free
+exhausted:
+  pack iter list front back left
+  return err
+end
+
+proc list_iter_mut_next<T> in iter:ListIterMut<T> held?:ListIterMutVisit<T> item?:T ok held item err iter
+  call list_iter_mut_step<T> iter 0 held item ?
+  return ok
+end
+
+proc list_iter_mut_next_back<T> in iter:ListIterMut<T> held?:ListIterMutVisit<T> item?:T ok held item err iter
+  call list_iter_mut_step<T> iter 1 held item ?
+  return ok
+end
+
+proc list_iter_mut_put<T> in held:ListIterMutVisit<T> item:T iter?:ListIterMut<T> ok iter err held item
+  locals visit:ListVisit<T> cur:ListCursor<T> list:LinkedList<T> front:word back:word left:word node:word
+  unpack held visit front back left
+  call list_visit_close<T> visit item cur else refused
+  unpack cur list node
+  pack iter list front back left
+  return ok
+refused:
+  pack held visit front back left
+  return err
+end
+
+proc list_iter_mut_close<T> in iter:ListIterMut<T> list?:LinkedList<T> ok list err iter
+  locals front:word back:word left:word
+  unpack iter list front back left
+  return ok
+end

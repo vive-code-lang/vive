@@ -1,0 +1,102 @@
+import bulk_drain.vive
+
+private foreign trusted nounwind proc begin_mutate c mutate_clock_begin in mark:word ok = err =
+private foreign trusted nounwind proc end_mutate c mutate_clock_end in mark:word ok = err =
+
+private proc mutate_walk<M,S> in iter:BTreeIterMut<word,word,M,S> h:word limit:word mixed:word ok = err =
+  locals entry:BTreeMutEntry<word,word,M,S> item:word i:word bit:word
+  set i 0
+next:
+  lt i limit else done
+  and bit i mixed
+  eq bit 0 -> front back
+front:
+  call btree_iter_mut_next<word,word,M,S> iter entry item -> change done
+back:
+  call btree_iter_mut_next_back<word,word,M,S> iter entry item else done
+change:
+  add item item i
+  add item item 7
+  mul h h 33
+  add h h item
+resume:
+  call btree_iter_mut_put<word,word,M,S> entry item iter -> more resume
+more:
+  add i i 1
+  jump next
+done:
+  return ok
+end
+
+private proc mutate_cost in n:word limit:word mode:word mixed:word result?:word ok = result err =
+  locals tree:BTreeMap<word,word> pairs:BTreeIterMut<word,word,BTreePairs,BTreeFull> values:BTreeIterMut<word,word,BTreeValues,BTreeFull> bounded:BTreeIterMut<word,word,BTreePairs,BTreeBounded> lower:ref<word> upper:ref<word> lo:word hi:word i:word key:word value:word h:word bit:word
+  call btree_init<word,word> tree n ?
+  set i 0
+fill:
+  lt i n else start
+  shr key i 1
+  and bit i 1
+  eq bit 0 -> insert high
+high:
+  sub key n key
+  sub key key 1
+insert:
+  shl key key 1
+  add value key 11
+  call btree_try_insert<word,word> tree key value else bad_tree
+  add i i 1
+  jump fill
+start:
+  set h 7
+  call begin_mutate mode -> select select
+select:
+  eq mode 0 -> pair_open choose
+choose:
+  eq mode 1 -> value_open range_open
+pair_open:
+  call btree_iter_mut<word,word> tree pairs else bad_clock
+  call mutate_walk<BTreePairs,BTreeFull> pairs h limit mixed -> pair_close pair_close
+pair_close:
+  call btree_iter_mut_close<word,word,BTreePairs,BTreeFull> pairs tree -> stop pair_close
+value_open:
+  call btree_values_mut<word,word> tree values else bad_clock
+  call mutate_walk<BTreeValues,BTreeFull> values h limit mixed -> value_close value_close
+value_close:
+  call btree_iter_mut_close<word,word,BTreeValues,BTreeFull> values tree -> stop value_close
+range_open:
+  shr lo n 1
+  add hi n lo
+  ref.local lower lo
+  ref.local upper hi
+  call btree_range_mut<word,word> tree lower 0 upper 1 bounded else bad_bounds
+  drop upper
+  drop lower
+  call mutate_walk<BTreePairs,BTreeBounded> bounded h limit mixed -> range_close range_close
+range_close:
+  call btree_iter_mut_close<word,word,BTreePairs,BTreeBounded> bounded tree -> stop range_close
+stop:
+  call end_mutate mode -> drain drain
+drain:
+  call bulk_drain_map tree h ?
+  move h result
+  return ok
+bad_bounds:
+  drop upper
+  drop lower
+bad_clock:
+  call end_mutate mode -> bad_tree bad_tree
+bad_tree:
+  call btree_drop<word,word> tree -> failed failed
+failed:
+  return err
+end
+
+proc mutate_word_forward in n:word limit:word mode:word result?:word ok = result err =
+  call mutate_cost n limit mode 0 result ?
+  return ok
+end
+
+proc mutate_word_mixed in n:word limit:word mode:word result?:word ok = result err =
+  call mutate_cost n limit mode 1 result ?
+  return ok
+end

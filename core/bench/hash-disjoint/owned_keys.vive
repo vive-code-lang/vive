@@ -1,0 +1,150 @@
+import ../../std/owned_hash_map.vive
+
+private proc payload in tag:word out?:owner ok = out err =
+  locals tail:word
+  xor tail tag 90
+  owner.from out tag tail ?
+  return ok
+end
+
+private proc fill in n:word reverse:word map?:HashMap<owner,owner> ok = map err =
+  locals i:word rank:word tag:word key:owner value:owner fresh:word
+  call map_init<owner,owner> map n ?
+  set i 0
+next:
+  lt i n else done
+  eq reverse 0 -> ascending descending
+ascending:
+  set rank i
+  jump insert
+descending:
+  sub rank n i
+  sub rank rank 1
+insert:
+  add tag rank 100
+  call payload tag key else bad_map
+  add tag rank 700
+  call payload tag value else bad_key
+  call map_insert<owner,owner> map key value fresh else bad_pair
+  drop fresh
+  add i i 1
+  jump next
+done:
+  return ok
+bad_pair:
+  drop value
+bad_key:
+  drop key
+bad_map:
+  call map_drop<owner,owner> map -> fail fail
+fail:
+  return err
+end
+
+private proc keys in width:word code:word list?:buffer<owner> ok = list err =
+  locals i:word shift:word rank:word tag:word key:owner
+  buffer.init list width ?
+  set i 0
+next:
+  lt i width else done
+  shl shift i 2
+  shr rank code shift
+  and rank rank 15
+  add tag rank 100
+  call payload tag key else bad
+  buffer.put list key else bad_key
+  add i i 1
+  jump next
+done:
+  return ok
+bad_key:
+  drop key
+bad:
+  drop list
+  return err
+end
+
+private proc selected in values:slots<owner> width:word code:word mask:word ok = err =
+  locals i:word shift:word rank:word expected:word actual:word bit:word view:ref<owner>
+  set i 0
+next:
+  lt i width else done
+  slots.borrow view values i else advance
+  ref.load actual view 0 else bad_view
+  drop view
+  shl shift i 2
+  shr rank code shift
+  and rank rank 15
+  add expected rank 700
+  eq actual expected else fail
+  shl bit 1 i
+  or mask mask bit
+advance:
+  add i i 1
+  jump next
+done:
+  return ok
+bad_view:
+  drop view
+fail:
+  return err
+end
+
+private proc original_pairs in map:HashMap<owner,owner> n:word ok n err n
+  locals iter:HashMapIntoIter<owner,owner> key:owner val:owner a:word b:word expected:word count:word
+  call map_into_iter<owner,owner> map iter else bad_map
+  set count 0
+next:
+  call map_into_next<owner,owner> iter key val else done
+  owner.load a key 0 else bad_pair
+  owner.load b val 0 else bad_pair
+  add expected a 600
+  eq b expected else bad_pair
+  drop key
+  drop val
+  add count count 1
+  jump next
+done:
+  drop iter
+  eq count n else fail
+  return ok
+bad_pair:
+  drop key
+  drop val
+  drop iter
+  return err
+bad_map:
+  call map_drop<owner,owner> map -> fail fail
+fail:
+  return err
+end
+
+proc owned_key_image in n:word reverse:word width:word code:word result?:word ok = result err =
+  locals map:HashMap<owner,owner> list:buffer<owner> queries:slice<owner> held:MapDisjoint<owner,owner> values:slots<owner> mask:word
+  call fill n reverse map ?
+  call keys width code list else bad_map
+  slice.open queries list 0 width else bad_list
+  set mask 0
+  call map_get_disjoint_mut<owner,owner> map queries held values else refused
+  drop queries
+  drop list
+  set mask 256
+  call selected values width code mask else bad_open
+close:
+  call map_disjoint_close<owner,owner> held values map -> drain close
+refused:
+  drop queries
+  drop list
+drain:
+  call original_pairs map n else failed
+  set result mask
+  return ok
+bad_open:
+  call map_disjoint_close<owner,owner> held values map -> bad_map bad_open
+bad_list:
+  drop list
+bad_map:
+  call map_drop<owner,owner> map -> failed failed
+failed:
+  return err
+end

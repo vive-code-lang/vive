@@ -1,0 +1,185 @@
+import ../../std/btree_set.vive
+
+# rank determines ordering. Distinct owners with equal rank identify which
+# original key survives when the two trees contain the same key.
+record AppendKey order rank:word payload:owner
+
+private proc append_rank in val index:word val side:word val shape:word rank?:word ok = rank err =
+  mul rank index 2
+  eq side 0 -> done other
+other:
+  eq shape 0 -> done odd
+odd:
+  eq shape 1 -> disjoint shifted
+disjoint:
+  add rank rank 1
+  return ok
+shifted:
+  eq shape 2 -> shift stride
+shift:
+  add rank rank 4
+  return ok
+stride:
+  mul rank rank 2
+done:
+  return ok
+end
+
+private proc append_key in rank:word val side:word key?:AppendKey ok side key err =
+  locals payload:owner tag:word
+  mul tag side 1000000
+  add tag tag 1000000
+  add tag tag rank
+  owner.from payload tag ?
+  pack key rank payload
+  return ok
+end
+
+private proc append_observe in key:AppendKey h:word ok h err h
+  locals rank:word payload:owner tag:word
+  unpack key rank payload
+  owner.load tag payload 0 else failed
+  mul h h 33
+  add h h rank
+  mul h h 33
+  add h h tag
+  drop payload
+  return ok
+failed:
+  drop payload
+  return err
+end
+
+private proc append_fill_map in tree:BTreeMap<AppendKey,owner> val n:word val side:word val shape:word val backwards:word ok = err =
+  locals i:word index:word rank:word tag:word key:AppendKey value:owner
+  set i 0
+next:
+  lt i n else done
+  sub index n i
+  sub index index 1
+  select.eq index backwards 0 i index
+  call append_rank index side shape rank ?
+  mul tag side 1000000
+  add tag tag 3000000
+  add tag tag rank
+  call append_key rank side key ?
+  owner.from value tag else drop_key
+  call btree_try_insert<AppendKey,owner> tree key value else drop_pair
+  add i i 1
+  jump next
+drop_pair:
+  drop value
+drop_key:
+  drop key
+  return err
+done:
+  return ok
+end
+
+private proc append_fill_set in tree:BTreeSet<AppendKey> val n:word val side:word val shape:word val backwards:word ok = err =
+  locals i:word index:word rank:word key:AppendKey
+  set i 0
+next:
+  lt i n else done
+  sub index n i
+  sub index index 1
+  select.eq index backwards 0 i index
+  call append_rank index side shape rank ?
+  call append_key rank side key ?
+  call btree_set_try_insert<AppendKey> tree key else drop_key
+  add i i 1
+  jump next
+drop_key:
+  drop key
+  return err
+done:
+  return ok
+end
+
+private proc append_observe_map in tree:BTreeMap<AppendKey,owner> h:word ok h err h
+  locals pair:KeyValue<AppendKey,owner> key:AppendKey value:owner tag:word
+next:
+  call btree_pop_first<AppendKey,owner> tree pair else empty
+  unpack pair key value
+  call append_observe key h else drop_value
+  owner.load tag value 0 else drop_value
+  mul h h 33
+  add h h tag
+  drop value
+  jump next
+empty:
+  drop tree
+  return ok
+drop_value:
+  drop value
+  drop tree
+  return err
+end
+
+private proc append_observe_set in tree:BTreeSet<AppendKey> h:word ok h err h
+  locals key:AppendKey
+next:
+  call btree_set_pop_first<AppendKey> tree key else empty
+  call append_observe key h else failed
+  jump next
+empty:
+  drop tree
+  return ok
+failed:
+  drop tree
+  return err
+end
+
+proc append_map in n:word m:word shape:word backwards:word out?:word ok = out err =
+  locals tree:BTreeMap<AppendKey,owner> other:BTreeMap<AppendKey,owner> h:word
+  call btree_init<AppendKey,owner> tree n ?
+  call btree_init<AppendKey,owner> other m else drop_tree
+  call append_fill_map tree n 0 shape backwards else drop_both
+  call append_fill_map other m 1 shape backwards else drop_both
+  set h 7
+  call btree_append<AppendKey,owner> tree other -> read refused
+refused:
+  set h 23
+read:
+  call append_observe_map tree h else drop_other
+  mul h h 33
+  add h h 65261
+  call append_observe_map other h ?
+  move h out
+  return ok
+drop_both:
+  drop other
+drop_tree:
+  drop tree
+  return err
+drop_other:
+  drop other
+  return err
+end
+
+proc append_set in n:word m:word shape:word backwards:word out?:word ok = out err =
+  locals tree:BTreeSet<AppendKey> other:BTreeSet<AppendKey> h:word
+  call btree_set_init<AppendKey> tree n ?
+  call btree_set_init<AppendKey> other m else drop_tree
+  call append_fill_set tree n 0 shape backwards else drop_both
+  call append_fill_set other m 1 shape backwards else drop_both
+  set h 7
+  call btree_set_append<AppendKey> tree other -> read refused
+refused:
+  set h 23
+read:
+  call append_observe_set tree h else drop_other
+  mul h h 33
+  add h h 65261
+  call append_observe_set other h ?
+  move h out
+  return ok
+drop_both:
+  drop other
+drop_tree:
+  drop tree
+  return err
+drop_other:
+  drop other
+  return err
+end
