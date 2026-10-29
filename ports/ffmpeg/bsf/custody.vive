@@ -85,31 +85,32 @@ end
 
 private proc allocate<Shell> in input:BsfPacket<Shell> size:word out?:BsfAllocated why?:word ok = out err = why
   locals allocated:word
-  call io_allocate input.h size allocated why else retained
+  call io_allocate input.h size allocated why ?
   pack out allocated
   return ok
-retained: return err
 end
 
 private proc copy_props<Shell> in input:BsfPacket<Shell> out:BsfAllocated copied?:BsfWithProperties why?:word ok input copied err = why
-  locals o:word
-  call io_props input.h out.h why else retained
-  unpack out o
-  pack copied o
+  locals h:word
+  unpack out h
+  call io_props input.h h why else retained
+  pack copied h
   return ok
-retained: return err
+retained: pack out h
+  return err
 end
 
 # Successful fill publishes the output to the caller. On refusal both references stay live.
 private proc fill<Shell> in input:BsfPacket<Shell> copied:BsfWithProperties policy:word why?:word ok input policy err = why
-  locals o:word
+  locals src:word dst:word
+  set src input.h
+  unpack copied dst
   eq policy 0 -> extra timed_text
-extra: call io_fill input.h copied.h why else retained
-  jump published
-timed_text: call io_text_fill input.h copied.h why else retained
-published: unpack copied o
-  return ok
-retained: return err
+extra: call io_fill src dst why -> published retained
+timed_text: call io_text_fill src dst why else retained
+published: return ok
+retained: pack copied dst
+  return err
 end
 
 private proc release_output<Phase> in out:BsfOutput<Phase> ok - err -
