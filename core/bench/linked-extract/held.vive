@@ -56,7 +56,7 @@ refused:
   return err
 end
 
-private proc mutate in item:Duty ordinal:word old?:word changed?:word ok = old changed err =
+private proc mutate in item:Duty ordinal:word old:word changed:word ok = err =
   locals data:owner tag:word next:word check:word
   unpack item data
   owner.load tag data 0 else failed
@@ -75,8 +75,10 @@ failed:
 end
 
 proc extract_case in out:mutbytes n:word layout:word mask:word halt:word limit:word result?:word ok = result err =
-  locals list:LinkedList<Duty> scan:ListExtractIf<Duty> visit:ListVisit<Duty> cur:ListCursor<Duty> item:Duty view:ref<Duty> pos:word visited:word yielded:word old:word value:word bit:word sum:word
+  locals list:LinkedList<Duty> scan:ListExtractIf<Duty> visit:ListVisit<Duty> cur:ListCursor<Duty> item:Duty view:ref<Duty> pos:word visited:word yielded:word old:word value:word resident:word bit:word sum:word
   set pos 0
+  set old 0
+  set value 0
   set visited 0
   set yielded 0
   set sum 0
@@ -114,9 +116,10 @@ closed:
 drain:
   call list_pop_front<Duty> list item else end_list
   ref.local view item
-  call duty_tag view value else bad_view
+  call duty_tag view resident else bad_view
   drop view
-  call emit out pos 4 value else bad_item
+  call emit out pos 4 resident else bad_item
+  drop resident
   call settle_duty item sum -> drain drain
 end_list:
   call list_release_empty<Duty> list -> done drain
