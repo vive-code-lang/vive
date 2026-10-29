@@ -1,0 +1,24 @@
+proc vector_extend_words_within in vec:Vector<word> first:word stop:word ok = err =
+  locals edit:VectorExtendWithin<word> pos:word end:word capacity:word dst:word count:word target:word word:word
+  buffer.capacity capacity vec
+  call vector_extend_from_within<word> vec first stop edit ?
+  unpack edit vec pos end
+  buffer.len dst vec
+  sub count end pos
+  add target dst count
+  le target capacity -> spare fill
+spare:
+  buffer.extend_within vec pos end ?
+  return ok
+fill:
+  set word 0
+  buffer.put vec word else no_space
+  sub count count 1
+  eq count 0 -> copy fill
+copy:
+  buffer.copy_within vec pos end dst ?
+  return ok
+no_space:
+  drop word
+  return err
+end

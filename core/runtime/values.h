@@ -317,7 +317,6 @@ static inline void vv_buffer_free(vv_buffer *buf) {
     buf->len = buf->cap = 0;
 }
 
-/* Only scalar elements may be copied. Validate both extents even for a no-op. */
 /* The source ends at or before the uninitialized tail. The reservation has
    already checked cap * stride, and length changes only after the copy. */
 static inline bool vv_buffer_extend_within(vv_buffer *buf, uint64_t first,
@@ -333,6 +332,7 @@ static inline bool vv_buffer_extend_within(vv_buffer *buf, uint64_t first,
     return true;
 }
 
+/* Only scalar elements may be copied. Validate both extents even for a no-op. */
 static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
                                          uint64_t stop, uint64_t dest, size_t stride) {
     if (first > stop || stop > buf->len || dest > buf->len || stop - first > buf->len - dest)
