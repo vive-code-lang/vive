@@ -11,3 +11,16 @@ The analysis follows copies of the measured word, handles both outcomes of unsig
 From `core/`, run `lake build` followed by `python3 bench/optimizer/fixed-byte-bounds/check.py --cc clang`. The driver compares the reference machine with independent expected return values and complete memory images. It also runs the native export on three alignments. The fixtures cover two paths that establish the same bound, a bypass, an overwritten length, a strict threshold, a rejected window, and a callee that writes a byte before refusing. [Source fixtures](fields.vive)
 
 The same driver exercises the independent value check on stores. After `le value 255` succeeds, or after `and byte value 255`, a store of the bounded word to an octet needs only the address check. A path that bypasses the bound or assigns an unrestricted value to the slot still checks the value before writing. The proof covers both the byte writes on success and the unchanged memory on a short-view refusal. [Source fixtures](words.vive) · [Analysis](../../../Vive/Values/StoredWordPlan.lean) · [Proof](../../../Vive/Values/StoredWordBounds.lean)
+
+## Word copies before calls
+
+Core uses the bounds solver for operations such as checked stores and fixed table reads. A word copied into a call preserves its full value. The compiler at `d67d0368` removes a solver trigger that existed to emit a 32-bit cast for GCC. On the original comparison, all 75 affected roots produced identical Clang objects on x86-64 and AArch64 at both O3 and Oz.
+
+The same two DefraDB inputs went through the public `1cc730a0` compiler and the revised `d67d0368` compiler. Both ran `nativeC export` with the same source, entry and output symbol. Callgrind counted instructions in that compiler process. Clang 18 then compiled each emitted C unit at O3.
+
+| DefraDB entry | Prior compiler instructions | Revised compiler instructions | Change | Clang object |
+| --- | ---: | ---: | ---: | --- |
+| `valid_utf8` | 9,360,726 | 9,353,244 | −0.08% | 1,584 bytes, identical |
+| `store_wide_genesis` | 447,281,083 | 439,658,142 | −1.70% | 56,240 bytes, identical |
+
+The second input was the frozen wide genesis producer from the checked blockstore experiment. Its emitted C went from 233,118 to 231,927 bytes. The original `957c902d` and `c0b76a25` cohort had measured the opposite change on this producer, from 439,834,922 to 447,322,512 compiler instructions. The figures describe C emission on these two inputs. Downstream Clang compile time and database run time were outside the measurement.
