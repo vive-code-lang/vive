@@ -39,14 +39,18 @@ cases = [(n, layout, mask, halt, limit)
          for n in (0,1,2,5,9,16) for layout in range(3) for mask in (0,1,85,170,255)
          for halt in sorted({0,n//2,n+1,forever}) for limit in sorted({0,1,2,n,forever})]
 
-def native(rows):
+def native(rows, name):
     inp = tape(rows)
     normal = run([out/"release"], inp)
     assert normal == run([out/"fatal"], inp)
+    (out/(name+"-inputs.tsv")).write_text(inp)
+    (out/(name+"-outputs.tsv")).write_text(normal)
     return [unpack(line) for line in normal.splitlines()]
 
-stock = [unpack(line) for line in run([out/"stock"], tape(cases)).splitlines()]
-actual = native([(*case, -1) for case in cases])
+stock_trace = run([out/"stock"], tape(cases))
+(out/"rust-output.tsv").write_text(stock_trace)
+stock = [unpack(line) for line in stock_trace.splitlines()]
+actual = native([(*case, -1) for case in cases], "normal")
 fail_cases, fail_expected, references = [], [], []
 panics = released = yielded = 0
 for index, (case, oracle, row) in enumerate(zip(cases, stock, actual, strict=True)):
@@ -77,7 +81,7 @@ for index, (case, oracle, row) in enumerate(zip(cases, stock, actual, strict=Tru
                     else:
                         order.append(ticket)
                 fail_expected.append(([],order))
-denied = native(fail_cases)
+denied = native(fail_cases, "denied")
 for index, (case, row, expected) in enumerate(zip(fail_cases, denied, fail_expected, strict=True)):
     (attempts, ok, *image), drops = row
     assert ok == 0 and attempts == case[-1]+1 and (image,drops) == expected, (case,row,expected)
@@ -89,7 +93,7 @@ reference = run(["lean","--run",here/"Reference.lean",src,out/"reference.tsv"]).
 body = src.read_text().replace("../../std/linked_list.vive",os.path.relpath(here.parents[1]/"std/linked_list.vive", out))
 refusals = {}
 for name, text, reason in (
-    ("lost-ticket", body.replace("  call mutate item visited", "  drop item\n  call mutate item visited"), "disposer"),
+    ("lost-ticket", "import storage\nresource Ticket payload:owner\nproc extract_case in item:Ticket ok - err -\n  drop item\n  return ok\nend\n", "disposer"),
     ("borrowed-visit", body.replace("cur:ListCursor<Ticket> item:Ticket", "cur:ListCursor<Ticket> loan:ref<ListVisit<Ticket>> item:Ticket")
                           .replace("  call list_extract_take<Ticket> visit scan", "  ref.local loan visit\n  call list_extract_take<Ticket> visit scan"),
      "live read span or reference"),
