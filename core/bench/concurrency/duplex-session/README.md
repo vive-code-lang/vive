@@ -16,13 +16,17 @@ The finite dialogue model uses the same capacity-one queue step in both directio
 
 For one matched pair with both queues open, every unfinished reachable state has exactly one peer whose transfer can succeed. Each success consumes one local turn. From an empty pair with `n` messages, completion takes `2n` successful transfers and publishes each direction’s original FIFO sequence to the other peer. A scheduler that keeps polling only the waiting peer can still stall. The proof covers serialized send and receive operations on two open queues. The native fixture separately exercises close refusal, setup failure and ownership of a Rust cursor. [Dialogue model](Dialogue.lean) · [One-way provider](../owned-channel/Queue.lean) · [Cyclic network example](../../../Vive/Deadlock.lean)
 
+A peer can stop before the end of its plan. Once the remote sender has stopped and the incoming ticket is still live, closing an empty lane succeeds immediately. Closing a lane with a resident packet refuses and leaves the ticket intact. One receive returns that packet at the ticket’s current phase. Closing the now-empty ticket succeeds. The model preserves the sender’s unsent packets and the receiver’s earlier deliveries. The caller owns the delivered value and must settle its own resource duties. [Shutdown proof](Shutdown.lean)
+
+The sequential native client exercises this path with a real Rust cursor. On all three inputs, the observer recorded the reply sender stopping, the first receiver close refusing, the original backing arriving, and the receiver closing. The optimized and sanitized executables observed the same order. [Ordered observations](results.json)
+
 Run from `core/` with built `vive` and `nativeC`, Clang 18 and Rust 1.95.
 
 ```sh
 python3 bench/concurrency/duplex-session/check.py /tmp/vive-duplex --clang clang-18
 ```
 
-To check the finite model, build its two standalone imports in order with the Core Lean toolchain. From `core/bench/concurrency/duplex-session/` run the following commands.
+To check both models, build their two standalone imports in order with the Core Lean toolchain. From `core/bench/concurrency/duplex-session/` run the following commands.
 
 ```sh
 proof_dir=$(mktemp -d)
@@ -31,4 +35,5 @@ lean -o "$proof_dir/Queue.olean" Queue.lean
 LEAN_PATH="$proof_dir" lean -o "$proof_dir/Progress.olean" Progress.lean
 cd ../duplex-session
 LEAN_PATH="$proof_dir" lean Dialogue.lean
+LEAN_PATH="$proof_dir" lean Shutdown.lean
 ```

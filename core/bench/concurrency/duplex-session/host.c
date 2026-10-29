@@ -14,6 +14,7 @@ bool vive_dialog_ordered(uint64_t, uint64_t, uint64_t *);
 struct lane {
     uint64_t id;
     unsigned sends, receives, send_refused, receive_refused, sender_closed, receiver_closed, close_full;
+    unsigned stopped_at, refused_close_at, received_at, closed_at;
     bool producer_on_caller, consumer_on_caller;
 };
 static struct {
@@ -22,7 +23,7 @@ static struct {
     bool deny_launch, refuse_close;
     uint64_t handle;
     uintptr_t backing;
-    unsigned allocations, frees;
+    unsigned allocations, frees, event;
 } run;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t caller;
@@ -78,6 +79,7 @@ bool __wrap_vv_owned_channel_receive(uint64_t id, vv_buffer *out, uint64_t wait)
     if (ok) {
         assert(out->len == 1 && out->cap == 1 && (uintptr_t)out->data == run.backing);
         ++lane->receives;
+        lane->received_at = ++run.event;
         lane->consumer_on_caller = pthread_equal(pthread_self(), caller);
     } else {
         ++lane->receive_refused;
@@ -90,7 +92,11 @@ bool __real_vv_owned_channel_end_send(uint64_t);
 bool __wrap_vv_owned_channel_end_send(uint64_t id) {
     bool ok = __real_vv_owned_channel_end_send(id);
     pthread_mutex_lock(&lock);
-    if (ok) ++lane_for(id)->sender_closed;
+    if (ok) {
+        struct lane *lane = lane_for(id);
+        ++lane->sender_closed;
+        lane->stopped_at = ++run.event;
+    }
     pthread_mutex_unlock(&lock);
     return ok;
 }
@@ -99,7 +105,14 @@ bool __real_vv_owned_channel_end_receive(uint64_t);
 bool __wrap_vv_owned_channel_end_receive(uint64_t id) {
     bool ok = __real_vv_owned_channel_end_receive(id);
     pthread_mutex_lock(&lock);
-    if (ok) ++lane_for(id)->receiver_closed; else ++lane_for(id)->close_full;
+    struct lane *lane = lane_for(id);
+    if (ok) {
+        ++lane->receiver_closed;
+        lane->closed_at = ++run.event;
+    } else {
+        ++lane->close_full;
+        lane->refused_close_at = ++run.event;
+    }
     pthread_mutex_unlock(&lock);
     return ok;
 }
@@ -150,7 +163,7 @@ static void settled(void) {
 int main(void) {
     caller = pthread_self();
     const uint64_t words[] = {0, 713, UINT64_MAX};
-    unsigned roots = 0, cursors = 0, retried = 0, self_polls = 0, drains = 0, reply_refusals = 0;
+    unsigned roots = 0, cursors = 0, retried = 0, self_polls = 0, close_refusals = 0, reply_refusals = 0;
     for (unsigned i = 0; i < 3; ++i) for (unsigned mode = 0; mode < 4; ++mode) {
         memset(&run, 0, sizeof run);
         run.refuse_close = i != 0;
@@ -170,9 +183,16 @@ int main(void) {
             assert(request->producer_on_caller == reply->consumer_on_caller);
             assert(request->consumer_on_caller == reply->producer_on_caller);
         }
+        if (mode == 3) {
+            assert(reply->stopped_at < reply->refused_close_at && reply->refused_close_at < reply->received_at &&
+                   reply->received_at < reply->closed_at);
+            printf("reply %llu stopped=%u close_refused=%u received=%u closed=%u\n",
+                   (unsigned long long)words[i], reply->stopped_at, reply->refused_close_at,
+                   reply->received_at, reply->closed_at);
+        }
         settled();
         ++roots; cursors += run.cursor_closes; retried += run.close_attempts - 1;
-        self_polls += reply->receive_refused; drains += reply->close_full; reply_refusals += reply->send_refused;
+        self_polls += reply->receive_refused; close_refusals += reply->close_full; reply_refusals += reply->send_refused;
     }
     for (unsigned denial = 1; denial <= 3; ++denial) {
         memset(&run, 0, sizeof run);
@@ -184,6 +204,6 @@ int main(void) {
         settled();
         ++roots;
     }
-    printf("%u roots, %u cursors closed, %u close retries, %u early polls, %u resident drains, %u refused replies, %llu live\n",
-           roots, cursors, retried, self_polls, drains, reply_refusals, (unsigned long long)rf_cursor_live_for_test());
+    printf("%u roots, %u cursors closed, %u close retries, %u early polls, %u close refusals with resident replies, %u refused replies, %llu live\n",
+           roots, cursors, retried, self_polls, close_refusals, reply_refusals, (unsigned long long)rf_cursor_live_for_test());
 }

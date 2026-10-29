@@ -88,5 +88,32 @@
       "dialog_ordered-cursor-only"
     ],
     "scope": "Same library, client, observer and provider runtime as the earlier cohort. No timing or binary-size study."
+  },
+  "stopped_sender_drain": {
+    "proof": "core/bench/concurrency/duplex-session/Shutdown.lean",
+    "provider_model": "core/bench/concurrency/owned-channel/Queue.lean",
+    "replay_compiler": "1a2330f0a36cd15059e37750715a210f17597390",
+    "client_and_library": "Same client, library, runtime and two emitted C units as the record-field cohort. The observer now records provider return order in the sequential stopped-reply case.",
+    "provider_events": {
+      "optimized": [
+        "reply 0 stopped=2 close_refused=5 received=6 closed=7",
+        "reply 713 stopped=2 close_refused=5 received=6 closed=7",
+        "reply 18446744073709551615 stopped=2 close_refused=5 received=6 closed=7",
+        "15 roots, 12 cursors closed, 8 close retries, 6 early polls, 3 close refusals with resident replies, 3 refused replies, 0 live"
+      ],
+      "sanitized": [
+        "reply 0 stopped=2 close_refused=5 received=6 closed=7",
+        "reply 713 stopped=2 close_refused=5 received=6 closed=7",
+        "reply 18446744073709551615 stopped=2 close_refused=5 received=6 closed=7",
+        "15 roots, 12 cursors closed, 8 close retries, 6 early polls, 3 close refusals with resident replies, 3 refused replies, 0 live"
+      ]
+    },
+    "lean": [
+      "'OwnedChannel.Session.stop_sender' does not depend on any axioms",
+      "'OwnedChannel.Session.refuse_resident_close' depends on axioms: [propext]",
+      "'OwnedChannel.Session.drain_after_stop' depends on axioms: [propext]",
+      "'OwnedChannel.Session.drain_inventory' depends on axioms: [propext, Quot.sound]"
+    ],
+    "scope": "One open, phase-aligned receiving endpoint after its sender has finished. The capacity-one provider linearizes each operation. A caller must still settle the value it receives. Guest or foreign code with forged handles is outside the source model."
   }
 }
