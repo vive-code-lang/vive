@@ -215,7 +215,8 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : W
     return ⟨code,(if op.canTakeFailure then [yes,no] else [yes]) ++ extra,uses⟩
 
 private def argumentTypes (decl : Proc) : Result (List String) := do
-  unless decl.locals.all (·.ty == .word) do throw "borrowed Rust export needs word locals"
+  unless decl.locals.all (fun s => s.ty == .word || s.byteLiteral.isSome) do
+    throw "borrowed Rust export needs word or immutable byte literal locals"
   decl.args.mapM fun s => match s.ty with
     | .word => pure "u64"
     | .bytes | .span => do
@@ -241,7 +242,10 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
   let formals := (decl.args.zip types).zipIdx.filterMap fun ((s,ty),i) =>
     if s.live then some s!"mut v{i}: {ty}" else none
   let locals := decl.slots.zipIdx.filterMap fun (s,i) =>
-    if i < decl.args.length && s.live then none else some s!"let mut v{i}: u64 = 0;"
+    if i < decl.args.length && s.live then none
+    else if let some literal := s.byteLiteral then
+      some (s!"let mut v{i}: &[u8] = &[" ++ String.intercalate ", " (literal.data.toList.map toString) ++ "];")
+    else some s!"let mut v{i}: u64 = 0;"
   let (name,ty,result) : String × String × (Bool → String) := match fn with
     | .entry outputs =>
       ("pub fn evaluate", "Option<" ++ tuple (outputs.map fun _ => "u64") ++ ">",

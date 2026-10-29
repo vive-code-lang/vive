@@ -13,8 +13,7 @@ def written (ok : Bool) : Op → Option (List Nat)
 
 /-- The success footprint covers writes on either return edge. Unknown writes
     or passing the slot to another call prevent this certificate. -/
-def untouched (i : Nat) (op : Op) :=
-  (Range.writtenSlots true op).any fun changed => !changed.contains i
+def untouched (i : Nat) (op : Op) := Range.preservesSlot i op
 
 def keeps (i : Nat) : Instr → Bool
   | .step op .. => untouched i op

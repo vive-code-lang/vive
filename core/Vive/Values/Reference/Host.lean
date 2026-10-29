@@ -51,7 +51,7 @@ def runOpaqueObserved (p : Checked) (name : String) (inputs : Reference.Slots)
   unless inputs.size == proc.decl.args.length do throw "opaque reference entry arity mismatch"
   for (slot, i) in proc.decl.args.zipIdx do
     unless inputs[i]!.isSome == slot.live do throw s!"opaque reference entry occupancy mismatch at {slot.name}"
-  let (stop, mem) ← exec p policy fuel (frame proc inputs) [] {}
+  let (stop, mem) ← exec p policy fuel (frame proc inputs) [] { regions := p.byteData.map ByteArray.mk }
   match stop with
   | .returned ok slots => return ⟨ok, slots, mem.hostReleased, mem.attempts, mem.held⟩
   | .fault message => throw message
@@ -78,7 +78,7 @@ def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
     (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result (RunReport × Array ByteArray) := do
   unless entry.inputCount == inputs.length do throw s!"value entry expects {entry.inputCount} input(s)"
   let mut args := #[]
-  let mut regions := #[]
+  let mut regions := entry.program.byteData.map ByteArray.mk
   let mut remaining := inputs
   for slot in entry.proc.decl.args do
     if slot.live then
@@ -99,7 +99,9 @@ def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
       pure (true, words, none)
     | .returned false _ => pure (false, [], none)
     | .fault message => pure (false, [], some message)
-  return (⟨ok, words, mem.attempts, mem.owners, mem.released, mem.held, fault⟩, mem.regions)
+  let hostRegions := if entry.program.byteData.isEmpty then mem.regions
+    else mem.regions.extract entry.program.byteData.size mem.regions.size
+  return (⟨ok, words, mem.attempts, mem.owners, mem.released, mem.held, fault⟩, hostRegions)
 
 /-- Run a public entry on host values. Returned regions follow byte-input order. -/
 def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)
