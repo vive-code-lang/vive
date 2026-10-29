@@ -12,7 +12,7 @@ def main (args : List String) : IO Unit := do
     let buf : ByteArray := ⟨Array.replicate ((4*n+4)*8) 255⟩
     let inputs := .mutbytes buf :: [n,order,mask,halt].map (fun v => HostInput.word v.toUInt64)
     let policy : RunPolicy := { denyAttempt := if denied==999 then none else some denied }
-    let proc := if which==0 then "map_case" else "set_case"
+    let proc := if which==0 then "map_case" else if which==1 then "set_case" else "held_case"
     let (r,images) ← IO.ofExcept (runHostObserved p proc inputs 2000000 policy)
     let mut bytes := ByteArray.empty
     for v in events do
@@ -23,4 +23,4 @@ def main (args : List String) : IO Unit := do
         r.elementsHeld == 0 && r.ownersCreated == r.ownersReleased.size && images.map ByteArray.data == #[expected] do
       throw (IO.userError s!"tree {nums.take 7}: {repr r}")
     count := count+1
-  IO.println s!"{count} complete ordered map/set retain traces"
+  IO.println s!"{count} complete ordered retain traces"

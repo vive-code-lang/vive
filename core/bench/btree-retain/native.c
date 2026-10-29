@@ -19,6 +19,10 @@ int main(void) {
         for (size_t i=used+1;i<=cap;++i) assert(image[i]==UINT64_MAX);
         printf("%u %u", attempts, ok);
         for (size_t i=0;i<used;++i) printf(" %"PRIu64, image[i+1]);
+#ifdef HELD
+        printf(" |");
+        for (unsigned i=0;i<n_events;++i) printf(" %u:%"PRIu64, events[i].attempt, events[i].head);
+#endif
         putchar('\n');
         free(image);
     }
