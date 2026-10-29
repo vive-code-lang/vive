@@ -14,6 +14,8 @@ The source declaration `private foreign trusted transfer nounwind` exposes a uni
 
 Against the word-only compiler baseline, the generic compiler admitted ten controls and rejected fourteen misuses, including an affine payload sent indirectly from a worker, a forged private cursor and a read after close. The earlier word-channel suite retained 114 checked calls per profile, two concurrently resident channel instances, six cancellation controls across both profiles, and 36 reference outcomes. Seven existing exports emitted identical C to the word-only implementation. All fourteen matched Clang 18 objects were byte-identical at `-O3` and `-Oz`. The checked word-session object contained 973 and 1,382 bytes of text, respectively. These are object-size measurements.
 
+The [reference join proof](../../../Vive/Values/Reference/ParallelReturn.lean) uses the disjoint capture lists checked by `Parallel.site`. Each worker can replace, retain or consume its own slot on either ordinary exit. Applying the actual frame moves and return writes in either order produces the same complete caller frame, and each publication preserves the sibling’s captured slots. A rejected dispatch takes the unstarted edge with the original slots, stack and memory. This result concerns frame custody. The channel’s mutex, thread scheduling and external effects have separate implementations.
+
 ## Reproduction
 
 From `core/`, with Lean 4.19, Rust and Clang 18 installed:
