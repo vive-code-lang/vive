@@ -62,4 +62,39 @@ unit groups cover the frozen refusals, exact header comparison, branch/binding
 permutations, semantic rename, provider discovery, legacy membership and finite
 budgets. A 256-slot frame is accepted and the next slot rejects. The label prepass
 visits shared bodies once; expansion still rejects over-budget continuations.
-Native qualification and complete qualified-source counts are the next gates.
+Native qualification and complete qualified-source counts now follow below.
+
+## Qualified observations and remaining cost
+
+At matching source/tools `f8d31668`, inferred/explicit clients each pass
+6 Reference/36 native observations plus 12/12 policy controls; generation passes
+8/48 plus 24/24; both ambient outcomes pass 6/36 plus 12/12. Actual provider edits
+pass 24 query/check receipts, eight source refusals and ten repaired contracts
+across both engines. Forced callee exits pass 30/180 plus 14/14 controls.
+These receipts reconstruct every original independent observation losslessly.
+
+The separate native ordering receiver at `3b14c3ce` passes 4 Reference/12 native
+cases plus 1/3 wrong-value controls, including the deliberately changed interface
+after a crossing rename. Distinct nested outcomes pass 5/15 plus 2/6 controls:
+`[7,11]` on nested success, `[13,19]` on nested refusal while the outer call
+succeeds. Binding permutations preserve those values. Initial refusal preserves
+the native `[17,29]` sentinels. Swaps on either nested outcome are independently
+detected. These are selected finite observations, not a compiler proof.
+
+All receipts are retained under `docs/spec/results/surface-result-row-*.json`.
+The unchanged accounting at `2ff7f76c` measures:
+
+| Client | Surface / Core tokens | Reduction factor |
+| --- | --- | --- |
+| Inferred | 48 / 103 | 2.15x |
+| Explicit | 59 / 103 | 1.75x |
+| Generation | 65 / 134 | 2.06x |
+| Ambient | 62 / 124 | 2.00x |
+
+Both fixed tokenizers agree. Provider-inclusive ratios are about 0.955–0.969;
+selected-context ratios about 0.922–0.942. The aggregate/whole-agent gate remains
+open, and this is not a stopping point. The next candidate can test whether
+repeated nested `core.` qualifiers are redundant inside an operation already
+bound to one checked provider. Such scoping must be deterministic, retain
+qualified disambiguation and all metadata checks, and earn its own independent
+execution and count receipts. It is not part of this implemented row profile.

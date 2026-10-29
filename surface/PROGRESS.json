@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "named-results-qualified-source-cost-gate-fails",
-    "summary": "Explicit named results preserve legacy membership and independent runtime observations, but all four client counts fail minimum2x. Keep this correctness control and compare less repetitive result declarations before public admission.",
+    "status": "canonical-row-qualified-continue-efficiency",
+    "summary": "Canonical result rows preserve membership and independent native behavior. Three preferred clients reach2x locally, explicit bindings do not; shared context and whole-agent gates remain open. Continue deterministic provider scoping and larger clients.",
     "paths": [
       "surface/compiler/operation_trees.py",
       "surface/tests/operations/settlement",
@@ -305,9 +305,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Compare less repetitive result declarations against the now-qualified named correctness control",
-      "Compare compact result declaration alternatives; preserve old membership, complete custody and stable typed outputs",
-      "Qualify and recount the chosen candidate with identical source/context controls before a paired admission edition; paid cohort remains stopped"
+      "Freeze and qualify nested provider scoping without hidden resolution or reduced resource duties",
+      "Retain explicit/header/positional controls and recount complete costs after actual execution",
+      "Plan broader useful clients and public integration while Core owns the next paired edition; paid authoring stays stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -369,7 +369,7 @@
       ],
       "public_source_admitted": false,
       "review": "Read-only Claude Opus5.5 max; recommendations evaluated in the guide, no proof or blanket adoption",
-      "paired_paths": "Surface owns paired SPEC/HTML, compatibility/CHANGES and atlas paths after Core D56/C55 handback. Preserve reviewed source663bb0b0; Core implementation stays with Jeff.",
+      "paired_paths": "Returned to Core for the exact immutable-bytes descriptor edition after provider-edit checkpoint57629b22. Core acknowledged ownership; do not edit paired specs/HTML/compatibility/CHANGES or atlas until handback.",
       "refusal_followup": {
         "source_and_tools": "e5767a163fc5593c506cd696abeb0c4b7d6029ed",
         "report": "docs/spec/results/surface-nested-operation-refusals.json",
@@ -483,6 +483,28 @@
           "forced_reference": 30,
           "forced_native": 180,
           "forced_mutants_each": 14
+        },
+        "canonical_row": {
+          "implementation": "efcc570b",
+          "frozen_corpus": "91b2262f",
+          "source_and_tools": "f8d31668",
+          "ordering_source_and_tools": "3b14c3ce",
+          "runtime_report": "docs/spec/results/surface-result-row-runtime.json",
+          "provider_report": "docs/spec/results/surface-result-row-edits.json",
+          "refusal_report": "docs/spec/results/surface-result-row-refusals.json",
+          "ordering_report": "docs/spec/results/surface-result-row-order.json",
+          "distinct_branch_report": "docs/spec/results/surface-result-row-branches.json",
+          "costs": "docs/spec/results/surface-result-row-counts.json",
+          "client_factors": [
+            2.146,
+            1.746,
+            2.062,
+            2.0
+          ],
+          "aggregate_gate": false,
+          "whole_agent_cost": "unmeasured",
+          "public_admission": false,
+          "next": "Deterministic nested provider scoping, then broader clients and integration; keep improving beyond2x."
         }
       }
     }

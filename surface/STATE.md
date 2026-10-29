@@ -50,7 +50,7 @@ candidate can reorder the same source. Public behavior remains unchanged.
 Next compare an explicit result-frame/named-value design, preserving legacy
 returns and independent native ordering controls. Then improve complete selected
 context and broader clients. Do not adopt spelling from the fragment ratio. Paid authoring stays
-stopped. Core handed paired spec/atlas paths back after D56/C55 (`680df9f5`); Surface now owns them, preserving reviewed source inventory `663bb0b0`. Incoming
+stopped. Core handed paired spec/atlas paths back after D56/C55 (`680df9f5`); that completed handback preserved reviewed source inventory `663bb0b0`. The newer ownership transfer is recorded below. Incoming
 Deque retention preserves its separate destruction-order limits; MACE and Deque
 work are merged without claiming their peer measurements as local replay.
 The later duplex-session handoff (`0da04a67`) remains a distinct future connector:
@@ -81,6 +81,22 @@ must remove repeated result notation without silently changing membership or
 hiding context costs. Fresh provider edits at `5f28c8eb` now pass 24 actual query/check receipts and
 eight source refusals; actual callee refusal bodies pass 30 Reference/180 native
 plus 14/14 policy controls. The next spelling must repeat these gates. Paid authoring remains stopped.
+
+The [canonical row](tests/operations/settlement/nested/source/row/README.md)
+is now an isolated implemented alternative (`efcc570b`), with complete runtime,
+provider-edit and forced-exit receipts at `f8d31668`. Independent ordering at
+`3b14c3ce` also observes distinct values on both nested outcomes and semantic
+label renames. Counts at `2ff7f76c` are 2.15x inferred, 1.75x explicit, 2.06x
+generation and 2.00x ambient. These do not establish the aggregate or whole-agent
+gate. Continue with deterministic provider scoping and larger useful clients;
+do not settle at the best local ratio. Public nested admission remains closed.
+
+**Shared path ownership changed:** both paired specs, generated HTML,
+compatibility/CHANGES and atlas/reader paths are back with Core for exact
+immutable-bytes descriptor witnesses. Parent and projected descriptors remain
+distinct. Do not rebuild or edit those paths until Core returns them. Surface's
+new source profiles and reports stay under its own scope; preserve incoming
+Core commits and review the published edition before claiming a connector.
 
 ### Earlier internal-plan checkpoints
 
