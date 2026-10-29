@@ -136,6 +136,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     (faulty.contains proc) fixedReads fpEnvironment (inputsByName[proc]?.getD []) concurrent
   let types ← layout.emit p
   let sections ← Native.emitWorkers p layout names faulty fpEnvironment workers inputsByName inlineRoot
+    (admittedByteLoans := true)
   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue

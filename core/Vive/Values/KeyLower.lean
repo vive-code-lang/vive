@@ -1,18 +1,13 @@
 import Vive.Values.Check
 import Vive.Values.KeyProcedures
+import Vive.Values.KeyLower.SourceGraph
 
 /-! Resolve finite generic instances and derive key operations before either
     execution or native rendering. The ordinary checker validates generated
     procedure bodies with the same instruction and ownership rules as source. -/
 namespace Vive.Values
 
-private def procedure (p : Checked) (name : String) : Result CheckedProc :=
-  (p.findProc? name).elim (.error s!"unknown procedure '{name}'") .ok
-
-private def instances (p : Checked) (entry : String) : Result (List ProcInstance) :=
-  (ProcInstance.mk entry []).reachableFrom fun at_ => do
-    let proc ← procedure p at_.name
-    proc.calleesAt (proc.decl.params.zip at_.types)
+open KeyLower (procedure instances keyOperand? concreteInstances sourceGraph?)
 
 private partial def request (p : Checked) (seen : List (Keys.Kind × Ty)) (kind : Keys.Kind) (t : Ty) :
     Result (List (Keys.Kind × Ty)) := do
@@ -39,14 +34,6 @@ private def kindName : Keys.Kind → String
   | .fold => "fold" | .hash => "hash" | .equal => "equal" | .compare => "compare" | .compareRef => "compare_ref" | .equalRef => "equal_ref"
 
 private def blockName (pc : Nat) := "block_" ++ toString pc
-
-private def keyOperand? : Instr → Option (Keys.Kind × Nat)
-  | .step (.hashRef _ key) .. => some (.hashRef, key)
-  | .step (.hash _ key) .. => some (.hash, key)
-  | .step (.equal key _) .. => some (.equal, key)
-  | .step (.compareKeys _ key _) .. => some (.compare, key)
-  | .step (.relateRefs relation _ key _) .. => some (.ofRef relation, key)
-  | _ => none
 
 private def Keys.Kind.isBorrowedOp : Keys.Kind → Bool
   | .hashRef | .equalRef | .compareRef => true
@@ -140,11 +127,6 @@ private def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt 
     labels := labels.reverse
     body := body }
 
-private def concreteInstances (p : Checked) (entry : String) : Result (List ProcInstance) := do
-  let root ← procedure p entry
-  unless root.decl.params.isEmpty do throw "execution requires a concrete entry procedure"
-  instances p entry
-
 private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
     (keepConcrete : Bool) : Result Checked := do
   let mut requests := []
@@ -203,21 +185,6 @@ private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstan
     key procedures. A reference caller can keep executable source bodies. -/
 def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Checked := do
   lowerInstances p entry (← concreteInstances p entry) keepConcrete
-
-private def sourceGraph? (p : Checked) (all : List ProcInstance) : Result (Option Checked) := do
-  let mut reversed := []
-  for inst in all do
-    if !inst.types.isEmpty then return none
-    let proc ← procedure p inst.name
-    let d := proc.decl
-    if !d.params.isEmpty || d.byteMap.isSome || d.tabulate.isSome ||
-        !d.valueInputs.isEmpty || proc.code.any (fun ins => (keyOperand? ins).isSome) then
-      return none
-    reversed := proc :: reversed
-  let procs := reversed.reverse
-  for proc in procs do
-    unless ← proc.allReachable do return none
-  return some {p with procs}
 
 /-- Check the source once. A closed graph of ordinary concrete procedures
     keeps its lexical identities, checked slots, PCs and unwind lists when

@@ -1,0 +1,73 @@
+{
+ "completed": true,
+ "counts": {
+  "raw-16384": 9,
+  "raw-793808": 9,
+  "complete-film": 9
+ },
+ "cohort_ticks": {
+  "cpu66": {
+   "ticks": 235,
+   "idle": 0
+  },
+  "cpu67": {
+   "ticks": 236,
+   "idle": 236
+  }
+ },
+ "cohort_worker_fraction": 0.9976373382308344,
+ "median": {
+  "raw-16384": {
+   "stock": {
+    "wall_ns": 3378804,
+    "child_ns": 3095000,
+    "worker_ns": 3365000
+   },
+   "prior": {
+    "wall_ns": 3957393,
+    "child_ns": 3666000,
+    "worker_ns": 3941000
+   },
+   "selected": {
+    "wall_ns": 3695198,
+    "child_ns": 3415000,
+    "worker_ns": 3683000
+   }
+  },
+  "raw-793808": {
+   "stock": {
+    "wall_ns": 23839194,
+    "child_ns": 20028000,
+    "worker_ns": 23826000
+   },
+   "prior": {
+    "wall_ns": 48787876,
+    "child_ns": 46102000,
+    "worker_ns": 48694000
+   },
+   "selected": {
+    "wall_ns": 38462118,
+    "child_ns": 34678000,
+    "worker_ns": 38309000
+   }
+  },
+  "complete-film": {
+   "stock": {
+    "wall_ns": 29435954,
+    "child_ns": 25282000,
+    "worker_ns": 29424000
+   },
+   "prior": {
+    "wall_ns": 54847456,
+    "child_ns": 52152000,
+    "worker_ns": 54756000
+   },
+   "selected": {
+    "wall_ns": 44288801,
+    "child_ns": 40169000,
+    "worker_ns": 44164000
+   }
+  }
+ },
+ "negative": 0
+}
