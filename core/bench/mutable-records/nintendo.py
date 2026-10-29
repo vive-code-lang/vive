@@ -100,9 +100,9 @@ for origin in ("official","git"):
             return [l for l in lines if l.startswith(("before ","after ","open=","format=","decoder-open=","packet="))]
         assert observable(output)==observable(original),(key,observable(output),observable(original))
         wire=[l for l in output if l.startswith("xatu-borrowed")]
-        assert len(wire)==1,(key,output)
+        assert len(wire)==len(case["physical"]),(key,output,case["physical"])
         cases[key]=dict(argc=list(map(str,args)),status=st,original=str(base),packet=(folder/"actual.pkt").stat().st_size,
-                        pcm=(folder/"actual.pcm").stat().st_size,wire=wire[0])
+                        pcm=(folder/"actual.pcm").stat().st_size,wire=wire)
 report=dict(source=run(["git","-C",here,"rev-parse","HEAD"]).strip(),issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
             checked=checked,frontend="noescape foreign leaf with module-scoped grant",cases=cases)
 (out/"qualification.json").write_text(json.dumps(report,indent=2)+"\n")
