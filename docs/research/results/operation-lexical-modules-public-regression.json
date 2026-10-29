@@ -1,0 +1,27 @@
+{
+  "status": "passed",
+  "source_and_tools": "e40c443ca1fe95671664004f136493acbe1d12f5",
+  "profiles": [
+    {
+      "profile": "public",
+      "base_report": "docs/spec/results/nested-public/tools.json",
+      "update_legacy_source": true
+    },
+    {
+      "profile": "generation",
+      "base_report": "docs/spec/results/nested-public/generation.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "forced",
+      "base_report": "docs/spec/results/nested-public/forced.json",
+      "update_legacy_source": false
+    },
+    {
+      "profile": "boundary",
+      "base_report": "docs/research/results/operation-composition-public-boundaries.json",
+      "update_legacy_source": false
+    }
+  ],
+  "limits": "Four actual public receiver replays after Core call-resolver extraction and internal lexical module integration. Normalized commands/observations differ only in source/tool pins; lexical public admission remains closed."
+}

@@ -1,0 +1,4062 @@
+{
+  "status": "passed",
+  "format": "lossless normalized module-route replay",
+  "base_report": "docs/research/results/operation-lexical-direct.json",
+  "profiles": [
+    {
+      "profile": "selector",
+      "base_profile": "selector",
+      "contract_fields": {
+        "admission": "experimental-private-lexical-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer"
+      },
+      "replace_top_level": {
+        "source_revision": "e40c443ca1fe95671664004f136493acbe1d12f5",
+        "core_tools_built_from": "e40c443ca1fe95671664004f136493acbe1d12f5",
+        "route": "opt-in module graph; default CLI remains closed",
+        "module_profile": "experimental-private-lexical-continuation",
+        "module_snapshot": {
+          "api": {
+            "profile": "scalar-0",
+            "module": "lexical",
+            "domains": {},
+            "functions": {},
+            "fingerprint": "918b40c116865f7560eabeca07eb3f582f66d0202598a6d460bb9e73de47f471"
+          },
+          "contexts": {
+            "structured": {
+              "profile": "scalar-0",
+              "revision": "2faeee33079c32e1bee6e2b7c7c7a618d3127228",
+              "validation": "surface-check-passed",
+              "module": "lexical",
+              "entry": "finish",
+              "functions": {
+                "finish": {
+                  "public": false,
+                  "experimental": true,
+                  "source_form": "explicit-input lexical control",
+                  "source_target": "core.target_first",
+                  "bound_literals": {
+                    "value": 0
+                  },
+                  "extra_inputs": [
+                    {
+                      "name": "ack",
+                      "operation": "late_ack",
+                      "formal": "notice",
+                      "anchor": "slot"
+                    }
+                  ],
+                  "result_fields": [
+                    "identity",
+                    "kind",
+                    "payload",
+                    "receipt"
+                  ],
+                  "roles": [
+                    {
+                      "name": "slot",
+                      "core_type": "slice<word>",
+                      "anchor": null,
+                      "entry": true,
+                      "ok": true,
+                      "err": true
+                    },
+                    {
+                      "name": "both",
+                      "core_type": "Read<Both>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "notice",
+                      "core_type": "Receipt<Target>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "ack",
+                      "core_type": "Receipt<Ack>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "identity",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "kind",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "payload",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "receipt",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    }
+                  ],
+                  "ordinary_exits": {
+                    "ok": [
+                      "slot",
+                      "identity",
+                      "kind",
+                      "payload",
+                      "receipt"
+                    ],
+                    "err": [
+                      "slot"
+                    ]
+                  },
+                  "resolved_calls": [
+                    {
+                      "path": [],
+                      "operation": "target_first",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "both",
+                          "actual": "both",
+                          "core_type": "Read<Both>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": true
+                        },
+                        {
+                          "formal": "notice",
+                          "actual": "notice",
+                          "core_type": "Receipt<Target>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "value",
+                          "actual": "value",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {
+                        "value": 0
+                      },
+                      "ambient_before": [
+                        "ack"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "ack",
+                          "data",
+                          "late",
+                          "slot"
+                        ],
+                        "err": [
+                          "ack",
+                          "both",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0
+                      ],
+                      "operation": "late_ack",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": true
+                        },
+                        {
+                          "formal": "notice",
+                          "actual": "ack",
+                          "core_type": "Receipt<Ack>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "done",
+                          "actual": "done",
+                          "core_type": "Settled",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [
+                        "data"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "data",
+                          "done",
+                          "slot"
+                        ],
+                        "err": [
+                          "data",
+                          "late",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0
+                      ],
+                      "operation": "recycle",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "done",
+                          "actual": "done",
+                          "core_type": "Settled",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "next",
+                          "actual": "next",
+                          "core_type": "Ready",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [
+                        "data"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "data",
+                          "next",
+                          "slot"
+                        ],
+                        "err": [
+                          "data",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0,
+                        "ok",
+                        0
+                      ],
+                      "operation": "on_ready",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "next",
+                          "actual": "next",
+                          "core_type": "Ready",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0,
+                        "err",
+                        0
+                      ],
+                      "operation": "on_retired",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "err",
+                        0
+                      ],
+                      "operation": "on_late",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "err",
+                        0
+                      ],
+                      "operation": "on_pending",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "both",
+                          "actual": "both",
+                          "core_type": "Read<Both>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "ack",
+                          "actual": "ack",
+                          "core_type": "Receipt<Ack>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    }
+                  ],
+                  "limits": "Private source experiment; no public admission, stored outcome, provider-behavior freshness or host grant.",
+                  "admission": "experimental-private-lexical-continuation",
+                  "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+                  "body": "private lexical operation continuations",
+                  "declaration": "finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\n  late_ack(notice:ack) {\n    recycle() {\n      return on_ready();\n    } else {\n      return on_retired();\n    }\n  } else {\n    return on_late();\n  }\n} else {\n  return on_pending();\n}"
+                }
+              },
+              "callers": [],
+              "omitted_functions": 0,
+              "boundaries": {
+                "signatures": "complete ordinary exit roles, not behavior summaries",
+                "custody": "exact declared anchors and branch roles; no runtime event authentication",
+                "core_admission": "not-run",
+                "revision": "source bytes only; compiler and libraries unbound"
+              }
+            },
+            "source": {
+              "profile": "scalar-0",
+              "revision": "2faeee33079c32e1bee6e2b7c7c7a618d3127228",
+              "validation": "surface-check-passed",
+              "module": "lexical",
+              "entry": "finish",
+              "boundaries": {
+                "signatures": "complete ordinary exit roles, not behavior summaries",
+                "custody": "exact declared anchors and branch roles; no runtime event authentication",
+                "core_admission": "not-run",
+                "revision": "source bytes only; compiler and libraries unbound"
+              },
+              "format": "source",
+              "files": {
+                "candidate.vive": "module lexical;\nfinish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\n  late_ack(notice:ack) {\n    recycle() {\n      return on_ready();\n    } else {\n      return on_retired();\n    }\n  } else {\n    return on_late();\n  }\n} else {\n  return on_pending();\n}\n"
+              },
+              "operation_contracts": {
+                "finish": {
+                  "public": false,
+                  "experimental": true,
+                  "source_form": "explicit-input lexical control",
+                  "source_target": "core.target_first",
+                  "bound_literals": {
+                    "value": 0
+                  },
+                  "extra_inputs": [
+                    {
+                      "name": "ack",
+                      "operation": "late_ack",
+                      "formal": "notice",
+                      "anchor": "slot"
+                    }
+                  ],
+                  "result_fields": [
+                    "identity",
+                    "kind",
+                    "payload",
+                    "receipt"
+                  ],
+                  "roles": [
+                    {
+                      "name": "slot",
+                      "core_type": "slice<word>",
+                      "anchor": null,
+                      "entry": true,
+                      "ok": true,
+                      "err": true
+                    },
+                    {
+                      "name": "both",
+                      "core_type": "Read<Both>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "notice",
+                      "core_type": "Receipt<Target>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "ack",
+                      "core_type": "Receipt<Ack>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "identity",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "kind",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "payload",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "receipt",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    }
+                  ],
+                  "ordinary_exits": {
+                    "ok": [
+                      "slot",
+                      "identity",
+                      "kind",
+                      "payload",
+                      "receipt"
+                    ],
+                    "err": [
+                      "slot"
+                    ]
+                  },
+                  "resolved_calls": [
+                    {
+                      "path": [],
+                      "operation": "target_first",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "both",
+                          "actual": "both",
+                          "core_type": "Read<Both>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": true
+                        },
+                        {
+                          "formal": "notice",
+                          "actual": "notice",
+                          "core_type": "Receipt<Target>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "value",
+                          "actual": "value",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {
+                        "value": 0
+                      },
+                      "ambient_before": [
+                        "ack"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "ack",
+                          "data",
+                          "late",
+                          "slot"
+                        ],
+                        "err": [
+                          "ack",
+                          "both",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0
+                      ],
+                      "operation": "late_ack",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": true
+                        },
+                        {
+                          "formal": "notice",
+                          "actual": "ack",
+                          "core_type": "Receipt<Ack>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "done",
+                          "actual": "done",
+                          "core_type": "Settled",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [
+                        "data"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "data",
+                          "done",
+                          "slot"
+                        ],
+                        "err": [
+                          "data",
+                          "late",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0
+                      ],
+                      "operation": "recycle",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "done",
+                          "actual": "done",
+                          "core_type": "Settled",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "next",
+                          "actual": "next",
+                          "core_type": "Ready",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [
+                        "data"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "data",
+                          "next",
+                          "slot"
+                        ],
+                        "err": [
+                          "data",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0,
+                        "ok",
+                        0
+                      ],
+                      "operation": "on_ready",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "next",
+                          "actual": "next",
+                          "core_type": "Ready",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0,
+                        "err",
+                        0
+                      ],
+                      "operation": "on_retired",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "err",
+                        0
+                      ],
+                      "operation": "on_late",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "err",
+                        0
+                      ],
+                      "operation": "on_pending",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "both",
+                          "actual": "both",
+                          "core_type": "Read<Both>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "ack",
+                          "actual": "ack",
+                          "core_type": "Receipt<Ack>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    }
+                  ],
+                  "limits": "Private source experiment; no public admission, stored outcome, provider-behavior freshness or host grant.",
+                  "admission": "experimental-private-lexical-continuation",
+                  "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+                  "body": "private lexical operation continuations",
+                  "declaration": "finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\n  late_ack(notice:ack) {\n    recycle() {\n      return on_ready();\n    } else {\n      return on_retired();\n    }\n  } else {\n    return on_late();\n  }\n} else {\n  return on_pending();\n}"
+                }
+              },
+              "omitted_functions": 0
+            },
+            "auto": {
+              "profile": "scalar-0",
+              "revision": "2faeee33079c32e1bee6e2b7c7c7a618d3127228",
+              "validation": "surface-check-passed",
+              "module": "lexical",
+              "entry": "finish",
+              "functions": {
+                "finish": {
+                  "public": false,
+                  "experimental": true,
+                  "source_form": "explicit-input lexical control",
+                  "source_target": "core.target_first",
+                  "bound_literals": {
+                    "value": 0
+                  },
+                  "extra_inputs": [
+                    {
+                      "name": "ack",
+                      "operation": "late_ack",
+                      "formal": "notice",
+                      "anchor": "slot"
+                    }
+                  ],
+                  "result_fields": [
+                    "identity",
+                    "kind",
+                    "payload",
+                    "receipt"
+                  ],
+                  "roles": [
+                    {
+                      "name": "slot",
+                      "core_type": "slice<word>",
+                      "anchor": null,
+                      "entry": true,
+                      "ok": true,
+                      "err": true
+                    },
+                    {
+                      "name": "both",
+                      "core_type": "Read<Both>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "notice",
+                      "core_type": "Receipt<Target>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "ack",
+                      "core_type": "Receipt<Ack>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "identity",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "kind",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "payload",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "receipt",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    }
+                  ],
+                  "ordinary_exits": {
+                    "ok": [
+                      "slot",
+                      "identity",
+                      "kind",
+                      "payload",
+                      "receipt"
+                    ],
+                    "err": [
+                      "slot"
+                    ]
+                  },
+                  "resolved_calls": [
+                    {
+                      "path": [],
+                      "operation": "target_first",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "both",
+                          "actual": "both",
+                          "core_type": "Read<Both>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": true
+                        },
+                        {
+                          "formal": "notice",
+                          "actual": "notice",
+                          "core_type": "Receipt<Target>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "value",
+                          "actual": "value",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {
+                        "value": 0
+                      },
+                      "ambient_before": [
+                        "ack"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "ack",
+                          "data",
+                          "late",
+                          "slot"
+                        ],
+                        "err": [
+                          "ack",
+                          "both",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0
+                      ],
+                      "operation": "late_ack",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": true
+                        },
+                        {
+                          "formal": "notice",
+                          "actual": "ack",
+                          "core_type": "Receipt<Ack>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "done",
+                          "actual": "done",
+                          "core_type": "Settled",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [
+                        "data"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "data",
+                          "done",
+                          "slot"
+                        ],
+                        "err": [
+                          "data",
+                          "late",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0
+                      ],
+                      "operation": "recycle",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "done",
+                          "actual": "done",
+                          "core_type": "Settled",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "next",
+                          "actual": "next",
+                          "core_type": "Ready",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [
+                        "data"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "data",
+                          "next",
+                          "slot"
+                        ],
+                        "err": [
+                          "data",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0,
+                        "ok",
+                        0
+                      ],
+                      "operation": "on_ready",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "next",
+                          "actual": "next",
+                          "core_type": "Ready",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0,
+                        "err",
+                        0
+                      ],
+                      "operation": "on_retired",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "err",
+                        0
+                      ],
+                      "operation": "on_late",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "err",
+                        0
+                      ],
+                      "operation": "on_pending",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "both",
+                          "actual": "both",
+                          "core_type": "Read<Both>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "ack",
+                          "actual": "ack",
+                          "core_type": "Receipt<Ack>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    }
+                  ],
+                  "limits": "Private source experiment; no public admission, stored outcome, provider-behavior freshness or host grant.",
+                  "admission": "experimental-private-lexical-continuation",
+                  "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+                  "body": "private lexical operation continuations",
+                  "declaration": "finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\n  late_ack(notice:ack) {\n    recycle() {\n      return on_ready();\n    } else {\n      return on_retired();\n    }\n  } else {\n    return on_late();\n  }\n} else {\n  return on_pending();\n}"
+                }
+              },
+              "callers": [],
+              "omitted_functions": 0,
+              "boundaries": {
+                "signatures": "complete ordinary exit roles, not behavior summaries",
+                "custody": "exact declared anchors and branch roles; no runtime event authentication",
+                "core_admission": "not-run",
+                "revision": "source bytes only; compiler and libraries unbound"
+              }
+            }
+          }
+        }
+      },
+      "emitted_c_equal_bytes": {
+        "baseline": 15929,
+        "hand-core": 15839,
+        "late-refuses": 15994,
+        "mislabel-retirement": 15929,
+        "pending-refuses": 15994,
+        "ready-refuses": 15994,
+        "retired-refuses": 15986,
+        "write-before-target-validation": 16305
+      }
+    },
+    {
+      "profile": "explicit",
+      "base_profile": "explicit",
+      "contract_fields": {
+        "admission": "experimental-private-lexical-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer"
+      },
+      "replace_top_level": {
+        "source_revision": "e40c443ca1fe95671664004f136493acbe1d12f5",
+        "core_tools_built_from": "e40c443ca1fe95671664004f136493acbe1d12f5",
+        "route": "opt-in module graph; default CLI remains closed",
+        "module_profile": "experimental-private-lexical-continuation",
+        "module_snapshot": {
+          "api": {
+            "profile": "scalar-0",
+            "module": "lexical",
+            "domains": {},
+            "functions": {},
+            "fingerprint": "918b40c116865f7560eabeca07eb3f582f66d0202598a6d460bb9e73de47f471"
+          },
+          "contexts": {
+            "structured": {
+              "profile": "scalar-0",
+              "revision": "1d7b17c199543c81db6c06634ec1a99c9a37dec9",
+              "validation": "surface-check-passed",
+              "module": "lexical",
+              "entry": "finish",
+              "functions": {
+                "finish": {
+                  "public": false,
+                  "experimental": true,
+                  "source_form": "explicit-input lexical control",
+                  "source_target": "core.target_first",
+                  "bound_literals": {
+                    "value": 0
+                  },
+                  "extra_inputs": [
+                    {
+                      "name": "ack",
+                      "operation": "late_ack",
+                      "formal": "notice",
+                      "anchor": "slot"
+                    }
+                  ],
+                  "result_fields": [
+                    "identity",
+                    "kind",
+                    "payload",
+                    "receipt"
+                  ],
+                  "roles": [
+                    {
+                      "name": "slot",
+                      "core_type": "slice<word>",
+                      "anchor": null,
+                      "entry": true,
+                      "ok": true,
+                      "err": true
+                    },
+                    {
+                      "name": "both",
+                      "core_type": "Read<Both>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "notice",
+                      "core_type": "Receipt<Target>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "ack",
+                      "core_type": "Receipt<Ack>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "identity",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "kind",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "payload",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "receipt",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    }
+                  ],
+                  "ordinary_exits": {
+                    "ok": [
+                      "slot",
+                      "identity",
+                      "kind",
+                      "payload",
+                      "receipt"
+                    ],
+                    "err": [
+                      "slot"
+                    ]
+                  },
+                  "resolved_calls": [
+                    {
+                      "path": [],
+                      "operation": "target_first",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "both",
+                          "actual": "both",
+                          "core_type": "Read<Both>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": true
+                        },
+                        {
+                          "formal": "notice",
+                          "actual": "notice",
+                          "core_type": "Receipt<Target>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "value",
+                          "actual": "value",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {
+                        "value": 0
+                      },
+                      "ambient_before": [
+                        "ack"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "ack",
+                          "data",
+                          "late",
+                          "slot"
+                        ],
+                        "err": [
+                          "ack",
+                          "both",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0
+                      ],
+                      "operation": "late_ack",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": true
+                        },
+                        {
+                          "formal": "notice",
+                          "actual": "ack",
+                          "core_type": "Receipt<Ack>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "done",
+                          "actual": "done",
+                          "core_type": "Settled",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [
+                        "data"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "data",
+                          "done",
+                          "slot"
+                        ],
+                        "err": [
+                          "data",
+                          "late",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0
+                      ],
+                      "operation": "recycle",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "done",
+                          "actual": "done",
+                          "core_type": "Settled",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "next",
+                          "actual": "next",
+                          "core_type": "Ready",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [
+                        "data"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "data",
+                          "next",
+                          "slot"
+                        ],
+                        "err": [
+                          "data",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0,
+                        "ok",
+                        0
+                      ],
+                      "operation": "on_ready",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "next",
+                          "actual": "next",
+                          "core_type": "Ready",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0,
+                        "err",
+                        0
+                      ],
+                      "operation": "on_retired",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "err",
+                        0
+                      ],
+                      "operation": "on_late",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "err",
+                        0
+                      ],
+                      "operation": "on_pending",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "both",
+                          "actual": "both",
+                          "core_type": "Read<Both>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "ack",
+                          "actual": "ack",
+                          "core_type": "Receipt<Ack>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    }
+                  ],
+                  "limits": "Private source experiment; no public admission, stored outcome, provider-behavior freshness or host grant.",
+                  "admission": "experimental-private-lexical-continuation",
+                  "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+                  "body": "private lexical operation continuations",
+                  "declaration": "finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\n  late_ack(notice:ack) {\n    recycle() {\n      on_ready() { return ok(kind,payload,identity,receipt); } else { return err(); }\n    } else {\n      on_retired() { return ok(kind,payload,identity,receipt); } else { return err(); }\n    }\n  } else {\n    on_late() { return ok(kind,payload,identity,receipt); } else { return err(); }\n  }\n} else {\n  on_pending() { return ok(kind,payload,identity,receipt); } else { return err(); }\n}"
+                }
+              },
+              "callers": [],
+              "omitted_functions": 0,
+              "boundaries": {
+                "signatures": "complete ordinary exit roles, not behavior summaries",
+                "custody": "exact declared anchors and branch roles; no runtime event authentication",
+                "core_admission": "not-run",
+                "revision": "source bytes only; compiler and libraries unbound"
+              }
+            },
+            "source": {
+              "profile": "scalar-0",
+              "revision": "1d7b17c199543c81db6c06634ec1a99c9a37dec9",
+              "validation": "surface-check-passed",
+              "module": "lexical",
+              "entry": "finish",
+              "boundaries": {
+                "signatures": "complete ordinary exit roles, not behavior summaries",
+                "custody": "exact declared anchors and branch roles; no runtime event authentication",
+                "core_admission": "not-run",
+                "revision": "source bytes only; compiler and libraries unbound"
+              },
+              "format": "source",
+              "files": {
+                "candidate.vive": "module lexical;\nfinish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\n  late_ack(notice:ack) {\n    recycle() {\n      on_ready() { return ok(kind,payload,identity,receipt); } else { return err(); }\n    } else {\n      on_retired() { return ok(kind,payload,identity,receipt); } else { return err(); }\n    }\n  } else {\n    on_late() { return ok(kind,payload,identity,receipt); } else { return err(); }\n  }\n} else {\n  on_pending() { return ok(kind,payload,identity,receipt); } else { return err(); }\n}\n"
+              },
+              "operation_contracts": {
+                "finish": {
+                  "public": false,
+                  "experimental": true,
+                  "source_form": "explicit-input lexical control",
+                  "source_target": "core.target_first",
+                  "bound_literals": {
+                    "value": 0
+                  },
+                  "extra_inputs": [
+                    {
+                      "name": "ack",
+                      "operation": "late_ack",
+                      "formal": "notice",
+                      "anchor": "slot"
+                    }
+                  ],
+                  "result_fields": [
+                    "identity",
+                    "kind",
+                    "payload",
+                    "receipt"
+                  ],
+                  "roles": [
+                    {
+                      "name": "slot",
+                      "core_type": "slice<word>",
+                      "anchor": null,
+                      "entry": true,
+                      "ok": true,
+                      "err": true
+                    },
+                    {
+                      "name": "both",
+                      "core_type": "Read<Both>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "notice",
+                      "core_type": "Receipt<Target>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "ack",
+                      "core_type": "Receipt<Ack>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "identity",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "kind",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "payload",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "receipt",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    }
+                  ],
+                  "ordinary_exits": {
+                    "ok": [
+                      "slot",
+                      "identity",
+                      "kind",
+                      "payload",
+                      "receipt"
+                    ],
+                    "err": [
+                      "slot"
+                    ]
+                  },
+                  "resolved_calls": [
+                    {
+                      "path": [],
+                      "operation": "target_first",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "both",
+                          "actual": "both",
+                          "core_type": "Read<Both>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": true
+                        },
+                        {
+                          "formal": "notice",
+                          "actual": "notice",
+                          "core_type": "Receipt<Target>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "value",
+                          "actual": "value",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {
+                        "value": 0
+                      },
+                      "ambient_before": [
+                        "ack"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "ack",
+                          "data",
+                          "late",
+                          "slot"
+                        ],
+                        "err": [
+                          "ack",
+                          "both",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0
+                      ],
+                      "operation": "late_ack",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": true
+                        },
+                        {
+                          "formal": "notice",
+                          "actual": "ack",
+                          "core_type": "Receipt<Ack>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "done",
+                          "actual": "done",
+                          "core_type": "Settled",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [
+                        "data"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "data",
+                          "done",
+                          "slot"
+                        ],
+                        "err": [
+                          "data",
+                          "late",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0
+                      ],
+                      "operation": "recycle",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "done",
+                          "actual": "done",
+                          "core_type": "Settled",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "next",
+                          "actual": "next",
+                          "core_type": "Ready",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [
+                        "data"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "data",
+                          "next",
+                          "slot"
+                        ],
+                        "err": [
+                          "data",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0,
+                        "ok",
+                        0
+                      ],
+                      "operation": "on_ready",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "next",
+                          "actual": "next",
+                          "core_type": "Ready",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0,
+                        "err",
+                        0
+                      ],
+                      "operation": "on_retired",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "err",
+                        0
+                      ],
+                      "operation": "on_late",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "err",
+                        0
+                      ],
+                      "operation": "on_pending",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "both",
+                          "actual": "both",
+                          "core_type": "Read<Both>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "ack",
+                          "actual": "ack",
+                          "core_type": "Receipt<Ack>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    }
+                  ],
+                  "limits": "Private source experiment; no public admission, stored outcome, provider-behavior freshness or host grant.",
+                  "admission": "experimental-private-lexical-continuation",
+                  "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+                  "body": "private lexical operation continuations",
+                  "declaration": "finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\n  late_ack(notice:ack) {\n    recycle() {\n      on_ready() { return ok(kind,payload,identity,receipt); } else { return err(); }\n    } else {\n      on_retired() { return ok(kind,payload,identity,receipt); } else { return err(); }\n    }\n  } else {\n    on_late() { return ok(kind,payload,identity,receipt); } else { return err(); }\n  }\n} else {\n  on_pending() { return ok(kind,payload,identity,receipt); } else { return err(); }\n}"
+                }
+              },
+              "omitted_functions": 0
+            },
+            "auto": {
+              "profile": "scalar-0",
+              "revision": "1d7b17c199543c81db6c06634ec1a99c9a37dec9",
+              "validation": "surface-check-passed",
+              "module": "lexical",
+              "entry": "finish",
+              "functions": {
+                "finish": {
+                  "public": false,
+                  "experimental": true,
+                  "source_form": "explicit-input lexical control",
+                  "source_target": "core.target_first",
+                  "bound_literals": {
+                    "value": 0
+                  },
+                  "extra_inputs": [
+                    {
+                      "name": "ack",
+                      "operation": "late_ack",
+                      "formal": "notice",
+                      "anchor": "slot"
+                    }
+                  ],
+                  "result_fields": [
+                    "identity",
+                    "kind",
+                    "payload",
+                    "receipt"
+                  ],
+                  "roles": [
+                    {
+                      "name": "slot",
+                      "core_type": "slice<word>",
+                      "anchor": null,
+                      "entry": true,
+                      "ok": true,
+                      "err": true
+                    },
+                    {
+                      "name": "both",
+                      "core_type": "Read<Both>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "notice",
+                      "core_type": "Receipt<Target>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "ack",
+                      "core_type": "Receipt<Ack>",
+                      "anchor": "slot",
+                      "entry": true,
+                      "ok": false,
+                      "err": false
+                    },
+                    {
+                      "name": "identity",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "kind",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "payload",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    },
+                    {
+                      "name": "receipt",
+                      "core_type": "word",
+                      "anchor": null,
+                      "entry": false,
+                      "ok": true,
+                      "err": false
+                    }
+                  ],
+                  "ordinary_exits": {
+                    "ok": [
+                      "slot",
+                      "identity",
+                      "kind",
+                      "payload",
+                      "receipt"
+                    ],
+                    "err": [
+                      "slot"
+                    ]
+                  },
+                  "resolved_calls": [
+                    {
+                      "path": [],
+                      "operation": "target_first",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "both",
+                          "actual": "both",
+                          "core_type": "Read<Both>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": true
+                        },
+                        {
+                          "formal": "notice",
+                          "actual": "notice",
+                          "core_type": "Receipt<Target>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "value",
+                          "actual": "value",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {
+                        "value": 0
+                      },
+                      "ambient_before": [
+                        "ack"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "ack",
+                          "data",
+                          "late",
+                          "slot"
+                        ],
+                        "err": [
+                          "ack",
+                          "both",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0
+                      ],
+                      "operation": "late_ack",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": true
+                        },
+                        {
+                          "formal": "notice",
+                          "actual": "ack",
+                          "core_type": "Receipt<Ack>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "done",
+                          "actual": "done",
+                          "core_type": "Settled",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [
+                        "data"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "data",
+                          "done",
+                          "slot"
+                        ],
+                        "err": [
+                          "data",
+                          "late",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0
+                      ],
+                      "operation": "recycle",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "done",
+                          "actual": "done",
+                          "core_type": "Settled",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "next",
+                          "actual": "next",
+                          "core_type": "Ready",
+                          "anchor": "slot",
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [
+                        "data"
+                      ],
+                      "ordinary_exits": {
+                        "ok": [
+                          "data",
+                          "next",
+                          "slot"
+                        ],
+                        "err": [
+                          "data",
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0,
+                        "ok",
+                        0
+                      ],
+                      "operation": "on_ready",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "next",
+                          "actual": "next",
+                          "core_type": "Ready",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "ok",
+                        0,
+                        "err",
+                        0
+                      ],
+                      "operation": "on_retired",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "ok",
+                        0,
+                        "err",
+                        0
+                      ],
+                      "operation": "on_late",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "data",
+                          "actual": "data",
+                          "core_type": "buffer<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "late",
+                          "actual": "late",
+                          "core_type": "LateAck",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    },
+                    {
+                      "path": [
+                        "err",
+                        0
+                      ],
+                      "operation": "on_pending",
+                      "bindings": [
+                        {
+                          "formal": "slot",
+                          "actual": "slot",
+                          "core_type": "slice<word>",
+                          "anchor": null,
+                          "entry": true,
+                          "ok": true,
+                          "err": true
+                        },
+                        {
+                          "formal": "both",
+                          "actual": "both",
+                          "core_type": "Read<Both>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "ack",
+                          "actual": "ack",
+                          "core_type": "Receipt<Ack>",
+                          "anchor": "slot",
+                          "entry": true,
+                          "ok": false,
+                          "err": false
+                        },
+                        {
+                          "formal": "kind",
+                          "actual": "kind",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "payload",
+                          "actual": "payload",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "identity",
+                          "actual": "identity",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        },
+                        {
+                          "formal": "receipt",
+                          "actual": "receipt",
+                          "core_type": "word",
+                          "anchor": null,
+                          "entry": false,
+                          "ok": true,
+                          "err": false
+                        }
+                      ],
+                      "bound_literals": {},
+                      "ambient_before": [],
+                      "ordinary_exits": {
+                        "ok": [
+                          "identity",
+                          "kind",
+                          "payload",
+                          "receipt",
+                          "slot"
+                        ],
+                        "err": [
+                          "slot"
+                        ]
+                      }
+                    }
+                  ],
+                  "limits": "Private source experiment; no public admission, stored outcome, provider-behavior freshness or host grant.",
+                  "admission": "experimental-private-lexical-continuation",
+                  "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+                  "body": "private lexical operation continuations",
+                  "declaration": "finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {\n  late_ack(notice:ack) {\n    recycle() {\n      on_ready() { return ok(kind,payload,identity,receipt); } else { return err(); }\n    } else {\n      on_retired() { return ok(kind,payload,identity,receipt); } else { return err(); }\n    }\n  } else {\n    on_late() { return ok(kind,payload,identity,receipt); } else { return err(); }\n  }\n} else {\n  on_pending() { return ok(kind,payload,identity,receipt); } else { return err(); }\n}"
+                }
+              },
+              "callers": [],
+              "omitted_functions": 0,
+              "boundaries": {
+                "signatures": "complete ordinary exit roles, not behavior summaries",
+                "custody": "exact declared anchors and branch roles; no runtime event authentication",
+                "core_admission": "not-run",
+                "revision": "source bytes only; compiler and libraries unbound"
+              }
+            }
+          }
+        }
+      },
+      "emitted_c_equal_bytes": {
+        "baseline": 15929,
+        "hand-core": 15839,
+        "late-refuses": 15994,
+        "mislabel-retirement": 15929,
+        "pending-refuses": 15994,
+        "ready-refuses": 15994,
+        "retired-refuses": 15986,
+        "write-before-target-validation": 16305
+      }
+    }
+  ],
+  "limits": "Actual fresh e40c443c replay through the gated module graph after Core call-resolver extraction. Every command/native observation equals the qualified direct receiver; only revision pins, module-route metadata and actual context snapshots differ. All eight C files per spelling remain identical. Default CLI still rejects both; no physical adapter or public admission."
+}

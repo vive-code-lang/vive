@@ -1,0 +1,28 @@
+{
+  "status": "frozen-before-module-integration",
+  "profile": "experimental-private-lexical-continuation",
+  "positive": ["selector.vive", "explicit-exits.vive"],
+  "scope_refusals": [
+    {"id":"public","prefix":"pub ","code":"S_BODY_SCOPE"},
+    {"id":"domain","prefix":"domain Small=0..4; ","code":"S_BODY_SCOPE"},
+    {"id":"resource","prefix":"resource Handle; ","code":"S_BODY_SCOPE"},
+    {"id":"sum","prefix":"sum Maybe { Nothing, Some(Bool) } ","code":"S_BODY_SCOPE"},
+    {"id":"scalar-neighbor","suffix":"\nother()->Bool { return true; }","code":"S_BODY_SCOPE"},
+    {"id":"legacy-operation-neighbor","suffix":"\nother=core.recycle() { return(next); } else { return(); }","code":"S_BODY_SCOPE"},
+    {"id":"import","prefix":"import dependency; ","files":{"dependency.vive":"module dependency;"},"code":"S_BODY_SCOPE"},
+    {"id":"core-import-alias","prefix":"import dependency as core; ","files":{"dependency.vive":"module dependency;"},"code":"S_BODY_SCOPE"},
+    {"id":"second-lexical","extra_lexical":"other","code":"S_BODY_SCOPE"},
+    {"id":"duplicate-lexical","extra_lexical":"finish","code":"S_DUPLICATE"}
+  ],
+  "import_refusals": [
+    {"id":"direct-private-import","entry":"module entry; import dependency; pub main()->Bool { return true; }","code":"S_OPERATION"},
+    {"id":"private-forwarding","entry":"module entry; import dependency; use=dependency.finish();","code":"S_OPERATION"},
+    {"id":"transitive-private-import","entry":"module entry; import bridge; pub main()->Bool { return true; }","bridge":"module bridge; import dependency;","code":"S_OPERATION"}
+  ],
+  "default_refusal": {"code":"S_SYNTAX","message":"expected ), found (","line":2,"column":27},
+  "missing_provider": "S_LIBRARY",
+  "missing_unit": "S_OPERATION",
+  "public_entry": "S_ENTRY",
+  "stale_source": "S_STALE",
+  "limits": "Internal experimental_lexical gate only; no public CLI flag or admission. Original scalar/forwarding/nested grammar and seventeen isolated source refusals remain controls. Preserve context declaration spans, current source snapshots and private/export/import restrictions."
+}

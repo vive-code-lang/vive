@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "context-row-screen-complete-lexical-admission-review-next",
-    "summary": "D59/C58 unchanged. Direct lexical source and edited providers qualified;72/191tokens is only a local client result. Lossless context rows save23-33% offline; equal Core treatment leaves4.6% complete saving. Public format unchanged; admission/composition review next.",
+    "status": "lexical-module-qualified-review-fixed-public-gate-next",
+    "summary": "Both gated module sources qualified at e40c443c after the Core call-resolver extraction; complete Opus review disposition and636 unit tests pass. Default CLI admission remains closed pending fresh provider/module and normal-tool qualification for D60/C59.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -306,12 +306,13 @@
       "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Review ordinary module admission for explicit lexical inputs and handler exits, preserving existing grammar and private/import boundaries",
-      "Coordinate paired spec handback before public admission; broaden checked handler composition without hiding context/implementation costs"
+      "Qualify source-location review repairs and actual provider edits through the module path on committed matching tools",
+      "Freeze normal CLI acceptance/refusal expectations before enabling lexical admission",
+      "Publish D60/C59 with both readers, reviewed Core inventory and independent native receipts, then continue complete-cost/composition work"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "23dc34ed",
+    "published_checkpoint": "c0b0f720",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -326,7 +327,7 @@
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48
     },
-    "incoming_reconciliation": "Fresh matching tools at044be89f replay both lexical source forms and four public receivers after D59/C58. Every normalized receipt differs only in pins; all eight emitted C files per spelling are byte-identical. Core retains paired specs/atlas and deliberate71d5f752 review of333sources.",
+    "incoming_reconciliation": "e40c443c module receivers and four public suites preserve all earlier normalized observations after Core Arguments extraction; exact source/tool pins retained. Surface now holds paired paths for D60/C59.",
     "selection_qualification": {
       "source": "a2d104185486afcabb5f4b09de73e62f33d141a2",
       "report": "docs/spec/results/surface-query-selection.json",
@@ -708,7 +709,7 @@
       }
     },
     "current_validation": {
-      "full_unit_tests": 617,
+      "full_unit_tests": 626,
       "paired_static": "passed",
       "qualification_source_and_tools": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
       "no_reader_changes": true
@@ -789,7 +790,29 @@
         "public_protocol": false,
         "authoring_trial": false,
         "minimum_gate_established": false
+      },
+      "module_integration": {
+        "proposal": "surface/tests/operations/whole_read/lexical/ADMISSION.md",
+        "corpus": "surface/tests/operations/whole_read/lexical/modules/cases.json",
+        "implementation": "8c8ff01f",
+        "tests": 9,
+        "default_admission": false,
+        "native_module_receiver": "passed",
+        "review": "Read-only Opus5.5/max complete; findings reproduced or explicitly bounded",
+        "source_and_tools": "e40c443ca1fe95671664004f136493acbe1d12f5",
+        "report": "docs/research/results/operation-lexical-modules.json",
+        "public_regression": "docs/research/results/operation-lexical-modules-public-regression.json",
+        "review_disposition": "surface/tests/operations/whole_read/lexical/modules/REVIEW.md",
+        "full_unit_tests": 636
       }
+    },
+    "shared_spec_ownership": {
+      "owner": "Shahzad/Codex",
+      "handoff_message": "1565262644649271367",
+      "ack_message": "1565266250022658079",
+      "current_edition": "D59/C58",
+      "next_edition": "D60/C59",
+      "status": "handed-back-for-qualified-lexical-admission"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

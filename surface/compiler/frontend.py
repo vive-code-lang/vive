@@ -184,6 +184,7 @@ class Function:
     forwarding: Forwarding | None = None
     core_target: CoreTarget | None = None
     module_only: bool = False
+    lexical: object | None = None
 
 
 RESERVED = set('module import pub domain type record sum resource interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
@@ -192,7 +193,7 @@ PRECEDENCE = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4,
 
 
 class Parser:
-    def __init__(self, source, *, allow_imports=False, source_name=None, experimental_nested=False):
+    def __init__(self, source, *, allow_imports=False, source_name=None, experimental_nested=False, experimental_lexical=False):
         try:
             self.tokens = lex(source)
         except Diagnostic as error:
@@ -203,6 +204,7 @@ class Parser:
         self.pos, self.depth = 0, 0
         self.allow_imports = allow_imports
         self.experimental_nested = experimental_nested
+        self.experimental_lexical = experimental_lexical
         self.imports, self.public, self.declaration_tokens = [], set(), {}
         self.sums = {}
         self.sum_tokens = {}
@@ -333,6 +335,10 @@ class Parser:
                     fail('S_UNSUPPORTED', 'generic declarations are outside scalar-0', self.token)
                 if self.accept('='):
                     obj = self.forwarding(start, name, public)
+                elif self.experimental_lexical and self.allow_imports and self.lexical_header():
+                    from .operation_lexical_source import parse_declaration
+                    declaration = parse_declaration(self, module, name, start=start)
+                    obj = Function(name.text, name, public, [], None, None, lexical=declaration)
                 else:
                     self.take('(')
                     params, modes, annotations = [], {}, {}
@@ -381,6 +387,15 @@ class Parser:
         if not functions and not self.allow_imports:
             fail('S_ENTRY', 'module has no function', self.token)
         return module, domains, functions
+
+    def lexical_header(self):
+        """Only a balanced outer header followed by '=' selects this grammar."""
+        if self.token.text != '(': return False
+        depth = 0
+        for index in range(self.pos, len(self.tokens) - 1):
+            depth += (self.tokens[index].text == '(') - (self.tokens[index].text == ')')
+            if depth == 0: return self.tokens[index + 1].text == '='
+        return False
 
     def forwarding(self, start, name, public):
         if not self.allow_imports:
