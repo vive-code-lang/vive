@@ -5,15 +5,17 @@ import Vive.Values.RangeHistory
 namespace Vive.Values.FixedBytes
 open Reference
 
-private def Valid (view : Nat) (f : Facts) (s : Slots) : Prop :=
-  f.minimum ≤ Range.extent s view ∧
-  ∀ j ∈ f.measured, Range.word s j ≤ Range.extent s view
+private structure Valid (view : Nat) (f : Facts) (s : Slots) : Prop where
+  minimum : f.minimum ≤ Range.extent s view
+  room : Margins.Valid f.room fun i k => Range.word s i + k ≤ Range.extent s view
+  lower : Margins.Valid f.lower fun i k => k ≤ Range.word s i
 
-private theorem empty_valid : Valid view {} s := ⟨Nat.zero_le _,by simp⟩
+private theorem empty_valid : Valid view {} s := ⟨Nat.zero_le _,by simp [Margins.Valid],by simp [Margins.Valid]⟩
 
 private theorem intersect_right (h : Valid view b s) : Valid view (intersect a b) s :=
-  ⟨Nat.le_trans (Nat.min_le_right ..) h.1,fun j mem =>
-    h.2 j (List.contains_iff_mem.mp (List.mem_filter.mp mem).2)⟩
+  ⟨Nat.le_trans (Nat.min_le_right ..) h.minimum,
+   Margins.intersect_right h.room (fun _ _ _ le fit => Nat.le_trans (Nat.add_le_add_left le _) fit),
+   Margins.intersect_right h.lower (fun _ _ _ le fit => Nat.le_trans le fit)⟩
 
 private theorem preserve_sound (fit : Valid view f s)
     (effects : ∀ j, ((⟨view,j,j⟩ : Range.Rule).effect ok op).permits
@@ -24,33 +26,52 @@ private theorem preserve_sound (fit : Valid view f s)
   split
   · rename_i stable
     have len : Range.extent t view = Range.extent s view := (effects 0).1 stable
-    refine ⟨by simpa [len] using fit.1,?_⟩
-    intro j member
-    obtain ⟨old,kept⟩ := List.mem_filter.mp member
-    have same : Range.word t j = Range.word s j := (effects j).2.2.1 kept
-    rw [same,len]
-    exact fit.2 j old
+    refine ⟨by simpa [len] using fit.minimum,?_,?_⟩
+    · intro j k member
+      obtain ⟨old,kept⟩ := List.mem_filter.mp member
+      have same : Range.word t j = Range.word s j := (effects j).2.2.1 kept
+      simpa [same,len] using fit.room j k old
+    · intro j k member
+      obtain ⟨old,kept⟩ := List.mem_filter.mp member
+      have same : Range.word t j = Range.word s j := (effects j).2.2.1 kept
+      simpa [same] using fit.lower j k old
   · exact empty_valid
 
-private theorem insert_measured (fit : Valid view f s) (word : Range.word s j ≤ Range.extent s view) :
-    Valid view {f with measured := f.measured.insert j} s := by
-  refine ⟨fit.1,fun k mem => ?_⟩
-  rcases List.mem_insert_iff.mp mem with rfl | old
-  · exact word
-  · exact fit.2 k old
+private theorem assign_sound (fit : Valid view f s) (bound : Range.word s j + k ≤ Range.extent s view) :
+    Valid view (assignRoom f j k) s := ⟨fit.minimum,Margins.write_valid fit.room bound,fit.lower⟩
+
+private theorem known_lower (fit : Valid view f s) (j : Nat) :
+    (f.lower.lookup j).getD 0 ≤ Range.word s j := by
+  cases found : f.lower.lookup j with
+  | none => exact Nat.zero_le _
+  | some k => exact Margins.lookup_valid (P := fun i v => v ≤ Range.word s i) fit.lower found
 
 private theorem observe_sound (fit : Valid view f s) (bound : n ≤ Range.word s j) :
     Valid view (observe f j n) s := by
+  have minimum : ((f.room.lookup j).elim f.minimum fun k => max f.minimum (n+k)) ≤ Range.extent s view := by
+    cases found : f.room.lookup j with
+    | none => exact fit.minimum
+    | some k => exact Nat.max_le.mpr ⟨fit.minimum,Nat.le_trans (Nat.add_le_add_right bound k) (Margins.lookup_valid (P := fun i n => Range.word s i + n ≤ Range.extent s view) fit.room found)⟩
   unfold observe
   split
-  · rename_i member
-    exact ⟨Nat.max_le.mpr ⟨fit.1,Nat.le_trans bound (fit.2 j (List.contains_iff_mem.mp member))⟩,fit.2⟩
-  · exact fit
+  · exact ⟨minimum,fit.room,fit.lower⟩
+  · exact ⟨minimum,fit.room,Margins.write_valid fit.lower (Nat.max_le.mpr ⟨bound,known_lower fit j⟩)⟩
+
+private theorem equal_threshold (k v : UInt64) (side ok : Bool) (same : ok = true ↔ k = v) :
+    threshold .eq side ok k.toNat ≤ v.toNat := by
+  cases ok with
+  | true => simp [threshold,same.mp rfl]
+  | false =>
+    have different : k ≠ v := fun eq => Bool.noConfusion (same.mpr eq)
+    by_cases zero : k.toNat = 0
+    · have positive : 0 < v.toNat := Nat.pos_of_ne_zero fun h => different (UInt64.toNat_inj.mp (zero.trans h.symm))
+      simpa [threshold,zero] using positive
+    · simp [threshold,zero]
 
 private theorem literal_left (cmp : Cmp) (k v : UInt64) :
     threshold cmp true (cmp.eval k v) k.toNat ≤ v.toNat := by
   cases cmp with
-  | eq => by_cases h : k = v <;> simp [Cmp.eval,threshold,h]
+  | eq => exact equal_threshold k v true _ beq_iff_eq
   | lt =>
     by_cases h : k < v
     · simpa [Cmp.eval,threshold,h] using (UInt64.lt_iff_toNat_lt.mp h)
@@ -63,7 +84,10 @@ private theorem literal_left (cmp : Cmp) (k v : UInt64) :
 private theorem literal_right (cmp : Cmp) (k v : UInt64) :
     threshold cmp false (cmp.eval v k) k.toNat ≤ v.toNat := by
   cases cmp with
-  | eq => by_cases h : v = k <;> simp [Cmp.eval,threshold,h]
+  | eq => exact equal_threshold k v false _ (by
+      change (v == k) = true ↔ k = v
+      rw [beq_iff_eq]
+      exact eq_comm)
   | lt =>
     by_cases h : v < k
     · simp [Cmp.eval,threshold,h]
@@ -86,7 +110,8 @@ private theorem operation (fit : Valid view f s) (raw : runOp policy s m op = .o
       obtain ⟨equal,diff⟩ := Bool.and_eq_true_iff.mp test
       have measured : ((⟨view,d,d⟩ : Range.Rule).effect out.ok (.len d src)).measured = true := by
         simp [Range.Rule.effect,beq_iff_eq.mp equal,bne_iff_ne.mp diff]
-      exact insert_measured keep ((Range.run_permits (⟨view,d,d⟩ : Range.Rule) raw).2.2.2.2 measured)
+      apply assign_sound keep
+      simpa using (Range.run_permits (⟨view,d,d⟩ : Range.Rule) raw).2.2.2.2 measured
     · exact keep
   | set d arg =>
     cases arg with
@@ -94,14 +119,45 @@ private theorem operation (fit : Valid view f s) (raw : runOp policy s m op = .o
     | reg j =>
       simp only [transfer]
       split
-      · rename_i test
-        obtain ⟨diff,old⟩ := Bool.and_eq_true_iff.mp test
-        apply insert_measured keep
-        obtain ⟨v,read,done⟩ := bind_ok raw
-        cases done
-        rw [Range.extent_eq (Range.set_other (s := s) d _ view (by simpa using Ne.symm (bne_iff_ne.mp diff)))]
-        exact Nat.le_trans (Range.set_word_le d v) (by simpa [Range.seen read] using fit.2 j (List.contains_iff_mem.mp old))
       · exact keep
+      · rename_i different
+        cases found : f.room.lookup j with
+        | none => exact keep
+        | some k =>
+          apply assign_sound keep
+          obtain ⟨v,read,done⟩ := bind_ok raw
+          cases done
+          have notView : d ≠ view := by simpa using different
+          rw [Range.extent_eq (Range.set_other (s := s) d _ view (by simpa using Ne.symm notView))]
+          exact Nat.le_trans (Nat.add_le_add_right (Range.set_word_le d v) k)
+            (by simpa [Range.seen read] using Margins.lookup_valid (P := fun i n => Range.word s i + n ≤ Range.extent s view) fit.room found)
+  | bin fn d a b =>
+    cases fn <;> cases a <;> cases b <;> first | exact keep | skip
+    case sub.reg.lit j width =>
+      simp only [transfer]
+      split
+      · exact keep
+      · rename_i admitted
+        simp only [Bool.or_eq_true,beq_iff_eq,decide_eq_true_eq,not_or,Nat.not_lt] at admitted
+        cases found : f.room.lookup j with
+        | none => exact keep
+        | some k =>
+          apply assign_sound keep
+          obtain ⟨v,read,more⟩ := bind_ok raw
+          obtain ⟨z,literal,done⟩ := bind_ok more
+          change Except.ok width = Except.ok z at literal
+          cases literal
+          cases done
+          have available : width.toNat ≤ v.toNat := by
+            simpa [Range.seen read] using Nat.le_trans admitted.2 (known_lower fit j)
+          have set := Range.set_word_le (s := s) d (Bin.sub.eval v width)
+          change _ ≤ (v-width).toNat at set
+          rw [UInt64.toNat_sub_of_le v width (UInt64.le_iff_toNat_le.mpr available)] at set
+          have before : Range.word s j + k ≤ Range.extent s view := Margins.lookup_valid (P := fun i n => Range.word s i + n ≤ Range.extent s view) fit.room found
+          rw [Range.seen read] at before
+          change Range.word (s.set! d (some (.word (Bin.sub.eval v width)))) d + (k + width.toNat) ≤ Range.extent (s.set! d (some (.word (Bin.sub.eval v width)))) view
+          rw [Range.extent_eq (Range.set_other (s := s) d _ view (by simpa using Ne.symm admitted.1))]
+          omega
   | cmp cmp a b =>
     obtain ⟨same,x,y,left,right,edge⟩ := Range.cmp_values raw
     cases a <;> cases b
@@ -138,15 +194,18 @@ private theorem edge_sound (c : Certificate p) (fit : Valid c.view f s)
     refine ⟨transfer c.view (.call name types args windows) ok f,?_,call_preserves fit (Range.call_other _ returned _)⟩
     cases ok <;> simp [edges,atPC]
 
+private theorem Certificate.visited (c : Certificate proc) (trace : History prog policy proc start pc s) :
+    ∃ f, (c.table[pc]?).join = some f ∧ Valid c.view f s := by
+  exact Optimize.facts_on_visit c.closed (empty_valid (view := c.view) (s := start))
+    (fun eq v => beq_iff_eq.mp eq ▸ intersect_right v) (fun v st => edge_sound c v st) (Range.history_visit trace)
+
 private theorem Certificate.extent (c : Certificate proc) (trace : History prog policy proc start pc s)
     (hit : c.admits pc owner stop = true) : stop ≤ Range.extent s owner := by
-  obtain ⟨f,found,h⟩ := Optimize.facts_on_visit c.closed (empty_valid (view := c.view) (s := start))
-    (fun eq v => beq_iff_eq.mp eq ▸ intersect_right v) (fun v e => edge_sound c v e) (Range.history_visit trace)
-  change (c.table[pc]?).join = some f at found
+  obtain ⟨f,found,h⟩ := c.visited trace
   obtain ⟨key,minimum⟩ := Bool.and_eq_true_iff.mp hit
   have same := beq_iff_eq.mp key
   simp only [found,Option.any_some,decide_eq_true_eq] at minimum
-  exact same ▸ Nat.le_trans minimum h.1
+  exact same ▸ Nat.le_trans minimum h.minimum
 
 /-- A fixed byte offset admitted by the plan fits the actual live view on
     every visit to the instruction, including visits in a nested call. -/
@@ -156,6 +215,23 @@ theorem Plan.byte_fits (plan : Plan proc) (reach : Reachable prog policy root ar
   obtain ⟨_,trace⟩ := reach.history
   obtain ⟨c,_,accepted⟩ := List.any_eq_true.mp hit
   simpa [Range.extent,OwnerHeaders.header,OwnerHeaders.tag,live,Except.toOption] using c.extent trace accepted
+
+/-- A register index is admitted only when its actual value plus the access
+    width is inside the live view on every reachable visit. -/
+theorem Plan.index_fits (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+    (hit : plan.admitsIndex pc view i width = true) (live : liveAt s view = .ok (.byteView bytes))
+    (index : readArg s (.reg i) = .ok w) : w.toNat + width ≤ bytes.length := by
+  obtain ⟨_,trace⟩ := reach.history
+  obtain ⟨c,_,accepted⟩ := List.any_eq_true.mp hit
+  obtain ⟨key,room⟩ := Bool.and_eq_true_iff.mp accepted
+  obtain ⟨f,found,fit⟩ := c.visited trace
+  simp only [found,Option.any_some] at room
+  cases present : f.room.lookup i with
+  | none => simp [present] at room
+  | some margin =>
+    have enough : width ≤ margin := by simpa [present] using room
+    have bound := Nat.le_trans (Nat.add_le_add_left enough (Range.word s i)) (Margins.lookup_valid (P := fun j k => Range.word s j + k ≤ Range.extent s c.view) fit.room present)
+    simpa [← beq_iff_eq.mp key,Range.seen index,Range.extent,OwnerHeaders.header,OwnerHeaders.tag,live,Except.toOption] using bound
 
 theorem Plan.reference_load {k : UInt64} {layout : ByteLayout} (plan : Plan proc)
     (reach : Reachable prog policy root args initial proc pc s)
