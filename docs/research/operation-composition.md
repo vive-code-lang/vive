@@ -171,9 +171,32 @@ the lossless source-map differences; all eight emitted C files match exactly.
 Normal CLI admission still rejects both spellings. The source experiment keeps
 explicit outer outcomes separate from existing public initial-outcome returns.
 
-Real provider-edit repairs and same-type wrong-value execution are next; unit
-metadata controls alone do not establish them. Complete source, wrapper, handlers
-and context must then be counted against the independent Core client.
+Actual same-path provider edits now qualify at `bdee9a0e`, through both query
+engines. The [nine cases](../../surface/tests/operations/whole_read/lexical/source/edits/README.md)
+retain 280 Reference/840 native observations and two required source refusals.
+Fresh reordering and explicit rename repair preserve the original behavior.
+Stale Core and a source-level same-type output swap still admit but return wrong
+words. A new ambient input appears in dependency context despite unchanged outer
+types. An unhandled retained buffer refuses; an explicit second handler can take
+that buffer, with both actual entries observed. These checks distinguish custody,
+bindings and application values rather than treating one as evidence of another.
+
+The [first complete lexical inventory](results/lexical-operation-source-counts.json)
+counts the 72-token selector and 140-token explicit-exit source on both tokenizers.
+The retained adapter adds 101 tokens. Against the existing independent Core
+client, selector plus adapter costs 173 versus 264/268 tokens. Including actual
+handlers and entry code gives 1,357/1,353 versus 1,448; equal selected context
+reduces the saving to about 3%. Retrieving the full Surface resolved contract
+adds another 1,918/1,903 tokens and makes that disclosed route more expensive.
+These are offline inventory scenarios, not actual whole-agent usage.
+
+The minimum gate remains unmet. Next qualify a direct entry without the retained
+test adapter and a concise fixed-zero Core control, then compare complete cost
+again. The existing Core client accepts a general word input while the Surface
+experiment specializes zero; do not present it as the strongest matched control.
+Shared handler source and context dominate even after adapter removal. Further
+work must reduce those real costs through checked source composition and focused,
+lossless context delivery, without hiding duties or assuming free reuse.
 
 ## Decisions to test before notation
 

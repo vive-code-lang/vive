@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "lexical-source-qualified-provider-edits-next",
-    "summary": "D59/C58 remains public. Two isolated lexical source controls pass actual Core/reference/native receivers; normal admission still refuses them. Real provider edits and complete source/context costs are next.",
+    "status": "lexical-provider-edits-qualified-complete-cost-misses-floor",
+    "summary": "D59/C58 public syntax unchanged. Isolated lexical sources and real provider edits qualified. Complete source saves about6%, equal selected context about3%; full resolved-context retrieval costs more. Direct entry and matched concise Core control are next.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -306,12 +306,12 @@
       "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Qualify actual provider reorders, rename repairs, new ambient borrowing and same-type wrong-value outputs",
-      "Measure complete client/wrapper/handler/context cost against the independently authored Core control"
+      "Qualify a direct entry without retained test adapter and a concise fixed-zero Core control",
+      "Recount complete source and context against the matched control; reduce actual handler/context cost without hiding obligations"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "b8b6a1c6",
+    "published_checkpoint": "47c53c6e",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -739,8 +739,30 @@
       "reference_observations_per_spelling": 320,
       "native_observations_per_spelling": 960,
       "frozen_source_refusals": 17,
-      "limits": "Finite scripted provider and static handlers. No physical adapter, public syntax admission, source efficiency or whole-agent gate claim. Actual edited-provider receivers remain next.",
-      "d59_replay": "docs/research/results/operation-lexical-d59-replay.json"
+      "limits": "Finite scripted provider and static handlers. No physical adapter, public syntax admission or whole-agent gate claim. Complete measured source/context costs miss the minimum; stronger matched Core control remains next.",
+      "d59_replay": "docs/research/results/operation-lexical-d59-replay.json",
+      "provider_edits": {
+        "report": "docs/research/results/operation-lexical-provider-edits.json",
+        "source_and_tools": "bdee9a0e",
+        "cases": 9,
+        "query_engines": [
+          "interpreted",
+          "compiled"
+        ],
+        "reference_observations": 280,
+        "native_observations": 840,
+        "source_refusals": 2,
+        "limits": "Scripted physical-provider copy only; stale emission deliberately differs from fresh candidate bindings; no physical adapter/public admission."
+      },
+      "cost": {
+        "report": "docs/research/results/lexical-operation-source-counts.json",
+        "study_revision": "fd1d5d22",
+        "selector_tokens": 72,
+        "adapter_tokens": 101,
+        "complete_ratio_cl100k": 0.9371546961325967,
+        "complete_ratio_o200k": 0.9343922651933702,
+        "minimum_gate_established": false
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

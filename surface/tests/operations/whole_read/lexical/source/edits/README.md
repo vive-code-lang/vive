@@ -27,3 +27,13 @@ This is a chosen recovery policy, not a claim that retirement occurred. Observe
 both actual handler entries before their cleanup; keep the original trace for
 every other case. Do not mint a second same-root permit to simulate an extra
 caller obligation. The original fixture's single-permit assumption stays intact.
+
+## Executed checkpoint
+
+Matching source/tools `bdee9a0e` pass all nine cases: seven execute forty inputs
+each in Reference and three Clang profiles (280/840 observations), and two
+incompatible sources refuse. Both real query engines check every edited provider.
+The [83 retained receipts](../../../../../../../docs/research/results/operation-lexical-provider-edits.json)
+include the wrong-value observations and both handler entries on the explicit
+retained-buffer recovery path. Fresh candidate context is deliberately labeled
+as unexecuted for the stale-Core control. No public admission was added.

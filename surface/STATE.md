@@ -104,9 +104,20 @@ controls. The normal CLI still refuses both with `S_SYNTAX`; there is no public
 admission change. Retained records are linked from the
 [source guide](tests/operations/whole_read/lexical/source/README.md).
 
-Next execute real provider reorder/rename repairs, ambient borrowing and
-same-type output permutations. Metadata tests alone do not qualify these runtime
-edits. Charge the test-entry wrapper and complete shared context. Do not silently
+Actual provider edits at `bdee9a0e` now pass 280 Reference/840 native observations
+and two source refusals. Both query engines check all nine changed providers.
+Fresh emission and explicit rename repair work; stale typed Core and a typed
+source output swap return wrong values that the independent receiver catches.
+An ambient buffer formal changes context despite identical final types. A
+refusal retaining data needs an explicit handler, with both entries observed.
+Read the [edited-provider evidence](tests/operations/whole_read/lexical/source/edits/README.md).
+
+Complete lexical counts at `fd1d5d22` show a 72-token selector plus 101-token
+adapter, versus the existing 264/268-token Core client. Shared handlers/entry
+reduce savings to about 6%, equal checked context to about 3%; retrieving full
+Surface resolved context costs more. No minimum or whole-agent gate passes.
+Next qualify a direct entry and concise fixed-zero Core control, then reduce
+real handler/context costs. Keep duties and complete inventory visible. Do not silently
 change existing initial-outcome returns or add automatic duty cleanup. All 608
 Surface tests pass after retaining the D59 replay. The bounded read-only Opus review is complete; see
 [disposition](tests/operations/whole_read/lexical/source/REVIEW.md). Start with the

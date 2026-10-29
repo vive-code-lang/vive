@@ -52,8 +52,12 @@ the three units and qualifies explicit extra incoming roles plus separate static
 handlers at `3ae896b7`. Two isolated parsed selector sources now qualify at
 `8f295bcf`: terminal handler forwarding and full explicit exits produce identical
 Core and pass 320 Reference/960 native observations each. Public source still
-refuses them. Next qualify real provider edits, same-type wrong-value controls
-and complete source/context cost. Declared-name inference remains deferred;
+refuses them. Actual provider edits now add 280 Reference/840 native observations
+and two source refusals. Complete accounting finds only about 6% source savings
+after adapters/handlers, about 3% with equal selected context; full resolved
+context retrieval costs more. Next remove the test adapter through an actually
+qualified direct entry, compare a concise fixed-zero Core control and address
+shared handler/context costs. Declared-name inference remains deferred;
 no new public grammar or whole-agent efficiency result is established.
 
 In parallel, the [complete operation holdout](../docs/research/operation-composition.md)
