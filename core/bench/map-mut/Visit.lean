@@ -16,8 +16,8 @@ theorem visit_round_trip (cells : Array (Option Value)) (pos hash : UInt64)
     runOp policy #[some (.indexed (live-1) gap),some updated] mem (.sput 0 (.lit pos) 1) =
         .ok ⟨true, #[some (.indexed live (cells.set! pos.toNat (some updated))),none], mem⟩ := by
   dsimp only
-  have gap : (cells.set! pos.toNat none)[pos.toNat]? = some none := by
-    simp [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt within]
+  have gap : (cells.setIfInBounds pos.toNat none)[pos.toNat]? = some none :=
+    Array.getElem?_setIfInBounds_self_of_lt within
   have count : live - 1 + 1 = live := by omega
   constructor
   · simp [runOp,readIndexed,liveAt,readArg,present,bind,Except.bind,pure,Except.pure]
