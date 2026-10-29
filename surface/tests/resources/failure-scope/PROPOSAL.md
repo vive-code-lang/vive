@@ -122,9 +122,9 @@ avoid capture, inserts ordinary match/cleanup nodes and constructs a fresh norma
 callback. Only the fully rechecked value is returned. Existing public CLI/API and
 context routes have no flag or metadata shortcut to this experiment.
 
-The first source/identity/refusal tests and one actual Core admission preflight
-pass. Full native/Reference qualification is still required; this paragraph is
-not execution evidence for all prospective histories or a grammar freeze.
+The isolated implementation is now qualified for the frozen finite histories;
+see the [actual receipts and limits](README.md). This original proposal and its
+frozen expectations remain distinct from execution evidence or a grammar freeze.
 
 ## Full-flow receiver
 

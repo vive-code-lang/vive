@@ -1,0 +1,165 @@
+"""Retain actual receipts; reconstruct views and reject incomplete qualification."""
+from collections import defaultdict
+from copy import deepcopy
+import json
+import re
+
+from .check import BAD, SCOPE, corpus, native, reference
+
+
+def receipts(data):
+    result = {}
+    for original in data['commands']:
+        row = deepcopy(original)
+        assert row['label'] not in result
+        if 'stdout_receipt' in row:
+            assert row['label'].endswith('-declarations') and 'stdout' not in row
+            prior = result[row['stdout_receipt']]
+            assert prior['label'].endswith('-declarations')
+            row['stdout'] = prior['stdout']
+        result[row['label']] = row
+    return result
+
+
+def archive(report):
+    data = deepcopy(report)
+    data['format'] = 'failure-scope-receipts-v1'
+    commands = receipts(data)
+    for row in data['runs']:
+        prefix = row['subject'] + '-' + row['strategy'] + '-'
+        if row['receiver'] == 'native':
+            label = prefix + row['provider'] + '-' + row['mode'] + '-run'
+            decoded = [native.decode(line) for line in commands[label]['stdout'].splitlines()]
+        else:
+            label = prefix + row['environment'] + '-reference'
+            decoded = [reference.decode_reference(line) for line in commands[label]['stdout'].splitlines()]
+        assert row.pop('observations') == decoded
+        row['receipt'] = label
+    seen = {}
+    for row in data['commands']:
+        if row['label'].endswith('-declarations'):
+            text = row['stdout']
+            if text in seen:
+                row['stdout_receipt'] = seen[text]
+                del row['stdout']
+            else:
+                seen[text] = row['label']
+    validate(data)
+    return data
+
+
+def validate(data):
+    assert data['format'] == 'failure-scope-receipts-v1'
+    assert data['status'] == 'passed' and data['working_changes'] == []
+    assert data['source_revision'] == data['core_tools_built_from']
+    assert re.fullmatch('[0-9a-f]{40}', data['source_revision'])
+    assert data['scope'] == SCOPE and data['public_admission'] is False
+    assert data['oracle_freezes'] == dict(original='5372a473', keep='cdf7bb2c', malformed='ca73fe1b')
+    assert data['native_observations'] == 945 and data['reference_observations'] == 315
+    assert data['admitted_source_forms'] == 5 and data['normal_source_refusals'] == 16
+    assert data['isolated_source_refusals'] == 11 and data['retained_owner_source_refusals'] == 1
+    commands = receipts(data)
+    assert all(c.get('outcome') != 'timeout' for c in commands.values())
+    policies, forms = corpus()
+    expected_refusals = {name + '-normal-refusal' for name in forms}
+    expected_refusals |= {name + '-isolated-check' for name, form in forms.items()
+                         if form['admission'] == 'refuse'}
+    expected_refusals.add('retained-owner-isolated-refusal')
+    for label, command in commands.items():
+        assert command['exit_code'] == (2 if label in expected_refusals else 0)
+        if label.endswith('-normal-refusal'):
+            assert not command['stdout']
+            diagnostic = json.loads(command['stderr'])
+            assert diagnostic['status'] == 'rejected'
+            assert diagnostic['diagnostic']['code'] == 'S_UNSUPPORTED'
+            assert diagnostic['diagnostic']['message'] == 'statement is outside scalar-0'
+        else:
+            assert not command['stderr']
+    checked = {row['id']: row for row in data['source_checks']}
+    assert len(checked) == len(data['source_checks']) == 16 and checked.keys() == forms.keys()
+    helper = '$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py'
+    for name, form in forms.items():
+        normal = commands[name + '-normal-refusal']
+        isolated = commands[name + '-isolated-check']
+        assert normal['argv'][:3] == ['$VIVE_ROOT/surface/vive', 'check', '$RUNS/clients/' + name + '.vive']
+        assert isolated['argv'][1:3] == [helper, '$RUNS/clients/' + name + '.vive']
+        assert checked[name]['normal'] == json.loads(normal['stderr'])['diagnostic']
+        result = json.loads(isolated['stdout'])
+        assert result == checked[name]['isolated']
+        assert result['status'] == ('checked-experimental' if form['admission'] == 'admit' else 'rejected')
+        if form['admission'] == 'admit':
+            assert result['report']['ordinary_custody_rechecked'] and result['report']['public_admission'] is False
+    retained = json.loads(commands['retained-owner-isolated-refusal']['stdout'])
+    assert retained == data['retained_owner_refusal']
+    assert retained['diagnostic']['code'] == 'S_LIBRARY' and 'occupancy' in retained['diagnostic']['message']
+    owner = next(p for p in json.loads(commands['retained/provider.vive-declarations']['stdout'])['procedures']
+                 if p['name'] == 'take_choice')['formals'][0]
+    assert owner['entry'] and not owner['ok'] and owner['err']
+    subjects = {(name, strategy): form['policy'] for name, form in forms.items() if form['admission'] == 'admit'
+                for strategy in ('inline', 'shared')}
+    subjects.update({('manual-' + policy, 'core'): policy for policy in policies})
+    expected_runs = {}
+    for (subject, strategy), policy in subjects.items():
+        native_groups, ref_groups = defaultdict(list), defaultdict(list)
+        for case in policies[policy]:
+            bad = case.get('provider_variant') == BAD
+            native_groups[BAD if bad else 'original'].append(case)
+            model = deepcopy(case)
+            if bad:
+                model['provider_variant'] = 'original'
+            world = '-'.join(map(str, reference.environment(model))) + ('-bad-error' if bad else '')
+            ref_groups[world].append(case)
+        for variant, cases in native_groups.items():
+            for mode in native.MODES:
+                label = subject + '-' + strategy + '-' + variant + '-' + mode + '-run'
+                expected_runs[label] = ('native', subject, strategy, variant, mode, cases)
+        for world, cases in ref_groups.items():
+            label = subject + '-' + strategy + '-' + world + '-reference'
+            expected_runs[label] = ('reference', subject, strategy, world, None, cases)
+    seen, counts = set(), defaultdict(int)
+    for row in data['runs']:
+        label = row['receipt']
+        assert label in expected_runs and label not in seen
+        seen.add(label)
+        receiver, subject, strategy, environment, mode, cases = expected_runs[label]
+        assert (row['receiver'], row['subject'], row['strategy']) == (receiver, subject, strategy)
+        assert row['cases'] == [case['id'] for case in cases]
+        command = commands[label]
+        prefix = subject + '-' + strategy + '-' + environment
+        entry = 'observe' if strategy == 'core' else 'surface_export'
+        source = '$RUNS/' + receiver + '/' + prefix + '/' + ('control' if strategy == 'core' else 'emitted') + '.vive'
+        assert commands[prefix + '-core-check']['argv'] == ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', source]
+        if receiver == 'native':
+            assert row['mode'] == mode and row['provider'] == environment
+            assert command['stdin'] == ''.join(' '.join(map(str, case['input'] + [0 if environment == BAD else
+                native.VARIANTS[case.get('provider_variant', 'original')]])) + '\n' for case in cases)
+            actual = [native.decode(line) for line in command['stdout'].splitlines()]
+            assert actual == [case['expected'] for case in cases]
+            build = commands[prefix + '-' + mode + '-build']['argv']
+            assert build[0] == 'clang-18' and command['argv'] == [build[-1]]
+            for flag in native.MODES[mode]:
+                assert flag in build
+            exported = commands[prefix + '-export']
+            assert exported['argv'][:6] == ['$VIVE_ROOT/core/.lake/build/bin/nativeC', 'export', source,
+                                           entry, 'vive_observe', '--trust-foreign-module']
+            assert exported['argv'][6:] == ['$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive',
+                '--trust-foreign-module', '$RUNS/native-providers/' + environment + '/provider.vive']
+            assert exported['stdout_bytes'] > 0
+        else:
+            assert row['environment'] == environment
+            assert command['stdin'] == ''.join(reference.input_row(case) + '\n' for case in cases)
+            assert command['argv'] == ['$LAKE', 'env', 'lean', '--run',
+                '$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean', source, entry]
+            assert command['cwd'] == '$VIVE_ROOT/core'
+            actual = [reference.decode_reference(line) for line in command['stdout'].splitlines()]
+            assert actual == [reference.expected_reference(case) for case in cases]
+        if strategy != 'core':
+            emit = commands[prefix + '-emit']
+            assert emit['argv'][1:3] == [helper, '$RUNS/clients/' + subject + '.vive']
+            assert emit['argv'][emit['argv'].index('--output') + 1] == source
+            assert emit['argv'][emit['argv'].index('--calls') + 1] == strategy
+            result = json.loads(emit['stdout'])
+            assert result['report']['ordinary_custody_rechecked'] and result['report']['public_admission'] is False
+        counts[receiver] += len(actual)
+    assert seen == expected_runs.keys()
+    assert counts == dict(native=945, reference=315)

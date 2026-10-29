@@ -64,15 +64,21 @@ The manual lossless G0 baseline is now qualified for these finite histories.
 The [failure-scope proposal](tests/resources/failure-scope/PROPOSAL.md) now freezes
 16 source neighbors, ten literal `keep`-policy histories and eight malformed
 finalizer-error histories before implementation.
-All 680 Surface tests pass, including six isolated implementation tests. The probe
-uses checked binding identity and the existing custody walk, expands eligible
-failure sites into ordinary matches, and repeats full typing/custody without a
-planning callback. Generated names avoid authored names and scalar shadowing.
-The normal loader remains closed. Actual Core/native/Reference qualification is
-next; unit success and the single Core admission preflight do not qualify the
-full behavioral matrix. Keep explicit policy, success consumption, source spans,
-provider guards and unmarked behavior; loops and nested expression propagation
-remain outside the slice. No public `using` admission is adopted. The peer's
+The isolated implementation now passes **945 native and 315 scripted Reference
+observations** at matching `b298066e` tools: five source forms, both lowerings,
+explicit error policies and independent manual Core controls. Both policies trap
+on malformed finalizer Err(5), keep outcomes unpublished and settle the older
+owner once. All 16 normal candidate forms still refuse; the actual provider
+returning an owner on refusal is separately rejected.
+[Receipts and limits](tests/resources/failure-scope/README.md).
+
+The post-refactor manual clients preserve all 279 native and 93 scripted
+observations at `55a4f6a4`, with exact original normalized receipts apart from
+revision metadata and byte-identical emitted C against the fresh pre-experiment
+`ca73fe1b` run. All 684 Surface tests pass, including evidence corruption checks.
+No public `using` admission is adopted. Next measure complete costs, prepare the
+paired admission review with Core and continue independent resource/translation
+gates. The whole-agent efficiency minimum remains open. The peer's
 exact 455-token guarded scalar client is retained under `tests/resources/stored-choice/peer/`;
 its earlier physical observations remain separate from this richer workload.
 

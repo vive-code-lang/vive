@@ -1,0 +1,82 @@
+# Checked failure-scope experiment
+
+The isolated candidate removes repeated failure cleanup while keeping successful
+consumption and error precedence explicit. It is **not normal Surface syntax**.
+Read the [frozen proposal](PROPOSAL.md) before using the test-only entry point.
+
+```vive
+using replace first := make_choice(a,x,3);
+using replace second := make_choice(b,y,4);
+right := take_choice(second)?;
+left := take_choice(first)?;
+return Ok(Total(left)*257+Total(right));
+```
+
+`keep` preserves the primary ordinary error; `replace` selects a refusing
+finalizer's code. Cleanup runs inside out and continues after an admitted
+ordinary refusal. Consuming calls end custody before both exits. Invalid provider
+payloads still trap even when the selected policy would discard that error.
+
+## Qualification
+
+Matching `b298066e` source/tools pass **945 native and 315 scripted Reference
+observations**. Five source forms cover propagation, explicit `return Err(e)`
+under both policies, and an authored temporary-name collision. Each runs through
+both Surface lowerings; independent manual Core controls run once per policy.
+The matrix preserves the original 31 histories, ten literal keep-policy cases
+and eight separately frozen malformed-finalizer cases.
+
+- Native: O0, O2 and fatal ASan/UBSan; direct tag/payload ABI, exact allocation
+  requests, descriptor counts and ordered open/primary/release events.
+- Reference: actual checked Core frames and a separately scripted provider;
+  matching outcomes, payloads, allocation attempts, events and zero held bytes.
+- Source: all 16 candidates refuse through the normal CLI; the isolated helper
+  admits five and refuses 11. A real checked provider retaining the input owner
+  on refusal separately refuses the proposed consuming signature.
+
+[Retained receipts](../../../../docs/research/results/failure-scope-experiment.json)
+contain 691 command receipts and all execution views. `evidence.py` reconstructs
+views from actual stdout and checks them against the independent literal corpus.
+One hundred repeated declaration payloads reference their identical earlier
+receipt; execution outputs remain retained. Corruption tests reject wrong error
+precedence, admitted invalid errors, duplicate cleanup, leaked bytes, missing
+runs, timeouts, mismatched pins and false public admission.
+
+The ordinary clients also repeat all 279 native and 93 Reference observations
+at `55a4f6a4`. New normalized receipts equal the retained original runs apart
+from revision metadata. Their three emitted C files are byte-identical to the
+fresh pre-experiment `ca73fe1b` run.
+[Preservation record](../../../../docs/research/results/failure-scope-unmarked-replay.json).
+
+## Reproduce
+
+Build `vive`, `nativeC` and `declarations` using Core's pinned Lake at the same
+clean source revision, then:
+
+```sh
+.venv/bin/python surface/tests/resources/failure-scope/check.py \
+  --artifacts .local/failure-scope/qualified --lake /path/to/lake \
+  --core-tools-built-from HEAD
+```
+
+Reports are saved after commands and retain failed/incomplete states. The
+test-only `emit.py` consumes real retained declaration JSON; the normal CLI has
+no flag that grants this syntax. Expansion resolves checked binding identities,
+avoids name capture, and constructs fresh ordinary nodes. Full typing and custody
+checking run again without a planning callback before the program can be emitted.
+
+## Limits and next gate
+
+This is a finite two-owner synchronous experiment. Loops, mixed policies,
+incoming owners, expression-nested propagation, dynamic Result returns with
+live owners, async settlement and unmarked-owner cleanup remain excluded.
+Successful returns must settle their owners explicitly. A scalar shadowing
+neighbor has a unit check; only the named five forms above have this runtime
+matrix. Native physical close succeeds before injected consuming refusal; this
+does not establish recovery from failed OS close or native faults.
+
+The scripted provider is not an OS provider or a native refinement proof. No
+universal resource guarantee, performance win or whole-agent token result follows
+from these observations. Measure complete source/provider/context costs, then
+coordinate paired specs and compatibility mappings with Core before considering
+normal admission. Preserve the frozen oracles when extending the matrix.
