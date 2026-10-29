@@ -9,6 +9,7 @@ import Vive.Values.ForeignWords
 import Vive.Values.CallBounds
 import Vive.Values.RemainingBounds
 import Vive.Values.ReadWindowBounds
+import Vive.Values.Optimize.LoadRuns
 import Vive.Values.FixedByteBounds
 import Vive.Values.FixedGroups.PreflightBounds
 import Vive.Values.CountedAccessBounds

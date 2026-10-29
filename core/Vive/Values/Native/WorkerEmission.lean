@@ -25,7 +25,7 @@ import Vive.Values.Optimize.RepeatedStores
 import Vive.Values.Optimize.IndexedFill
 import Vive.Values.SlotUse
 import Vive.Values.Optimize.CounterCycles
-import Vive.Values.Optimize.LoadRuns
+import Vive.Values.Optimize.LoadRunPlan
 import Vive.Values.CallBounds.Plan
 import Vive.Values.CursorBounds
 import Vive.Values.Optimize.Compaction.Close
