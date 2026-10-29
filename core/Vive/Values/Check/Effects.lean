@@ -164,6 +164,8 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .swap buf left right => unchanged do need buf; word left; word right; pure s
   | .copyWithin buf first stop dest => unchanged do
     need buf; word first; word stop; word dest; pure s
+  | .extendWithin buf first stop => unchanged do
+    need buf; word first; word stop; pure s
   | .releaseEmpty src => unchanged do need src; pure (mark s src false)
   | .shas cells idx => unchanged do read cells; word idx; pure s
   | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)

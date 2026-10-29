@@ -217,4 +217,11 @@ theorem moveWithin_perm {cells moved : Array (Option α)} {first stop dest : Nat
     apply moveRun_perm
   · simp [moveWithin, valid] at ok
 
+
+/-- Copy the original scalar range when the complete tail fits. -/
+def extendWithin (live : Array α) (cap first stop : Nat) : Option (Array α) :=
+  if first ≤ stop ∧ stop ≤ live.size ∧ live.size + (stop-first) ≤ cap then
+    some (live ++ live.extract first stop)
+  else none
+
 end Vive.Values.IndexedBuffer

@@ -13,6 +13,11 @@ def bufferSlot (d : Proc) (name : String) : Result Nat := do
   let _ ← bufferElem d i
   return i
 
+private def scalarBuffer (d : Proc) (name : String) : Result Nat := do
+  let j ← slotIndex d name
+  unless (← bufferElem d j).isScalar do throw s!"'{name}' needs a buffer of scalar elements"
+  return j
+
 def resolveBufferOp (d : Proc) (words : List String) : Result Op := do
   let i := slotIndex d
   let w := wordArg d
@@ -39,10 +44,9 @@ def resolveBufferOp (d : Proc) (words : List String) : Result Op := do
     return .exchange j (← w index) (← typedSlot d value (← bufferElem d j))
   | ["buffer.swap", a, left, right] => return .swap (← buffer a) (← w left) (← w right)
   | ["buffer.copy_within", a, first, stop, dest] =>
-    let j ← i a
-    let elem ← bufferElem d j
-    unless elem.isScalar do throw s!"'{a}' needs a buffer of scalar elements"
-    return .copyWithin j (← w first) (← w stop) (← w dest)
+    return .copyWithin (← scalarBuffer d a) (← w first) (← w stop) (← w dest)
+  | ["buffer.extend_within", a, first, stop] =>
+    return .extendWithin (← scalarBuffer d a) (← w first) (← w stop)
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | _ => throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
 

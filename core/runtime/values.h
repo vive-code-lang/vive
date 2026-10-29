@@ -317,6 +317,21 @@ static inline void vv_buffer_free(vv_buffer *buf) {
     buf->len = buf->cap = 0;
 }
 
+/* The source ends at or before the uninitialized tail. The reservation has
+   already checked cap * stride, and length changes only after the copy. */
+static inline bool vv_buffer_extend_within(vv_buffer *buf, uint64_t first,
+                                            uint64_t stop, size_t stride) {
+    if (first > stop || stop > buf->len || stop - first > buf->cap - buf->len)
+        return false;
+    size_t count = (size_t)(stop - first);
+    if (count) {
+        unsigned char *bytes = buf->data;
+        memcpy(bytes + buf->len * stride, bytes + (size_t)first * stride, count * stride);
+        buf->len += count;
+    }
+    return true;
+}
+
 /* Only scalar elements may be copied. Validate both extents even for a no-op. */
 static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
                                          uint64_t stop, uint64_t dest, size_t stride) {
