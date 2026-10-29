@@ -460,6 +460,21 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
 
+/-- A borrowed run appends to one destination slot only. A capacity refusal preserves
+    the complete incoming frame. Neither outcome takes an allocator step. -/
+theorem appendSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
+    (view : liveAt slots src = .ok (.slice cells lo hi)) :
+    runOp policy slots mem (.appendSlice buf src) =
+      if live.size + (cells.toSubarray lo hi).size ≤ cap then
+        .ok ⟨true, slots.set! buf (some (.buffer cap (live ++ (cells.toSubarray lo hi).toArray))), mem⟩
+      else .ok ⟨false, slots, mem⟩ := by
+  have dest : readBuffer slots buf = .ok (cap, live) := by
+    simp [readBuffer, root, bind, Except.bind, pure, Except.pure]
+  have source : readScalarSlice slots src = .ok (cells.toSubarray lo hi) := by
+    simp [readScalarSlice, view, bind, Except.bind, pure, Except.pure]
+  by_cases fits : live.size + (cells.toSubarray lo hi).size ≤ cap <;>
+    simp [runOp, dest, source, IndexedBuffer.appendSlice, fits, bind, Except.bind, pure, Except.pure]
+
 /-- Exchanging one initialized element moves both complete values and leaves the
     allocation history and every other part of the machine memory unchanged. -/
 theorem exchange_buffer_at (root : liveAt slots buf = .ok (.buffer cap cells))
