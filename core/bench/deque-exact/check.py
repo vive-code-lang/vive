@@ -81,3 +81,4 @@ q=dict(source=run(["git","-C",here,"rev-parse","HEAD"]).strip(),issuer=run(["git
        denied=len(denied),reserve_denials=reserve_denials,tracked_releases=releases,split_differences=len(width_errors))
 (out/"qualification.json").write_text(json.dumps(q,indent=2)+"\n")
 print(q,flush=True)
+assert not width_errors,width_errors[:1]

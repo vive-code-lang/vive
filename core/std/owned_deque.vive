@@ -55,7 +55,7 @@ end
 
 # A wrapped prefix may move above the old capacity only when it fits there.
 # Otherwise shift the suffix backwards so each destination has been vacated.
-private proc deque_reallocate<T> in cells:slots<T> head:word cap:word next:word ok = err =
+private proc deque_reallocate<T> in cells:slots<T> head:word cap:word next:word exact:word ok = err =
   locals len:word suffix:word prefix:word extra:word pos:word dest:word
   slots.reserve cells next else refused
   slots.len len cells
@@ -64,7 +64,11 @@ private proc deque_reallocate<T> in cells:slots<T> head:word cap:word next:word 
 wrapped:
   sub prefix len suffix
   sub extra next cap
-  le prefix suffix -> fits tail
+  lt prefix suffix -> fits tie
+tie:
+  eq prefix suffix -> choose_tie tail
+choose_tie:
+  eq exact 0 -> fits tail
 fits:
   le prefix extra -> prefix_start tail
 prefix_start:
@@ -94,10 +98,11 @@ refused:
 end
 
 private proc deque_grow<T> in cells:slots<T> head:word cap:word ok = err =
-  locals next:word
+  locals next:word exact:word
   set next cap
+  set exact 0
   call deque_next_capacity next ?
-  call deque_reallocate<T> cells head cap next ?
+  call deque_reallocate<T> cells head cap next exact ?
   return ok
 end
 
@@ -216,7 +221,7 @@ increase:
 exact_size:
   set next required
 allocate:
-  call deque_reallocate<T> cells head cap next else refused
+  call deque_reallocate<T> cells head cap next exact else refused
 done:
   pack deq cells head
   return ok
