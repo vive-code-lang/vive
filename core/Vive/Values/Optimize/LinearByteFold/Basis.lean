@@ -110,6 +110,21 @@ theorem basisVector_eq (n i : Nat) (hi : i < n) : basisVector n i hi = BitVec.tw
   apply BitVec.eq_of_toNat_eq
   simp [basisVector,Nat.one_shiftLeft,BitVec.toNat_twoPow_of_lt hi]
 
+theorem XorMap.slice_basis (n width shift i : Nat) (inside : i < n) :
+    (XorMap.slice n width shift).eval (BitVec.twoPow n i) =
+      if shift ≤ i then BitVec.twoPow width (i-shift) else 0 := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  by_cases passed : shift ≤ i
+  · by_cases same : i = shift+j
+    · subst i
+      simp [XorMap.slice, passed, BitVec.getLsbD_twoPow, inside, hj]
+      omega
+    · have different : i-shift ≠ j := by omega
+      simp [XorMap.slice, passed, BitVec.getLsbD_twoPow, inside, hj, same, different, Ne.symm different]
+  · have different : i ≠ shift+j := by omega
+    simp [XorMap.slice, passed, BitVec.getLsbD_twoPow, inside, hj, different]
+
 /-- Carry-less multiplication by a fixed value is the XOR of its shifted copies. -/
 def XorMap.columns (column : Nat → BitVec m) : XorMap n m :=
   ⟨fun x => sumBits column x n, fun x y => by

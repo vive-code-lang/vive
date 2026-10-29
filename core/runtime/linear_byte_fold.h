@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
-#include <immintrin.h>
+#include <wmmintrin.h>
 #include <stddef.h>
 #include <stdint.h>
 

@@ -497,18 +497,19 @@ private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFol
   return String.intercalate "\n\n" bodies
 
 private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
-    (prototype : String) : Result (String × Option FoldSymbols) := do
+    (prepared : LinearByteFold.PreparedKernels) (prototype : String) : Result (String × Option FoldSymbols) := do
   if let some symbol := e.proc.decl.foreignSymbol then
     return (e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol,none)
   let e := {e with discardedDivResults := SlotUse.discardedDivResults e.proc}
   let code ← e.proc.reachable
-  let folds := LinearByteFold.plans p read e.proc code
+  let folds := LinearByteFold.plans p read prepared e.proc code
   let symbols := if folds.any (·.kernel.usesProducts) then some e.foldSymbols.get else none
   return (← e.emitWorker p read prototype code folds, symbols)
 
 def renderWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
-    (inlineRoot : Option String) (admittedByteLoans : Bool) (tableWords : TableWords) : Result (List String) := do
+    (inlineRoot : Option String) (admittedByteLoans : Bool) (tableWords : TableWords)
+    (prepared : LinearByteFold.PreparedKernels := fun _ => none) : Result (List String) := do
   let emitters := Emitter.plan p layout names faulty fpEnvironment admittedByteLoans workers inputsByName
   -- A large block handler runs only after the destination fills. Keeping it
   -- separate avoids carrying its register pressure into a GCC x86 copy loop.
@@ -530,7 +531,7 @@ def renderWorkers (p : Checked) (layout : Layout) (names faulty : List String)
   let read := LinearByteFold.reader p tableWords
   let definitions ← emitters.mapM fun e => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let (body,products) ← e.emit p read (prototype e)
+    let (body,products) ← e.emit p read prepared (prototype e)
     if sites.isEmpty then return (body,products)
     let helpers ← sites.mapM e.joinTrampoline
     return (String.intercalate "\n\n" (helpers ++ [body]),products)

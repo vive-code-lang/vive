@@ -1,5 +1,6 @@
 import Vive.Values.Optimize.LinearByteFold.Algebra
 import Vive.Values.Optimize.LinearByteFold.Basis
+import Init.Data.List.FinRange
 
 namespace Vive.Values.LinearByteFold.Product
 
@@ -30,6 +31,34 @@ private theorem read_xor (t : Table) (h : Linear t) (x y : Block) (positions : L
 /-- The unoptimized recurrence on exactly sixteen little-endian source bytes. -/
 def reference (t : Table) (h : Linear t) : XorMap 128 32 :=
   ⟨fun x => readBlock t x (List.range 16) 0, fun x y => by simpa using read_xor t h x y (List.range 16) 0 0⟩
+
+private def consume (t : Table) : Nat → Nat → Word → Word
+  | 0, _, s => s
+  | n+1, bits, s => consume t n (bits >>> 8) (step t s bits.toUInt8.toBitVec)
+
+private theorem consume_eq (t : Table) (x : Block) (n start : Nat) (s : Word) :
+    consume t n (x.toNat >>> (8*start)) s = readBlock t x (List.range' start n) s := by
+  induction n generalizing start s with
+  | zero => simp [consume,readBlock]
+  | succ n ih =>
+    rw [consume, List.range'_succ]
+    have b : (x.toNat >>> (8*start)).toUInt8.toBitVec = octet x start := by rfl
+    rw [b,← Nat.shiftRight_add,show 8*start+8 = 8*(start+1) by omega,ih]
+    rfl
+
+private theorem consume_reference (t : Table) (h : Linear t) (x : Block) :
+    consume t 16 x.toNat 0 = (reference t h).eval x := by
+  simpa [reference,List.range_eq_range'] using consume_eq t x 16 0 0
+
+private def machineReference (t : Table) (h : Linear t) : XorMap 128 32 :=
+  ⟨fun x => consume t 16 x.toNat 0, fun x y => by
+    change consume t 16 (x ^^^ y).toNat 0 = consume t 16 x.toNat 0 ^^^ consume t 16 y.toNat 0
+    simp only [consume_reference t h]
+    exact (reference t h).add x y⟩
+
+@[csimp] private theorem reference_eq_machine : @reference = @machineReference := by
+  funext t h
+  exact XorMap.ext _ _ fun x => (consume_reference t h x).symm
 
 private def shiftState (t : Table) (h : Linear t) (bytes : Nat) : XorMap 32 32 :=
   ⟨advance t bytes, advance_add t h bytes⟩
@@ -125,6 +154,31 @@ private def piece (bits shift key : Nat) : XorMap 128 128 :=
 def foldMap (k : Keys) : XorMap 128 128 :=
   (piece 64 0 k.lo).xor (piece 64 64 k.hi)
 
+private def laneColumn (k : Keys) (i : Nat) : Block :=
+  if i < 64 then clip 128 (k.lo <<< i) else clip 128 (k.hi <<< (i-64))
+
+private theorem multiply_basis (width key i : Nat) (hi : i < width) :
+    (multiply width key).eval (BitVec.twoPow width i) = BitVec.ofNat 128 (key <<< i) :=
+  XorMap.columns_basis (fun j => BitVec.ofNat 128 (key <<< j)) i hi
+
+private theorem foldMap_basis (k : Keys) (i : Nat) (inside : i < 128) :
+    (foldMap k).eval (BitVec.twoPow 128 i) = laneColumn k i := by
+  change (multiply 64 k.lo).eval ((XorMap.slice 128 64 0).eval _) ^^^
+    (multiply 64 k.hi).eval ((XorMap.slice 128 64 64).eval _) = _
+  rw [XorMap.slice_basis _ _ _ _ inside,XorMap.slice_basis _ _ _ _ inside]
+  have product_zero (key : Nat) : (multiply 64 key).eval (0 : BitVec 64) = (0 : Block) :=
+    (multiply 64 key).zero
+  by_cases low : i < 64
+  · have upper : ¬64 ≤ i := by omega
+    simp only [Nat.zero_le,if_true,Nat.sub_zero,upper,if_false,product_zero,
+      BitVec.xor_zero,laneColumn,low,clip_eq]
+    exact BitVec.xor_zero.trans (multiply_basis 64 k.lo i low)
+  · have upper : 64 ≤ i := by omega
+    have zero : BitVec.twoPow 64 i = 0 := BitVec.eq_of_toNat_eq (BitVec.toNat_twoPow_of_le upper)
+    simp only [Nat.zero_le,if_true,Nat.sub_zero,upper,zero,product_zero,
+      BitVec.zero_xor,laneColumn,low,if_false,clip_eq]
+    exact BitVec.zero_xor.trans (multiply_basis 64 k.hi (i-64) (by omega))
+
 def finishMap (p : Parameters) : XorMap 128 32 :=
   let hi := (XorMap.slice 128 128 64).xor (piece 64 0 p.k4)
   let mid := (XorMap.slice 128 128 32).xor (piece 32 0 p.k5)
@@ -171,23 +225,25 @@ private theorem advance_join (t : Table) (a b : Nat) (s : Word) :
   | zero => simp [advance]
   | succ a ih => simpa only [Nat.succ_add,advance] using ih (step t s 0)
 
-private def columnMatches (t : Table) (r : XorMap 128 32) (p : Parameters) (x : Block) : Bool :=
+private def columnMatches (t : Table) (r : XorMap 128 32) (p : Parameters) (i : Fin 128) : Bool :=
+  let x := basisVector 128 i i.isLt
   let result := r.eval x
   let next := advance t 16 result
-  (finishMap p).eval x == result && r.eval ((foldMap p.next).eval x) == next &&
-    r.eval ((foldMap p.stripe).eval x) == advance t 48 next
+  (finishMap p).eval x == result && r.eval (laneColumn p.next i) == next &&
+    r.eval (laneColumn p.stripe i) == advance t 48 next
 
 def select? (t : Table) (h : Linear t) : Option (Subtype (Certificate t h)) :=
   let p := propose t
   let r := reference t h
-  if valid : (List.range 128).all (fun i => columnMatches t r p (BitVec.twoPow 128 i)) then
+  if valid : (List.finRange 128).all (columnMatches t r p) then
     have result (i : Nat) (hi : i < 128) :
         let x := BitVec.twoPow 128 i
         ((finishMap p).eval x = r.eval x ∧
           r.eval ((foldMap p.next).eval x) = advance t 16 (r.eval x)) ∧
           r.eval ((foldMap p.stripe).eval x) = advance t 64 (r.eval x) := by
-      have eqs := List.all_eq_true.mp valid i (List.mem_range.mpr hi)
-      simpa only [columnMatches, Bool.and_eq_true, beq_iff_eq, ← advance_join] using eqs
+      have mem : (⟨i,hi⟩ : Fin 128) ∈ List.finRange 128 := List.mem_ofFn.mpr ⟨⟨i,hi⟩,rfl⟩
+      have eqs := List.all_eq_true.mp valid ⟨i,hi⟩ mem
+      simpa only [columnMatches,basisVector_eq,foldMap_basis _ _ hi,Bool.and_eq_true,beq_iff_eq, ← advance_join] using eqs
     have last := (finishMap p).eq_of_columns r fun i hi => (result i hi).1.1
     have next := (r.comp (foldMap p.next)).eq_of_columns ((shiftState t h 16).comp r)
       fun i hi => (result i hi).1.2
