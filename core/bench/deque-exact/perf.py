@@ -49,12 +49,17 @@ def compile_vive(issuer,library,directory,payload,role):
     checked=run([bins/"vive","check",src]).strip()
     unit=run([bins/"nativeC","export",src,"bench_reserve","vive_reserve"])
     symbol=run(["lean","--run",core/"bench/slice-match/query-only/Worker.lean",src,"bench_reserve","reserve_work"]).strip()
-    signature="static inline bool "+symbol+"("
+    types=re.findall(r"static inline (bool|int) "+symbol+r"\(",unit)
+    assert len(types)==2 and types[0]==types[1],(symbol,types)
+    signature="static inline "+types[0]+" "+symbol+"("
     assert unit.count(signature)==2
-    unit=unit.replace(signature,"__attribute__((noinline)) bool ring_work(").replace(symbol+"(","ring_work(")
+    unit=unit.replace(signature,"__attribute__((noinline)) "+types[0]+" ring_work(").replace(symbol+"(","ring_work(")
     (directory/"unit.c").write_text(unit)
-    timed,hits=re.subn(r"if \((ring_work\([^\n]+?\))\) goto (L\d+); goto (L\d+);",
-        r"{ ring_start(); bool ok = \1; ring_stop(); if (ok) goto \2; goto \3; }",unit)
+    if types[0]=="int":
+        timed,hits=re.subn(r"(int status = ring_work\([^;]+\);)",r"ring_start(); \1 ring_stop();",unit)
+    else:
+        timed,hits=re.subn(r"if \((ring_work\([^\n]+?\))\) goto (L\d+); goto (L\d+);",
+            r"{ ring_start(); bool ok = \1; ring_stop(); if (ok) goto \2; goto \3; }",unit)
     assert hits==1
     (directory/"timed.c").write_text("extern void ring_start(void), ring_stop(void);\n"+timed)
     for name,target in (("unit.c","ordinary.o"),("timed.c","timed.o")):
