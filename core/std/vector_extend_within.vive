@@ -1,0 +1,96 @@
+import owned_vector.vive
+
+# Stop is fixed at entry. Appending never makes a new element part of the source.
+resource VectorExtendWithin<T> vec:Vector<T> next:word stop:word
+
+proc vector_extend_from_within<T> in vec:Vector<T> first:word stop:word edit?:VectorExtendWithin<T> ok first stop edit err vec first stop
+  locals len:word count:word pos:word end:word
+  buffer.len len vec
+  le first stop else refused
+  le stop len else refused
+  sub count stop first
+  call vector_reserve<T> vec count else refused
+  set pos first
+  set end stop
+  pack edit vec pos end
+  return ok
+refused:
+  return err
+end
+
+# The original element borrows this exact edit, so append must wait until the
+# caller has finished reading it. The original range stays live on cancellation.
+proc vector_extend_within_source<T> in edit:ref<VectorExtendWithin<T>> item?:ref<T>@edit ok = item err =
+  locals vec:ref<Vector<T>> field:ref<word> pos:word stop:word
+  ref.field field edit next
+  ref.word pos field
+  drop field
+  ref.field field edit stop
+  ref.word stop field
+  drop field
+  lt pos stop else done
+  ref.field vec edit vec
+  buffer.borrow item vec pos else absent
+  drop vec
+  return ok
+absent:
+  drop vec
+done:
+  return err
+end
+
+proc vector_extend_within_put<T> in edit:VectorExtendWithin<T> clone:T ok edit err edit clone
+  locals vec:Vector<T> pos:word stop:word
+  unpack edit vec pos stop
+  lt pos stop else refused
+  buffer.put vec clone else refused
+  add pos pos 1
+  pack edit vec pos stop
+  return ok
+refused:
+  pack edit vec pos stop
+  return err
+end
+
+proc vector_extend_within_finish<T> in edit:VectorExtendWithin<T> vec?:Vector<T> ok vec err edit
+  locals pos:word stop:word
+  unpack edit vec pos stop
+  eq pos stop else partial
+  return ok
+partial:
+  pack edit vec pos stop
+  return err
+end
+
+proc vector_extend_within_into_partial<T> in edit:VectorExtendWithin<T> vec?:Vector<T> ok vec err vec
+  locals pos:word stop:word
+  unpack edit vec pos stop
+  return ok
+end
+
+# Word copies have no observable Clone callback. Read the original slot and
+# release its borrow before marking the next destination initialized.
+proc vector_extend_words_within in vec:Vector<word> first:word stop:word ok = err =
+  locals edit:VectorExtendWithin<word> pos:word end:word view:ref<Vector<word>> source:ref<word> word:word
+  call vector_extend_from_within<word> vec first stop edit else refused
+  unpack edit vec pos end
+next:
+  lt pos end else done
+  ref.local view vec
+  buffer.borrow source view pos else absent
+  ref.word word source
+  drop source
+  drop view
+  buffer.put vec word else no_space
+  add pos pos 1
+  jump next
+done:
+  return ok
+absent:
+  drop view
+  return err
+no_space:
+  drop word
+refused:
+  return err
+end
