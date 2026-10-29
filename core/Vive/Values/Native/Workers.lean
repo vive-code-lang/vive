@@ -14,6 +14,7 @@ import Vive.Values.CursorBounds
 import Vive.Values.Optimize.Compaction.Vacancy
 import Vive.Values.Native.RecordFields
 import Vive.Values.Native.Inputs
+import Vive.Values.Optimize.FiniteFma
 
 /-! Assemble the plans used to render each specialized worker. -/
 namespace Vive.Values.Native
@@ -27,6 +28,8 @@ structure Emitter where
   argumentCount : Nat := proc.decl.args.length
   valueInputs : List Nat := []
   inputsByName : InputPlan := {}
+  finiteCaller : Option FiniteFma.Caller := none
+  finiteRow : Option FiniteFma.Row := none
   narrowWords : List Nat := []
   lowWords : List Nat := []
   recordFields : List RecordFields.Plan := []
@@ -46,6 +49,10 @@ structure Emitter where
 def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan) : List Emitter :=
   let direct := CallBounds.directCalls workers
+  let finite := if fpEnvironment then FiniteFma.build p inputsByName else {}
+  let eligible := finite.rows.filter fun row => workers.any fun w =>
+    w.proc.decl.name == row.name && w.ranges.guarded.isEmpty && w.stores.isNone &&
+    !faulty.contains row.name
   workers.map fun w =>
     let narrow := WordNarrow.select p w.proc
     let cursors := CursorBounds.select w.proc
@@ -53,7 +60,11 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
     let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity p w.proc
     let joined := Parallel.hasGate w.proc
     let low := if joined then [] else LowWord.select w.proc
+    let caller := (finite.callers.find? (·.name == w.proc.decl.name)).bind fun c =>
+      let calls := c.calls.filter fun (_,name) => eligible.any (·.name == name)
+      if calls.isEmpty then none else some { c with calls }
     ({ layout, names, faulty, fpEnvironment, inputsByName, proc := w.proc,
+       finiteCaller := caller, finiteRow := eligible.find? (·.name == w.proc.decl.name),
        valueInputs := inputsByName[w.proc.decl.name]?.getD [], remaining := Remaining.analyze w.proc,
        fixedBytes := FixedBytes.analyze w.proc, fixedGroups := if arity then groups else [],
        storedWords := StoredWord.analyze w.proc,
