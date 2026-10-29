@@ -1,0 +1,474 @@
+import Vive.Values.Check.CallAccess
+import Vive.Values.Native.Workers
+import Vive.Values.Native.Statement
+import Vive.Values.Native.Target
+import Vive.Values.CByteIO
+import Vive.Values.WindowBounds
+import Vive.Values.RangeBounds
+import Vive.Values.WordNarrow
+import Vive.Values.Optimize.LiteralBranches
+import Vive.Values.Optimize.WordProducts
+import Vive.Values.Optimize.MaskedRotate
+import Vive.Values.Optimize.Compaction.Close
+
+/-! Render individual checked instructions as C statements. -/
+namespace Vive.Values
+namespace Native
+
+open Target (clangX86Speed)
+
+def lookupProc (p : Checked) (name : String) : Result CheckedProc := do
+  let some proc := p.procs.find? (·.decl.name == name) | throw ("unknown value procedure: " ++ name)
+  return proc
+
+def procName (namePrefix : String) (names : List String) (name : String) := namePrefix ++ "p_" ++ toString (names.idxOf name)
+
+def Emitter.byteFits (e : Emitter) (pc view : Nat) (index : Arg) (width : Nat) :=
+  match index with
+  | .lit i => e.fixedBytes.admits pc view (i.toNat+width)
+  | .reg i => e.remaining.admits pc view index width || e.fixedGroups.any (·.admits pc view i width)
+
+def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
+  let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
+  return s.ty
+
+def Emitter.place (e : Emitter) (i : Nat) : String :=
+  if e.valueInputs.contains i then "a" ++ toString i
+  else if i < e.argumentCount then "(*a" ++ toString i ++ ")"
+  else if let some (root, field) := e.recordFields.findSome? (fun p => (p.field? i).map (p.root, ·)) then
+    "((*a" ++ toString root ++ ").f" ++ toString field ++ ")"
+  else "s" ++ toString i
+
+def Emitter.arg (e : Emitter) : Arg → String
+  | .lit w => "UINT64_C(" ++ toString w ++ ")"
+  | .reg i => if e.lowWords.contains i then "((uint64_t)" ++ e.place i ++ ")" else e.place i
+
+def Emitter.contents (e : Emitter) (i : Nat) : Result String := do
+  if let .ref _ ← e.typeAt i then return "(*" ++ e.place i ++ ")"
+  return e.place i
+
+def Instructions.label (pc : Nat) := "L" ++ toString pc
+open Instructions
+
+def Instructions.go (pc : Nat) := Statement.jump (label pc)
+private def cond (test : String) (yes no : Nat) :=
+  "if (" ++ test ++ ") " ++ go yes ++ " " ++ go no
+
+def Instructions.finiteFmaTarget := clangX86Speed ++ " && defined(__FMA__)"
+
+private def shortByteRange (view : String) (layout : ByteLayout) : Arg → Option String
+  | .lit i => (layout.literalEnd? i).map fun stop => view ++ ".len < UINT64_C(" ++ toString stop ++ ")"
+  | .reg _ =>
+    let width := toString layout.bytes
+    some (view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width)
+
+def signedName (namePrefix : String) (width : WordWidth) := namePrefix ++ "ashr" ++ toString width.bits
+
+def Instructions.binExpr (namePrefix : String) (op : Bin) (x y : String) := match op with
+  | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
+  | .mulHi => s!"vv_word_product({x}, {y}).hi"
+  | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y | .bor => x ++ " | " ++ y
+  | .shr => x ++ " >> (" ++ y ++ " & 63)" | .shl => x ++ " << (" ++ y ++ " & 63)"
+  | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
+  | .ashr width => s!"{signedName namePrefix width}({x}, {y})"
+
+private def signedHalf (x : String) :=
+  "((int32_t)(((uint32_t)(" ++ x ++ ") & UINT32_C(65535)) ^ UINT32_C(32768)) - INT32_C(32768))"
+
+private def cmpExpr (op : Cmp) := match op with
+  | .eq => " == " | .lt => " < " | .le => " <= "
+
+private def elemType (e : Emitter) (i : Nat) : Result Ty := do
+  match ← e.typeAt i with
+  | .buf t | .slots t | .compact t | .ref (.buf t) | .ref (.slots t) | .slice t => return t
+  | _ => throw "expected native element storage"
+
+/-- A faulting callee settled every actual slot it received. A caller's
+    other live owners, in checker-defined unwind order, are its responsibility. -/
+private def Emitter.cleanup (e : Emitter) (pc : Nat) (passed : List Nat) : Result (List Nat) := do
+  let some live := e.proc.unwind[pc]? | throw s!"missing checked unwind plan at {e.proc.decl.name}:{pc}"
+  return live.filter fun i => !passed.contains i
+
+def Emitter.cleanups (e : Emitter) (code : List (Instr × Nat)) : Result (List (List Nat)) := do
+  let mut plans := []
+  for (ins,pc) in code do
+    if let some args := ins.faultArgs e.faulty then
+      let plan ← e.cleanup pc args
+      unless plans.contains plan do plans := plans ++ [plan]
+  return plans
+
+def Emitter.faultJump (e : Emitter) (plans : List (List Nat)) (pc : Nat) (args : List Nat) :
+    Result Statement := do
+  return .jump ("F" ++ toString (plans.idxOf (← e.cleanup pc args)))
+
+/-- Group literals into lines. Only 64-bit entries need an unsigned suffix. -/
+def Instructions.tableDeclaration (words : Array UInt64) (width : WordWidth) : String := Id.run do
+  let mut rows := #[]
+  let mut row := #[]
+  let suffix := if width == .u64 then "ULL" else ""
+  for w in words do
+    row := row.push (toString w ++ suffix)
+    if row.size == 24 then
+      rows := rows.push ("    " ++ String.intercalate "," row.toList)
+      row := #[]
+  unless row.isEmpty do rows := rows.push ("    " ++ String.intercalate "," row.toList)
+  return "static const uint" ++ toString width.bits ++ "_t table[] = {\n" ++
+    String.intercalate ",\n" rows.toList ++ "\n  };"
+
+private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run do
+  let r := e.place
+  let load := fun (p : IEEE.Precision) i => "vv_ieee_" ++ p.spelling ++ "(" ++ r i ++ ")"
+  let bits := fun (p : IEEE.Precision) value =>
+    "vv_ieee_bits" ++ toString p.width ++ "(" ++ value ++ ")"
+  let cast := fun (p : IEEE.Precision) value => (if p == .binary32 then "(float)" else "(double)") ++ value
+  match op with
+  | .fromBits _ a => return e.arg a
+  | .ofWord p a => return bits p (cast p (e.arg a))
+  | .bits _ i => return r i
+  | .convert p q i => return bits q (cast q (load p i))
+  | .neg p i => return r i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"
+  | .sqrt p i =>
+    let fn := if p == .binary32 then "sqrtf(" else "sqrt("
+    return bits p (fn ++ load p i ++ ")")
+  | .binary p fn i j =>
+    let token := match fn with | .add => " + " | .sub => " - " | .mul => " * " | .div => " / "
+    return bits p (load p i ++ token ++ load p j)
+  | .fma p i j k =>
+    let fn := if p == .binary32 then "fmaf(" else "fma("
+    return bits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
+
+private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
+  procName e.layout.namePrefix e.names e.proc.decl.name ++ "_joined_" ++ toString pc
+
+private def Emitter.joinActuals (e : Emitter) (arm : Parallel.Arm) : List String :=
+  let values := e.inputsByName[arm.name]?.getD []
+  arm.slots.zipIdx.map fun (i, j) =>
+    if values.contains j then e.place i else "&(" ++ e.place i ++ ")"
+
+def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := do
+  let name := e.joinName s.gate
+  let values := e.inputsByName[s.left.name]?.getD []
+  let fields ← s.left.slots.zipIdx.mapM fun (i,j) => do
+    let field := if values.contains j then " s" else " *s"
+    return "  " ++ e.layout.ctype (← e.typeAt i) ++ field ++ toString j ++ ";"
+  let args := s.left.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
+  let invoke := procName e.layout.namePrefix e.names s.left.name ++ "(" ++ String.intercalate ", " args ++ ")"
+  return String.intercalate "\n" (["typedef struct {"] ++ fields ++ ["  bool ok;", "} " ++ name ++ "_frame;",
+    "static void *" ++ name ++ "(void *arg) {", "  " ++ name ++ "_frame *frame = arg;",
+    "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();",
+    "  frame->ok = " ++ invoke ++ ";", "  return NULL;", "}"])
+
+def Emitter.joined (e : Emitter) (s : Parallel.Site) : Statement :=
+  let name := e.joinName s.gate
+  let fields := String.intercalate ", " (e.joinActuals s.left ++ ["false"])
+  let right := procName e.layout.namePrefix e.names s.right.name ++ "(" ++
+    String.intercalate ", " (e.joinActuals s.right) ++ ")"
+  Statement.join "\n" ["{", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };", "  pthread_t thread;",
+    "  if (pthread_create(&thread, NULL, " ++ name ++ ", &frame)) " ++ go s.unstarted,
+    "  bool right_ok = " ++ right ++ ";", "  if (pthread_join(thread, NULL)) abort();",
+    "  if (frame.ok) { " ++ cond "right_ok" s.both s.leftOnly ++ " }",
+    "  " ++ cond "right_ok" s.rightOnly s.neither, "}"]
+
+/-- Keep observable intermediate words, including aliases with the result.
+    Keep the scalar path when the host cannot establish which side of the lane boundary the count falls on. -/
+private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
+    (run : MaskedRotate.Run) : Statement :=
+  let width := run.width.bits
+  let mask := s!"UINT32_C({2^width-1})"
+  let r := e.place
+  let (firstOp, secondOp) := if run.leftFirst then ("<<", ">>") else (">>", "<<")
+  let rightShift := if run.leftFirst then s!"({width}u - incoming) & 63" else "incoming"
+  let builtin := "__builtin_rotate" ++ (if run.leftFirst then "left" else "right") ++ toString width
+  let available := s!"VV_HAS_BUILTIN({builtin})"
+  let scalarLane := s!"((uint32_t)low {firstOp} k) | ((uint32_t)low {secondOp} ((0u - k) & {width-1}))"
+  let lines := ["{", "const uint64_t value = " ++ e.arg x ++ ", count = " ++ e.arg n ++ ";",
+    "const unsigned incoming = (unsigned)count & 63;", s!"const unsigned shift = {rightShift};",
+    s!"const uint64_t high = value >> {width};",
+    s!"if (__builtin_constant_p(shift > {width}) && (shift > {width} || (__builtin_constant_p(high) &&",
+    s!"    (({available} && VV_DIRECT_ROTATE({width})) || high == 0 || __builtin_constant_p(shift))))) " ++ "{",
+    s!"{r first} = value {firstOp} incoming;", s!"{r run.complement} = UINT64_C({width}) - count;",
+    s!"{r run.second} = value {secondOp} ({r run.complement} & 63);",
+    s!"{r run.merged} = {r first} | {r run.second};",
+    s!"if (shift <= {width}) " ++ "{",
+    s!"  const uint{width}_t low = (uint{width}_t)value;",
+    s!"  const unsigned k = incoming & {width-1};",
+    s!"#if {available}", s!"  const uint{width}_t rotated = {builtin}(low, k);", "#else",
+    s!"  const uint{width}_t rotated = {scalarLane};", "#endif",
+    s!"  {r run.result} = (rotated | (uint32_t)(high << ({width} - shift))) & {mask};",
+    "} else " ++ s!"{r run.result} = (value >> shift) & {mask};"]
+  Statement.text (String.intercalate "\n" lines ++ "\n") ++ go run.finish ++ " }\n}\n"
+
+def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
+    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
+    (precheckedByte : Bool := false) : Result Statement := do
+  let r := e.place
+  let a := e.arg
+  let success := fun (stmt : String) => stmt ++ " " ++ go yes
+  let guarded := fun test stmt => "if (!(" ++ test ++ ")) " ++ go no ++ " " ++ success stmt
+  match op with
+  | .scalar i instr =>
+    let assign := r i ++ " = " ++ scalarExpression e instr ++ ";"
+    if let .fromBits .binary32 x := instr then return guarded (a x ++ " <= UINT32_MAX") assign
+    return success assign
+  | .set i x =>
+    if e.discardedDivResults.contains i then return go yes
+    return success (r i ++ " = " ++ a x ++ ";")
+  | .countZeros side i x =>
+    let expr := match x with
+      | .lit v => a (.lit (side.count v))
+      | .reg _ => (if side == .high then "vv_clz64(" else "vv_ctz64(") ++ a x ++ ")"
+    return success (r i ++ " = " ++ expr ++ ";")
+  | .bin f i x y =>
+    if let some pair := WordProducts.followedBy? e.proc f i x y yes then
+      return "{ const vv_product_words product = vv_word_product(" ++ a x ++ ", " ++ a y ++ "); " ++
+        r pair.high ++ " = product.hi; " ++ r pair.low ++ " = product.lo; " ++ go pair.finish ++ " }"
+    if let .mul := f then
+      if e.signedProducts.admits pc x y then
+        let wide := success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
+        let signed := success (r i ++ " = (uint64_t)(int64_t)(" ++ signedHalf (a x) ++ " * " ++ signedHalf (a y) ++ ");")
+        return .target clangX86Speed signed wide
+    if let (.shr, .reg j, .lit k) := (f,x,y) then
+      if let some rule := WordNarrow.shift? e.narrowWords j k then
+        let expr := match rule with
+          | .word32 n => "(uint32_t)(" ++ r j ++ ") >> " ++ toString n
+          | .zero => "UINT64_C(0)"
+        return success (r i ++ " = " ++ expr ++ ";")
+    let scalar := success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
+    if let some rotate := MaskedRotate.afterShift? e.proc f i x y yes then
+      let fast := Statement.whenTarget
+        "defined(__OPTIMIZE__) && (defined(__clang__) || (defined(__GNUC__) && !defined(__OPTIMIZE_SIZE__)))"
+        (e.maskedRotate i x y rotate)
+      return fast ++ "\n" ++ scalar
+    return scalar
+  | .divmod q rem x y =>
+    if y == .lit 0 then return go no
+    let writes := [(q, "n / d"), (rem, "n % d")].filterMap fun (dst, expr) =>
+      if e.discardedDivResults.contains dst then none else some (r dst ++ " = " ++ expr ++ ";")
+    if writes.isEmpty then return guarded (a y ++ " != 0") ""
+    return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
+      guarded "d != 0" (String.intercalate " " writes) ++ " }"
+  | .joinStart => return e.joined (← Parallel.site e.proc pc)
+  | .cmp f x y =>
+    let test := a x ++ cmpExpr f ++ a y
+    if let some choice := LiteralBranches.find? e.proc yes no then
+      unless e.discardedDivResults.contains choice.onTrue.dst do
+        let mask := LiteralBranches.mask choice.onTrue.value choice.onFalse.value
+        return r choice.onTrue.dst ++ " = " ++ a (.lit choice.onFalse.value) ++
+          " ^ ((UINT64_C(0) - (uint64_t)(" ++ test ++ ")) & " ++ a (.lit mask) ++ "); " ++ go choice.onTrue.finish
+    return cond test yes no
+  | .select f dst x y t v => return success (r dst ++ " = vv_select(" ++ a x ++ cmpExpr f ++ a y ++
+      ", " ++ a t ++ ", " ++ a v ++ ");")
+  | .lookup index t =>
+    let i := r index
+    return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++
+      guarded (i ++ " < UINT64_C(" ++ toString t.words.size ++ ")") (i ++ " = table[" ++ i ++ "];") ++ "\n}"
+  | .move src dst => return success (e.layout.transfer (← e.typeAt src) (r dst) (r src))
+  | .drop i => return success (e.layout.drop (← e.typeAt i) (r i))
+  | .pack dst fields =>
+    if e.recordFields.any (·.root == dst) then return go yes
+    let assigns ← fields.zipIdx.mapM fun (i,f) => do
+      return e.layout.transfer (← e.typeAt i) (r dst ++ ".f" ++ toString f) (r i)
+    return success (if assigns.isEmpty then r dst ++ ".unused = 0;" else String.intercalate " " assigns)
+  | .unpack src fields =>
+    if e.recordFields.any (·.root == src) then return go yes
+    let assigns ← fields.zipIdx.mapM fun (i,f) => do
+      return e.layout.transfer (← e.typeAt i) (r i) (r src ++ ".f" ++ toString f)
+    return success (String.intercalate " " assigns)
+  | .alloc i n => return cond ("vv_owner_new(&" ++ r i ++ ", " ++ a n ++ ")") yes no
+  | .fromWords i words =>
+    let initial := if words.isEmpty then "NULL" else
+      "(const uint64_t[]){" ++ String.intercalate ", " (words.map a) ++ "}"
+    return cond ("vv_owner_from(&" ++ r i ++ ", " ++ initial ++ ", " ++ toString words.length ++ ")") yes no
+  | .store i idx val =>
+    let write := r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";"
+    return if ranges.admits hot pc i idx || e.stores.any (·.admits pc i idx) then success write else guarded (a idx ++ " < " ++ r i ++ ".len") write
+  | .load dst i idx | .byteLoad dst i idx .u8 =>
+    let src ← e.contents i
+    let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
+    let bounded : Bool := match op with
+      | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
+      | _ => precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
+    return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
+  | .byteLoad dst i idx layout =>
+    let src := r i
+    let some short := shortByteRange src layout idx | return go no
+    let guard := if precheckedByte || e.byteFits pc i idx layout.bytes then [] else ["  if (" ++ short ++ ") " ++ go no]
+    return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";"] : List Statement) ++ guard ++
+      (readElement layout (src ++ ".data + offset")).map Statement.text ++ ["  " ++ success (r dst ++ " = value;"), "}"]
+  | .byteStore i idx val .u8 =>
+    let inside := precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
+    let valueFits := e.storedWords.admits pc val .u8
+    let tests := (if inside then [] else [a idx ++ " < " ++ r i ++ ".len"]) ++
+      (if valueFits then [] else [a val ++ " <= UINT8_MAX"])
+    let write := r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";"
+    return if tests.isEmpty then success write else guarded (String.intercalate " && " tests) write
+  | .byteStore i idx val layout =>
+    let dst := r i
+    let some short := shortByteRange dst layout idx | return go no
+    let tests := (if precheckedByte || e.byteFits pc i idx layout.bytes then [] else [short]) ++
+      (if e.storedWords.admits pc val layout then [] else (oversizedElement layout).toList)
+    let guards := if tests.isEmpty then [] else ["  if (" ++ String.intercalate " || " tests ++ ") " ++ go no]
+    return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";",
+      "  const uint64_t value = " ++ a val ++ ";"] : List Statement) ++ guards ++
+      (writeElement layout (dst ++ ".data + offset")).map Statement.text ++ ["  " ++ go yes, "}"]
+  | .openSpan dst i start count =>
+    let src ← e.contents i
+    return cond ("vv_span_open(&" ++ r dst ++ ", " ++ src ++ ".data, " ++ src ++ ".len, " ++
+      a start ++ ", " ++ a count ++ ")") yes no
+  | .openSlice dst src start count =>
+    let store ← e.contents src
+    let elem := e.layout.ctype (← elemType e dst)
+    let source ← match ← e.typeAt src with
+      | .compact _ | .ref (.compact _) => pure ("vv_compact_slice_open(&" ++ r dst ++ ", &" ++ store)
+      | _ => pure ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ store ++ ".len")
+    return cond (source ++ ", " ++ a start ++ ", " ++ a count ++ ", sizeof(" ++ elem ++ "))") yes no
+  | .borrowLocal dst src => return success (r dst ++ " = &" ++ r src ++ ";")
+  | .borrowField dst src f => return success (r dst ++ " = &" ++ r src ++ "->f" ++ toString f ++ ";")
+  | .readRef dst src => return success (r dst ++ " = *" ++ r src ++ ";")
+  | .borrowCell dst i idx =>
+    let store ← e.contents i
+    let test ← match ← e.typeAt i with
+      | .buf _ | .ref (.buf _) | .slice _ => pure (a idx ++ " < " ++ store ++ ".len")
+      | .slots _ | .ref (.slots _) => pure ("vv_slots_has(&" ++ store ++ ", " ++ a idx ++ ")")
+      | _ => throw "expected element storage"
+    let cell := e.layout.typedCell (← elemType e i) store (a idx) true
+    return guarded test (r dst ++ " = &" ++ cell ++ ";")
+  | .compactOpen dst src start =>
+    return guarded (a start ++ " <= " ++ r src ++ ".len")
+      (r dst ++ " = (vv_compact){.storage = " ++ r src ++ ", .kept = " ++ a start ++
+        ", .read = " ++ a start ++ "};")
+  | .compactClose dst src =>
+    let c := r src
+    if CursorClose.admits e.proc pc src then
+      return success (r dst ++ " = " ++ c ++ ".storage; " ++ r dst ++ ".len = " ++ c ++ ".kept;")
+    let contiguous := c ++ ".kept == " ++ c ++ ".read || " ++ c ++ ".read == " ++ c ++ ".storage.len"
+    return guarded contiguous (r dst ++ " = " ++ c ++ ".storage; " ++ r dst ++ ".len -= " ++
+      c ++ ".read - " ++ c ++ ".kept;")
+  | .compactNext i dst =>
+    let c := r i
+    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".read++")
+    let transfer := e.layout.transfer (← elemType e i) (r dst) cell
+    if e.cursors.admits pc i then return success transfer
+    return guarded (c ++ ".read < " ++ c ++ ".storage.len") transfer
+  | .compactNextBack i dst =>
+    let c := r i
+    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") ("--" ++ c ++ ".storage.len")
+    return guarded (c ++ ".read < " ++ c ++ ".storage.len") (e.layout.transfer (← elemType e i) (r dst) cell)
+  | .compactKeep i src =>
+    let c := r i
+    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept++")
+    let transfer := e.layout.transfer (← elemType e i) cell (r src)
+    if e.vacancies.admits pc i then return success transfer
+    return guarded (c ++ ".kept < " ++ c ++ ".read") transfer
+  | .compactLast dst i =>
+    let c := r i
+    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept - 1")
+    return guarded (c ++ ".kept != 0") (r dst ++ " = &" ++ cell ++ ";")
+  | .init i n | .reserve i n =>
+    let args := "(&" ++ r i ++ ", " ++ a n
+    if (← e.typeAt i) == .owner then return cond ("vv_owner_grow" ++ args ++ ")") yes no
+    let elem ← elemType e i
+    let operation := match op, ← e.typeAt i with
+      | .init .., _ => "buffer_init" | _, .slots _ => "slots_reserve" | _, _ => "buffer_reserve"
+    return cond (e.layout.storeFunction elem operation ++ args ++ e.layout.storeArgs elem ++ ")") yes no
+  | .shrinkTo i floor =>
+    let elem ← elemType e i
+    let shrink := e.layout.storeFunction elem "buffer_shrink_to"
+    return cond (shrink ++ "(&" ++ r i ++ ", " ++ a floor ++ e.layout.storeArgs elem ++ ")") yes no
+  | .len dst i | .slen dst i =>
+    let store ← e.contents i
+    let length := match ← e.typeAt i with
+      | .compact _ | .ref (.compact _) => "vv_compact_unread(&" ++ store ++ ")"
+      | _ => store ++ ".len"
+    return success (r dst ++ " = " ++ length ++ ";")
+  | .sfind dst i start limit =>
+    return success (r dst ++ " = vv_slots_find(&" ++ (← e.contents i) ++ ", " ++ a start ++ ", " ++ a limit ++ ");")
+  | .smask dst i start =>
+    return success (r dst ++ " = vv_slots_mask(&" ++ (← e.contents i) ++ ", " ++ a start ++ ");")
+  | .capacity dst i | .scap dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".cap;")
+  | .put i elem =>
+    let place := e.layout.typedCell (← elemType e i) (r i) (r i ++ ".len++")
+    return guarded (r i ++ ".len < " ++ r i ++ ".cap") (e.layout.transfer (← elemType e i) place (r elem))
+  | .take i elem =>
+    let place := e.layout.typedCell (← elemType e i) (r i) ("--" ++ r i ++ ".len")
+    return guarded (r i ++ ".len != 0") (e.layout.transfer (← elemType e i) (r elem) place)
+  | .exchange i idx elem =>
+    let t ← elemType e i
+    let cell := e.layout.typedCell t (r i) (a idx)
+    return guarded (a idx ++ " < " ++ r i ++ ".len")
+      (← e.layout.exchange p t cell (r elem))
+  | .swap i left right =>
+    let t ← elemType e i
+    let cell := e.layout.typedCell t (r i)
+    let x := cell (a left); let y := cell (a right)
+    return guarded (a left ++ " < " ++ r i ++ ".len && " ++ a right ++ " < " ++ r i ++ ".len")
+      (← e.layout.exchange p t x y)
+  | .copyWithin i first stop dest =>
+    let elem := e.layout.ctype (← elemType e i)
+    return cond (s!"vv_buffer_copy_within(&{r i}, {a first}, {a stop}, {a dest}, sizeof({elem}))") yes no
+  | .releaseEmpty i =>
+    let free ← match ← e.typeAt i with
+      | .buf elem => pure (e.layout.storeFree elem false ("&" ++ r i))
+      | .slots elem => pure (e.layout.storeFree elem true ("&" ++ r i))
+      | _ => throw "expected native element storage"
+    return guarded (r i ++ ".len == 0") free
+  | .sinit i n =>
+    let elem ← elemType e i
+    return cond (e.layout.storeFunction elem "slots_init" ++ "(&" ++ r i ++ ", " ++ a n ++ e.layout.storeArgs elem ++ ")") yes no
+  | .shas i idx =>
+    return cond ("vv_slots_has(&" ++ (← e.contents i) ++ ", " ++ a idx ++ ")") yes no
+  | .sput i idx elem =>
+    let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
+    return guarded ("vv_slots_vacant(&" ++ r i ++ ", " ++ a idx ++ ")")
+      (e.layout.transfer (← elemType e i) cell (r elem) ++ " vv_slots_occupy(&" ++ r i ++ ", " ++ a idx ++ ");")
+  | .stake i idx elem =>
+    let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
+    return guarded ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ")")
+      (e.layout.transfer (← elemType e i) (r elem) cell ++ " vv_slots_vacate(&" ++ r i ++ ", " ++ a idx ++ ");")
+  | .smove src fromIdx dst toIdx =>
+    let t ← elemType e src
+    let cell := e.layout.typedCell t
+    let ok := "vv_slots_has(&" ++ r src ++ ", " ++ a fromIdx ++ ") && vv_slots_vacant(&" ++ r dst ++ ", " ++ a toIdx ++ ")"
+    return guarded ok (e.layout.transfer t (cell (r dst) (a toIdx)) (cell (r src) (a fromIdx)) ++ " " ++
+      "vv_slots_occupy(&" ++ r dst ++ ", " ++ a toIdx ++ "); vv_slots_vacate(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
+  | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
+  | .call name _ args windows =>
+    let callee ← lookupProc p name
+    let valueInputs := e.inputsByName[name]?.getD []
+    let mut actuals : Array String := #[]
+    let mut guards : Array String := #[]
+    for ((i, formal), pos) in (args.zip callee.decl.args).zipIdx do
+      let parent := r i
+      let address := if valueInputs.contains pos then "" else "&"
+      if let some w := windows.find? (·.position == pos) then
+        let start := a w.start
+        let count := a w.count
+        if w.needsBounds args windows then
+          let test := match w.start, w.count with
+            | .lit 0, _ => s!"{count} > {parent}.len"
+            | .reg _, .lit _ => s!"{parent}.len < {count} || {start} > {parent}.len - {count}"
+            | _, _ => s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
+          guards := guards.push test
+        -- Empty windows keep the parent's pointer, including null or an extent
+        -- ending at UINTPTR_MAX. Only nonempty ranges form an interior address.
+        let data := s!"({count} ? {parent}.data + (size_t){start} : {parent}.data)"
+        actuals := actuals.push (address ++ "(" ++ e.layout.ctype formal.ty ++ "){ " ++ data ++ ", (size_t)" ++ count ++ " }")
+      else if (← e.typeAt i).reborrowsAs formal.ty then
+        actuals := actuals.push (address ++ "(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }")
+      else if formal.ty.isScalar && !valueInputs.contains pos && args.count i > 1 then
+        -- Each read-only scalar actual gets a distinct C object at a restrict boundary.
+        actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ parent ++ " }")
+      else actuals := actuals.push (address ++ parent)
+    let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
+    let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
+    let arguments := "(" ++ String.intercalate ", " actuals.toList ++ ")"
+    let invocation := target ++ arguments
+    if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !e.direct.contains pc then
+      let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
+      return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
+    unless e.faulty.contains name do return check ++ cond invocation yes no
+    return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
+      " " ++ cond "status" yes no ++ " }"
+
+end Native
+end Vive.Values
