@@ -49,7 +49,9 @@ fn main() {
                 Err(_) => mix(&mut h,0),
             },
             3 => { a.append(&mut b); b.push_back(a.pop_back().unwrap()); mix(&mut h, 1); }
-            _ => mix(&mut h,a.try_reserve(arg).is_ok() as u64),
+            2 => mix(&mut h,a.try_reserve(arg).is_ok() as u64),
+            4 => mix(&mut h,a.try_reserve_exact(arg).is_ok() as u64),
+            _ => unreachable!(),
         }
         consume(b,&mut h);
         consume(a,&mut h);

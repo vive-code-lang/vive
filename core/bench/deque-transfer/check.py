@@ -29,6 +29,7 @@ def cases():
                 yield (*base, 1, at)
             for extra in sorted({0, 1, m, n + 4, MASK}):
                 yield (*base, 2, extra)
+                yield (*base, 4, extra)
 
 
 def capacity(request):
