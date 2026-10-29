@@ -114,7 +114,7 @@ def main():
         assert subprocess.check_output(status,cwd=ROOT,text=True).splitlines()==changes
         assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==revision
         report.update(status='passed',normal_reference=3,normal_native=9,mutant_reference=1,mutant_native=3)
-        save();print('PASS: three public/reference/nine native observations; wrong-order control1/3; refused outputs untouched')
+        save();print('PASS:', args.candidate or 'public', 'ordering; three Reference/nine native observations; wrong-value control1/3; refused outputs untouched')
     except BaseException:
         report['status']='failed';save();raise
 

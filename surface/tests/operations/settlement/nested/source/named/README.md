@@ -54,5 +54,21 @@ The default `operation_source.parse/probe` mode is now this named candidate.
 Earlier receivers select `result_mode="positional-control"` explicitly to retain
 the original research alternative. Neither path is connected to the public
 loader. Eight test groups cover the frozen neighbors, provider changes, actual
-source locations, legacy contract comparison and control isolation. Native
-qualification of this new form is still pending; syntax tests are not execution.
+source locations, legacy contract comparison and control isolation. Matching source/tools `d413fd4f` now pass all five existing runtime profiles:
+inferred and explicit each 6 Reference/36 native plus 12/12 policy controls;
+generation 8/48 plus 24/24; ordinary and forced-refusal ambient calls each 6/36
+plus 12/12. Every normalized command and observation matches the earlier
+independent controls, with source/tool/profile labels updated for the actual run.
+
+Both the named return form and the unframed membership form also pass the
+independent ordering receiver: each has 3 Reference/9 native normal cases plus
+1/3 wrong-value controls. Reordered bindings preserve `[1,2]`; ordinary refusal
+leaves native `[17,29]` untouched; a deliberate same-typed value swap produces
+`[2,1]` and is detected by the observer. The receipt queries the actual provider,
+emits the isolated source, then checks and executes through Core and Clang
+O0/O2/fatal ASan/UBSan. It does **not** use public Surface admission.
+
+Reports: `surface-named-result-runtime.json`, `surface-named-result-order.json`
+and its lossless `surface-named-membership-order.json` replay under
+`docs/spec/results/`. New provider-edit, forced-branch and complete-cost
+qualification remain next; no aggregate efficiency gate is claimed.
