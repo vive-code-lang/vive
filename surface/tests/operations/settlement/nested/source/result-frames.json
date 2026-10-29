@@ -1,0 +1,173 @@
+{
+  "status": "preimplementation declared-result frame and word-transfer control",
+  "result_words": [
+    "reused",
+    "following"
+  ],
+  "plan": {
+    "operation": "late_ack",
+    "arms": {
+      "ok": [
+        {
+          "call": "recycle",
+          "actuals": {
+            "slot": "slot",
+            "done": "done",
+            "next": "next"
+          },
+          "ok": [
+            {
+              "call": "fixture_read_generation",
+              "actuals": {
+                "slot": "slot",
+                "ready": "next",
+                "value": "observed"
+              },
+              "ok": [
+                {
+                  "call": "close_ready",
+                  "actuals": {
+                    "slot": "slot",
+                    "ready": "next"
+                  },
+                  "ok": [
+                    {
+                      "set": "reused",
+                      "value": 1
+                    },
+                    {
+                      "move": "observed",
+                      "to": "following"
+                    },
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "following",
+                        "reused"
+                      ]
+                    }
+                  ],
+                  "err": [
+                    {
+                      "set": "reused",
+                      "value": 1
+                    },
+                    {
+                      "move": "observed",
+                      "to": "following"
+                    },
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "following",
+                        "reused"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "err": [
+                {
+                  "call": "close_ready",
+                  "actuals": {
+                    "slot": "slot",
+                    "ready": "next"
+                  },
+                  "ok": [
+                    {
+                      "set": "reused",
+                      "value": 1
+                    },
+                    {
+                      "move": "observed",
+                      "to": "following"
+                    },
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "following",
+                        "reused"
+                      ]
+                    }
+                  ],
+                  "err": [
+                    {
+                      "set": "reused",
+                      "value": 1
+                    },
+                    {
+                      "move": "observed",
+                      "to": "following"
+                    },
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "following",
+                        "reused"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "err": [
+            {
+              "set": "following",
+              "value": 0
+            },
+            {
+              "set": "reused",
+              "value": 0
+            },
+            {
+              "return": "ok",
+              "roles": [
+                "reused",
+                "following"
+              ]
+            }
+          ]
+        }
+      ],
+      "err": [
+        {
+          "return": "err",
+          "roles": [
+            "late"
+          ]
+        }
+      ]
+    }
+  },
+  "expected_contract": {
+    "entry": [
+      "slot",
+      "late",
+      "notice"
+    ],
+    "ok": [
+      "slot",
+      "reused",
+      "following"
+    ],
+    "err": [
+      "slot",
+      "late"
+    ]
+  },
+  "oracle": "../../generation/cases.json",
+  "negative": [
+    "duplicate result declaration",
+    "result shadows an initial provider role",
+    "unused declared output",
+    "transfer to an undeclared result",
+    "transfer from an unavailable word",
+    "overwrite an already live result",
+    "transfer an opaque duty as a word",
+    "reuse the transferred word",
+    "transfer a result to itself",
+    "frame budget includes vacant declared results"
+  ],
+  "limits": "Internal declared words and exact word moves only. No opaque movement, numeric conversion, public syntax admission, dummy initialization or result-order inference from local creation order."
+}
