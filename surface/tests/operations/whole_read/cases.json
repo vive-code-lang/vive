@@ -1,0 +1,18 @@
+{
+  "status": "frozen source-boundary holdout before its query/refusal receiver; not implemented syntax",
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "source": "module complete; finish = core.target_first(value:0) { late_ack(notice:ack) { recycle() { return(data,next); } else { return(data); } } else { return(data,late); } } else { return(both,ack); }",
+  "wrapper": "proc fixture_target_with_ack in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot ack:Receipt<Ack>@slot value:word data?:buffer<word> late?:LateAck@slot ok slot ack value data late err slot both ack value\n  call target_first slot both notice value data late ?\n  return ok\nend\n",
+  "wrapper_edit": {"old": "core.target_first", "new": "core.fixture_target_with_ack"},
+  "refusals": [
+    {"id": "missing-later-input", "wrapper": false, "code": "S_TREE_BIND", "message_contains": "cannot invent an incoming role: ack"},
+    {"id": "unequal-outer-frames", "wrapper": true, "code": "S_TREE_RETURN", "message_contains": "outer exit leaves must return the same complete frame"}
+  ],
+  "required_outcomes": [
+    {"id": "stale-target", "generation": 9, "target_generation": 10, "ack_generation": 9, "roles": ["Read<Both>", "Receipt<Ack>"], "backing_custodian": "pending", "backing_words": [99], "identity": "pending"},
+    {"id": "stale-ack", "generation": 9, "target_generation": 9, "ack_generation": 10, "roles": ["buffer<word>", "LateAck"], "backing_custodian": "caller", "backing_words": [0], "identity": "awaiting-ack"},
+    {"id": "reusable", "generation": 9, "target_generation": 9, "ack_generation": 9, "roles": ["buffer<word>", "Ready"], "backing_custodian": "caller", "backing_words": [0], "identity": "ready", "next_generation": 10},
+    {"id": "retired", "generation": 18446744073709551615, "target_generation": 18446744073709551615, "ack_generation": 18446744073709551615, "roles": ["buffer<word>"], "backing_custodian": "caller", "backing_words": [0], "identity": "retired"}
+  ],
+  "limits": "Literal desired whole-client outcomes, not execution results. Both current source refusals must remain until a separately qualified input/outcome representation exists. Exact slot view is retained on every path; wrapper cannot mint receipts, dispose pending duties or certify physical quiescence."
+}
