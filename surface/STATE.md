@@ -22,7 +22,31 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**Active slice: internal nested-operation trees qualified; source nesting pending.**
+**Active slice: isolated nested source qualified; public admission pending.**
+The [source experiment](tests/operations/settlement/nested/source/README.md) now
+parses explicit and inferred role bindings independently of provider metadata.
+Clean source/tools `e324a7c3` match all original receivers: explicit and inferred
+each six Reference/36 native plus 12/12 policy observations, generation eight/48
+plus 24/24. The source locations, exact result order, complete duties, ambiguous
+bindings and bounded expansion have independent tests. The public module loader
+still rejects the experimental syntax.
+
+Actual same-path edits at `21055519` pass 24 query/check receipts and eight source
+refusals through both query engines. Added outputs, renamed inputs, changed
+exit masks and two caller-supplied same-type duties require the appropriate
+explicit repair. This source-admission receiver does not mint private authority
+or claim native execution. Reports are `surface-nested-source-runtime.json` and
+`surface-nested-source-edits.json` under `docs/spec/results/`.
+
+Next qualify source forms for ambient duties and forced ordinary refusals, then
+compare complete source/context costs against the strongest hand-Core controls.
+Do not adopt public spelling on an isolated source ratio. Paid authoring stays
+stopped. Core retains paired spec/atlas paths for its next edition. Incoming
+Deque retention preserves its separate destruction-order limits; MACE and Deque
+work are merged without claiming their peer measurements as local replay.
+
+### Earlier internal-plan checkpoints
+
 The [frozen corpus and guide](tests/operations/settlement/nested/README.md) record
 the complete frame rules and review decisions. Source/tools `6ea6e1ee` pass
 six Reference/36 native settlement observations and eight/48 actual-generation
@@ -55,9 +79,8 @@ replays at `33f3be0a` match prior receipts apart from pins.
 Declared word-result frames and exact word transfer are qualified at `bf756094`:
 eight Reference/48 native observations and all 24/24 policy observations match
 the original generation receiver. The full suite at that revision passed 476
-tests. Candidate spellings remain unimplemented under
-`tests/operations/settlement/nested/source/`; freeze source rejection neighbors
-before implementing the experimental parser. Compare
+tests. Candidate spellings and rejection neighbors are now qualified separately
+as described above. Compare
 complete explicit role maps with unambiguous checked role selection, and stable
 declared word-result positions with private-frame introduction order. Merging
 ordinary outcomes needs an explicit policy; equal custody is not equal meaning.

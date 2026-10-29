@@ -407,7 +407,38 @@
         "mutants_each": 24,
         "full_unit_tests_at_source": 476,
         "public_source_admitted": false,
-        "next": "Freeze source rejection corpus, then implement an isolated experimental parser and fresh checked-role elaboration."
+        "next": "Prerequisite complete; the isolated source experiment is qualified separately below."
+      },
+      "source_experiment": {
+        "implementation_commit": "e324a7c3",
+        "frozen_source_cases": "a0e89d87",
+        "frozen_provider_edits": "d8b55497",
+        "public_loader_admits": false,
+        "runtime_report": "docs/spec/results/surface-nested-source-runtime.json",
+        "source_edit_report": "docs/spec/results/surface-nested-source-edits.json",
+        "runtime_source_and_tools": "e324a7c3cd20dca82142b81a657dd156f3dc301e",
+        "edit_source_and_tools": "21055519ade976bf48e489611450a2dcd6c2484c",
+        "profiles": {
+          "inferred": {
+            "reference": 6,
+            "native": 36,
+            "mutants_each": 12
+          },
+          "explicit": {
+            "reference": 6,
+            "native": 36,
+            "mutants_each": 12
+          },
+          "generation": {
+            "reference": 8,
+            "native": 48,
+            "mutants_each": 24
+          }
+        },
+        "query_check_receipts": 24,
+        "source_refusals": 8,
+        "full_unit_tests_at_implementation": 489,
+        "next": "Source ambient/forced-exit qualification and complete context/token accounting; no paid authoring restart."
       }
     }
   },

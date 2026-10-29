@@ -22,17 +22,23 @@ The [source probe](authoring/README.md) supplies the next decision input: declar
 
 ### Active operation-composition step
 
-The private whole-operation forwarder is implemented in S-OWNER-008 and
-qualified through actual Core/reference/native execution. Its isolated source
-saving does not satisfy the aggregate token gate. The next
-[independent control](tests/operations/composition/README.md) moves backing use
-and release into the client while a LateAck remains live. Freeze its misuse
-neighbors and qualify it against the unchanged allocation and receipt oracle
-before extending Surface bodies. Compare named-product matching with inferred
-branch roles; neither grants storable anchored sums or an implicit finalizer.
-A subsequent client with target and late-ack refusal has three distinct live
-sets, which need explicit continuation/transport handling rather than one
-scalar tag that loses custody. The paid authoring cohort stays stopped.
+Private forwarding and bounded flat continuations are publicly admitted; the
+[nested source experiment](tests/operations/settlement/nested/source/README.md)
+remains isolated from the public loader. Its explicit and inferred bindings now
+pass the original settlement and full-width generation receivers. Fresh real
+provider edits reject missing duties, ambiguous inputs and changed exit policies;
+explicit repairs pass Core admission. Every result retains a declared position,
+and source locations follow the actual nested instruction.
+
+Next replay source forms with ambient mandatory duties and forced ordinary
+refusals. Compare complete source/context costs against the qualified concise
+Core clients, including the observer/helper and private transport. Reconsider
+spelling if those gains depend on hiding setup or making repairs harder. The
+minimum 2x whole-agent gate remains open and is not a stopping point. Public
+nesting needs a coordinated paired admission update after these gates; Core owns
+the next shared edition. No stored anchored sum, implicit pending finalizer,
+parallel Surface syntax or physical I/O quiescence is granted. The paid authoring
+cohort stays stopped.
 
 ### Resource connector sequence
 
