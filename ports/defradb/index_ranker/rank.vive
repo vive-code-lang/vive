@@ -5,40 +5,42 @@ import storage
 proc rank_step in state:mutbytes ordinal:word score:word has_count:word count:word ok = err =
   locals n:word phase:word best:word
   bytes.len n state
-  lt n 48 -> refused begin
-begin: bytes.load phase state 0 ?
+  lt n RankState.extent -> refused begin
+begin: bytes.read phase state RankState.phase ?
   eq phase 0 -> replace_shape compare_shape
-compare_shape: bytes.read best state 16 u64le ?
+compare_shape: bytes.read best state RankState.shape_score ?
   lt best score -> replace_shape estimates
-replace_shape: bytes.write state 8 u64le ordinal ?
-  bytes.write state 16 u64le score ?
+replace_shape: bytes.write state RankState.shape_ordinal ordinal ?
+  bytes.write state RankState.shape_score score ?
 estimates: eq phase 2 -> done present
 present: eq has_count 0 -> missing counted
-missing: bytes.store state 0 2 ?
+missing: bytes.write state RankState.phase 2 ?
   return ok
 counted: eq phase 0 -> first compare_count
-first: bytes.store state 0 1 ?
+first: bytes.write state RankState.phase 1 ?
   jump replace_count
-compare_count: bytes.read best state 40 u64le ?
+compare_count: bytes.read best state RankState.count ?
   lt count best -> replace_count tie
 tie: eq best count -> score_tie done
-score_tie: bytes.read best state 32 u64le ?
+score_tie: bytes.read best state RankState.count_score ?
   lt best score -> replace_count done
-replace_count: bytes.write state 24 u64le ordinal ?
-  bytes.write state 32 u64le score ?
-  bytes.write state 40 u64le count ?
+replace_count: bytes.write state RankState.count_ordinal ordinal ?
+  bytes.write state RankState.count_score score ?
+  bytes.write state RankState.count count ?
 done: return ok
 refused: return err
 end
 
 proc rank_finish in state:bytes selected?:word ok = selected err =
   locals phase:word
-  bytes.load phase state 0 ?
+  bytes.read phase state RankState.phase ?
   eq phase 0 -> absent choose
 choose: eq phase 1 -> counted shape
-counted: bytes.read selected state 24 u64le ?
+counted: bytes.read selected state RankState.count_ordinal ?
   return ok
-shape: bytes.read selected state 8 u64le ?
+shape: bytes.read selected state RankState.shape_ordinal ?
   return ok
 absent: return err
 end
+
+bytefields RankState 48 phase:u8@0 shape_ordinal:u64le@8 shape_score:u64le@16 count_ordinal:u64le@24 count_score:u64le@32 count:u64le@40
