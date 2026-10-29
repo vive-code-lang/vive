@@ -997,3 +997,140 @@ restore:
   pack scan cells head mask read write left
   return err
 end
+
+# One exclusive range owns all removed positions, even if the caller stops early.
+resource DequeDrain<T> cells:slots<T> head:word start:word stop:word front:word back:word
+
+proc deque_drain<T> in deq:Deque<T> first:word stop:word drain?:DequeDrain<T> ok first stop drain err deq first stop
+  locals cells:slots<T> head:word len:word a:word b:word front:word back:word
+  unpack deq cells head
+  slots.len len cells
+  le first stop else refused
+  le stop len else refused
+  set a first
+  set b stop
+  set front first
+  set back stop
+  pack drain cells head a b front back
+  return ok
+refused:
+  pack deq cells head
+  return err
+end
+
+proc deque_drain_len<T> in drain:ref<DequeDrain<T>> size?:word ok = size err =
+  locals field:ref<word> front:word back:word
+  ref.field field drain front
+  ref.word front field
+  drop field
+  ref.field field drain back
+  ref.word back field
+  drop field
+  sub size back front
+  return ok
+end
+
+private proc deque_drain_end<T> in drain:DequeDrain<T> item?:T reverse:word ok = item err =
+  locals cells:slots<T> head:word start:word stop:word front:word back:word mask:word pos:word
+  unpack drain cells head start stop front back
+  eq front back -> empty select_end
+select_end:
+  eq reverse 0 -> first last
+first:
+  set pos front
+  jump take
+last:
+  sub pos back 1
+take:
+  slots.capacity mask cells
+  sub mask mask 1
+  add pos head pos
+  and pos pos mask
+  slots.take cells pos item else empty
+  eq reverse 0 -> advance retreat
+advance:
+  add front front 1
+  jump done
+retreat:
+  sub back back 1
+done:
+  pack drain cells head start stop front back
+  return ok
+empty:
+  pack drain cells head start stop front back
+  return err
+end
+
+proc deque_drain_next<T> in drain:DequeDrain<T> item?:T ok = item err =
+  locals reverse:word
+  set reverse 0
+  call deque_drain_end<T> drain item reverse ?
+  return ok
+end
+
+proc deque_drain_next_back<T> in drain:DequeDrain<T> item?:T ok = item err =
+  locals reverse:word
+  set reverse 1
+  call deque_drain_end<T> drain item reverse ?
+  return ok
+end
+
+# Move the shorter surviving side into the range's vacancies. Prefix moves
+# run backward and shift the head; suffix moves run forward from the old end.
+proc deque_drain_finish_empty<T> in drain:DequeDrain<T> deq?:Deque<T> ok deq err drain
+  locals cells:slots<T> head:word start:word stop:word front:word back:word count:word suffix:word width:word mask:word source:word dest:word step:word
+  unpack drain cells head start stop front back
+  eq front back else pending
+  sub width stop start
+  eq width 0 -> done choose
+choose:
+  slots.len count cells
+  sub suffix count start
+  slots.capacity mask cells
+  sub mask mask 1
+  lt start suffix -> move_prefix move_suffix
+move_prefix:
+  add source head start
+  sub source source 1
+  add dest source width
+  add head head width
+  and head head mask
+  set count start
+  set step 18446744073709551615
+  jump next
+move_suffix:
+  add source head stop
+  add dest head start
+  set count suffix
+  set step 1
+next:
+  eq count 0 -> done move
+move:
+  and source source mask
+  and dest dest mask
+  slots.move cells source cells dest -> moved move
+moved:
+  add source source step
+  add dest dest step
+  sub count count 1
+  jump next
+done:
+  pack deq cells head
+  return ok
+pending:
+  pack drain cells head start stop front back
+  return err
+end
+
+# A caller with mandatory elements explicitly settles each remaining original
+# before finish_empty. This convenience form uses the element's disposer.
+proc deque_drain_close<T> in drain:DequeDrain<T> deq?:Deque<T> ok deq err drain
+  locals item:T
+next:
+  call deque_drain_next<T> drain item else empty
+  drop item
+  jump next
+empty:
+  call deque_drain_finish_empty<T> drain deq ?
+  return ok
+end
