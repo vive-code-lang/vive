@@ -37,7 +37,7 @@ calls per Clang profile against Rust 1.88. The Core interpreter matched the
 same cases, preserved the input regions, and made no modeled allocations.
 Eight misuse programs were rejected by both the checker and native exporter.
 The scalar host exporter also rejected a proposed API returning a scoped
-position. [Proof](Positions.lean) · [Rust host](positions.rs) · [Recorded results](results/byte-positions.json)
+position. In the paired edition, the owning and safe Rust source exporters also reject freestanding single and paired positions. Rust source generation requires word locals, so it rejects even the scalar-result `raw_first` helper that uses a position locally. The typed C exporter admits that helper. [Proof](Positions.lean) · [Rust host](positions.rs) · [Recorded results](results/byte-positions.json)
 
 From `core/`, set `LEAN_PATH` to the candidate's `.lake/build/lib/lean`.
 Use a Clang driver with the matching AddressSanitizer and UndefinedBehaviorSanitizer

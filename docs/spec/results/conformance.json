@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.56",
-  "contract_revision": 55,
+  "edition": "0.1-draft.57",
+  "contract_revision": 56,
   "passed": true,
-  "git_base": "663bb0b055c181f122bf744cd512274d8dd772a4",
-  "reviewed_core_revision": "663bb0b055c181f122bf744cd512274d8dd772a4",
+  "git_base": "64c40a5e17967067126bb8143ea616497975cce9",
+  "reviewed_core_revision": "64c40a5e17967067126bb8143ea616497975cce9",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -117,7 +117,13 @@
     "core/bench/concurrency/typed-wire/client.vive",
     "core/spec/examples/storage-protocol-payload.vive",
     "core/spec/examples/storage-scalar-copy.vive",
-    "core/spec/examples/storage-copy-owner.vive"
+    "core/spec/examples/storage-copy-owner.vive",
+    "core/bench/utf8/raw-view.vive",
+    "core/bench/utf8/paired-views.vive",
+    "core/bench/utf8/projected-open.vive",
+    "core/bench/utf8/projected-read.vive",
+    "core/bench/utf8/raw-view.vive",
+    "core/bench/utf8/raw-view.vive"
   ],
   "fixtures": [
     {
@@ -789,6 +795,42 @@
     {
       "id": "storage-copy-owner",
       "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "immutable-byte-position",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "paired-byte-position",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "projected-position-result",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "projected-position-input",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "byte-position-owning-export",
+      "profile": "owning-rust-host",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "byte-position-rust-local",
+      "profile": "rust-values",
       "outcome": "passed",
       "expected": "negative"
     }

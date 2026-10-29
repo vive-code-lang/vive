@@ -450,7 +450,7 @@ def conformance(lake=None):
     if lake:
         lake = str(Path(lake).resolve())
         env['PATH'] = str(Path(lake).parent) + os.pathsep + env.get('PATH', '')
-    command = [lake or shutil.which('lake') or 'lake', 'build', *binaries]
+    command = [lake or shutil.which('lake') or 'lake', 'build', *binaries, 'declarations']
     lean_version = subprocess.check_output([command[0], 'env', 'lean', '--version'], cwd=core, env=env, text=True).strip()
     expected_lean = (core / 'lean-toolchain').read_text().strip().split(':v')[-1]
     assert f'version {expected_lean},' in lean_version, 'Core conformance must use its pinned Lean toolchain'

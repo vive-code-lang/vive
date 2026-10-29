@@ -45,7 +45,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "663bb0b055c181f122bf744cd512274d8dd772a4",
+  "reviewed_core_revision": "64c40a5e17967067126bb8143ea616497975cce9",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Experimental ordinary opaque synchronous owners support explicit finalization and modeled Surface-trap cleanup. Core owning-host, richer typed storage, Rust-host views and traversal retain separate profiles; their Surface connectors remain pending. No general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
@@ -215,15 +215,15 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.56",
-    "contract_revision": 55,
+    "edition": "0.1-draft.57",
+    "contract_revision": 56,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage",
-    "reviewed_core_revision": "663bb0b055c181f122bf744cd512274d8dd772a4",
+    "reviewed_core_revision": "64c40a5e17967067126bb8143ea616497975cce9",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {

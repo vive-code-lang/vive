@@ -50,5 +50,45 @@
     "owned": 19955
   },
   "previous_window_run": "native byte windows: guarded ranges, full parent restoration, retained effects on refusal/fault, ownership and invalid actuals passed",
-  "scope": "Raw immutable inputs, exact source slot identity and ordinary calls. The resource is numeric metadata. The library establishes UTF-8 validity. Whole-program native refinement, general borrowed storage and elapsed throughput were not evaluated."
+  "scope": "The position stores library metadata and depends on one exact immutable descriptor. The library defines UTF-8 validity. These results cover ordinary calls, source admission, Reference and native observations.",
+  "joined_reference": {
+    "source": "64c40a5e17967067126bb8143ea616497975cce9",
+    "build": "Vive, vive, nativeC, nativeOwn and nativeRust completed 517 targets. The reference conformance run also built declarations.",
+    "observations": [
+      "Six C word-result roots, 645 single-view and five paired calls per Clang profile and in the interpreter; all input regions preserved.",
+      "Eight checker and C exporter misuses refused, and the existing byte-window regression passed."
+    ],
+    "host_entries": [
+      {
+        "case": "owner-single",
+        "status": 1,
+        "result": "Utf8Bytes: scoped owner requires a live shared view and cannot be exported"
+      },
+      {
+        "case": "owner-paired",
+        "status": 1,
+        "result": "TextPair: scoped owner requires a live shared view and cannot be exported"
+      },
+      {
+        "case": "rust-single",
+        "status": 1,
+        "result": "value entry needs a non-generic procedure with word or borrowed word/byte views"
+      },
+      {
+        "case": "rust-paired",
+        "status": 1,
+        "result": "value entry needs a non-generic procedure with word or borrowed word/byte views"
+      },
+      {
+        "case": "rust-private-positions",
+        "status": 1,
+        "result": "borrowed Rust export needs word locals"
+      },
+      {
+        "case": "rust-bytes-control",
+        "status": 0,
+        "result": ""
+      }
+    ]
+  }
 }
