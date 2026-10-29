@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "scope": "Actual reruns after Reference primitive extraction; replacements reconstruct complete executed reports.",
+  "scope": "Actual reruns after Reference extraction and record-output optimization; replacements reconstruct complete executed reports.",
   "profiles": [
     {
       "base_report": "surface-operation-ambient-plan.json",
@@ -14,6 +14,13 @@
       "replace_top_level": {
         "source_revision": "33f3be0ab9477f17ceb7b85e2310fe15154f34e6",
         "core_tools_built_from": "33f3be0ab9477f17ceb7b85e2310fe15154f34e6"
+      }
+    },
+    {
+      "base_report": "surface-operation-ambient-refusal-plan.json",
+      "replace_top_level": {
+        "source_revision": "af087e88e86d01fc17e58f3a2edeb404677fdcb1",
+        "core_tools_built_from": "af087e88e86d01fc17e58f3a2edeb404677fdcb1"
       }
     }
   ]

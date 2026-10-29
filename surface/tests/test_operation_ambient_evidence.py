@@ -51,12 +51,13 @@ class OperationAmbientEvidence(unittest.TestCase):
 
     def test_actual_replays_after_reference_extraction(self):
         replay=json.loads((RESULTS/'surface-operation-reference-extraction.json').read_text())
-        self.assertEqual(len(replay['profiles']),2)
+        self.assertEqual(len(replay['profiles']),3)
         for profile in replay['profiles']:
             self.assertEqual(set(profile['replace_top_level']),{'source_revision','core_tools_built_from'})
             base=profile['base_report'];record=json.loads((RESULTS/base).read_text())
-            ambient=base=='surface-operation-ambient-plan.json'
-            validate({**record,**profile['replace_top_level']},planned=True,ambient=ambient,generation=not ambient)
+            ambient=base in ('surface-operation-ambient-plan.json','surface-operation-ambient-refusal-plan.json')
+            validate({**record,**profile['replace_top_level']},planned=True,ambient=ambient,generation=not ambient,
+                     ambient_refusal=base=='surface-operation-ambient-refusal-plan.json')
 
 
 if __name__=='__main__':unittest.main()
