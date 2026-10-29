@@ -66,13 +66,13 @@ theorem swap_child_residents {first count i j size : UInt64} {cells : Array α}
   have b : (first+j).toNat < cells.size := length ▸ hj
   let updated := cells.swap _ _ a b
   have step : IndexedBuffer.swap cells (first+i).toNat (first+j).toNat = some updated := by
-    simp [IndexedBuffer.swap, a, b, updated]
+    simp only [IndexedBuffer.swap, dif_pos a, dif_pos b, updated]
   refine ⟨updated, step, IndexedBuffer.swap_perm step, ?_⟩
   intro k exterior
   have ilt := UInt64.lt_iff_toNat_lt.mp left
   have jlt := UInt64.lt_iff_toNat_lt.mp right
   have ni : k ≠ (first+i).toNat := by omega
   have nj : k ≠ (first+j).toNat := by omega
-  simp [updated, Array.getElem?_swap, ni, nj, Ne.symm ni, Ne.symm nj]
+  simp only [updated, Array.getElem?_swap, if_neg (Ne.symm nj), if_neg (Ne.symm ni)]
 
 end Vive.Values.ExclusiveSlices
