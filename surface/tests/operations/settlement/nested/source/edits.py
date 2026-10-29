@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Qualify parsed source against actual edits to one checked provider path."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+HERE=Path(__file__).resolve().parent
+ROOT=HERE.parents[5]
+CORE=ROOT/'core'
+sys.path.insert(0,str(ROOT))
+from surface.compiler.core_calls import CoreLibrary
+from surface.compiler.frontend import Diagnostic
+from surface.compiler.operation_source import probe
+
+
+def main():
+    if not __debug__:raise SystemExit('qualification requires assertions')
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--artifacts',type=Path,required=True)
+    parser.add_argument('--lake',type=Path,required=True)
+    parser.add_argument('--core-tools-built-from',required=True)
+    args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
+    lake=args.lake.absolute()
+    revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
+    tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
+    assert revision==tools,'qualify matching source and tools'
+    status=['git','status','--porcelain','--','surface/compiler','surface/tests/operations/settlement','core']
+    changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines();assert not changes
+    corpus=json.loads((HERE/'provider-edits.json').read_text())
+    report=dict(status='running',source_revision=revision,core_tools_built_from=tools,
+                working_changes=changes,commands=[],source_rejections=[],contracts=[],
+                native_execution=False,public_surface_nesting=False,limits=corpus['limits'])
+
+    def save():
+        temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
+
+    def run(label,argv,expected=0):
+        proc=subprocess.run(list(map(str,argv)),cwd=ROOT,capture_output=True,text=True,timeout=180)
+        norm=lambda s:s.replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
+        report['commands'].append(dict(label=label,argv=[norm(str(s)) for s in argv],
+                                      exit_code=proc.returncode,stdout=norm(proc.stdout),stderr=norm(proc.stderr)))
+        save();assert proc.returncode==expected,(label,proc.stdout,proc.stderr)
+        if expected==0:assert not proc.stderr
+        else:assert not proc.stdout and proc.stderr
+        return proc
+
+    save()
+    try:
+        provider=(CORE/'bench/resource/owned-read/protocol.vive').read_text()
+        helper=(HERE.parent.parent/'generation/provider.vive.inc').read_text()
+        authored=(HERE/'generation.vive').read_text()
+        start=provider.index('proc close_ready in');end=provider.index('\nend',start)+4
+        original=provider[start:end]
+        assert original.count('ok slot err slot')==1 and original.count('  return ok')==1
+        added=original.replace('ok slot err slot','stamp?:word ok slot stamp err slot stamp')
+        added=added.replace('  return ok','  set stamp 37\n  return ok')
+        renamed=added.replace('ready','ticket')
+        # Keep the public procedure name fixed; only its incoming formal changes.
+        renamed=renamed.replace('close_ticket','close_ready')
+        changed_mask=renamed.replace('err slot stamp','err slot ticket stamp')
+        repaired=authored.replace('return (1, value);','drop(stamp); return (1, value);')
+        explicit=repaired.replace('core.close_ready()','core.close_ready(ready:next)')
+        repaired_explicit=explicit.replace('ready:next','ticket:next')
+
+        for engine in corpus['engines']:
+            directory=out/engine;directory.mkdir();path=directory/'protocol.vive';client=directory/'client.vive'
+
+            def write(close):path.write_text(provider[:start]+close+provider[end:]+'\n'+helper)
+
+            def query(stage,expected=0):
+                result=run(engine+'-'+stage+'-query',[ROOT/'surface/vive','core-api',path,
+                    '--lake',lake,'--core-query',engine],expected)
+                return json.loads(result.stdout if expected==0 else result.stderr)
+
+            def unit(source,interface):
+                return probe(source,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive')
+
+            def check(stage,source=None,interface=None,contract=None,expected=0):
+                if source is not None:
+                    result=unit(source,interface);emitted,mappings=result.emit()
+                    actual={edge:list(result.plan.boundary.roles(edge)) for edge in ('entry','ok','err')}
+                    assert actual==contract
+                    client.write_text(emitted)
+                    (directory/(stage+'.map.json')).write_text(json.dumps(mappings,indent=2)+'\n')
+                    report['contracts'].append(dict(engine=engine,stage=stage,outer=actual))
+                return run(engine+'-'+stage+'-check',[CORE/'.lake/build/bin/vive','check',client],expected)
+
+            def reject(stage,source,interface):
+                try:unit(source,interface)
+                except Diagnostic as error:
+                    assert error.code==corpus['source_refusals_per_engine'][stage]
+                    report['source_rejections'].append(dict(engine=engine,stage=stage,diagnostic=error.record()))
+                    save()
+                else:raise AssertionError(stage+' unexpectedly admitted')
+
+            write(original);before=query('before')
+            assert not {'fixture_ready','decode_ack'} & {p['name'] for p in before['procedures']}
+            check('before',authored,before,corpus['generation_contract'])
+            write(added);interface=query('added')
+            old=check('stale-client',expected=1)
+            assert "'close_ready' expects 3 arguments" in old.stderr
+            reject('added-output',authored,interface)
+            check('repaired',repaired,interface,corpus['generation_contract'])
+            write(renamed);interface=query('renamed')
+            check('renamed-inferred',repaired,interface,corpus['generation_contract'])
+            reject('stale-explicit-formal',explicit,interface)
+            check('renamed-explicit',repaired_explicit,interface,corpus['generation_contract'])
+            write(changed_mask);interface=query('masks')
+            reject('changed-exit',repaired,interface)
+            path.write_text(provider+'\n'+helper+'\n'+corpus['ambiguity_provider'])
+            interface=query('ambiguity')
+            reject('ambiguous-input',corpus['ambiguity_source'],interface)
+            fix=corpus['ambiguity_repair']
+            resolved=corpus['ambiguity_source'].replace(fix['old'],fix['new'])
+            check('ambiguity-repaired',resolved,interface,corpus['ambiguity_contract'])
+            path.write_text(provider+'\nthis is not a checked declaration\n')
+            invalid=query('invalid',expected=3)
+            assert invalid['status']=='tool-error' and 'rejected the program' in invalid['message']
+        assert subprocess.check_output(status,cwd=ROOT,text=True).splitlines()==changes
+        assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==revision
+        assert len(report['commands'])==24 and len(report['source_rejections'])==8 and len(report['contracts'])==10
+        report['status']='passed';save()
+        print('PASS: 24 actual query/check receipts, eight source refusals, both engines and explicit repairs')
+    except BaseException:
+        report['status']='failed';save();raise
+
+
+if __name__=='__main__':main()
