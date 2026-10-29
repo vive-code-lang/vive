@@ -1,0 +1,19 @@
+import storage
+
+bytefields Header 8 kind:u8@0 length:u32be@1
+
+proc header_kind in src:bytes value?:word ok = value err =
+  bytes.read value src Header.kind ?
+  return ok
+end
+
+proc header_write in dst:mutbytes count:word ok = err =
+  bytes.write dst Header.kind 7 ?
+  bytes.write dst Header.length count ?
+  return ok
+end
+
+proc header_extent in value?:word ok = value err =
+  set value Header.extent
+  return ok
+end

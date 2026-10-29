@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b9d273991e69f3c307e144d79efaef5382f2a937",
+  "reviewed_commit": "7a90987238c92fe0d714c2070837fa61582914bf",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -388,6 +388,9 @@
       "path": "core/Vive/Values/Declarations.lean"
     },
     {
+      "path": "core/Vive/Values/Declarations/Projection.lean"
+    },
+    {
       "path": "core/tools/declarations.lean"
     },
     {
@@ -521,6 +524,9 @@
     },
     {
       "path": "core/Vive/Values/ByteLayout.lean"
+    },
+    {
+      "path": "core/Vive/Values/ByteFields.lean"
     },
     {
       "path": "core/Vive/Values/CopyBytes.lean"
@@ -1015,5 +1021,5 @@
       "path": "core/Vive/Values/WordDemandBounds.lean"
     }
   ],
-  "review_reason": "Reviewed the exclusive sparse move, its ordered original residents on overlap, refusal frame, and wrapped deque admission on public exact reserve."
+  "review_reason": "Reviewed named borrowed-byte fields and their query metadata, per-access failure and partial writes, and declaration exit statuses for invalid source, I/O and usage."
 }

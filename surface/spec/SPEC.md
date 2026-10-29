@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.60 / contract 59.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b9d273991e69f3c307e144d79efaef5382f2a937`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.61 / contract 60.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7a90987238c92fe0d714c2070837fa61582914bf`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1089,6 +1089,8 @@ An imported Core collection can move an occupied run inside an exclusive sparse 
 Core's B-tree ordering operations admit `K:ord` projections while preserving payload duties. Duplicate `try_insert` calls return the incoming key, but occupied `btree_entry` disposes of it and requires a separate implicit disposer. On a hit, `btree_entry_recover_key` returns the incoming key and resident value while the occupied ticket keeps the resident key. On a miss the vacant ticket owns the incoming key. The hit can return three owners in Core. The experimental Surface binding still permits at most one owner result from a selected call. Ordering does not grant hashing or disposal. These are Core library contracts, not an implemented Surface collection connector. [Core VC-007](../../core/spec/SPEC.md#vc-007)
 
 Core's `slots.mask dst cells start` reads up to 64 occupancy flags into a word, with bit zero at `start` and zero bits beyond capacity. It preserves storage and lends no resident; obtaining an element still requires a checked borrow. Core's typed hash-map iterator uses these groups, and B-tree sets now have shared double-ended bounded ranges. These are Core target operations and libraries; the current Surface collection and traversal lowering remains pending. [Core storage rules](../../core/spec/SPEC.md#vc-007)
+
+A Core provider may declare named byte fields for an explicit binary encoding. Its declaration query exposes the extent and each field’s offset, width and byte order. Surface keeps nominal value domains, provider custody and host ABI declarations separate from this metadata. The source spelling and checked access rules belong to [Core VC-005](../../core/spec/SPEC.md#vc-005).
 
 Core also provides an anchored shared LinkedList iterator and an owning front/back iterator with exact remaining length, original-arena recovery and empty-only release. Its `slots.find` instruction returns the first occupied index in a bounded range, or the caller's original limit without moving a resident; the map reader uses it while the set keeps its existing scan. The ordinary `bits_count_ones` library uses existing word operations. These are separate Core capabilities. Surface collection lowering remains pending, and the Surface owner profile retains its bounded opaque, unanchored scope. [Core storage rules](../../core/spec/SPEC.md#vc-007)
 

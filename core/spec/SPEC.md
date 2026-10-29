@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.60 / contract 59.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b9d273991e69f3c307e144d79efaef5382f2a937`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.61 / contract 60.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7a90987238c92fe0d714c2070837fa61582914bf`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -254,6 +254,12 @@ The common refusal edge must admit both the unchanged preflight state and the ca
 
 `bytes.write view offset layout value` writes one unsigned packed element through a `mutbytes` view, using any `byte-layout` listed in VC-007. Before any byte changes, the complete element must fit at the byte offset and the word must fit the selected unsigned width. All words fit a 64-bit layout. Either failure takes the ordinary failure edge with all slots and bytes unchanged. Alignment is not required. `bytes.store` remains the one-byte form. Earlier successful writes retain their existing visibility after a later refusal or fault.
 
+A `bytefields` declaration names an unsigned 64-bit extent in bytes and one or more unsigned fields. For example, `bytefields Header 8 kind:u8@0 length:u32be@1` gives `Header.extent` the word value 8. A read using `Header.kind` expands to offset 0 and layout `u8`. A write using `Header.length` expands to offset 1 and layout `u32be`. Across a source and its imports, each layout name is unique. Each field has a distinct name, and `extent` is reserved. Fields must fit within the declared extent and must be disjoint. Gaps and unaligned offsets are permitted.
+
+Each named access checks only the bytes it reads or writes. A one-byte view can supply `Header.kind`. If a procedure writes the kind first, a later refusal writing the length preserves that earlier write. The view supplies the access authority, and writes require `mutbytes`. The extent is a word constant and introduces no runtime object or custody. A library that requires a complete frame must explicitly check the view length. The library also defines which encoded values are valid for its protocol. [Executable field example](examples/named-byte-fields.vive)
+
+For linked typed storage sources with named layouts, the declaration query includes `byteLayouts`. Each entry gives its `name`, `sizeBytes` and `fields` in declaration order. Each field gives its `name`, source `layout`, `offsetBytes`, `widthBytes` and `byteOrder`. The byte order is `"little"` or `"big"` for multibyte fields and `null` for `u8`. The query omits `byteLayouts` when no layouts are declared.
+
 `ByteRanges.checked_call_loans` proves loan inheritance and pairwise compatibility for the complete concrete checked argument list, assuming a correctly typed, compatible caller-view assignment. It preserves repeated-reader positions even among non-byte arguments; `callArguments_slots` connects those positions to the resolver's arity-checked builder. `read_descriptor` identifies the read-only downgrade. These results concern call admission; type substitution, execution/return restoration, foreign provenance and native-C refinement retain separate evidence.
 
 `ByteRanges.Window.window_reborrows` proves that a bounded window of a valid parent has representable nonempty addresses and reborrows the parent's loan. `checked_pair` preserves compatibility after independently narrowing already compatible parent loans. Their premises include parent validity, bounds and the admitted parent permissions. They do not prove interpreter restoration or C-emitter refinement; those have separate [reference and guarded native checks](../bench/byte-windows/README.md).
@@ -430,6 +436,8 @@ storage-table = [ "private" ], "table", NAME, table-width, NL,
                 { table-row }, "end", NL ;
 byte-layout = "u8" | "u16le" | "u16be" | "u24le" | "u24be"
             | "u32le" | "u32be" | "u48le" | "u48be" | "u64le" | "u64be" ;
+storage-bytefields = "bytefields", NAME, WORD-LITERAL, byte-field, { byte-field }, NL ;
+byte-field = NAME, ":", byte-layout, "@", WORD-LITERAL ;
 storage-map = [ "private" ], "map", NAME,
               ( byte-layout, byte-layout | "inplace", byte-layout ),
               NAME, [ "with", "word" ], NL ;
@@ -1139,6 +1147,8 @@ Typed-storage interpretation defaults to 100,000 instructions and 1,048,576 live
 
 Source diagnostics retain file/line, procedure and relevant block/instruction where available. Dispatch lowering maps synthesized tests back to their source call site. Compiler parse/name/type/admission failures are distinguished from program error returns and reference fuel limits.
 
+The Core `declarations` command writes the checked interface to standard output and exits 0 on success. Source parse or type rejection exits 65 and reports its diagnostic on standard error. File or import I/O failure exits 1, and invalid command usage exits 2. A failed query yields no interface. [Declaration command](../design/checked-declarations.md)
+
 The common reference JSON reports status and physical rows, with optional imported resource observations. Typed-storage scalar entries return `{"status":"ok","result":N}` or `{"status":"err","result":null}`. These are tool observation formats, not a new shared wire ABI for Surface values.
 
 ## Compiler work and capabilities
@@ -1345,6 +1355,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/OutputPlacement.lean](../Vive/Values/OutputPlacement.lean) |
 | [core/Vive/Values/RemainingBounds.lean](../Vive/Values/RemainingBounds.lean) |
 | [core/Vive/Values/Declarations.lean](../Vive/Values/Declarations.lean) |
+| [core/Vive/Values/Declarations/Projection.lean](../Vive/Values/Declarations/Projection.lean) |
 | [core/tools/declarations.lean](../tools/declarations.lean) |
 | [core/Vive/Values/CLI/LocalExports.lean](../Vive/Values/CLI/LocalExports.lean) |
 | [core/Vive/Values/RemainingPlan.lean](../Vive/Values/RemainingPlan.lean) |
@@ -1390,6 +1401,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/optimizer/fixed-byte-bounds/check.py](../bench/optimizer/fixed-byte-bounds/check.py) |
 | [core/bench/optimizer/fixed-byte-bounds/words.vive](../bench/optimizer/fixed-byte-bounds/words.vive) |
 | [core/Vive/Values/ByteLayout.lean](../Vive/Values/ByteLayout.lean) |
+| [core/Vive/Values/ByteFields.lean](../Vive/Values/ByteFields.lean) |
 | [core/Vive/Values/CopyBytes.lean](../Vive/Values/CopyBytes.lean) |
 | [core/Vive/Values/FieldSlice.lean](../Vive/Values/FieldSlice.lean) |
 | [core/Vive/Values/SignedProductPlan.lean](../Vive/Values/SignedProductPlan.lean) |
