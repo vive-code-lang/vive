@@ -42,6 +42,17 @@ open Target (clangX86Speed gccX86Speed)
 
 abbrev TableWords := String → TableSpec → Result (Array UInt64)
 
+private def Sha256Plan.header (plan : Sha256Plan) : String :=
+  String.intercalate "\n" ["#if " ++ clangX86Speed, "#define VV_SHA256_TRY " ++ plan.attempt,
+    "#define VV_SHA256_BLOCK " ++ plan.block, "#include \"vive_sha256_block.h\"",
+    "#undef VV_SHA256_BLOCK", "#undef VV_SHA256_TRY", "#endif"]
+
+private def Sha256Plan.entry (plan : Sha256Plan) (view : String) : Statement :=
+  let words := String.intercalate "," (plan.constants.toList.map (toString ·.toNat))
+  .whenTarget clangX86Speed <| Statement.text <| "  if (" ++ view ++ ".len >= 104) {\n" ++
+    "    static const uint32_t constants[64] = {" ++ words ++ "};\n" ++
+    "    if (" ++ plan.attempt ++ "(" ++ view ++ ".data, constants)) return true;\n  }"
+
 private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false)
     (inlineRoot : Bool := false) (outlineTargets : List String := []) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
@@ -369,6 +380,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := [])
     (finiteWorker : Bool := false) : Result String := do
   let entry := entry.map Statement.text
+  let entry := (e.sha256.map (·.entry (e.place 0))).toList ++ entry
   let entry := (e.finiteCaller.map e.finitePrelude).toList ++ entry
   let entry := match BytePrefix.entry? e.proc with
     | none => entry
@@ -591,6 +603,7 @@ def renderWorkers (p : Checked) (layout : Layout) (names faulty : List String)
   let headers := if emitters.any (·.finiteRow.isSome) then
     ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
   let headers := headers ++ ((definitions.findSome? (·.2)).map FoldSymbols.header).toList
+  let headers := headers ++ ((emitters.findSome? (·.sha256)).map Sha256Plan.header).toList
   return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions.map (·.1)
 
 end Native
