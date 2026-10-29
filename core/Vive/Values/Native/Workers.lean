@@ -15,8 +15,7 @@ import Vive.Values.CursorBounds
 import Vive.Values.Optimize.Compaction.Vacancy
 import Vive.Values.Optimize.BoundedCopy
 import Vive.Values.Optimize.StructuredLoop
-import Vive.Std.Sha256
-import Vive.Std.Sha1
+import Vive.Std.WordBlocks
 import Vive.Values.Native.RecordFields
 import Vive.Values.Native.Inputs
 import Vive.Values.Optimize.FiniteFma
@@ -27,14 +26,6 @@ namespace Vive.Values.Native
 structure FoldSymbols where
   products : String
   lane : String
-
-structure BlockSymbols where
-  attempt : String
-  block : String
-
-structure Sha256Plan extends BlockSymbols where
-  constants : Array UInt64
-  table : String
 
 structure Emitter where
   layout : Layout
@@ -55,9 +46,8 @@ structure Emitter where
   strips : List (StripLoop.Loop proc) := []
   boundedCopies : List (BoundedCopy.Site proc) := []
   structuredLoops : List (StructuredLoop.Loop proc) := []
-  sha1 : Option BlockSymbols := none
-  sha256 : Option Sha256Plan := none
-  blockStreams : List (Nat × Sha256Plan) := []
+  wordBlock : Option Vive.Std.WordBlocks.Plan := none
+  blockStreams : List (Nat × Vive.Std.WordBlocks.StreamPlan) := []
   copySymbol : String := layout.namePrefix ++ "copy_bounded"
   foldSymbols : Thunk FoldSymbols := Thunk.mk fun _ =>
     ⟨layout.namePrefix ++ "fold_products",layout.namePrefix ++ "fold_lane"⟩
@@ -89,7 +79,6 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
     w.proc.decl.name == row.name && w.ranges.guarded.isEmpty && w.stores.isNone &&
     !faulty.contains row.name
   let emitters := workers.map fun w =>
-    let wordLoads := WordCircuit.initialWordLoads w.proc
     let narrow := WordNarrow.select p w.proc
     let cursors := CursorBounds.select w.proc
     let groups := FixedGroups.Preflight.analyze w.proc
@@ -115,20 +104,13 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
        strips := StripLoop.select w.proc low,
        boundedCopies := BoundedCopy.select w.proc, copySymbol, foldSymbols,
        structuredLoops := if joined then [] else StructuredLoop.select w.proc,
-       sha1 := if Vive.Std.Sha1.isCompression p w.proc wordLoads then
-         some ⟨helper "sha1_try", helper "sha1_block"⟩ else none,
-       sha256 := (Vive.Std.Sha256.find? p w.proc wordLoads).map fun constants =>
-         {attempt := helper "sha256_try", block := helper "sha256_block", constants,
-          table := helper ("sha256_k_" ++ toString (names.idxOf w.proc.decl.name))},
+       wordBlock := Vive.Std.WordBlocks.find? p w.proc names helper,
        cursors := if arity then cursors else [],
        vacancies := CursorVacancy.select w.proc } : Emitter)
-  let blocks := emitters.filterMap fun e => e.sha256.map (e.proc.decl.name, ·)
+  let blocks := emitters.filterMap fun e => (e.wordBlock.bind (·.stream?)).map (e.proc.decl.name, ·)
   if blocks.isEmpty then emitters else emitters.map fun e =>
     if e.boundedCopies.isEmpty then e else
-      let streams := e.boundedCopies.filterMap fun site => do
-        let callee ← Vive.Std.Sha256.streamCallee? site
-        let plan ← blocks.lookup callee
-        return (site.head,plan)
+      let streams := e.boundedCopies.filterMap (Vive.Std.WordBlocks.streamAt? blocks)
       { e with blockStreams := streams }
 
 end Vive.Values.Native

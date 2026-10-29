@@ -1,4 +1,4 @@
-import Vive.Values.Native.Sha256
+import Vive.Values.Native.WordBlocks
 import Vive.Values.CLayout
 import Vive.Values.Native.Workers
 import Vive.Values.Native.Instructions
@@ -354,8 +354,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := [])
     (finiteWorker : Bool := false) : Result String := do
   let entry := entry.map Statement.text
-  let entry := (e.sha1.map (·.sha1Entry (e.place 0))).toList ++ entry
-  let entry := (e.sha256.map (·.entry (e.place 0))).toList ++ entry
+  let entry := (e.wordBlock.map fun plan => wordBlockEntry (e.place 0) plan).toList ++ entry
   let entry := (e.finiteCaller.map e.finitePrelude).toList ++ entry
   let entry := match BytePrefix.entry? e.proc with
     | none => entry
@@ -553,9 +552,7 @@ def renderWorkers (p : Checked) (layout : Layout) (names faulty : List String)
   let headers := if emitters.any (·.finiteRow.isSome) then
     ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
   let headers := headers ++ ((definitions.findSome? (·.2)).map FoldSymbols.header).toList
-  let headers := headers ++ ((emitters.findSome? (·.sha1)).map (·.header "SHA1" "vive_sha1_block.h")).toList
-  let headers := headers ++ ((emitters.findSome? (·.sha256)).map Sha256Plan.header).toList
-  let headers := headers ++ emitters.filterMap (fun e => e.sha256.map Sha256Plan.tableDefinition)
+  let headers := headers ++ wordBlockHeaders (emitters.filterMap (·.wordBlock))
   return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions.map (·.1)
 
 end Native
