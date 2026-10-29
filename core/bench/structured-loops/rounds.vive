@@ -1,0 +1,47 @@
+import storage
+
+private proc adjust in i:word trigger:word delta:word behavior:word ok = err =
+  eq i trigger else done
+  add i i delta
+  set trigger 0xffffffffffffffff
+  eq behavior 0 -> done other
+other: eq behavior 1 -> refused faulted
+refused: return err
+faulted: fault
+done: return ok
+end
+
+proc observe in data:mutbytes start:word entry:word trigger:word delta:word behavior:word index?:word sum?:word last?:word reason?:word ok = index sum last reason err =
+  locals i:word acc:word x:word tmp:word
+  set i start
+  set acc 37
+  set x 233
+  eq entry 0 -> head choose
+choose: eq entry 1 -> middle bump
+head:
+  lt i 32 else done
+  bytes.load x data i else read_failed
+  xor acc acc x
+  mul acc acc 17
+middle:
+  add acc acc i
+  and tmp acc 255
+  bytes.store data i tmp else write_failed
+  call adjust i trigger delta behavior else call_failed
+  add acc acc 7
+bump:
+  add i i 1
+  jump head
+done: set reason 0
+  jump observed
+read_failed: set reason 1
+  jump observed
+write_failed: set reason 2
+  jump observed
+call_failed: set reason 3
+observed:
+  set index i
+  set sum acc
+  set last x
+  return ok
+end
