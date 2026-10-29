@@ -500,11 +500,13 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
   let arg := fun (i : Nat) => stem ++ "arg" ++ toString i
   let out := fun (i : Nat) => stem ++ "out" ++ toString i
   let status := stem ++ "status"
-  let params := args.map fun (s, i) => foreignObjectType (Foreign.param s) ++ " *restrict " ++ arg i
+  let params := args.map fun (s, i) =>
+    foreignObjectType (Foreign.param s) ++ (if e.valueInputs.contains i then " " else " *restrict ") ++ arg i
   let signature := "static inline bool " ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ "(" ++
     cParameters params ++ ")"
   let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (Foreign.param s) ++ " " ++ out i ++ ";"
-  let actuals := args.map fun (s, i) => if s.live then "*" ++ arg i else "&" ++ out i
+  let actuals := args.map fun (s, i) =>
+    if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i
   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).map fun (_, i) =>
     "    *" ++ arg i ++ " = " ++ out i ++ ";"
   return signature ++ " {\n" ++ String.intercalate "\n"
