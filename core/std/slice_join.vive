@@ -1,0 +1,154 @@
+import slice.vive
+
+# Both states keep the source slice live until the destination is returned.
+# A pending slot accepts exactly one caller-provided clone of the borrowed item.
+private record SliceConcat<T> anchored slice<Vector<T>> dest:Vector<T> row:word index:word remaining:word
+private record SliceConcatSlot<T> anchored slice<Vector<T>> dest:Vector<T> row:word index:word remaining:word
+
+private proc joined_length<T> in rows:slice<Vector<T>> gap:word size?:word ok = size err =
+  locals count:word row:word length:word next:word high:word vec:ref<Vector<T>>@rows
+  slice.len count rows
+  eq count 0 -> empty separators
+separators:
+  sub row count 1
+  mulhi high row gap
+  eq high 0 else refused
+  mul size row gap
+  set row 0
+scan:
+  lt row count else done
+  slice.get vec rows row else refused_size
+  buffer.len length vec
+  drop vec
+  add next size length
+  le size next else refused_size
+  set size next
+  add row row 1
+  jump scan
+empty:
+  set size 0
+done:
+  return ok
+refused_size:
+  drop size
+refused:
+  return err
+end
+
+proc slice_concat<T> in rows:slice<Vector<T>> scan?:SliceConcat<T>@rows ok = scan err =
+  locals dest:Vector<T> row:word index:word count:word gap:word
+  set gap 0
+  call joined_length<T> rows gap count ?
+  buffer.init dest count ?
+  set row 0
+  set index 0
+  pack scan dest row index count
+  return ok
+end
+
+proc slice_concat_next<T> in rows:slice<Vector<T>> scan:SliceConcat<T>@rows slot?:SliceConcatSlot<T>@rows item?:ref<T>@rows ok rows slot item err rows scan
+  locals dest:Vector<T> row:word index:word count:word vec:ref<Vector<T>>@rows
+  unpack scan dest row index count
+  eq count 0 -> done next
+next:
+  slice.get vec rows row else done
+  buffer.borrow item vec index -> found advance
+advance:
+  drop vec
+  add row row 1
+  set index 0
+  jump next
+found:
+  drop vec
+  pack slot dest row index count
+  return ok
+done:
+  pack scan dest row index count
+  return err
+end
+
+proc slice_concat_put<T> in rows:slice<Vector<T>> slot:SliceConcatSlot<T>@rows clone:T scan?:SliceConcat<T>@rows ok rows scan err rows slot clone
+  locals dest:Vector<T> row:word index:word count:word
+  unpack slot dest row index count
+  buffer.put dest clone else refused
+  add index index 1
+  sub count count 1
+  pack scan dest row index count
+  return ok
+refused:
+  pack slot dest row index count
+  return err
+end
+
+proc slice_concat_retry<T> in rows:slice<Vector<T>> slot:SliceConcatSlot<T>@rows scan?:SliceConcat<T>@rows ok rows scan err rows slot
+  locals dest:Vector<T> row:word index:word count:word
+  unpack slot dest row index count
+  pack scan dest row index count
+  return ok
+end
+
+proc slice_concat_finish<T> in rows:slice<Vector<T>> scan:SliceConcat<T>@rows vec?:Vector<T> ok rows vec err rows scan
+  locals row:word index:word remaining:word
+  unpack scan vec row index remaining
+  eq remaining 0 else pending
+  return ok
+pending:
+  pack scan vec row index remaining
+  return err
+end
+
+proc slice_concat_into_partial<T> in rows:slice<Vector<T>> scan:SliceConcat<T>@rows vec?:Vector<T> ok rows vec err rows scan
+  locals row:word index:word remaining:word
+  unpack scan vec row index remaining
+  return ok
+end
+
+# A separator is inserted between adjacent rows, even when either row is empty.
+proc slice_join_words in rows:slice<Vector<word>> sep:slice<word> dest?:Vector<word> ok = dest err =
+  locals count:word size:word gap:word row:word i:word len:word inner:ref<Vector<word>>@rows value:ref<word> word:word
+  slice.len gap sep
+  call joined_length<word> rows gap size ?
+  buffer.init dest size ?
+  slice.len count rows
+  set row 0
+next:
+  lt row count else done
+  set i 0
+  eq row 0 -> open separator
+separator:
+  lt i gap else open
+  slice.get value sep i else discard
+  ref.word word value
+  drop value
+  buffer.put dest word else bad_word
+  add i i 1
+  jump separator
+open:
+  slice.get inner rows row else discard
+  buffer.len len inner
+  set i 0
+copy:
+  lt i len else next_row
+  buffer.borrow value inner i else bad_inner
+  ref.word word value
+  drop value
+  buffer.put dest word else bad_inner_word
+  add i i 1
+  jump copy
+next_row:
+  drop inner
+  add row row 1
+  jump next
+done:
+  return ok
+bad_inner_word:
+  drop word
+bad_inner:
+  drop inner
+  jump discard
+bad_word:
+  drop word
+discard:
+  drop dest
+  return err
+end
