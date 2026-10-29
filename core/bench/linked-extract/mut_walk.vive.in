@@ -1,5 +1,5 @@
 proc mut_iter_case in out:mutbytes n:word layout:word mask:word replace:word limit:word result?:word ok = result err =
-  locals list:LinkedList<Ticket> iter:ListIterMut<Ticket> held:ListIterMutVisit<Ticket> item:Ticket incoming:Ticket view:ref<Ticket> scan:ref<ListIterMut<Ticket>> pos:word i:word left:word expected:word direction:word old:word changed:word
+  locals list:LinkedList<Ticket> iter:ListIterMut<Ticket> held:ListIterMutVisit<Ticket> item:Ticket incoming:Ticket view:ref<Ticket> scan:ref<ListIterMut<Ticket>> pos:word i:word left:word expected:word direction:word old:word changed:word tag:word
   set pos 0
   set i 0
   set old 0
@@ -28,8 +28,10 @@ inplace:
   jump observed
 equal:
   ref.local view item
-  call ticket_tag view old else bad_loan
+  call ticket_tag view tag else bad_loan
   drop view
+  set old tag
+  drop tag
   call make_ticket old incoming else refused_write
   call settle_ticket item -> install install
 install:
@@ -52,9 +54,10 @@ close:
 drain:
   call list_pop_front<Ticket> list item else empty
   ref.local view item
-  call ticket_tag view changed else bad_drain_loan
+  call ticket_tag view tag else bad_drain_loan
   drop view
-  call emit out pos 4 changed else bad_item
+  call emit out pos 4 tag else bad_item
+  drop tag
   call settle_ticket item -> drain drain
 empty:
   call list_release_empty<Ticket> list -> done bad_list
