@@ -7,6 +7,8 @@ import struct
 import subprocess
 import sys
 
+from client import fixture
+
 here=Path(__file__).resolve().parent
 core=here.parents[1]
 issuer,out=map(Path,sys.argv[1:])
@@ -18,21 +20,6 @@ def run(args,stdin=None):
     return p.stdout
 def tape(rows):
     return "".join(" ".join(map(str,c))+"\n" for c in rows)
-def fixture(d,kind):
-    if kind=="vector":
-        fields={"@P@":"vector","@C@":"Vector<owner>","@G@":"VectorResize<owner>",
-                "@INIT@":"buffer.init seq cap else refused","@FILL_POSITION@":"jump build",
-                "@INSERT@":"call vector_push<owner> seq item -> placed discard","@TAKE@":"buffer.take seq item else discard"}
-    else:
-        fields={"@P@":"deque","@C@":"Deque<owner>","@G@":"DequeResize<owner>",
-                "@INIT@":"call deque_init<owner> seq cap else refused",
-                "@FILL_POSITION@":"lt i pivot -> prepend build\nprepend:\n  sub id pivot i\n  sub id id 1",
-                "@INSERT@":"lt i pivot -> front back\nfront:\n  call deque_push_front<owner> seq item -> placed discard\nback:\n  call deque_push_back<owner> seq item -> placed discard",
-                "@TAKE@":"call deque_pop_back<owner> seq item else discard"}
-    fields["@LIB@"]=os.path.relpath(core/"std/sequence_resize.vive",d)
-    t=(here/"workload.vive.in").read_text()
-    for key,value in fields.items():t=t.replace(key,value)
-    src=d/"trace.vive";src.write_text(t);return src
 def capacity(n):return 1<<(n-1).bit_length() if n else 0
 def histories(kind):
     for n in (0,1,4,7,16,17):

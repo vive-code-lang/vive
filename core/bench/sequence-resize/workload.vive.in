@@ -1,15 +1,14 @@
 import @LIB@
 
 private proc fill in seq:@C@ n:word pivot:word ok = err =
-  locals i:word id:word tail:word item:owner
+  locals i:word id:word tail:word item:@T@
   set i 0
 next:
   lt i n else done
   set id i
   @FILL_POSITION@
 build:
-  xor tail id 90
-  owner.from item id tail else refused
+  @FILL_ITEM@
   @INSERT@
 placed:
   add i i 1
@@ -23,40 +22,33 @@ done:
 end
 
 private proc seeded in seq:@C@ target:word stop:word phase:word calls:word ok = err =
-  locals seed:owner copy:owner edit:ResizeClone<@C@,owner> view:ref<ResizeClone<@C@,owner>> original:ref<owner> left:word more:word tag:word tail:word
+  locals seed:@T@ copy:@T@ edit:ResizeClone<@C@,@T@> view:ref<ResizeClone<@C@,@T@>> original:ref<@T@> left:word more:word tag:word tail:word
   set tag 60000
-  xor tail tag 90
-  owner.from seed tag tail else no_seed
-  call @P@_resize<owner> seq target seed edit left else no_space
+  @SEED@
+  call @P@_resize<@T@> seq target seed edit left else no_space
 next:
   eq left 0 -> unused nonempty
 nonempty:
   eq left 1 -> last read
 read:
   ref.local view edit
-  call resize_clone_seed<@C@,owner> view original else bad_view
-  ref.load tag original 0 else bad_original
+  call resize_clone_seed<@C@,@T@> view original else bad_view
+  @READ_SEED@
   drop original
   drop view
-  add calls calls 1
-  eq calls stop -> interrupted clone
-clone:
-  add tag tag calls
-  xor tail tag 90
-  owner.from copy tag tail else interrupted
-  call @P@_resize_clone_put<owner> edit copy more else bad_copy
+  @CLONE@
+  call @P@_resize_clone_put<@T@> edit copy more else bad_copy
   set left more
   drop more
   jump next
 last:
-  call @P@_resize_last<owner> edit seq else interrupted
+  call @P@_resize_last<@T@> edit seq else interrupted
   set phase 1
   return ok
 unused:
   set phase 1
   jump cancel
-bad_original:
-  drop original
+@READ_FAILURE@
 bad_view:
   drop view
   jump interrupted
@@ -65,7 +57,7 @@ bad_copy:
 interrupted:
   set phase 2
 cancel:
-  call resize_clone_cancel<@C@,owner> edit seq seed -> settle settle
+  call resize_clone_cancel<@C@,@T@> edit seq seed -> settle settle
 settle:
   drop seed
   return ok
@@ -73,24 +65,18 @@ no_space:
   drop seed
   set phase 3
   return ok
-no_seed:
-  set phase 4
-  return ok
+@NO_SEED@
 end
 
 private proc generated in seq:@C@ target:word stop:word phase:word calls:word ok = err =
-  locals growth:@G@ left:word more:word tag:word tail:word item:owner
-  call @P@_resize_with<owner> seq target growth left else no_space
+  locals growth:@G@ left:word more:word tag:word tail:word item:@T@
+  call @P@_resize_with<@T@> seq target growth left else no_space
 next:
   eq left 0 -> complete request
 request:
   add calls calls 1
-  eq calls stop -> interrupted make
-make:
-  add tag calls 50000
-  xor tail tag 90
-  owner.from item tag tail else interrupted
-  call @P@_resize_put<owner> growth item more else bad_item
+  @GENERATE@
+  call @P@_resize_put<@T@> growth item more else bad_item
   set left more
   drop more
   jump next
@@ -102,7 +88,7 @@ bad_item:
 interrupted:
   set phase 2
 finish:
-  call @P@_resize_finish<owner> growth seq -> done done
+  call @P@_resize_finish<@T@> growth seq -> done done
 done:
   return ok
 no_space:
@@ -110,26 +96,33 @@ no_space:
   return ok
 end
 
+private proc resizing in seq:@C@ target:word stop:word method:word phase:word calls:word ok = err =
+  eq method 0 -> seed generate
+seed:
+  call seeded seq target stop phase calls -> done refused
+generate:
+  call generated seq target stop phase calls -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
 proc resize_trace in out:mutbytes n:word cap:word pivot:word target:word stop:word method:word result?:word ok = result err =
-  locals seq:@C@ item:owner calls:word phase:word length:word index:word offset:word tag:word
+  locals seq:@C@ item:@T@ calls:word phase:word length:word index:word offset:word tag:word
   @INIT@
   call fill seq n pivot else discard
   set calls 0
   set phase 0
-  eq method 0 -> seed generate
-seed:
-  call seeded seq target stop phase calls -> observe discard
-generate:
-  call generated seq target stop phase calls -> observe discard
-observe:
-  call @P@_len<owner> seq length else discard
+  call resizing seq target stop method phase calls else discard
+  call @P@_len<@T@> seq length else discard
   set index length
 drain:
   eq index 0 -> done take
 take:
   @TAKE@
   sub index index 1
-  owner.load tag item 0 else corrupt
+  @TAKE_TAG@
   drop item
   shl offset index 3
   bytes.write out offset u64le tag else discard
@@ -141,8 +134,7 @@ done:
   or result result phase
   drop seq
   return ok
-corrupt:
-  drop item
+@TAKE_FAILURE@
 discard:
   drop seq
 refused:
