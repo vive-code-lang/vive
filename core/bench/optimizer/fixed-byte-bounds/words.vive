@@ -130,3 +130,40 @@ done:
   set out total
   return ok
 end
+
+# The destination retains its previous full word if the unaligned read refuses.
+proc read_or_high in src:bytes offset:word seed:word out?:word ok = out err =
+  locals value:word
+  set value seed
+  bytes.read value src offset u24be -> loaded short
+loaded:
+  set out value
+  return ok
+short:
+  shr out value 32
+  return ok
+end
+
+# Two independent byte orders seed a modular word recurrence. The widened
+# shift count and a full-width caller input both remain ordinary Core words.
+proc mix_words in src:bytes rounds:word seed:word out?:word ok = out err =
+  locals a:word b:word i:word left:word right:word
+  bytes.read a src 0 u32be ?
+  bytes.read b src 4 u32le ?
+  set i 0
+head: lt i rounds else done
+  shl left a 69
+  shr right a 7
+  xor left left right
+  add b b left
+  and b b 0xffffffff
+  xor left b seed
+  add a a left
+  and a a 0xffffffff
+  add i i 1
+  jump head
+done:
+  add left a b
+  and out left 0xffffffff
+  return ok
+end

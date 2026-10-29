@@ -1,0 +1,118 @@
+import Vive.Values.StoredWordPlan
+import Vive.Values.LowWordPlan
+
+/-! A native local can keep its low 32 bits if every consumer either uses
+    only those bits or reads the word at a point where its upper bits are zero. -/
+namespace Vive.Values.WordDemand
+
+inductive Need where
+  | full
+  | result (slot : Nat)
+  deriving Inhabited
+
+/-- A missing operand in this list needs only the low word. Shift counts use
+    at most six low bits, even when the full shifted value is observed. -/
+def reads : Op → Option (List (Arg × Need))
+  | .set dst a => some [(a, .result dst)]
+  | .bin f dst a b =>
+    if LowWord.masked f a b || LowWord.signedLow f then some []
+    else if LowWord.modular f then some [(a, .result dst), (b, .result dst)]
+    else match f with
+      | .shl => some [(a, .result dst)]
+      | .shr | .ashr _ => some [(a, .full)]
+      | _ => some [(a, .full), (b, .full)]
+  | .cmp _ a b => some [(a, .full), (b, .full)]
+  | .select _ dst a b yes no => some [(a, .full), (b, .full), (yes, .result dst), (no, .result dst)]
+  | .byteLoad _ _ index _ => some [(index, .full)]
+  | .byteStore _ index value _ => some [(index, .full), (value, .full)]
+  | .countZeros _ _ a => some [(a, .full)]
+  | .len .. => some []
+  | _ => none
+
+abbrev Mask := Array Bool
+
+def narrow (mask : Mask) (i : Nat) := (mask[i]?).getD false
+def fits (bounds : StoredWord.Plan p) (pc i : Nat) :=
+  (bounds.bound? pc i).any (· < 2^32)
+
+def permitted (mask : Mask) (bounds : StoredWord.Plan p) (pc : Nat) : Arg × Need → Bool
+  | (.lit _, _) => true
+  | (.reg i, need) => !narrow mask i || fits bounds pc i || match need with
+    | .full => false
+    | .result dst => narrow mask dst
+
+def valid (mask : Mask) (bounds : StoredWord.Plan p) (pc : Nat) : Instr → Bool
+  | .step op .. => (reads op).any fun uses => uses.all (permitted mask bounds pc)
+  | _ => true
+
+private structure Graph where
+  wide : Mask
+  work : List Nat
+  sources : Array (List Nat)
+
+private def Graph.keep (g : Graph) (slot : Nat) : Graph :=
+  if narrow g.wide slot then g else
+    { g with wide := g.wide.setIfInBounds slot true, work := slot :: g.work }
+
+private def Graph.keepArg (g : Graph) : Arg → Graph
+  | .reg i => g.keep i
+  | .lit _ => g
+
+private def Graph.add (g : Graph) (bounds : StoredWord.Plan p) (pc : Nat) : Arg × Need → Graph
+  | (.lit _, _) => g
+  | (.reg src, need) =>
+    if fits bounds pc src then g else match need with
+    | .full => g.keep src
+    | .result dst =>
+      if src == dst then g else
+        {g with sources := g.sources.setIfInBounds dst (src :: (g.sources[dst]?).getD [])}
+
+private def Graph.close : Nat → Graph → Option Mask
+  | fuel, g => match g.work with
+    | [] => some g.wide
+    | dst :: work => match fuel with
+      | 0 => none
+      | more+1 =>
+        let next := ((g.sources[dst]?).getD []).foldl Graph.keep {g with work}
+        Graph.close more next
+
+private def proposal (p : CheckedProc) (bounds : StoredWord.Plan p) : Option Mask := do
+  guard (p.code.any fun
+    | .step (.bin .shl ..) .. | .step (.bin .shr ..) .. => true
+    | _ => false)
+  let size := p.decl.slots.length
+  let mut g : Graph := ⟨Array.replicate size false, [], Array.replicate size []⟩
+  for i in [0:p.decl.args.length] do g := g.keep i
+  for pc in [0:p.code.size] do
+    if let .step op .. := p.code[pc]! then
+      let uses ← reads op
+      -- Keep addresses and loop controls in the native word size. Repeated
+      -- extensions of these values cost more than their smaller storage saves.
+      match op with
+      | .byteLoad _ _ index _ | .byteStore _ index _ _ => g := g.keepArg index
+      | .cmp _ a b => g := (g.keepArg a).keepArg b
+      | _ => pure ()
+      g := uses.foldl (fun partialGraph use => partialGraph.add bounds pc use) g
+  g.close size
+
+def localMask (p : CheckedProc) (wide : Mask) : Mask :=
+  Array.replicate p.decl.args.length false ++
+    p.decl.locals.toArray.mapIdx fun j slot => slot.ty == .word && !narrow wide (p.decl.args.length+j)
+
+structure Certificate (p : CheckedProc) (bounds : StoredWord.Plan p) where
+  mask : Mask
+  privateLocals : ∃ wide, mask = localMask p wide
+  checked : (List.range p.code.size).all (fun pc => valid mask bounds pc p.code[pc]!) = true
+
+def analyze (p : CheckedProc) (bounds : StoredWord.Plan p) : Option (Certificate p bounds) := do
+  let wide ← proposal p bounds
+  let mask := localMask p wide
+  if proof : (List.range p.code.size).all (fun pc => valid mask bounds pc p.code[pc]!) = true then
+    some ⟨mask,⟨wide,rfl⟩,proof⟩
+  else none
+
+def Certificate.locals (c : Certificate p bounds) :=
+  (List.range c.mask.size).filter (narrow c.mask)
+
+end Vive.Values.WordDemand
+

@@ -1,6 +1,7 @@
 import Vive.Values.StoredWordPlan
 import Vive.Values.RangeHistory
 import Vive.Values.CopyBytes.Writes
+import Vive.Values.CopyBytes.Fields
 
 namespace Vive.Values.StoredWord
 open Reference
@@ -155,6 +156,15 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
     split at read
     · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_left ..)
     · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_right ..)
+  case byteLoad d src idx layout =>
+    obtain ⟨v,_,next⟩ := bind_ok raw
+    obtain ⟨off,_,done⟩ := bind_ok next
+    dsimp only at done
+    split at done <;> cases done
+    · contradiction
+    · obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
+      exact Nat.le_trans (Range.set_word_le _ _)
+        (UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits v m off.toNat layout))
 
 private theorem forget_valid (slots : List Nat) (outside : ∀ i code, facts[i]? = some code →
     i ∉ slots → Range.word t i ≤ decode code) : Valid (forget facts slots) t := by
