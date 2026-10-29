@@ -29,7 +29,8 @@ def main():
             text, mapping = (Emitter(checked).program_export('run') if args.calls == 'inline'
                              else emit_shared(checked, 'run'))
             args.output.write_text(text)
-            args.output.with_suffix('.map.json').write_text(json.dumps(mapping, indent=2)+'\n')
+            args.output.with_suffix('.map.json').write_text(json.dumps(
+                dict(source=args.source.name, mappings=mapping), indent=2)+'\n')
         print(json.dumps(dict(status='checked-experimental', report=checked.failure_scope_report)))
         return 0
     except Diagnostic as error:
