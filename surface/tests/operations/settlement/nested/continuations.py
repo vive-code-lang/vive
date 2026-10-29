@@ -32,7 +32,7 @@ def groups(corpus, *, source=False):
         yield next(p for p in corpus['profiles'] if p['id']==mutant['profile']),('experimental-source' if source else mutant['client']),mutant
 
 
-def validate(record, *, source=False, named_results=False, result_row=False, provider_scoped=False):
+def validate(record, *, source=False, named_results=False, result_row=False, provider_scoped=False, source_module=False):
     """Check every command against preimplementation behavior, without planning."""
     assert __debug__ and record['status']=='passed' and not record['working_changes']
     assert record['source_revision']==record['core_tools_built_from']
@@ -43,6 +43,10 @@ def validate(record, *, source=False, named_results=False, result_row=False, pro
     if named_results:expected_scope='named result source forced ordinary exits; no public Surface nesting'
     if result_row:expected_scope='canonical result row forced ordinary exits; no public Surface nesting'
     if provider_scoped:expected_scope='provider-scoped row forced ordinary exits; no public Surface nesting'
+    if source_module:
+        assert source and provider_scoped and record['entry_route']=='modules.load(experimental_nested=True)'
+        expected_scope='internal module provider-scoped forced ordinary exits; no public Surface nesting'
+    else:assert 'entry_route' not in record
     assert record['scope']==expected_scope
     assert record['environment']==ENVIRONMENT
     corpus=json.loads((HERE/'continuations.json').read_text())
@@ -110,7 +114,9 @@ def main():
     parser.add_argument('--named-results',action='store_true',help='run the explicit named-result control sources')
     parser.add_argument('--result-row',action='store_true',help='run the canonical result-row control sources')
     parser.add_argument('--provider-scoped',action='store_true',help='run the lexical checked-provider controls')
+    parser.add_argument('--source-module',action='store_true',help='use the internal module loader gate')
     args=parser.parse_args()
+    if args.source_module and not args.provider_scoped:parser.error('--source-module requires --provider-scoped')
     if (args.named_results or args.result_row or args.provider_scoped) and not args.source:parser.error('result profiles require --source')
     if sum((args.named_results,args.result_row,args.provider_scoped))>1:parser.error('select one result profile')
     result_mode='scoped-row' if args.provider_scoped else 'canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
@@ -134,6 +140,9 @@ def main():
     if args.named_results:report['scope']='named result source forced ordinary exits; no public Surface nesting'
     if args.result_row:report['scope']='canonical result row forced ordinary exits; no public Surface nesting'
     if args.provider_scoped:report['scope']='provider-scoped row forced ordinary exits; no public Surface nesting'
+    if args.source_module:
+        report['scope']='internal module provider-scoped forced ordinary exits; no public Surface nesting'
+        report['entry_route']='modules.load(experimental_nested=True)'
 
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
@@ -188,10 +197,16 @@ def main():
                 filename=(source_corpus['mutation_clients'][mutant['id']] if mutant else
                           source_corpus['baseline_clients']['generation' if profile['generation'] else 'settlement'])
                 candidate=sources/filename
-                unit=probe(candidate.read_text(),CoreLibrary(path,interface,output_directory=directory),
-                           source_name=str(candidate.relative_to(ROOT)),
-                           result_mode=result_mode)
-                client,mappings=unit.emit()
+                library=CoreLibrary(path,interface,output_directory=directory)
+                if args.source_module:
+                    from surface.compiler.modules import load
+                    from surface.compiler.operation_units import emit_unit
+                    authored=directory/'candidate.vive';authored.write_text(candidate.read_text())
+                    checked=load(authored,library,experimental_nested=True)
+                    client,mappings=emit_unit(checked,'finish')
+                else:
+                    unit=probe(candidate.read_text(),library,source_name=str(candidate.relative_to(ROOT)),result_mode=result_mode)
+                    client,mappings=unit.emit()
                 (directory/'client.map.json').write_text(json.dumps(mappings,indent=2)+'\n')
             if mode!='hand-Core':
                 assert forward.count('call finish ')==1;forward=forward.replace('call finish ','call surface_finish ')
@@ -212,7 +227,7 @@ def main():
                         report['counts']['mutant_native' if mutant else 'native']+=1
         assert subprocess.check_output(status,cwd=ROOT,text=True).splitlines()==changes
         assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==revision
-        report['status']='passed';validate(report,source=args.source,named_results=args.named_results,result_row=args.result_row,provider_scoped=args.provider_scoped);save();print('PASS:',report['counts'])
+        report['status']='passed';validate(report,source=args.source,named_results=args.named_results,result_row=args.result_row,provider_scoped=args.provider_scoped,source_module=args.source_module);save();print('PASS:',report['counts'])
     except BaseException:
         report['status']='failed';save();raise
 

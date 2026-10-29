@@ -24,7 +24,10 @@ def main():
     parser.add_argument('--named-results',action='store_true',help='use the explicit named-result source controls')
     parser.add_argument('--result-row',action='store_true',help='use the canonical result-row source controls')
     parser.add_argument('--provider-scoped',action='store_true',help='use the lexical checked-provider controls')
-    args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
+    parser.add_argument('--source-module',action='store_true',help='use the internal module loader gate')
+    args=parser.parse_args()
+    if args.source_module and not args.provider_scoped:parser.error('--source-module requires --provider-scoped')
+    out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
@@ -41,6 +44,7 @@ def main():
     if args.named_results:report['source_form']='named-success-results'
     if args.result_row:report['source_form']='canonical-result-row'
     if args.provider_scoped:report['source_form']='provider-scoped-row'
+    if args.source_module:report['entry_route']='modules.load(experimental_nested=True)'
 
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
@@ -89,6 +93,11 @@ def main():
                 return json.loads(result.stdout if expected==0 else result.stderr)
 
             def unit(source,interface):
+                if args.source_module:
+                    from surface.compiler.modules import load
+                    authored=directory/'candidate.vive';authored.write_text(source)
+                    checked=load(authored,CoreLibrary(path,interface,output_directory=directory),experimental_nested=True)
+                    return checked.operation_body_units['finish']
                 return probe(source,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive',
                              result_mode=result_mode)
 

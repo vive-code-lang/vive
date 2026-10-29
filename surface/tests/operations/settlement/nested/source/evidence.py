@@ -9,12 +9,15 @@ from surface.tests.operations.retire.evidence import commands, passed
 HERE=Path(__file__).resolve().parent
 
 
-def validate_edits(record, *, named_results=False, result_row=False, provider_scoped=False):
+def validate_edits(record, *, named_results=False, result_row=False, provider_scoped=False, source_module=False):
     assert record['status']=='passed' and not record['working_changes']
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
     assert record['source_revision']==record['core_tools_built_from']
     assert record['native_execution'] is False and record['public_surface_nesting'] is False
     assert sum((named_results,result_row,provider_scoped))<=1
+    if source_module:
+        assert provider_scoped and record['entry_route']=='modules.load(experimental_nested=True)'
+    else:assert 'entry_route' not in record
     if provider_scoped:assert record['source_form']=='provider-scoped-row'
     elif result_row:assert record['source_form']=='canonical-result-row'
     elif named_results:assert record['source_form']=='named-success-results'
