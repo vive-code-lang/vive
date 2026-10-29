@@ -30,3 +30,26 @@ ingress positions, a consumed out-of-range second result, failure of the remaini
 cleanup during that trap, and a same-resource ordinary refusal. These preserve
 the distinction independently reproduced by Core. Provider variants retain
 separate labels; do not relabel altered behavior as the original provider.
+
+
+## Native qualification
+
+Matching `5393ff1c` tools pass 279 direct-ABI observations: all 31 histories
+through inline Surface, shared Surface and the independent manual Core control,
+each at Clang O0, O2 and fatal ASan/UBSan. The result distinguishes `Ok(0)`,
+`Err(0)`, selected finalizer errors and traps with untouched outputs. Actual
+open/primary/release events retain identity, value, order and consuming refusal.
+[Retained raw receipts](../../../../../docs/research/results/stored-choice-lossless-native.json).
+Repeated observation views reconstruct from those receipts, not the oracle.
+
+```sh
+.venv/bin/python surface/tests/resources/stored-choice/lossless/check.py \
+  --artifacts .local/lossless-native --lake /path/to/lake \
+  --core-tools-built-from HEAD
+```
+
+The complete Surface suite passes 665 tests, including raw ABI/event and evidence
+corruption controls. This qualifies the manual native baseline only. The scripted
+Reference twin and any failure-scope source experiment remain pending. Core's
+455-token peer program retains its earlier scalar-observer scope; this manual
+Core control deliberately adds the lossless failure-policy workload.

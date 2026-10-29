@@ -37,18 +37,20 @@ Clang crashed once rebuilding the query object; a single unchanged-source retry
 completed successfully. Preserve failed local logs and actual qualifier pins.
 
 The read-only Opus consultation is complete; its [disposition](tests/resources/stored-choice/surface/REVIEW.md)
-accepts an observation gap before syntax changes. The old scalar adapter merges
-ordinary error and trap. Next implement the [lossless corpus](tests/resources/stored-choice/lossless/README.md):
-31 histories frozen before observer/providers, distinct primary/cleanup events,
-zero errors, both finalizers refusing, allocation denial and consumed-value guards.
-Use Surface's tag/payload ABI directly and a matched Core control plus a separately
-labeled scripted Reference twin. Core independently reproduced the gap and has
-a 455-token guard-matched control; its source handoff is requested on the board.
+identified the earlier adapter's merged error/trap outcomes. The new
+[lossless corpus](tests/resources/stored-choice/lossless/README.md) now passes
+279 native observations at matching `5393ff1c`: 31 frozen histories, two Surface
+lowerings and the manual Core control, each at O0/O2/fatal sanitizers. Direct
+ABI and complete events distinguish zero errors, cleanup precedence, traps,
+allocation denial and invalid consumed values. All 665 Surface tests pass.
+[Raw receipts](../docs/research/results/stored-choice-lossless-native.json).
 
-An explicit failure-scope acquisition is the leading proposal after that gate,
-with required error precedence, explicit success consumption and expansion through
-existing custody checks. No spelling or new compiler admission is adopted. Keep
-constructor-refusal ownership, trap behavior and finalizer-error policy explicit.
+Next implement a separately labeled scripted Reference twin, then finish G0
+before experimenting with explicitly marked failure-scope acquisition. Retain
+explicit error policy, success consumption, exact source spans and all unmarked
+source behavior. No `using` spelling or new admission is adopted. The peer's
+exact 455-token guarded scalar client is retained under `tests/resources/stored-choice/peer/`;
+its earlier physical observations remain separate from this richer workload.
 
 Core owns shared specs/HTML, manifest, changelog and atlas. Its latest incoming
 Git policy allows direct patches, branches or PRs; this checkout continues on

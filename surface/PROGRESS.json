@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "lossless-observer-corpus-frozen-before-cleanup-syntax",
-    "summary": "Completed Opus review identified a lossy native adapter. Freeze and execute distinct Ok/Err/Trap observations before any failure-scope syntax; 31 histories now retain primary/open/release events and ingress/consumed-value holdouts. Earlier native controls remain qualified at their recorded pins.",
+    "status": "lossless-native-qualified-scripted-reference-next",
+    "summary": "The manual lossless baseline passes 279 native observations at5393ff1c, both Surface lowerings and the Core control. All665tests pass. Next implement the scripted Reference twin before opting into failure-scope syntax; complete-cost and whole-agent gates remain open.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -306,9 +306,9 @@
       "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Implement and qualify the frozen lossless manual Source/Core controls, direct tag/payload observer and scripted Reference twin",
-      "Compare the returned stronger Core baseline and preserve actual provider variants, error precedence and all old source behavior",
-      "Only after G0 passes, prototype opt-in explicit failure-scope acquisition by checked expansion; keep broader task and whole-agent gates open"
+      "Implement a separately labeled Reference-executable scripted twin and compare its actual returns/events before G0 closes",
+      "Retain matched guards, finalizer errors and all31history outcomes; source and runtime policy must remain explicit",
+      "After G0, prototype opt-in failure-scope acquisition through existing custody checks; coordinate paired spec admission with Core"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -902,12 +902,16 @@
     "lossless_observer_corpus": {
       "path": "surface/tests/resources/stored-choice/lossless/cases.json",
       "histories": 31,
-      "status": "frozen before providers/observer/implementation; unrun",
+      "status": "native-qualified; scripted Reference pending",
       "review_disposition": "surface/tests/resources/stored-choice/surface/REVIEW.md",
-      "peer_control": "455-token guard-matched Core program reported; source handoff requested",
-      "native_execution": false,
+      "peer_control": "Exact1713-byte/455-token peer guarded client retained under Surface peer fixtures; separate scalar-observer scope",
+      "native_execution": true,
       "reference_execution": false,
-      "using_syntax_admission": false
+      "using_syntax_admission": false,
+      "source_and_tools": "5393ff1c7940c877e99678223798fe3bde71d084",
+      "native_observations": 279,
+      "report": "docs/research/results/stored-choice-lossless-native.json",
+      "full_unit_tests": 665
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
