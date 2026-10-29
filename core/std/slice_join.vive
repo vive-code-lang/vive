@@ -6,7 +6,7 @@ private record SliceConcat<T> anchored slice<Vector<T>> dest:Vector<T> row:word 
 private record SliceConcatSlot<T> anchored slice<Vector<T>> dest:Vector<T> row:word index:word remaining:word
 
 private proc joined_length<T> in rows:slice<Vector<T>> gap:word size?:word ok = size err =
-  locals count:word row:word length:word next:word high:word vec:ref<Vector<T>>@rows
+  locals count:word row:word length:word next:word high:word vec:ref<Vector<T>>
   slice.len count rows
   eq count 0 -> empty separators
 separators:
@@ -47,7 +47,7 @@ proc slice_concat<T> in rows:slice<Vector<T>> scan?:SliceConcat<T>@rows ok = sca
 end
 
 proc slice_concat_next<T> in rows:slice<Vector<T>> scan:SliceConcat<T>@rows slot?:SliceConcatSlot<T>@rows item?:ref<T>@rows ok rows slot item err rows scan
-  locals dest:Vector<T> row:word index:word count:word vec:ref<Vector<T>>@rows
+  locals dest:Vector<T> row:word index:word count:word vec:ref<Vector<T>>
   unpack scan dest row index count
   eq count 0 -> done next
 next:
@@ -105,7 +105,7 @@ end
 
 # A separator is inserted between adjacent rows, even when either row is empty.
 proc slice_join_words in rows:slice<Vector<word>> sep:slice<word> dest?:Vector<word> ok = dest err =
-  locals count:word size:word gap:word row:word i:word len:word inner:ref<Vector<word>>@rows value:ref<word> word:word
+  locals count:word size:word gap:word row:word i:word len:word inner:ref<Vector<word>> value:ref<word> word:word
   slice.len gap sep
   call joined_length<word> rows gap size ?
   buffer.init dest size ?
