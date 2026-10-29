@@ -1,0 +1,17 @@
+module settlement;
+finish = core.late_ack() {
+  core.recycle() {
+    core.fixture_read_generation() {
+      core.close_ready() both {
+        return (1, value);
+      }
+    } else {
+      drop(value);
+      core.close_ready() both {
+        return (1, 0);
+      }
+    }
+  } else {
+    return (0, 0);
+  }
+}
