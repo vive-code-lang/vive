@@ -41,6 +41,26 @@ Read `PROGRESS.json`, choose the next bounded milestone from `PLAN.md`, consult 
 
 Jeff's recovered design synthesis at [20-vive-2-design.md](../docs/vive/20-vive-2-design.md) is published and reviewed. [FEATURES.md](FEATURES.md) tracks 38 extracted entries from its seven substantive sections, plus four current/retained owner directions. [SYNTAX.md](SYNTAX.md) records how its interface and compositional-value ideas inform the next candidate. This does not silently freeze its sketches as production grammar or import the earlier Rust/LLVM compiler.
 
+## Bend 2: intent, evidence and erased execution
+
+The owner-requested [cross-layer source study](../docs/research/bend-2-source-study.md)
+pins Bend 2 at `9d514f3b`, not Bend 1/HVM. It inspects its affine dependent
+checker, separate Lean kernel, unproved elaboration, codegen/reachability,
+CPU/GPU runtime, effects, gates, benchmarks and recent regression history.
+Eight independently authored probes yield three checker refusals, ten native
+and five JS observations; the official Bun proof gate and Lean kernel were not
+run. Proof-only cases emit identical C, while an accepted unbalanced Array
+demonstrates the documented mathematical/native representation gap.
+
+The useful follow-ups are obligation/specification-dependency coverage, bounded
+checking, proof erasure/translation validation, retained-root explanations,
+contract-preserving layout/reuse and transactional evidence caches. Optional pure
+fork/join work stays behind S5/S6 contracts and complete cost gates. Affine use
+does not replace linear resource or ordered channel-protocol obligations.
+The study extends existing S1/S4/S5/S6 work without a new feature catalogue,
+proof backend, tagged-word ABI or mandatory runtime. Core owns any Core changes;
+the bounded Surface failure-scope behavior gate remains the immediate priority.
+
 ## Nuclei: operation contracts and optional execution
 
 The owner-requested [source study](../docs/research/async-operation-contracts.md) inspects Nuclei's unreleased
