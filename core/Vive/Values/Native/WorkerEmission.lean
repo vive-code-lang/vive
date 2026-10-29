@@ -8,6 +8,7 @@ import Vive.Values.Foreign
 import Vive.Values.PackedLane
 import Vive.Values.CByteIO
 import Vive.Values.BytePrefix
+import Vive.Values.ByteCalls
 import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs.Select
@@ -25,6 +26,7 @@ import Vive.Values.Optimize.IndexedFill
 import Vive.Values.SlotUse
 import Vive.Values.Optimize.LiteralBranches
 import Vive.Values.Optimize.WordProducts
+import Vive.Values.Optimize.MaskedRotate
 import Vive.Values.Optimize.CounterCycles
 import Vive.Values.Optimize.LoadRuns
 import Vive.Values.CallBounds.Plan
@@ -73,6 +75,8 @@ private def label (pc : Nat) := "L" ++ toString pc
 private def go (pc : Nat) := Statement.jump (label pc)
 private def cond (test : String) (yes no : Nat) :=
   "if (" ++ test ++ ") " ++ go yes ++ " " ++ go no
+
+private def finiteFmaTarget := clangX86Speed ++ " && defined(__FMA__)"
 
 private def shortByteRange (view : String) (layout : ByteLayout) : Arg → Option String
   | .lit i => (layout.literalEnd? i).map fun stop => view ++ ".len < UINT64_C(" ++ toString stop ++ ")"
@@ -187,6 +191,35 @@ private def Emitter.joined (e : Emitter) (s : Parallel.Site) : Statement :=
     "  if (frame.ok) { " ++ cond "right_ok" s.both s.leftOnly ++ " }",
     "  " ++ cond "right_ok" s.rightOnly s.neither, "}"]
 
+/-- Keep observable intermediate words, including aliases with the result.
+    Keep the scalar path when the host cannot establish which side of the lane boundary the count falls on. -/
+private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
+    (run : MaskedRotate.Run) : Statement :=
+  let width := run.width.bits
+  let mask := s!"UINT32_C({2^width-1})"
+  let r := e.place
+  let (firstOp, secondOp) := if run.leftFirst then ("<<", ">>") else (">>", "<<")
+  let rightShift := if run.leftFirst then s!"({width}u - incoming) & 63" else "incoming"
+  let builtin := "__builtin_rotate" ++ (if run.leftFirst then "left" else "right") ++ toString width
+  let available := s!"VV_HAS_BUILTIN({builtin})"
+  let scalarLane := s!"((uint32_t)low {firstOp} k) | ((uint32_t)low {secondOp} ((0u - k) & {width-1}))"
+  let lines := ["{", "const uint64_t value = " ++ e.arg x ++ ", count = " ++ e.arg n ++ ";",
+    "const unsigned incoming = (unsigned)count & 63;", s!"const unsigned shift = {rightShift};",
+    s!"const uint64_t high = value >> {width};",
+    s!"if (__builtin_constant_p(shift > {width}) && (shift > {width} || (__builtin_constant_p(high) &&",
+    s!"    (({available} && VV_DIRECT_ROTATE({width})) || high == 0 || __builtin_constant_p(shift))))) " ++ "{",
+    s!"{r first} = value {firstOp} incoming;", s!"{r run.complement} = UINT64_C({width}) - count;",
+    s!"{r run.second} = value {secondOp} ({r run.complement} & 63);",
+    s!"{r run.merged} = {r first} | {r run.second};",
+    s!"if (shift <= {width}) " ++ "{",
+    s!"  const uint{width}_t low = (uint{width}_t)value;",
+    s!"  const unsigned k = incoming & {width-1};",
+    s!"#if {available}", s!"  const uint{width}_t rotated = {builtin}(low, k);", "#else",
+    s!"  const uint{width}_t rotated = {scalarLane};", "#endif",
+    s!"  {r run.result} = (rotated | (uint32_t)(high << ({width} - shift))) & {mask};",
+    "} else " ++ s!"{r run.result} = (value >> shift) & {mask};"]
+  Statement.text (String.intercalate "\n" lines ++ "\n") ++ go run.finish ++ " }\n}\n"
+
 private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
     (precheckedByte : Bool := false) : Result Statement := do
@@ -222,7 +255,13 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
           | .word32 n => "(uint32_t)(" ++ r j ++ ") >> " ++ toString n
           | .zero => "UINT64_C(0)"
         return success (r i ++ " = " ++ expr ++ ";")
-    return success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
+    let scalar := success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
+    if let some rotate := MaskedRotate.afterShift? e.proc f i x y yes then
+      let fast := Statement.whenTarget
+        "defined(__OPTIMIZE__) && (defined(__clang__) || (defined(__GNUC__) && !defined(__OPTIMIZE_SIZE__)))"
+        (e.maskedRotate i x y rotate)
+      return fast ++ "\n" ++ scalar
+    return scalar
   | .divmod q rem x y =>
     if y == .lit 0 then return go no
     let writes := [(q, "n / d"), (rem, "n % d")].filterMap fun (dst, expr) =>
@@ -444,13 +483,17 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       else actuals := actuals.push (address ++ parent)
     let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
     let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
-    let invocation := target ++ "(" ++ String.intercalate ", " actuals.toList ++ ")"
+    let arguments := "(" ++ String.intercalate ", " actuals.toList ++ ")"
+    let invocation := target ++ arguments
+    if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !e.direct.contains pc then
+      let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
+      return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
     unless e.faulty.contains name do return check ++ cond invocation yes no
     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
       " " ++ cond "status" yes no ++ " }"
 
 private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false)
-    (inlineRoot : Bool := false) : String :=
+    (inlineRoot : Bool := false) (copyBoundary : Bool := false) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     if e.valueInputs.contains i then
       (if s.ty.isByteView then "const " else "") ++ e.layout.ctype s.ty ++ " a" ++ toString i else
@@ -459,6 +502,7 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : 
   let qualifier := if outlined then "static __attribute__((noinline)) "
     else if !e.strips.isEmpty then "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline,optimize(\"tree-loop-vectorize\",\"vect-cost-model=very-cheap\")))\n#else\ninline\n#endif\n"
     else if inlineRoot then "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n__attribute__((always_inline))\n#endif\n"
+    else if copyBoundary then "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline))\n#else\ninline\n#endif\n"
     else "static inline "
   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
     cParameters params ++ ")"
@@ -561,6 +605,47 @@ private def Emitter.indexedFill (e : Emitter) (loop : IndexedFill.Loop p head) (
     fillBytes (view ++ ".data + first") value "stop - first",
     index ++ " = stop;"].map Statement.text) ++ [go loop.finish, "}", "}", scalar]
 
+/-- Emit one private helper per specialized unit. The caller has at least
+    eight input bytes before its limit. -/
+private def boundedCopyHelper (name : String) := String.intercalate "\n" [
+  "#if " ++ Target.boundedCopySpeed,
+  "static __attribute__((noinline)) size_t " ++ name ++ "(const uint8_t *src, size_t size, uint64_t i, uint64_t read_stop,",
+  "    uint8_t *dst, size_t capacity, uint64_t j, uint64_t write_stop, bool check_overlap) {",
+  "  uint64_t src_end = read_stop < size ? read_stop : size;",
+  "  uint64_t dst_end = write_stop < capacity ? write_stop : capacity;",
+  "  if (i >= src_end || j >= dst_end) return 0;",
+  "  size_t n = (size_t)(src_end - i), room = (size_t)(dst_end - j);",
+  "  if (room < n) n = room;",
+  "  src += (size_t)i; dst += (size_t)j;",
+  "  if (check_overlap && vv_byte_ranges_overlap(src, n, dst, n)) return 0;",
+  "  (memcpy)(dst, src, n);",
+  "  return n;", "}", "#endif"]
+
+private def Emitter.separateArgs (e : Emitter) (src dst : Nat) : Bool :=
+  e.admittedByteLoans && ByteRanges.separateArgs e.proc.decl src dst
+
+/-- Copy up to the first limit or view boundary. After a short view, the
+    scalar header performs the original failing read or write. -/
+private def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) (scalar : Statement) : Statement :=
+  let loop := site.loop
+  let srcView := e.place loop.src
+  let dstView := e.place loop.dst
+  let i := e.place loop.read
+  let j := e.place loop.written
+  let checkOverlap := if e.separateArgs loop.src loop.dst then "false" else "true"
+  let fast := Statement.join "\n" [
+    "{", s!"const uint64_t read_stop = {e.arg loop.readStop}, write_stop = {e.arg loop.writeStop};",
+    s!"if ({i} < read_stop && read_stop - {i} >= 8) " ++ "{",
+    s!"  const size_t n = {e.copySymbol}({srcView}.data, {srcView}.len, {i}, read_stop,",
+    s!"      {dstView}.data, {dstView}.len, {j}, write_stop, {checkOverlap});",
+    "  if (n) {",
+    s!"    {i} += n; {j} += n;",
+    s!"    {e.place loop.byte} = {srcView}.data[{i} - 1];",
+    "    if (" ++ j ++ " == write_stop) " ++ go loop.writeExit ++ " " ++ .jump (label site.head ++ "_copy_scalar"),
+    "  }", "}", "}"]
+  Statement.whenTarget Target.boundedCopySpeed fast ++ "\n" ++
+    Statement.mark (label site.head ++ "_copy_scalar") ++ " " ++ scalar
+
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
   | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
   | .bin f d a b => e.place d ++ " = " ++ binExpr e.layout.namePrefix f (e.arg a) (e.arg b) ++ ";"
@@ -606,6 +691,10 @@ private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (sc
     s!"{src} {change} {left};", s!"{dst} {change} {left};", s!"{left} = 0;", go scan.finish]
   return "if (" ++ checks ++ ") { " ++ Statement.join " " work ++ " } " ++ scalar
 
+private def Emitter.overlapGuard (e : Emitter) (src dst : Nat) (read written : String) : List String :=
+  if e.separateArgs src dst then [] else
+    [s!"!vv_byte_ranges_overlap({e.place src}.data, {read}, {e.place dst}.data, {written})"]
+
 /-- Leave the final pair to the checked CFG so the private scalar temporaries,
     both cursors and the result assignment reach their real continuation. -/
 private def Emitter.swapPairPrefix (e : Emitter) (b : IdentityMap.Body) (scalar : Statement) : Statement :=
@@ -615,8 +704,7 @@ private def Emitter.swapPairPrefix (e : Emitter) (b : IdentityMap.Body) (scalar 
   let written := e.place b.written
   let length := e.place b.length
   let tests := [s!"{read} == 0", s!"{written} == 0", s!"{length} > 2", s!"{length} % 2 == 0",
-    s!"{length} == {src}.len", s!"{length} <= {dst}.len",
-    s!"!vv_byte_ranges_overlap({src}.data, {length}, {dst}.data, {length})"]
+    s!"{length} == {src}.len", s!"{length} <= {dst}.len"] ++ e.overlapGuard b.source b.dest length length
   let steps := [s!"const size_t stop = (size_t){length} - 2;",
     s!"const uint8_t *restrict from = {src}.data;", s!"uint8_t *restrict to = {dst}.data;",
     "for (size_t pos = 0; pos < stop; pos += 2) {",
@@ -640,7 +728,7 @@ private def Emitter.packedPrefix (e : Emitter) (b : IdentityMap.Body) (layout : 
   let w := layout.bytes
   let guards := [s!"{read} == 0", s!"{written} == 0", s!"{length} > {w}", s!"{length} == {src}.len",
     s!"{length} % {w} == 0", s!"{length} / {w} <= {dst}.len", s!"({selector} & 7) == 0",
-    s!"{selector} < {w*8}", s!"!vv_byte_ranges_overlap({src}.data, {length}, {dst}.data, {length} / {w})"]
+    s!"{selector} < {w*8}"] ++ e.overlapGuard b.source b.dest length s!"{length} / {w}"
   let byte := if layout.bigEndian then s!"{w-1} - ({selector} >> 3)" else s!"({selector} >> 3)"
   let steps := [s!"const size_t last = (size_t){length} / {w} - 1;",
     s!"const uint8_t *restrict lane = {src}.data + ({byte});", s!"uint8_t *restrict out = {dst}.data;",
@@ -652,6 +740,15 @@ private def Emitter.packedPrefix (e : Emitter) (b : IdentityMap.Body) (layout : 
 private def countedLabel (head pc : Nat) := label pc ++ "_bounded_" ++ toString head
 private def countedScalar (head : Nat) := label head ++ "_bounded_scalar"
 private def countedSpeed := "defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
+
+private def Emitter.loopHeader (e : Emitter) (loop : StructuredLoop.Loop e.proc) (scalar : Statement) : Statement :=
+  let test := e.arg (.reg loop.index) ++ " < " ++ e.arg (.lit loop.limit)
+  -- A body can reset its counter. C11 permits some loops with nonconstant
+  -- controlling expressions to be assumed terminating.
+  .target Target.clangX86Speed ("#pragma clang loop unroll_count(8)\nfor (;;) {\nif (!(" ++ test ++ ")) break;") scalar
+
+private def loopBack (loop : StructuredLoop.Loop p) (scalar : Statement) : Statement :=
+  .target Target.clangX86Speed ("continue;\n}\n" ++ go loop.finish) scalar
 
 private def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.storedWords)
     (scalar : Statement) : Statement := Id.run do
@@ -683,10 +780,40 @@ private def Emitter.countedBody (e : Emitter) (p : Checked) (plans : List (List 
     return Statement.mark (fast pc) ++ " " ++ stmt
   return Statement.whenTarget countedSpeed (Statement.join "\n" ((Statement.mark (fast loop.head) ++ " " ++ test) :: steps))
 
+private def Emitter.finitePrelude (e : Emitter) (c : FiniteFma.Caller) : Statement := Id.run do
+  let n := e.place c.bound
+  let views := [e.place c.left, e.place c.right]
+  let affordable := views.map fun v => v ++ ".len / 256 <= " ++ n
+  let scans := views.map fun v => "vv_finite_f32_view(" ++ v ++ ".data, " ++ v ++ ".len)"
+  let test := String.intercalate " && " ([n ++ " >= 8"] ++ affordable ++ scans)
+  return .whenTarget finiteFmaTarget ("  const bool vv_finite_inputs = " ++ test ++ ";")
+
+private def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : Statement) : Statement := Id.run do
+  let left := e.place row.left
+  let right := e.place row.right
+  let first := e.place row.first
+  let second := e.place row.second
+  let n := e.place row.count
+  let variables := row.accumulators.map e.place
+  let interval := fun (i v : String) =>
+    i ++ " <= " ++ v ++ ".len && " ++ n ++ " <= (" ++ v ++ ".len - " ++ i ++ ") / 32"
+  let test := String.intercalate " && " [n ++ " != 0", "((" ++ first ++ " | " ++ second ++ ") & 3) == 0",
+    interval first left, interval second right]
+  let gather := "uint32_t vv_acc[8] = { " ++ String.intercalate ", " variables ++ " };"
+  let run := "vv_finite_fma_row(vv_acc, " ++ left ++ ".data + " ++ first ++ ", " ++ right ++
+    ".data + " ++ second ++ ", " ++ n ++ ")"
+  let stores := variables.zipIdx.map fun (v,k) => v ++ " = vv_acc[" ++ toString k ++ "];"
+  let advance := [first ++ " += 32 * " ++ n ++ ";", second ++ " += 32 * " ++ n ++ ";", n ++ " = 0;"]
+  let fast : Statement := "if (" ++ test ++ ") { " ++ gather ++ " if (" ++ run ++ ") { " ++
+    String.intercalate " " (stores ++ advance) ++ " " ++ go row.finish ++ " } } "
+  return fast ++ Statement.mark (label row.head ++ "_scalar") ++ " " ++ original
+
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
-    (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
+    (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := [])
+    (finiteWorker : Bool := false) : Result String := do
   let entry := entry.map Statement.text
+  let entry := (e.finiteCaller.map e.finitePrelude).toList ++ entry
   let entry := match BytePrefix.entry? e.proc with
     | none => entry
     | some fields =>
@@ -702,6 +829,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       !e.byteFits field.pc field.view field.index field.layout.bytes &&
       !(field.layout == .u8 && ranges.admits hot field.pc field.view field.index)
   let joined ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
+  let structured := e.structuredLoops.filter fun loop =>
+    !counted.any (·.head == loop.head) && !e.strips.any (·.header == loop.head)
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
@@ -742,13 +871,18 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         let mut guards := [index ++ " == 0", written ++ " == 0", length ++ " == " ++ src ++ ".len"]
         let mut work : List Statement := []
         if b.dest != b.source then
-          guards := guards ++ [length ++ " <= " ++ dst ++ ".len",
-            s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)"]
+          guards := guards ++ [length ++ " <= " ++ dst ++ ".len"] ++
+            e.overlapGuard b.source b.dest (src ++ ".len") (dst ++ ".len")
           work := [s!"vv_copy_disjoint({dst}.data, {src}.data, {length});"]
         work := work ++ ([index ++ " = " ++ length ++ ";", written ++ " = " ++ length ++ ";", go b.finish] : List Statement)
         return "if (" ++ String.intercalate " && " guards ++ ") { " ++ Statement.join " " work ++ " } " ++ stmt
       | none => stmt
     let (text, after) ← match ins with
+      | .step (.cmp .lt (.reg _) _) .. =>
+        let stmt := (e.boundedCopies.find? (·.loop.postTest == i)).elim stmt fun site =>
+          .target Target.boundedCopySpeed (stmt.retarget (label site.head) (label site.head ++ "_copy_scalar")) stmt
+        let stmt := (e.boundedCopies.find? (·.head == i)).elim stmt fun site => e.boundedCopy site stmt
+        pure (stmt, next)
       | .step (.byteStore _ (.reg _) _ _) .. =>
         match RepeatedStores.find? e.proc i with
         | some loop => pure (e.repeatedStore loop stmt, next)
@@ -776,10 +910,22 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         | none => pure (stmt, next)
       | _ => pure (stmt, next)
     next := after
+    -- Keep the original labelled body, including entry from outside the loop.
+    -- Only its comparison and latch acquire structured C syntax.
+    let text := match ins with
+      | .step (.cmp .lt (.reg _) (.lit _)) .. =>
+        (structured.find? (·.head == i)).elim text fun l => e.loopHeader l text
+      | .jump _ =>
+        (structured.find? (fun l => l.finish-1 == i)).elim text fun l => loopBack l text
+      | _ => text
     let text := (counted.find? (fun l => l.finish-1 == i)).elim text fun l =>
       .target countedSpeed (text.retarget (label l.head) (countedScalar l.head)) text
     let text := (counted.find? (·.head == i)).elim text fun l =>
       .target countedSpeed (e.countedGate l text) text
+    let text := if finiteWorker then (e.finiteRow.elim text fun row =>
+      if row.head == i then e.finiteLoop row text
+      else if row.back == i then text.retarget (label row.head) (label row.head ++ "_scalar")
+      else text) else text
     body := body.push (Statement.mark (label i) ++ " " ++ text)
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
@@ -803,7 +949,11 @@ private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Resu
   let window := Window.select e.proc
   let plan := e.ranges
   let ordinary := {e with stores := none}
-  if plan.guarded.isEmpty then return ← ordinary.emitBody p code plans window plan false prototype
+  if plan.guarded.isEmpty then
+    let base ← ordinary.emitBody p code plans window plan false prototype
+    if e.finiteRow.isNone then return base
+    let finite ← ordinary.emitBody p code plans window plan false (e.prototype "_finite") [] true
+    return base ++ "\n\n#if " ++ finiteFmaTarget ++ "\n" ++ finite ++ "\n#endif"
   let fast ← ordinary.emitBody p code plans window plan true (e.prototype "_range")
   let guards := plan.guards
   let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
@@ -827,8 +977,14 @@ private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Resu
 
 def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
-    (inlineRoot : Option String := none) : Result (List String) := do
-  let emitters := Emitter.plan p layout names faulty fpEnvironment workers inputsByName
+    (inlineRoot : Option String := none) (admittedByteLoans : Bool := false) : Result (List String) := do
+  let emitters := Emitter.plan p layout names faulty fpEnvironment admittedByteLoans workers inputsByName
+  -- A large block handler runs only after the destination fills. Keeping it
+  -- separate avoids carrying its register pressure into a GCC x86 copy loop.
+  let boundaries : List String := emitters.flatMap fun (e : Emitter) => e.boundedCopies.filterMap fun site =>
+    match (e.proc.code[site.loop.writeExit]? : Option Instr) with
+    | some (.step (.call name _ _ _) _ _) => some name
+    | _ => none
   -- The specialization contains only this root and its dependencies. A call back
   -- to the root could recurse, which GCC cannot promise to inline.
   let selected := inlineRoot.filter fun root => !p.procs.any fun proc => proc.code.any fun
@@ -836,15 +992,20 @@ def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     | _ => false
   let prototype := fun (e : Emitter) => e.prototype (inlineRoot :=
     selected == some e.proc.decl.name && e.proc.decl.foreignSymbol.isNone)
+    (copyBoundary := boundaries.contains e.proc.decl.name && BoundedCopy.outlineBoundary e.proc)
   let declarations := emitters.flatMap fun e =>
-    [prototype e ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
+    [prototype e ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else []) ++
+      (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype "_finite" ++ ";\n#endif"] else [])
   let definitions ← emitters.mapM fun e => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
     let body ← e.emit p (prototype e)
     if sites.isEmpty then return body
     let helpers ← sites.mapM e.joinTrampoline
     return String.intercalate "\n\n" (helpers ++ [body])
-  return String.intercalate "\n" declarations :: definitions
+  let helpers := (emitters.find? (fun e => !e.boundedCopies.isEmpty)).toList.map fun e => boundedCopyHelper e.copySymbol
+  let headers := if emitters.any (·.finiteRow.isSome) then
+    ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
+  return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions
 
 end Native
 end Vive.Values
