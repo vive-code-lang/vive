@@ -13,6 +13,13 @@ call passes only the four resources and four result words. The direct Surface
 call uses its canonical result-field order: `identity kind payload receipt`.
 Keep the outer `probe` ABI and original independent observers unchanged.
 
+The first direct-entry attempt at `a36703e8` correctly refused both source forms:
+the test entry was in another module and `surface_finish` is private. Keep the
+function private. The revised experiment places the authored test probe in the
+same Core module as the generated private client; it does not introduce a new
+public call, export or hidden wrapper. This is isolated test-module assembly,
+not normal Surface module admission. Include that authored entry in the cost.
+
 Qualify each source form and the compact Core control against all original
 forty inputs and all eight variants, including real handler refusals, allocation
 denial and wrong-policy observations. Keep the old general Core and adapter

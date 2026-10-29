@@ -64,6 +64,7 @@ def validate(record, *, source=None, compact_core=False):
     if record.get('direct_entry'):
         assert (source is not None or compact_core) and record['direct_entry'] is True
         assert record['core_control'] == 'surface/tests/operations/whole_read/lexical/direct/finish.vive'
+        if source is not None: assert record['entry_layout'] == 'colocated private client and test probe'
     corpus = json.loads((HERE / 'cases.json').read_text())
     base = json.loads((ROOT / 'docs/research/results/core-read-continuations-replayed.json').read_text())['runs'][0]
     assert record['variants'] == corpus['receiver_variants'] and record['limits'] == corpus['limits']

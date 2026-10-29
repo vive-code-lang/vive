@@ -76,6 +76,7 @@ def main():
                       source_kind=args.source, source_maps={})
     if args.direct_entry or args.compact_core:
         report.update(direct_entry=True, core_control='surface/tests/operations/whole_read/lexical/direct/finish.vive')
+    if args.direct_entry: report['entry_layout'] = 'colocated private client and test probe'
     if args.compact_core: report['route'] = 'compact fixed-zero Core control'
 
     def save():
@@ -157,7 +158,12 @@ def main():
                 selected = ('surface_finish slot both target ack identity kind payload receipt'
                     if args.direct_entry and key != 'hand-core' else 'finish_read slot both target ack kind payload identity receipt')
                 entry_text = entry_text.replace(old, '  call ' + selected + ' else bad_slot')
-            entry.write_text('import provider.vive\nimport client.vive\n' + entry_text)
+            if args.direct_entry and key != 'hand-core':
+                # Private source stays private: the authored probe is in its
+                # module. Never export the generated function to avoid a wrapper.
+                entry.write_text(client + '\n' + entry_text)
+            else:
+                entry.write_text('import provider.vive\nimport client.vive\n' + entry_text)
             run(key + '-check', [CORE / '.lake/build/bin/vive', 'check', entry])
             trace = (PEER / 'Trace.lean').read_text()
             if key != 'hand-core' and not args.compact_core:
