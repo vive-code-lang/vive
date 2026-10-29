@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.60 / contract 59.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7a5833642d4b98be3cb0f2de74195bc0be79a333`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.60 / contract 59.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3faf84c28a2449b99ab4c7b87533b4c60abb44b5`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1472,6 +1472,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/borrow-origins/ordered.vive](../bench/borrow-origins/ordered.vive) |
 | [core/bench/borrow-origins/slices.vive](../bench/borrow-origins/slices.vive) |
 | [core/bench/borrow-origins/union.rs](../bench/borrow-origins/union.rs) |
+| [core/Vive/Values/Native/CSignatures.lean](../Vive/Values/Native/CSignatures.lean) |
 | [core/Vive/Values/Native/HostABI.lean](../Vive/Values/Native/HostABI.lean) |
 | [core/Vive/Values/Native/Target.lean](../Vive/Values/Native/Target.lean) |
 | [core/std/int_float.vive](../std/int_float.vive) |

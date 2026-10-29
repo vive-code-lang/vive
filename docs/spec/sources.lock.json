@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7a5833642d4b98be3cb0f2de74195bc0be79a333",
+  "reviewed_commit": "3faf84c28a2449b99ab4c7b87533b4c60abb44b5",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -775,6 +775,9 @@
       "path": "core/bench/borrow-origins/union.rs"
     },
     {
+      "path": "core/Vive/Values/Native/CSignatures.lean"
+    },
+    {
       "path": "core/Vive/Values/Native/HostABI.lean"
     },
     {
@@ -1012,5 +1015,5 @@
       "path": "core/Vive/Values/WordDemandBounds.lean"
     }
   ],
-  "review_reason": "Reviewed the incoming StoredWord inclusive-bound transfer/join/widening and reachable-value certificate, WordDemand private-local mask and per-consumer checks, argument/entry preservation including initialized byte locals, CountedAccess fixed-table selection and native worker fallback. Added WordDemand and WordDemandBounds sources. Public Core grammar/ownership/descriptor/host rules are unchanged; fresh462e9907 Surface receivers preserve all observations. Native C and physical adapters retain their separate trust boundary."
+  "review_reason": "Reviewed scalar-only calls in CountedAccess preserving actual-slot writes and failure prefixes; extracted ByteRanges.separateArgs and C signatures retain definitions and host imports. Reviewed PreparedTables source-local lazy cache, duplicate-origin fallback, name-independent failure eligibility, unchanged per-root foreign admission and single-export fallback. Added CSignatures inventory; no Surface grammar/custody/host admission change."
 }
