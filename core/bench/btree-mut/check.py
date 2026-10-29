@@ -46,14 +46,14 @@ def native(binaries, cases):
     assert fast == sanitized
     return [decode(line) for line in fast.splitlines()]
 
-def compile_products(out):
-    native_c = CORE/".lake/build/bin/nativeC"
+def compile_products(out, issuer):
+    native_c = issuer/".lake/build/bin/nativeC"
     src = HERE/"history.vive"
     (out/"unit.c").write_text(run([native_c,"export",src,"mutable_image","vive_mut_image"]))
     binaries=[]
     for name,flags in (("release",["-O3"]),("sanitized",["-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all"])):
         exe=out/name
-        run([os.environ["CC"],*flags,"-std=c11","-I",out,"-I",CORE/"runtime",HERE/"host.c","-o",exe])
+        run([os.environ["CC"],*flags,"-std=c11","-I",out,"-I",issuer/"runtime",HERE/"host.c","-o",exe])
         binaries.append(exe)
     rust=os.environ["RUSTC"]
     version=run([rust,"--version"]).strip()
@@ -61,9 +61,9 @@ def compile_products(out):
     run([rust,"--edition=2021","-Copt-level=3",HERE/"stock.rs","-o",out/"stock"])
     return binaries, version
 
-def reject_examples(out):
-    frontend=CORE/".lake/build/bin/vive"
-    native_c=CORE/".lake/build/bin/nativeC"
+def reject_examples(out, issuer):
+    frontend=issuer/".lake/build/bin/vive"
+    native_c=issuer/".lake/build/bin/nativeC"
     fixtures = {
         "unsettled": "no implicit disposer",
         "value-key": "BTreePairs",
@@ -80,9 +80,9 @@ def reject_examples(out):
             (out/(name+"-"+tool.name+".stderr")).write_text(result.stderr)
     return len(fixtures)
 
-def qualify(out):
+def qualify(out, issuer):
     out.mkdir()
-    binaries,version=compile_products(out)
+    binaries,version=compile_products(out, issuer)
     cases=corpus()
     shapes=sorted({c[:3] for c in cases})
     baseline_cases=[(*shape,0,MAX,0,0,0,0,-1) for shape in shapes]
@@ -136,12 +136,15 @@ def qualify(out):
                         references.append((*case,denied,ok,*image))
     (out/"reference.tsv").write_text("".join(" ".join(map(str,row))+"\n" for row in references))
     checks["reference"]=run(["lean","--run",HERE/"Reference.lean",HERE/"history.vive",out/"reference.tsv"]).strip()
-    checks["rejected_sources"]=reject_examples(out)
-    checks.update(source=run(["git","-C",CORE,"rev-parse","HEAD"]).strip(),rust=version)
+    checks["rejected_sources"]=reject_examples(out, issuer)
+    checks.update(source=run(["git","-C",CORE,"rev-parse","HEAD"]).strip(),
+                  issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),rust=version)
     (out/"qualification.json").write_text(json.dumps(checks,indent=2)+"\n")
     print(json.dumps(checks),flush=True)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out",type=Path,required=True)
-    qualify(parser.parse_args().out)
+    parser.add_argument("--issuer",type=Path,default=CORE,help="Core directory containing the selected native emitter")
+    args=parser.parse_args()
+    qualify(args.out,args.issuer)
