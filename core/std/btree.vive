@@ -2684,6 +2684,16 @@ end
 
 # Sorted output owns the original pairs. Dense handles link directly to
 # their predecessors for tree_repack's descending input.
+# Append consumes both inputs forward. Their spines are initialized once and
+# the native call passes just the fields used by each step.
+private proc tree_append_next<K,V> in nodes:ref<owner> entries:slots<KeyValue<K,V>> path:owner depth:word pair?:KeyValue<K,V> ok = pair err =
+  locals slot:word
+  set slot 0
+  call tree_advance nodes path depth 0 slot ?
+  slots.take entries slot pair ?
+  return ok
+end
+
 private proc tree_append_put<K,V> in entries:slots<KeyValue<K,V>> links:owner next:word pair:KeyValue<K,V> ok entries links next err =
   owner.store links next next ?
   slots.put entries next pair ?
@@ -2695,7 +2705,7 @@ end
 # output slot and node fits the reserved destination. Equal keys keep the
 # complete pair from other, including its original key.
 proc btree_append<K:ord,V> in tree:BTreeMap<K,V> other:BTreeMap<K,V> ok = err =
-  locals left:BTreeIntoIter<K,V> right:BTreeIntoIter<K,V> result:BTreeMap<K,V> a:KeyValue<K,V> b:KeyValue<K,V> pa:ref<KeyValue<K,V>> pb:ref<KeyValue<K,V>> ka:ref<K> kb:ref<K> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word n:word m:word cap:word next:word head:word order:word
+  locals left:BTreeIntoIter<K,V> right:BTreeIntoIter<K,V> result:BTreeMap<K,V> a:KeyValue<K,V> b:KeyValue<K,V> pa:ref<KeyValue<K,V>> pb:ref<KeyValue<K,V>> ka:ref<K> kb:ref<K> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word n:word m:word cap:word next:word head:word order:word left_nodes:owner left_entries:slots<KeyValue<K,V>> left_path:owner left_root:word left_split:word left_depth:word left_back:word right_nodes:owner right_entries:slots<KeyValue<K,V>> right_path:owner right_root:word right_split:word right_depth:word right_back:word left_view:ref<owner> right_view:ref<owner>
   call btree_len<K,V> other m ?
   eq m 0 -> done check_left
 check_left:
@@ -2717,11 +2727,20 @@ right_iter:
   call btree_into_iter<K,V> other right -> start right_iter
 start:
   unpack result nodes entries links root top_node free_node top free
+  unpack left left_nodes left_entries left_path left_root left_split left_depth left_back
+  unpack right right_nodes right_entries right_path right_root right_split right_depth right_back
+  ref.local left_view left_nodes
+  ref.local right_view right_nodes
+seed_left:
+  call tree_spine left_view left_path left_depth left_root 0 -> seed_right seed_left
+seed_right:
+  call tree_spine right_view right_path right_depth right_root 0 -> ready seed_right
+ready:
   set next 0
   set order 0
 both:
-  call btree_into_next<K,V> left a else right_rest
-  call btree_into_next<K,V> right b else flush_left
+  call tree_append_next<K,V> left_view left_entries left_path left_depth a else right_rest
+  call tree_append_next<K,V> right_view right_entries right_path right_depth b else flush_left
 compare:
   ref.local pa a
   ref.local pb b
@@ -2738,26 +2757,31 @@ not_less:
 put_left:
   call tree_append_put<K,V> entries links next a -> more_left put_left
 more_left:
-  call btree_into_next<K,V> left a -> compare flush_right
+  call tree_append_next<K,V> left_view left_entries left_path left_depth a -> compare flush_right
 put_right:
   call tree_append_put<K,V> entries links next b -> more_right put_right
 more_right:
-  call btree_into_next<K,V> right b -> compare flush_left
+  call tree_append_next<K,V> right_view right_entries right_path right_depth b -> compare flush_left
 equal:
   drop a
 equal_right:
   call tree_append_put<K,V> entries links next b -> both equal_right
 left_rest:
-  call btree_into_next<K,V> left a else index
+  call tree_append_next<K,V> left_view left_entries left_path left_depth a else index
 flush_left:
   call tree_append_put<K,V> entries links next a -> left_rest flush_left
 right_rest:
-  call btree_into_next<K,V> right b else index
+  call tree_append_next<K,V> right_view right_entries right_path right_depth b else index
 flush_right:
   call tree_append_put<K,V> entries links next b -> right_rest flush_right
 index:
+  drop right_view
+  drop left_view
+  pack left left_nodes left_entries left_path left_root left_split left_depth left_back
+  pack right right_nodes right_entries right_path right_root right_split right_depth right_back
   set head next
-  call tree_repack nodes links head next root top_node -> finish index
+repack:
+  call tree_repack nodes links head next root top_node -> finish repack
 finish:
   set top next
   pack tree nodes entries links root top_node free_node top free
