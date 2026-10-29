@@ -16,7 +16,7 @@ inspect:
   drop view
   drop root
   buffer.take dest item else bad_dest
-  set result item
+  move item result
   buffer.take dest item else bad_result
   mul item item 100
   add result result item
