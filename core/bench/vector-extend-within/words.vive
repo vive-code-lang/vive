@@ -1,0 +1,43 @@
+import ../../std/vector_extend_within.vive
+
+proc within in out:mutbytes n:word cap:word first:word stop:word salt:word result?:word ok = result err =
+  locals vec:Vector<word> item:word i:word length:word at:word phase:word
+  buffer.init vec cap else failed
+  set i 0
+fill:
+  lt i n else extend
+  xor item i salt
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+extend:
+  call vector_extend_words_within vec first stop -> full unchanged
+full:
+  set phase 1
+  jump observe
+unchanged:
+  set phase 3
+observe:
+  buffer.len length vec
+  set i length
+drain:
+  eq i 0 -> done take
+take:
+  buffer.take vec item else discard
+  sub i i 1
+  shl at i 3
+  bytes.write out at u64le item else bad_item
+  drop item
+  jump drain
+done:
+  drop vec
+  shl result length 32
+  or result result phase
+  return ok
+bad_item:
+  drop item
+discard:
+  drop vec
+failed:
+  return err
+end

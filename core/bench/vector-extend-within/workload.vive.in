@@ -1,0 +1,41 @@
+import @LIB@
+
+private proc extend_work in vec:Vector<@T@> first:word stop:word ok = err =
+@EXTENSION@
+end
+
+proc within_trace in out:mutbytes n:word cap:word first:word stop:word result?:word ok = result err =
+  locals vec:Vector<@T@> item:@T@ i:word len:word tag:word tail:word at:word
+  buffer.init vec cap else failed
+  set i 0
+fill:
+  lt i n else extend
+  @FILL_ITEM@
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+extend:
+  call extend_work vec first stop else discard
+  buffer.len len vec
+  set i len
+drain:
+  eq i 0 -> done take
+take:
+  buffer.take vec item else discard
+  @TAKE_TAG@
+  drop item
+  sub i i 1
+  shl at i 3
+  bytes.write out at u64le tag else discard
+  jump drain
+done:
+  drop vec
+  set result len
+  return ok
+bad_item:
+  drop item
+discard:
+  drop vec
+failed:
+  return err
+end
