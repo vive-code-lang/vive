@@ -1,0 +1,92 @@
+import ../../std/utf8.vive
+
+private record Utf8Bytes anchored bytes size:word
+
+proc utf8_bytes in data:bytes view?:Utf8Bytes@data prefix?:word bad?:word ok = view err = prefix bad
+  call utf8_validate data prefix bad else invalid
+  pack view prefix
+  return ok
+invalid:
+  return err
+end
+
+proc utf8_byte in data:bytes view:Utf8Bytes@data index:word value?:word ok = value err =
+  locals size:word
+  unpack view size
+  lt index size else refused
+  bytes.load value data index else refused
+  pack view size
+  return ok
+refused:
+  pack view size
+  return err
+end
+
+proc raw_first in data:bytes result?:word ok = result err =
+  locals view:Utf8Bytes@data prefix:word bad:word at:word
+  call utf8_bytes data view prefix bad else invalid
+  set at 0
+  call utf8_byte data view at result else empty
+  drop view
+  return ok
+empty:
+  drop view
+invalid:
+  return err
+end
+
+# This call returns only a scalar. The witness lives inside the callee's view.
+proc raw_window in data:bytes at:word count:word result?:word ok = result err =
+  call raw_first data[at,count] result ?
+  return ok
+end
+
+# A shared window on another argument does not change the witnessed root.
+private proc first_with_sample in input:bytes sample:bytes pos:Utf8Bytes@input value?:word ok = value err =
+  locals size:word zero:word
+  bytes.len size sample
+  set zero 0
+  call utf8_byte input pos zero value ?
+  add value value size
+  return ok
+end
+
+proc raw_related_window in data:bytes at:word count:word result?:word ok = result err =
+  locals pos:Utf8Bytes@data prefix:word bad:word
+  call utf8_bytes data pos prefix bad else invalid
+  call first_with_sample data data[at,count] pos result else empty
+  drop pos
+  return ok
+empty:
+  drop pos
+invalid:
+  return err
+end
+
+proc raw_mutable_input in data:mutbytes result?:word ok = result err =
+  call raw_first data result ?
+  return ok
+end
+
+# Return the witness on refusal so a caller can use the same view on that exit.
+proc inverted_view in data:bytes pos?:Utf8Bytes@data ok data err = pos
+  locals prefix:word bad:word
+  call utf8_bytes data pos prefix bad else invalid
+  return err
+invalid:
+  return ok
+end
+
+proc refusal_first in data:bytes result?:word ok = result err =
+  locals pos:Utf8Bytes@data zero:word
+  call inverted_view data pos -> invalid valid
+valid:
+  set zero 0
+  call utf8_byte data pos zero result else empty
+  drop pos
+  return ok
+empty:
+  drop pos
+invalid:
+  return err
+end

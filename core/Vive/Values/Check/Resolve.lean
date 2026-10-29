@@ -57,6 +57,7 @@ private def checkRecords (p : Program) : Result (List Record) := do
       unless r.isPrivate && !r.isResource && !r.isHostOwned do throw "an anchored record must be private"
       match root with
       | .slice elem => validTy p r.params false elem
+      | .bytes => pure ()
       | _ => validTy p r.params false root
     unique s!"field in '{r.name}'" (r.fields.map (·.name))
     if r.anchorField.isSome then
@@ -289,6 +290,25 @@ def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
   unless args.Pairwise (fun a b => a.compatible b = true) do throw (duplicateMessage d args)
   args.forM fun a => checkCallType d a.slot a.formal
 
+/-- A position that enters or leaves the call belongs to this exact descriptor. -/
+def Proc.positionUses (d : Proc) (root : String) : Bool :=
+  d.args.any fun s =>
+    (s.loanFrom == some root || s.secondView == some root || s.otherOrigins.contains root) &&
+      (s.live || d.liveOnExit true s || d.liveOnExit false s)
+
+def checkPositionWindows (d : Proc) (ws : List CallWindow) : Result Unit :=
+  if ws.any (fun w => d.args[w.position]?.any (fun root => d.positionUses root.name)) then
+    throw "a scoped position requires its original byte view across the call"
+  else pure ()
+
+theorem checked_position_unprojected {d : Proc} {ws : List CallWindow} {j : Nat} {root : Slot}
+    (ok : checkPositionWindows d ws = .ok ()) (atRoot : d.args[j]? = some root)
+    (held : d.positionUses root.name = true) : ∀ w ∈ ws, w.position ≠ j := by
+  intro w hw equal
+  have conflict : ws.any (fun v => d.args[v.position]?.any (fun s => d.positionUses s.name)) = true :=
+    List.any_eq_true.mpr ⟨w, hw, by simp [equal, atRoot, held]⟩
+  simp [checkPositionWindows, conflict] at ok
+
 theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
     (ok : checkWindowArgs d args = .ok ()) : args.Pairwise (fun a b => a.compatible b = true) := by
   by_cases h : args.Pairwise (fun a b => a.compatible b = true)
@@ -371,6 +391,7 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec 
   else
     checkWindowArgs d (actuals.zipWith (fun (i, w) (f : Slot) =>
       ⟨i, f.ty.subst bindings, w⟩) callee.args)
+    checkPositionWindows callee windows
   if callee.floatFamily then
     let [Ty.fp precision] := types | throw s!"'{name}' requires one concrete f32 or f64 argument"
     return .call (callee.floatInstanceName precision) [] indices windows
