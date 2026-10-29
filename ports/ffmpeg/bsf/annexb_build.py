@@ -48,7 +48,8 @@ def check_registered_exports(target, unit, groups, local):
         raise ValueError(f"{obj} imported {sorted(actual)} with local exports {local}")
 
 
-def registered(a, here, components, build_library, *, unit=None, groups=None, programs=("ffprobe", "ffmpeg")):
+def registered(a, here, components, build_library, *, unit=None, groups=None,
+               programs=("ffprobe", "ffmpeg"), version3=True):
     out, core = a.out.resolve(), a.core.resolve()
     out.mkdir(exist_ok=True, parents=True)
     src, target = out/("src-" + a.mode), out/a.mode
@@ -64,7 +65,9 @@ def registered(a, here, components, build_library, *, unit=None, groups=None, pr
         patch = here/"ffmpeg.patch"
         if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
             subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
-        flags += ["--enable-version3", "--enable-libvive-" + here.name.replace("_","-")]
+        if version3:
+            flags.append("--enable-version3")
+        flags.append("--enable-libvive-" + here.name.replace("_","-"))
         cflags += ["-I" + str(link)]
         ldflags += ["-L" + str(link)]
     if cflags:
@@ -82,9 +85,9 @@ def options(here, description):
     p.add_argument("mode", choices=("stock", "vive"))
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--archive", type=Path, required=True)
-    p.add_argument("--core", type=Path, default=here.parents[3]/"core")
+    p.add_argument("--core", type=Path, default=Path(__file__).resolve().parents[3]/"core")
     p.add_argument("--native", type=Path)
-    p.add_argument("--cc", default="cc")
+    p.add_argument("--cc", default=os.environ.get("CC", "clang"))
     p.add_argument("--sanitize", action="store_true")
     p.add_argument("--local-exports", action="store_true",
                    help="compile checked functions in the registered FFmpeg translation unit")
