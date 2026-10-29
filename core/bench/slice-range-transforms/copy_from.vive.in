@@ -1,0 +1,32 @@
+proc copy_case in input:bytes out:mutbytes n:word cap:word m:word lo:word count:word first:word stop:word result?:word ok = result err =
+  locals dst:buffer<@T@> backing:buffer<@T@> root:ref<buffer<@T@>> view:slice<@T@> length:word flag:word
+  call load_words input 0 n cap dst ?
+  call load_words input n m m backing else bad_dst
+  ref.local root backing
+  slice.open view root lo count else invalid
+  call @COPY@ dst first stop view -> copied refused
+copied:
+  set flag 1
+  jump close_view
+refused:
+  set flag 0
+close_view:
+  drop view
+  jump close_root
+invalid:
+  set flag 2
+close_root:
+  drop root
+  buffer.len length dst
+  call write_words out 0 dst else bad_backing
+  call write_words out cap backing ?
+  shl result length 2
+  or result result flag
+  return ok
+bad_backing:
+  drop backing
+  return err
+bad_dst:
+  drop dst
+  return err
+end

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ee7dadf2a9550129087f54a46ef66155d1bd12aa",
+  "reviewed_commit": "ad38ea5329326a1c1d3ad6d9239eae7e026cb2f6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1070,7 +1070,37 @@
     },
     {
       "path": "core/spec/examples/mutable-position-pair.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-copy-from-slice.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-copy-from-alias.vive"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/swaps.vive"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/shared_swap.vive"
+    },
+    {
+      "path": "core/Vive/Values/Check/BufferOps.lean"
+    },
+    {
+      "path": "core/Vive/Values/IR/Program.lean"
+    },
+    {
+      "path": "core/Vive/Values/ExclusiveSlices.lean"
+    },
+    {
+      "path": "core/Vive/Values/ExclusiveSliceBounds.lean"
+    },
+    {
+      "path": "core/std/mutable_slice.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-mutable-child-swap.vive"
     }
   ],
-  "review_reason": "Reviewed foreign byte-view admission, C parameter mutability, scalar publication and range checks with the current record-position rules and Surface checkpoint."
+  "review_reason": "Reviewed disjoint scalar copy and mutable-child swap in the checker, reference machine, native lowering and library. The executable fixtures exercise refusal without writes and a sibling refusal after an earlier committed swap."
 }

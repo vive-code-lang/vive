@@ -94,6 +94,7 @@ inductive Op where
   | swap (buf : Nat) (left right : Arg)
   | copyWithin (buf : Nat) (first stop dest : Arg)
   | extendWithin (buf : Nat) (first stop : Arg)
+  | copyFromSlice (buf : Nat) (first stop : Arg) (source : Nat)
   | appendSlice (buf source : Nat)
   | compactOpen (dst buf : Nat) (start : Arg) | compactClose (dst cursor : Nat)
   | compactNext (cursor dst : Nat) | compactNextBack (cursor dst : Nat) | compactKeep (cursor elem : Nat) | compactLast (dst cursor : Nat)
@@ -118,7 +119,7 @@ def Op.mayFail : Op → Bool
   | .scalar _ (.fromBits .binary32 _) => true
   | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
-  | .put .. | .take .. | .exchange .. | .swap .. | .copyWithin .. | .extendWithin .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
+  | .put .. | .take .. | .exchange .. | .swap .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .equal .. | .call .. => true
   | _ => false
 

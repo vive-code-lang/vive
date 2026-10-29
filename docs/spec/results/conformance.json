@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "edition": "0.1-draft.62",
-  "contract_revision": 63,
+  "contract_revision": 64,
   "passed": true,
-  "git_base": "ee7dadf2a9550129087f54a46ef66155d1bd12aa",
-  "reviewed_core_revision": "ee7dadf2a9550129087f54a46ef66155d1bd12aa",
+  "git_base": "ad38ea5329326a1c1d3ad6d9239eae7e026cb2f6",
+  "reviewed_core_revision": "ad38ea5329326a1c1d3ad6d9239eae7e026cb2f6",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -137,7 +137,11 @@
     "core/bench/foreign/writable-view/writes.vive",
     "core/bench/mutable-records/swap.vive",
     "core/spec/examples/mutable-position-call-bypass.vive",
-    "core/spec/examples/mutable-position-pair.vive"
+    "core/spec/examples/mutable-position-pair.vive",
+    "core/spec/examples/storage-copy-from-slice.vive",
+    "core/spec/examples/storage-copy-from-alias.vive",
+    "core/spec/examples/storage-mutable-child-swap.vive",
+    "core/bench/typed-slice-loans/lexical/shared_swap.vive"
   ],
   "fixtures": [
     {
@@ -931,6 +935,30 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "storage-copy-from-slice",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "storage-copy-from-alias",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "mutable-child-swap",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "shared-child-swap",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -974,7 +1002,9 @@
     "storage-sparse-move",
     "storage-scalar-extend",
     "storage-scalar-slice-append",
-    "storage-scalar-copy"
+    "storage-scalar-copy",
+    "storage-copy-from-slice",
+    "storage-mutable-child-swap"
   ],
   "native_rust_host_inputs": [
     "0",
@@ -984,7 +1014,7 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "c": "Ubuntu clang version 18.1.3 (1ubuntu1)",
     "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",

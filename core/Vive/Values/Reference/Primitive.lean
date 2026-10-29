@@ -396,6 +396,14 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let some updated := IndexedBuffer.extendWithin live cap (← readArg slots first).toNat
         (← readArg slots stop).toNat | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+  | .copyFromSlice buf first stop src => do
+    let (cap, live) ← readBuffer slots buf
+    let start ← readArg slots first
+    let endAt ← readArg slots stop
+    let source ← readScalarSlice slots src
+    let some updated := IndexedBuffer.copyFromSlice live start.toNat endAt.toNat source
+      | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
   | .appendSlice buf src => do
     let (cap, live) ← readBuffer slots buf
     let source ← readScalarSlice slots src
@@ -466,6 +474,23 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
 
+/-- The source is copied between the original prefix and suffix. Any invalid
+    extent returns the original slots and neither outcome changes memory. -/
+theorem copyFromSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
+    (view : liveAt slots src = .ok (.slice cells lo hi))
+    (start : readArg slots first = .ok a) (stopAt : readArg slots stop = .ok b) :
+    runOp policy slots mem (.copyFromSlice buf first stop src) =
+      if a.toNat ≤ b.toNat ∧ b.toNat ≤ live.size ∧ b.toNat - a.toNat = (cells.toSubarray lo hi).size then
+        .ok ⟨true, slots.set! buf (some (.buffer cap (live.extract 0 a.toNat ++
+          (cells.toSubarray lo hi).toArray ++ live.extract b.toNat live.size))), mem⟩
+      else .ok ⟨false, slots, mem⟩ := by
+  have dest : readBuffer slots buf = .ok (cap, live) := by
+    simp [readBuffer, root, bind, Except.bind, pure, Except.pure]
+  have source : readScalarSlice slots src = .ok (cells.toSubarray lo hi) := by
+    simp [readScalarSlice, view, bind, Except.bind, pure, Except.pure]
+  by_cases fits : a.toNat ≤ b.toNat ∧ b.toNat ≤ live.size ∧ b.toNat - a.toNat = (cells.toSubarray lo hi).size <;>
+    simp [runOp, dest, start, stopAt, source, IndexedBuffer.copyFromSlice, fits, bind, Except.bind, pure, Except.pure]
+
 /-- A borrowed run appends to one destination slot only. A capacity refusal preserves
     the complete incoming frame. Neither outcome takes an allocator step. -/
 theorem appendSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
@@ -493,6 +518,17 @@ theorem exchange_buffer_at (root : liveAt slots buf = .ok (.buffer cap cells))
   cases h : IndexedBuffer.exchange cells i.toNat item with
   | none => rfl
   | some pair => cases pair; rfl
+
+/-- A buffer swap exchanges two initialized positions and uses no allocator
+    state. If either index is outside the backing, the original frame returns. -/
+theorem swap_buffer_at (root : liveAt slots buf = .ok (.buffer cap cells))
+    (leftAt : readArg slots left = .ok i) (rightAt : readArg slots right = .ok j) :
+    runOp policy slots mem (.swap buf left right) =
+      match IndexedBuffer.swap cells i.toNat j.toNat with
+      | none => .ok ⟨false, slots, mem⟩
+      | some updated => .ok ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩ := by
+  simp only [runOp,readBuffer,root,leftAt,rightAt,bind,pure,Except.bind,Except.pure]
+  cases IndexedBuffer.swap cells i.toNat j.toNat <;> rfl
 
 /-- Opening changes custody and metadata only. A refused position preserves
     the complete incoming frame and allocator state. -/

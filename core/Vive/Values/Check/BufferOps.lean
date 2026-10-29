@@ -23,6 +23,12 @@ def resolveBufferOp (d : Proc) (words : List String) : Result Op := do
   let w := wordArg d
   let dst := fun n => typedSlot d n .word
   let buffer := bufferSlot d
+  let scalarSlice := fun bufName sourceName (operation : String) => do
+    let buf ← scalarBuffer d bufName
+    let source ← i sourceName
+    unless (slotAt d source).ty == .slice (← bufferElem d buf) do
+      throw s!"{operation} requires a slice of the same scalar type"
+    return (buf, source)
   let readableBuffer := fun n => do
     let src ← i n
     match (slotAt d src).ty with
@@ -48,11 +54,11 @@ def resolveBufferOp (d : Proc) (words : List String) : Result Op := do
   | ["buffer.extend_within", a, first, stop] =>
     return .extendWithin (← scalarBuffer d a) (← w first) (← w stop)
   | ["buffer.extend_from_slice", a, b] =>
-    let buf ← scalarBuffer d a
-    let src ← i b
-    unless (slotAt d src).ty == .slice (← bufferElem d buf) do
-      throw "buffer.extend_from_slice requires a slice of the same scalar type"
+    let (buf, src) ← scalarSlice a b "buffer.extend_from_slice"
     return .appendSlice buf src
+  | ["buffer.copy_from_slice", a, first, stop, b] =>
+    let (buf, src) ← scalarSlice a b "buffer.copy_from_slice"
+    return .copyFromSlice buf (← w first) (← w stop) src
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | _ => malformedInstruction words
 

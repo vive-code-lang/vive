@@ -3,7 +3,7 @@ import Vive.Values.Aliases
 
 /-! A synchronous split lends two disjoint mutable slices to a checked callee.
     The callee has no source name for the parked owner. Lower each child to its
-    owner's slot and two scalar bounds. Only the checked exchange can access
+    owner's slot and two scalar bounds. Only checked child operations can access
     the backing, and ordinary call return/refusal restores the single owner. -/
 namespace Vive.Values.ExclusiveSlices
 
@@ -22,14 +22,29 @@ private structure Child where
 private def slot (name : String) (ty : Ty) : Slot := {name,ty,live := true}
 private def loc (d : Proc) (words : List String) : Line := {location := d.location, words}
 
+private def childWorker (name operation : String) (args locals : List Slot)
+    (steps : Array (List String)) : Proc :=
+  let site := s!"<mutslice.{operation}>"
+  let frame := args.map (·.name)
+  {name, params := ["T"], args, locals, yes := frame, no := frame,
+   labels := [("refused",steps.size-1)], body := steps.map fun words => {location := site,words},
+   location := site,origin := "<mutslice>",isPrivate := true}
+
+private def childArgs : List Slot :=
+  [slot "root" (.buf (.var "T")), slot "first" .word, slot "count" .word]
+
 private def exchange (name : String) : Proc :=
-  let t := Ty.var "T"
-  let args := [slot "root" (.buf t), slot "first" .word, slot "count" .word, slot "i" .word, slot "item" t]
-  let line := fun words => ({location := "<mutslice.exchange>", words} : Line)
-  {name,params := ["T"],args,locals := [{name := "pos", ty := .word}],yes := args.map (·.name),no := args.map (·.name),
-   labels := [("refused",4)],body := #[line ["lt","i","count","else","refused"],line ["add","pos","first","i"],
-     line ["buffer.exchange","root","pos","item","else","refused"],line ["return","ok"],line ["return","err"]],
-   location := "<mutslice.exchange>",origin := "<mutslice>",isPrivate := true}
+  childWorker name "exchange" (childArgs ++ [slot "i" .word, slot "item" (.var "T")])
+    [{name := "pos", ty := .word}]
+    #[["lt","i","count","else","refused"],["add","pos","first","i"],
+      ["buffer.exchange","root","pos","item","else","refused"],["return","ok"],["return","err"]]
+
+private def swap (name : String) : Proc :=
+  childWorker name "swap" (childArgs ++ [slot "i" .word, slot "j" .word])
+    [{name := "left", ty := .word}, {name := "right", ty := .word}]
+    #[["lt","i","count","else","refused"],["lt","j","count","else","refused"],
+      ["add","left","first","i"],["add","right","first","j"],
+      ["buffer.swap","root","left","right","else","refused"],["return","ok"],["return","err"]]
 
 private structure Names where
   root : String
@@ -39,11 +54,12 @@ private structure Names where
   size : String
   right : String
   refusal : String
-  worker : String
+  exchange : String
+  swap : String
 
 private def names (stem : String) : Names :=
   ⟨stem++"root",stem++"first",stem++"count",stem++"cut",stem++"size",stem++"right",
-   stem++"refused",stem++"exchange"⟩
+   stem++"refused",stem++"exchange",stem++"swap"⟩
 
 private partial def freshPrefix (words : List String) (n := 0) : String :=
   let stem := s!"vive_exclusive_{n}_"
@@ -61,7 +77,11 @@ private def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (
   match line.words with
   | "slice.exchange" :: name :: i :: item :: edge =>
     let c ← get name
-    return {line with words := ["call",n.worker++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,item] ++ edge,
+    return {line with words := ["call",n.exchange++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,item] ++ edge,
+                       resolvedCall := some [c.elem]}
+  | "slice.swap" :: name :: i :: j :: edge =>
+    let c ← get name
+    return {line with words := ["call",n.swap++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,j] ++ edge,
                        resolvedCall := some [c.elem]}
   | "slice.len" :: dst :: name :: edge =>
     if let some c := spans.find? (·.name == name) then
@@ -142,7 +162,8 @@ def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope)
   let ps ← p.procs.mapM fun d => (lowerProc scope ids n d).mapError fun e => s!"{d.location}: {e}"
   let workers := (p.procs.zip ps).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group
-  let swap := exchange n.worker
-  return ({p with procs := swap :: ps.flatten}, swap :: workers, some scope)
+  let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
+  let operations := exchange n.exchange :: (if usesSwap then [swap n.swap] else [])
+  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some scope)
 
 end Vive.Values.ExclusiveSlices

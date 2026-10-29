@@ -1,0 +1,17 @@
+# Reverse one exclusive child of a checked split. Each swap moves complete
+# residents of T, including values that require explicit settlement.
+proc slice_reverse_mut<T> in child:mutslice<T> ok = err =
+  locals first:word stop:word last:word
+  set first 0
+  slice.len stop child
+next:
+  lt first stop else done
+  sub last stop 1
+  lt first last else done
+  slice.swap child first last ?
+  add first first 1
+  set stop last
+  jump next
+done:
+  return ok
+end

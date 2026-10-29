@@ -1,0 +1,29 @@
+import storage
+import ../../bench/typed-slice-loans/lexical/swaps.vive
+
+# A successful left swap survives the right child's bounds refusal.
+proc main in result?:word ok result err -
+  locals root:buffer<word> item:word status:word
+  buffer.init root 3 ?
+  set item 7
+  buffer.put root item else failed
+  set item 9
+  buffer.put root item else failed
+  set item 42
+  buffer.put root item else failed
+  set status 0
+  split.call mutate_halves<word> root 2 0 1 3 status -> failed inspect
+inspect:
+  eq status 3 else failed
+  buffer.take root item else failed
+  eq item 42 else failed
+  drop item
+  buffer.take root item else failed
+  eq item 7 else failed
+  buffer.take root result else failed
+  drop root
+  return ok
+failed:
+  drop root
+  return err
+end

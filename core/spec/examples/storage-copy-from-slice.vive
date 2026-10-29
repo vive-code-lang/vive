@@ -1,0 +1,40 @@
+import storage
+
+proc main in result?:word ok result err -
+  locals src:buffer<word> dst:buffer<word> root:ref<buffer<word>> view:slice<word> item:word
+  buffer.init src 1 ?
+  set item 42
+  buffer.put src item else bad_src
+  buffer.init dst 2 else bad_src
+  set item 5
+  buffer.put dst item else bad_dst
+  set item 9
+  buffer.put dst item else bad_dst
+  ref.local root src
+  slice.open view root 0 1 else bad_root
+  buffer.copy_from_slice dst 1 2 view else bad_view
+  # The complete one-element source cannot replace both destination elements.
+  buffer.copy_from_slice dst 0 2 view -> bad_view inspect
+inspect:
+  drop view
+  drop root
+  buffer.take dst result else bad_dst
+  buffer.take dst item else bad_result
+  mul item item 100
+  add result result item
+  drop dst
+  drop src
+  return ok
+bad_result:
+  drop result
+  jump bad_dst
+bad_view:
+  drop view
+bad_root:
+  drop root
+bad_dst:
+  drop dst
+bad_src:
+  drop src
+  return err
+end

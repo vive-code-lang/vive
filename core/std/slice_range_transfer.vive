@@ -95,3 +95,19 @@ proc vector_copy_within_f64 in vec:Vector<f64> first:word end:word dst:word ok =
   buffer.copy_within vec first end dst ?
   return ok
 end
+
+# Copy the complete source into an equal-length initialized destination range.
+proc vector_copy_from_words in vec:Vector<word> val first:word val stop:word source:slice<word> ok = err =
+  buffer.copy_from_slice vec first stop source ?
+  return ok
+end
+
+proc vector_copy_from_f32 in vec:Vector<f32> val first:word val stop:word source:slice<f32> ok = err =
+  buffer.copy_from_slice vec first stop source ?
+  return ok
+end
+
+proc vector_copy_from_f64 in vec:Vector<f64> val first:word val stop:word source:slice<f64> ok = err =
+  buffer.copy_from_slice vec first stop source ?
+  return ok
+end
