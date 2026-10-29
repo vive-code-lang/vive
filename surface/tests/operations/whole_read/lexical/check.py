@@ -56,10 +56,13 @@ def main():
     parser.add_argument('--direct-entry', action='store_true', help='call the parsed source directly without a test wrapper')
     parser.add_argument('--compact-core', action='store_true', help='execute the independently authored fixed-zero Core control in every variant')
     parser.add_argument('--module-source', action='store_true', help='use the opt-in module graph, never the isolated source probe')
+    parser.add_argument('--public-source', action='store_true', help='use normal CLI check, context and unit emission')
     args = parser.parse_args()
     if args.direct_entry and not args.source: parser.error('--direct-entry requires --source')
     if args.compact_core and (args.source or args.direct_entry): parser.error('--compact-core is a separate Core control')
     if args.module_source and not args.source: parser.error('--module-source requires --source')
+    if args.public_source and (not args.source or args.module_source):
+        parser.error('--public-source requires --source and excludes --module-source')
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute(); lean = lake.with_name('lean')
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -83,6 +86,9 @@ def main():
     if args.module_source:
         report.update(route='opt-in module graph; default CLI remains closed',
                       module_profile='experimental-private-lexical-continuation', context_locations=True)
+    if args.public_source:
+        report.update(route='normal public CLI', public_admission=True,
+                      module_profile='private-lexical-operation-continuation', context_locations=True)
 
     def save():
         tmp = out / 'report.tmp'; tmp.write_text(json.dumps(report, indent=2) + '\n'); tmp.replace(out / 'report.json')
@@ -135,9 +141,30 @@ def main():
                 if args.source:
                     authored = (HERE / 'source' / (args.source + '.vive')).read_text()
                     candidate = directory / 'candidate.vive'; candidate.write_text(authored)
-                    refusal = json.loads(run(key + '-public-refusal', [ROOT / 'surface/vive', 'check', candidate,
-                        '--core-library', path, '--core-query', 'compiled', '--lake', lake], expected=2))
-                    assert refusal['diagnostic']['code'] == 'S_SYNTAX'
+                    if args.public_source:
+                        def command(action, *extra):
+                            return [ROOT / 'surface/vive', action, candidate, *extra, '--core-library', path,
+                                    '--core-query', 'compiled', '--lake', lake]
+                        admitted = json.loads(run(key + '-surface-check', command('check')))
+                        assert admitted['private_unit_profile'] == report['module_profile']
+                        contexts = {}
+                        for mode in (('structured', 'source', 'auto') if key == 'baseline' else ('structured',)):
+                            contexts[mode] = json.loads(run(key + '-context-' + mode,
+                                [sys.executable, ROOT / 'surface/tools/context.py', candidate, '--entry', 'finish',
+                                 '--format', mode, '--core-library', path, '--lake', lake]))
+                        contract = {k: v for k, v in contexts['structured']['functions']['finish'].items()
+                                    if k not in ('body', 'declaration', 'locations')}
+                        emitted = directory / 'client.vive'; mapping = directory / 'map.json'
+                        run(key + '-surface-emit', command('emit-core-unit', '--entry', 'finish',
+                            '--output', emitted, '--map', mapping))
+                        client = emitted.read_text(); report['source_maps'][key] = json.loads(mapping.read_text())['mappings']
+                        if key == 'baseline':
+                            api = json.loads(run('baseline-api', command('api')))
+                            report['module_snapshot'] = dict(api=api, contexts=contexts)
+                    else:
+                        refusal = json.loads(run(key + '-public-refusal', [ROOT / 'surface/vive', 'check', candidate,
+                            '--core-library', path, '--core-query', 'compiled', '--lake', lake], expected=2))
+                        assert refusal['diagnostic']['code'] == 'S_SYNTAX'
                     if args.module_source:
                         from surface.compiler.modules import load
                         from surface.compiler.operation_units import emit_unit
@@ -150,7 +177,7 @@ def main():
                             report['module_snapshot'] = dict(api=checked.api(), contexts={mode:
                                 inspect(candidate, 'finish', library=library, output_format=mode, experimental_lexical=True)
                                 for mode in ('structured', 'source', 'auto')})
-                    else:
+                    elif not args.public_source:
                         from surface.compiler.operation_lexical_source import probe
                         source = probe(authored, library, source_name='candidate.vive')
                         contract = source.contract()

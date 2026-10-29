@@ -95,7 +95,9 @@ def main():
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
     parser.add_argument('--module-source', action='store_true', help='use the gated module graph, never the isolated probe')
+    parser.add_argument('--public-source', action='store_true', help='use normal CLI admission, context and unit emission')
     args = parser.parse_args()
+    if args.public_source and args.module_source: parser.error('select one source route')
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute(); lean = lake.with_name('lean')
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -112,6 +114,8 @@ def main():
         counts=dict(reference=0, native=0), limits=corpus['limits'])
     if args.module_source:
         report['route'] = 'opt-in module graph; default CLI remains closed'
+    if args.public_source:
+        report.update(route='normal public CLI', public_admission=True)
 
     def elaborate_candidate(candidate, source, library):
         if args.module_source:
@@ -149,22 +153,41 @@ def main():
                 provider, '--core-query', engine, '--lake', lake])) for engine in ('interpreted', 'compiled')]
             assert queries[0] == queries[1], key
             library = CoreLibrary(provider, queries[1], output_directory=out)
+            def command(action, *extra):
+                return [ROOT / 'surface/vive', action, candidate, *extra, '--core-library', provider,
+                        '--core-query', 'compiled', '--lake', lake]
             if 'refusal' in case:
-                try: elaborate_candidate(candidate, source, library)
-                except Diagnostic as error:
-                    assert error.code == case['refusal'], (key, error.code, error.message)
-                    report['refusals'][key] = dict(code=error.code, message=error.message,
-                        line=error.token.line, column=error.token.column)
-                else: raise AssertionError('accepted incompatible source: ' + key)
+                if args.public_source:
+                    error = json.loads(run(key + '-surface-refusal', command('check'), expected=2))['diagnostic']
+                    assert error['code'] == case['refusal'] and error['source'] == 'candidate.vive'
+                    report['refusals'][key] = {k: v for k, v in error.items() if k != 'source'}
+                else:
+                    try: elaborate_candidate(candidate, source, library)
+                    except Diagnostic as error:
+                        assert error.code == case['refusal'], (key, error.code, error.message)
+                        report['refusals'][key] = dict(code=error.code, message=error.message,
+                            line=error.token.line, column=error.token.column)
+                    else: raise AssertionError('accepted incompatible source: ' + key)
                 save(); continue
-            unit = elaborate_candidate(candidate, source, library)
-            contract = unit.operation_contract('finish') if args.module_source else unit.contract()
+            if args.public_source:
+                checked = json.loads(run(key + '-surface-check', command('check')))
+                assert checked['private_unit_profile'] == 'private-lexical-operation-continuation'
+                context = json.loads(run(key + '-context', [sys.executable, ROOT / 'surface/tools/context.py', candidate,
+                    '--entry', 'finish', '--core-library', provider, '--lake', lake]))
+                contract = {k: v for k, v in context['functions']['finish'].items()
+                            if k not in ('body', 'declaration', 'locations')}
+                emitted = out / 'fresh.vive'; mapping = directory / 'map.json'
+                run(key + '-surface-emit', command('emit-core-unit', '--entry', 'finish', '--output', emitted, '--map', mapping))
+                client = emitted.read_text(); report['source_maps'][key] = json.loads(mapping.read_text())['mappings']
+            else:
+                unit = elaborate_candidate(candidate, source, library)
+                contract = unit.operation_contract('finish') if args.module_source else unit.contract()
             assert contract['roles'] == boundary
             report['contracts'][key] = contract
             if args.module_source:
                 from surface.compiler.operation_units import emit_unit
                 client, report['source_maps'][key] = emit_unit(unit, 'finish')
-            else:
+            elif not args.public_source:
                 client, report['source_maps'][key] = unit.emit()
             report['execution_routes'][key] = 'freshly generated against current provider'
             wrapper = replace_once((LEXICAL / 'wrapper.vive.inc').read_text(),
@@ -173,9 +196,10 @@ def main():
             client += '\n' + wrapper
             if key == 'baseline':
                 baseline_client = client
-                refused = json.loads(run('baseline-public-refusal', [ROOT / 'surface/vive', 'check', candidate,
-                    '--core-library', provider, '--core-query', 'compiled', '--lake', lake], expected=2))
-                assert refused['diagnostic']['code'] == 'S_SYNTAX'
+                if not args.public_source:
+                    refused = json.loads(run('baseline-public-refusal', [ROOT / 'surface/vive', 'check', candidate,
+                        '--core-library', provider, '--core-query', 'compiled', '--lake', lake], expected=2))
+                    assert refused['diagnostic']['code'] == 'S_SYNTAX'
             elif key == 'reorder-stale':
                 assert baseline_client is not None and client != baseline_client
                 client = baseline_client

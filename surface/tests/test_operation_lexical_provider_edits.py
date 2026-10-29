@@ -14,15 +14,17 @@ BASE = '$VIVE_ROOT/core/.lake/build/bin/'
 PEER = '$VIVE_ROOT/core/bench/resource/read-continuations/'
 
 
-def validate(record, *, module_source=False):
+def validate(record, *, module_source=False, public_source=False):
     corpus = json.loads((ROOT / 'surface/tests/operations/whole_read/lexical/source/edits/cases.json').read_text())
     original = json.loads((ROOT / 'docs/research/results/operation-lexical-source-selector.json').read_text())
     base = json.loads((ROOT / corpus['baseline']).read_text())['runs'][0]
     assert record['status'] == 'passed' and record['working_changes'] == []
     assert record['source_revision'] == record['core_tools_built_from']
     assert re.fullmatch('[0-9a-f]{40}', record['source_revision'])
-    assert not record['public_admission'] and not record['physical_adapter']
-    if module_source:
+    assert record['public_admission'] is public_source and not record['physical_adapter']
+    if public_source:
+        assert record['route'] == 'normal public CLI'
+    elif module_source:
         assert record['route'] == 'opt-in module graph; default CLI remains closed'
     else:
         assert 'route' not in record
@@ -58,11 +60,23 @@ def validate(record, *, module_source=False):
             query = json.loads(row(key + '-' + engine + '-query', ['$VIVE_ROOT/surface/vive', 'core-api',
                 '$RUNS/provider.vive', '--core-query', engine, '--lake', '$LAKE'])['stdout'])
             assert query == expected_query
-        if 'refusal' in case: continue
+        def cli(action, *extra):
+            return ['$VIVE_ROOT/surface/vive', action, '$RUNS/candidate.vive', *extra, '--core-library',
+                    '$RUNS/provider.vive', '--core-query', 'compiled', '--lake', '$LAKE']
+        if 'refusal' in case:
+            if public_source:
+                failure = json.loads(row(key + '-surface-refusal', cli('check'), 2)['stderr'])
+                assert failure['diagnostic'] == dict(record['refusals'][key], source='candidate.vive')
+            continue
         contract = record['contracts'][key]; expected = deepcopy(original['contracts']['baseline'])
         if module_source:
             expected.update(admission='experimental-private-lexical-continuation',
                             cleanup='no synthesized trap, cancellation, wait or finalizer')
+        if public_source:
+            expected.pop('experimental')
+            expected.update(admission='private-lexical-operation-continuation', source_form='lexical continuation',
+                cleanup='no synthesized trap, cancellation, wait or finalizer',
+                limits='One private standalone unit; no stored outcome, provider-behavior freshness or host grant.')
         calls = expected['resolved_calls']
         if key.startswith('reorder-'): calls[3]['bindings'][3:] = reversed(calls[3]['bindings'][3:])
         elif key == 'rename-repaired':
@@ -80,6 +94,19 @@ def validate(record, *, module_source=False):
             second = deepcopy(calls[4]); second['path'] = ['ok', 0, 'err', 0, 'err', 0]
             calls.insert(6, second)
         assert contract == expected
+        if public_source:
+            checked = json.loads(row(key + '-surface-check', cli('check'))['stdout'])
+            assert checked == dict(status='checked', profile='scalar-0', functions=1, core_admission='not-run',
+                                   private_unit_profile='private-lexical-operation-continuation')
+            context = json.loads(row(key + '-context', ['$VIVE_ROOT/.venv/bin/python',
+                '$VIVE_ROOT/surface/tools/context.py', '$RUNS/candidate.vive', '--entry', 'finish',
+                '--core-library', '$RUNS/provider.vive', '--lake', '$LAKE'])['stdout'])
+            item = context['functions']['finish']
+            assert {k: v for k, v in item.items() if k not in ('body', 'declaration', 'locations')} == contract
+            assert item['declaration'] == source_text(key).split(';', 1)[1].strip()
+            assert context['boundaries']['core_admission'] == 'not-run'
+            assert row(key + '-surface-emit', cli('emit-core-unit', '--entry', 'finish',
+                '--output', '$RUNS/fresh.vive', '--map', '$RUNS/' + key + '/map.json'))['stdout'] == ''
         route = ('baseline Core reused; fresh candidate contract is not the executed binding' if key == 'reorder-stale'
                  else 'freshly generated against current provider')
         assert record['execution_routes'][key] == route
@@ -89,7 +116,7 @@ def validate(record, *, module_source=False):
         for item in mappings:
             assert item['source'] == 'candidate.vive'
             assert 0 < item['line'] <= len(lines) and 0 < item['column'] <= len(lines[item['line'] - 1])
-        if key == 'baseline':
+        if key == 'baseline' and not public_source:
             refusal = row('baseline-public-refusal', ['$VIVE_ROOT/surface/vive', 'check', '$RUNS/candidate.vive',
                 '--core-library', '$RUNS/provider.vive', '--core-query', 'compiled', '--lake', '$LAKE'], 2)
             assert json.loads(refusal['stderr'])['diagnostic']['code'] == 'S_SYNTAX'
@@ -106,7 +133,7 @@ def validate(record, *, module_source=False):
             assert observed['stdin'] == base['inputs'] and observed['stdout'] == native
             assert len(native.splitlines()) == 40
             if key in ('reorder-stale', 'swap-source-outputs', 'retained-handled'): assert native != base['native']
-    assert set(receipts) == wanted and len(wanted) == 83
+    assert set(receipts) == wanted and len(wanted) == (105 if public_source else 83)
 
 
 class LexicalProviderEdits(unittest.TestCase):

@@ -6,11 +6,15 @@ from surface.tests.operations.retire.evidence import commands, passed
 from .check import ROOT, HERE, PROFILES, ENVIRONMENT, expected_rows
 
 
-def source_contract(contract, query, maps, source):
+def source_contract(contract, query, maps, source, *, public_source=False):
     corpus = json.loads((HERE / 'source/cases.json').read_text())
     boundary = json.loads((HERE / 'source/boundary.json').read_text())['formals']
-    assert contract['public'] is False and contract['experimental'] is True
-    assert contract['source_form'] == 'explicit-input lexical control'
+    assert contract['public'] is False
+    if public_source:
+        assert 'experimental' not in contract and contract['source_form'] == 'lexical continuation'
+        assert contract['limits'] == 'One private standalone unit; no stored outcome, provider-behavior freshness or host grant.'
+    else:
+        assert contract['experimental'] is True and contract['source_form'] == 'explicit-input lexical control'
     assert contract['source_target'] == 'core.target_first' and contract['bound_literals'] == {'value': 0}
     assert contract['extra_inputs'] == [dict(name='ack', operation='late_ack', formal='notice', anchor='slot')]
     assert contract['roles'] == boundary and contract['result_fields'] == corpus['expected']['result_fields']
@@ -46,7 +50,7 @@ def source_contract(contract, query, maps, source):
         assert 0 < item['column'] <= len(text.splitlines()[item['line'] - 1])
 
 
-def validate(record, *, source=None, compact_core=False, module_source=False):
+def validate(record, *, source=None, compact_core=False, module_source=False, public_source=False):
     assert record['status'] == 'passed' and record['working_changes'] == []
     assert re.fullmatch('[0-9a-f]{40}', record['source_revision'])
     assert record['source_revision'] == record['core_tools_built_from']
@@ -59,11 +63,13 @@ def validate(record, *, source=None, compact_core=False, module_source=False):
         assert 'source_kind' not in record and 'source_maps' not in record
     else:
         assert source in ('selector', 'explicit-exits') and record['source_kind'] == source
-        assert record['route'] == ('opt-in module graph; default CLI remains closed' if module_source
+        assert record['route'] == ('normal public CLI' if public_source else
+                                   'opt-in module graph; default CLI remains closed' if module_source
                                    else 'isolated parsed lexical source; not public Surface source')
-    if module_source:
+    if module_source or public_source:
         assert source is not None and not compact_core
-        assert record['module_profile'] == 'experimental-private-lexical-continuation'
+        assert record['module_profile'] == ('private-lexical-operation-continuation' if public_source
+                                            else 'experimental-private-lexical-continuation')
         snapshot = record['module_snapshot']
         assert snapshot['api']['functions'] == {} and snapshot['api']['module'] == 'lexical'
         assert set(snapshot['contexts']) == {'structured', 'source', 'auto'}
@@ -89,7 +95,7 @@ def validate(record, *, source=None, compact_core=False, module_source=False):
             assert re.fullmatch('[0-9a-f]{40}', context['revision'])
             if mode == 'source':
                 assert context['files'] == {'candidate.vive': (HERE / 'source' / (source + '.vive')).read_text()}
-    assert record['public_admission'] is False and record['physical_adapter'] is False
+    assert record['public_admission'] is public_source and record['physical_adapter'] is False
     if record.get('direct_entry'):
         assert (source is not None or compact_core) and record['direct_entry'] is True
         assert record['core_control'] == 'surface/tests/operations/whole_read/lexical/direct/finish.vive'
@@ -120,16 +126,37 @@ def validate(record, *, source=None, compact_core=False, module_source=False):
             assert {'target_first', 'late_ack', 'recycle', 'on_pending', 'on_late', 'on_ready', 'on_retired'} <= names
             assert not {'fixture_ready', 'decode_ack', 'decode_target'} & names
             contract = record['contracts'][key]
-            if module_source:
+            if module_source or public_source:
                 assert contract['admission'] == record['module_profile']
                 assert contract['cleanup'] == 'no synthesized trap, cancellation, wait or finalizer'
             if source is not None:
-                refusal = row(key + '-public-refusal', ['$VIVE_ROOT/surface/vive', 'check',
-                    directory + '/candidate.vive', '--core-library', directory + '/provider.vive',
-                    '--core-query', 'compiled', '--lake', '$LAKE'], 2)
-                assert json.loads(refusal['stderr']) == dict(status='rejected', diagnostic=dict(code='S_SYNTAX',
-                    message='expected ), found (', line=2, column=27, source='candidate.vive'))
-                source_contract(contract, query, record['source_maps'][key], source)
+                if public_source:
+                    def cli(action, *extra):
+                        return ['$VIVE_ROOT/surface/vive', action, directory + '/candidate.vive', *extra,
+                            '--core-library', directory + '/provider.vive', '--core-query', 'compiled', '--lake', '$LAKE']
+                    checked = json.loads(row(key + '-surface-check', cli('check'))['stdout'])
+                    assert checked == dict(status='checked', profile='scalar-0', functions=1,
+                        core_admission='not-run', private_unit_profile=record['module_profile'])
+                    for mode in (('structured', 'source', 'auto') if key == 'baseline' else ('structured',)):
+                        context = json.loads(row(key + '-context-' + mode,
+                            ['$VIVE_ROOT/.venv/bin/python', '$VIVE_ROOT/surface/tools/context.py',
+                             directory + '/candidate.vive', '--entry', 'finish', '--format', mode,
+                             '--core-library', directory + '/provider.vive', '--lake', '$LAKE'])['stdout'])
+                        item = context.get('functions', context.get('operation_contracts'))['finish']
+                        assert {k: v for k, v in item.items() if k not in ('body', 'declaration', 'locations')} == contract
+                        assert context['boundaries']['core_admission'] == 'not-run'
+                        if key == 'baseline': assert context == record['module_snapshot']['contexts'][mode]
+                    assert row(key + '-surface-emit', cli('emit-core-unit', '--entry', 'finish',
+                        '--output', directory + '/client.vive', '--map', directory + '/map.json'))['stdout'] == ''
+                    if key == 'baseline':
+                        assert json.loads(row('baseline-api', cli('api'))['stdout']) == record['module_snapshot']['api']
+                else:
+                    refusal = row(key + '-public-refusal', ['$VIVE_ROOT/surface/vive', 'check',
+                        directory + '/candidate.vive', '--core-library', directory + '/provider.vive',
+                        '--core-query', 'compiled', '--lake', '$LAKE'], 2)
+                    assert json.loads(refusal['stderr']) == dict(status='rejected', diagnostic=dict(code='S_SYNTAX',
+                        message='expected ), found (', line=2, column=27, source='candidate.vive'))
+                source_contract(contract, query, record['source_maps'][key], source, public_source=public_source)
                 contract = contract['roles']
             else:
                 assert [f['name'] for f in contract] == [*corpus['expected']['entry'], *corpus['plan']['result_words']]
