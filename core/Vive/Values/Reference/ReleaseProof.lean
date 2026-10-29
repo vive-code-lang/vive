@@ -45,6 +45,14 @@ inductive Holds : Value → Inventory → Prop where
       (order : entries.map Prod.fst = children v) (each : ∀ e ∈ entries, Holds e.1 e.2) :
       Holds v (collect entries (localInventory v))
 
+/-- Borrowing bytes gives a descriptor no owning storage ID, handle or capacity. -/
+theorem byte_view_empty {view : ByteView} (account : Holds (.byteView view) t) : t = {} := by
+  cases account with
+  | node _ entries order _ =>
+    have empty : entries = [] := by simpa [children] using order
+    subst entries
+    rfl
+
 private theorem fold_optional (xs : List (Option Value)) (m : Memory) :
     xs.foldr (fun slot state => match slot with | none => state | some v => release v state) m =
       (xs.filterMap id).foldr release m := by
