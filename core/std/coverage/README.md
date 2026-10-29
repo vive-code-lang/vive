@@ -1,6 +1,6 @@
 # Collection methods
 
-The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. Mutable hash-map iteration cites `0499782b`, hash drains cite `6c3e19c1`, map filtering cites `a7875a9c`, hash-set filtering cites `8db2f8b1`, other hash methods cite `9aa25596`, ordered map retain cites `33310dfa`, heap retain cites `bb221c1f`, the two heap shrink entries cite `d87d4b9a`, and the remaining entries cite `a9944a03`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms are outside this count. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
+The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. Mutable hash-map iteration cites `0499782b`, hash drains cite `6c3e19c1`, map filtering cites `a7875a9c`, hash-set filtering cites `8db2f8b1`, other hash methods cite `9aa25596`, ordered map retain cites `20d3d2da`, heap retain cites `bb221c1f`, the two heap shrink entries cite `d87d4b9a`, and the remaining entries cite `a9944a03`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms are outside this count. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
 
 | Rust collection | Direct | Limited | Composable | Missing | Unsafe Rust only | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -9,7 +9,7 @@ The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. Mut
 | BTreeMap | 7 | 12 | 6 | 5 | 0 | 30 |
 | HashMap | 4 | 18 | 6 | 4 | 1 | 33 |
 | HashSet | 5 | 21 | 1 | 3 | 0 | 30 |
-| Total | 37 | 65 | 17 | 14 | 1 | 134 |
+| Total | 37 | 66 | 17 | 13 | 1 | 134 |
 
 A direct operation exposes the behavior through Vive's checked calling convention. A limited operation differs in a property such as the supported key types, the return value, who owns an input while a cursor lives, or allocation behavior. BTreeMap range and shared iteration can refuse while constructing nonempty path stacks. Hash maps and sets allocate initial storage even for a zero-capacity request. Composable means a client can express the indicated behavior with the listed public operations. Missing means the library lacks the operation with the stated semantics. The unsafe Rust row records the unchecked disjoint mutable-lookup API separately from the missing safe multi-key lookup. These counts describe API coverage. Performance measurements and ownership evidence belong to the implementation reports.
 
