@@ -1,6 +1,7 @@
 # Canonical named-result row experiment
 
-Frozen source and expectations, **not implemented or publicly admitted yet**.
+Source and expectations were frozen at `91b2262f` before implementation.
+The isolated row parser is now implemented; public admission remains closed.
 This is the next experiment after the [qualified named control](../named/README.md)
 failed its source-size gate. The [comparison](../RESULT-SCHEMAS.md) records prior
 art and the alternatives. Core implementation and D56/C55 are unchanged.
@@ -54,3 +55,11 @@ outcomes. The latter avoids an all-zero refusal result hiding a transposition.
 The original allocation/stale-generation/ambient/provider-edit receivers remain
 the acceptance tests. The raw spelling screen alone is not execution evidence
 or an aggregate/whole-agent gate; explicit binding overhead still needs work.
+
+The probe requires explicit `result_mode="canonical-row"`; the default named
+header control and the positional research control keep their own modes. Eight
+unit groups cover the frozen refusals, exact header comparison, branch/binding
+permutations, semantic rename, provider discovery, legacy membership and finite
+budgets. A 256-slot frame is accepted and the next slot rejects. The label prepass
+visits shared bodies once; expansion still rejects over-budget continuations.
+Native qualification and complete qualified-source counts are the next gates.

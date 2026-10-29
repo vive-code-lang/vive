@@ -43,8 +43,8 @@ class TreeProbe:
 
 def parse(source, *, source_name=None, result_mode='named'):
     """Parse one finite candidate without consulting any library metadata."""
-    if result_mode not in ('named', 'positional-control'):
-        raise ValueError('select the named candidate or explicit positional research control')
+    if result_mode not in ('named', 'canonical-row', 'positional-control'):
+        raise ValueError('select an explicit operation-source research mode')
     p = Parser(source, allow_imports=True, source_name=source_name)
     p.take('module'); module = p.reference().text; p.take(';')
     if p.token.text in ('pub', 'import', 'domain', 'resource', 'sum'):
@@ -52,7 +52,7 @@ def parse(source, *, source_name=None, result_mode='named'):
     name = p.name(); results = []
     if p.accept('->'):
         if result_mode != 'named':
-            fail('S_TREE_SCOPE', 'result headers are outside the positional research control', name)
+            fail('S_TREE_SCOPE', 'an explicit header requires the named-result control mode', name)
         p.take('(')
         if p.token.text == ')':
             fail('S_TREE_SCOPE', 'a result header needs at least one word destination', p.token)
@@ -104,7 +104,7 @@ def parse(source, *, source_name=None, result_mode='named'):
                         destination = None
                         if p.tokens[p.pos+1].text == ':':
                             destination = p.name(); p.take(':'); origin = p.token
-                            if result_mode != 'named':
+                            if result_mode == 'positional-control':
                                 fail('S_TREE_SCOPE', 'named values are outside the positional research control', destination)
                         value = raw_word() if origin.text[0].isdigit() or origin.text == '-' else p.name().text
                         values.append((value, origin, destination))
@@ -156,6 +156,24 @@ def parse(source, *, source_name=None, result_mode='named'):
     if p.token.text == '{': arms['ok'] = block(0)
     if p.accept('else'): arms['err'] = block(0)
     if not arms: fail('S_TREE_SCOPE', 'supply an initial continuation body', p.token)
+    if result_mode == 'canonical-row':
+        # Labels are interface fields, not local binding names. Collect the
+        # complete row before provider discovery; shared `both` tuples must not
+        # cause exponential traversal before the expansion budget is checked.
+        labels, visited = {}, set()
+
+        def collect(actions):
+            if id(actions) in visited: return
+            visited.add(id(actions))
+            for action in actions:
+                if action['kind'] == 'return':
+                    for _, _, label in action['values']:
+                        if label is not None: labels.setdefault(label.text, label)
+                elif action['kind'] == 'call':
+                    collect(action['ok']); collect(action['err'])
+
+        collect(arms.get('ok', ()))
+        results = [labels[name] for name in sorted(labels)]
     if results and 'ok' not in arms:
         fail('S_TREE_SCOPE', 'declared success results require a success body', name)
     if p.token.text != '<eof>': fail('S_TREE_SCOPE', 'the experiment accepts one declaration', p.token)
@@ -185,7 +203,7 @@ def elaborate(parsed, library):
         if f.name != root.name:
             slots[f.name] = Slot(f.name, f.core_type, root if f.anchor else None)
     initial_names = frozenset(slots)
-    named = parsed.result_mode == 'named'
+    named = parsed.result_mode != 'positional-control'
     result_names = {t.text for t in parsed.result_words}
     for token in parsed.result_words:
         if token.text in initial_names:
