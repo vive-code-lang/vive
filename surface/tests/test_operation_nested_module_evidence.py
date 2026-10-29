@@ -66,5 +66,13 @@ class OperationNestedModuleEvidence(unittest.TestCase):
         with self.assertRaises((AssertionError,KeyError)):
             settlement(run,planned=True,source='inferred',provider_scoped=True,public_source=True)
 
+    def test_forced_exit_public_gate_requires_its_own_cli_receipts(self):
+        row=read('surface-nested-module-refusals.json')
+        run={**read(row['base_report']),**row['replace_top_level']}
+        run=json.loads(json.dumps(run).replace('experimental-source','public-source'))
+        run.update(entry_route='normal public CLI',scope='public module provider-scoped forced ordinary exits')
+        with self.assertRaises((AssertionError,KeyError)):
+            forced(run,source=True,provider_scoped=True,public_source=True)
+
 
 if __name__=='__main__':unittest.main()
