@@ -33,7 +33,7 @@ No spelling is selected yet. Before implementation, specify all of the following
   replacing it with a cleanup error are different choices. If several finalizers
   fail, state which error is returned and in which order cleanup continues.
 - Exact compatibility of the function's error type and each chosen finalizer's
-  error type. No implicit narrowing or loss of an error cause.
+  error type. No implicit narrowing; a discarded cause must follow the explicitly selected policy.
 - An owner-free acquisition-refusal arm. A failed choice constructor returning
   its original owner still needs an explicit match; propagation cannot discard it.
 - The current two-owner bound, innermost-first cleanup, authored source spans,

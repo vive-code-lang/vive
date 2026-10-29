@@ -23,7 +23,8 @@
       "expected": {
         "kind": "ok",
         "payload": 1810,
-        "allocation_and_io": [2, 2, 8, 8, 2, 2, 21, 2, 2]
+        "allocation_and_io": [2, 2, 8, 8, 2, 2, 21, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:ok", "release:1:7:ok"]
       }
     },
     {
@@ -32,7 +33,8 @@
       "expected": {
         "kind": "ok",
         "payload": 1810,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:ok", "release:1:7:ok"]
       }
     },
     {
@@ -41,7 +43,8 @@
       "expected": {
         "kind": "ok",
         "payload": 1810,
-        "allocation_and_io": [2, 2, 16, 8, 3, 3, 312, 2, 2]
+        "allocation_and_io": [2, 2, 16, 8, 3, 3, 312, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:ok", "release:1:7:ok"]
       }
     },
     {
@@ -50,7 +53,8 @@
       "expected": {
         "kind": "ok",
         "payload": 1810,
-        "allocation_and_io": [2, 2, 16, 16, 4, 4, 3412, 2, 2]
+        "allocation_and_io": [2, 2, 16, 16, 4, 4, 3412, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:ok", "release:1:7:ok"]
       }
     },
     {
@@ -59,7 +63,8 @@
       "expected": {
         "kind": "err",
         "payload": 2,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "primary:2", "release:2:11:ok", "release:1:7:ok"]
       }
     },
     {
@@ -68,7 +73,8 @@
       "expected": {
         "kind": "err",
         "payload": 4,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "primary:2", "release:2:11:refused", "release:1:7:ok"]
       }
     },
     {
@@ -77,7 +83,8 @@
       "expected": {
         "kind": "err",
         "payload": 3,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "primary:2", "release:2:11:ok", "release:1:7:refused"]
       }
     },
     {
@@ -86,7 +93,8 @@
       "expected": {
         "kind": "err",
         "payload": 3,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "primary:2", "release:2:11:refused", "release:1:7:refused"]
       }
     },
     {
@@ -95,7 +103,8 @@
       "expected": {
         "kind": "err",
         "payload": 0,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "primary:0", "release:2:11:ok", "release:1:7:ok"]
       }
     },
     {
@@ -104,7 +113,8 @@
       "expected": {
         "kind": "err",
         "payload": 3,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "primary:0", "release:2:11:refused", "release:1:7:refused"]
       }
     },
     {
@@ -113,7 +123,8 @@
       "expected": {
         "kind": "trap",
         "payload": null,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:ok", "release:1:7:ok"]
       }
     },
     {
@@ -122,7 +133,8 @@
       "expected": {
         "kind": "trap",
         "payload": null,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:refused", "release:1:7:refused"]
       }
     },
     {
@@ -131,7 +143,8 @@
       "expected": {
         "kind": "err",
         "payload": 2,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:refused", "release:1:7:ok"]
       }
     },
     {
@@ -140,7 +153,8 @@
       "expected": {
         "kind": "err",
         "payload": 3,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:refused", "release:1:7:refused"]
       }
     },
     {
@@ -149,7 +163,8 @@
       "expected": {
         "kind": "err",
         "payload": 2,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:ok", "release:1:7:refused"]
       }
     },
     {
@@ -158,7 +173,8 @@
       "expected": {
         "kind": "err",
         "payload": 1,
-        "allocation_and_io": [0, 0, 0, 0, 0, 0, 0, 1, 0]
+        "allocation_and_io": [0, 0, 0, 0, 0, 0, 0, 1, 0],
+        "events": ["open:1:refused"]
       }
     },
     {
@@ -167,7 +183,8 @@
       "expected": {
         "kind": "err",
         "payload": 1,
-        "allocation_and_io": [1, 1, 8, 0, 1, 1, 1, 2, 1]
+        "allocation_and_io": [1, 1, 8, 0, 1, 1, 1, 2, 1],
+        "events": ["open:1:ok", "open:2:refused", "release:1:7:ok"]
       }
     },
     {
@@ -176,7 +193,8 @@
       "expected": {
         "kind": "err",
         "payload": 3,
-        "allocation_and_io": [1, 1, 8, 0, 1, 1, 1, 2, 1]
+        "allocation_and_io": [1, 1, 8, 0, 1, 1, 1, 2, 1],
+        "events": ["open:1:ok", "open:2:refused", "release:1:7:refused"]
       }
     },
     {
@@ -185,7 +203,8 @@
       "expected": {
         "kind": "err",
         "payload": 1,
-        "allocation_and_io": [1, 0, 8, 0, 1, 1, 1, 1, 1]
+        "allocation_and_io": [1, 0, 8, 0, 1, 1, 1, 1, 1],
+        "events": ["open:1:ok", "release:1:7:ok"]
       }
     },
     {
@@ -194,7 +213,8 @@
       "expected": {
         "kind": "err",
         "payload": 1,
-        "allocation_and_io": [1, 0, 8, 0, 1, 1, 1, 1, 1]
+        "allocation_and_io": [1, 0, 8, 0, 1, 1, 1, 1, 1],
+        "events": ["open:1:ok", "release:1:7:refused"]
       }
     },
     {
@@ -203,7 +223,8 @@
       "expected": {
         "kind": "err",
         "payload": 1,
-        "allocation_and_io": [2, 1, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 1, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:ok", "release:1:7:ok"]
       }
     },
     {
@@ -212,7 +233,8 @@
       "expected": {
         "kind": "err",
         "payload": 3,
-        "allocation_and_io": [2, 1, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 1, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:refused", "release:1:7:refused"]
       }
     },
     {
@@ -221,7 +243,8 @@
       "expected": {
         "kind": "ok",
         "payload": 0,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:0:ok", "release:1:0:ok"]
       }
     },
     {
@@ -230,7 +253,8 @@
       "expected": {
         "kind": "ok",
         "payload": 11,
-        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2]
+        "allocation_and_io": [2, 2, 8, 16, 3, 3, 231, 2, 2],
+        "events": ["open:1:ok", "open:2:ok", "release:2:11:ok", "release:1:0:ok"]
       }
     },
     {
@@ -239,7 +263,8 @@
       "expected": {
         "kind": "trap",
         "payload": null,
-        "allocation_and_io": [0, 0, 0, 0, 0, 0, 0, 0, 0]
+        "allocation_and_io": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "events": []
       }
     },
     {
@@ -248,10 +273,11 @@
       "expected": {
         "kind": "trap",
         "payload": null,
-        "allocation_and_io": [0, 0, 0, 0, 0, 0, 0, 0, 0]
+        "allocation_and_io": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "events": []
       }
     }
   ],
-  "observer_contract": ["Call the public tag/payload Surface ABI directly; no lossy boolean Result adapter", "Trap preserves both output sentinels; ordinary error0 has tag1 and payload0; successful value0 has tag0 and payload0", "Record the order and ordinary result of each consuming release call independently from each physical descriptor close", "Release refusal is injected after successful physical close; its declared ordinary error consumes the payload", "Mirror Core guards/error policy explicitly and execute a scripted Reference twin separately", "Timeout is recorded distinctly and fails qualification; no timeout is expected in these well-formed histories"],
+  "observer_contract": ["Call the public tag/payload Surface ABI directly; no lossy boolean Result adapter", "Trap preserves both output sentinels; ordinary error0 has tag1 and payload0; successful value0 has tag0 and payload0", "Record the order and ordinary result of each consuming release call independently from each physical descriptor close", "Record primary-error events before cleanup and each actual owner acquisition ordinal/value, independently of the selected error payload", "Release refusal is injected after successful physical close; its declared ordinary error consumes the payload", "Mirror Core guards/error policy explicitly and execute a scripted Reference twin separately", "Timeout is recorded distinctly and fails qualification; no timeout is expected in these well-formed histories"],
   "limits": "Prospective independent expectations, no execution claimed. Finite Linux descriptor adapter cases and scripted Reference observations are separate. No general using admission, native-fault recovery, real failed-close retry guarantee, dependency pinning or efficiency result."
 }
