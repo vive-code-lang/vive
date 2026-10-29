@@ -37,13 +37,15 @@ def corpus():
             for n, order, keys, mode in itertools.product((0, 1, 4, 9, 16), range(2), sorted(patterns), range(6))]
 
 
-def compile_products(out, issuer):
+def compile_products(out, issuer, key_owners=False):
     emit = issuer / ".lake/build/bin/nativeC"
-    (out / "unit.c").write_text(run([emit, "export", HERE / "receiver.vive", "disjoint_image", "vive_disjoint_image"]))
+    source, entry, host = (("owned_keys.vive", "owned_key_image", "owned_host.c") if key_owners
+                           else ("receiver.vive", "disjoint_image", "host.c"))
+    (out / "unit.c").write_text(run([emit, "export", HERE / source, entry, "vive_" + entry]))
     binaries = []
     for name, flags in (("release", ["-O3"]), ("sanitized", ["-O2", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"])):
         exe = out / name
-        run([os.environ["CC"], *flags, "-std=c11", "-I", out, "-I", issuer / "runtime", HERE / "host.c", "-o", exe])
+        run([os.environ["CC"], *flags, "-std=c11", "-I", out, "-I", issuer / "runtime", HERE / host, "-o", exe])
         binaries.append(exe)
     rust = os.environ["RUSTC"]
     version = run([rust, "--version"]).strip()
