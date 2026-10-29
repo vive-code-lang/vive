@@ -14,16 +14,19 @@ private def CheckedProc.reachableMask (p : CheckedProc) : Result (Array Bool) :=
     | .step op yes no => if op.canTakeFailure then [yes,no] else [yes]).mapError
       fun pc => s!"invalid value branch target {pc}"
 
-@[inline] private def CheckedProc.filterMapReachable (p : CheckedProc) (select : Instr → Nat → Option α) :
-    Result (List α) := do
-  -- A trusted nounwind leaf has no Core body or modeled fault edges.
-  if p.decl.foreignSymbol.isSome then return []
-  let live ← p.reachableMask
+@[inline] private def CheckedProc.filterMapMask (p : CheckedProc) (live : Array Bool)
+    (select : Instr → Nat → Option α) : List α := Id.run do
   let mut rows := []
   for h : pc in [:p.code.size] do
     if live[pc]! then
       if let some row := select p.code[pc] pc then rows := row :: rows
   return rows.reverse
+
+@[inline] private def CheckedProc.filterMapReachable (p : CheckedProc) (select : Instr → Nat → Option α) :
+    Result (List α) := do
+  -- A trusted nounwind leaf has no Core body or modeled fault edges.
+  if p.decl.foreignSymbol.isSome then return []
+  return p.filterMapMask (← p.reachableMask) select
 
 def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) :=
   p.filterMapReachable fun ins pc => some (ins, pc)
@@ -33,10 +36,23 @@ def CheckedProc.allReachable (p : CheckedProc) : Result Bool := do
   if p.decl.foreignSymbol.isSome then return p.code.isEmpty
   return (← p.reachableMask).all id
 
+private def callSite? (ins : Instr) (_ : Nat) : Option (String × List Ty) :=
+  match ins with
+  | .step (.call name args _ _) .. => some (name, args)
+  | _ => none
+
 private def CheckedProc.callSites (p : CheckedProc) : Result (List (String × List Ty)) :=
-  p.filterMapReachable fun ins _ => match ins with
-    | .step (.call name args _ _) .. => some (name, args)
-    | _ => none
+  p.filterMapReachable callSite?
+
+structure ReachableCalls where
+  sites : List (String × List Ty)
+  allReachable : Bool
+
+/-- Source instances differ in their type substitutions, but share the same executable PCs. -/
+def CheckedProc.reachableCalls (p : CheckedProc) : Result ReachableCalls := do
+  if p.decl.foreignSymbol.isSome then return ⟨[], p.code.isEmpty⟩
+  let live ← p.reachableMask
+  return ⟨p.filterMapMask live callSite?, live.all id⟩
 
 /-- An invocation after substituting its caller's concrete type arguments. -/
 structure ProcInstance where
@@ -47,8 +63,11 @@ structure ProcInstance where
 def ProcInstance.ofCall (name : String) (args : List Ty) (bindings : List (String × Ty)) : ProcInstance :=
   ⟨name, args.map (·.subst bindings)⟩
 
+def ProcInstance.atSites (sites : List (String × List Ty)) (bindings : List (String × Ty)) : List ProcInstance :=
+  sites.map fun (name, args) => .ofCall name args bindings
+
 def CheckedProc.calleesAt (proc : CheckedProc) (bindings : List (String × Ty)) : Result (List ProcInstance) := do
-  return (← proc.callSites).map fun (name, args) => .ofCall name args bindings
+  return ProcInstance.atSites (← proc.callSites) bindings
 
 /-- Visit each concrete procedure once, following callees in the order supplied. -/
 partial def ProcInstance.reachableFrom (root : ProcInstance)

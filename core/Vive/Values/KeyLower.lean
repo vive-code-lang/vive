@@ -192,11 +192,13 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
 def withSourceLowering (source : Program) (finish : Checked → (String → Result Checked) → α)
     (multipleEntries := false) : Result α := do
   let checked ← check source
-  let lowerWith := fun (admitGraph : List ProcInstance → Result (Option Checked)) => finish checked fun entry => do
-    let all ← concreteInstances checked entry
+  let lowerWith := fun (discover : String → Result (List ProcInstance))
+      (admitGraph : List ProcInstance → Result (Option Checked)) => finish checked fun entry => do
+    let all ← discover entry
     if let some graph ← admitGraph all then return graph
     lowerInstances checked entry all false
-  return if multipleEntries then KeyLower.withSourceGraphs checked lowerWith else lowerWith (sourceGraph? checked)
+  return if multipleEntries then KeyLower.withSourceGraphs checked lowerWith
+    else lowerWith (concreteInstances checked) (sourceGraph? checked)
 
 def prepareSourceLowering (source : Program) : Result (String → Result Checked) :=
   withSourceLowering source fun _ lower => lower
