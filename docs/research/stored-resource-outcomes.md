@@ -59,8 +59,13 @@ Before extending source admission, compare private generic owner-transition
 bindings, immediate heterogeneous owning outcomes and consuming helper bodies
 against that glue. General lexical cleanup additionally needs an explicit policy
 for both a primary error and a fallible finalizer. Core's inline prototype is a
-separate representation dependency. A bounded read-only design consultation is
-pending; no reviewed recommendation or new syntax is adopted by this note.
+separate representation dependency. The [completed read-only design review](../../surface/tests/resources/stored-choice/surface/REVIEW.md)
+identified a prerequisite: the old adapter merges an ordinary error and a trap.
+The next [lossless corpus](../../surface/tests/resources/stored-choice/lossless/README.md)
+freezes 31 histories before a new observer or syntax. It preserves distinct
+primary/cleanup codes and events, zero errors, both failed finalizers, allocation
+denial and consumed-value guards. A failure-scope acquisition marker is a leading
+proposal after that gate; no spelling or source admission is adopted yet.
 
 ## Four facts the contract must retain
 

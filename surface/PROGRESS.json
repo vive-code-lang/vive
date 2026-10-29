@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "opaque-stored-choice-control-qualified-cost-reduction-next",
-    "summary": "The existing opaque-owner Surface control qualifies 108 native observations and four source refusals. Fresh 9d66244a tools preserve all public receipts and six emitted C files. Complete authored source is 812/811 tokens versus 404 Core, so required facade and ABI glue remain the next target; semantic and whole-agent gates stay open.",
+    "status": "lossless-observer-corpus-frozen-before-cleanup-syntax",
+    "summary": "Completed Opus review identified a lossy native adapter. Freeze and execute distinct Ok/Err/Trap observations before any failure-scope syntax; 31 histories now retain primary/open/release events and ingress/consumed-value holdouts. Earlier native controls remain qualified at their recorded pins.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -306,13 +306,13 @@
       "surface/compiler/operation_lexical_source.py"
     ],
     "next": [
-      "Publish qualified existing-profile control and complete source inventory; no efficiency acceptance claim",
-      "Read and disposition the bounded design review, compare private generic transition bindings, heterogeneous immediate outcomes and consuming helpers before implementing a candidate",
-      "Preserve allocation refusal, finalizer-error policy, exact roots and whole-task costs; coordinate semantic changes and paired specs with Core"
+      "Implement and qualify the frozen lossless manual Source/Core controls, direct tag/payload observer and scripted Reference twin",
+      "Compare the returned stronger Core baseline and preserve actual provider variants, error precedence and all old source behavior",
+      "Only after G0 passes, prototype opt-in explicit failure-scope acquisition by checked expansion; keep broader task and whole-agent gates open"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "9d66244a8baf93d040ee91555105b1e9a5150b40",
+    "published_checkpoint": "fc20f9a70c29872930068ff77e3ef50377d5ae34",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -895,9 +895,19 @@
       "new_compiler_admission": false,
       "full_unit_suite": 661,
       "additional_evidence_tests": 1,
-      "consultation": "pending read-only Opus design review",
+      "consultation": "complete: Opus5.5/max, read-only one-turn public-source review, disposition in surface/tests/resources/stored-choice/surface/REVIEW.md",
       "backend_replay": "docs/research/results/stored-choice-backend-reconciled.json",
       "reconciled_source_and_tools": "9d66244a8baf93d040ee91555105b1e9a5150b40"
+    },
+    "lossless_observer_corpus": {
+      "path": "surface/tests/resources/stored-choice/lossless/cases.json",
+      "histories": 31,
+      "status": "frozen before providers/observer/implementation; unrun",
+      "review_disposition": "surface/tests/resources/stored-choice/surface/REVIEW.md",
+      "peer_control": "455-token guard-matched Core program reported; source handoff requested",
+      "native_execution": false,
+      "reference_execution": false,
+      "using_syntax_admission": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

@@ -784,3 +784,29 @@ client does not meet the whole-agent gate: shared source/context leave only
 about 4.6% savings in the disclosed screen. Continue reducing complete task cost
 without hiding library work, weakening obligations or restarting the stopped
 paid authoring cohort.
+
+
+### Observe failure policy before scope syntax
+
+The existing opaque-owner stored-choice control now qualifies both lowering
+strategies and real native cleanup, while complete source needs 812/811 tokens
+versus the original Core client's 404. Its scalar test adapter merges ordinary
+error and trap, so preserve those observations at their stated scope.
+
+The [review disposition](tests/resources/stored-choice/surface/REVIEW.md) leads
+to a new G0 gate: [31 frozen lossless histories](tests/resources/stored-choice/lossless/README.md),
+direct Surface tag/payload observation, distinct failure codes and ordered events,
+a guard/policy-matched Core control, and a scripted Reference twin. Include the
+Core team's consumed-result and ingress holdouts; obtain and inspect its stronger
+455-token control rather than pretending the original has full semantic parity.
+
+After G0 qualifies, evaluate an explicitly marked lexical acquisition that cleans
+up on failure exits. Require a selected error-precedence policy with no default,
+continue admitted cleanup after finalizer refusal, preserve traps, and keep success
+consumption explicit. Desugar into existing owner matches before custody checks;
+unmarked source, diagnostics and emitted programs must retain their behavior.
+Exclude owner-carrying refusal propagation, nested expression propagation, loops
+and new return representations initially. This is a proposed bounded experiment,
+not an adopted grammar or proof of native preservation. Coordinate paired spec
+changes before source admission. Broader representative tasks and whole-agent
+measurements remain necessary for the minimum 2x gate.

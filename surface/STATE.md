@@ -36,11 +36,19 @@ All 661 tests pass; the added replay-evidence check also passes. The bundled
 Clang crashed once rebuilding the query object; a single unchanged-source retry
 completed successfully. Preserve failed local logs and actual qualifier pins.
 
-Next read and disposition the pending read-only Opus design consultation, then
-compare the smallest binding/ownership experiment that can remove facade and
-ABI glue. Keep allocation-refusal recovery and finalizer-error policy explicit.
-The consultation is advisory and has not returned a result yet. No general
-stored owning sum or new compiler admission has been added by these controls.
+The read-only Opus consultation is complete; its [disposition](tests/resources/stored-choice/surface/REVIEW.md)
+accepts an observation gap before syntax changes. The old scalar adapter merges
+ordinary error and trap. Next implement the [lossless corpus](tests/resources/stored-choice/lossless/README.md):
+31 histories frozen before observer/providers, distinct primary/cleanup events,
+zero errors, both finalizers refusing, allocation denial and consumed-value guards.
+Use Surface's tag/payload ABI directly and a matched Core control plus a separately
+labeled scripted Reference twin. Core independently reproduced the gap and has
+a 455-token guard-matched control; its source handoff is requested on the board.
+
+An explicit failure-scope acquisition is the leading proposal after that gate,
+with required error precedence, explicit success consumption and expansion through
+existing custody checks. No spelling or new compiler admission is adopted. Keep
+constructor-refusal ownership, trap behavior and finalizer-error policy explicit.
 
 Core owns shared specs/HTML, manifest, changelog and atlas. Its latest incoming
 Git policy allows direct patches, branches or PRs; this checkout continues on
