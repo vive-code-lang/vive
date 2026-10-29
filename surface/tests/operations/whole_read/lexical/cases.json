@@ -246,5 +246,32 @@
       "reason": "additional incoming slots count toward the256-slot limit"
     }
   ],
-  "limits": "An internal structured plan first, not a new accepted Surface grammar. Same public provider and test-only handler authority; no private receipt issuers in the client, stored sum, captured continuation, implicit finalizer, new ABI or physical completion guarantee."
+  "limits": "An internal structured plan first, not a new accepted Surface grammar. Same public provider and test-only handler authority; no private receipt issuers in the client, stored sum, captured continuation, implicit finalizer, new ABI or physical completion guarantee.",
+  "receiver_variants": [
+    {
+      "id": "baseline",
+      "handler_refuses": null
+    },
+    {
+      "id": "pending-refuses",
+      "handler_refuses": "on_pending"
+    },
+    {
+      "id": "late-refuses",
+      "handler_refuses": "on_late"
+    },
+    {
+      "id": "ready-refuses",
+      "handler_refuses": "on_ready"
+    },
+    {
+      "id": "retired-refuses",
+      "handler_refuses": "on_retired"
+    }
+  ],
+  "refusal_behavior": {
+    "after": "Observe and discharge duties using the original handler, then drop its four scalar results and return err.",
+    "reference": "Retain the selected handler entry observation; return false with no scalar result. Final held memory is zero.",
+    "native": "Return false and preserve four host sentinels29. One original allocation is released once; released word retains the original handler policy."
+  }
 }
