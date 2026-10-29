@@ -13,7 +13,7 @@ def run(args,tape=None):
 def qualify(issuer,out):
     out.mkdir();src=HERE/'probe.vive';bind=issuer/'.lake/build/bin';cc=os.environ['CC'];rust=os.environ['RUSTC']
     ver=run([rust,'--version']).strip();assert ver.startswith('rustc 1.88.0 ')
-    cases=[(n,cut,side,shape) for n in (0,1,2,7,15,16,17,31,32,33,97,128,257,4096,65536) for cut in sorted({0,1,n//2,n,n+1}) for side in (0,1) for shape in (0,1,2)]
+    cases=[(n,cut,side,shape) for n in (0,1,2,7,15,16,17,31,32,33,97,128,257,4096,65536) for cut in sorted({0,1,n//2,n,n+1}) for side in (0,1) for shape in range(5)]
     data=''.join(' '.join(map(str,r))+'\n' for r in cases);(out/'cases.tsv').write_text(data);refs=[]
     for direction in ('ascending','descending'):
         entry='words_'+direction;unit=out/(entry+'.c');unit.write_text(run([bind/'nativeC','export',src,entry,'vive_sort_case']))

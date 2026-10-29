@@ -26,7 +26,7 @@ folded:''')
         run([rust,'--edition=2021','--crate-type=staticlib','-Copt-level=3','-Ctarget-cpu=x86-64-v3','-Cpanic=abort','--cfg','sort_window',*args,HERE/'stock.rs','-o',lib]);flags=['-O3','-march=x86-64-v3','-std=c11','-DPROFILE','-I',issuer/'runtime']
         vive=out/(key+'-vive');stock=out/(key+'-rust');run([cc,*flags,unit,HERE/'word_host.c','-o',vive]);run([cc,*flags,HERE/'word_host.c',lib,'-ldl','-lm','-pthread','-o',stock])
         for n in (4096,65536):
-            for shape in range(3):
+            for shape in range(5):
                 tape=f'{n} 0 1 {shape}\n'
                 for window in ('whole','sort'):
                     row=dict(n=n,shape=shape,direction=direction,interval=window);seen=None

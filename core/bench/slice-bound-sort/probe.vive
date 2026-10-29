@@ -27,7 +27,7 @@ second:
 end
 
 private proc words_case<P> in n:word cut:word which:word shape:word policy:ref<P> result?:word ok = result err =
-  locals vec:Vector<word> i:word value:word h:word rem:word raw:word
+  locals vec:Vector<word> i:word value:word h:word rem:word raw:word t:word
   call vector_init<word> vec n ?
   set i 0
 fill:
@@ -42,6 +42,34 @@ descending:
   sub value n i
   jump store
 permute:
+  eq shape 2 -> ties pattern
+pattern:
+  eq shape 3 -> scattered nearly
+scattered:
+  shr t i 30
+  xor raw i t
+  mul raw raw 13787848793156543929
+  shr t raw 27
+  xor raw raw t
+  mul raw raw 10723151780598845931
+  shr t raw 31
+  xor value raw t
+  jump store
+nearly:
+  and t i 31
+  eq t 0 -> neighbor second
+neighbor:
+  add value i 1
+  lt value n -> store same
+second:
+  eq t 1 -> previous same
+previous:
+  sub value i 1
+  jump store
+same:
+  set value i
+  jump store
+ties:
   mul raw i 11939
   add raw raw 17
   divmod rem value raw 97 else failed
