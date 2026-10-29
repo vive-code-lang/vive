@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/pcm.c, Copyright (c) 2003 Fabrice Bellard.
+import storage
+
+# The receiving format consumes the packet, flags and native read result
+# together, including a short last packet or an AVIO error.
+resource PacketRead packet:word status:word flags:word
+private foreign trusted nounwind proc read_packet c ff_vive_packet_read in io:word packet:word size:word status?:word flags?:word ok = status flags err =
+private foreign trusted nounwind proc publish c ff_vive_packet_publish in packet:word flags:word stream:word ok = err =
+
+proc ff_packet_receive in io:word packet:word size:word item?:PacketRead ok = item err =
+  locals handle:word status?:word flags?:word
+  call read_packet io packet size status flags ?
+  set handle packet
+  pack item handle status flags
+  return ok
+end
+
+proc ff_packet_take in item:PacketRead packet?:word status?:word flags?:word ok packet status flags err -
+  unpack item packet status flags
+  return ok
+end
+
+private proc finish in item:PacketRead corrupt:word result?:word ok corrupt result err corrupt
+  locals packet?:word status?:word flags?:word mask:word stream:word
+  call ff_packet_take item packet status flags ?
+  xor mask corrupt 0xffffffffffffffff
+  and flags flags mask
+  set stream 0
+  call publish packet flags stream ?
+  set result status
+  return ok
+end
+
+proc ff_packet_read in io:word packet:word size:word corrupt:word result?:word ok = result err =
+  locals pending:PacketRead
+  call ff_packet_receive io packet size pending ?
+  call finish pending corrupt result ?
+  return ok
+end
