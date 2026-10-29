@@ -15,6 +15,7 @@ import Vive.Values.CursorBounds
 import Vive.Values.Optimize.Compaction.Vacancy
 import Vive.Values.Optimize.BoundedCopy
 import Vive.Values.Optimize.StructuredLoop
+import Vive.Std.Sha256
 import Vive.Values.Native.RecordFields
 import Vive.Values.Native.Inputs
 import Vive.Values.Optimize.FiniteFma
@@ -25,6 +26,11 @@ namespace Vive.Values.Native
 structure FoldSymbols where
   products : String
   lane : String
+
+structure Sha256Plan where
+  constants : Array UInt64
+  attempt : String
+  block : String
 
 structure Emitter where
   layout : Layout
@@ -45,6 +51,7 @@ structure Emitter where
   strips : List (StripLoop.Loop proc) := []
   boundedCopies : List (BoundedCopy.Site proc) := []
   structuredLoops : List (StructuredLoop.Loop proc) := []
+  sha256 : Option Sha256Plan := none
   copySymbol : String := layout.namePrefix ++ "copy_bounded"
   foldSymbols : Thunk FoldSymbols := Thunk.mk fun _ =>
     ⟨layout.namePrefix ++ "fold_products",layout.namePrefix ++ "fold_lane"⟩
@@ -101,6 +108,8 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
        strips := StripLoop.select w.proc low,
        boundedCopies := BoundedCopy.select w.proc, copySymbol, foldSymbols,
        structuredLoops := if joined then [] else StructuredLoop.select w.proc,
+       sha256 := (Vive.Std.Sha256.find? p w.proc).map fun constants =>
+         ⟨constants,helper "sha256_try",helper "sha256_block"⟩,
        cursors := if arity then cursors else [],
        vacancies := CursorVacancy.select w.proc } : Emitter)
 
