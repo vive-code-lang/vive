@@ -28,13 +28,32 @@ extern "C" bool vive_reverse_words(Word n, Word cut, Word both, Word *out) {
     *out=h;
     return true;
 }
+#ifdef MATCHED_OWNER
+struct Box {
+    std::unique_ptr<Word[]> data;
+    std::size_t size;
+};
+static_assert(sizeof(Box) == 2 * sizeof(Word));
+static Box boxed(Word value) {
+    const std::size_t size = 1 + (value & 3);
+    auto data = std::make_unique<Word[]>(size);
+    data[size-1] = value;
+    return {std::move(data), size};
+}
+static Word value(const Box &cell) { return cell.data[cell.size-1]; }
+#else
+using Box = std::unique_ptr<Word>;
+static Box boxed(Word value) { return std::make_unique<Word>(value); }
+static Word value(const Box &cell) { return *cell; }
+#endif
+
 extern "C" bool vive_reverse_boxes(Word n, Word cut, Word both, Word *out) {
-    std::vector<std::unique_ptr<Word>> items;
+    std::vector<Box> items;
     items.reserve(n);
-    for (Word i=1; i<=n; ++i) items.emplace_back(std::make_unique<Word>(i));
+    for (Word i=1; i<=n; ++i) items.push_back(boxed(i));
     if (!reverse(items,cut,both)) return false;
     Word h=7;
-    for (auto it=items.rbegin(); it!=items.rend(); ++it) h=h*33+**it;
+    for (auto it=items.rbegin(); it!=items.rend(); ++it) h=h*33+value(*it);
     *out=h;
     return true;
 }

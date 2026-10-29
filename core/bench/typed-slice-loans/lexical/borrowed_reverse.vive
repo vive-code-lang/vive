@@ -1,0 +1,12 @@
+import storage
+
+proc wrong_reverse in root:buffer<word> ok = err =
+  locals view:ref<buffer<word>>
+  ref.local view root
+  buffer.reverse_range root 0 0 else close
+  drop view
+  return ok
+close:
+  drop view
+  return err
+end

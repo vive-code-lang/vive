@@ -83,3 +83,46 @@ failed:
   drop root
   return err
 end
+
+proc reverse_sized_boxes in n:word cut:word both:word result?:word ok = result err =
+  locals root:buffer<owner> i:word item:owner tag:word width:word last:word h:word
+  buffer.init root n ?
+  set i 0
+fill:
+  lt i n else measure
+  add i i 1
+  and width i 3
+  add width width 1
+  owner.new item width else failed
+  sub last width 1
+  owner.store item last i else release_item
+  buffer.put root item else release_item
+  jump fill
+measure:
+  call tick both -> run run
+run:
+  split.call reverse_parts<owner> root cut both else fail_clock
+  call tock both -> start_read start_read
+start_read:
+  set h 7
+read:
+  buffer.take root item else done
+  owner.len width item
+  sub last width 1
+  owner.load tag item last else release_item
+  mul h h 33
+  add h h tag
+  drop item
+  jump read
+done:
+  drop root
+  move h result
+  return ok
+fail_clock:
+  call tock both -> failed failed
+release_item:
+  drop item
+failed:
+  drop root
+  return err
+end

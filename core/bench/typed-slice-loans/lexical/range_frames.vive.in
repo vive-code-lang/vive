@@ -1,0 +1,38 @@
+proc range_KIND in n:word first:word count:word out:mutbytes written?:word ok = written err =
+  locals root:buffer<TYPE> item:TYPE i:word tag:word other:word at:word status:word
+  buffer.init root n ?
+  set i 0
+fill:
+  lt i n else reverse
+  MAKE
+  buffer.put root item else bad_item
+  add i i 1
+  jump fill
+reverse:
+  buffer.reverse_range root first count -> accepted refused
+accepted:
+  set status 1
+  jump image
+refused:
+  set status 0
+image:
+  bytes.write out 0 u64le status else bad
+  set i 1
+read:
+  buffer.take root item else done
+  READ
+  shl at i 3
+  bytes.write out at u64le tag else bad_item
+  drop item
+  add i i 1
+  jump read
+done:
+  set written i
+  drop root
+  return ok
+bad_item:
+  drop item
+bad:
+  drop root
+  return err
+end
