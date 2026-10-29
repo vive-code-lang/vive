@@ -1,6 +1,6 @@
 import Vive.Values.ByteLayout
 import Vive.Values.ByteRanges.Guards
-import Vive.Values.CLayout
+import Vive.Values.CLayout.Types
 import Vive.Values.Native.CSignatures
 import Vive.Values.Native.Target
 import Vive.Values.Optimize.LoadRunPlan

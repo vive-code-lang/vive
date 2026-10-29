@@ -1,4 +1,5 @@
 import Vive.Values.KeyLower
+import Vive.Values.CLayout
 import Vive.Values.Native.HostABI
 import Vive.Values.Native.WorkerEmission
 
