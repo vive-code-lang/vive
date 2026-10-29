@@ -374,10 +374,15 @@ theorem Certificate.entry (c : Certificate p bounds) (arity : args.size = p.decl
   intro i
   by_cases formal : i < args.size
   · exact c.returned_arg (by simpa [arity] using formal)
-  · have after := Nat.le_of_not_gt formal
-    simp only [entrySlots,project,Array.getElem?_mapIdx,Array.getElem?_append_right after,
-      Array.getElem?_replicate]
-    split <;> rfl
+  · simp only [project,Array.getElem?_mapIdx]
+    cases read : (entrySlots p args)[i]? with
+    | none => rfl
+    | some slot =>
+      cases slot with
+      | none => rfl
+      | some v =>
+        cases v <;> try rfl
+        exact (entry_local_not_word p args i (Nat.le_of_not_gt formal) _ read).elim
 
 end Vive.Values.WordDemand
 
