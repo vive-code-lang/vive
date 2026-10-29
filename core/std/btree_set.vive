@@ -1207,3 +1207,18 @@ refused:
   pack scan inner
   return err
 end
+
+# On a duplicate, keep the original representative from other.
+proc btree_set_append<K:ord> in set:BTreeSet<K> other:BTreeSet<K> ok = err =
+  locals tree:BTreeMap<K,word> source:BTreeMap<K,word>
+  unpack set tree
+  unpack other source
+  call btree_append<K,word> tree source else refused
+  pack set tree
+  pack other source
+  return ok
+refused:
+  pack set tree
+  pack other source
+  return err
+end
