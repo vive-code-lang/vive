@@ -1,0 +1,96 @@
+import ../choice.vive
+
+resource One value:word
+resource Two first:word second:word
+
+private proc make_row in arm:word x:word y:word row?:Choice<One,Two> ok = row err =
+  locals one:One two:Two a:word b:word
+  set a x
+  eq arm 0 -> single paired
+single:
+  pack one a
+  call left_choice<One,Two> one row else refused_one
+  return ok
+paired:
+  set b y
+  pack two a b
+  call right_choice<One,Two> two row else refused_two
+  return ok
+refused_one:
+  unpack one a
+  return err
+refused_two:
+  unpack two a b
+  return err
+end
+
+private proc score_row in row:Choice<One,Two> value?:word ok value err value
+  locals one:One two:Two a:word b:word
+  call choose<One,Two> row one two -> single paired
+single:
+  unpack one value
+  return ok
+paired:
+  unpack two a b
+  mul b b 3
+  add value a b
+  return ok
+end
+
+private proc drain in table:buffer<Choice<One,Two>> digest:word ok digest err digest
+  locals row:Choice<One,Two> value:word
+next:
+  buffer.take table row -> one empty
+one:
+  call score_row row value -> mix mix
+mix:
+  xor digest digest value
+  mul digest digest 1099511628211
+  drop value
+  jump next
+empty:
+  buffer.release_empty table else empty
+  return ok
+end
+
+proc choice_table in n:word seed:word mode:word result?:word ok = result err =
+  locals table:buffer<Choice<One,Two>> row:Choice<One,Two> i:word x:word y:word arm:word digest:word unused:word
+  set i 0
+  set x seed
+  set digest 14695981039346656037
+  buffer.init table n ?
+next:
+  eq i n -> done advance
+advance:
+  mul x x 6364136223846793005
+  add x x 1442695040888963407
+  xor y x i
+  eq mode 0 -> left more
+left:
+  set arm 0
+  jump make
+more:
+  eq mode 1 -> interleave mixed
+interleave:
+  and arm i 1
+  jump make
+mixed:
+  shr arm x 63
+make:
+  call make_row arm x y row else fail
+  buffer.put table row else full
+  add i i 1
+  jump next
+full:
+  call score_row row unused -> fail fail
+fail:
+  call drain table digest -> denied denied
+denied:
+  return err
+done:
+  call drain table digest -> finish finish
+finish:
+  set result digest
+  return ok
+end
+

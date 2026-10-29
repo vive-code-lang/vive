@@ -1,0 +1,58 @@
+import storage
+
+resource Choice<L,R> left:buffer<L> right:buffer<R>
+
+private proc singleton<T> in item:T one?:buffer<T> ok one err item
+  buffer.init one 1 ?
+  buffer.put one item else release
+  return ok
+release:
+  buffer.release_empty one else release
+  return err
+end
+
+proc left_choice<L,R> in item:L choice?:Choice<L,R> ok choice err item
+  locals left:buffer<L> right:buffer<R>
+  buffer.init right 0 ?
+  call singleton<L> item left else release
+  pack choice left right
+  return ok
+release:
+  buffer.release_empty right else release
+  return err
+end
+
+proc right_choice<L,R> in item:R choice?:Choice<L,R> ok choice err item
+  locals left:buffer<L> right:buffer<R>
+  buffer.init left 0 ?
+  call singleton<R> item right else release
+  pack choice left right
+  return ok
+release:
+  buffer.release_empty left else release
+  return err
+end
+
+# Private constructors establish that exactly one buffer holds one value.
+private proc empty_pair<L,R> in left:buffer<L> right:buffer<R> ok - err -
+left_empty:
+  buffer.release_empty left else left_empty
+right_empty:
+  buffer.release_empty right else right_empty
+  return ok
+end
+
+proc choose<L,R> in choice:Choice<L,R> first?:L second?:R ok first err second
+  locals left:buffer<L> right:buffer<R>
+  unpack choice left right
+  buffer.take left first -> got_left take_right
+got_left:
+  call empty_pair<L,R> left right -> done_left done_left
+done_left:
+  return ok
+take_right:
+  buffer.take right second else take_right
+  call empty_pair<L,R> left right -> done_right done_right
+done_right:
+  return err
+end
