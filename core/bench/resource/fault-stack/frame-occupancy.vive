@@ -1,0 +1,47 @@
+import storage
+opaque File
+
+proc transfer in n:word ok n err n
+  locals owner:owner moved:owner
+  owner.new owner n else denied
+  eq n 0 -> direct relay
+relay:
+  move owner moved
+  drop moved
+  jump done
+direct:
+  drop owner
+done:
+  return ok
+denied:
+  return err
+end
+
+proc route in file:File choice:word result?:File ok choice result err file choice
+  locals transit:File
+  move file transit
+  eq choice 0 -> restore deliver
+restore:
+  move transit file
+  return err
+deliver:
+  move transit result
+  return ok
+end
+
+proc scalar_join in sample:word choice:word ok choice err choice
+  locals maybe:word live_owner:owner
+  owner.new live_owner 1 else denied
+  eq choice 0 -> discard keep
+discard:
+  drop sample
+  jump finish
+keep:
+  move sample maybe
+finish:
+  drop live_owner
+  return ok
+denied:
+  drop sample
+  return err
+end

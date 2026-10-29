@@ -12,6 +12,8 @@ vive-aiff --probe audio.aiff
 
 The CLI requires an explicit stream copy. It supports raw input rate and channel count, one stream selection, file names or standard pipes, and the four native AIFF text tags `title`, `author`, `copyright` and `comment`. AIFF-to-AIFF remux preserves the supported input sample format and tag. It spools the PCM so metadata found after the sound chunk can be written into the new header. The standalone binary uses POSIX I/O and the shared checked CLI’s descriptor-safe output helper. It links no libav library. [CLI](command.c) · [Build and exports](build.py)
 
+In the combined FFmpeg build, `--enable-libvive-aiff-metadata` selects the checked text writer in the registered AIFF muxer. It shares the standalone writer’s chunk IDs and padding calculation. FFmpeg owns the dictionary and AVIO stream, so odd-length values can be written with their existing terminating NUL. [Checked writer](write_metadata.vive) · [FFmpeg integration](metadata.patch)
+
 ## File and pipe behavior
 
 | Destination | What is written |
