@@ -6,6 +6,9 @@ namespace Vive.Values
 def problemAt (loc : String) (r : Result α) : Result α :=
   r.mapError (fun msg => if msg.startsWith (loc ++ ":") then msg else s!"{loc}: {msg}")
 
+def Check.atSource (loc : String) (r : Result α) : Result α :=
+  r.mapError fun msg => s!"{loc}: {msg}"
+
 /-- Source-order declarations with indexed module-local and public lookup. -/
 structure ProcedureScope where
   procs : List Proc
