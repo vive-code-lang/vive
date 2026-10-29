@@ -1,0 +1,287 @@
+import policies.vive
+
+private foreign trusted nounwind proc observe c bound_marker in phase:word opened:word ok = err =
+
+private proc make_box in x:word box?:owner ok = box err =
+  locals tail:word
+  xor tail x 90
+  owner.from box x tail ?
+  return ok
+end
+
+private proc insert_resident<P> in map:PolicyMap<owner,owner,P> rank:word ok = err =
+  locals key:owner value:owner v:word duplicate:word
+  call make_box rank key ?
+  add v rank 100
+  call make_box v value else drop_key
+  call policy_map_try_insert<owner,owner,P> map key value duplicate else retained
+  return ok
+retained:
+  drop value
+drop_key:
+  drop key
+  return err
+end
+
+# End the separately allocated query before reading the original resident
+# key and value. Their loans are attached to the map, not to this query.
+private proc scan_originals<P> in map:ref<PolicyMap<owner,owner,P>> n:word h:word ok = err =
+  locals i:word query:owner q:ref<owner> key:ref<owner> value:ref<owner> k:word v:word
+  set i 0
+next:
+  lt i n else done
+  call make_box i query ?
+  ref.local q query
+  call policy_map_get_key_value<owner,owner,P> map q key value else missing
+  drop q
+  drop query
+  ref.load k key 0 else invalid_key
+  ref.load v value 0 else invalid_value
+  mul h h 33
+  add h h k
+  mul h h 33
+  add h h v
+  drop key
+  drop value
+  add i i 1
+  jump next
+done:
+  return ok
+missing:
+  drop q
+  drop query
+  return err
+invalid_key:
+  fault
+invalid_value:
+  fault
+end
+
+private proc owned_case<P> in builder:P mode:word result?:word ok mode result err mode
+  locals map:PolicyMap<owner,owner,P> view:ref<PolicyMap<owner,owner,P>> key:owner value:owner i:word k:word v:word duplicate:word h:word n:word status:word
+  call policy_map_with_hasher<owner,owner,P> builder map else bad_init
+  set i 0
+fill:
+  lt i 6 else offer
+  call insert_resident<P> map i else failed
+  add i i 1
+  jump fill
+offer:
+  select.eq k mode 1 3 6
+  add v k 700
+  call make_box k key else failed
+  call make_box v value else bad_offer
+  call observe 1 0 -> insert insert
+insert:
+  call policy_map_try_insert<owner,owner,P> map key value duplicate else returned
+  set status 1
+  call observe 2 status -> success success
+success:
+  set h 7
+  set n 7
+  jump scan
+returned:
+  set status 0
+  call observe 2 status -> retained retained
+retained:
+  call observe 3 status -> release release
+release:
+  owner.load k key 0 else bad_key
+  owner.load v value 0 else bad_value
+  set h 7
+  mul h h 33
+  add h h k
+  mul h h 33
+  add h h v
+  mul h h 33
+  add h h duplicate
+  drop key
+  drop value
+  set n 6
+scan:
+  call observe 5 status -> read read
+read:
+  ref.local view map
+  call scan_originals<P> view n h else bad_scan
+  drop view
+  call observe 4 status -> finish finish
+finish:
+  drop map
+  mul result h 33
+  add result result status
+  return ok
+bad_scan:
+  drop view
+failed:
+  drop map
+  return err
+bad_offer:
+  drop key
+  jump failed
+bad_init:
+  drop builder
+  return err
+bad_key:
+  fault
+bad_value:
+  fault
+end
+
+proc rotated_owners in seed:word mode:word result?:word ok = result err =
+  locals builder:RotateBuilder
+  call rotate_builder seed builder ?
+  call owned_case<RotateBuilder> builder mode result ?
+  return ok
+end
+
+proc collision_owners in seed:word mode:word result?:word ok = result err =
+  locals builder:ConstantBuilder
+  call constant_builder seed builder ?
+  call owned_case<ConstantBuilder> builder mode result ?
+  return ok
+end
+
+proc refusing_owners in seed:word mode:word result?:word ok = result err =
+  locals builder:RefusingBuilder
+  call refusing_builder seed builder ?
+  call owned_case<RefusingBuilder> builder mode result ?
+  return ok
+end
+
+private proc add_original<P> in set:PolicySet<owner,P> rank:word ok = err =
+  locals key:owner inserted:word
+  call make_box rank key ?
+  call policy_set_insert<owner,P> set key inserted else returned
+  eq inserted 1 else unexpected
+  return ok
+returned:
+  drop key
+  return err
+unexpected:
+  fault
+end
+
+private proc scan_set<P> in set:ref<PolicySet<owner,P>> n:word h:word ok = err =
+  locals i:word query:owner q:ref<owner> key:ref<owner> k:word
+  set i 0
+next:
+  lt i n else done
+  call make_box i query ?
+  ref.local q query
+  call policy_set_get<owner,P> set q key else missing
+  drop q
+  drop query
+  ref.load k key 0 else invalid
+  mul h h 33
+  add h h k
+  drop key
+  add i i 1
+  jump next
+done:
+  return ok
+missing:
+  drop q
+  drop query
+  return err
+invalid:
+  fault
+end
+
+# Remove one resident with a separate equal query after all the shared reads.
+private proc extract_three<P> in set:PolicySet<owner,P> h:word ok = err =
+  locals query:owner q:ref<owner> key:owner k:word
+  set k 3
+  call make_box k query ?
+  ref.local q query
+  call policy_set_take<owner,P> set q key else absent
+  drop q
+  drop query
+  owner.load k key 0 else invalid
+  mul h h 33
+  add h h k
+  call observe 6 0 -> reclaim reclaim
+reclaim:
+  drop key
+  return ok
+absent:
+  drop q
+  drop query
+  return err
+invalid:
+  fault
+end
+
+private proc owned_set_case<P> in builder:P mode:word result?:word ok mode result err mode
+  locals set:PolicySet<owner,P> view:ref<PolicySet<owner,P>> key:owner i:word k:word h:word n:word status:word
+  call policy_set_with_hasher<owner,P> builder set else bad_init
+  set i 0
+fill:
+  lt i 6 else offer
+  call add_original<P> set i else failed
+  add i i 1
+  jump fill
+offer:
+  select.eq k mode 1 3 6
+  call make_box k key else failed
+  call observe 1 0 -> insert insert
+insert:
+  call policy_set_insert<owner,P> set key status else refused
+  call observe 2 status -> counted counted
+counted:
+  set h 7
+  add n status 6
+  jump scan
+refused:
+  set status 0
+  set n 6
+  call observe 2 status -> retained retained
+retained:
+  call observe 3 status -> reclaim reclaim
+reclaim:
+  owner.load h key 0 else invalid
+  drop key
+scan:
+  call observe 5 status -> read read
+read:
+  ref.local view set
+  call scan_set<P> view n h else bad_read
+  drop view
+  call extract_three<P> set h else failed
+  call observe 4 status -> finish finish
+finish:
+  drop set
+  mul result h 33
+  add result result status
+  return ok
+bad_read:
+  drop view
+failed:
+  drop set
+  return err
+bad_init:
+  drop builder
+  return err
+invalid:
+  fault
+end
+
+proc rotated_set_owners in seed:word mode:word result?:word ok = result err =
+  locals builder:RotateBuilder
+  call rotate_builder seed builder ?
+  call owned_set_case<RotateBuilder> builder mode result ?
+  return ok
+end
+
+proc collision_set_owners in seed:word mode:word result?:word ok = result err =
+  locals builder:ConstantBuilder
+  call constant_builder seed builder ?
+  call owned_set_case<ConstantBuilder> builder mode result ?
+  return ok
+end
+
+proc refusing_set_owners in seed:word mode:word result?:word ok = result err =
+  locals builder:RefusingBuilder
+  call refusing_builder seed builder ?
+  call owned_set_case<RefusingBuilder> builder mode result ?
+  return ok
+end

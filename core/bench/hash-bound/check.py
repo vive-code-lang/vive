@@ -1,0 +1,48 @@
+"""Exercise one generic collection body with two nominal bindings against Rust."""
+import argparse,itertools,json,os,re,subprocess
+from pathlib import Path
+
+HERE=Path(__file__).resolve().parent
+CORE=HERE.parents[1]
+
+
+def run(args,data=None):
+    p=subprocess.run(args,input=data,text=True,capture_output=True)
+    if p.returncode:raise RuntimeError((list(map(str,args)),p.returncode,p.stdout[-500:],p.stderr[-1800:]))
+    return p.stdout
+
+
+def qualify(out,issuer):
+    out.mkdir();src=HERE/'words.vive';tools=issuer/'.lake/build/bin';cc=os.environ['CC'];rust=os.environ['RUSTC']
+    version=run([rust,'--version']).strip();assert version.startswith('rustc 1.88.0 ')
+    stock=out/'stock';run([rust,'--edition=2021','-Copt-level=3','-Ctarget-cpu=x86-64-v3',HERE/'stock.rs','-o',stock])
+    cases=list(itertools.product((0,1,6,7,16,37,129),(17,23,2**64-1),(0,1,7,64),(0,1)))
+    tape=''.join(' '.join(map(str,row))+'\n' for row in cases);(out/'cases.tsv').write_text(tape)
+    ref=[];indirect={}
+    (out/'checked.stdout').write_text(run([tools/'vive','check',src]))
+    for mode,entry in enumerate(('rotate_map','constant_map','rotate_set','constant_set')):
+        unit=out/(entry+'.c');unit.write_text(run([tools/'nativeC','export',src,entry,'vive_history']))
+        expected=run([stock],''.join(f'{mode} {line}\n' for line in tape.splitlines()));(out/(entry+'-rust.tsv')).write_text(expected)
+        for flavor,opts in [('release',['-O3','-march=x86-64-v3']),('fatal',['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all'])]:
+            exe=out/(entry+'-'+flavor);flags=['-std=c11','-I',issuer/'runtime'];run([cc,*opts,*flags,unit,HERE/'history.c','-o',exe])
+            values=run([exe],tape);assert values==expected,(entry,flavor);(out/(exe.name+'.tsv')).write_text(values)
+            if flavor=='release':
+                obj=out/(entry+'.o');run([cc,*opts,*flags,'-c',unit,'-o',obj]);asm=run(['objdump','-dr',obj]);(out/(entry+'.asm')).write_text(asm)
+                indirect[entry]=len(re.findall(r'\bcallq?\s+\*',asm));assert indirect[entry]==0
+        for row,gold in zip(cases,map(int,expected.split()),strict=True):
+            n,seed,cap,reserve=row
+            if n in (0,7) and seed in (17,2**64-1) and cap in (0,7): ref.append((entry,*row,gold))
+    rf=out/'reference.tsv';rf.write_text(''.join(' '.join(map(str,r))+'\n' for r in ref));observed=run(['lean','--run',HERE/'Reference.lean',src,rf]).strip()
+    # The losing builder is still live if its constructor is rejected.
+    bad=out/'crossed.vive';bad.write_text('import '+os.path.relpath(HERE/'policies.vive',out)+'''\nproc crossed in incoming:RotateBuilder map?:PolicyMap<word,word,ConstantBuilder> ok map err incoming
+  call policy_map_with_hasher<word,word,ConstantBuilder> incoming map ?
+  return ok
+end
+''');v=subprocess.run([tools/'vive','check',bad],text=True,capture_output=True);assert v.returncode and 'expected ConstantBuilder, found RotateBuilder' in v.stderr,v.stderr
+    (out/'crossed.stderr').write_text(v.stderr)
+    result=dict(source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),tools={n:(tools/n).stat().st_size for n in ('vive','nativeC')},rust=version,cases=4*len(cases),reference=observed,indirect_calls=indirect,crossed=v.stderr.strip())
+    (out/'qualification.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result),flush=True)
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);p.add_argument('--issuer',type=Path,required=True)
+    a=p.parse_args();qualify(a.out,a.issuer)
