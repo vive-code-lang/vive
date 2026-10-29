@@ -1,0 +1,88 @@
+case	layout	stage	group	arm	repeats	wall_ns	thread_ns	sibling_busy_ticks	batch_admitted	group_admitted	digest
+wrap_words	clock-first	pilot	-1	base	8	4092344	3996700	0	False		5189752845418889216
+wrap_words	clock-first	pilot	-1	trial	8	2954861	2960400	0	True		5189752845418889216
+wrap_words	clock-first	pilot	-1	cpp	8	2420604	2426800	0	True		5189752845418889216
+wrap_words	kernel-first	pilot	-1	base	8	4116096	4036100	0	True		5189752845418889216
+wrap_words	kernel-first	pilot	-1	trial	8	2629470	2635100	0	True		5189752845418889216
+wrap_words	kernel-first	pilot	-1	cpp	8	2396243	2402100	0	True		5189752845418889216
+wrap_owners	clock-first	pilot	-1	base	8	21855683	21741400	0	True		769433939223249616
+wrap_owners	clock-first	pilot	-1	trial	8	19121805	18984400	0	True		769433939223249616
+wrap_owners	clock-first	pilot	-1	cpp	8	21556175	21444800	0	True		769433939223249616
+wrap_owners	kernel-first	pilot	-1	base	8	20912991	20807100	0	True		769433939223249616
+wrap_owners	kernel-first	pilot	-1	trial	8	19332762	19249800	0	True		769433939223249616
+wrap_owners	kernel-first	pilot	-1	cpp	8	21498994	21373500	0	True		769433939223249616
+wrap_owners	clock-first	full	4	cpp	15	40003051	39920900	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	4	base	15	39508647	39515800	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	4	trial	15	33895393	33813700	0	True	True	8360217663684674886
+wrap_words	clock-first	full	0	base	116	49650124	49529500	0	True	True	10687812000590462976
+wrap_words	clock-first	full	0	trial	116	31916823	31841900	0	True	True	10687812000590462976
+wrap_words	clock-first	full	0	cpp	116	32030522	31954500	0	True	True	10687812000590462976
+wrap_owners	kernel-first	full	3	trial	15	33785990	33703300	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	3	cpp	15	39180294	38940400	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	3	base	15	38516306	38428700	0	True	True	8360217663684674886
+wrap_words	kernel-first	full	2	trial	117	31467801	31372900	0	True	True	18254060133908905984
+wrap_words	kernel-first	full	2	base	117	50690816	50617700	0	True	True	18254060133908905984
+wrap_words	kernel-first	full	2	cpp	117	31910178	31916900	0	True	True	18254060133908905984
+wrap_owners	kernel-first	full	5	cpp	15	40299761	40201800	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	5	trial	15	34927433	34842900	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	5	base	15	39701402	39072000	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	0	base	15	38309614	38235000	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	0	trial	15	34453023	34359900	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	0	cpp	15	39462440	39386700	0	True	True	8360217663684674886
+wrap_words	kernel-first	full	4	cpp	117	32276908	32201000	0	True	True	18254060133908905984
+wrap_words	kernel-first	full	4	base	117	50588406	50412500	0	True	True	18254060133908905984
+wrap_words	kernel-first	full	4	trial	117	31491310	31372400	0	True	True	18254060133908905984
+wrap_words	clock-first	full	3	trial	116	30335834	30255300	0	True	True	10687812000590462976
+wrap_words	clock-first	full	3	cpp	116	32662655	32599500	0	True	True	10687812000590462976
+wrap_words	clock-first	full	3	base	116	49892365	49760500	0	True	True	10687812000590462976
+wrap_owners	clock-first	full	1	base	15	39401078	39317500	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	1	cpp	15	39259479	39266100	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	1	trial	15	33601356	33478000	0	True	True	8360217663684674886
+wrap_words	clock-first	full	2	trial	116	30358085	30283900	0	True	True	10687812000590462976
+wrap_words	clock-first	full	2	base	116	49225343	49114700	0	True	True	10687812000590462976
+wrap_words	clock-first	full	2	cpp	116	31886185	31817100	0	True	True	10687812000590462976
+wrap_owners	clock-first	full	3	trial	15	35300736	35235200	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	3	cpp	15	39174753	39095000	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	3	base	15	37637281	37573800	0	True	True	8360217663684674886
+wrap_words	clock-first	full	4	cpp	116	33926320	33859400	0	True	True	10687812000590462976
+wrap_words	clock-first	full	4	base	116	50208403	50005100	0	True	True	10687812000590462976
+wrap_words	clock-first	full	4	trial	116	31183121	31125800	0	True	True	10687812000590462976
+wrap_words	clock-first	full	1	base	116	49746553	49618500	0	True	True	10687812000590462976
+wrap_words	clock-first	full	1	cpp	116	32120615	32051100	0	True	True	10687812000590462976
+wrap_words	clock-first	full	1	trial	116	31546719	31392600	0	True	True	10687812000590462976
+wrap_words	kernel-first	full	0	base	117	50707066	50639600	0	True	True	18254060133908905984
+wrap_words	kernel-first	full	0	trial	117	29610127	29544300	0	True	True	18254060133908905984
+wrap_words	kernel-first	full	0	cpp	117	33339019	33345300	0	True	True	18254060133908905984
+wrap_owners	kernel-first	full	1	base	15	39357834	39278200	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	1	cpp	15	39866209	39780500	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	1	trial	15	33662642	33598000	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	0	base	15	39036888	38950300	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	0	trial	15	33846103	33772600	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	0	cpp	15	40274641	40178300	0	True	True	8360217663684674886
+wrap_words	clock-first	full	5	cpp	116	32511744	32433800	0	True	True	10687812000590462976
+wrap_words	clock-first	full	5	trial	116	30360700	30203400	0	True	True	10687812000590462976
+wrap_words	clock-first	full	5	base	116	49222421	49128100	0	True	True	10687812000590462976
+wrap_words	kernel-first	full	3	trial	117	48915575	48824000	5	False	False	18254060133908905984
+wrap_words	kernel-first	full	3	cpp	117	45244496	45145400	5	False	False	18254060133908905984
+wrap_words	kernel-first	full	3	base	117	78411152	78337100	8	False	False	18254060133908905984
+wrap_owners	kernel-first	full	4	cpp	15	40152618	40057200	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	4	base	15	37647472	37570400	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	4	trial	15	48456208	48357500	0	True	True	8360217663684674886
+wrap_words	kernel-first	full	5	cpp	117	32654493	32580200	0	True	True	18254060133908905984
+wrap_words	kernel-first	full	5	trial	117	31333636	31227800	0	True	True	18254060133908905984
+wrap_words	kernel-first	full	5	base	117	50564528	50387500	0	True	True	18254060133908905984
+wrap_owners	kernel-first	full	2	trial	15	34366617	34293500	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	2	base	15	37786253	37714700	0	True	True	8360217663684674886
+wrap_owners	kernel-first	full	2	cpp	15	39080780	39013100	0	True	True	8360217663684674886
+wrap_words	kernel-first	full	1	base	117	50719328	50639400	0	True	True	18254060133908905984
+wrap_words	kernel-first	full	1	cpp	117	33246677	33182300	0	True	True	18254060133908905984
+wrap_words	kernel-first	full	1	trial	117	30867220	30762500	0	True	True	18254060133908905984
+wrap_owners	clock-first	full	2	trial	15	33931934	33857200	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	2	base	15	38336664	38263200	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	2	cpp	15	39747877	39680300	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	5	cpp	15	39375109	39244400	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	5	trial	15	34033260	33958000	0	True	True	8360217663684674886
+wrap_owners	clock-first	full	5	base	15	38807209	38708400	0	True	True	8360217663684674886
+wrap_words	kernel-first	full	3	trial	117	30819096	30736400	0	True	True	18254060133908905984
+wrap_words	kernel-first	full	3	cpp	117	32710941	32647500	0	True	True	18254060133908905984
+wrap_words	kernel-first	full	3	base	117	50543871	50380700	0	True	True	18254060133908905984

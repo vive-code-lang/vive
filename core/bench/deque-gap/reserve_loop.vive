@@ -1,0 +1,62 @@
+import ../../std/sparse_gap.vive
+
+# Reuse existing capacity on most calls. In growth mode, insert a gap before
+# the retained item every 256 iterations and check its final position.
+proc gap_loop in iterations:word growth:word result?:word ok = result err =
+  locals cells:slots<word> state:word i:word count:word cut:word cap:word tag:word
+  slots.init cells 16 else refused
+  set tag 41
+  slots.put cells 0 tag else item
+  set i 0
+  set state 19
+  set result 0
+loop:
+  lt i iterations else finish
+  mul state state 1664525
+  add state state 1013904223
+  shr count state 9
+  and count count 15
+  and cut state 31
+  eq growth 0 -> ask maybe
+maybe:
+  and cap i 255
+  eq cap 0 -> expand ask
+expand:
+  set cut 0
+  slots.capacity cap cells
+  add count cap 1
+ask:
+  call reserve_gap<word> cells count cut -> accepted retained
+accepted:
+  mul result result 33
+  add result result 1
+  jump advance
+retained:
+  mul result result 33
+advance:
+  add i i 1
+  jump loop
+finish:
+  slots.capacity cap cells
+  mul result result 33
+  add result result cap
+  set i 0
+scan:
+  lt i cap else done
+  slots.take cells i tag else miss
+  mul result result 33
+  add result result i
+  add result result tag
+  drop tag
+miss:
+  add i i 1
+  jump scan
+done:
+  drop cells
+  return ok
+item:
+  drop tag
+  drop cells
+refused:
+  return err
+end
