@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.64 - contract revision 66
+
+Core can reverse an initialized interval or one exclusive child. Each resident keeps its original ownership, and a rejected interval leaves the entire buffer intact. Existing programs need no migration. Surface providers keep their word binding interface. [Core VC-005](../../core/spec/SPEC.md#vc-005) · [Executable example](../../core/spec/examples/storage-reverse-range.vive)
+
 ## 0.1-draft.63 - contract revision 65
 
 Core VC-005 and VC-007 allow an ordinary caller to snapshot a visible word field before transferring a record. The path works in `set`, at a checked read-only input, or as the input to a success-only scalar result. When a local record and a byte layout share a name, their qualified extent must be disambiguated. Surface programs keep their current argument syntax and lowering. [Core field reads](../../core/spec/SPEC.md#vc-007) · [Executable example](../../core/spec/examples/scalar-field-snapshot.vive)
@@ -1266,3 +1270,5 @@ Interface review at `ad38ea5329326a1c1d3ad6d9239eae7e026cb2f6`: Reviewed disjoin
 Interface review at `36fcf7a4b4f21ea0eb89d5e94bda7c2223911d9f`: Reviewed disjoint scalar copy and checked mutable-child swap on the preserving source, including the raw C0 types, procedure exits and host-view declarations in IR/Declarations. The paired reference keeps the newer model and Surface provider boundaries.
 
 Interface review at `13806a835d5f8f9cd1884ef40d858ae6d36241e4`: Reviewed checked scalar field snapshots on public contract 64, including record/layout precedence, the two source-located refusals and the retained-owner receiver.
+
+Interface review at `b4e1498bf68b078f86b6c7c0fdf539b2a0c5f4d6`: Reviewed exclusive child lowering, checked interval bounds, owner-preserving permutation proofs, native execution and the field-expression contract retained from 38ae.
