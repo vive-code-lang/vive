@@ -8,8 +8,13 @@ proc utf8_validate in src:bytes valid?:word error?:word ok = valid err = valid e
   bytes.len n src
   set valid 0
 scan:
+  eq valid n -> done first_byte
+first_byte:
+  bytes.load byte src valid else truncated
+  lt byte 128 -> ascii_run classify
+ascii_run:
   sub room n valid
-  lt room 8 -> tail word_block
+  lt room 8 -> ascii word_block
 word_block:
   bytes.read mask src valid u64le else truncated
   and mask mask 0x8080808080808080
@@ -22,8 +27,6 @@ first_high:
   shr skip skip 3
   add valid valid skip
   jump lead
-tail:
-  eq valid n -> done lead
 lead:
   bytes.load byte src valid else truncated
   lt byte 128 -> ascii classify
