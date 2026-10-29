@@ -1,0 +1,15 @@
+# Clone into an existing vector interval
+
+`slice_clone_from<T>` takes a borrowed source slice and an owned destination vector. It validates the destination interval and checks equal lengths before replacing an element. Each visit lends the source item and transfers the original destination item. A provider can update and return that item, including its existing allocation, or settle it and return a replacement. A completed step writes back to the same position. Finishing early leaves every unvisited destination unchanged. The source remains borrowed throughout.
+
+The checker ties each visit to the exact source descriptor, rejects writing through the vector while its own source view is live, and requires the client to settle a visit that holds a mandatory item. The library makes no allocation. A particular clone provider may allocate and fail. This covers a caller-supplied clone operation on a vector interval. Rust also accepts arbitrary mutable subslices and invokes its Clone trait directly. [Implementation](../../std/slice_clone.vive) · [Native ownership client](owners.vive)
+
+At `cfb4102a` through compiler `a8b76574`, the Rust 1.88, reference and native receivers agreed on complete element contents, allocation identity and release histories. The optimized and fatal ASan/UBSan receivers matched Rust on 736 ordinary and 240 allocation-denied histories. Across both sets, 76 completed, 622 refused the range or length, 64 stopped during cloning, and 214 refused during construction. The receivers observed 14,837 original releases. The reference machine agreed on 65 complete histories. Three negative programs failed in both checking and native export. [Rust receiver](stock.rs) · [Replay](check.py)
+
+The clock used `eda45ac8` through `f35ec1b5`, stock Rust 1.88 and Clang++ on a Xeon Platinum 8573C. Each of 48 cells admitted all eight balanced pairs, across 1,164 processes and 396 pilots. The minimum admitted child CPU/wall ratio was 0.9982 with zero parked sibling ticks. Source construction, destination initialization and final destruction are outside each timed call. The measured replacements include the provider's allocation and disposal. [All cells and paired quartiles](results/elapsed.tsv)
+
+| Full destination, first layout | Vive | Rust | Clang++ |
+| --- | ---: | ---: | ---: |
+| 65,536 words | 14.23 µs | 11.05 µs | 11.13 µs |
+| Reuse 4,096 boxes | 7.83 µs | 3.51 µs | 3.49 µs |
+| Replace 4,096 boxes | 32.65 µs | 35.87 µs | 39.39 µs |
