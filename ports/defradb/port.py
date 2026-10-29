@@ -131,6 +131,7 @@ def install_native_query(checkout: Path, core: Path) -> None:
     selection = query / "src/planner/index_selection"
     shutil.copyfile(HERE / "index_ranker/binding.rs", selection / "vive_index_ranker_binding.rs")
     subprocess.run(["git", "apply", HERE / "index_ranker/upstream.patch"], cwd=checkout, check=True)
+    subprocess.run(["git", "apply", HERE / "index_order_prefix/upstream.patch"], cwd=checkout, check=True)
     runtime = core / "runtime"
     objects = []
     for source in [*sources, runtime / "runtime.c"]:
