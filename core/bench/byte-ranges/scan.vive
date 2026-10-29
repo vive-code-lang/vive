@@ -69,3 +69,62 @@ observed:
   call scan_summary a b left value status result ?
   return ok
 end
+
+proc observe_bounded in data:mutbytes a:word b:word read_stop:word write_stop:word interior:word result?:word ok = result err =
+  locals value:word reason:word
+  set value 233
+  eq interior 0 -> head store
+head:
+  lt a read_stop else read_done
+  bytes.load value data a else bad_read
+store:
+  bytes.store data b value else bad_write
+  add b 1 b
+  add a a 1
+  lt b write_stop -> head write_done
+read_done:
+  set reason 0
+  jump observed
+write_done:
+  set reason 1
+  jump observed
+bad_read:
+  set reason 2
+  jump observed
+bad_write:
+  set reason 3
+observed:
+  call scan_summary a b reason value 0 result ?
+  return ok
+end
+
+private proc copy_slices in src:bytes dst:mutbytes n:word result?:word ok = result err =
+  locals i:word j:word value:word
+  set i 0
+  set j 0
+head:
+  lt i n else done
+  bytes.load value src i ?
+  bytes.store dst j value ?
+  add i i 1
+  add j j 1
+  lt j n -> head done
+done:
+  set result j
+  return ok
+end
+
+# Both transfer forms occur in one native unit. The same-view call must still
+# propagate the first byte; split siblings inherit the admitted separation.
+proc copy_or_propagate in data:mutbytes width:word mode:word result?:word ok = result err =
+  locals i:word j:word
+  eq mode 0 -> split propagate
+split:
+  call copy_slices data[0,width] data[width,width] width result ?
+  return ok
+propagate:
+  set i 0
+  set j 1
+  call observe_bounded data i j width width 0 result ?
+  return ok
+end
