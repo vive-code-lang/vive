@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.57",
-  "contract_revision": 56,
+  "edition": "0.1-draft.60",
+  "contract_revision": 59,
   "passed": true,
-  "git_base": "64c40a5e17967067126bb8143ea616497975cce9",
-  "reviewed_core_revision": "64c40a5e17967067126bb8143ea616497975cce9",
+  "git_base": "d10ef45f9ca86c86a82aec2cd6e97c841c2503dd",
+  "reviewed_core_revision": "3faf84c28a2449b99ab4c7b87533b4c60abb44b5",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -123,7 +123,9 @@
     "core/bench/utf8/projected-open.vive",
     "core/bench/utf8/projected-read.vive",
     "core/bench/utf8/raw-view.vive",
-    "core/bench/utf8/raw-view.vive"
+    "core/bench/utf8/raw-view.vive",
+    "core/bench/byte-inputs/aliases.vive",
+    "core/spec/examples/immutable-byte-literal-write.vive"
   ],
   "fixtures": [
     {
@@ -833,6 +835,18 @@
       "profile": "rust-values",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "quoted-byte-call",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "quoted-byte-write",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -882,8 +896,8 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "Ubuntu clang version 18.1.3 (1ubuntu1)",
-    "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
+    "c": "cc (GCC) 14.2.1 20240910",
+    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",
   "borrowed_rust_reference": "271 borrowed Rust frames\n271 reference frames\n2 full-width Rust and 3 native C counter frames",

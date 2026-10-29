@@ -17,6 +17,20 @@ RESULTS = ROOT / 'docs/spec/results/lexical-public'
 
 
 class LexicalPublic(unittest.TestCase):
+    def test_latest_native_backend_preserves_public_receiver_receipts(self):
+        data = json.loads((RESULTS / 'backend-replay.json').read_text())
+        self.assertEqual(data['status'], 'passed')
+        self.assertRegex(data['source_and_tools'], r'^[0-9a-f]{40}$')
+        runs = expand(json.loads((ROOT / data['runtime_base']).read_text()))
+        self.assertEqual([r['profile'] for r in data['profiles']], ['selector', 'explicit', 'edits'])
+        for row in data['profiles']:
+            run = runs[row['profile']]
+            run.update(source_revision=data['source_and_tools'], core_tools_built_from=data['source_and_tools'])
+            if row['profile'] == 'edits': edits(run, public_source=True)
+            else: validate(run, source='selector' if row['profile'] == 'selector' else 'explicit-exits', public_source=True)
+            self.assertEqual(row['emitted_c_equal_bytes'], {c['label'].removesuffix('-export'): c['stdout_bytes']
+                for c in run['commands'] if c['label'].endswith('-export')})
+
     def test_reconciled_core_tools_preserve_public_and_legacy_observations(self):
         data = json.loads((RESULTS / 'reconciled.json').read_text())
         self.assertEqual(data['status'], 'passed')

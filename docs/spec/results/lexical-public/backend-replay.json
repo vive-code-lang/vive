@@ -1,0 +1,46 @@
+{
+  "status": "passed",
+  "source_and_tools": "2444a087b96ac1ef5f4367668a60487edae24f2e",
+  "runtime_base": "docs/spec/results/lexical-public/runtime.json",
+  "profiles": [
+    {
+      "profile": "selector",
+      "emitted_c_equal_bytes": {
+        "baseline": 15929,
+        "hand-core": 15839,
+        "late-refuses": 15994,
+        "mislabel-retirement": 15929,
+        "pending-refuses": 15994,
+        "ready-refuses": 15994,
+        "retired-refuses": 15986,
+        "write-before-target-validation": 16305
+      }
+    },
+    {
+      "profile": "explicit",
+      "emitted_c_equal_bytes": {
+        "baseline": 15929,
+        "hand-core": 15839,
+        "late-refuses": 15994,
+        "mislabel-retirement": 15929,
+        "pending-refuses": 15994,
+        "ready-refuses": 15994,
+        "retired-refuses": 15986,
+        "write-before-target-validation": 16305
+      }
+    },
+    {
+      "profile": "edits",
+      "emitted_c_equal_bytes": {
+        "ambient-input": 16646,
+        "baseline": 16585,
+        "rename-repaired": 16585,
+        "reorder-fresh": 16585,
+        "reorder-stale": 16585,
+        "retained-handled": 16715,
+        "swap-source-outputs": 16585
+      }
+    }
+  ],
+  "limits": "Actual fresh matching-tool native replay after shared table cache, scalar-call counted loops and signature/import extraction through2364e4d1. Full normalized public CLI/query/context/reference/native receipts match the base except source/tool pins. All23 C files match the preceding462e9907 replay byte for byte. No new standalone public-tool corpus or legacy run is claimed here; broad conformance is retained separately."
+}
