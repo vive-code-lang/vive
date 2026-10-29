@@ -31,6 +31,7 @@ import Vive.ComputabilityLimit
 import Vive.Deadlock.Effects
 import Vive.Values.FiniteWorker.Captures
 import Vive.Values.Reference.FiniteWorker
+import Vive.Values.Reference.WorkerCaptures
 import Vive.Executable
 import Vive.Frame
 import Vive.HostC
