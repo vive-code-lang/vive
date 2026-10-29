@@ -22,78 +22,39 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**Latest published checkpoint: `5114fe40`. Public nested admission is still
-closed. Continue autonomously; this checkpoint is not a stopping instruction.**
+Core returned both paired references, manifest/CHANGES and atlas/reader paths at
+published `cc1dad12` (D57/C56). Its exact immutable-byte descriptor rule and
+reviewed `64c40a5e` inventory are integrated without changing Core implementation.
+The four local receiver commits are reconciled with that publication.
 
-- Core owns both paired specs/HTML, compatibility/CHANGES and atlas/reader paths
-  for its immutable-bytes descriptor edition. Do not edit or rebuild those paths
-  until the board handback. Preserve D56/C55 and the reviewed `663bb0b0` inventory
-  unless an incoming coordinated edition supersedes them. Core implementation
-  remains with Jeff.
-- The [integration guide](tests/operations/settlement/nested/source/integration/README.md)
-  records shared parsing and `modules.load(..., experimental_nested=True)`.
-  Existing flat programs keep their contract and diagnostics. The default CLI,
-  imported private units and owning host routes remain closed to the extension.
-- Matching source/tools `88b9bc2a` qualify five internal module/native profiles.
-  Fresh provider edits and forced exits at `1929b02b` preserve 24 query/check
-  receipts, eight source refusals, and 30 Reference/180 native observations plus
-  14/14 policy controls. See `docs/spec/results/surface-nested-module-*.json`.
-  The full suite passed 559 tests; seven later provider-scope checks also pass.
-- Complete scoped source factors remain 2.24x inferred, 1.81x explicit, 2.16x
-  generation and 2.10x ambient at their recorded revisions. Whole-agent and
-  aggregate gates remain open. Keep improving beyond these small examples;
-  paid authoring trials remain stopped.
+**Next: implement and qualify bounded nested admission through normal tools.**
+The [admission proposal](tests/operations/settlement/nested/source/integration/ADMISSION.md)
+and seven-case public corpus are frozen. Normal receivers now cover settlement,
+generation/ambient roots, forced exits, literal/exchange, named ordering and
+provider edits/repairs. Closed preflights stop at actual `S_BODY_SCOPE`; positive
+normal-route qualification is still unrun. All 579 unit tests and paired static
+checks passed before reconciliation. Publish no admission claim until fresh
+public receipts and the coordinated paired edition are complete. Preserve old
+five positives, 26 source refusals and 18 module refusals.
 
-**Continue here:** the [admission proposal](tests/operations/settlement/nested/source/integration/ADMISSION.md)
-and seven-case public corpus are committed at `572106c7`. The normal-tool receiver
-is prepared separately. Its `--closed` run at matching source/tools `fdceb54a`
-confirmed seven actual provider queries and seven normal-CLI rejections. This is
-not public admission or a native result. The positive-admission branch, including
-new context and closed import/edit routes, is still unrun. Do not enable default
-admission without its actual public receipts and coordinated paired edition.
+Internal modules remain qualified at `88b9bc2a` and `1929b02b`. Review fixes and
+semantic-field context are in `766ee097` and `40234e01`; the bounded read-only
+Opus review is complete. Provider-order holdouts at `6cb751de` distinguish fresh
+emission from stale type-correct Core. Do not reuse or relabel these receipts as
+public-tool evidence. Exact command routes are in the admission guide.
 
-The bounded read-only Opus 5.5 max review is complete. Independent reproductions
-and rejected advice are recorded in the [review disposition](tests/operations/settlement/nested/source/integration/REVIEW.md).
-Fixes `766ee097` and `40234e01` preserve flat diagnostics, validate nested terminal
-syntax before provider lookup, count generated identity returns, clarify the
-32-level depth limit and expose semantic result fields in context. All 567 tests
-and paired static checks pass. The proposed public receiver requires those fields;
-its positive branch remains unrun. Continue fresh-provider private-callee/order
-controls and normal-route receiver preparation while Core holds the shared paths.
-Keep Discord collection healthy, process and acknowledge broadcasts, and notify
-every successful push.
+Core confirmed both [whole-operation](../docs/research/operation-composition.md)
+refusals should stand. A later acknowledgement needs an explicit staged-call
+input; heterogeneous live resource frames cannot rejoin before their obligations
+agree. Current Core has no general stored linear-frame sum or captured region.
+Prepare an explicit staged client after the bounded admission slice; Core offered
+to exercise its actual roles/labels. Diagnostic replay at `ad5db659` identifies
+typed differences and the earlier return. No whole-client outcome has run.
 
-The fresh-provider holdout is now qualified at matching source/tools `6cb751de`:
-4 Reference/12 native fresh observations, 1/3 deliberately stale observations,
-and two private-issuer refusals. A same-typed argument reorder keeps stale Core
-type-correct while swapping values; fresh module emission preserves the frozen
-expected values. See [the provider-order guide](tests/operations/settlement/nested/source/integration/PROVIDER-ORDER.md).
-This does not bind cached output to dependencies or admit public nesting.
-
-The settlement native receiver has a normal-CLI-only route in `2f97d5c8`.
-Its actual closed preflight stopped at `S_BODY_SCOPE` before native execution.
-There is no internal-loader fallback and no positive public qualification yet.
-See the admission guide for flags and the remaining receiver routes.
-
-The next larger [whole-operation holdout](../docs/research/operation-composition.md)
-is frozen at `49f5d8fa`. Matching `a99a3189` tools record four real provider queries
-and four intended refusals: an absent later receipt cannot become an input, and
-an explicit retained-input wrapper still cannot flatten unequal resource outcomes.
-The four desired whole-client paths are not executed yet. Keep this follow-up
-separate from bounded nested admission; do not weaken the current frame rule.
-
-Experimental frame mismatches now identify typed role differences, their exact
-anchors and the earlier return location (`ad5db659`). The actual four-query replay
-preserves every query/refusal and retains those details. Full 574 tests and static
-spec checks pass at implementation; five subsequent diagnostic/evidence checks
-pass. This helps locate a conflict, without inventing a cleanup repair or claiming
-a measured agent-cost improvement.
-
-After handback, review the incoming Core edition, apply the Surface-only rule
-and companion compatibility explanation, qualify normal CLI/context/emission
-and independent native receivers, then rebuild paired references. No automatic
-Core source-lock refresh follows from Surface changes. Continue larger useful
-clients and complete context accounting afterward.
+Continue improving complete source/context cost beyond local 2x examples.
+Aggregate and whole-agent gates remain open; paid authoring trials stay stopped.
+Process and acknowledge Discord broadcasts, keep its REST collector healthy,
+and send a verified notification immediately after every successful push.
 
 ## Historical checkpoints
 

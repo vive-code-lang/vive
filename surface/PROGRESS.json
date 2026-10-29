@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "nested-admission-reviewed-awaiting-paired-handoff",
-    "summary": "Internal nested modules are qualified; independent review counterexamples now repair terminal syntax, complete work-limit diagnostics and semantic result-field context. Public CLI admission remains closed until its own receipts and coordinated paired edition.",
+    "status": "nested-admission-normal-route-qualification-next",
+    "summary": "D57/C56 handback integrated; normal CLI receiver routes prepared. Implement and qualify bounded nesting before publishing its paired admission edition.",
     "paths": [
       "surface/compiler/operation_trees.py",
       "surface/tests/operations/settlement",
@@ -305,11 +305,11 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Preserve Core ownership of paired references and atlas until explicit handback; process board updates",
-      "Prepare actual public-route native receivers; retain same-path provider-order and private-callee holdouts",
-      "After handback, qualify normal CLI/context/emission/Core/native paths and publish a coordinated paired edition",
-      "Continue larger useful clients and complete source/context measurements beyond local factors; paid authoring stays stopped",
-      "Evaluate complete-operation incoming roles and heterogeneous linear outcomes without weakening current refusals; coordinate any Core representation"
+      "Implement bounded normal CLI nesting with unchanged host/import boundaries",
+      "Run frozen normal-tool corpus and independent native receivers at matching committed source/tools",
+      "Update paired references after actual qualification; preserve incoming exact-descriptor rules and reviewed source inventory",
+      "Develop explicit staged whole-operation client with Core guidance; keep both existing refusals",
+      "Continue complete source/context accounting and Discord coordination"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -634,6 +634,24 @@
       "full_unit_tests_at_implementation": 574,
       "subsequent_boundary_and_diagnostic_checks": 5,
       "limits": "Experimental mismatch details only; public nesting and whole-client outcomes remain closed"
+    },
+    "public_receiver_preparation": {
+      "revisions": [
+        "829a0e33",
+        "95c74f45",
+        "fe2020f1",
+        "4c93ccb9"
+      ],
+      "full_unit_tests": 579,
+      "closed_preflights": "Actual normal CLI rejects S_BODY_SCOPE before native execution",
+      "positive_qualification": false
+    },
+    "paired_handback": {
+      "publication": "cc1dad12",
+      "edition": "0.1-draft.57",
+      "contract": 56,
+      "source_review": "64c40a5e",
+      "shared_paths": "returned to Surface for nested admission edition"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
