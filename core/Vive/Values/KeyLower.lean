@@ -189,12 +189,16 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
 /-- Check the source once. A closed graph of ordinary concrete procedures
     keeps its lexical identities, checked slots, PCs and unwind lists when
     every instruction survives specialization. Discovery orders its workers. -/
-def withSourceLowering (source : Program) (finish : Checked → (String → Result Checked) → α) : Result α := do
+def withSourceLowering (source : Program) (finish : Checked → (String → Result Checked) → α)
+    (multipleEntries := false) : Result α := do
   let checked ← check source
-  return finish checked fun entry => do
-    let all ← concreteInstances checked entry
-    if let some graph ← sourceGraph? checked all then return graph
+  let lowerWith := fun (discover : String → Result (List ProcInstance))
+      (admitGraph : List ProcInstance → Result (Option Checked)) => finish checked fun entry => do
+    let all ← discover entry
+    if let some graph ← admitGraph all then return graph
     lowerInstances checked entry all false
+  return if multipleEntries then KeyLower.withSourceGraphs checked lowerWith
+    else lowerWith (concreteInstances checked) (sourceGraph? checked)
 
 def prepareSourceLowering (source : Program) : Result (String → Result Checked) :=
   withSourceLowering source fun _ lower => lower
