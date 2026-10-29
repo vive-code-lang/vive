@@ -1237,4 +1237,4 @@ Interface review at `8022b5b9206725efc42aca2b357c276ed6cd6d88`: paired typed sli
 
 Core's VC-016 table rows accept an explicit big-endian quoted entry. The decoded bytes fill the table's declared width and select an ordinary word value. Surface S0 uses its existing word-call interface. The implementation review is at `4fefaeb584858fc362319cafdb67853cfd803003`. [Core literal tables](../../core/spec/SPEC.md#vc-016)
 
-Interface review at `178060dd1d61ea48ae7b4f3f968c195e712ca2ee`: Reviewed ordinary Core word-result lowering, the existing scalar checker and reference/native call edges. Surface scalar lowering keeps the existing call ABI.
+Interface review at `2a0ff3db2a4bb6cc713eefed182a1c4cc6eff404`: Reviewed ordinary Core word-result lowering, the existing scalar checker and reference/native call edges. Surface scalar lowering keeps the existing call ABI.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "178060dd1d61ea48ae7b4f3f968c195e712ca2ee",
+  "reviewed_commit": "2a0ff3db2a4bb6cc713eefed182a1c4cc6eff404",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
