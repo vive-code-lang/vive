@@ -36,6 +36,11 @@ import Vive.Values.ByteRanges.NativeWordBounds
 
 import Vive.Values.FloatFamilyProof
 import Vive.Values.Optimize.MaskedRotateProof
+import Vive.Values.Optimize.WordCircuit.Proof
+import Vive.Values.Reference.ReleaseProof
+import Vive.Values.Reference.ReturnInventory
+import Vive.Values.Reference.FrameOccupancy.Certificate
+import Vive.Values.Reference.FrameOccupancy.Return
 
 /-! The full Core library builds these standalone proofs, and `Audit.lean`
 checks the axioms they use. -/

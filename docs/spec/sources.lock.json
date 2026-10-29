@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3faf84c28a2449b99ab4c7b87533b4c60abb44b5",
+  "reviewed_commit": "9ac1030644416e7f5cbe91850700712521eeb0e3",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -388,6 +388,9 @@
       "path": "core/Vive/Values/Declarations.lean"
     },
     {
+      "path": "core/Vive/Values/Declarations/Projection.lean"
+    },
+    {
       "path": "core/tools/declarations.lean"
     },
     {
@@ -521,6 +524,9 @@
     },
     {
       "path": "core/Vive/Values/ByteLayout.lean"
+    },
+    {
+      "path": "core/Vive/Values/ByteFields.lean"
     },
     {
       "path": "core/Vive/Values/CopyBytes.lean"
@@ -1013,7 +1019,25 @@
     },
     {
       "path": "core/Vive/Values/WordDemandBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/ForeignWorker.lean"
+    },
+    {
+      "path": "core/bench/foreign/readonly-view/views.vive"
+    },
+    {
+      "path": "core/bench/foreign/readonly-view/frontend.lean"
+    },
+    {
+      "path": "core/bench/foreign/readonly-view/native.c"
+    },
+    {
+      "path": "core/bench/foreign/readonly-view/capture.c"
+    },
+    {
+      "path": "core/bench/foreign/readonly-view/check.py"
     }
   ],
-  "review_reason": "Reviewed scalar-only calls in CountedAccess preserving actual-slot writes and failure prefixes; extracted ByteRanges.separateArgs and C signatures retain definitions and host imports. Reviewed PreparedTables source-local lazy cache, duplicate-origin fallback, name-independent failure eligibility, unchanged per-root foreign admission and single-export fallback. Added CSignatures inventory; no Surface grammar/custody/host admission change."
+  "review_reason": "Reviewed private synchronous C reads on the published buffer checker and the corrected scalar append and sparse storage sources. Byte inputs stay live on both exits. Native code passes the original pointer and length. Declaring-module grants and local concurrency checks limit where the call can run. Bounds, retention, mutation and unwinding remain provider obligations."
 }

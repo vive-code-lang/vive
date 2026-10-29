@@ -1,0 +1,35 @@
+import storage
+
+private proc transform in value:word ok = err =
+  tabulate u32 256
+  locals high:word
+  shl high value 13
+  xor value value high
+  return ok
+end
+
+proc fold in data:mutbytes stop:word state:word out?:word ok = out err =
+  locals at:word octet:word key:word
+  set at 0
+  set octet 0
+  set key 0
+scan:
+  lt at stop -> read done
+read:
+  bytes.load octet data at else short
+  xor key state octet
+  and key key 255
+  call transform key ?
+  shr state state 8
+  xor state key state
+  add at at 1
+  jump scan
+done:
+  xor out state octet
+  xor out out key
+  return ok
+short:
+  and key state 255
+  bytes.store data 0 key ?
+  return err
+end

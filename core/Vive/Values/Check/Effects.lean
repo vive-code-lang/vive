@@ -1,4 +1,4 @@
-import Vive.Values.Check.Resolve
+import Vive.Values.Check.Arguments
 
 /-! Ownership requirements and outgoing slot states for an instruction or return. -/
 namespace Vive.Values
@@ -164,12 +164,16 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .swap buf left right => unchanged do need buf; word left; word right; pure s
   | .copyWithin buf first stop dest => unchanged do
     need buf; word first; word stop; word dest; pure s
+  | .extendWithin buf first stop => unchanged do
+    need buf; word first; word stop; pure s
+  | .appendSlice buf src => unchanged do need buf; read src; pure s
   | .releaseEmpty src => unchanged do need src; pure (mark s src false)
   | .shas cells idx => unchanged do read cells; word idx; pure s
   | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
   | .stake cells idx elem => unchanged do
     need cells; word idx; requireState d s elem false; pure (mark s elem true)
   | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
+  | .smoveWithin table first stop dest => unchanged do need table; word first; word stop; word dest; pure s
   | .hashRef dst key => unchanged do fresh dst; read key; pure (mark s dst true)
   | .hash dst key => unchanged do fresh dst; need key; pure (mark s dst true)
   | .equal a b => unchanged do need a; need b; pure s

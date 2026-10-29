@@ -94,10 +94,10 @@ private proc close_buffer in buffer:RealTextBuffer ok - err -
   return ok
 end
 
-proc realtext_header in job:word default_text:bytes max:word invalid:word nomem:word result?:word ok = result err =
+proc realtext_header in job:word max:word invalid:word nomem:word result?:word ok = result err =
   locals made?:word duration?:word effect?:word handle:word buffer:RealTextBuffer status?:word code:word
   call stream job made ?
-  call realtext_clock default_text max duration effect ?
+  call realtext_clock "60" max duration effect ?
   call scan_state effect ?
   call reader job ?
   eq made 0 -> allocation start

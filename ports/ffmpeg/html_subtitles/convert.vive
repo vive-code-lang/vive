@@ -1,0 +1,327 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ./font.vive
+import ../../../core/std/byte_ranges.vive
+import ../../../core/std/byte_search.vive
+
+private foreign trusted nounwind proc peek c ff_vive_html_peek in job:word at:word value?:word ok = value err =
+private foreign trusted nounwind proc character c ff_vive_html_character in job:word value:word ok = err =
+private foreign trusted nounwind proc output c ff_vive_html_output in job:word kind:word value:word offset:word ok = err =
+private foreign trusted nounwind noescape proc color c ff_vive_html_color in job:word tail:bytes size:word rgb?:word ok = rgb err =
+private foreign trusted nounwind proc available c ff_vive_html_available in job:word used?:word ok = used err =
+private foreign trusted nounwind proc out_byte c ff_vive_html_out_byte in job:word at:word value?:word ok = value err =
+private foreign trusted nounwind proc shorten c ff_vive_html_shorten in job:word at:word ok = err =
+
+private proc trim_spaces in job:word n:word ok = err =
+  locals i:word c?:word
+loop: lt 0 n else done
+  sub i n 1
+  call out_byte job i c ?
+  eq c 32 else done
+  call shorten job i ?
+  set n i
+  drop c
+  jump loop
+done: return ok
+end
+
+private proc finish in job:word ok = err =
+  locals n?:word at:word c?:word
+  call available job n ?
+loop: le 2 n else trim
+  sub at n 1
+  call out_byte job at c ?
+  eq c 78 else trim
+  drop c
+  sub at n 2
+  call out_byte job at c ?
+  eq c 92 else trim
+  set n at
+  drop c
+  jump loop
+trim: call shorten job n ?
+  call trim_spaces job n ?
+  return ok
+end
+
+# Stack entries hold the active face (128 bytes), size and RGB state. Only
+# a font push copies an entry. Formatting and logging borrow the live AVBPrint.
+private proc open_font in job:word stack:mutbytes depth:word params:bytes n:word max:word ok = err =
+  locals old:word dst:word i:word at:word off:word j:word c:word next?:word kind?:word start?:word count?:word number?:word rgb?:word
+  mul old depth 136
+  add dst old 136
+  call byte_move stack old dst 136 ?
+  set i 0
+loop: lt i n else done
+  sub j n i
+  call html_attr params[i,j] max next kind start count number ?
+  add off i start
+  eq kind 1 -> size test_color
+size: add at dst 128
+  bytes.write stack at u32le number ?
+  call output job 2 number 0 ?
+  jump advance
+test_color: eq kind 2 -> parse test_face
+parse: sub at n off
+  add at at 1
+  call color job params[off,at] count rgb -> set_color advance
+set_color: add at dst 132
+  or c rgb 0xff000000
+  bytes.write stack at u32le c ?
+  call output job 4 rgb 0 ?
+  drop rgb
+  jump advance
+test_face: eq kind 3 else advance
+  set j 0
+face: lt j count else end_face
+  add at off j
+  bytes.load c params at ?
+  add at dst j
+  bytes.store stack at c ?
+  add j j 1
+  jump face
+end_face: add at dst count
+  bytes.store stack at 0 ?
+  call output job 6 0 dst ?
+advance: add i i next
+  drop next
+  drop kind
+  drop start
+  drop count
+  drop number
+  jump loop
+done: return ok
+end
+
+private proc close_font in job:word stack:bytes depth:word ok = err =
+  locals cur:word last:word at:word n?:word m?:word size:word prior:word rgb:word prior_rgb:word flags?:word t:word
+  mul cur depth 136
+  sub last cur 136
+  call byte_find stack[cur,128] 0 0 n ?
+  call byte_find stack[last,128] 0 0 m ?
+  add at cur 128
+  bytes.read size stack at u32le ?
+  add at last 128
+  bytes.read prior stack at u32le ?
+  add at cur 132
+  bytes.read rgb stack at u32le ?
+  add at last 132
+  bytes.read prior_rgb stack at u32le ?
+  call html_restore stack[cur,n] stack[last,m] size prior rgb prior_rgb flags ?
+  and t flags 1
+  eq t 0 -> prior_size reset_size
+reset_size: call output job 3 0 0 ?
+prior_size: and t flags 2
+  eq t 0 -> reset_color restore_size
+restore_size: call output job 8 prior 0 ?
+reset_color: and t flags 4
+  eq t 0 -> prior_color clear_color
+clear_color: call output job 5 0 0 ?
+prior_color: and t flags 8
+  eq t 0 -> reset_face restore_color
+restore_color: and t prior_rgb 0xffffff
+  call output job 4 t 0 ?
+reset_face: and t flags 16
+  eq t 0 -> prior_face clear_face
+clear_face: call output job 7 0 0 ?
+prior_face: and t flags 32
+  eq t 0 else restore_face
+  return ok
+restore_face: call output job 6 0 last ?
+  return ok
+end
+
+# FFmpeg snapshots at most 127 tag bytes before invoking external callbacks.
+# The name is split at its first space so the public warning retains its %s.
+private proc tag in job:word pos:word buf:mutbytes stack:mutbytes depth:word max:word ok = err =
+  locals at:word base:word i:word len:word end:word first:word name:word param:word width:word c?:word b:word likely:word closing:word lower:word word4:word tmp:word
+  set likely 1
+less: add at pos 1
+  call peek job at c ?
+  eq c 60 else slash
+  call character job 60 ?
+  set pos at
+  set likely 0
+  drop c
+  jump less
+slash: select.eq closing c 47 1 0
+  eq closing 0 -> begin close
+close: set likely 1
+begin: add base at closing
+  set i 0
+  drop c
+scan: lt i 128 else raw
+  add at base i
+  call peek job at c ?
+  eq c 0 -> raw nested
+nested: eq c 60 -> raw terminator
+terminator: eq c 62 -> scanned more
+more: bytes.store buf i c ?
+  add i i 1
+  drop c
+  jump scan
+scanned: bytes.store buf i 0 ?
+  set end at
+  set len i
+  set first 0
+blanks: lt first len else classify_empty
+  bytes.load b buf first ?
+  eq b 32 else name_begin
+  set likely 0
+  add first first 1
+  jump blanks
+classify_empty: set name first
+  set param first
+  jump classify
+name_begin: set name first
+name_loop: lt name len else no_param
+  bytes.load b buf name ?
+  eq b 32 -> params allowed
+allowed: sub tmp b 48
+  lt tmp 10 -> next_char letters
+letters: or lower b 32
+  sub tmp lower 97
+  lt tmp 26 -> next_char underscore
+underscore: eq b 95 -> next_char opt_slash
+opt_slash: eq b 47 -> next_char unlikely
+unlikely: set likely 0
+next_char: add name name 1
+  jump name_loop
+params: bytes.store buf name 0 ?
+  add param name 1
+  jump classify
+no_param: set param len
+classify: sub width name first
+  eq width 4 -> maybe_font single
+maybe_font: bytes.read word4 buf first u32be ?
+  or word4 word4 0x20202020
+  eq word4 0x666f6e74 else unknown
+  eq closing 0 -> push pop
+push: lt depth 15 else eaten
+  sub tmp len param
+  add width tmp 1
+  call open_font job stack depth buf[param,width] tmp max ?
+  add depth depth 1
+  jump eaten
+pop: lt 0 depth else eaten
+  call close_font job stack depth ?
+  sub depth depth 1
+  jump eaten
+single: eq width 1 else br
+  bytes.load lower buf first ?
+  or lower lower 32
+  eq lower 98 -> style italic
+italic: eq lower 105 -> style strike
+strike: eq lower 115 -> style under
+under: eq lower 117 else unknown
+style: shl tmp closing 8
+  or tmp lower tmp
+  call output job 9 tmp 0 ?
+  jump eaten
+br: eq width 2 -> br_name br_slash
+br_slash: eq width 3 else unknown
+  add tmp first 2
+  bytes.load tmp buf tmp ?
+  eq tmp 47 else unknown
+br_name: bytes.read tmp buf first u16be ?
+  or tmp tmp 0x2020
+  eq tmp 0x6272 else unknown
+  call output job 1 0 0 ?
+  jump eaten
+unknown: eq likely 0 -> raw warning
+warning: eq closing 0 else eaten
+  add tmp width 1
+  call output job 10 0 first ?
+eaten: set pos end
+  return ok
+raw: call character job 60 ?
+  return ok
+end
+
+private proc brace in job:word pos:word align:word missing:word ok = err =
+  locals at:word second?:word third?:word c?:word colon_byte?:word look?:word t:word
+  add at pos 1
+  call peek job at second ?
+  eq second 92 -> an candidate
+an: add at pos 2
+  call peek job at third ?
+  eq third 97 else candidate
+  add at pos 3
+  call peek job at c ?
+  eq c 110 else candidate
+  drop c
+  add at pos 4
+  call peek job at c ?
+  sub t c 48
+  lt t 10 else candidate
+  drop c
+  add at pos 5
+  call peek job at c ?
+  eq c 125 else candidate
+  add align align 1
+candidate: eq missing 0 else raw
+  eq second 92 -> effect letter
+effect: eq align 1 -> raw find
+letter: or t second 32
+  eq t 99 -> colon font
+font: eq t 102 -> colon italic
+italic: eq t 115 -> colon y
+y: eq t 121 -> colon o
+o: eq second 111 -> colon p
+p: eq second 80 else raw
+colon: add at pos 2
+  call peek job at colon_byte ?
+  eq colon_byte 58 else raw
+find: add at pos 2
+scan: call peek job at look ?
+  eq look 125 -> eaten nonzero
+nonzero: eq look 0 -> absent next
+next: add at at 1
+  drop look
+  jump scan
+absent: set missing 1
+raw: call character job 123 ?
+  return ok
+eaten: set pos at
+  return ok
+end
+
+proc html_convert in job:word tagbuf:mutbytes fonts:mutbytes max:word ok = err =
+  locals pos:word line:word align:word missing:word depth:word i:word c?:word used?:word
+  call byte_fill fonts 0 136 0 ?
+  set pos 0
+  set line 1
+  set align 0
+  set missing 0
+  set depth 0
+loop: call peek job pos c ?
+  eq c 0 -> done cr
+cr: eq c 13 -> step lf
+lf: eq c 10 -> newline space
+newline: eq line 1 -> done trim
+trim: call available job used -> spaces write_break
+spaces: call trim_spaces job used ?
+  drop used
+write_break: call output job 1 0 0 ?
+  set line 1
+  jump step
+space: eq c 32 -> blank test_brace
+blank: eq line 1 -> step literal
+test_brace: eq c 123 -> open test_tag
+open: call brace job pos align missing ?
+  jump observed
+test_tag: eq c 60 -> handle literal
+handle: call tag job pos tagbuf fonts depth max ?
+  jump observed
+literal: call character job c ?
+observed: drop c
+  call peek job pos c ?
+  eq c 32 -> step after_cr
+after_cr: eq c 13 -> step after_lf
+after_lf: eq c 10 -> step written
+written: set line 0
+step: add pos pos 1
+  drop c
+  jump loop
+done: call finish job ?
+  return ok
+end

@@ -58,6 +58,10 @@ private def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) :
   | .buffer cap live | .reference (.buffer cap live) => return (cap, live)
   | _ => throw "reference: expected buffer"
 
+private def readScalarSlice (slots : Slots) (i : Nat) : Result (Subarray Value) := do
+  let .slice values lo hi ← liveAt slots i | throw "reference: expected a scalar slice"
+  return values.toSubarray lo hi
+
 private def readCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
   let .compact cap state ← liveAt slots i | throw "reference: expected compaction cursor"
   return (cap, state)
@@ -108,18 +112,63 @@ private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memo
     let allowed := mem.held + n ≤ policy.maxElements && policy.denyAttempt != some mem.attempts
     (allowed, { mem with attempts := mem.attempts + 1, held := if allowed then mem.held + n else mem.held })
 
-/-- Recursive destruction mirrors the specified reverse declaration/index order
-    without relying on the C layout or on raw bits left after a move. -/
-partial def release (v : Value) (mem : Memory) : Memory :=
+open Compaction in
+private theorem unreadMemberSize {α} [SizeOf α] {x : α} (u : Unread α) (h : x ∈ u.toList) :
+    sizeOf x < sizeOf u := by
+  rw [← Unread.ofList_toList u] at *
+  generalize u.toList = xs at *
+  simp only [Unread.toList_ofList] at h
+  induction xs with
+  | nil => simp at h
+  | cons y ys ih =>
+    have step : sizeOf y < sizeOf (Unread.ofList (y :: ys)) ∧
+        sizeOf (Unread.ofList ys) < sizeOf (Unread.ofList (y :: ys)) := by
+      change _ < sizeOf (Unread.cons y (Unread.ofList ys)) ∧
+        _ < sizeOf (Unread.cons y (Unread.ofList ys))
+      cases Unread.ofList ys with
+      | mk pred spine n witness => simp +arith [Unread.cons]
+    rcases List.mem_cons.mp h with rfl | ht
+    · exact step.1
+    · exact Nat.lt_trans (ih ht) step.2
+
+private theorem compactMemberSize (cap : Nat) (c : Compaction Value) (h : x ∈ c.contents) :
+    sizeOf x < sizeOf (Value.compact cap c) := by
+  rcases c with ⟨kept,holes,pending⟩
+  simp only [Compaction.contents, Compaction.unread, List.mem_append] at h
+  rcases h with h | h
+  · have b := Array.sizeOf_lt_of_mem (as := kept) (a := x) (by simpa using h)
+    simp +arith at *
+    omega
+  · have b := unreadMemberSize pending h
+    simp +arith at *
+    omega
+
+/-- Release stored fields in reverse declaration or index order. Views borrow their contents. -/
+def release (v : Value) (mem : Memory) : Memory :=
   match v with
   | .word _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
   | .opaque identity token => { mem with hostReleased := mem.hostReleased.push (identity, token) }
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
-  | .record fields => fields.foldr release mem
-  | .buffer cap elems => elems.foldr release { mem with held := mem.held - cap }
-  | .compact cap c => c.contents.foldr release { mem with held := mem.held - cap }
+  | .record fields => fields.foldr (fun v m => release v m) mem
+  | .buffer cap elems => elems.foldr (fun v m => release v m) { mem with held := mem.held - cap }
+  | .compact cap c => (wfParam c.contents).foldr (fun v m => release v m) { mem with held := mem.held - cap }
   | .indexed _ cells =>
-    cells.foldr (fun cell m => cell.elim m (fun v => release v m)) { mem with held := mem.held - cells.size }
+    cells.foldr (fun cell m => match _selected : cell with
+      | none => m
+      | some v => release v m) { mem with held := mem.held - cells.size }
+termination_by sizeOf v
+decreasing_by
+  · have h := List.sizeOf_lt_of_mem (as := fields) (a := v) (by assumption)
+    simp +arith
+    omega
+  · have h := Array.sizeOf_lt_of_mem (as := elems) (a := v) (by assumption)
+    simp +arith
+    omega
+  · exact compactMemberSize _ _ (by assumption)
+  · have h := Array.sizeOf_lt_of_mem (as := cells) (a := some v)
+      (by simpa [← _selected] using ‹cell ∈ cells›)
+    simp +arith at h ⊢
+    omega
 
 structure Effect where
   ok : Bool
@@ -341,6 +390,16 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let some updated := IndexedBuffer.copyWithin live (← readArg slots first).toNat
         (← readArg slots stop).toNat (← readArg slots dest).toNat | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+  | .extendWithin buf first stop => do
+    let (cap, live) ← readBuffer slots buf
+    let some updated := IndexedBuffer.extendWithin live cap (← readArg slots first).toNat
+        (← readArg slots stop).toNat | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+  | .appendSlice buf src => do
+    let (cap, live) ← readBuffer slots buf
+    let source ← readScalarSlice slots src
+    let some updated := IndexedBuffer.appendSlice live cap source | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
   | .releaseEmpty src => do
     let (count, capacity) ← match ← liveAt slots src with
       | .buffer cap live => pure (live.size, cap)
@@ -384,6 +443,12 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let some v := cells[i]?.join | return ⟨false, slots, mem⟩
     let table := Value.indexed (n-1) (cells.set! i none)
     return ⟨true, (slots.set! arr table).set! elem v, mem⟩
+  | .smoveWithin table first stop dest => do
+    let (count, cells) ← readIndexed slots table
+    let first ← readArg slots first; let stop ← readArg slots stop; let dest ← readArg slots dest
+    let some moved := IndexedBuffer.moveWithin cells first.toNat stop.toNat dest.toNat
+      | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! table (some (.indexed count moved)), mem⟩
   | .smove source fromIndex target toIndex => do
     let (srcCount, src) ← readIndexed slots source
     let (dstCount, dst) ← readIndexed slots target
@@ -399,6 +464,21 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
+
+/-- A borrowed run appends to one destination slot only. A capacity refusal preserves
+    the complete incoming frame. Neither outcome takes an allocator step. -/
+theorem appendSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
+    (view : liveAt slots src = .ok (.slice cells lo hi)) :
+    runOp policy slots mem (.appendSlice buf src) =
+      if live.size + (cells.toSubarray lo hi).size ≤ cap then
+        .ok ⟨true, slots.set! buf (some (.buffer cap (live ++ (cells.toSubarray lo hi).toArray))), mem⟩
+      else .ok ⟨false, slots, mem⟩ := by
+  have dest : readBuffer slots buf = .ok (cap, live) := by
+    simp [readBuffer, root, bind, Except.bind, pure, Except.pure]
+  have source : readScalarSlice slots src = .ok (cells.toSubarray lo hi) := by
+    simp [readScalarSlice, view, bind, Except.bind, pure, Except.pure]
+  by_cases fits : live.size + (cells.toSubarray lo hi).size ≤ cap <;>
+    simp [runOp, dest, source, IndexedBuffer.appendSlice, fits, bind, Except.bind, pure, Except.pure]
 
 /-- Exchanging one initialized element moves both complete values and leaves the
     allocation history and every other part of the machine memory unchanged. -/

@@ -21,16 +21,8 @@ end
 
 # Decide whether extradata needs to precede a packet. Slice offsets also
 # allow the Matroska reader to use this policy without copying either input.
-proc bsf_prefix in packet:bytes at:word size:word extra:bytes start:word length:word frequency:word flags:word prefix?:word ok = prefix err =
-  locals cap:word room:word i:word p:word q:word a:word b:word key:word
-  bytes.len cap packet
-  le at cap ?
-  sub room cap at
-  le size room ?
-  bytes.len cap extra
-  le start cap ?
-  sub room cap start
-  le length room ?
+private proc bsf_prefix_views in packet:bytes extra:bytes frequency:word flags:word prefix?:word ok = prefix err =
+  locals size:word length:word room:word i:word a:word b:word key:word
   eq frequency 1 -> active keyframe_mode
 keyframe_mode:
   eq frequency 0 -> check_key unchanged
@@ -38,22 +30,20 @@ check_key:
   and key flags 1
   eq key 0 -> unchanged active
 active:
+  bytes.len length extra
   eq length 0 -> unchanged compare_size
 compare_size:
+  bytes.len size packet
   lt size length -> prepend compare
 compare:
   set i 0
 next:
-  eq i length -> unchanged inspect
-inspect:
-  add p at i
-  add q start i
-  bytes.load a packet p ?
-  bytes.load b extra q ?
+  bytes.load a packet i ?
+  bytes.load b extra i ?
   eq a b -> advance prepend
 advance:
   add i i 1
-  jump next
+  lt i length -> next unchanged
 prepend:
   lt length 0x7fffffff ?
   sub room 0x7fffffff length
@@ -65,33 +55,35 @@ unchanged:
   return ok
 end
 
-private proc bsf_copy in src:bytes dst:mutbytes start:word ok = err =
-  locals size:word i:word pos:word value:word
+proc bsf_prefix in packet:bytes at:word size:word extra:bytes start:word length:word frequency:word flags:word prefix?:word ok = prefix err =
+  call bsf_prefix_views packet[at,size] extra[start,length] frequency flags prefix ?
+  return ok
+end
+
+private proc bsf_copy in src:bytes dst:mutbytes ok = err =
+  locals size:word i:word value:word
   bytes.len size src
   set i 0
-next:
-  eq i size -> done write
-write:
+  eq size 0 -> done copy
+copy:
   bytes.load value src i ?
-  add pos start i
-  bytes.store dst pos value ?
+  bytes.store dst i value ?
   add i i 1
-  jump next
+  lt i size -> copy done
 done:
   return ok
 end
 
 proc bsf_prepend in extra:bytes packet:bytes dst:mutbytes used?:word ok = used err =
-  locals cap:word length:word size:word room:word zero:word
+  locals cap:word length:word size:word room:word
   bytes.len cap dst
   bytes.len length extra
   bytes.len size packet
   le length cap ?
   sub room cap length
   le size room ?
-  set zero 0
-  call bsf_copy extra dst zero ?
-  call bsf_copy packet dst length ?
+  call bsf_copy extra dst[0,length] ?
+  call bsf_copy packet dst[length,size] ?
   add used length size
   return ok
 end

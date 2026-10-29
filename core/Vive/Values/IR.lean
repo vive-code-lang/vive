@@ -271,7 +271,7 @@ def MapSpec.inPlace (s : MapSpec) := s.separateOutput.isNone
 
 /-- A descriptor transport is parametric in its buffer element. The trusted provider moves
     whole descriptors without observing or disposing their elements and may cross threads. -/
-inductive ForeignMode where | localCall | threadSafe | transport
+inductive ForeignMode where | localCall | threadSafe | transport | noescape
   deriving Repr, Inhabited, BEq
 
 structure Proc where
@@ -300,7 +300,7 @@ structure Proc where
   floatFamily : Bool := false
   deriving Repr, Inhabited
 
-def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode != .localCall
+def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .transport
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
 
@@ -431,6 +431,8 @@ inductive Op where
   | exchange (buf : Nat) (index : Arg) (elem : Nat)
   | swap (buf : Nat) (left right : Arg)
   | copyWithin (buf : Nat) (first stop dest : Arg)
+  | extendWithin (buf : Nat) (first stop : Arg)
+  | appendSlice (buf source : Nat)
   | compactOpen (dst buf : Nat) (start : Arg) | compactClose (dst cursor : Nat)
   | compactNext (cursor dst : Nat) | compactNextBack (cursor dst : Nat) | compactKeep (cursor elem : Nat) | compactLast (dst cursor : Nat)
   | releaseEmpty (store : Nat)
@@ -442,6 +444,7 @@ inductive Op where
   | sput (table : Nat) (index : Arg) (elem : Nat)
   | stake (table : Nat) (index : Arg) (elem : Nat)
   | smove (source : Nat) (fromIndex : Arg) (target : Nat) (toIndex : Arg)
+  | smoveWithin (table : Nat) (first stop dest : Arg)
   | hash (dst key : Nat) | hashRef (dst key : Nat) | equal (a b : Nat) | compareKeys (dst a b : Nat)
   | call (name : String) (types : List Ty) (args : List Nat) (windows : List CallWindow := [])
   deriving Repr, Inhabited
@@ -453,8 +456,8 @@ def Op.mayFail : Op → Bool
   | .scalar _ (.fromBits .binary32 _) => true
   | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
-  | .put .. | .take .. | .exchange .. | .swap .. | .copyWithin .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
-  | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true
+  | .put .. | .take .. | .exchange .. | .swap .. | .copyWithin .. | .extendWithin .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
+  | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .equal .. | .call .. => true
   | _ => false
 
 /-- A reflexive key comparison lowers directly to its success edge. The

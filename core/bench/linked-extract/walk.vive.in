@@ -1,0 +1,35 @@
+private proc measure_walk in list:LinkedList<word> mask:word limit:word sum:word ok = err =
+  locals scan:ListExtractIf<word> visit:ListVisit<word> cur:ListCursor<word> item:word selected:word visited:word bit:word
+  set selected 0
+  set visited 0
+  call list_extract_if<word> list scan ?
+next:
+  lt selected limit else close
+  call list_extract_next<word> scan visit item else close
+  and bit item 7
+  add item item 256
+  add item item visited
+  add visited visited 1
+  shr bit mask bit
+  and bit bit 1
+  eq bit 0 -> keep take
+keep:
+  call list_extract_keep<word> visit item scan -> next restore
+take:
+  call list_extract_take<word> visit scan else restore
+  mul sum sum 33
+  xor sum sum item
+  drop item
+  add selected selected 1
+  jump next
+close:
+  call list_extract_close<word> scan list -> done close
+done:
+  return ok
+restore:
+  call list_visit_close<word> visit item cur -> stop restore
+stop:
+  call list_cursor_close<word> cur list -> refused stop
+refused:
+  return err
+end

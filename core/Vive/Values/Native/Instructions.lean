@@ -417,6 +417,12 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
   | .copyWithin i first stop dest =>
     let elem := e.layout.ctype (← elemType e i)
     return cond (s!"vv_buffer_copy_within(&{r i}, {a first}, {a stop}, {a dest}, sizeof({elem}))") yes no
+  | .extendWithin i first stop =>
+    let elem := e.layout.ctype (← elemType e i)
+    return cond (s!"vv_buffer_extend_within(&{r i}, {a first}, {a stop}, sizeof({elem}))") yes no
+  | .appendSlice i src =>
+    let elem := e.layout.ctype (← elemType e i)
+    return cond (s!"vv_buffer_append_slice(&{r i}, &{r src}, sizeof({elem}))") yes no
   | .releaseEmpty i =>
     let free ← match ← e.typeAt i with
       | .buf elem => pure (e.layout.storeFree elem false ("&" ++ r i))
@@ -436,6 +442,9 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
     return guarded ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ")")
       (e.layout.transfer (← elemType e i) (r elem) cell ++ " vv_slots_vacate(&" ++ r i ++ ", " ++ a idx ++ ");")
+  | .smoveWithin table first stop dest => do
+    let elem := e.layout.ctype (← elemType e table)
+    return cond (s!"vv_slots_move_within(&{r table}, {a first}, {a stop}, {a dest}, sizeof({elem}))") yes no
   | .smove src fromIdx dst toIdx =>
     let t ← elemType e src
     let cell := e.layout.typedCell t

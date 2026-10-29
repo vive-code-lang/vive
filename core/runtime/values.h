@@ -317,6 +317,21 @@ static inline void vv_buffer_free(vv_buffer *buf) {
     buf->len = buf->cap = 0;
 }
 
+/* The source ends at or before the uninitialized tail. The reservation has
+   already checked cap * stride, and length changes only after the copy. */
+static inline bool vv_buffer_extend_within(vv_buffer *buf, uint64_t first,
+                                            uint64_t stop, size_t stride) {
+    if (first > stop || stop > buf->len || stop - first > buf->cap - buf->len)
+        return false;
+    size_t count = (size_t)(stop - first);
+    if (count) {
+        unsigned char *bytes = buf->data;
+        memcpy(bytes + buf->len * stride, bytes + (size_t)first * stride, count * stride);
+        buf->len += count;
+    }
+    return true;
+}
+
 /* Only scalar elements may be copied. Validate both extents even for a no-op. */
 static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
                                          uint64_t stop, uint64_t dest, size_t stride) {
@@ -326,6 +341,17 @@ static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
         unsigned char *bytes = buf->data;
         memmove(bytes + (size_t)dest * stride, bytes + (size_t)first * stride,
                 (size_t)(stop - first) * stride);
+    }
+    return true;
+}
+
+/* Admission excludes any source view of the exclusive destination. */
+static inline bool vv_buffer_append_slice(vv_buffer *buf, const vv_slice *source, size_t stride) {
+    if (source->len > buf->cap - buf->len) return false;
+    if (source->len) {
+        unsigned char *bytes = buf->data;
+        memcpy(bytes + buf->len * stride, source->data, source->len * stride);
+        buf->len += source->len;
     }
     return true;
 }
@@ -423,6 +449,28 @@ static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
 
 static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
     return i < s->cap && !s->used[i];
+}
+
+/* Move opaque residents without copying their custody. The overlapping
+   portion remains occupied and only the two exposed ends change flags. */
+static inline bool vv_slots_move_within(vv_slots *s, uint64_t first, uint64_t stop,
+                                       uint64_t dest, size_t stride) {
+    if (first > stop || stop > s->cap || dest > s->cap || stop - first > s->cap - dest)
+        return false;
+    size_t count = (size_t)(stop - first);
+    if (!count) return true;
+    if (memchr(s->used + first, 0, count)) return false;
+    if (first == dest) return true;
+    size_t distance = first < dest ? dest - first : first - dest;
+    size_t exposed = distance < count ? distance : count;
+    size_t incoming = dest < first ? dest : dest + count - exposed;
+    size_t outgoing = dest < first ? stop - exposed : first;
+    if (memchr(s->used + incoming, 1, exposed)) return false;
+    unsigned char *data = s->data;
+    memmove(data + dest * stride, data + first * stride, count * stride);
+    memset(s->used + outgoing, 0, exposed);
+    memset(s->used + incoming, 1, exposed);
+    return true;
 }
 
 /* Generated typed moves call these after checking the source or destination. */

@@ -1,5 +1,27 @@
 # Specification changes
 
+## 0.1-draft.62 - contract revision 61
+
+A private Core provider can lend immutable bytes to a synchronous trusted C function. Each byte argument passes the original pointer and its length. Core checks the argument, keeps the view live on success and refusal, and requires the host to grant the declaring module. The provider must stay within the borrowed range, preserve its bytes, return without unwinding, and keep the address within the call. Parallel workers cannot reach this kind of leaf. Surface providers can use the rule behind their existing word interface. [Core rule](../../core/spec/SPEC.md#foreign-byte-inputs) · [Native receiver](../../core/bench/foreign/readonly-view/README.md)
+
+## 0.1-draft.61 - contract revision 60
+
+Core `bytefields` declarations name the extent and unsigned fields of an explicit binary encoding. Each field read or write uses the existing checked operation at its declared offset and byte order. A short view can still supply an early field, and a later refusal preserves earlier writes. The declaration query exposes layout facts to frontend tools. Surface continues to use its existing provider and nominal-domain rules. [Example](../../core/spec/examples/named-byte-fields.vive)
+
+The Core declaration command distinguishes rejected source (65), file or import I/O failure (1), and invalid usage (2). Successful queries still return JSON and exit 0. [Core diagnostics](../../core/spec/SPEC.md#vc-018)
+
+## Core sparse storage
+
+Core VC-007 admits a checked move of occupied cells within one sparse backing. Wrapped deques use it after exact reservation to relocate their shorter run while retaining every resident. The operation accepts overlap, refuses a hole in its source or a new occupied destination, and preserves storage on refusal. Its exclusive input follows the existing resident-loan rule. [Core storage](../../core/spec/SPEC.md#vc-007)
+
+## Reserved scalar buffer append
+
+Core providers can append an original half-open scalar range into the reserved tail of the same buffer with `buffer.extend_within`. A checked refusal preserves the original buffer. Bounds count elements, including for floating-point values whose NaN payloads must survive the copy. The checker excludes aggregates, owners and a buffer with outstanding resident loans. The Surface provider interface can call this Core operation through its existing checked procedure boundary. [Core VC-007](../../core/spec/SPEC.md#scalar-buffer-extend) · [Surface VC-007](../../surface/spec/SPEC.md#vc-007) · [Positive example](../../core/spec/examples/storage-scalar-extend.vive) · [Owner rejection](../../core/spec/examples/storage-extend-owner.vive)
+
+## Paired immutable slice positions
+
+Core VC-005 admits a private cursor with two immutable typed slice roots. Each root retains its ordered descriptor identity on both exits. The slice join provider uses the pair to expose one clone source at a time, with custody of the partially constructed vector. [Reference and native cases](../../core/bench/slice-join/README.md)
+
 ## 0.1-draft.60 - contract revision 59
 
 Surface S-OWNER-011 admits explicit checked incoming roles and terminal handler
@@ -1198,3 +1220,15 @@ Interface review at `7a5833642d4b98be3cb0f2de74195bc0be79a333`: Reviewed the inc
 D60 conformance correction: Rust Values export already admits immutable byte literal locals after D59. VC-013 and the profile summary now state that exception. The floating-local and local-position rejection fixtures require the current full diagnostic; both remain negative fixtures. Surface host admission is unchanged.
 
 Interface review at `3faf84c28a2449b99ab4c7b87533b4c60abb44b5`: Reviewed scalar-only calls in CountedAccess preserving actual-slot writes and failure prefixes; extracted ByteRanges.separateArgs and C signatures retain definitions and host imports. Reviewed PreparedTables source-local lazy cache, duplicate-origin fallback, name-independent failure eligibility, unchanged per-root foreign admission and single-export fallback. Added CSignatures inventory; no Surface grammar/custody/host admission change.
+
+Interface review at `7a90987238c92fe0d714c2070837fa61582914bf`: Reviewed named borrowed-byte fields and their query metadata, per-access failure and partial writes, and declaration exit statuses for invalid source, I/O and usage.
+
+Interface review at `b9d273991e69f3c307e144d79efaef5382f2a937`: Reviewed the exclusive sparse move, its ordered original residents on overlap, refusal frame, and wrapped deque admission on public exact reserve.
+
+Interface review at `9f94e81e9ab9fef176f068d5836530890629f6c1`: Reviewed the checked scalar append and both word-vector capacity paths on the current public compiler. The operation excludes affine or borrowed elements and preserves the original frame and allocator on refusal.
+
+Interface review at `9ac1030644416e7f5cbe91850700712521eeb0e3`: Reviewed private synchronous C reads on the published buffer checker and the corrected scalar append and sparse storage sources. Byte inputs stay live on both exits. Native code passes the original pointer and length. Declaring-module grants and local concurrency checks limit where the call can run. Bounds, retention, mutation and unwinding remain provider obligations.
+
+Interface review at `8022b5b9206725efc42aca2b357c276ed6cd6d88`: paired typed slice admission and ordered descriptor protection; single-root concat and two-root join.
+
+Core's VC-016 table rows accept an explicit big-endian quoted entry. The decoded bytes fill the table's declared width and select an ordinary word value. Surface S0 uses its existing word-call interface. The implementation review is at `4fefaeb584858fc362319cafdb67853cfd803003`. [Core literal tables](../../core/spec/SPEC.md#vc-016)

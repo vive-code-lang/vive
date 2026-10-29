@@ -7,6 +7,9 @@ import Vive.Values.SourceScope
 /-! Resolve typed operands, generic call arguments, and projected byte windows. -/
 namespace Vive.Values
 
+def Check.findProc (p : Program) (name : String) : Result Proc :=
+  (findDecl? p.procs Proc.name name).elim (.error s!"unknown procedure '{name}'") .ok
+
 def Check.findRecord (p : Program) (name : String) : Result Record :=
   (findDecl? p.records Record.name name).elim (.error s!"unknown record '{name}'") .ok
 
@@ -106,6 +109,16 @@ def Check.floatSlot (d : Proc) (name : String) : Result (Nat × IEEE.Precision) 
   withNamedSlot d name fun i slot => do
     let .fp prec := slot.ty | throw s!"'{name}' must have type f32 or f64"
     return (i,prec)
+
+def Check.loanTarget (d : Proc) (n : String) (ty : Ty) : Result Nat := do
+  let dst ← typedSlot d n ty
+  if dst < d.args.length && (slotAt d dst).loanFrom.isNone then throw "a borrowed parameter cannot be rebound"
+  return dst
+
+def Check.localRef (d : Proc) (n : String) (elem : Ty) := loanTarget d n (.ref elem)
+
+def Check.malformedInstruction (words : List String) : Result Op :=
+  throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
 
 private def checkCallType (d : Proc) (i : Nat) (formal : Ty) : Result Unit :=
   let slot := slotAt d i

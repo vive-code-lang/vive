@@ -1,7 +1,7 @@
 import storage
 
 # Occupied slots form a ring starting at head. A nonempty backing store has
-# power-of-two capacity; the number of occupied slots is the logical length.
+# capacity at most 2^63. The number of occupied slots is the logical length.
 private record Deque<T> cells:slots<T> head:word
 private record DequeEntry<T> deq:Deque<T> bucket:word
 
@@ -26,39 +26,58 @@ refused:
   return err
 end
 
-# A full ring is a suffix followed by a prefix. Double first, then move the
-# shorter segment into the new slots. A moved prefix immediately follows the
-# old suffix; a moved suffix ends at the new capacity and wraps to the prefix.
-private proc deque_grow<T> in cells:slots<T> head:word cap:word ok cells head cap err cells head cap
-  locals next:word pos:word limit:word dest:word suffix:word
-  eq cap 0 -> first double
+# A base plus one logical offset lies in [0, 2*capacity). Capacities are
+# bounded by 2^63, so the largest possible sum fits in one word.
+private proc deque_wrap in pos:word cap:word ok = err =
+  locals reduced:word
+  sub reduced pos cap
+  select.lt pos pos cap pos reduced
+  return ok
+end
+
+private proc deque_next_capacity in cap:word ok = err =
+  eq cap 0 -> first larger
 first:
-  set next 4
-  jump extend
+  set cap 4
+  return ok
+larger:
+  lt cap 9223372036854775808 else full
+  le cap 4611686018427387904 -> double ceiling
 double:
-  le cap 9223372036854775807 else refused
-  add next cap cap
-extend:
+  add cap cap cap
+  return ok
+ceiling:
+  set cap 9223372036854775808
+  return ok
+full:
+  return err
+end
+
+# The low run moves into empty extension slots. The high run can overlap
+# itself when the extension is small; both runs consist of occupied slots.
+private proc deque_reallocate<T> in cells:slots<T> head:word cap:word next:word exact:word ok = err =
+  locals len:word suffix:word prefix:word extra:word dest:word
   slots.reserve cells next else refused
-  eq head 0 -> done choose
-choose:
+  slots.len len cells
   sub suffix cap head
-  le head suffix -> prefix tail
-prefix:
-  set pos 0
-  set limit head
-  jump shift
+  le len suffix -> done wrapped
+wrapped:
+  sub prefix len suffix
+  sub extra next cap
+  lt prefix suffix -> fits tie
+tie:
+  eq prefix suffix -> choose_tie tail
+choose_tie:
+  eq exact 0 -> fits tail
+fits:
+  le prefix extra -> low tail
+low:
+  slots.move_within cells 0 prefix cap -> done done
 tail:
-  set pos head
-  set limit cap
-  add head head cap
-shift:
-  lt pos limit else done
-  add dest pos cap
-  slots.move cells pos cells dest -> advance advance
-advance:
-  add pos pos 1
-  jump shift
+  add dest head extra
+  slots.move_within cells head cap dest -> shift_head shift_head
+shift_head:
+  set head dest
 done:
   set cap next
   return ok
@@ -66,8 +85,17 @@ refused:
   return err
 end
 
+private proc deque_grow<T> in cells:slots<T> head:word cap:word ok = err =
+  locals next:word exact:word
+  set next cap
+  set exact 0
+  call deque_next_capacity next ?
+  call deque_reallocate<T> cells head cap next exact ?
+  return ok
+end
+
 private proc deque_push_end<T> in deq:Deque<T> item:T front:word ok deq front err deq item front
-  locals cells:slots<T> head:word len:word cap:word mask:word pos:word
+  locals cells:slots<T> head:word len:word cap:word pos:word
   unpack deq cells head
   slots.len len cells
   slots.capacity cap cells
@@ -75,17 +103,17 @@ private proc deque_push_end<T> in deq:Deque<T> item:T front:word ok deq front er
 grow:
   call deque_grow<T> cells head cap else refused
 position:
-  sub mask cap 1
   eq front 0 -> back first
 first:
-  sub pos head 1
-  and pos pos mask
+  select.eq pos head 0 cap head
+  sub pos pos 1
   slots.put cells pos item else refused
   set head pos
   jump done
 back:
   add pos head len
-  and pos pos mask
+  call deque_wrap pos cap -> pos_wrapped pos_wrapped
+pos_wrapped:
   slots.put cells pos item else refused
 done:
   pack deq cells head
@@ -114,23 +142,23 @@ refused:
 end
 
 private proc deque_pop_end<T> in deq:Deque<T> item?:T front:word ok deq item front err deq front
-  locals cells:slots<T> head:word len:word cap:word mask:word pos:word
+  locals cells:slots<T> head:word len:word cap:word pos:word
   unpack deq cells head
   slots.len len cells
   eq len 0 -> empty position
 position:
   slots.capacity cap cells
-  sub mask cap 1
   eq front 0 -> back first
 first:
   slots.take cells head item else empty
   add head head 1
-  and head head mask
+  select.eq head head cap 0 head
   jump done
 back:
   sub len len 1
   add pos head len
-  and pos pos mask
+  call deque_wrap pos cap -> pos_wrapped pos_wrapped
+pos_wrapped:
   slots.take cells pos item else empty
 done:
   pack deq cells head
@@ -158,10 +186,10 @@ empty:
   return err
 end
 
-# Reserve before moving the shorter of the two occupied runs. An unwrapped
-# sequence already occupies the right positions in the enlarged allocation.
-proc deque_reserve<T> in deq:Deque<T> additional:word ok = err =
-  locals cells:slots<T> head:word len:word cap:word required:word next:word suffix:word prefix:word pos:word limit:word shift:word dest:word
+# Relative growth reserves before any resident moves, so failure returns
+# the same ring. Exact requests use the required capacity directly.
+private proc deque_reserve_policy<T> in deq:Deque<T> additional:word exact:word ok = err =
+  locals cells:slots<T> head:word len:word cap:word required:word next:word
   unpack deq cells head
   slots.len len cells
   add required len additional
@@ -169,40 +197,19 @@ proc deque_reserve<T> in deq:Deque<T> additional:word ok = err =
   slots.capacity cap cells
   le required cap -> done choose
 choose:
+  le required 9223372036854775808 else refused
+  eq exact 0 -> geometric exact_size
+geometric:
   set next cap
-  eq next 0 -> first round
-first:
-  set next 4
 round:
-  le required next -> allocate double
-double:
-  le next 9223372036854775807 else refused
-  add next next next
+  le required next -> allocate increase
+increase:
+  call deque_next_capacity next else refused
   jump round
+exact_size:
+  set next required
 allocate:
-  slots.reserve cells next else refused
-  sub suffix cap head
-  le len suffix -> done wrapped
-wrapped:
-  sub prefix len suffix
-  le prefix suffix -> lift_prefix lift_suffix
-lift_prefix:
-  set pos 0
-  set limit prefix
-  set shift cap
-  jump lift
-lift_suffix:
-  set pos head
-  set limit cap
-  sub shift next cap
-  add head head shift
-lift:
-  lt pos limit else done
-  add dest pos shift
-  slots.move cells pos cells dest -> advanced advanced
-advanced:
-  add pos pos 1
-  jump lift
+  call deque_reallocate<T> cells head cap next exact else refused
 done:
   pack deq cells head
   return ok
@@ -211,21 +218,35 @@ refused:
   return err
 end
 
+proc deque_reserve<T> in deq:Deque<T> additional:word ok = err =
+  locals exact:word
+  set exact 0
+  call deque_reserve_policy<T> deq additional exact ?
+  return ok
+end
+
+proc deque_reserve_exact<T> in deq:Deque<T> additional:word ok = err =
+  locals exact:word
+  set exact 1
+  call deque_reserve_policy<T> deq additional exact ?
+  return ok
+end
+
 # Move count consecutive occupied slots into a reserved vacant run. The two
-# rings have independent masks, so either run can straddle its physical end.
+# rings have independent capacities, so either run can straddle its physical end.
 private proc deque_transfer_run<T> in src:slots<T> pos:word dst:slots<T> dest:word count:word ok = err =
-  locals smask:word dmask:word i:word from:word to:word
-  slots.capacity smask src
-  slots.capacity dmask dst
-  sub smask smask 1
-  sub dmask dmask 1
+  locals scap:word dcap:word i:word from:word to:word
+  slots.capacity scap src
+  slots.capacity dcap dst
   set i 0
 move_run:
   lt i count else done
   add from pos i
-  and from from smask
+  call deque_wrap from scap -> from_wrapped from_wrapped
+from_wrapped:
   add to dest i
-  and to to dmask
+  call deque_wrap to dcap -> to_wrapped to_wrapped
+to_wrapped:
   slots.move src from dst to -> advanced advanced
 advanced:
   add i i 1
@@ -282,14 +303,14 @@ end
 # Move out an indexed item, keeping the sole deque in a ticket until the
 # slot is filled again. Dropping the ticket destroys the remaining items.
 proc deque_open<T> in deq:Deque<T> index:word entry?:DequeEntry<T> item?:T ok index entry item err deq index
-  locals cells:slots<T> head:word len:word cap:word mask:word bucket:word
+  locals cells:slots<T> head:word len:word cap:word bucket:word
   unpack deq cells head
   slots.len len cells
   lt index len else missing
   slots.capacity cap cells
-  sub mask cap 1
   add bucket head index
-  and bucket bucket mask
+  call deque_wrap bucket cap -> bucket_wrapped bucket_wrapped
+bucket_wrapped:
   slots.take cells bucket item else missing
   pack deq cells head
   pack entry deq bucket
@@ -345,17 +366,17 @@ proc deque_capacity_ref<T> in deq:ref<Deque<T>> cap?:word ok deq cap err deq
 end
 
 proc deque_get<T> in deq:ref<Deque<T>> index:word item?:ref<T>@deq ok deq index item err deq index
-  locals cells:ref<slots<T>> head_view:ref<word> len:word cap:word mask:word bucket:word
+  locals cells:ref<slots<T>> head_view:ref<word> len:word cap:word bucket:word
   ref.field cells deq cells
   slots.len len cells
   lt index len else missing
   slots.capacity cap cells
-  sub mask cap 1
   ref.field head_view deq head
   ref.word bucket head_view
   drop head_view
   add bucket bucket index
-  and bucket bucket mask
+  call deque_wrap bucket cap -> bucket_wrapped bucket_wrapped
+bucket_wrapped:
   slots.borrow item cells bucket else missing
   drop cells
   return ok
@@ -388,7 +409,7 @@ end
 # Convert either direction to left/right counts. A full ring only needs a new
 # head. Otherwise move the shorter side across the vacant interval.
 private proc deque_rotate<T> in deq:Deque<T> count:word reverse:word ok = err =
-  locals cells:slots<T> head:word len:word cap:word mask:word left:word right:word src:word dst:word
+  locals cells:slots<T> head:word len:word cap:word left:word right:word src:word dst:word
   unpack deq cells head
   slots.len len cells
   le count len else refused
@@ -404,11 +425,11 @@ backward:
   sub left len count
 choose:
   slots.capacity cap cells
-  sub mask cap 1
   eq cap len -> full shorter
 full:
   add head head left
-  and head head mask
+  call deque_wrap head cap -> head_wrapped head_wrapped
+head_wrapped:
   jump done
 shorter:
   le left right -> shift_left shift_right
@@ -416,19 +437,21 @@ shift_left:
   eq left 0 -> done move_first
 move_first:
   add dst head len
-  and dst dst mask
+  call deque_wrap dst cap -> dst_wrapped dst_wrapped
+dst_wrapped:
   slots.move cells head cells dst else refused
   add head head 1
-  and head head mask
+  select.eq head head cap 0 head
   sub left left 1
   jump shift_left
 shift_right:
   eq right 0 -> done move_last
 move_last:
-  sub dst head 1
-  and dst dst mask
+  select.eq dst head 0 cap head
+  sub dst dst 1
   add src dst len
-  and src src mask
+  call deque_wrap src cap -> src_wrapped src_wrapped
+src_wrapped:
   slots.move cells src cells dst else refused
   set head dst
   sub right right 1
@@ -585,50 +608,50 @@ end
 
 # The physical front and remaining count describe a half-open logical interval
 # in the ring. The fixed view prevents growth or rotation during the scan.
-private record DequeIter<T> anchored Deque<T> front:word mask:word left:word
+private record DequeIter<T> anchored Deque<T> front:word cap:word left:word
 
 proc deque_iter<T> in deq:ref<Deque<T>> iter?:DequeIter<T>@deq ok = iter err =
-  locals cells:ref<slots<T>> head:ref<word> front:word mask:word left:word
+  locals cells:ref<slots<T>> head:ref<word> front:word cap:word left:word
   ref.field cells deq cells
   slots.len left cells
-  slots.capacity mask cells
+  slots.capacity cap cells
   drop cells
-  sub mask mask 1
   ref.field head deq head
   ref.word front head
   drop head
-  pack iter front mask left
+  pack iter front cap left
   return ok
 end
 
 # A checked half-open logical range uses the same borrowed position as the
 # complete deque. Crossing the physical wrap does not split the iterator.
 proc deque_range<T> in deq:ref<Deque<T>> start:word stop:word iter?:DequeIter<T>@deq ok = iter err =
-  locals all:DequeIter<T>@deq front:word mask:word left:word
+  locals all:DequeIter<T>@deq front:word cap:word left:word
   le start stop else invalid
   call deque_iter<T> deq all else invalid
-  unpack all front mask left
+  unpack all front cap left
   le stop left else invalid
   add front front start
-  and front front mask
+  call deque_wrap front cap -> front_wrapped front_wrapped
+front_wrapped:
   sub left stop start
-  pack iter front mask left
+  pack iter front cap left
   return ok
 invalid:
   return err
 end
 
 proc deque_iter_len<T> in deq:ref<Deque<T>> iter:DequeIter<T>@deq n?:word ok = n err =
-  locals front:word mask:word left:word
-  unpack iter front mask left
+  locals front:word cap:word left:word
+  unpack iter front cap left
   set n left
-  pack iter front mask left
+  pack iter front cap left
   return ok
 end
 
 private proc deque_iter_step<T> in deq:ref<Deque<T>> iter:DequeIter<T>@deq reverse:word item?:ref<T>@deq ok = item err =
-  locals cells:ref<slots<T>> front:word mask:word left:word index:word
-  unpack iter front mask left
+  locals cells:ref<slots<T>> front:word cap:word left:word index:word
+  unpack iter front cap left
   eq left 0 -> empty choose
 choose:
   eq reverse 0 -> first last
@@ -638,7 +661,8 @@ first:
 last:
   sub index left 1
   add index front index
-  and index index mask
+  call deque_wrap index cap -> index_wrapped index_wrapped
+index_wrapped:
 borrow:
   ref.field cells deq cells
   slots.borrow item cells index else bad
@@ -647,14 +671,14 @@ borrow:
   eq reverse 0 -> advance done
 advance:
   add front front 1
-  and front front mask
+  select.eq front front cap 0 front
 done:
-  pack iter front mask left
+  pack iter front cap left
   return ok
 bad:
   drop cells
 empty:
-  pack iter front mask left
+  pack iter front cap left
   return err
 end
 
@@ -674,14 +698,14 @@ end
 
 # Drop the suffix in logical order without moving the retained prefix.
 proc deque_truncate<T> in deq:Deque<T> length:word ok = err =
-  locals cells:slots<T> head:word len:word mask:word pos:word left:word item:T
+  locals cells:slots<T> head:word len:word cap:word pos:word left:word item:T
   unpack deq cells head
   slots.len len cells
   lt length len else done
-  slots.capacity mask cells
-  sub mask mask 1
+  slots.capacity cap cells
   add pos head length
-  and pos pos mask
+  call deque_wrap pos cap -> pos_wrapped pos_wrapped
+pos_wrapped:
   sub left len length
 remove:
   slots.take cells pos item else absent
@@ -690,7 +714,7 @@ remove:
   eq left 0 -> done advance
 advance:
   add pos pos 1
-  and pos pos mask
+  select.eq pos pos cap 0 pos
   jump remove
 done:
   pack deq cells head
@@ -703,7 +727,7 @@ end
 # A repeated word can be written directly into the reserved tail. The head
 # still determines both physical runs if the tail crosses the allocation end.
 proc deque_resize_words in deq:Deque<word> target:word value:word ok = err =
-  locals cells:slots<word> head:word len:word need:word cap:word mask:word pos:word item:word
+  locals cells:slots<word> head:word len:word need:word cap:word pos:word item:word
   call deque_len<word> deq len else refused
   lt len target -> grow shorten
 grow:
@@ -711,9 +735,8 @@ grow:
   call deque_reserve<word> deq need else refused
   unpack deq cells head
   slots.capacity cap cells
-  sub mask cap 1
   add pos head len
-  and pos pos mask
+  call deque_wrap pos cap -> write write
 write:
   set item value
   slots.put cells pos item else no_slot
@@ -721,7 +744,7 @@ write:
   eq need 0 -> pack advance
 advance:
   add pos pos 1
-  and pos pos mask
+  select.eq pos pos cap 0 pos
   jump write
 pack:
   pack deq cells head
@@ -753,24 +776,25 @@ end
 
 # Replace the requested resident with an endpoint and return the original item.
 private proc deque_swap_remove_end<T> in deq:Deque<T> index:word front:word item?:T ok = item err =
-  locals cells:slots<T> head:word len:word mask:word target:word edge:word next_head:word
+  locals cells:slots<T> head:word len:word cap:word target:word edge:word next_head:word
   unpack deq cells head
   slots.len len cells
   lt index len else missing
-  slots.capacity mask cells
-  sub mask mask 1
+  slots.capacity cap cells
   add target head index
-  and target target mask
+  call deque_wrap target cap -> target_wrapped target_wrapped
+target_wrapped:
   eq front 0 -> back first
 first:
   set edge head
   add next_head head 1
-  and next_head next_head mask
+  select.eq next_head next_head cap 0 next_head
   jump remove
 back:
   sub edge len 1
   add edge head edge
-  and edge edge mask
+  call deque_wrap edge cap -> edge_wrapped edge_wrapped
+edge_wrapped:
   set next_head head
 remove:
   slots.has cells edge else missing
@@ -801,13 +825,14 @@ proc deque_swap_remove_back<T> in deq:Deque<T> index:word item?:T ok = item err 
 end
 
 # Walk a vacancy through an occupied run and return its final position in hole.
-private proc deque_shift_hole<T> in cells:slots<T> hole:word step:word count:word mask:word ok = err =
+private proc deque_shift_hole<T> in cells:slots<T> hole:word step:word count:word cap:word ok = err =
   locals source:word
 next:
   eq count 0 -> done advance
 advance:
   add source hole step
-  and source source mask
+  call deque_wrap source cap -> source_wrapped source_wrapped
+source_wrapped:
   slots.move cells source cells hole -> moved moved
 moved:
   set hole source
@@ -820,14 +845,14 @@ end
 # The hole walks toward the nearer endpoint, preserving the other residents'
 # logical order. Moving the prefix advances the head past its last vacancy.
 proc deque_remove<T> in deq:Deque<T> index:word item?:T ok = item err =
-  locals cells:slots<T> head:word len:word mask:word hole:word left:word step:word
+  locals cells:slots<T> head:word len:word cap:word hole:word left:word step:word
   unpack deq cells head
   slots.len len cells
   lt index len else missing
-  slots.capacity mask cells
-  sub mask mask 1
+  slots.capacity cap cells
   add hole head index
-  and hole hole mask
+  call deque_wrap hole cap -> hole_wrapped hole_wrapped
+hole_wrapped:
   slots.take cells hole item else missing
   sub left len index
   sub left left 1
@@ -837,11 +862,11 @@ suffix:
   jump shift
 prefix:
   set left index
-  set step 18446744073709551615
+  sub step cap 1
   add head head 1
-  and head head mask
+  select.eq head head cap 0 head
 shift:
-  call deque_shift_hole<T> cells hole step left mask -> done done
+  call deque_shift_hole<T> cells hole step left cap -> done done
 done:
   pack deq cells head
   return ok
@@ -852,7 +877,7 @@ end
 
 # Refuse an index beyond the end before growing or moving any resident.
 proc deque_insert<T> in deq:Deque<T> index:word item:T ok deq index err deq index item
-  locals cells:slots<T> head:word len:word cap:word mask:word count:word hole:word step:word
+  locals cells:slots<T> head:word len:word cap:word count:word hole:word step:word
   unpack deq cells head
   slots.len len cells
   le index len else refused
@@ -861,22 +886,22 @@ proc deque_insert<T> in deq:Deque<T> index:word item:T ok deq index err deq inde
 grow:
   call deque_grow<T> cells head cap else refused
 choose:
-  sub mask cap 1
   sub count len index
   lt count index -> suffix prefix
 suffix:
   add hole head len
-  and hole hole mask
-  set step 18446744073709551615
+  call deque_wrap hole cap -> hole_wrapped hole_wrapped
+hole_wrapped:
+  sub step cap 1
   jump shift
 prefix:
+  select.eq head head 0 cap head
   sub head head 1
-  and head head mask
   set hole head
   set count index
   set step 1
 shift:
-  call deque_shift_hole<T> cells hole step count mask -> place place
+  call deque_shift_hole<T> cells hole step count cap -> place place
 place:
   slots.put cells hole item else refused
   pack deq cells head
@@ -888,19 +913,20 @@ end
 
 # Exchange two logical residents without moving the ring head or allocating.
 proc deque_swap<T> in deq:Deque<T> left:word right:word ok = err =
-  locals cells:slots<T> head:word len:word mask:word first:word second:word held:T
+  locals cells:slots<T> head:word len:word cap:word first:word second:word held:T
   unpack deq cells head
   slots.len len cells
   lt left len else missing
   lt right len else missing
   eq left right -> done locate
 locate:
-  slots.capacity mask cells
-  sub mask mask 1
+  slots.capacity cap cells
   add first head left
-  and first first mask
+  call deque_wrap first cap -> first_wrapped first_wrapped
+first_wrapped:
   add second head right
-  and second second mask
+  call deque_wrap second cap -> second_wrapped second_wrapped
+second_wrapped:
   slots.take cells first held else missing
   slots.move cells second cells first -> refill restore
 refill:
@@ -955,8 +981,9 @@ end
 
 # A kept prefix with no removals advances without moving its residents.
 proc deque_filter_keep_current<T> in scan:DequeFilter<T> ok = err =
-  locals cells:slots<T> head:word mask:word read:word write:word left:word
+  locals cells:slots<T> head:word mask:word read:word write:word left:word cap:word
   unpack scan cells head mask read write left
+  add cap mask 1
   eq left 0 -> refused compare
 compare:
   eq read write -> advance shift
@@ -964,9 +991,9 @@ shift:
   slots.move cells read cells write else refused
 advance:
   add read read 1
-  and read read mask
+  select.eq read read cap 0 read
   add write write 1
-  and write write mask
+  select.eq write write cap 0 write
   sub left left 1
   pack scan cells head mask read write left
   return ok
@@ -976,13 +1003,14 @@ refused:
 end
 
 proc deque_filter_next<T> in scan:DequeFilter<T> visit?:DequeFilterVisit<T> item?:T ok visit item err scan
-  locals cells:slots<T> head:word mask:word read:word write:word left:word
+  locals cells:slots<T> head:word mask:word read:word write:word left:word cap:word
   unpack scan cells head mask read write left
+  add cap mask 1
   eq left 0 -> refused take
 take:
   slots.take cells read item else refused
   add read read 1
-  and read read mask
+  select.eq read read cap 0 read
   sub left left 1
   pack scan cells head mask read write left
   pack visit scan
@@ -994,12 +1022,13 @@ end
 
 # A mutable visit accepts the original or a separately produced replacement.
 proc deque_filter_put<T> in visit:DequeFilterVisit<T> item:T scan?:DequeFilter<T> ok scan err visit item
-  locals cells:slots<T> head:word mask:word read:word write:word left:word
+  locals cells:slots<T> head:word mask:word read:word write:word left:word cap:word
   unpack visit scan
   unpack scan cells head mask read write left
+  add cap mask 1
   slots.put cells write item else restore
   add write write 1
-  and write write mask
+  select.eq write write cap 0 write
   pack scan cells head mask read write left
   return ok
 restore:
@@ -1016,17 +1045,18 @@ end
 
 # Closing early moves only unvisited survivors across the existing gap.
 proc deque_filter_close<T> in scan:DequeFilter<T> deq?:Deque<T> ok deq err scan
-  locals cells:slots<T> head:word mask:word read:word write:word left:word
+  locals cells:slots<T> head:word mask:word read:word write:word left:word cap:word
   unpack scan cells head mask read write left
+  add cap mask 1
   eq read write -> done remaining
 remaining:
   eq left 0 -> done move_next
 move_next:
   slots.move cells read cells write else restore
   add read read 1
-  and read read mask
+  select.eq read read cap 0 read
   add write write 1
-  and write write mask
+  select.eq write write cap 0 write
   sub left left 1
   jump remaining
 done:
@@ -1070,7 +1100,7 @@ proc deque_drain_len<T> in drain:ref<DequeDrain<T>> size?:word ok = size err =
 end
 
 private proc deque_drain_end<T> in drain:DequeDrain<T> item?:T reverse:word ok = item err =
-  locals cells:slots<T> head:word start:word stop:word front:word back:word mask:word pos:word
+  locals cells:slots<T> head:word start:word stop:word front:word back:word cap:word pos:word
   unpack drain cells head start stop front back
   eq front back -> empty select_end
 select_end:
@@ -1081,10 +1111,10 @@ first:
 last:
   sub pos back 1
 take:
-  slots.capacity mask cells
-  sub mask mask 1
+  slots.capacity cap cells
   add pos head pos
-  and pos pos mask
+  call deque_wrap pos cap -> pos_wrapped pos_wrapped
+pos_wrapped:
   slots.take cells pos item else empty
   eq reverse 0 -> advance retreat
 advance:
@@ -1117,7 +1147,7 @@ end
 # Move the shorter surviving side into the range's vacancies. Prefix moves
 # run backward and shift the head; suffix moves run forward from the old end.
 proc deque_drain_finish_empty<T> in drain:DequeDrain<T> deq?:Deque<T> ok deq err drain
-  locals cells:slots<T> head:word start:word stop:word front:word back:word count:word suffix:word width:word mask:word source:word dest:word step:word
+  locals cells:slots<T> head:word start:word stop:word front:word back:word count:word suffix:word width:word cap:word source:word dest:word step:word
   unpack drain cells head start stop front back
   eq front back else pending
   sub width stop start
@@ -1125,17 +1155,17 @@ proc deque_drain_finish_empty<T> in drain:DequeDrain<T> deq?:Deque<T> ok deq err
 choose:
   slots.len count cells
   sub suffix count start
-  slots.capacity mask cells
-  sub mask mask 1
+  slots.capacity cap cells
   lt start suffix -> move_prefix move_suffix
 move_prefix:
   add source head start
   sub source source 1
   add dest source width
   add head head width
-  and head head mask
+  call deque_wrap head cap -> head_wrapped head_wrapped
+head_wrapped:
   set count start
-  set step 18446744073709551615
+  sub step cap 1
   jump next
 move_suffix:
   add source head stop
@@ -1145,8 +1175,10 @@ move_suffix:
 next:
   eq count 0 -> done move
 move:
-  and source source mask
-  and dest dest mask
+  call deque_wrap source cap -> source_wrapped source_wrapped
+source_wrapped:
+  call deque_wrap dest cap -> dest_wrapped dest_wrapped
+dest_wrapped:
   slots.move cells source cells dest -> moved move
 moved:
   add source source step

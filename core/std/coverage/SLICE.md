@@ -5,11 +5,13 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 32 |
+| Limited by input type, output type or failure behavior | 41 |
 | Composable from existing operations | 5 |
-| Missing | 44 |
+| Missing | 35 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
+
+An immutable slice of owned vectors can produce a concatenated vector, or a vector with a borrowed separator inserted between adjacent rows. Empty rows still have boundaries. Generic callers supply one clone for each borrowed item and can recover their completed prefix on interruption. A word provider supplies those copies directly. Arbitrary `Borrow` receivers and string joins remain outside this entry. [Provider](../slice_join.vive) · [Rust and custody comparison](../../bench/slice-join/README.md)
 
 For example, `slice_strip_prefix` returns a shared range anchored to its haystack. A Vive vector can reverse an interval in place, while Rust `reverse` also accepts an arbitrary mutable subslice. The table records that as limited. Generic mutable element and disjoint-range loans and several borrowed iterator adapters account for many missing entries. [Ownership and tests](../../bench/slice-match/README.md)
 

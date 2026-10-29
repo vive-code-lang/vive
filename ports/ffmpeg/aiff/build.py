@@ -3,12 +3,28 @@ import argparse
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2] / "core"
 EXPORTS = ("aiff_form", "aiff_chunk", "aiff_comm", "aiff_channel", "aiff_version", "aiff_sound",
            "aiff_pcm", "aiff_extent", "aiff_packet", "aiff_metadata", "aiff_header")
+
+
+def install_metadata(out, native, _cc, runtime):
+    from native_exports import export_sources
+
+    headers = out / "include"
+    provider = headers / "vive_aiff_metadata"
+    provider.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HERE / "aiff_metadata.h", headers / "aiff_metadata.h")
+    for name in ("values.h", "allocation.h"):
+        shutil.copyfile(runtime / name, provider / name)
+    writer = HERE / "write_metadata.vive"
+    source, = export_sources(native, provider, [(writer, ("aiff_write_metadata",))],
+                             grants=("--trust-foreign-module", writer))
+    return source.replace(provider / "write.h")
 
 
 def build(out, native, sanitize=False, runtime=None):

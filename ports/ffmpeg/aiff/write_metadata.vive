@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/aiffenc.c, Copyright (c) 2006 Patrick Guimond.
+import metadata.vive
+
+private foreign trusted nounwind proc lookup c ff_vive_aiff_lookup in format:word which:word value?:word n?:word ok = value n err =
+private foreign trusted nounwind proc write_chunk c ff_vive_aiff_write_chunk in format:word tag:word value:word stored:word ok = err =
+
+private proc write_field in format:word which:word ok = err =
+  locals value?:word n?:word tag?:word stored?:word
+  call lookup format which value n ?
+  eq value 0 -> done present
+present:
+  call aiff_metadata_fields which n tag stored ?
+  call write_chunk format tag value stored ?
+done:
+  return ok
+end
+
+proc aiff_write_metadata in format:word ok = err =
+  call write_field format 0 ?
+  call write_field format 1 ?
+  call write_field format 2 ?
+  call write_field format 3 ?
+  return ok
+end

@@ -24,3 +24,10 @@ Cursor steps, pops and removal take constant time. An insertion takes amortized 
 Import `list_into_iter.vive` for `ListIntoIter<T>`. Each successful `list_into_next` or `list_into_next_back` transfers one owned element to the caller, and `list_into_len` gives the exact remainder. `list_into_remaining` returns the original arena and surviving nodes in constant time. `list_into_release_empty` preserves a nonempty iterator on refusal. Elements with an outstanding obligation require explicit settlement or transfer. [Consuming iterator](list_into_iter.vive) · [Allocation, disposal and Rust comparisons](../bench/linked-list/into_check.py)
 
 For setup-only, repeated shared traversal, and consuming workloads, see the [matched Rust and C++ timings](../bench/linked-list/ITERATION.md).
+
+
+## Lazy extraction
+
+Open a forward walk with `list_extract_if`. Each `list_extract_next` moves the current element to the caller and returns its visit. After inspecting or mutating the element, `list_extract_keep` restores it at the same node and advances. `list_extract_take` unlinks the node, advances to the successor and leaves the caller holding the element. Neither decision allocates. A later insertion may reuse the freed slot.
+
+`list_extract_close` returns the list with its unvisited suffix intact. If a predicate stops while holding an item, `list_visit_close` restores its current value and `list_cursor_close` returns the list. This also preserves a mutation made before the predicate stopped. Rust performs the predicate call and early iterator drop implicitly. [Exact Rust and ownership replay](../bench/linked-extract/README.md)

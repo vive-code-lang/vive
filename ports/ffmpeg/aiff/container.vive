@@ -1,12 +1,14 @@
 import storage
 
+bytefields AiffForm 12 id:u32be@0 size:u32be@4 kind:u32be@8
+
 # Public codec numbers index the name table in aiff.h. NONE selects classic
 # AIFF on output; the other four-character codes select AIFF-C.
 table aiff_bits u8
   8 16 24 32 16 8 32 64
 end
 table aiff_tags u32
-  0x4e4f4e45 0x4e4f4e45 0x4e4f4e45 0x4e4f4e45 0x736f7774 0x72617720 0x666c3332 0x666c3634
+  be"NONE" be"NONE" be"NONE" be"NONE" be"sowt" be"raw " be"fl32" be"fl64"
 end
 
 proc aiff_pcm in codec:word channels:word bits?:word align?:word tag?:word ok = bits align tag err =
@@ -28,11 +30,11 @@ end
 
 proc aiff_form in src:bytes kind?:word left?:word ok = kind left err =
   locals magic:word size:word tag:word
-  bytes.read magic src 0 u32be ?
+  bytes.read magic src AiffForm.id ?
   eq magic 0x464f524d ?
-  bytes.read size src 4 u32be ?
+  bytes.read size src AiffForm.size ?
   le 4 size ?
-  bytes.read tag src 8 u32be ?
+  bytes.read tag src AiffForm.kind ?
   eq tag 0x41494646 -> classic compressed
 classic:
   set kind 0

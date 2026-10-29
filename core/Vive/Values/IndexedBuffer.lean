@@ -161,4 +161,71 @@ def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
     some (live.extract 0 dest ++ live.extract first stop ++ live.extract (dest+(stop-first)) live.size)
   else none
 
+private def admitsMove (cells : Array (Option α)) (first stop dest : Nat) : Bool :=
+  let count := stop - first
+  if first ≤ stop ∧ stop ≤ cells.size ∧ dest ≤ cells.size ∧ count ≤ cells.size - dest then
+    (List.range count).all fun i =>
+      cells[first + i]!.isSome &&
+        (decide (first ≤ dest + i ∧ dest + i < stop) || cells[dest + i]!.isNone)
+  else false
+
+/-- Move an occupied run into its new position in the same sparse backing.
+    Overlap reuses the original values; only newly covered slots must be vacant. -/
+def moveWithin (cells : Array (Option α)) (first stop dest : Nat) : Option (Array (Option α)) :=
+  if admitsMove cells first stop dest then
+    let positions := List.range (stop - first)
+    let order := if first < dest then positions.reverse else positions
+    some (order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells)
+  else none
+
+/-- A live source and vacant newly covered cells guarantee the transfer succeeds. -/
+theorem moveWithin_admitted {cells : Array (Option α)} {first stop dest : Nat}
+    (bounds : first ≤ stop ∧ stop ≤ cells.size ∧ dest ≤ cells.size ∧ stop - first ≤ cells.size - dest)
+    (source : ∀ i, i < stop - first → cells[first + i]!.isSome = true)
+    (space : ∀ i, i < stop - first →
+      (first ≤ dest + i ∧ dest + i < stop) ∨ cells[dest + i]!.isNone = true) :
+    (moveWithin cells first stop dest).isSome = true := by
+  have admitted : admitsMove cells first stop dest = true := by
+    simp only [admitsMove, if_pos bounds, List.all_eq_true]
+    intro i inRange
+    have within := List.mem_range.mp inRange
+    rcases space i within with overlap | vacant
+    · simp [source i within, overlap]
+    · simp [source i within, vacant]
+  simp [moveWithin, admitted]
+
+private theorem moveRun_perm (order : List Nat) (first dest : Nat) (cells : Array α) :
+    (order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells).Perm cells := by
+  induction order generalizing cells with
+  | nil => exact Array.Perm.refl _
+  | cons offset rest ih =>
+    apply (ih (cells.swapIfInBounds (first + offset) (dest + offset))).trans
+    unfold Array.swapIfInBounds
+    split
+    · split
+      · apply Array.swap_perm
+      · exact Array.Perm.refl _
+    · exact Array.Perm.refl _
+
+/-- Includes vacancies and opaque residents. No original occurrence can be
+    created or destroyed by a successful range transfer. -/
+theorem moveWithin_perm {cells moved : Array (Option α)} {first stop dest : Nat}
+    (ok : moveWithin cells first stop dest = some moved) : moved.Perm cells := by
+  by_cases valid : admitsMove cells first stop dest = true
+  · simp only [moveWithin, if_pos valid, Option.some.injEq] at ok
+    subst moved
+    apply moveRun_perm
+  · simp [moveWithin, valid] at ok
+
+
+/-- Copy the original scalar range when the complete tail fits. -/
+def extendWithin (live : Array α) (cap first stop : Nat) : Option (Array α) :=
+  if first ≤ stop ∧ stop ≤ live.size ∧ live.size + (stop-first) ≤ cap then
+    some (live ++ live.extract first stop)
+  else none
+
+/-- Append the complete immutable scalar view if it fits the destination's backing. -/
+def appendSlice (live : Array α) (capacity : Nat) (source : Subarray α) : Option (Array α) :=
+  if live.size + source.size ≤ capacity then some (live ++ source.toArray) else none
+
 end Vive.Values.IndexedBuffer

@@ -1,0 +1,47 @@
+import storage
+opaque File
+private record Packet first:owner second:owner
+
+private proc inspect in data:bytes ok = err =
+  return ok
+end
+
+private proc exchange in packet:Packet a:bytes b:bytes mode:word ok = err =
+  locals fresh1:owner fresh2:owner old1:owner old2:owner
+  call inspect "lit" -> decide decide
+decide:
+  eq mode 0 -> refuse build
+build:
+  owner.from fresh1 41 else refuse
+  owner.from fresh2 99 else partial
+  unpack packet old1 old2
+  drop old2
+  drop old1
+  pack packet fresh1 fresh2
+  return ok
+partial:
+  drop fresh1
+refuse:
+  return err
+end
+
+proc replace_with_windows in file:File packet:Packet data:bytes mode:word ok = err =
+  call exchange packet data[0,2] data[1,2] mode -> yes no
+yes:
+  return ok
+no:
+  return err
+end
+
+private proc consume in packet:Packet ok packet err -
+  drop packet
+  return err
+end
+
+proc consume_packet in file:File packet:Packet data:bytes ok = err file data
+  call consume packet -> yes no
+yes:
+  return ok
+no:
+  return err
+end
