@@ -29,3 +29,9 @@ for cc in clang-18 gcc; do
   cmp "$out/resource/$cc.reloc" "$out/plain/$cc.reloc"
 done
 ```
+
+## Cleanup across a fault
+
+The reference machine releases a faulting frame’s live slots in reverse order, then processes its saved callers from the nearest to the oldest. Within each value it visits owning fields and initialized elements. Borrowed views and vacant indexed cells contribute no owner. Lean proves a complete account for every finite reference value and stack. If the starting owners and host tokens are distinct, still live, and fit in the accounted storage, each receives one release entry and the corresponding capacity is restored. The theorem assumes that starting ownership condition. Relating every source instruction to it and relating a trusted provider’s real cleanup to the model are separate obligations. [Evaluator](../../Vive/Values/Reference/Primitive.lean) · [Proof](../../Vive/Values/Reference/ReleaseProof.lean)
+
+The [recursive client](fault-stack/stack.vive) holds two owners per frame and distinguishes normal refusal from fault with a caller-visible byte. At depths 0, 2, 7 and 31, the receiver compares the reference and native release order at every allocation failure, on empty and one-byte outputs, and on the two terminal exits. Its mixed-value check covers sparse indexed cells, both live regions of a compactor, nested host tokens and borrowed aliases. From `core/`, run `python3 bench/resource/fault-stack/check.py . /tmp/vive-fault-stack`. The optional `--sanitize` flag runs the native side with ASan and UBSan. [Receiver](fault-stack/check.py) · [Reference cost and raw samples](fault-stack/timing/README.md)

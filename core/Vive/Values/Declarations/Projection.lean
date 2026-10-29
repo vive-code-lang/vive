@@ -135,24 +135,33 @@ def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Inte
     -- including forward references, from the now-checked program.
     ⟨procedures, p.records.map (nominal p.records callerOrigin)⟩
 
+/-- Parse and check a declaration query after all of its sources have been read. -/
+def ofSource (sources : SourceTexts) (callerOrigin : Option String := none) : Result Interface := do
+  ofProgram (← parseProgram sources) callerOrigin
+
+private def queryFile (path : System.FilePath) (within : Bool) : IO (Result Interface) := do
+  let origin ← if within then some <$> IO.FS.realPath path else pure none
+  let input ← readInput (origin.getD path)
+  return ofSource input.texts (origin.map (·.toString))
+
 /-- The public interface of a library and its imports, as seen from outside. -/
 def fromFile (path : System.FilePath) : IO Interface := do
-  IO.ofExcept <| ofProgram (← readProgram path)
+  IO.ofExcept (← queryFile path false)
 
 /-- Include declarations accessible to code inside the entry file. -/
 def withinFile (path : System.FilePath) : IO Interface := do
-  let origin ← IO.FS.realPath path
-  IO.ofExcept <| ofProgram (← readProgram origin) (some origin.toString)
+  IO.ofExcept (← queryFile path true)
 
 /-- The native tool and the interpreted script share the refresh-independent query and diagnostics. -/
 def command (render : Interface → String) (args : List String) : IO UInt32 := do
-  let query : IO Interface ← match args with
-    | [path] => pure (fromFile path)
-    | ["--within", path] => pure (withinFile path)
+  let query : IO (Result Interface) ← match args with
+    | [path] => pure (queryFile path false)
+    | ["--within", path] => pure (queryFile path true)
     | _ => IO.eprintln "usage: declarations [--within] FILE"; return 2
   try
-    IO.println (render (← query))
-    return 0
+    match ← query with
+    | .ok interface => IO.println (render interface); return (0 : UInt32)
+    | .error diagnostic => IO.eprintln diagnostic; return 65
   catch e =>
     IO.eprintln e.toString
     return 1
