@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "nested-ambient-and-provider-edits-qualified",
-    "summary": "Internal nesting, forced continuations, ambient mandatory custody and fresh provider edits are qualified. Core D55 and Reference extraction preserved. Public nesting remains pending; next source experiment must preserve checked roles, explicit outcome policy and result order.",
+    "status": "nested-source-qualified-return-compatibility-repair",
+    "summary": "Isolated source, provider edits, forced exits and complete cost accounting qualified. Public admission waits for explicit result compatibility; D56 matching-tool replays pass.",
     "paths": [
       "surface/compiler/operation_trees.py",
       "surface/tests/operations/settlement",
@@ -305,13 +305,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish ambient/provider-edit controls with a confirmed board receipt",
-      "Freeze experimental source alternatives and deterministic declared-result ordering before parsing/lowering",
-      "Compare complete explicit maps with unique checked-role selection; no implicit merging of ordinary outcomes, public syntax freeze or paid authoring restart"
+      "Freeze explicit ordered result-frame and named-value controls while preserving legacy membership",
+      "Implement and independently qualify the isolated repair, including full-width generation and real provider edits",
+      "Recount complete source/context costs, then consider a paired public admission edition; paid authoring stays stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "06c2499f",
+    "published_checkpoint": "34ae8ccff3ed01f9521b2fff6d6024c60e1a97ec",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -323,7 +323,7 @@
       "atlas_local_links": 51632,
       "limits": "Selected Chromium geometry/reader and static link/contrast checks; no fresh Firefox/WebKit or complete accessibility audit"
     },
-    "incoming_reconciliation": "Preserved b43b81c5; matching tools at18860859 repeat all6/48 and18/18 runtime cases with identical receipts, and all441 tests/static specs pass.",
+    "incoming_reconciliation": "D56/C55 at680df9f5 merged; source/tools8217c55a generation8/48+24/24 and public ordering3/9+1/3 unchanged apart from pins. All499 tests/static specs pass.",
     "selection_qualification": {
       "source": "a2d104185486afcabb5f4b09de73e62f33d141a2",
       "report": "docs/spec/results/surface-query-selection.json",
@@ -369,7 +369,7 @@
       ],
       "public_source_admitted": false,
       "review": "Read-only Claude Opus5.5 max; recommendations evaluated in the guide, no proof or blanket adoption",
-      "paired_paths": "Returned to Core after published 4247ff6c; Core acknowledged ownership for the next zero-count-window/copy_within edition. No public Surface nesting edition yet.",
+      "paired_paths": "Surface owns paired SPEC/HTML, compatibility/CHANGES and atlas paths after Core D56/C55 handback. Preserve reviewed source663bb0b0; Core implementation stays with Jeff.",
       "refusal_followup": {
         "source_and_tools": "e5767a163fc5593c506cd696abeb0c4b7d6029ed",
         "report": "docs/spec/results/surface-nested-operation-refusals.json",
@@ -451,10 +451,13 @@
           "native": 36,
           "mutants_each": 12
         },
-        "full_unit_tests": 497,
+        "full_unit_tests": 499,
         "source_costs": "docs/spec/results/surface-settlement-source-counts.json",
         "source_cost_gate": "Local factors1.94\u20132.45x; provider/context savings much smaller; aggregate and whole-agent gates open.",
-        "admission_constraint": "Legacy S-OWNER-009 return lists assert membership, whereas the isolated positional candidate can reorder the same source. Counterexample frozen2e5aca25; preserve public behavior and require an explicit result-frame/named-value design before admission."
+        "admission_constraint": "Legacy S-OWNER-009 return lists assert membership, whereas the isolated positional candidate can reorder the same source. Counterexample frozen2e5aca25; preserve public behavior and require an explicit result-frame/named-value design before admission.",
+        "legacy_ordering_report": "docs/spec/results/surface-legacy-return-order.json",
+        "d56_replay": "docs/spec/results/surface-operation-d56-replay.json",
+        "design_review": "Read-only Opus5.5 max recommends explicit ordered word-result header plus named return bindings; recommendations require independent controls, implementation and recount before public admission."
       }
     }
   },

@@ -1,0 +1,25 @@
+{
+  "status": "passed",
+  "format": "lossless normalized command/observation replay",
+  "profiles": [
+    {
+      "profile": "generation",
+      "base_report": "surface-operation-result-frames.json",
+      "replace_top_level": {
+        "source_kind": "experimental nested source: generation",
+        "source_revision": "8217c55a65dbf85d1b2d961564a3b007a9aa189f",
+        "core_tools_built_from": "8217c55a65dbf85d1b2d961564a3b007a9aa189f",
+        "limits": "Isolated parsed source experiment, not admitted by the public Surface loader. Additional instrumented hand-Core profile; baseline receiver retained. No native raw_ack count, event-origin proof, Surface raw-word arithmetic, automatic nested calls or whole-agent measurement."
+      }
+    },
+    {
+      "profile": "legacy-order",
+      "base_report": "surface-legacy-return-order.json",
+      "replace_top_level": {
+        "source_revision": "8217c55a65dbf85d1b2d961564a3b007a9aa189f",
+        "core_tools_built_from": "8217c55a65dbf85d1b2d961564a3b007a9aa189f"
+      }
+    }
+  ],
+  "limits": "Actual matching-source/tool replay after D56 tokenizer/worker changes; no new public syntax, timing, device guarantee or aggregate efficiency claim."
+}

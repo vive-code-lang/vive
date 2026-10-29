@@ -40,7 +40,7 @@ or claim native execution. Reports are `surface-nested-source-runtime.json` and
 
 Source ambient and forced-refusal runs at `3cbda2fd` now pass 30 Reference/180
 native plus 14/14 wrong-policy observations, and each ambient outcome passes
-six/36 plus 12/12. The complete suite passes 497 tests. Qualified client counts
+six/36 plus 12/12. The complete suite passes 499 tests at `8217c55a`. Qualified client counts
 range from 1.94x to 2.45x smaller than concise Core; provider/context subtotals
 show much smaller gains. See `authoring/operations/SETTLEMENT.md`.
 
@@ -50,12 +50,25 @@ candidate can reorder the same source. Public behavior remains unchanged.
 Next compare an explicit result-frame/named-value design, preserving legacy
 returns and independent native ordering controls. Then improve complete selected
 context and broader clients. Do not adopt spelling from the fragment ratio. Paid authoring stays
-stopped. Core retains paired spec/atlas paths for its next edition. Incoming
+stopped. Core handed paired spec/atlas paths back after D56/C55 (`680df9f5`); Surface now owns them, preserving reviewed source inventory `663bb0b0`. Incoming
 Deque retention preserves its separate destruction-order limits; MACE and Deque
 work are merged without claiming their peer measurements as local replay.
 The later duplex-session handoff (`0da04a67`) remains a distinct future connector:
 separate direction queues, stopped-peer drain tickets and resident-reply close
 refusals must survive. The exact-slice probe does not admit concurrent sessions.
+
+D56 replay at matching source/tools `8217c55a` preserves every command and
+observation apart from the recorded source/tool/profile labels: generation
+8 Reference/48 native plus 24/24 policy observations; public legacy ordering
+3/9 plus 1/3 deliberately wrong-value observations. The lossless record is
+`docs/spec/results/surface-operation-d56-replay.json`. Refusal outputs retain
+the independent native sentinels. These finite observations are not a general
+compiler-correctness proof.
+
+The bounded read-only Opus 5.5 review favors an explicit ordered result header
+with named return bindings. Evaluate it against legacy membership and provider
+edits before adoption; include the extra tokens in new counts. Existing counts
+belong to the earlier positional experiment. Public admission is unchanged.
 
 ### Earlier internal-plan checkpoints
 
@@ -105,9 +118,9 @@ authoring stays stopped.
 Surface loader.** That checkpoint is published at `e202ada3` and preserved by
 D55/C54. The ambient checkpoint was published at `4247ff6c`; shared references,
 generated HTML, compatibility/changelog and atlas paths were returned to Core,
-which acknowledged them for the next zero-count-window/copy_within edition.
-Core implementation remains with Jeff. Preserve the
-D55 reviewed source inventory (325 paths) and separate Core concurrency contracts.
+which published the zero-count-window/copy_within edition D56/C55 and returned
+the paired paths. Core implementation remains with Jeff. Preserve the D56
+reviewed inventory and separate Core concurrency contracts.
 
 The [public guide](tests/operations/composition/ADMISSION.md) describes one private
 standalone operation declaration with direct success/refusal bodies. Every live
