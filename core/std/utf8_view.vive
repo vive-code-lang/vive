@@ -105,3 +105,184 @@ refused:
   pack view first stop
   return err
 end
+
+# Values enter this type only through the decoder of an already validated string.
+private record Utf8Scalar value:word
+private record Utf8Chars anchored Utf8String start:word front:word back:word
+
+proc utf8_scalar_value in scalar:Utf8Scalar value?:word ok = value err =
+  locals code:word
+  unpack scalar code
+  set value code
+  pack scalar code
+  return ok
+end
+
+proc utf8_str_chars in text:ref<Utf8String> view:Utf8Str@text chars?:Utf8Chars@text ok = chars err =
+  locals first:word stop:word base:word front:word back:word
+  unpack view first stop
+  set base first
+  set front first
+  set back stop
+  pack chars base front back
+  pack view first stop
+  return ok
+end
+
+# The same cursor can yield either scalar values or (byte index, scalar) pairs.
+# The base is the start of the selected view, even after consuming either end.
+private proc utf8_lead in byte:word code?:word tails?:word ok = code tails err =
+  lt byte 128 -> ascii non_ascii
+ascii:
+  set code byte
+  set tails 0
+  return ok
+non_ascii:
+  lt byte 224 -> two longer
+two:
+  and code byte 31
+  set tails 1
+  return ok
+longer:
+  lt byte 240 -> three four
+three:
+  and code byte 15
+  set tails 2
+  return ok
+four:
+  and code byte 7
+  set tails 3
+  return ok
+end
+
+proc utf8_char_indices_next in text:ref<Utf8String> chars:Utf8Chars@text index?:word scalar?:Utf8Scalar ok = index scalar err =
+  locals start:word front:word back:word pos:word byte:word code:word tails:word
+  unpack chars start front back
+  lt front back else empty
+  call utf8_string_byte text front byte else empty
+  call utf8_lead byte code tails else empty
+  add pos front 1
+tail:
+  eq tails 0 -> done continuation
+continuation:
+  drop byte
+  call utf8_string_byte text pos byte else empty
+  and byte byte 63
+  shl code code 6
+  or code code byte
+  add pos pos 1
+  sub tails tails 1
+  jump tail
+done:
+  sub index front start
+  pack scalar code
+  set front pos
+  pack chars start front back
+  return ok
+empty:
+  pack chars start front back
+  return err
+end
+
+proc utf8_char_indices_next_back in text:ref<Utf8String> chars:Utf8Chars@text index?:word scalar?:Utf8Scalar ok = index scalar err =
+  locals start:word front:word back:word pos:word byte:word tag:word acc:word shift:word high:word tails:word
+  unpack chars start front back
+  lt front back else empty
+  sub pos back 1
+  call utf8_string_byte text pos byte else empty
+  lt byte 128 -> ascii multibyte
+ascii:
+  pack scalar byte
+  jump finish
+multibyte:
+  set acc 0
+  set shift 0
+  jump classify
+previous:
+  sub pos pos 1
+  call utf8_string_byte text pos byte else empty
+classify:
+  and tag byte 192
+  eq tag 128 -> continuation lead
+continuation:
+  and byte byte 63
+  shl byte byte shift
+  or acc acc byte
+  add shift shift 6
+  drop byte
+  jump previous
+lead:
+  call utf8_lead byte high tails else empty
+  shl high high shift
+  or acc acc high
+  pack scalar acc
+finish:
+  sub index pos start
+  set back pos
+  pack chars start front back
+  return ok
+empty:
+  pack chars start front back
+  return err
+end
+
+proc utf8_chars_next in text:ref<Utf8String> chars:Utf8Chars@text scalar?:Utf8Scalar ok = scalar err =
+  locals index:word
+  call utf8_char_indices_next text chars index scalar ?
+  return ok
+end
+
+proc utf8_chars_next_back in text:ref<Utf8String> chars:Utf8Chars@text scalar?:Utf8Scalar ok = scalar err =
+  locals index:word
+  call utf8_char_indices_next_back text chars index scalar ?
+  return ok
+end
+
+# Byte iteration may land inside a character. Its cursor cannot be used as a
+# character iterator or passed as a boundary witness.
+private record Utf8ByteIter anchored Utf8String front:word back:word
+
+proc utf8_str_bytes in text:ref<Utf8String> view:Utf8Str@text iter?:Utf8ByteIter@text ok = iter err =
+  locals first:word stop:word front:word back:word
+  unpack view first stop
+  set front first
+  set back stop
+  pack iter front back
+  pack view first stop
+  return ok
+end
+
+private proc utf8_byte_step in text:ref<Utf8String> iter:Utf8ByteIter@text reverse:word value?:word ok = value err =
+  locals front:word back:word pos:word
+  unpack iter front back
+  lt front back else empty
+  sub pos back 1
+  select.eq pos reverse 0 front pos
+  call utf8_string_byte text pos value else empty
+  eq reverse 0 -> advance retreat
+advance:
+  add front front 1
+  jump done
+retreat:
+  set back pos
+done:
+  pack iter front back
+  return ok
+empty:
+  pack iter front back
+  return err
+end
+
+proc utf8_bytes_next in text:ref<Utf8String> iter:Utf8ByteIter@text value?:word ok = value err =
+  locals reverse:word
+  set reverse 0
+  call utf8_byte_step text iter reverse value ?
+  return ok
+end
+
+proc utf8_bytes_next_back in text:ref<Utf8String> iter:Utf8ByteIter@text value?:word ok = value err =
+  locals reverse:word
+  set reverse 1
+  call utf8_byte_step text iter reverse value ?
+  return ok
+end
