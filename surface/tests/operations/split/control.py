@@ -32,12 +32,13 @@ def main():
     parser.add_argument('--body-surface', action='store_true', help='compile the continuation through the public Surface CLI')
     parser.add_argument('--composition-compact', action='store_true', help='use the shorter independently admitted Core body with explicit release')
     parser.add_argument('--body-syntax', choices=('explicit', 'continuation'), default='explicit')
+    parser.add_argument('--nested-source', choices=('flat','helper','helper-refusal'), help='qualify old flat actions through the isolated nested planner')
     args = parser.parse_args()
     if args.body_syntax != 'explicit' and not args.body_probe:
         parser.error('--body-syntax requires --body-probe')
-    if sum((args.planned, args.surface, args.compact, args.literal, args.composition, args.composition_plan, args.role_plan, args.body_probe, args.composition_compact, args.body_surface)) > 1:
+    if sum((args.planned, args.surface, args.compact, args.literal, args.composition, args.composition_plan, args.role_plan, args.body_probe, args.composition_compact, args.body_surface, bool(args.nested_source))) > 1:
         parser.error('select only one source mode')
-    composition = args.composition or args.composition_plan or args.role_plan or args.body_probe or args.composition_compact or args.body_surface
+    composition = args.composition or args.composition_plan or args.role_plan or args.body_probe or args.composition_compact or args.body_surface or args.nested_source
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.resolve()
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -46,7 +47,8 @@ def main():
                    check=True, capture_output=True, text=True)
     corpus = json.loads((HERE/'cases.json').read_text())
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
-        source_kind=('generated Surface private operation body' if args.body_surface else
+        source_kind=(f'nested compatibility source: {args.nested_source}; public loader unchanged' if args.nested_source else
+                     'generated Surface private operation body' if args.body_surface else
                      'generated Surface private operation forwarding' if args.surface else
                      'compact hand-Core branch composition; Surface body not implemented' if args.composition_compact else
                      ('experimental direct-continuation source probe; outside public Surface loader' if args.body_syntax == 'continuation'
@@ -59,10 +61,14 @@ def main():
                      'generated internal literal plan; no Surface source admission' if args.planned
                      else 'hand-Core split-result control; Surface candidate not compiled'),
         working_changes=subprocess.check_output(['git', 'status', '--porcelain', '--',
-            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.planned or args.surface or args.composition_plan or args.role_plan or args.body_probe or args.body_surface else []),
+            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.planned or args.surface or args.composition_plan or args.role_plan or args.body_probe or args.body_surface or args.nested_source else []),
             *(['surface/tests/operations/composition'] if composition else []),
-            *(['surface/tools'] if args.surface or args.body_surface else [])],
+            *(['surface/tools'] if args.surface or args.body_surface else []),
+            *(['surface/tests/operations/settlement/nested/source/integration'] if args.nested_source else [])],
             cwd=ROOT, text=True).splitlines(), commands=[], observations={})
+
+    if args.nested_source:
+        assert not report['working_changes'] and revision==tools,'qualify clean matching source and tools'
 
     def save():
         path = out/'report.tmp'; path.write_text(json.dumps(report, indent=2)+'\n')
@@ -129,7 +135,7 @@ def main():
             assert body.count(check) == 1
             return original[:start]+body.replace(check, '')+original[end:]
 
-        if args.literal or args.composition or args.body_probe or args.composition_compact or args.body_surface:
+        if args.literal or args.composition or args.body_probe or args.composition_compact or args.body_surface or args.nested_source:
             value = '  call target_first slot both notice 0 data late ?'
             assert client.count(value) == 1
             wrong_value = client.replace(value, value.replace('notice 0', 'notice 1'))
@@ -144,6 +150,31 @@ def main():
         for label, (provider, implementation) in controls.items():
             directory = out/label; directory.mkdir()
             path = directory/'protocol.vive'
+            if args.nested_source:
+                sys.path.insert(0, str(ROOT))
+                from surface.compiler.core_calls import CoreLibrary
+                from surface.compiler.operation_source import probe
+                source_dir=HERE.parent/'settlement/nested/source/integration'
+                sources=json.loads((source_dir/'cases.json').read_text())
+                candidate=(fixtures/'continuation-candidate.vive').read_text() if args.nested_source=='flat' else (source_dir/sources['source']).read_text()
+                if args.nested_source!='flat':
+                    helper=sources['helper']
+                    if args.nested_source=='helper-refusal':
+                        assert helper.count('  return ok')==1
+                        helper=helper.replace('  return ok','  return err')
+                    provider+='\n'+helper
+                if label=='wrong-local-value':
+                    assert candidate.count('value:0')==1
+                    candidate=candidate.replace('value:0','value:1')
+                path.write_text(provider)
+                (directory/'client.nested.vive').write_text(candidate)
+                interface=json.loads(run(label+'-nested-query',[ROOT/'surface/vive','core-api',path,
+                    '--core-query','compiled','--lake',lake]))
+                body=probe(candidate,CoreLibrary(path,interface,directory),source_name='client.nested.vive',result_mode='scoped-row')
+                implementation,mappings=body.emit()
+                report.setdefault('source_maps',{})[label]=mappings
+                report.setdefault('derived_contracts',{})[label]=body.contract()
+                implementation+='\n'+(fixtures/'forward.vive.inc').read_text()
             if args.body_probe:
                 sys.path.insert(0, str(ROOT/'surface'))
                 from compiler.core_calls import CoreLibrary
@@ -240,6 +271,11 @@ def main():
                         rows.append(dict(case=case['id'], denied=denied, observed=observed))
                 if label != 'baseline': assert disagreement == corpus['mutants'][label]
                 report['observations'][label+'-'+profile] = rows; save()
+        if args.nested_source:
+            assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==revision
+            assert not subprocess.check_output(['git','status','--porcelain','--','surface/compiler',
+                'surface/tests/operations/split','surface/tests/operations/composition',
+                'surface/tests/operations/settlement/nested/source/integration','core'],cwd=ROOT,text=True).strip()
         report.update(status='passed', reference_observations=6, native_observations=48,
             admitted_policy_mutants=list(corpus['mutants']), mutant_reference_observations=18,
             mutant_native_observations=18,

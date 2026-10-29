@@ -38,13 +38,15 @@ def expand_roles(baseline, record):
     return result
 
 
-def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False, composition_compact=False, continuation=False, body_surface=False):
-    assert sum((planned, surface, compact, literal, composition, composition_plan, role_plan, body_probe, composition_compact, body_surface)) <= 1
+def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False, composition_compact=False, continuation=False, body_surface=False, nested_source=None):
+    assert sum((planned, surface, compact, literal, composition, composition_plan, role_plan, body_probe, composition_compact, body_surface, bool(nested_source))) <= 1
     assert not continuation or body_probe
     assert run['status'] == 'passed' and not run['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
     assert run['source_revision'] == run['core_tools_built_from']
-    assert run['source_kind'] == ('generated Surface private operation body' if body_surface else
+    assert nested_source in (None,'flat','helper','helper-refusal')
+    assert run['source_kind'] == (f'nested compatibility source: {nested_source}; public loader unchanged' if nested_source else
+                                 'generated Surface private operation body' if body_surface else
                                  'generated Surface private operation forwarding' if surface else
                                  'compact hand-Core branch composition; Surface body not implemented' if composition_compact else
                                  ('experimental direct-continuation source probe; outside public Surface loader' if continuation
@@ -105,6 +107,35 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
                 for edge in roles} == roles
     groups = set()
     for label in ('baseline', *corpus['mutants']):
+        if nested_source:
+            name=label+'-nested-query';expected_receipts.add(name);query=receipts[name];passed(query)
+            assert query['argv']==['$VIVE_ROOT/surface/vive','core-api','$RUNS/'+label+'/protocol.vive',
+                                   '--core-query','compiled','--lake','$LAKE']
+            procedures={p['name']:p for p in json.loads(query['stdout'])['procedures']}
+            assert not {'fixture_ready','decode_target'} & procedures.keys()
+            expected_roles=json.loads((HERE.parent/'source/roles.json').read_text())['procedures']['target_first']
+            assert {edge:[f['name'] for f in procedures['target_first']['formals'] if f[edge]]
+                    for edge in expected_roles}==expected_roles
+            if nested_source!='flat':
+                assert procedures['fixture_choice']==dict(name='fixture_choice',params=[],keyParams=[],orderParams=[],
+                    formals=[dict(name='slot',ty={'kind':'slice','element':{'kind':'word'}},entry=True,ok=True,err=True,loanFrom=None)])
+            else:assert 'fixture_choice' not in procedures
+            contract=run['derived_contracts'][label]
+            assert contract['public'] is False and contract['experimental'] is True
+            assert contract['source_form']=='scoped-row' and contract['source_target']=='core.target_first'
+            assert contract['bound_literals']=={'value':1 if label=='wrong-local-value' else 0}
+            assert contract['identity_forwarded_exits']==['err']
+            assert contract['ordinary_exits']=={'ok':['slot','observed','late'],'err':['slot','both']}
+            roles=contract['roles']
+            assert [f['name'] for f in roles]==['slot','both','notice','observed','late']
+            assert [f['core_type'] for f in roles]==['slice<word>','Read<Both>','Receipt<Target>','word','LateAck']
+            assert [f['anchor'] for f in roles]==[None,'slot','slot',None,'slot']
+            for edge,names in [('entry',['slot','both','notice']),*contract['ordinary_exits'].items()]:
+                assert [f['name'] for f in roles if f[edge]]==names
+            maps=run['source_maps'][label]
+            assert {m['line'] for m in maps}==({2,3,4,5,6} if nested_source=='flat' else {2,3,4,5,6,7})
+            assert all(m['source']=='client.nested.vive' and m['column']>0 for m in maps)
+            assert [m['core_line'] for m in maps]==list(range(4,4+len(maps)))
         if body_probe:
             name = label+'-body-query'; expected_receipts.add(name); query = receipts[name]; passed(query)
             assert query['argv'][:3] == ['$VIVE_ROOT/surface/vive', 'core-api', '$RUNS/'+label+'/protocol.vive']
@@ -198,7 +229,7 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
             assert run['observations'][stem] == actual_rows
             assert disagreements == wanted_disagreements
     assert set(receipts) == expected_receipts and set(run['observations']) == groups
-    if body_probe:
+    if body_probe or nested_source:
         assert set(run['source_maps']) == set(run['derived_contracts']) == {'baseline', *corpus['mutants']}
 
 
