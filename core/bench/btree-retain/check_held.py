@@ -8,7 +8,11 @@ import sys
 from support import products, run, tape
 
 here = Path(__file__).resolve().parent
-issuer, out = map(Path, sys.argv[1:])
+issuer, out = map(Path, sys.argv[1:3])
+is_set = sys.argv[3:] == ["set"]
+kind = 3 if is_set else 2
+arity = 1 if is_set else 2
+proc = "held_set_case" if is_set else "held_case"
 out.mkdir()
 bins = issuer/".lake/build/bin"
 src = here/"held.vive"
@@ -21,7 +25,7 @@ def unpack(line):
 def execute(name, cases, stops):
     native_input = tape((*case, stop[0]) for case,stop in zip(cases,stops,strict=True))
     stock_input = tape((*case, stop[1]) for case,stop in zip(cases,stops,strict=True))
-    expected = run([out/"stock"],stock_input)
+    expected = run([out/"stock",*(["set"] if is_set else [])],stock_input)
     actual = run([out/"release"],native_input)
     assert run([out/"fatal"],native_input) == actual
     (out/(name+"-native-input.tsv")).write_text(native_input)
@@ -33,13 +37,13 @@ def execute(name, cases, stops):
 def identities(case):
     n,order,_,_ = case
     ranks = [i+1 if order==0 else n-i if order==1 else n-i//2 if i%2 else i//2+1 for i in range(n)]
-    return [tag+rank for rank in [*ranks,n+1] for tag in (1000,2000)]
+    return [tag+rank for rank in [*ranks,n+1] for tag in ((1000,) if is_set else (1000,2000))]
 
 checked = run([bins/"vive","check",src]).strip()
 rust = run([os.environ["RUSTC"],"--version"]).strip()
 assert rust.startswith("rustc 1.88.0 ")
 run([os.environ["RUSTC"],"--edition=2021","-C","opt-level=3","-C","panic=unwind",here/"held.rs","-o",out/"stock"])
-products(issuer,src,"held_case",out,["-DHELD","-DVIVE_OWNER_TRACE_CAPACITY=512"])
+products(issuer,src,proc,out,["-DHELD","-DVIVE_OWNER_TRACE_CAPACITY=512"])
 
 cases = [(n,shape,mask,halt) for n in (0,1,2,5,9,10,11,24,50,100)
          for shape,mask in product(range(3),(0,1,85,170,254,255)) for halt in sorted({0,n//2,forever})]
@@ -52,7 +56,7 @@ for idx,(case,(native,stock)) in enumerate(zip(cases, execute("normal",cases,[(-
     (expected,panic,*events),rust_drops = stock
     assert ok==expected==1 and image==events, (case,native,stock)
     ids = sorted(i for i,_ in physical)
-    assert len(ids)==len(set(ids))==2*(n+1) and ids[-1]==attempts-1,(case,ids,attempts)
+    assert len(ids)==len(set(ids))==arity*(n+1) and ids[-1]==attempts-1,(case,ids,attempts)
     created = dict(zip(ids,identities(case),strict=True))
     assert [(created[i],v) for i,v in physical]==rust_drops,(case,physical,rust_drops)
     if n: prefixes.add(ids[0])
@@ -60,7 +64,7 @@ for idx,(case,(native,stock)) in enumerate(zip(cases, execute("normal",cases,[(-
     removes += sum((v>>60)==2 for v in image)
     releases += len(physical)
     if n <= 24 and (idx%17==0 or case in ((10,2,85,5),(24,1,254,forever))):
-        references.append((2,*case,999,1,*image))
+        references.append((kind,*case,999,1,*image))
         sample.append((case,attempts,ids,created))
 assert len(prefixes)==1, prefixes
 initial = prefixes.pop()
@@ -69,9 +73,9 @@ for case, attempts, ids, created in sample:
     for denied in range(attempts):
         if denied<initial:
             stop=-2
-        elif denied in ids[:-2]:
+        elif denied in ids[:-arity]:
             stop=ids.index(denied)
-        elif denied==ids[-2]:
+        elif denied==ids[-arity]:
             stop=-4
         elif denied==ids[-1]:
             stop=-5
@@ -87,14 +91,14 @@ for idx,(case,stop,created,(native,stock)) in enumerate(zip(denials,stops,maps,e
     assert ok==expected==0 and attempts==stop[0]+1 and image==events,(case,stop,attempts,ok,image,events)
     assert [(created[i],v) for i,v in physical]==rust_drops,(case,stop,physical,rust_drops)
     assert len(set(i for i,_ in physical))==len(physical)
-    kind = "initial" if stop[1]==-2 else "cursor" if stop[1]==-3 else "sentinel" if stop[1]<0 else "original"
-    types[kind]=types.get(kind,0)+1
-    if idx%8==0 or kind=="cursor":
-        references.append((2,*case,stop[0],0,*image))
+    category = "initial" if stop[1]==-2 else "cursor" if stop[1]==-3 else "sentinel" if stop[1]<0 else "original"
+    types[category]=types.get(category,0)+1
+    if idx%8==0 or category=="cursor":
+        references.append((kind,*case,stop[0],0,*image))
 (out/"reference.tsv").write_text(tape(references))
 reference=run(["lean","--run",here/"Reference.lean",src,out/"reference.tsv"]).strip()
 
-library=os.path.relpath(here.parents[1]/"std/btree.vive",out)
+library=os.path.relpath(here.parents[1]/"std/btree_set.vive",out)
 loan_probe=f"""import {library}
 resource Duty order rank:word box:owner
 proc held_case in visit:BTreeRetainVisit<Duty,Duty> key?:Duty scan?:BTreeRetain<Duty,Duty> ok key scan err visit
@@ -114,6 +118,9 @@ missing:
   return err
 end
 """
+if is_set:
+    loan_probe=loan_probe.replace("BTreeRetainVisit<Duty,Duty>","SetRetainVisit<Duty>").replace("BTreeRetain<Duty,Duty>","SetRetain<Duty>")
+    loan_probe=loan_probe.replace("btree_retain_key<Duty,Duty>","btree_set_retain_key<Duty>").replace("btree_retain_remove<Duty,Duty>","btree_set_retain_remove<Duty>")
 refusals = {}
 for name,body,reason in (
     ("lost-item","import storage\nresource Duty payload:owner\nproc held_case in item:Duty ok - err -\n  drop item\n  return ok\nend\n","disposer"),

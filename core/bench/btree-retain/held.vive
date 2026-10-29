@@ -1,4 +1,4 @@
-import ../../std/btree.vive
+import ../../std/btree_set.vive
 import cases.vive
 
 # Each key and each value carries a distinct duty. Comparisons use only rank.
@@ -187,6 +187,127 @@ bad_scan:
   call btree_retain_finish<RetainItem,RetainItem> scan tree -> bad_tree bad_scan
 bad_tree:
   call release_map tree -> refused refused
+refused:
+  return err
+end
+
+private proc release_set in tree:BTreeSet<RetainItem> ok - err -
+  locals iter:BTreeSetIntoIter<RetainItem> key:RetainItem
+open:
+  call btree_set_into_iter<RetainItem> tree iter else open
+next:
+  call btree_set_into_next<RetainItem> iter key else close
+  call settle key -> next next
+close:
+  call btree_set_into_release_empty<RetainItem> iter -> done next
+done:
+  return ok
+end
+
+private proc insert_key in tree:BTreeSet<RetainItem> rank:word ok = err =
+  locals key:RetainItem tag:word
+  add tag rank 1000
+  call make_item rank tag key ?
+  call btree_set_try_insert<RetainItem> tree key else bad_key
+  return ok
+bad_key:
+  call settle key -> refused refused
+refused:
+  return err
+end
+
+proc held_set_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
+  locals tree:BTreeSet<RetainItem> scan:SetRetain<RetainItem> visit:SetRetainVisit<RetainItem> loan:ref<SetRetainVisit<RetainItem>> resident:ref<RetainItem> key:RetainItem pos:word i:word cap:word rank:word tag:word ordinal:word bit:word good:word
+  set pos 0
+  set i 0
+  set ordinal 0
+  set rank 0
+  set tag 0
+  set good 0
+  add cap n 1
+  call btree_set_init<RetainItem> tree cap ?
+fill:
+  lt i n else open
+  drop rank
+  call insertion_key n order i rank else bad_tree
+  call insert_key tree rank else bad_tree
+  add i i 1
+  jump fill
+open:
+  call btree_set_retain<RetainItem> tree scan else open_refused
+next:
+  call btree_set_retain_next<RetainItem> scan visit else finish
+  ref.local loan visit
+  call btree_set_retain_key<RetainItem> loan resident else bad_loan
+  call read_rank resident rank else bad_resident
+  call read_tag resident tag else bad_resident
+  drop resident
+  drop loan
+  call note out pos 1 rank tag else bad_visit
+  eq ordinal halt -> early decide
+early:
+  call btree_set_retain_keep<RetainItem> visit scan -> finish bad_visit
+decide:
+  add ordinal ordinal 1
+  and bit rank 7
+  shr bit mask bit
+  and bit bit 1
+  eq bit 0 -> remove keep
+keep:
+  call btree_set_retain_keep<RetainItem> visit scan -> next bad_visit
+remove:
+  call btree_set_retain_remove<RetainItem> visit key scan else bad_visit
+  call note out pos 2 rank tag else bad_removed
+  call settle key -> next next
+finish:
+  call btree_set_retain_finish<RetainItem> scan tree else finish
+  call note out pos 3 0 0 else bad_tree
+  add rank n 1
+  call insert_key tree rank else drain
+  set good 1
+  jump drain
+open_refused:
+  call note out pos 4 0 0 else bad_tree
+drain:
+  set i 0
+pop:
+  and bit i 1
+  eq bit 0 -> front back
+front:
+  call btree_set_pop_first<RetainItem> tree key -> found close
+back:
+  call btree_set_pop_last<RetainItem> tree key -> found close
+found:
+  ref.local resident key
+  call read_rank resident rank else bad_key_loan
+  call read_tag resident tag else bad_key_loan
+  drop resident
+  call note out pos 5 rank tag else bad_key
+  add i i 1
+  call settle key -> pop pop
+close:
+  call release_set tree -> closed closed
+closed:
+  eq good 0 -> refused done
+done:
+  set result pos
+  return ok
+bad_key_loan:
+  drop resident
+bad_key:
+  call settle key -> bad_tree bad_tree
+bad_removed:
+  call settle key -> bad_scan bad_scan
+bad_resident:
+  drop resident
+bad_loan:
+  drop loan
+bad_visit:
+  call btree_set_retain_keep<RetainItem> visit scan -> bad_scan bad_visit
+bad_scan:
+  call btree_set_retain_finish<RetainItem> scan tree -> bad_tree bad_scan
+bad_tree:
+  call release_set tree -> refused refused
 refused:
   return err
 end
