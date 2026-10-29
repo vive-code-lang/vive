@@ -41,18 +41,35 @@ def table(n, width, shape):
 def open_extent(data, base, count, width):
     return base <= len(data) and width != 0 and count <= (len(data)-base)//width
 
-sources = [('record_case', here/'swap.vive'), ('record_sort', here/'borrowed.vive')]
+# Exercise recovery on the same pending comparison, including its exact windows.
+retry_source = out/'retry.vive'
+retry = (here/'borrowed.vive').read_text().replace('import ../../std/record_span.vive',
+    'import storage\nimport '+os.path.relpath(here.parents[1]/'std/record_span.vive',out))
+retry = retry.replace('relation:word calls:word\n','relation:word calls:word again_a:word again_b:word again_size:word\n')
+retry = retry.replace('  call compare_bytes data[a,size]', '''  call record_sort_answer data compare 3 order -> bad_order retry_windows
+retry_windows:
+  call record_compare_windows data compare again_a again_b again_size else bad_compare
+  eq a again_a else bad_compare
+  eq b again_b else bad_compare
+  eq size again_size else bad_compare
+  drop again_a
+  drop again_b
+  drop again_size
+  call compare_bytes data[a,size]''')
+retry_source.write_text(retry)
+sources = [('record_case', here/'swap.vive'), ('record_sort', here/'borrowed.vive'), ('record_sort_retry',retry_source)]
 checks = {}
 for symbol, src in sources:
     checks[symbol] = run([bins/'vive','check',src]).strip()
-    args = [bins/'nativeC','export',src,('borrowed_sort' if symbol=='record_sort' else symbol),
+    args = [bins/'nativeC','export',src,(symbol if symbol=='record_case' else 'borrowed_sort'),
             'vive_'+symbol]
-    if symbol == 'record_sort': args += ['--trust-foreign-module',src]
+    if symbol != 'record_case': args += ['--trust-foreign-module',src]
     (out/(symbol+'.c')).write_text(run(args))
 (out/'noalloc.h').write_text('#include <stdlib.h>\n#define VV_MALLOC(n) (abort(),(void*)0)\n#define VV_CALLOC(n,s) (abort(),(void*)0)\n#define VV_REALLOC(p,n) (abort(),(void*)0)\n')
 for variant, flags in [('release',['-O3']),('fatal',['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all'])]:
-    run([os.environ['CC'],*flags,'-std=c11','-include',out/'noalloc.h','-I',issuer/'runtime',
-         *[out/(symbol+'.c') for symbol,_ in sources],here/'native.c','-o',out/variant])
+    for suffix,symbol in [('', 'record_sort'),('-retry', 'record_sort_retry')]:
+        run([os.environ['CC'],*flags,'-std=c11','-include',out/'noalloc.h','-I',issuer/'runtime',
+             '-DSORT_FN=vive_'+symbol,out/'record_case.c',out/(symbol+'.c'),here/'native.c','-o',out/(variant+suffix)])
 
 swaps, sorts = [], []
 for n,width in product((0,1,2,5), (1,4,8,9,16)):
@@ -73,7 +90,8 @@ cases = swaps + sorts
 tape = ''.join(' '.join(map(str,[*args,len(data),data.hex()]))+'\n' for args,data in cases)
 (out/'native-input.tsv').write_text(tape)
 actual = run([out/'release'],tape)
-assert run([out/'fatal'],tape) == actual
+for variant in ('fatal','release-retry','fatal-retry'):
+    assert run([out/variant],tape) == actual,variant
 (out/'native-output.tsv').write_text(actual)
 ref = []
 stats = Counter()
@@ -113,6 +131,6 @@ for index,((args,initial),line) in enumerate(zip(cases,actual.splitlines(),stric
             stats['provider_refusal' if policy==1 else 'invalid_relation'] += 1
 (out/'reference.tsv').write_text('\n'.join(ref)+'\n')
 reference = run(['lean','--run',here/'Reference.lean',here/'swap.vive',out/'reference.tsv']).strip()
-report = dict(source=run(['git','-C',here,'rev-parse','HEAD']).strip(), issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(), checked=checks, counts=stats, reference=reference)
+report = dict(source=run(['git','-C',here,'rev-parse','HEAD']).strip(), issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(), checked=checks, counts=stats, invalid_answer_retry=len(sorts), reference=reference)
 (out/'qualification.json').write_text(json.dumps(report,indent=2)+'\n')
 print(stats, reference)
