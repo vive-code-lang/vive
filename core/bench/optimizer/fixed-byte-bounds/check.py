@@ -39,6 +39,24 @@ def cases():
             out = int.from_bytes(after[:8],"big" if name == "joined" else "little")
         yield name,original,mode,value,out,bytes(after)
 
+def suffix_cases():
+    rng = random.Random(981)
+    for name,n,mode,value in itertools.product(("last_field","tail_bypass","joined_margin","overwritten_tail"),
+            (0,1,2,3,4,7,8,9,16,17),(0,1),(0,1,2**24-1,2**24,MAX)):
+        data = rng.randbytes(n)
+        out = None
+        after = data
+        if name == "last_field" and n >= 3 and value < 2**24:
+            after = data[:-3] + value.to_bytes(3,"big")
+            out = value
+        elif name == "tail_bypass" and n >= 8:
+            out = int.from_bytes(data[-8:],"little")
+        elif name == "joined_margin" and mode and n >= 8:
+            out = int.from_bytes(data[n-8:n-4],"little")
+        elif name == "overwritten_tail" and n >= 8 and value + 8 <= n:
+            out = int.from_bytes(data[value:value+8],"little")
+        yield name,data,mode,value,out,after
+
 def word_cases():
     rng = random.Random(847)
     for mode,value in itertools.product((0,1,2), (0, 2**32-1, 2**32+7, MAX)):
@@ -183,5 +201,5 @@ if __name__ == "__main__":
     ap.add_argument("--cc",default="cc")
     args=ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        for source,rows in (("fields.vive",cases()),("words.vive",word_cases())):
+        for source,rows in (("fields.vive",cases()),("words.vive",word_cases()),("suffix.vive",suffix_cases())):
             check(args.core.resolve(),args.cc,Path(tmp),HERE/source,list(rows))
