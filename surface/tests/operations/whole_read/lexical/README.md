@@ -34,3 +34,15 @@ controls. Handler code is test-only observation and recovery authority; it does
 not become a production resource disposer. Keep initial source refusals intact
 until a separately reviewed public profile exists. No stored linear sum, runtime
 closure, general multi-exit ABI or physical-I/O guarantee is introduced.
+
+## Internal planner checkpoint
+
+`operation_trees.derive` now accepts explicit additional incoming-role selectors.
+It rejects unknown/output formals, extra roots, aliases of existing roles and
+incorrect anchors, and counts every extra slot toward the existing frame budget.
+The normal Surface parser never supplies these selectors. The frozen twelve
+misuses and fresh-provider type changes pass their unit checks; actual-source
+and native qualification are next. The companion Core contract is unchanged:
+ordinary calls preserve unpassed slots and keep incompatible frames separate.
+Core reviewed this isolated representation; shared public specifications remain
+with their current owner until a separately qualified admission proposal.

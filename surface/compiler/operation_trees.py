@@ -29,7 +29,8 @@ class TreePlan:
     literals: tuple = ()
 
 
-def derive(library, operation, arms, *, result_words=(), local_words_first=False, literals=None):
+def derive(library, operation, arms, *, result_words=(), local_words_first=False, literals=None,
+           extra_inputs=()):
     """Derive a finite private frame from an already freshly checked library."""
     def identifier(name):
         if not isinstance(name, str) or not NAME.fullmatch(name):
@@ -45,6 +46,30 @@ def derive(library, operation, arms, *, result_words=(), local_words_first=False
         if formal.name != root.name:
             slots[formal.name] = Slot(formal.name, formal.core_type,
                                      root if formal.anchor else None)
+    # Internal lexical-client experiment only. A selector borrows a checked
+    # entry type; it does not call the operation or mint the selected resource.
+    # Public source elaboration supplies no extra inputs.
+    if not isinstance(extra_inputs, (tuple, list)) or len(extra_inputs) + len(slots) > 256:
+        raise ValueError('additional inputs require a sequence within 256 frame slots')
+    incoming = []
+    for item in extra_inputs:
+        if not isinstance(item, dict) or set(item) != {'name', 'operation', 'formal', 'anchor'}:
+            raise ValueError('an additional input requires a name, operation, formal and exact anchor')
+        name = identifier(item['name'])
+        if name in slots:
+            raise ValueError('additional input cannot shadow an existing frame role')
+        provider = project(library, identifier(item['operation']))
+        selected_formal = [f for f in provider.formals if f.name == identifier(item['formal'])]
+        if len(selected_formal) != 1 or not selected_formal[0].entry:
+            raise ValueError('additional input must select a checked incoming formal')
+        formal = selected_formal[0]
+        if formal.name == provider.root:
+            raise ValueError('additional slice roots require a separate profile')
+        anchor = root if formal.anchor else None
+        if item['anchor'] != (root.name if anchor else None):
+            raise ValueError('additional input must bind the exact retained root')
+        slots[name] = Slot(name, formal.core_type, anchor)
+        incoming.append(name)
     if not isinstance(result_words, (tuple, list)):
         raise ValueError('declared word results require an ordered sequence')
     if len(result_words)+len(slots) > 256:
@@ -54,7 +79,7 @@ def derive(library, operation, arms, *, result_words=(), local_words_first=False
         raise ValueError('declared results must be distinct and cannot shadow provider roles')
     for name in result_words:
         slots[name] = Slot(name, 'word')
-    entry = frozenset(slots[name] for name in selected.boundary.roles('entry'))
+    entry = frozenset(slots[name] for name in (*selected.boundary.roles('entry'), *incoming))
     count = 0
     returns, local_order = {}, []
 
@@ -182,7 +207,7 @@ def derive(library, operation, arms, *, result_words=(), local_words_first=False
     exposed = entry | returns['ok'] | returns['err']
     # Public membership returns put introduced locals before provider outputs.
     # Internal positional controls retain their original frame discovery order.
-    order = dict.fromkeys((*initial.roles('entry'), *result_words,
+    order = dict.fromkeys((*initial.roles('entry'), *incoming, *result_words,
                           *(local_order if local_words_first else ()), *slots))
     formals = tuple(Formal(name, slots[name].core_type,
         slots[name].anchor.name if slots[name].anchor else None,
