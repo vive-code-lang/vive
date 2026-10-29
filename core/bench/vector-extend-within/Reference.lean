@@ -7,9 +7,9 @@ private def natural (s : String) : IO Nat :=
 
 def main (args : List String) : IO Unit := do
   let [source,examples] := args | throw (IO.userError "expected source and cases")
-  let p ← IO.ofExcept (← loadChecked source)
+  let p ← IO.ofExcept (check (← readProgram source))
   let mut count := 0
-  for line in (← IO.FS.readFile examples).trimAscii.toString.splitOn "\n" do
+  for line in (← IO.FS.readFile examples).trim.splitOn "\n" do
     let n :: cap :: first :: stop :: interrupt :: result :: image ← (line.splitOn " ").mapM natural
       | throw (IO.userError "invalid range-extension case")
     let dest : ByteArray := ⟨Array.replicate image.length 255⟩
