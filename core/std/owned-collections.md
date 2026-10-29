@@ -27,6 +27,16 @@ lake exe vive run examples/owned-collections.vive
 
 **Borrowed lookup.** `map_get_key_value` returns references to the stored key and value. `map_get` returns the value alone, and `set_get` returns the stored key. All three take a shared reference to the collection and another to a query of the same key type. The result borrows the collection, so the caller can free an independent equal query before using the resident data. The checker keeps the collection immutable while the result is live. [Borrowed lookup examples](../bench/borrowed-hash/collections.vive)
 
+**Choosing a hash procedure.** Import `owned_hash_map.vive` for both `PolicyMap<K,V,P>` and `PolicySet<K,P>`. Each collection owns a builder of type `P`. In the module that declares the builder, bind `policy_hash<P,K>` to an ordinary procedure. In the word-key example, `rotating` borrows the installed `RotateBuilder` and the key, and returns a word digest on success. Equal keys must give the same digest under that builder. [Builder implementations](../bench/hash-bound/policies.vive)
+
+```vive
+bind policy_hash<RotateBuilder,word> rotating
+```
+
+The map operations `policy_map_try_insert`, `policy_map_get_key_value` and `policy_map_take_entry` require this binding and a `K:key`. So do `policy_set_insert`, `policy_set_get` and `policy_set_take`. Construction, reserve, reading map capacity and borrowing the builder work without a binding. A refused constructor returns the original builder and leaves the collection output vacant.
+
+On refusal, `policy_map_try_insert` returns the map and the original offered key and value. Its `duplicate` output is 1 for an existing key and 0 for a hash or insertion refusal. A duplicate `policy_set_insert` drops the offered key and succeeds with `inserted = 0`. On refusal the caller retains the set and the key. Successful lookup results borrow the collection, so the caller can release an independently owned query before reading the resident key or value. [Checked map and set callers](../bench/hash-bound/words.vive)
+
 **Iterating a map.** Start a shared scan with a zero word position. Pass the same shared map and position to `map_scan_next` for each pair. Keys and values borrow the map directly, so several pairs and independent scan positions can coexist. After mutating the map, start a new scan. For consuming iteration, `map_into_iter` transfers the bucket bank to an iterator and `map_into_next` yields the original key and value. `map_into_len` reports exactly how many pairs remain. `map_into_release_empty` closes an exhausted iterator and preserves a nonempty one on refusal. [Iteration and custody checks](../bench/map-iteration/README.md)
 
 **Occupied and vacant entries.** `map_entry` returns an occupied ticket and the original value on a hit. The caller can put a value back with `map_close` or remove the binding with `map_occupied_remove`. A miss returns a vacant ticket holding the candidate key and its cached probe position. The caller can recover the candidate with `map_vacant_close` or insert a value with `map_vacant_insert`. Refused growth returns that same ticket and value. These operations, keyed removal and `map_release_empty` support values that require explicit settlement. [Resource histories and relocation proof](../bench/map-entry/README.md)
