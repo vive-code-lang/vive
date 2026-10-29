@@ -4,7 +4,14 @@ open Vive.Values
 
 def main (args : List String) : IO Unit := do
   let [source] := args | throw (IO.userError "expected a loop source")
-  let entry ← IO.ofExcept <| prepareHostEntry (← IO.ofExcept <| check (← readProgram source)) "observe"
+  let program ← IO.ofExcept <| check (← readProgram source)
+  let progress ← IO.ofExcept <| prepareHostEntry program "progress"
+  let (finished,_) ← IO.ofExcept <| progress.runObserved [.word 0xffffffffffffffff]
+  unless finished.ok && finished.outputs.map Prod.snd == [23] do
+    throw (IO.userError "progress loop returned a different result")
+  let .error "value execution exhausted its instruction fuel" := progress.runObserved [.word 0] 4096
+    | throw (IO.userError "stalled counter reached a terminal state")
+  let entry ← IO.ofExcept <| prepareHostEntry program "observe"
   for len in [0,1,7,31,32,33] do
     let bytes := ((List.range len).map fun i => (17*i+29).toUInt8).toArray
     for start in ([0,5,30,31,32,0xffffffffffffffff] : List UInt64) do

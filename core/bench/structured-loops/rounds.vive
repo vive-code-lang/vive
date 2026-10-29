@@ -45,3 +45,22 @@ observed:
   set last x
   return ok
 end
+
+proc progress in mask:word result?:word ok = result err =
+  locals i:word x:word
+  set i 0
+  set x 0
+head:
+  lt i 32 else done
+  xor x x i
+  add x x 5
+  xor x x 17
+  add x x 29
+  xor x x 3
+  add x x 7
+  and i i mask
+  add i i 1
+  jump head
+done: set result 23
+  return ok
+end
