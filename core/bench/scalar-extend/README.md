@@ -14,3 +14,19 @@ The compiler implementation at `d0692faa` and the library client at `736caa089` 
 The production provider and the later public compiler integration have separate source identities. The original elapsed and instruction measurements above remain tied to their original compiler and clients.
 
 The stock C++ control calls `std::vector::reserve(size + count)` and pushes from the original indices. In direct pairs at 65,536 words, it took 34.54–35.44 µs into spare capacity, 245.18–245.47 µs to grow for the middle range, and 326.00–326.25 µs to grow for the whole range. The matched Clang++ control instead owns a word allocation, requests the same geometric capacity as Vive through `std::realloc`, and uses original, disjoint source bytes. Both C++ implementations build with the same optimization flags as Vive’s native C. [Stock C++ worker](../vector-extend-within/cost.cpp) · [Matched C++ worker](matched.cpp)
+
+## Installed vector against matched Clang++
+
+The ordinary word-vector provider uses the reserved-tail append only when the original capacity fits the request. Growth keeps its existing initialized-tail path. The 558-target issuer was `5e75ceba`; measured-source `0f7f26db` has the same Core, runtime and library sources. The Clang++ worker matches the capacity policy, reallocation and initialization. Both sequences are fully checked outside the measured append. Rust 1.88 supplies the stock reference. [Matched C++](matched.cpp) · [Recorded pairs](results/release-elapsed.tsv) · [Instruction counts](results/release-instructions.tsv)
+
+Each cell uses a new vector of 65,536 words on an Intel Xeon Platinum 8573C. The interval measured only the operation, including growth where needed. The two native code placements produced the following medians in direct pairs with the matched Clang++ 18.1.3 worker.
+
+| Operation | Vive | Matched C++ |
+| --- | ---: | ---: |
+| Empty | 36 ns | 37–38 ns |
+| One element with room | 53–63 ns | 48–50 ns |
+| Middle range with room | 7.287–7.548 µs | 7.282–7.658 µs |
+| Middle range requiring growth | 70.262–70.382 µs | 85.736–85.935 µs |
+| Whole range requiring growth | 135.912–136.062 µs | 168.081–168.700 µs |
+
+In separate pairs, middle-range copies with room took 7.445–7.476 µs against 13.069–13.395 µs on the previous initialized-tail provider. Against Rust they took 7.356–7.508 µs versus 7.457–7.595 µs. The complete grid covered 50 cells and 400 accepted pairs across 1,004 fresh native processes. The minimum accepted CPU/wall fraction was 0.984772 and no accepted subject recorded a parked-sibling tick. Four timings in an earlier wall-calibrated interval never admitted a pair. Those incomplete observations are separate from the table.
