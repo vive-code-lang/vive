@@ -192,7 +192,7 @@ def main():
         assert not subprocess.check_output(status, cwd=ROOT, text=True).strip()
         assert subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() == revision
         report.update(status='passed', counts=counts); save()
-        print('PASS: hand-Core staged observations', counts, 'and three misuse controls')
+        print('PASS:', report['route'], counts, 'and three misuse controls')
     except BaseException:
         report['status'] = 'failed'; save(); raise
 
