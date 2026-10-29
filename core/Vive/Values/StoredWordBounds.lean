@@ -318,4 +318,18 @@ theorem Plan.value_fits (plan : Plan proc) (reach : Reachable prog policy root a
       simp [Plan.admits,found] at hit
       exact UInt64.le_iff_toNat_le.mpr (Nat.le_trans (register_bound plan reach found value) hit)
 
+/-- The 32-bit value copied into the native call's word slot equals the source
+    on every reachable incoming edge, including call returns and refusals. -/
+theorem Plan.narrow_copy_eq (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+    (hit : plan.narrowsCopy pc next dst src = true) (read : readArg s (.reg src) = .ok w) :
+    w.toUInt32.toUInt64 = w := by
+  have fits := (Bool.and_eq_true_iff.mp hit).2
+  cases bound : plan.bound? pc src with
+  | none => simp [bound] at fits
+  | some cap =>
+    have small : cap < 2^32 := by simpa [bound] using fits
+    have known := plan.upper_bound reach (by simpa [Plan.upper?] using bound) read
+    apply UInt64.toNat_inj.mp
+    simp [Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt known small)]
+
 end Vive.Values.StoredWord

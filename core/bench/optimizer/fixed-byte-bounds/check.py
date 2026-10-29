@@ -41,6 +41,9 @@ def cases():
 
 def word_cases():
     rng = random.Random(847)
+    for mode,value in itertools.product((0,1,2), (0, 2**32-1, 2**32+7, MAX)):
+        argument = value & (2**32-1) if mode == 0 else value
+        yield "word_call_operand",b"",mode,value,(argument+1) & MAX,b""
     for name,n,mode,value in itertools.product(("word_octet","word_field","word_bypass","word_call","word_24"),
             (0,1,2,3,4,7,12),(0,1,2,3,MAX),(0,17,255,256,65535,65536,2**24-1,2**24,MAX)):
         original = rng.randbytes(n)
