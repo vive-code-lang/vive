@@ -189,7 +189,7 @@ private def Emitter.joined (e : Emitter) (s : Parallel.Site) : Statement :=
     "  " ++ cond "right_ok" s.rightOnly s.neither, "}"]
 
 /-- Keep observable intermediate words, including aliases with the result.
-    The scalar path costs less when the shift count and the upper bits are unknown. -/
+    Keep the scalar path when the host cannot establish which side of the lane boundary the count falls on. -/
 private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
     (run : MaskedRotate.Run) : Statement :=
   let width := run.width.bits
@@ -197,17 +197,23 @@ private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
   let r := e.place
   let (firstOp, secondOp) := if run.leftFirst then ("<<", ">>") else (">>", "<<")
   let rightShift := if run.leftFirst then s!"({width}u - incoming) & 63" else "incoming"
+  let builtin := "__builtin_rotate" ++ (if run.leftFirst then "left" else "right") ++ toString width
+  let available := s!"VV_HAS_BUILTIN({builtin})"
+  let scalarLane := s!"((uint32_t)low {firstOp} k) | ((uint32_t)low {secondOp} ((0u - k) & {width-1}))"
   let lines := ["{", "const uint64_t value = " ++ e.arg x ++ ", count = " ++ e.arg n ++ ";",
     "const unsigned incoming = (unsigned)count & 63;", s!"const unsigned shift = {rightShift};",
-    s!"if (__builtin_constant_p(count) && (shift > {width} || __builtin_constant_p(value >> {width}))) " ++ "{",
+    s!"const uint64_t high = value >> {width};",
+    s!"if (__builtin_constant_p(shift > {width}) && (shift > {width} || (__builtin_constant_p(high) &&",
+    s!"    (({available} && VV_DIRECT_ROTATE({width})) || high == 0 || __builtin_constant_p(shift))))) " ++ "{",
     s!"{r first} = value {firstOp} incoming;", s!"{r run.complement} = UINT64_C({width}) - count;",
     s!"{r run.second} = value {secondOp} ({r run.complement} & 63);",
     s!"{r run.merged} = {r first} | {r run.second};",
     s!"if (shift <= {width}) " ++ "{",
-    s!"  const uint32_t low = (uint32_t)value & {mask};",
-    s!"  const unsigned k = shift & {width-1};",
-    s!"  const uint32_t rotated = (low >> k) | (low << ((0u - k) & {width-1}));",
-    s!"  {r run.result} = (rotated | (uint32_t)((value >> {width}) << ({width} - shift))) & {mask};",
+    s!"  const uint{width}_t low = (uint{width}_t)value;",
+    s!"  const unsigned k = incoming & {width-1};",
+    s!"#if {available}", s!"  const uint{width}_t rotated = {builtin}(low, k);", "#else",
+    s!"  const uint{width}_t rotated = {scalarLane};", "#endif",
+    s!"  {r run.result} = (rotated | (uint32_t)(high << ({width} - shift))) & {mask};",
     "} else " ++ s!"{r run.result} = (value >> shift) & {mask};"]
   Statement.text (String.intercalate "\n" lines ++ "\n") ++ go run.finish ++ " }\n}\n"
 

@@ -37,6 +37,20 @@ wide:
   return ok
 end
 
+proc ranged in x:word n:word far:word mode:word a?:word count?:word b?:word merged?:word result?:word ok = a count b merged result err =
+  locals source:word amount:word
+  eq far 0 else outside
+  and source x {2**width-1}
+  and amount n {width-1}
+  call exercise source amount mode a count b merged result ?
+  return ok
+outside:
+  and amount n {width//2-1}
+  add amount amount {width+1}
+  call exercise x amount mode a count b merged result ?
+  return ok
+end
+
 proc reused in x:word n:word result?:word ok = result err =
   locals a:word b:word
   {first} a x n
@@ -57,7 +71,7 @@ def check(work, width, first, second):
     source = work / "input.vive"
     source.write_text(fixture(width, first, second))
     units = []
-    for name in ("exercise", "known", "reused"):
+    for name in ("exercise", "known", "ranged", "reused"):
         unit = work / (name + ".c")
         with unit.open("w") as output:
             subprocess.run([CORE / ".lake/build/bin/nativeC", "export", source, name, "vive_" + name],
@@ -70,6 +84,8 @@ def check(work, width, first, second):
     word = C.c_uint64
     native.vive_exercise.argtypes = [word] * 3 + [C.POINTER(word)] * 5
     native.vive_known.argtypes = native.vive_exercise.argtypes
+    native.vive_ranged.argtypes = [word] * 4 + [C.POINTER(word)] * 5
+    native.vive_ranged.restype = C.c_bool
     native.vive_reused.argtypes = [word, word, C.POINTER(word)]
     native.vive_known.restype = native.vive_exercise.restype = native.vive_reused.restype = C.c_bool
     def observe(fn, args, x, n):
@@ -89,6 +105,8 @@ def check(work, width, first, second):
             count = (width - n) & WORD
             b = shift(x, count, second)
             observe(native.vive_exercise, (x, n), x, n)
+            observe(native.vive_ranged, (x, n, 0), x & (2**width-1), n & (width-1))
+            observe(native.vive_ranged, (x, n, 1), x, width+1+(n & (width//2-1)))
             out = word()
             assert native.vive_reused(x, n, C.byref(out)) and out.value == (count | b) & (2**width-1)
 

@@ -39,16 +39,38 @@ private theorem lane_exact (w x s : Nat) (hw : 0 < w) (width : w < 64) (count : 
           simp [lane, over, inside, Nat.not_le_of_lt gap]
   · by_cases fit : s ≤ w <;> simp [lane,fit,inside]
 
-/-- The emitted unsigned C expression, including the 32- and 64-bit
-    truncations. The shift has already been reduced to the low six bits. -/
-def nativeValue (w x s : Nat) : Nat :=
+/-- The C fallback rotates the low lane with 32-bit unsigned shifts. The
+    corresponding host builtin rotates the same bits modulo the lane width. -/
+private def rotateLane (w x n : Nat) (left : Bool) : Nat :=
+  let low := x % 2^w
+  let k := n &&& (w-1)
+  let d := ((2^32-k)%2^32) &&& (w-1)
+  (if left then ((low <<< k) % 2^32) ||| (low >>> d)
+   else (low >>> k) ||| ((low <<< d) % 2^32)) % 2^w
+
+private def assemble (w x s rotated : Nat) : Nat :=
   let mask := 2^w - 1
   if s ≤ w then
-    let low := (x % 2^32) &&& mask
-    let k := s &&& (w-1)
-    let d := ((2^32-k)%2^32) &&& (w-1)
-    (((low >>> k) ||| ((low <<< d) % 2^32)) ||| ((((x >>> w) <<< (w-s)) % 2^64) % 2^32)) &&& mask
+    (rotated ||| ((((x >>> w) <<< (w-s)) % 2^64) % 2^32)) &&& mask
   else (x >>> s) &&& mask
+
+def nativeValue (w x s : Nat) : Nat :=
+  assemble w x s (rotateLane w x s false)
+
+def nativeLeftValue (w x n : Nat) : Nat :=
+  assemble w x ((64+w-n%64)%64) (rotateLane w x (n%64) true)
+
+private theorem widthMask (w : WordWidth) (small : w ≠ .u64) (n : Nat) :
+    n &&& (w.bits-1) = n % w.bits := by
+  cases w
+  case u8 => exact Nat.and_two_pow_sub_one_eq_mod n 3
+  case u16 => exact Nat.and_two_pow_sub_one_eq_mod n 4
+  case u32 => exact Nat.and_two_pow_sub_one_eq_mod n 5
+  case u64 => contradiction
+
+private theorem reverseCount (w : WordWidth) (small : w ≠ .u64) (n : Nat) :
+    ((2^32 - n%w.bits)%2^32)%w.bits = (w.bits-n%w.bits)%w.bits := by
+  cases w <;> simp_all only [WordWidth.bits] <;> omega
 
 private theorem emitted_lane (w : WordWidth) (small : w ≠ .u64) (x s : Nat) :
     nativeValue w.bits x s = lane w.bits x s := by
@@ -56,21 +78,21 @@ private theorem emitted_lane (w : WordWidth) (small : w ≠ .u64) (x s : Nat) :
   have low32 : 2^w.bits ∣ 2^32 := Nat.pow_dvd_pow 2 width
   have low64 : 2^w.bits ∣ 2^64 := Nat.pow_dvd_pow 2 (by omega)
   have native32 : 2^32 ∣ 2^64 := by decide
-  have widthMask (n : Nat) : n &&& (w.bits-1) = n % w.bits := by
-    cases w
-    case u8 => exact Nat.and_two_pow_sub_one_eq_mod n 3
-    case u16 => exact Nat.and_two_pow_sub_one_eq_mod n 4
-    case u32 => exact Nat.and_two_pow_sub_one_eq_mod n 5
-    case u64 => contradiction
-  have reverse : ((2^32 - s%w.bits)%2^32)%w.bits = (w.bits-s%w.bits)%w.bits := by
-    cases w <;> simp_all only [WordWidth.bits] <;> omega
-  unfold nativeValue lane
+  unfold nativeValue assemble rotateLane lane
   split
-  · simp only [Nat.and_two_pow_sub_one_eq_mod, widthMask, reverse, Nat.mod_mod_of_dvd _ low32]
-    simp only [Nat.or_mod_two_pow, Nat.mod_mod_of_dvd _ low32, Nat.mod_mod_of_dvd _ low64,
-      Nat.mod_mod_of_dvd _ native32, Nat.mod_mod]
+  · simp only [Bool.false_eq_true, ↓reduceIte, Nat.and_two_pow_sub_one_eq_mod, widthMask w small,
+      reverseCount w small, Nat.or_mod_two_pow, Nat.mod_mod_of_dvd _ low32,
+      Nat.mod_mod_of_dvd _ low64, Nat.mod_mod_of_dvd _ native32, Nat.mod_mod]
   · exact Nat.and_two_pow_sub_one_eq_mod _ _
 
+private theorem left_lane (w : WordWidth) (small : w ≠ .u64) (x n : Nat) :
+    nativeLeftValue w.bits x n = nativeValue w.bits x ((64+w.bits-n%64)%64) := by
+  have counts : ((64+w.bits-n%64)%64)%w.bits = (w.bits-(n%64)%w.bits)%w.bits ∧
+      (w.bits-((64+w.bits-n%64)%64)%w.bits)%w.bits = (n%64)%w.bits := by
+    cases w <;> simp_all only [WordWidth.bits] <;> omega
+  apply congrArg (assemble w.bits x ((64+w.bits-n%64)%64))
+  simp only [rotateLane, Bool.false_eq_true, ↓reduceIte, widthMask w small, reverseCount w small]
+  rw [counts.2, counts.1, Nat.or_comm]
 
 private theorem complement_count (w : WordWidth) (n : UInt64) :
     (UInt64.ofNat w.bits - n).toNat % 64 = (64+w.bits-(n.toNat%64))%64 := by
@@ -107,7 +129,7 @@ theorem narrowed_eq (w : WordWidth) (small : w ≠ .u64) (x n : UInt64) :
 
 /-- Swapping the shifts takes the complementary count as the right shift. -/
 theorem narrowed_left_eq (w : WordWidth) (small : w ≠ .u64) (x n : UInt64) :
-    nativeValue w.bits x.toNat ((64+w.bits-(n.toNat%64))%64) =
+    nativeLeftValue w.bits x.toNat n.toNat =
       (Bin.band.eval (Bin.bor.eval (Bin.shl.eval x n)
         (Bin.shr.eval x (Bin.sub.eval (UInt64.ofNat w.bits) n))) (UInt64.ofNat (2^w.bits-1))).toNat := by
   have cancel (a : UInt64) : a - (a - n) = n := by
@@ -116,7 +138,7 @@ theorem narrowed_left_eq (w : WordWidth) (small : w ≠ .u64) (x n : UInt64) :
     have ha := a.toNat_lt
     have hn := n.toNat_lt
     omega
-  rw [← complement_count]
+  rw [left_lane w small, ← complement_count]
   simpa only [Bin.eval, cancel, UInt64.or_comm] using narrowed_eq w small x (UInt64.ofNat w.bits - n)
 
 end Vive.Values.MaskedRotate
