@@ -1,0 +1,33 @@
+{
+  "format": "lossless-resource-replay-v1",
+  "status": "passed",
+  "source_and_tools": "ff721ed0721ffb26cd69ba47740df52e188fec3d",
+  "runs": {
+    "native": {
+      "base_report": "docs/research/results/stored-choice-lossless-native.json",
+      "original_source_and_tools": "5393ff1c7940c877e99678223798fe3bde71d084",
+      "command_count": 28,
+      "overrides": {
+        "source_revision": "ff721ed0721ffb26cd69ba47740df52e188fec3d",
+        "core_tools_built_from": "ff721ed0721ffb26cd69ba47740df52e188fec3d"
+      }
+    },
+    "reference": {
+      "base_report": "docs/research/results/stored-choice-lossless-reference.json",
+      "original_source_and_tools": "4b084b8374b9c8001e8549fba0b7971d93a28eed",
+      "command_count": 81,
+      "overrides": {
+        "source_revision": "ff721ed0721ffb26cd69ba47740df52e188fec3d",
+        "core_tools_built_from": "ff721ed0721ffb26cd69ba47740df52e188fec3d"
+      }
+    }
+  },
+  "native_observations": 279,
+  "reference_observations": 93,
+  "identical_emitted_c_bytes": {
+    "inline/generated.c": 25447,
+    "shared/generated.c": 25447,
+    "core/generated.c": 12625
+  },
+  "limits": "Fresh matching replay after Core source declaration extraction and byte-window/parallel-return proof changes. All normalized receipts equal their retained bases except source/tool pins. These views reconstruct actual compared receipts; original runs retain their own pins and separate native OS versus finite scripted-provider scopes. No new syntax, general provider equivalence, native correctness proof or efficiency result."
+}
