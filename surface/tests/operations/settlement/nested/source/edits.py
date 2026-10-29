@@ -21,6 +21,9 @@ def main():
     parser.add_argument('--artifacts',type=Path,required=True)
     parser.add_argument('--lake',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
+    parser.add_argument('--named-results',action='store_true',help='use the explicit named-result source controls')
+    parser.add_argument('--result-row',action='store_true',help='use the canonical result-row source controls')
+    parser.add_argument('--provider-scoped',action='store_true',help='use the lexical checked-provider controls')
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
@@ -28,10 +31,16 @@ def main():
     assert revision==tools,'qualify matching source and tools'
     status=['git','status','--porcelain','--','surface/compiler','surface/tests/operations/settlement','core']
     changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines();assert not changes
-    corpus=json.loads((HERE/'provider-edits.json').read_text())
+    if sum((args.named_results,args.result_row,args.provider_scoped))>1:parser.error('select one result profile')
+    result_mode='scoped-row' if args.provider_scoped else 'canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
+    sources=HERE/'scoped' if args.provider_scoped else HERE/'row' if args.result_row else HERE/'named' if args.named_results else HERE
+    corpus=json.loads((sources/'provider-edits.json').read_text())
     report=dict(status='running',source_revision=revision,core_tools_built_from=tools,
                 working_changes=changes,commands=[],source_rejections=[],contracts=[],
                 native_execution=False,public_surface_nesting=False,limits=corpus['limits'])
+    if args.named_results:report['source_form']='named-success-results'
+    if args.result_row:report['source_form']='canonical-result-row'
+    if args.provider_scoped:report['source_form']='provider-scoped-row'
 
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
@@ -50,7 +59,7 @@ def main():
     try:
         provider=(CORE/'bench/resource/owned-read/protocol.vive').read_text()
         helper=(HERE.parent.parent/'generation/provider.vive.inc').read_text()
-        authored=(HERE/'generation.vive').read_text()
+        authored=(sources/'generation.vive').read_text()
         start=provider.index('proc close_ready in');end=provider.index('\nend',start)+4
         original=provider[start:end]
         assert original.count('ok slot err slot')==1 and original.count('  return ok')==1
@@ -60,8 +69,13 @@ def main():
         # Keep the public procedure name fixed; only its incoming formal changes.
         renamed=renamed.replace('close_ticket','close_ready')
         changed_mask=renamed.replace('err slot stamp','err slot ticket stamp')
-        repaired=authored.replace('return (1, value);','drop(stamp); return (1, value);')
-        explicit=repaired.replace('core.close_ready()','core.close_ready(ready:next)')
+        original_return='return (reused:1, following:value);' if args.named_results else 'return (1, value);'
+        if args.result_row or args.provider_scoped:original_return='return (reused:1, revision:value);'
+        assert authored.count(original_return)==1
+        repaired=authored.replace(original_return,'drop(stamp); '+original_return)
+        callee='close_ready' if args.provider_scoped else 'core.close_ready'
+        assert repaired.count(callee+'()')==1
+        explicit=repaired.replace(callee+'()',callee+'(ready:next)')
         repaired_explicit=explicit.replace('ready:next','ticket:next')
 
         for engine in corpus['engines']:
@@ -75,7 +89,8 @@ def main():
                 return json.loads(result.stdout if expected==0 else result.stderr)
 
             def unit(source,interface):
-                return probe(source,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive')
+                return probe(source,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive',
+                             result_mode=result_mode)
 
             def check(stage,source=None,interface=None,contract=None,expected=0):
                 if source is not None:

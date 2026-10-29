@@ -31,6 +31,50 @@
         "core_tools_built_from": "e324a7c3cd20dca82142b81a657dd156f3dc301e",
         "limits": "Isolated parsed source experiment, not admitted by the public Surface loader. Additional instrumented hand-Core profile; baseline receiver retained. No native raw_ack count, event-origin proof, Surface raw-word arithmetic, automatic nested calls or whole-agent measurement."
       }
+    },
+    {
+      "source": "ambient",
+      "ambient_refusal": false,
+      "base_report": "surface-operation-ambient-plan.json",
+      "replace_top_level": {
+        "source_kind": "experimental nested source: ambient",
+        "source_revision": "3cbda2fd256ea077b8f1dce1abb4f6943d4fe5db",
+        "core_tools_built_from": "3cbda2fd256ea077b8f1dce1abb4f6943d4fe5db",
+        "limits": "Isolated parsed source experiment, not admitted by the public Surface loader. Hand-Core control only. No Surface nested call, stored outcome, host grant, new proof, timing or token-efficiency result. Original split/body fixtures stay unchanged."
+      },
+      "replace_command_fields": {
+        "baseline-export": {
+          "stdout_bytes": 9167
+        },
+        "claim-retired-after-reuse-export": {
+          "stdout_bytes": 9167
+        },
+        "accept-stale-ack-export": {
+          "stdout_bytes": 9078
+        }
+      }
+    },
+    {
+      "source": "ambient",
+      "ambient_refusal": true,
+      "base_report": "surface-operation-ambient-refusal-plan.json",
+      "replace_top_level": {
+        "source_kind": "experimental nested source: ambient (forced helper refusal)",
+        "source_revision": "3cbda2fd256ea077b8f1dce1abb4f6943d4fe5db",
+        "core_tools_built_from": "3cbda2fd256ea077b8f1dce1abb4f6943d4fe5db",
+        "limits": "Isolated parsed source experiment, not admitted by the public Surface loader. Hand-Core control only. No Surface nested call, stored outcome, host grant, new proof, timing or token-efficiency result. Original split/body fixtures stay unchanged."
+      },
+      "replace_command_fields": {
+        "baseline-export": {
+          "stdout_bytes": 9168
+        },
+        "claim-retired-after-reuse-export": {
+          "stdout_bytes": 9168
+        },
+        "accept-stale-ack-export": {
+          "stdout_bytes": 9079
+        }
+      }
     }
   ],
   "limits": "Isolated parsed source, not public Surface loader admission. Every original command/observation was actually rerun; only the listed top-level fields differ from retained reports."

@@ -179,6 +179,18 @@ this local ratio. D54 subsequently qualifies the direct-continuation spelling
 through the [public loader](tests/operations/composition/ADMISSION.md); the token
 record retains its original experimental pin and is not a new agent study.
 
+## Nested lifecycle source diagnostic
+
+The [execution-qualified nested experiment](authoring/operations/SETTLEMENT.md)
+uses 42/103 tokens for inferred settlement, 53/103 for explicit bindings,
+57/134 for actual generation observation and 56/124 for the ambient-duty case
+(Surface/Core, identical on both encodings). Local factors range from 1.94x to
+2.45x. The explicit alternative misses the floor; none establishes the aggregate
+or whole-task gate. Provider/helper-inclusive savings are about 3.5–5%, and
+selected-table-plus-client ratios are roughly 0.91–0.93 before request/teaching
+and repair costs. Preserve this context bottleneck when pursuing larger gains;
+do not claim a whole-agent win from the shorter source fragments.
+
 The [operation-context comparison](authoring/operations/CONTEXT.md) adds the same
 complete selected contract to both clients. Source plus JSON retrieval totals
 590/641 tokens (cl100k) and 600/651 (o200k), Surface/Core: about 8% fewer. For

@@ -1,0 +1,17 @@
+module settlement;
+finish -> (reused, following) = core.late_ack() {
+  core.recycle() {
+    core.fixture_read_generation() {
+      core.close_ready() both {
+        return (reused:1, following:value);
+      }
+    } else {
+      drop(value);
+      core.close_ready() both {
+        return (reused:1, following:0);
+      }
+    }
+  } else {
+    return (reused:0, following:0);
+  }
+}

@@ -11,7 +11,12 @@ Both use the same complete provider declarations and preserve every obligation.
 This is source shorthand for a private frame, not a stored callback or runtime
 lookup. It is not a claim of a previously unknown language mechanism.
 
-## Candidate rules to test
+The [named-result candidate](named/README.md) repairs the later-discovered
+return compatibility conflict. It is the current isolated parser default; the
+qualified positional sources below require explicit `positional-control` mode.
+Their retained counts and native reports keep their original revisions.
+
+## Original positional candidate rules
 
 * One standalone private declaration starts with a checked public operation.
   Initial entry roles come from that operation. The first probe has no initial
@@ -72,8 +77,8 @@ expansion. Reuse the original
 behavior receivers and all policy controls before considering public admission.
 
 No paired admission contract changes in this experiment: the public loader
-continues rejecting the candidate files. Core's shared spec paths remain with
-the Core team; the companion stays compatible through unchanged public lowering.
+continues rejecting the candidate files. Surface received the paired spec paths after Core D56/C55; the companion
+stays compatible through unchanged public lowering.
 
 ## Actual provider edits
 
@@ -91,8 +96,32 @@ the validator rejects lost queries, wrong locations, changed nominal authority,
 stale masks and forged public/native claims. These are source-admission checks,
 separate from the earlier native behavior runs.
 
+## Ambient duties and real refusal exits
+
+Frozen source cases `f5f7cc51` precede the source receiver extension. Matching
+source/tools `3cbda2fd` pass 30 Reference/180 native observations across four
+actual provider-refusal profiles, plus 14/14 wrong-source-policy observations.
+Fatal ASan/UBSan, explicit leak detection and real allocation denial are included.
+The original input cases and wrong-policy difference sets remain unchanged.
+Run `../continuations.py --source` with the usual tool/artifact arguments; the
+report is `docs/spec/results/surface-nested-source-refusals.json`.
+
+At the same revision, `ambient.vive` passes six Reference/36 native and 12/12
+policy observations for both successful and genuinely refusing read-only helper
+calls. The Settled duty stays live across that helper and is consumed only by
+recycle. These normalized replays extend `surface-nested-source-runtime.json`;
+the only changed command fields are the generated C byte counts. They retain
+the complete original observations and queries. No physical event-completion,
+public source admission or general resource-proof claim follows.
+
 Count both alternatives against the already qualified concise Core clients with
 the same provider/helper context. Include the test-only observer when charging
 the generation example. Token counts of uncompiled candidates are design screens,
 not measured authoring success or satisfaction of the minimum whole-agent gate.
 The paid authoring cohort remains stopped.
+
+The [qualified accounting](../../../../../authoring/operations/SETTLEMENT.md)
+records 42/103, 53/103, 57/134 and 56/124 Surface/Core client tokens for inferred,
+explicit, generation and ambient forms on both encodings. The provider and
+selected-context subtotals show substantially smaller gains. These are finite
+development diagnostics; the aggregate and whole-agent gates remain open.

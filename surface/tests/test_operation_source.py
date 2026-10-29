@@ -6,7 +6,12 @@ import unittest
 
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Diagnostic
+from functools import partial
 from surface.compiler.operation_source import parse, elaborate, probe
+
+# Retain the explicitly selected, unadmitted positional research control.
+parse = partial(parse, result_mode="positional-control")
+probe = partial(probe, result_mode="positional-control")
 
 ROOT=Path(__file__).resolve().parents[2]
 HERE=ROOT/'surface/tests/operations/settlement/nested/source'
@@ -136,6 +141,22 @@ class OperationSource(unittest.TestCase):
         inner='return (1);'
         for _ in range(34):inner='core.noop() both { '+inner+' }'
         self.rejected(self.base.replace('return (1);',inner),'S_LIMIT',self.library(interface))
+
+    def test_ambient_duty_stays_live_across_the_unrelated_helper(self):
+        record=json.loads((ROOT/'docs/spec/results/surface-operation-ambient-plan.json').read_text())
+        interface=json.loads(next(c['stdout'] for c in record['commands'] if c['label']=='baseline-provider-query'))
+        source=(HERE/'ambient.vive').read_text();lib=self.library(interface)
+        unit=probe(source,lib)
+        self.assertEqual(unit.plan.boundary.roles('ok'),('slot','result_0'))
+        self.assertIn('  call fixture_measure_root ',unit.emit()[0])
+        self.rejected(source.replace('drop(size);','drop(done);'),'S_TREE_BIND',lib)
+
+    def test_wrong_refusal_policies_are_admitted_but_not_claimed_correct(self):
+        for name,words in (('wrong-close-refusal.vive',1),('wrong-observer-refusal.vive',2)):
+            with self.subTest(name=name):
+                unit=probe((HERE/name).read_text(),self.library())
+                self.assertEqual(len(unit.plan.result_words),words)
+                self.assertEqual(unit.plan.boundary.roles('err'),('slot','late'))
 
 
 if __name__=='__main__':unittest.main()

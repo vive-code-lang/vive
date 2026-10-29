@@ -1,0 +1,742 @@
+{
+  "status": "passed",
+  "source_revision": "a1a46483c880d02810227888e22c880605cacc50",
+  "core_tools_built_from": "a1a46483c880d02810227888e22c880605cacc50",
+  "working_changes": [],
+  "environment": {
+    "ASAN_OPTIONS": "detect_leaks=1",
+    "UBSAN_OPTIONS": "halt_on_error=1"
+  },
+  "commands": [
+    {
+      "label": "clang-version",
+      "argv": [
+        "/usr/sbin/clang",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stdout": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/baseline/legacy.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/baseline/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--output",
+        "$RUNS/baseline/client.vive",
+        "--map",
+        "$RUNS/baseline/source-map.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/baseline/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/baseline/protocol.vive",
+        "fixture_observe",
+        "-"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[1,2],\"ok\":true,\"inputs\":[],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/baseline/protocol.vive",
+        "fixture_observe",
+        "vive_order_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 2716
+    },
+    {
+      "label": "baseline-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/baseline/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,2]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/baseline/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,2]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/baseline/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,2]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "permuted-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/permuted/legacy.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/permuted/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--output",
+        "$RUNS/permuted/client.vive",
+        "--map",
+        "$RUNS/permuted/source-map.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "permuted-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/permuted/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "permuted-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/permuted/protocol.vive",
+        "fixture_observe",
+        "-"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[1,2],\"ok\":true,\"inputs\":[],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "permuted-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/permuted/protocol.vive",
+        "fixture_observe",
+        "vive_order_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 2716
+    },
+    {
+      "label": "permuted-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/permuted",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/permuted/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "permuted-clang_O0",
+      "argv": [
+        "$RUNS/permuted/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,2]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "permuted-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/permuted",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/permuted/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "permuted-clang_O2",
+      "argv": [
+        "$RUNS/permuted/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,2]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "permuted-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/permuted",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/permuted/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "permuted-sanitized",
+      "argv": [
+        "$RUNS/permuted/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,2]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "wrong-values-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/wrong-values/legacy.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/wrong-values/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--output",
+        "$RUNS/wrong-values/client.vive",
+        "--map",
+        "$RUNS/wrong-values/source-map.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "wrong-values-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/wrong-values/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "wrong-values-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/wrong-values/protocol.vive",
+        "fixture_observe",
+        "-"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[2,1],\"ok\":true,\"inputs\":[],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "wrong-values-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/wrong-values/protocol.vive",
+        "fixture_observe",
+        "vive_order_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 2716
+    },
+    {
+      "label": "wrong-values-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/wrong-values",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/wrong-values/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "wrong-values-clang_O0",
+      "argv": [
+        "$RUNS/wrong-values/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[2,1]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "wrong-values-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/wrong-values",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/wrong-values/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "wrong-values-clang_O2",
+      "argv": [
+        "$RUNS/wrong-values/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[2,1]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "wrong-values-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/wrong-values",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/wrong-values/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "wrong-values-sanitized",
+      "argv": [
+        "$RUNS/wrong-values/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[2,1]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refused-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/refused/legacy.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/refused/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--output",
+        "$RUNS/refused/client.vive",
+        "--map",
+        "$RUNS/refused/source-map.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refused-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/refused/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "refused-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/refused/protocol.vive",
+        "fixture_observe",
+        "-"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[],\"ok\":false,\"inputs\":[],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refused-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/refused/protocol.vive",
+        "fixture_observe",
+        "vive_order_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 2717
+    },
+    {
+      "label": "refused-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/refused",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/refused/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refused-clang_O0",
+      "argv": [
+        "$RUNS/refused/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refused-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/refused",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/refused/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refused-clang_O2",
+      "argv": [
+        "$RUNS/refused/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refused-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/refused",
+        "$VIVE_ROOT/surface/tests/operations/settlement/nested/source/ordering/observer.c",
+        "-o",
+        "$RUNS/refused/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refused-sanitized",
+      "argv": [
+        "$RUNS/refused/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29]}\n",
+      "stderr": ""
+    }
+  ],
+  "observations": {
+    "baseline-reference": {
+      "words": [
+        1,
+        2
+      ],
+      "ok": true,
+      "inputs": [],
+      "fault": null
+    },
+    "baseline-clang_O0": {
+      "ok": true,
+      "words": [
+        1,
+        2
+      ]
+    },
+    "baseline-clang_O2": {
+      "ok": true,
+      "words": [
+        1,
+        2
+      ]
+    },
+    "baseline-sanitized": {
+      "ok": true,
+      "words": [
+        1,
+        2
+      ]
+    },
+    "permuted-reference": {
+      "words": [
+        1,
+        2
+      ],
+      "ok": true,
+      "inputs": [],
+      "fault": null
+    },
+    "permuted-clang_O0": {
+      "ok": true,
+      "words": [
+        1,
+        2
+      ]
+    },
+    "permuted-clang_O2": {
+      "ok": true,
+      "words": [
+        1,
+        2
+      ]
+    },
+    "permuted-sanitized": {
+      "ok": true,
+      "words": [
+        1,
+        2
+      ]
+    },
+    "wrong-values-reference": {
+      "words": [
+        2,
+        1
+      ],
+      "ok": true,
+      "inputs": [],
+      "fault": null
+    },
+    "wrong-values-clang_O0": {
+      "ok": true,
+      "words": [
+        2,
+        1
+      ]
+    },
+    "wrong-values-clang_O2": {
+      "ok": true,
+      "words": [
+        2,
+        1
+      ]
+    },
+    "wrong-values-sanitized": {
+      "ok": true,
+      "words": [
+        2,
+        1
+      ]
+    },
+    "refused-reference": {
+      "words": [],
+      "ok": false,
+      "inputs": [],
+      "fault": null
+    },
+    "refused-clang_O0": {
+      "ok": false,
+      "words": [
+        17,
+        29
+      ]
+    },
+    "refused-clang_O2": {
+      "ok": false,
+      "words": [
+        17,
+        29
+      ]
+    },
+    "refused-sanitized": {
+      "ok": false,
+      "words": [
+        17,
+        29
+      ]
+    }
+  },
+  "scope": "existing public role-membership return ordering; no positional candidate admission",
+  "normal_reference": 3,
+  "normal_native": 9,
+  "mutant_reference": 1,
+  "mutant_native": 3
+}

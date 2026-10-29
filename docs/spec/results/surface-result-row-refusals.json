@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "format": "lossless normalized command/observation replay",
+  "base_report": "surface-nested-source-refusals.json",
+  "replace_top_level": {
+    "source_revision": "f8d31668eea68d1d556ca87b9c946b7fdbf9fd95",
+    "core_tools_built_from": "f8d31668eea68d1d556ca87b9c946b7fdbf9fd95",
+    "scope": "canonical result row forced ordinary exits; no public Surface nesting"
+  }
+}

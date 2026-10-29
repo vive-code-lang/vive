@@ -1,0 +1,13 @@
+module settlement;
+finish = core.late_ack() {
+  core.fixture_measure_root() both {
+    drop(size);
+    core.recycle() {
+      core.close_ready() both {
+        return (1);
+      }
+    } else {
+      return (0);
+    }
+  }
+}

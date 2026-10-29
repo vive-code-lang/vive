@@ -76,6 +76,8 @@ private def go (pc : Nat) := Statement.jump (label pc)
 private def cond (test : String) (yes no : Nat) :=
   "if (" ++ test ++ ") " ++ go yes ++ " " ++ go no
 
+private def finiteFmaTarget := clangX86Speed ++ " && defined(__FMA__)"
+
 private def shortByteRange (view : String) (layout : ByteLayout) : Arg → Option String
   | .lit i => (layout.literalEnd? i).map fun stop => view ++ ".len < UINT64_C(" ++ toString stop ++ ")"
   | .reg _ =>
@@ -481,7 +483,11 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       else actuals := actuals.push (address ++ parent)
     let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
     let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
-    let invocation := target ++ "(" ++ String.intercalate ", " actuals.toList ++ ")"
+    let arguments := "(" ++ String.intercalate ", " actuals.toList ++ ")"
+    let invocation := target ++ arguments
+    if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !e.direct.contains pc then
+      let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
+      return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
     unless e.faulty.contains name do return check ++ cond invocation yes no
     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
       " " ++ cond "status" yes no ++ " }"
@@ -765,10 +771,40 @@ private def Emitter.countedBody (e : Emitter) (p : Checked) (plans : List (List 
     return Statement.mark (fast pc) ++ " " ++ stmt
   return Statement.whenTarget countedSpeed (Statement.join "\n" ((Statement.mark (fast loop.head) ++ " " ++ test) :: steps))
 
+private def Emitter.finitePrelude (e : Emitter) (c : FiniteFma.Caller) : Statement := Id.run do
+  let n := e.place c.bound
+  let views := [e.place c.left, e.place c.right]
+  let affordable := views.map fun v => v ++ ".len / 256 <= " ++ n
+  let scans := views.map fun v => "vv_finite_f32_view(" ++ v ++ ".data, " ++ v ++ ".len)"
+  let test := String.intercalate " && " ([n ++ " >= 8"] ++ affordable ++ scans)
+  return .whenTarget finiteFmaTarget ("  const bool vv_finite_inputs = " ++ test ++ ";")
+
+private def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : Statement) : Statement := Id.run do
+  let left := e.place row.left
+  let right := e.place row.right
+  let first := e.place row.first
+  let second := e.place row.second
+  let n := e.place row.count
+  let variables := row.accumulators.map e.place
+  let interval := fun (i v : String) =>
+    i ++ " <= " ++ v ++ ".len && " ++ n ++ " <= (" ++ v ++ ".len - " ++ i ++ ") / 32"
+  let test := String.intercalate " && " [n ++ " != 0", "((" ++ first ++ " | " ++ second ++ ") & 3) == 0",
+    interval first left, interval second right]
+  let gather := "uint32_t vv_acc[8] = { " ++ String.intercalate ", " variables ++ " };"
+  let run := "vv_finite_fma_row(vv_acc, " ++ left ++ ".data + " ++ first ++ ", " ++ right ++
+    ".data + " ++ second ++ ", " ++ n ++ ")"
+  let stores := variables.zipIdx.map fun (v,k) => v ++ " = vv_acc[" ++ toString k ++ "];"
+  let advance := [first ++ " += 32 * " ++ n ++ ";", second ++ " += 32 * " ++ n ++ ";", n ++ " = 0;"]
+  let fast : Statement := "if (" ++ test ++ ") { " ++ gather ++ " if (" ++ run ++ ") { " ++
+    String.intercalate " " (stores ++ advance) ++ " " ++ go row.finish ++ " } } "
+  return fast ++ Statement.mark (label row.head ++ "_scalar") ++ " " ++ original
+
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
-    (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
+    (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := [])
+    (finiteWorker : Bool := false) : Result String := do
   let entry := entry.map Statement.text
+  let entry := (e.finiteCaller.map e.finitePrelude).toList ++ entry
   let entry := match BytePrefix.entry? e.proc with
     | none => entry
     | some fields =>
@@ -867,6 +903,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       .target countedSpeed (text.retarget (label l.head) (countedScalar l.head)) text
     let text := (counted.find? (·.head == i)).elim text fun l =>
       .target countedSpeed (e.countedGate l text) text
+    let text := if finiteWorker then (e.finiteRow.elim text fun row =>
+      if row.head == i then e.finiteLoop row text
+      else if row.back == i then text.retarget (label row.head) (label row.head ++ "_scalar")
+      else text) else text
     body := body.push (Statement.mark (label i) ++ " " ++ text)
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
@@ -890,7 +930,11 @@ private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Resu
   let window := Window.select e.proc
   let plan := e.ranges
   let ordinary := {e with stores := none}
-  if plan.guarded.isEmpty then return ← ordinary.emitBody p code plans window plan false prototype
+  if plan.guarded.isEmpty then
+    let base ← ordinary.emitBody p code plans window plan false prototype
+    if e.finiteRow.isNone then return base
+    let finite ← ordinary.emitBody p code plans window plan false (e.prototype "_finite") [] true
+    return base ++ "\n\n#if " ++ finiteFmaTarget ++ "\n" ++ finite ++ "\n#endif"
   let fast ← ordinary.emitBody p code plans window plan true (e.prototype "_range")
   let guards := plan.guards
   let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
@@ -931,7 +975,8 @@ def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     selected == some e.proc.decl.name && e.proc.decl.foreignSymbol.isNone)
     (copyBoundary := boundaries.contains e.proc.decl.name && BoundedCopy.outlineBoundary e.proc)
   let declarations := emitters.flatMap fun e =>
-    [prototype e ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
+    [prototype e ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else []) ++
+      (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype "_finite" ++ ";\n#endif"] else [])
   let definitions ← emitters.mapM fun e => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
     let body ← e.emit p (prototype e)
@@ -939,7 +984,9 @@ def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     let helpers ← sites.mapM e.joinTrampoline
     return String.intercalate "\n\n" (helpers ++ [body])
   let helpers := (emitters.find? (fun e => !e.boundedCopies.isEmpty)).toList.map fun e => boundedCopyHelper e.copySymbol
-  return String.intercalate "\n" (declarations ++ helpers) :: definitions
+  let headers := if emitters.any (·.finiteRow.isSome) then
+    ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
+  return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions
 
 end Native
 end Vive.Values

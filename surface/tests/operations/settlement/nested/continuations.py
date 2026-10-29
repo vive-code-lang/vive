@@ -24,19 +24,26 @@ PROFILES={'clang_O0':['-O0'],'clang_O2':['-O2'],
 ENVIRONMENT={'ASAN_OPTIONS':'detect_leaks=1','UBSAN_OPTIONS':'halt_on_error=1'}
 
 
-def groups(corpus):
+def groups(corpus, *, source=False):
     for profile in corpus['profiles']:
-        for mode in corpus['client_modes']:
+        for mode in (['experimental-source'] if source else corpus['client_modes']):
             yield profile,mode,None
     for mutant in corpus['mutation_controls']:
-        yield next(p for p in corpus['profiles'] if p['id']==mutant['profile']),mutant['client'],mutant
+        yield next(p for p in corpus['profiles'] if p['id']==mutant['profile']),('experimental-source' if source else mutant['client']),mutant
 
 
-def validate(record):
+def validate(record, *, source=False, named_results=False, result_row=False, provider_scoped=False):
     """Check every command against preimplementation behavior, without planning."""
     assert __debug__ and record['status']=='passed' and not record['working_changes']
     assert record['source_revision']==record['core_tools_built_from']
-    assert record['scope']=='internal-plan and hand-Core forced ordinary exits; no public Surface nesting'
+    assert not (named_results or result_row or provider_scoped) or source
+    assert sum((named_results,result_row,provider_scoped))<=1
+    expected_scope=('parsed experimental source forced ordinary exits; no public Surface nesting' if source else
+                    'internal-plan and hand-Core forced ordinary exits; no public Surface nesting')
+    if named_results:expected_scope='named result source forced ordinary exits; no public Surface nesting'
+    if result_row:expected_scope='canonical result row forced ordinary exits; no public Surface nesting'
+    if provider_scoped:expected_scope='provider-scoped row forced ordinary exits; no public Surface nesting'
+    assert record['scope']==expected_scope
     assert record['environment']==ENVIRONMENT
     corpus=json.loads((HERE/'continuations.json').read_text())
     receipts=commands(record,'label'); wanted=set()
@@ -47,7 +54,7 @@ def validate(record):
     cc=receipts['clang-version']['argv'][0]
     assert 'clang version' in row('clang-version',[cc,'--version'])['stdout'].lower()
     totals={'reference':0,'native':0,'mutant_reference':0,'mutant_native':0}
-    for profile,mode,mutant in groups(corpus):
+    for profile,mode,mutant in groups(corpus,source=source):
         key=(mutant['id'] if mutant else profile['id'])+'-'+mode
         directory='$RUNS/'+key; path=directory+'/protocol.vive'
         fixtures=SETTLEMENT/'generation' if profile['generation'] else SETTLEMENT
@@ -99,7 +106,14 @@ def main():
     parser.add_argument('--artifacts',type=Path,required=True)
     parser.add_argument('--lake',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
+    parser.add_argument('--source',action='store_true',help='run parsed frozen sources and source mutations against the original receiver')
+    parser.add_argument('--named-results',action='store_true',help='run the explicit named-result control sources')
+    parser.add_argument('--result-row',action='store_true',help='run the canonical result-row control sources')
+    parser.add_argument('--provider-scoped',action='store_true',help='run the lexical checked-provider controls')
     args=parser.parse_args()
+    if (args.named_results or args.result_row or args.provider_scoped) and not args.source:parser.error('result profiles require --source')
+    if sum((args.named_results,args.result_row,args.provider_scoped))>1:parser.error('select one result profile')
+    result_mode='scoped-row' if args.provider_scoped else 'canonical-row' if args.result_row else 'named' if args.named_results else 'positional-control'
     out=args.artifacts.resolve(); out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
@@ -111,9 +125,15 @@ def main():
     assert not changes,'commit the receiver and planner first'
     corpus=json.loads((HERE/'continuations.json').read_text())
     frozen=json.loads((HERE/'cases.json').read_text())
+    sources=HERE/'source/scoped' if args.provider_scoped else HERE/'source/row' if args.result_row else HERE/'source/named' if args.named_results else HERE/'source'
+    source_corpus=json.loads((sources/'continuations.json').read_text())
     report=dict(status='running',source_revision=revision,core_tools_built_from=tools,
         working_changes=changes,scope='internal-plan and hand-Core forced ordinary exits; no public Surface nesting',
         environment=ENVIRONMENT,commands=[],counts={'reference':0,'native':0,'mutant_reference':0,'mutant_native':0})
+    if args.source:report['scope']='parsed experimental source forced ordinary exits; no public Surface nesting'
+    if args.named_results:report['scope']='named result source forced ordinary exits; no public Surface nesting'
+    if args.result_row:report['scope']='canonical result row forced ordinary exits; no public Surface nesting'
+    if args.provider_scoped:report['scope']='provider-scoped row forced ordinary exits; no public Surface nesting'
 
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
@@ -133,7 +153,7 @@ def main():
     try:
         cc=shutil.which('clang'); assert cc,'Clang required'
         run('clang-version',[cc,'--version'])
-        for profile,mode,mutant in groups(corpus):
+        for profile,mode,mutant in groups(corpus,source=args.source):
             key=(mutant['id'] if mutant else profile['id'])+'-'+mode
             directory=out/key;directory.mkdir();path=directory/'protocol.vive'
             fixtures=SETTLEMENT/'generation' if profile['generation'] else SETTLEMENT
@@ -163,6 +183,17 @@ def main():
                             mutate(action['ok']);mutate(action['err'])
                     mutate(tree['arms']['ok']);assert changed>0
                 client='import protocol.vive\n\n'+emit_private(derive(CoreLibrary(path,interface),tree['operation'],tree['arms']),'finish')
+            elif mode=='experimental-source':
+                from surface.compiler.operation_source import probe
+                filename=(source_corpus['mutation_clients'][mutant['id']] if mutant else
+                          source_corpus['baseline_clients']['generation' if profile['generation'] else 'settlement'])
+                candidate=sources/filename
+                unit=probe(candidate.read_text(),CoreLibrary(path,interface,output_directory=directory),
+                           source_name=str(candidate.relative_to(ROOT)),
+                           result_mode=result_mode)
+                client,mappings=unit.emit()
+                (directory/'client.map.json').write_text(json.dumps(mappings,indent=2)+'\n')
+            if mode!='hand-Core':
                 assert forward.count('call finish ')==1;forward=forward.replace('call finish ','call surface_finish ')
             path.write_text(provider+'\n'+(fixtures/'driver.vive.inc').read_text())
             (directory/'client.vive').write_text(client+'\n'+forward)
@@ -181,7 +212,7 @@ def main():
                         report['counts']['mutant_native' if mutant else 'native']+=1
         assert subprocess.check_output(status,cwd=ROOT,text=True).splitlines()==changes
         assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==revision
-        report['status']='passed';validate(report);save();print('PASS:',report['counts'])
+        report['status']='passed';validate(report,source=args.source,named_results=args.named_results,result_row=args.result_row,provider_scoped=args.provider_scoped);save();print('PASS:',report['counts'])
     except BaseException:
         report['status']='failed';save();raise
 

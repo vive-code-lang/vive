@@ -1,0 +1,21 @@
+{
+  "status": "passed",
+  "base_report": "surface-named-result-order.json",
+  "replace_top_level": {
+    "candidate": "membership"
+  },
+  "replace_command_fields": {
+    "baseline-export": {
+      "stdout_bytes": 2716
+    },
+    "permuted-export": {
+      "stdout_bytes": 2716
+    },
+    "wrong-values-export": {
+      "stdout_bytes": 2716
+    },
+    "refused-export": {
+      "stdout_bytes": 2717
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "source": "c3299302cf3389f430edffac53a186ebffb4bdd8",
+  "issuer": "/tmp/vive-core-finite-view-fma-products-01a16eb3/rc1/bin/nativeC",
+  "runtime": "/tmp/vive-core-finite-view-fma-products-01a16eb3/rc1/runtime",
+  "direct_abi": "out of 30000: grouped=0, pergroup=0, final=0 disagreements",
+  "programs": {
+    "identity": {
+      "public": 56811446,
+      "issuer": 56772091,
+      "identical_bytes": 1587616
+    },
+    "resample": {
+      "public": 577338833,
+      "issuer": 443299028,
+      "identical_bytes": 6350464
+    },
+    "fixed": {
+      "public": 537909974,
+      "issuer": 403397304,
+      "identical_bytes": 6350464
+    }
+  },
+  "strict": {
+    "profile_records": 43552,
+    "profiles": {
+      "3": {
+        "records": 10888,
+        "samples": 0,
+        "payload_differences": 0,
+        "flags": 0,
+        "clock": 0,
+        "refused": 0,
+        "examples": []
+      },
+      "4": {
+        "records": 10888,
+        "samples": 0,
+        "payload_differences": 0,
+        "flags": 0,
+        "clock": 0,
+        "refused": 0,
+        "examples": []
+      },
+      "5": {
+        "records": 10888,
+        "samples": 0,
+        "payload_differences": 0,
+        "flags": 0,
+        "clock": 0,
+        "refused": 0,
+        "examples": []
+      },
+      "8": {
+        "records": 10888,
+        "samples": 0,
+        "payload_differences": 0,
+        "flags": 0,
+        "clock": 0,
+        "refused": 0,
+        "examples": []
+      }
+    },
+    "public": {
+      "normal": {
+        "records": 256,
+        "pcm_bytes": 510080,
+        "actual_hits": 99
+      },
+      "switch": {
+        "records": 9,
+        "pcm_bytes": 9978,
+        "actual_hits": 6
+      }
+    },
+    "guard": "short/aliased/invalid views and upward/FZ leave output+clock untouched; admitted retry preserves prior sticky flag",
+    "commands": 11
+  }
+}

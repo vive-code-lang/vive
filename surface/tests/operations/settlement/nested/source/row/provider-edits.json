@@ -1,0 +1,69 @@
+{
+  "status": "canonical row controls frozen before receiver extension",
+  "engines": [
+    "interpreted",
+    "compiled"
+  ],
+  "checks_per_engine": [
+    "before",
+    "stale-client",
+    "repaired",
+    "renamed-inferred",
+    "renamed-explicit",
+    "ambiguity-repaired"
+  ],
+  "queries_per_engine": [
+    "before",
+    "added",
+    "renamed",
+    "masks",
+    "ambiguity",
+    "invalid"
+  ],
+  "source_refusals_per_engine": {
+    "added-output": "S_TREE_RETURN",
+    "stale-explicit-formal": "S_TREE_BIND",
+    "changed-exit": "S_TREE_POLICY",
+    "ambiguous-input": "S_TREE_BIND"
+  },
+  "generation_contract": {
+    "entry": [
+      "slot",
+      "late",
+      "notice"
+    ],
+    "ok": [
+      "slot",
+      "reused",
+      "revision"
+    ],
+    "err": [
+      "slot",
+      "late"
+    ]
+  },
+  "ambiguity_provider": "proc fixture_pair in slot:slice<word> first:Settled@slot second:Settled@slot ok = err =\n  return ok\nend\n",
+  "ambiguity_source": "module settlement;\nfinish = core.fixture_pair() {\n  core.recycle() {\n    core.close_ready() both { return (reused:1, second); }\n  } else { return (reused:0, second); }\n}\n",
+  "ambiguity_repair": {
+    "old": "core.recycle()",
+    "new": "core.recycle(done:first)"
+  },
+  "ambiguity_contract": {
+    "entry": [
+      "slot",
+      "first",
+      "second"
+    ],
+    "ok": [
+      "slot",
+      "second",
+      "reused"
+    ],
+    "err": [
+      "slot",
+      "first",
+      "second"
+    ]
+  },
+  "limits": "Actual checked-source admission and provider freshness only. The two-duty wrapper receives both duties from its caller; it mints neither and does not assert a physical operation can have duplicate permits. No native execution or public Surface admission is claimed by this receiver."
+}

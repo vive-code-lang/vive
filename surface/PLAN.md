@@ -30,10 +30,15 @@ provider edits reject missing duties, ambiguous inputs and changed exit policies
 explicit repairs pass Core admission. Every result retains a declared position,
 and source locations follow the actual nested instruction.
 
-Next replay source forms with ambient mandatory duties and forced ordinary
-refusals. Compare complete source/context costs against the qualified concise
-Core clients, including the observer/helper and private transport. Reconsider
-spelling if those gains depend on hiding setup or making repairs harder. The
+Ambient and forced-refusal source runs now preserve the independent observations.
+Complete source/context accounting retains local factors of 1.94–2.45x, with
+much smaller provider/context savings. First resolve the
+[return compatibility counterexample](tests/operations/settlement/nested/source/RETURN-COMPATIBILITY.md)
+before public nesting: the current public role-membership return cannot silently
+become positional word transport. Compare explicit result-frame/named-value
+designs with native ordering and repair controls, then improve complete context
+and larger useful clients. Reconsider spelling if its gains depend on hidden
+setup or harder repairs. The
 minimum 2x whole-agent gate remains open and is not a stopping point. Public
 nesting needs a coordinated paired admission update after these gates; Core owns
 the next shared edition. No stored anchored sum, implicit pending finalizer,
@@ -698,3 +703,21 @@ the comparison against concise direct Core. Core's now-published five-exit
 parallel construct is a separate integration target. The paired D55 references
 have been handed back for a later Surface edition; internal experiments alone
 do not change their public grammar or admission.
+
+### Result compatibility and the failed compactness gate
+
+The explicit [result-frame control](tests/operations/settlement/nested/source/named/README.md)
+qualifies legacy membership, named binding order and independent native lifecycle
+observations at `d413fd4f`. The compatible header plus per-return labels costs
+53/103, 64/103, 72/134 and 67/124 tokens against the same concise Core clients.
+All four miss the minimum 2x, and shared context further dilutes the gain. This
+is useful negative design evidence, not a reason to relax the gate or admit the
+earlier incompatible positional candidate. Retain both research controls.
+
+Next compare at most a few precise result-schema mechanisms: deterministic
+named rows, an explicitly distinct value-return construct, or checked transfer
+to ordinary named locals. Existing bare return membership must remain unchanged;
+provider discovery order or inserted resource duties cannot move word results.
+Independent full-width/native ordering, forced outcomes, fresh provider changes
+and complete cost accounting remain gates. No alternative is adopted by this
+planning entry, and no new public Surface/Core specification contract is granted.

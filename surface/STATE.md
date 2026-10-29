@@ -38,12 +38,77 @@ explicit repair. This source-admission receiver does not mint private authority
 or claim native execution. Reports are `surface-nested-source-runtime.json` and
 `surface-nested-source-edits.json` under `docs/spec/results/`.
 
-Next qualify source forms for ambient duties and forced ordinary refusals, then
-compare complete source/context costs against the strongest hand-Core controls.
-Do not adopt public spelling on an isolated source ratio. Paid authoring stays
-stopped. Core retains paired spec/atlas paths for its next edition. Incoming
+Source ambient and forced-refusal runs at `3cbda2fd` now pass 30 Reference/180
+native plus 14/14 wrong-policy observations, and each ambient outcome passes
+six/36 plus 12/12. The complete suite passes 499 tests at `8217c55a`. Qualified client counts
+range from 1.94x to 2.45x smaller than concise Core; provider/context subtotals
+show much smaller gains. See `authoring/operations/SETTLEMENT.md`.
+
+Before admission, resolve the [return compatibility counterexample](tests/operations/settlement/nested/source/RETURN-COMPATIBILITY.md):
+existing public return lists assert membership, whereas the isolated positional
+candidate can reorder the same source. Public behavior remains unchanged.
+Next compare an explicit result-frame/named-value design, preserving legacy
+returns and independent native ordering controls. Then improve complete selected
+context and broader clients. Do not adopt spelling from the fragment ratio. Paid authoring stays
+stopped. Core handed paired spec/atlas paths back after D56/C55 (`680df9f5`); that completed handback preserved reviewed source inventory `663bb0b0`. The newer ownership transfer is recorded below. Incoming
 Deque retention preserves its separate destruction-order limits; MACE and Deque
 work are merged without claiming their peer measurements as local replay.
+The later duplex-session handoff (`0da04a67`) remains a distinct future connector:
+separate direction queues, stopped-peer drain tickets and resident-reply close
+refusals must survive. The exact-slice probe does not admit concurrent sessions.
+
+D56 replay at matching source/tools `8217c55a` preserves every command and
+observation apart from the recorded source/tool/profile labels: generation
+8 Reference/48 native plus 24/24 policy observations; public legacy ordering
+3/9 plus 1/3 deliberately wrong-value observations. The lossless record is
+`docs/spec/results/surface-operation-d56-replay.json`. Refusal outputs retain
+the independent native sentinels. These finite observations are not a general
+compiler-correctness proof.
+
+The bounded read-only Opus 5.5 review favors an explicit ordered result header
+with named return bindings. Evaluate it against legacy membership and provider
+edits before adoption; include the extra tokens in new counts. Existing counts
+belong to the earlier positional experiment. Public admission is unchanged.
+
+The explicit [named-result repair](tests/operations/settlement/nested/source/named/README.md)
+is implemented outside the public loader. Matching source/tools `d413fd4f`
+qualify all five lifecycle profiles and both named/membership ordering forms,
+including MAX generation, refusal sentinels and admitted wrong-value controls.
+The new `surface-named-result-*.json` records retain those actual receipts.
+Its full source recount at `26f93d33` yields only 1.61x–1.94x, below the minimum
+2x in every client. Keep it as a correctness control; the next design comparison
+must remove repeated result notation without silently changing membership or
+hiding context costs. Fresh provider edits at `5f28c8eb` now pass 24 actual query/check receipts and
+eight source refusals; actual callee refusal bodies pass 30 Reference/180 native
+plus 14/14 policy controls. The next spelling must repeat these gates. Paid authoring remains stopped.
+
+The [canonical row](tests/operations/settlement/nested/source/row/README.md)
+is now an isolated implemented alternative (`efcc570b`), with complete runtime,
+provider-edit and forced-exit receipts at `f8d31668`. Independent ordering at
+`3b14c3ce` also observes distinct values on both nested outcomes and semantic
+label renames. Counts at `2ff7f76c` are 2.15x inferred, 1.75x explicit, 2.06x
+generation and 2.00x ambient. These do not establish the aggregate or whole-agent
+gate. Continue with deterministic provider scoping and larger useful clients;
+do not settle at the best local ratio. Public nested admission remains closed.
+
+**Shared path ownership changed:** both paired specs, generated HTML,
+compatibility/CHANGES and atlas/reader paths are back with Core for exact
+immutable-bytes descriptor witnesses. Parent and projected descriptors remain
+distinct. Do not rebuild or edit those paths until Core returns them. Surface's
+new source profiles and reports stay under its own scope; preserve incoming
+Core commits and review the published edition before claiming a connector.
+
+The [provider-scoped row](tests/operations/settlement/nested/source/scoped/README.md)
+now qualifies at `e0579020`, with distinct-branch ordering at `f6e374d3`.
+Complete source factors improve to 2.24x inferred, 1.81x explicit, 2.16x generation
+and 2.10x ambient; selected-context savings remain about 6–8%. The aggregate and
+whole-agent gates stay open. All 536 unit tests and static paired checks pass.
+Next prepare public nested integration without changing old membership returns,
+initial literal bindings, explicit exchange refusal, module/import precedence,
+fresh provider checks or closed host/tool routes. Retain one parser and checked
+contract path per public profile rather than dispatching from raw text patterns.
+Core still owns paired specs/atlas; coordinate an edition handback before public
+admission. Continue independent work on integration controls in the meantime.
 
 ### Earlier internal-plan checkpoints
 
@@ -93,9 +158,9 @@ authoring stays stopped.
 Surface loader.** That checkpoint is published at `e202ada3` and preserved by
 D55/C54. The ambient checkpoint was published at `4247ff6c`; shared references,
 generated HTML, compatibility/changelog and atlas paths were returned to Core,
-which acknowledged them for the next zero-count-window/copy_within edition.
-Core implementation remains with Jeff. Preserve the
-D55 reviewed source inventory (325 paths) and separate Core concurrency contracts.
+which published the zero-count-window/copy_within edition D56/C55 and returned
+the paired paths. Core implementation remains with Jeff. Preserve the D56
+reviewed inventory and separate Core concurrency contracts.
 
 The [public guide](tests/operations/composition/ADMISSION.md) describes one private
 standalone operation declaration with direct success/refusal bodies. Every live

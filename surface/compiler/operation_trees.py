@@ -27,7 +27,7 @@ class TreePlan:
     result_words: tuple = ()
 
 
-def derive(library, operation, arms, *, result_words=()):
+def derive(library, operation, arms, *, result_words=(), local_words_first=False):
     """Derive a finite private frame from an already freshly checked library."""
     def identifier(name):
         if not isinstance(name, str) or not NAME.fullmatch(name):
@@ -52,7 +52,7 @@ def derive(library, operation, arms, *, result_words=()):
         slots[name] = Slot(name, 'word')
     entry = frozenset(slots[name] for name in initial.roles('entry'))
     count = 0
-    returns = {}
+    returns, local_order = {}, []
 
     def declare(name, kind, anchor=None):
         identifier(name)
@@ -82,6 +82,8 @@ def derive(library, operation, arms, *, result_words=()):
             terminal = index == len(actions)-1
             if set(action) == {'set', 'value'}:
                 value = word(action['value'])
+                if action['set'] not in slots:
+                    local_order.append(action['set'])
                 slot = declare(action['set'], 'word')
                 live.add(slot)
                 emitted.append(('set', slot.name, value))
@@ -163,7 +165,10 @@ def derive(library, operation, arms, *, result_words=()):
     if any(slots[name] not in returns['ok'] | returns['err'] for name in result_words):
         raise ValueError('every declared result must appear on an outer exit')
     exposed = entry | returns['ok'] | returns['err']
-    order = dict.fromkeys((*initial.roles('entry'), *result_words, *slots))
+    # Public membership returns put introduced locals before provider outputs.
+    # Internal positional controls retain their original frame discovery order.
+    order = dict.fromkeys((*initial.roles('entry'), *result_words,
+                          *(local_order if local_words_first else ()), *slots))
     formals = tuple(Formal(name, slots[name].core_type,
         slots[name].anchor.name if slots[name].anchor else None,
         slots[name] in entry, slots[name] in returns['ok'], slots[name] in returns['err'])

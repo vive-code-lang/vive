@@ -18,6 +18,8 @@ class ParsedTree:
     target: object
     arms: dict
     names: frozenset
+    result_words: tuple
+    result_mode: str
 
 
 @dataclass
@@ -39,13 +41,31 @@ class TreeProbe:
         return 'import storage\nimport '+self.library.import_path+'\n\n'+body, rows
 
 
-def parse(source, *, source_name=None):
+def parse(source, *, source_name=None, result_mode='named'):
     """Parse one finite candidate without consulting any library metadata."""
+    if result_mode not in ('named', 'canonical-row', 'scoped-row', 'positional-control'):
+        raise ValueError('select an explicit operation-source research mode')
     p = Parser(source, allow_imports=True, source_name=source_name)
     p.take('module'); module = p.reference().text; p.take(';')
     if p.token.text in ('pub', 'import', 'domain', 'resource', 'sum'):
         fail('S_TREE_SCOPE', 'the experiment accepts one private operation declaration', p.token)
-    name = p.name(); p.take('='); target = p.reference()
+    name = p.name(); results = []
+    if p.accept('->'):
+        if result_mode != 'named':
+            fail('S_TREE_SCOPE', 'an explicit header requires the named-result control mode', name)
+        p.take('(')
+        if p.token.text == ')':
+            fail('S_TREE_SCOPE', 'a result header needs at least one word destination', p.token)
+        while True:
+            result = p.name()
+            if result.text in {r.text for r in results}:
+                fail('S_DUPLICATE', 'duplicate result destination', result)
+            results.append(result)
+            if len(results) > 256:
+                fail('S_LIMIT', 'at most 256 frame slots are supported', result)
+            if not p.accept(','): break
+        p.take(')')
+    p.take('='); target = p.reference()
     p.take('(')
     if p.token.text != ')':
         fail('S_TREE_SCOPE', 'initial role bindings need a separate profile', target)
@@ -81,8 +101,13 @@ def parse(source, *, source_name=None):
                 if p.token.text != ')':
                     while True:
                         origin = p.token
+                        destination = None
+                        if p.tokens[p.pos+1].text == ':':
+                            destination = p.name(); p.take(':'); origin = p.token
+                            if result_mode == 'positional-control':
+                                fail('S_TREE_SCOPE', 'named values are outside the positional research control', destination)
                         value = raw_word() if origin.text[0].isdigit() or origin.text == '-' else p.name().text
-                        values.append((value, origin))
+                        values.append((value, origin, destination))
                         if p.token.text not in (',', ')'):
                             fail('S_TREE_SCOPE', 'return literal words or named roles, not expressions', p.token)
                         if not p.accept(','): break
@@ -131,14 +156,39 @@ def parse(source, *, source_name=None):
     if p.token.text == '{': arms['ok'] = block(0)
     if p.accept('else'): arms['err'] = block(0)
     if not arms: fail('S_TREE_SCOPE', 'supply an initial continuation body', p.token)
+    if result_mode in ('canonical-row', 'scoped-row'):
+        # Labels are interface fields, not local binding names. Collect the
+        # complete row before provider discovery; shared `both` tuples must not
+        # cause exponential traversal before the expansion budget is checked.
+        labels, visited = {}, set()
+
+        def collect(actions):
+            if id(actions) in visited: return
+            visited.add(id(actions))
+            for action in actions:
+                if action['kind'] == 'return':
+                    for _, _, label in action['values']:
+                        if label is not None: labels.setdefault(label.text, label)
+                elif action['kind'] == 'call':
+                    collect(action['ok']); collect(action['err'])
+
+        collect(arms.get('ok', ()))
+        results = [labels[name] for name in sorted(labels)]
+    if results and 'ok' not in arms:
+        fail('S_TREE_SCOPE', 'declared success results require a success body', name)
     if p.token.text != '<eof>': fail('S_TREE_SCOPE', 'the experiment accepts one declaration', p.token)
-    return ParsedTree(module, name, target, arms, frozenset(t.text for t in p.tokens))
+    return ParsedTree(module, name, target, arms, frozenset(t.text for t in p.tokens),
+                      tuple(results), result_mode)
 
 
 def elaborate(parsed, library):
     """Resolve omitted roles uniquely by closed type and exact root identity."""
-    def operation(token):
+    def operation(token, *, nested=False):
         parts = token.text.split('.')
+        if nested and parsed.result_mode == 'scoped-row' and len(parts) == 1:
+            if token.text == parsed.name.text:
+                fail('S_TREE_SCOPE', 'qualify a provider call that matches the private entry name', token)
+            parts = ['core', token.text]
         if library is None or len(parts) != 2 or parts[0] != 'core':
             fail('S_TREE_SCOPE', 'select an operation in the checked Core provider', token)
         try:
@@ -157,8 +207,17 @@ def elaborate(parsed, library):
         if f.name != root.name:
             slots[f.name] = Slot(f.name, f.core_type, root if f.anchor else None)
     initial_names = frozenset(slots)
+    named = parsed.result_mode != 'positional-control'
+    result_names = {t.text for t in parsed.result_words}
+    for token in parsed.result_words:
+        if token.text in initial_names:
+            fail('S_TREE_BIND', 'result destination cannot shadow a provider role', token)
+        slots[token.text] = Slot(token.text, 'word')
+    if len(slots) > 256:
+        fail('S_LIMIT', 'at most 256 frame slots are supported', parsed.name)
     reserved = set(parsed.names) | {f['name'] for proc in library.interface['procedures'] for f in proc['formals']}
-    results, positions, returned = {}, {(): parsed.target}, {}
+    results = {i: slots[t.text] for i, t in enumerate(parsed.result_words)}
+    positions, returned = {(): parsed.target}, {}
     expanded = 0
 
     def declare(name, kind, anchor=None):
@@ -193,7 +252,7 @@ def elaborate(parsed, library):
             try:
                 if action['kind'] == 'set':
                     slot = declare(action['name'], 'word')
-                    if slot.name in initial_names or slot in live:
+                    if slot.name in initial_names | result_names or slot in live:
                         raise ValueError('a local cannot shadow a provider role or live slot')
                     live.add(slot); add(dict(set=slot.name, value=action['value']), token)
                 elif action['kind'] == 'drop':
@@ -202,9 +261,33 @@ def elaborate(parsed, library):
                         raise ValueError('drop requires a live word or word buffer')
                     live.remove(slot); add(dict(drop=slot.name), token)
                 elif action['kind'] == 'return':
-                    names = []
-                    for index, (value, origin) in enumerate(action['values']):
-                        if isinstance(value, int):
+                    names, bound_results = [], set()
+                    for index, (value, origin, destination) in enumerate(action['values']):
+                        if named and destination is not None:
+                            name = destination.text
+                            if edge != 'ok' or name not in result_names or name in bound_results:
+                                fail(code, 'bind each declared success result exactly once', destination)
+                            target = slots[name]
+                            if target in live:
+                                fail(code, 'result destination is already occupied', destination)
+                            if isinstance(value, int):
+                                add(dict(set=target.name, value=value), origin)
+                            else:
+                                source = slots.get(value)
+                                if source not in live or source.core_type != 'word' or source in results.values():
+                                    fail(code, 'named result requires a live source word', origin)
+                                live.remove(source)
+                                add(dict(move=source.name, to=target.name), origin)
+                            live.add(target); bound_results.add(name); slot = target
+                        elif named:
+                            if isinstance(value, int):
+                                fail(code, 'a literal requires a declared named result', origin)
+                            slot = slots.get(value)
+                            if slot not in live or slot is root:
+                                fail(code, 'return requires a live nonroot role', origin)
+                            if result_names and slot.core_type == 'word':
+                                fail(code, 'word results require named bindings', origin)
+                        elif isinstance(value, int):
                             slot = result_at(index)
                             if slot in live: raise ValueError('result destination is already occupied')
                             live.add(slot); add(dict(set=slot.name, value=value), origin)
@@ -218,6 +301,8 @@ def elaborate(parsed, library):
                                 live.remove(slot); live.add(target)
                                 add(dict(move=slot.name, to=target.name), origin); slot = target
                         names.append(slot.name)
+                    if named and edge == 'ok' and bound_results != result_names:
+                        raise ValueError('return must bind every declared success result')
                     if len(names) != len(set(names)) or set(names) != {s.name for s in live if s is not root}:
                         raise ValueError('return must retain every live duty and no unavailable role')
                     membership = frozenset(live)
@@ -227,7 +312,7 @@ def elaborate(parsed, library):
                     add(dict(return_=edge, roles=names), token)
                     lowered[-1]['return'] = lowered[-1].pop('return_')
                 else:
-                    callee = operation(token); explicit = action['bindings']
+                    callee = operation(token, nested=True); explicit = action['bindings']
                     if not set(explicit) <= {f.name for f in callee.formals}:
                         raise ValueError('unknown explicit callee formal')
                     binding = {}
@@ -243,12 +328,16 @@ def elaborate(parsed, library):
                                 raise ValueError('cannot invent an incoming role: '+name)
                             slot = declare(name, field.core_type, anchor)
                         elif field.entry:
+                            if named and field.core_type == 'word':
+                                raise ValueError(field.name+': word inputs require explicit bindings')
                             matches = [s for s in live if s.core_type == field.core_type and s.anchor is anchor]
                             if len(matches) != 1:
                                 raise ValueError(field.name+': omitted input requires exactly one matching live role')
                             slot = matches[0]
                         else:
                             slot = declare(field.name, field.core_type, anchor)
+                        if slot.name in result_names:
+                            raise ValueError('result destinations can only be populated by named return bindings')
                         binding[field.name] = slot
                     bound = callee.bind(binding)
                     good, bad = bound.advance(live, 'ok'), bound.advance(live, 'err')
@@ -276,11 +365,12 @@ def elaborate(parsed, library):
             positions[(edge, 0)] = parsed.target
     try:
         plan = derive(library, initial.procedure, arms,
-                      result_words=[results[i].name for i in sorted(results)])
+                      result_words=[results[i].name for i in sorted(results)],
+                      local_words_first=named)
     except ValueError as error:
         fail('S_TREE_PLAN', str(error), parsed.name)
     return TreeProbe(parsed, library, plan, positions, identity)
 
 
-def probe(source, library, *, source_name=None):
-    return elaborate(parse(source, source_name=source_name), library)
+def probe(source, library, *, source_name=None, result_mode='named'):
+    return elaborate(parse(source, source_name=source_name, result_mode=result_mode), library)

@@ -1,0 +1,17 @@
+module settlement;
+finish = core.late_ack() {
+  recycle() {
+    fixture_read_generation() {
+      close_ready() both {
+        return (reused:1, revision:value);
+      }
+    } else {
+      drop(value);
+      close_ready() both {
+        return (reused:1, revision:0);
+      }
+    }
+  } else {
+    return (reused:0, revision:0);
+  }
+}

@@ -1,0 +1,545 @@
+{
+  "status": "counted-after-independent-execution",
+  "source_form": "lexical checked-provider result row",
+  "accounting_revision": "adab456936bc4923fe6a01fdac44fc8ecdd62be7",
+  "protocol": "surface/authoring/operations/SETTLEMENT.md",
+  "tokenizer": "tiktoken 0.12.0",
+  "tasks": [
+    {
+      "source": "inferred",
+      "source_revisions": {
+        "surface": "e0579020ea2ecdfbec9b9eb7f2dfd206ecb4ef4b",
+        "core": "656352bea6428371015e5dc5f4b0aa206f33346a"
+      },
+      "client_paths": {
+        "surface": "surface/tests/operations/settlement/nested/source/scoped/inferred.vive",
+        "core": "surface/tests/operations/settlement/direct.vive"
+      },
+      "bridge_path": "surface/tests/operations/settlement/forward.vive.inc",
+      "surface_bridge_edit": "call finish -> call surface_finish",
+      "common_paths": {
+        "provider": "core/bench/resource/owned-read/protocol.vive",
+        "driver": "surface/tests/operations/settlement/driver.vive.inc",
+        "observer": "surface/tests/operations/settlement/observer.c",
+        "oracle": "surface/tests/operations/settlement/cases.json"
+      },
+      "operations": [
+        "late_ack",
+        "recycle",
+        "close_ready"
+      ],
+      "core_report": "surface-settlement-runtime.json",
+      "counts": {
+        "cl100k_base": {
+          "sides": {
+            "surface": {
+              "client": 46,
+              "bridge": 63,
+              "including_provider": 1377,
+              "including_receiver_sources": 1844
+            },
+            "core": {
+              "client": 103,
+              "bridge": 62,
+              "including_provider": 1434,
+              "including_receiver_sources": 1900
+            }
+          },
+          "common_inventory": {
+            "provider": 1331,
+            "driver": 404,
+            "observer": 449,
+            "oracle": 539
+          },
+          "surface_over_core": {
+            "client": 0.44660194174757284,
+            "including_provider": 0.9602510460251046,
+            "including_receiver_sources": 0.9705263157894737
+          },
+          "common_context": {
+            "full_json": 2428,
+            "selected_json": 684,
+            "selected_table": 660
+          },
+          "client_plus_context": {
+            "full_json": {
+              "surface": 2474,
+              "core": 2531
+            },
+            "selected_json": {
+              "surface": 730,
+              "core": 787
+            },
+            "selected_table": {
+              "surface": 706,
+              "core": 763
+            }
+          },
+          "context_ratios": {
+            "full_json": 0.9774792572105887,
+            "selected_json": 0.9275730622617535,
+            "selected_table": 0.9252948885976409
+          }
+        },
+        "o200k_base": {
+          "sides": {
+            "surface": {
+              "client": 46,
+              "bridge": 63,
+              "including_provider": 1358,
+              "including_receiver_sources": 1825
+            },
+            "core": {
+              "client": 103,
+              "bridge": 62,
+              "including_provider": 1415,
+              "including_receiver_sources": 1881
+            }
+          },
+          "common_inventory": {
+            "provider": 1312,
+            "driver": 404,
+            "observer": 449,
+            "oracle": 543
+          },
+          "surface_over_core": {
+            "client": 0.44660194174757284,
+            "including_provider": 0.9597173144876325,
+            "including_receiver_sources": 0.9702286018075492
+          },
+          "common_context": {
+            "full_json": 2461,
+            "selected_json": 690,
+            "selected_table": 660
+          },
+          "client_plus_context": {
+            "full_json": {
+              "surface": 2507,
+              "core": 2564
+            },
+            "selected_json": {
+              "surface": 736,
+              "core": 793
+            },
+            "selected_table": {
+              "surface": 706,
+              "core": 763
+            }
+          },
+          "context_ratios": {
+            "full_json": 0.9777691107644306,
+            "selected_json": 0.9281210592686002,
+            "selected_table": 0.9252948885976409
+          }
+        }
+      }
+    },
+    {
+      "source": "explicit",
+      "source_revisions": {
+        "surface": "e0579020ea2ecdfbec9b9eb7f2dfd206ecb4ef4b",
+        "core": "656352bea6428371015e5dc5f4b0aa206f33346a"
+      },
+      "client_paths": {
+        "surface": "surface/tests/operations/settlement/nested/source/scoped/explicit.vive",
+        "core": "surface/tests/operations/settlement/direct.vive"
+      },
+      "bridge_path": "surface/tests/operations/settlement/forward.vive.inc",
+      "surface_bridge_edit": "call finish -> call surface_finish",
+      "common_paths": {
+        "provider": "core/bench/resource/owned-read/protocol.vive",
+        "driver": "surface/tests/operations/settlement/driver.vive.inc",
+        "observer": "surface/tests/operations/settlement/observer.c",
+        "oracle": "surface/tests/operations/settlement/cases.json"
+      },
+      "operations": [
+        "late_ack",
+        "recycle",
+        "close_ready"
+      ],
+      "core_report": "surface-settlement-runtime.json",
+      "counts": {
+        "cl100k_base": {
+          "sides": {
+            "surface": {
+              "client": 57,
+              "bridge": 63,
+              "including_provider": 1388,
+              "including_receiver_sources": 1855
+            },
+            "core": {
+              "client": 103,
+              "bridge": 62,
+              "including_provider": 1434,
+              "including_receiver_sources": 1900
+            }
+          },
+          "common_inventory": {
+            "provider": 1331,
+            "driver": 404,
+            "observer": 449,
+            "oracle": 539
+          },
+          "surface_over_core": {
+            "client": 0.5533980582524272,
+            "including_provider": 0.9679218967921897,
+            "including_receiver_sources": 0.9763157894736842
+          },
+          "common_context": {
+            "full_json": 2428,
+            "selected_json": 684,
+            "selected_table": 660
+          },
+          "client_plus_context": {
+            "full_json": {
+              "surface": 2485,
+              "core": 2531
+            },
+            "selected_json": {
+              "surface": 741,
+              "core": 787
+            },
+            "selected_table": {
+              "surface": 717,
+              "core": 763
+            }
+          },
+          "context_ratios": {
+            "full_json": 0.9818253654681944,
+            "selected_json": 0.9415501905972046,
+            "selected_table": 0.9397116644823067
+          }
+        },
+        "o200k_base": {
+          "sides": {
+            "surface": {
+              "client": 57,
+              "bridge": 63,
+              "including_provider": 1369,
+              "including_receiver_sources": 1836
+            },
+            "core": {
+              "client": 103,
+              "bridge": 62,
+              "including_provider": 1415,
+              "including_receiver_sources": 1881
+            }
+          },
+          "common_inventory": {
+            "provider": 1312,
+            "driver": 404,
+            "observer": 449,
+            "oracle": 543
+          },
+          "surface_over_core": {
+            "client": 0.5533980582524272,
+            "including_provider": 0.9674911660777386,
+            "including_receiver_sources": 0.9760765550239234
+          },
+          "common_context": {
+            "full_json": 2461,
+            "selected_json": 690,
+            "selected_table": 660
+          },
+          "client_plus_context": {
+            "full_json": {
+              "surface": 2518,
+              "core": 2564
+            },
+            "selected_json": {
+              "surface": 747,
+              "core": 793
+            },
+            "selected_table": {
+              "surface": 717,
+              "core": 763
+            }
+          },
+          "context_ratios": {
+            "full_json": 0.9820592823712948,
+            "selected_json": 0.9419924337957125,
+            "selected_table": 0.9397116644823067
+          }
+        }
+      }
+    },
+    {
+      "source": "generation",
+      "source_revisions": {
+        "surface": "e0579020ea2ecdfbec9b9eb7f2dfd206ecb4ef4b",
+        "core": "b09acf8e64eee9864b58578fbfca6b2067516dda"
+      },
+      "client_paths": {
+        "surface": "surface/tests/operations/settlement/nested/source/scoped/generation.vive",
+        "core": "surface/tests/operations/settlement/generation/direct.vive"
+      },
+      "bridge_path": "surface/tests/operations/settlement/generation/forward.vive.inc",
+      "surface_bridge_edit": "call finish -> call surface_finish",
+      "common_paths": {
+        "provider": "core/bench/resource/owned-read/protocol.vive",
+        "driver": "surface/tests/operations/settlement/generation/driver.vive.inc",
+        "observer": "surface/tests/operations/settlement/generation/observer.c",
+        "oracle": "surface/tests/operations/settlement/generation/cases.json",
+        "provider_helper": "surface/tests/operations/settlement/generation/provider.vive.inc"
+      },
+      "operations": [
+        "late_ack",
+        "recycle",
+        "close_ready",
+        "fixture_read_generation"
+      ],
+      "core_report": "surface-settlement-generation.json",
+      "counts": {
+        "cl100k_base": {
+          "sides": {
+            "surface": {
+              "client": 62,
+              "bridge": 66,
+              "including_provider": 1495,
+              "including_receiver_sources": 1981
+            },
+            "core": {
+              "client": 134,
+              "bridge": 65,
+              "including_provider": 1567,
+              "including_receiver_sources": 2052
+            }
+          },
+          "common_inventory": {
+            "provider": 1331,
+            "driver": 420,
+            "observer": 465,
+            "oracle": 574,
+            "provider_helper": 102
+          },
+          "surface_over_core": {
+            "client": 0.4626865671641791,
+            "including_provider": 0.9540523292916401,
+            "including_receiver_sources": 0.9653996101364523
+          },
+          "common_context": {
+            "full_json": 2546,
+            "selected_json": 802,
+            "selected_table": 756
+          },
+          "client_plus_context": {
+            "full_json": {
+              "surface": 2608,
+              "core": 2680
+            },
+            "selected_json": {
+              "surface": 864,
+              "core": 936
+            },
+            "selected_table": {
+              "surface": 818,
+              "core": 890
+            }
+          },
+          "context_ratios": {
+            "full_json": 0.9731343283582089,
+            "selected_json": 0.9230769230769231,
+            "selected_table": 0.9191011235955057
+          }
+        },
+        "o200k_base": {
+          "sides": {
+            "surface": {
+              "client": 62,
+              "bridge": 66,
+              "including_provider": 1475,
+              "including_receiver_sources": 1961
+            },
+            "core": {
+              "client": 134,
+              "bridge": 65,
+              "including_provider": 1547,
+              "including_receiver_sources": 2032
+            }
+          },
+          "common_inventory": {
+            "provider": 1312,
+            "driver": 420,
+            "observer": 465,
+            "oracle": 575,
+            "provider_helper": 101
+          },
+          "surface_over_core": {
+            "client": 0.4626865671641791,
+            "including_provider": 0.9534583063994829,
+            "including_receiver_sources": 0.9650590551181102
+          },
+          "common_context": {
+            "full_json": 2581,
+            "selected_json": 810,
+            "selected_table": 756
+          },
+          "client_plus_context": {
+            "full_json": {
+              "surface": 2643,
+              "core": 2715
+            },
+            "selected_json": {
+              "surface": 872,
+              "core": 944
+            },
+            "selected_table": {
+              "surface": 818,
+              "core": 890
+            }
+          },
+          "context_ratios": {
+            "full_json": 0.9734806629834254,
+            "selected_json": 0.923728813559322,
+            "selected_table": 0.9191011235955057
+          }
+        }
+      }
+    },
+    {
+      "source": "ambient",
+      "source_revisions": {
+        "surface": "e0579020ea2ecdfbec9b9eb7f2dfd206ecb4ef4b",
+        "core": "a31d4e70d364fab632105f96a5359f14ac73405c"
+      },
+      "client_paths": {
+        "surface": "surface/tests/operations/settlement/nested/source/scoped/ambient.vive",
+        "core": "surface/tests/operations/settlement/nested/ambient/direct.vive"
+      },
+      "bridge_path": "surface/tests/operations/settlement/forward.vive.inc",
+      "surface_bridge_edit": "call finish -> call surface_finish",
+      "common_paths": {
+        "provider": "core/bench/resource/owned-read/protocol.vive",
+        "driver": "surface/tests/operations/settlement/driver.vive.inc",
+        "observer": "surface/tests/operations/settlement/observer.c",
+        "oracle": "surface/tests/operations/settlement/cases.json",
+        "provider_helper": "surface/tests/operations/settlement/nested/ambient/provider.vive.inc"
+      },
+      "operations": [
+        "late_ack",
+        "recycle",
+        "close_ready",
+        "fixture_measure_root"
+      ],
+      "core_report": "surface-operation-ambient-control.json",
+      "counts": {
+        "cl100k_base": {
+          "sides": {
+            "surface": {
+              "client": 59,
+              "bridge": 63,
+              "including_provider": 1439,
+              "including_receiver_sources": 1906
+            },
+            "core": {
+              "client": 124,
+              "bridge": 62,
+              "including_provider": 1504,
+              "including_receiver_sources": 1970
+            }
+          },
+          "common_inventory": {
+            "provider": 1331,
+            "driver": 404,
+            "observer": 449,
+            "oracle": 539,
+            "provider_helper": 49
+          },
+          "surface_over_core": {
+            "client": 0.47580645161290325,
+            "including_provider": 0.956781914893617,
+            "including_receiver_sources": 0.9675126903553299
+          },
+          "common_context": {
+            "full_json": 2510,
+            "selected_json": 766,
+            "selected_table": 733
+          },
+          "client_plus_context": {
+            "full_json": {
+              "surface": 2569,
+              "core": 2634
+            },
+            "selected_json": {
+              "surface": 825,
+              "core": 890
+            },
+            "selected_table": {
+              "surface": 792,
+              "core": 857
+            }
+          },
+          "context_ratios": {
+            "full_json": 0.975322703113136,
+            "selected_json": 0.9269662921348315,
+            "selected_table": 0.9241540256709452
+          }
+        },
+        "o200k_base": {
+          "sides": {
+            "surface": {
+              "client": 59,
+              "bridge": 63,
+              "including_provider": 1420,
+              "including_receiver_sources": 1887
+            },
+            "core": {
+              "client": 124,
+              "bridge": 62,
+              "including_provider": 1485,
+              "including_receiver_sources": 1951
+            }
+          },
+          "common_inventory": {
+            "provider": 1312,
+            "driver": 404,
+            "observer": 449,
+            "oracle": 543,
+            "provider_helper": 49
+          },
+          "surface_over_core": {
+            "client": 0.47580645161290325,
+            "including_provider": 0.9562289562289562,
+            "including_receiver_sources": 0.9671963095848283
+          },
+          "common_context": {
+            "full_json": 2545,
+            "selected_json": 774,
+            "selected_table": 734
+          },
+          "client_plus_context": {
+            "full_json": {
+              "surface": 2604,
+              "core": 2669
+            },
+            "selected_json": {
+              "surface": 833,
+              "core": 898
+            },
+            "selected_table": {
+              "surface": 793,
+              "core": 858
+            }
+          },
+          "context_ratios": {
+            "full_json": 0.9756463094792057,
+            "selected_json": 0.9276169265033407,
+            "selected_table": 0.9242424242424242
+          }
+        }
+      }
+    }
+  ],
+  "minimum_gate_established": false,
+  "whole_agent_cost": "unmeasured",
+  "public_nested_source_admitted": false,
+  "limitations": [
+    "Four correlated development pairs; not held-out tasks or a model trial.",
+    "Every source byte, import and comment is counted; each file is tokenized separately.",
+    "Provider/helper, receiver bridge/driver and observer/oracle costs remain visible.",
+    "Context formats are offline materializations of actual full-query receipts, offered equally to both sides.",
+    "Context subtotals omit requests, tool envelopes, teaching, reasoning, repairs and failures; they are not total agent cost.",
+    "Core builtins, compiler/runtime implementation and physical asynchronous adapters are outside these task-source subtotals.",
+    "No unlimited reuse/cache assumption, public admission, runtime or deployment-size conclusion follows."
+  ]
+}

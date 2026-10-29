@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "nested-ambient-and-provider-edits-qualified",
-    "summary": "Internal nesting, forced continuations, ambient mandatory custody and fresh provider edits are qualified. Core D55 and Reference extraction preserved. Public nesting remains pending; next source experiment must preserve checked roles, explicit outcome policy and result order.",
+    "status": "provider-scope-qualified-prepare-public-integration",
+    "summary": "Fixed checked-provider scope preserves independent runtime and refusal behavior. Client factors improve to 2.24x/1.81x/2.16x/2.10x; shared context and whole-agent gates remain open. Continue compatibility-preserving nested integration and larger useful clients.",
     "paths": [
       "surface/compiler/operation_trees.py",
       "surface/tests/operations/settlement",
@@ -305,13 +305,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish ambient/provider-edit controls with a confirmed board receipt",
-      "Freeze experimental source alternatives and deterministic declared-result ordering before parsing/lowering",
-      "Compare complete explicit maps with unique checked-role selection; no implicit merging of ordinary outcomes, public syntax freeze or paid authoring restart"
+      "Freeze public integration controls preserving legacy membership, literal bindings, exchange refusal, imports, source freshness and closed host routes",
+      "Integrate only the bounded checked-provider row after compatibility and actual CLI/Core/native qualification; coordinate shared specs with Core",
+      "Exercise larger useful clients and complete context costs; paid authoring remains stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "06c2499f",
+    "published_checkpoint": "edc73f1d85756c3f16c03cf8536eca4917f2b038",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -323,7 +323,7 @@
       "atlas_local_links": 51632,
       "limits": "Selected Chromium geometry/reader and static link/contrast checks; no fresh Firefox/WebKit or complete accessibility audit"
     },
-    "incoming_reconciliation": "Preserved b43b81c5; matching tools at18860859 repeat all6/48 and18/18 runtime cases with identical receipts, and all441 tests/static specs pass.",
+    "incoming_reconciliation": "D56/C55 at680df9f5 merged; source/tools8217c55a generation8/48+24/24 and public ordering3/9+1/3 unchanged apart from pins. All499 tests/static specs pass.",
     "selection_qualification": {
       "source": "a2d104185486afcabb5f4b09de73e62f33d141a2",
       "report": "docs/spec/results/surface-query-selection.json",
@@ -369,7 +369,7 @@
       ],
       "public_source_admitted": false,
       "review": "Read-only Claude Opus5.5 max; recommendations evaluated in the guide, no proof or blanket adoption",
-      "paired_paths": "Returned to Core after published 4247ff6c; Core acknowledged ownership for the next zero-count-window/copy_within edition. No public Surface nesting edition yet.",
+      "paired_paths": "Returned to Core for the exact immutable-bytes descriptor edition after provider-edit checkpoint57629b22. Core acknowledged ownership; do not edit paired specs/HTML/compatibility/CHANGES or atlas until handback.",
       "refusal_followup": {
         "source_and_tools": "e5767a163fc5593c506cd696abeb0c4b7d6029ed",
         "report": "docs/spec/results/surface-nested-operation-refusals.json",
@@ -438,7 +438,98 @@
         "query_check_receipts": 24,
         "source_refusals": 8,
         "full_unit_tests_at_implementation": 489,
-        "next": "Source ambient/forced-exit qualification and complete context/token accounting; no paid authoring restart."
+        "next": "Resolve return compatibility with independent native ordering controls; then improve complete selected-contract context and larger clients. Paid cohort remains stopped.",
+        "lifecycle_source_and_tools": "3cbda2fd256ea077b8f1dce1abb4f6943d4fe5db",
+        "forced_exits": {
+          "report": "docs/spec/results/surface-nested-source-refusals.json",
+          "reference": 30,
+          "native": 180,
+          "mutants_each": 14
+        },
+        "ambient_profiles_each": {
+          "reference": 6,
+          "native": 36,
+          "mutants_each": 12
+        },
+        "full_unit_tests": 499,
+        "source_costs": "docs/spec/results/surface-settlement-source-counts.json",
+        "source_cost_gate": "Local factors1.94\u20132.45x; provider/context savings much smaller; aggregate and whole-agent gates open.",
+        "admission_constraint": "Legacy S-OWNER-009 return lists assert membership, whereas the isolated positional candidate can reorder the same source. Counterexample frozen2e5aca25; preserve public behavior and require an explicit result-frame/named-value design before admission.",
+        "legacy_ordering_report": "docs/spec/results/surface-legacy-return-order.json",
+        "d56_replay": "docs/spec/results/surface-operation-d56-replay.json",
+        "design_review": "Read-only Opus5.5 max recommends explicit ordered word-result header plus named return bindings; recommendations require independent controls, implementation and recount before public admission.",
+        "named_repair": {
+          "implementation": "ebb83ebd",
+          "frozen_corpus": "8d7c50c8",
+          "source_and_tools": "d413fd4f",
+          "runtime": "docs/spec/results/surface-named-result-runtime.json",
+          "ordering": "docs/spec/results/surface-named-result-order.json",
+          "membership": "docs/spec/results/surface-named-membership-order.json",
+          "costs": "docs/spec/results/surface-named-result-counts.json",
+          "client_factors": [
+            1.943,
+            1.609,
+            1.861,
+            1.851
+          ],
+          "minimum_gate_passed": false,
+          "public_admission": false,
+          "next": "Keep correctness control; compare compact result schemas while extending provider-edit/forced-exit tests.",
+          "provider_and_forced_source": "5f28c8eb",
+          "provider_edit_report": "docs/spec/results/surface-named-result-edits.json",
+          "forced_exit_report": "docs/spec/results/surface-named-result-refusals.json",
+          "actual_query_check_receipts": 24,
+          "source_refusals": 8,
+          "forced_reference": 30,
+          "forced_native": 180,
+          "forced_mutants_each": 14
+        },
+        "canonical_row": {
+          "implementation": "efcc570b",
+          "frozen_corpus": "91b2262f",
+          "source_and_tools": "f8d31668",
+          "ordering_source_and_tools": "3b14c3ce",
+          "runtime_report": "docs/spec/results/surface-result-row-runtime.json",
+          "provider_report": "docs/spec/results/surface-result-row-edits.json",
+          "refusal_report": "docs/spec/results/surface-result-row-refusals.json",
+          "ordering_report": "docs/spec/results/surface-result-row-order.json",
+          "distinct_branch_report": "docs/spec/results/surface-result-row-branches.json",
+          "costs": "docs/spec/results/surface-result-row-counts.json",
+          "client_factors": [
+            2.146,
+            1.746,
+            2.062,
+            2.0
+          ],
+          "aggregate_gate": false,
+          "whole_agent_cost": "unmeasured",
+          "public_admission": false,
+          "next": "Deterministic nested provider scoping, then broader clients and integration; keep improving beyond2x."
+        },
+        "provider_scope": {
+          "implementation": "77c0da05",
+          "frozen_corpus": "f88baa41",
+          "source_and_tools": "e0579020",
+          "ordering_source_and_tools": "f6e374d3",
+          "reports": [
+            "docs/spec/results/surface-provider-scope-runtime.json",
+            "docs/spec/results/surface-provider-scope-edits.json",
+            "docs/spec/results/surface-provider-scope-refusals.json",
+            "docs/spec/results/surface-provider-scope-branches.json",
+            "docs/spec/results/surface-provider-scope-counts.json"
+          ],
+          "full_unit_tests": 536,
+          "client_factors": [
+            2.239,
+            1.807,
+            2.161,
+            2.102
+          ],
+          "aggregate_gate": false,
+          "whole_agent_cost": "unmeasured",
+          "public_admission": false,
+          "next": "Prepare compatibility-preserving public nested integration and larger useful clients. Core holds paired specs and atlas."
+        }
       }
     }
   },

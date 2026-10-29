@@ -1,0 +1,6 @@
+module settlement;
+finish = core.close_ready() {
+  first := 1;
+  second := 2;
+  return (second, first);
+}
