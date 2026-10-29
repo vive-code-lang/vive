@@ -16,6 +16,9 @@ def qualify(out,issuer):
     out.mkdir();src=HERE/'words.vive';tools=issuer/'.lake/build/bin';cc=os.environ['CC'];rust=os.environ['RUSTC']
     version=run([rust,'--version']).strip();assert version.startswith('rustc 1.88.0 ')
     stock=out/'stock';run([rust,'--edition=2021','-Copt-level=3','-Ctarget-cpu=x86-64-v3',HERE/'stock.rs','-o',stock])
+    cxx = os.environ.get('CXX', 'clang++')
+    cpp_object = out/'cpp-stock.o'
+    run([cxx, '-O3', '-march=x86-64-v3', '-std=c++20', '-c', HERE/'stock.cpp', '-o', cpp_object])
     cases=list(itertools.product((0,1,6,7,16,37,129),(17,23,2**64-1),(0,1,7,64),(0,1)))
     tape=''.join(' '.join(map(str,row))+'\n' for row in cases);(out/'cases.tsv').write_text(tape)
     ref=[];indirect={}
@@ -23,6 +26,13 @@ def qualify(out,issuer):
     for mode,entry in enumerate(('rotate_map','constant_map','rotate_set','constant_set')):
         unit=out/(entry+'.c');unit.write_text(run([tools/'nativeC','export',src,entry,'vive_history']))
         expected=run([stock],''.join(f'{mode} {line}\n' for line in tape.splitlines()));(out/(entry+'-rust.tsv')).write_text(expected)
+        host, cpp = out/(entry+'-cpp-host.o'), out/(entry+'-cpp')
+        run([cc, '-O3', '-march=x86-64-v3', '-std=c11', '-DPROFILE', '-DSTOCK_MODE='+str(mode),
+             '-c', HERE/'history.c', '-o', host])
+        run([cxx, host, cpp_object, '-o', cpp])
+        actual = run([cpp], tape)
+        assert actual == expected, entry
+        (out/(entry+'-cpp.tsv')).write_text(actual)
         for flavor,opts in [('release',['-O3','-march=x86-64-v3']),('fatal',['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all'])]:
             exe=out/(entry+'-'+flavor);flags=['-std=c11','-I',issuer/'runtime'];run([cc,*opts,*flags,unit,HERE/'history.c','-o',exe])
             values=run([exe],tape);assert values==expected,(entry,flavor);(out/(exe.name+'.tsv')).write_text(values)
