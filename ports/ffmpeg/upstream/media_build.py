@@ -63,7 +63,7 @@ PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac"
            "testsrc-colors": "../avfilter/testsrc/ffmpeg",
            **{package.feature: package.upstream_patch for package in PACKAGES}}
 PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
-NATIVE_PREREQUISITES = ("../srt/native-device-packet",)
+NATIVE_PREREQUISITES = ("../srt/native-device-packet", "../srt/native-end-time")
 CODEC_PATCHES = ("qtrle_encode",)
 UPSTREAM_FIXES = ("img2dec-local-close", "../avformat/packet/ffmpeg", "subtitle-decoder-header", "srt-readorder", "sami-readorder")
 # Objects with actual calls, used also to refresh dependencies on the external archives.
