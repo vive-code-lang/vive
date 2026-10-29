@@ -74,7 +74,7 @@ private def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt 
         let targets := ["->", blockName yes, blockName no]
         match op with
         | .call name types args windows =>
-          let target := ProcInstance.ofCall name types bindings
+          let target ← p.selectMethod (ProcInstance.ofCall name types bindings)
           let some symbol := named.lookup target | throw s!"missing procedure instance '{name}'"
           let bound := fun (a : Arg) => match a with | .reg i => slot i | .lit v => toString v
           let actuals := args.zipIdx.map fun (i, position) =>
@@ -143,7 +143,7 @@ private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstan
           pure t
         else pure ty
         requests ← request p requests kind t
-  if keepConcrete && requests.isEmpty && all.all (·.types.isEmpty) then return p
+  if keepConcrete && p.methods.isEmpty && requests.isEmpty && all.all (·.types.isEmpty) then return p
   let stem := freshPrefix entry
   let nameAt := fun (index : Nat) => stem ++ "proc_" ++ toString index
   let named := all.mapIdx fun index inst =>

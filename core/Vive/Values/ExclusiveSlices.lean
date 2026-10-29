@@ -122,7 +122,7 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
       throw s!"exclusive child '{c.name}' must stay in its parameter on both exits"
   let rewrite := fun spans => d.body.mapM fun l => (lowerLine scope ids n d spans l).mapError fun e => s!"{l.location}: {e}"
   if cs.isEmpty then return [{d with body := ← rewrite []}]
-  if d.foreignSymbol.isSome then throw "an exclusive child requires a checked callee"
+  if d.foreignSymbol.isSome || d.isMethod then throw "an exclusive child requires a checked callee"
   let some t := element? cs.head!.ty | throw "expected an exclusive child"
   let spans : List Child ← match cs with
     | [child] => pure [⟨child.name,n.first,n.count,t⟩]

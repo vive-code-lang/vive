@@ -233,6 +233,7 @@ private structure Source where
   byteFields : List Line := []
   records : List Line := []
   procs : List RawProc := []
+  bindings : List Line := []
   deriving Inhabited
 
 private def parseFile (path : String) (source : String) : Result Source := do
@@ -269,6 +270,11 @@ private def parseFile (path : String) (source : String) : Result Source := do
       | "private" :: "foreign" :: args =>
         let decl ← problemAt loc (RawProc.foreign ln args)
         doc := { doc with procs := doc.procs ++ [decl] }
+      | "method" :: name :: sig =>
+        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := false, isMethod := true }] }
+      | "private" :: "method" :: name :: sig =>
+        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, isMethod := true }] }
+      | "bind" :: _ => doc := { doc with bindings := doc.bindings ++ [ln] }
       | "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := false }
       | "private" :: "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := true }
       | _ => throw s!"{loc}: {Syntax.expectedDeclaration}"
@@ -322,6 +328,7 @@ private def procedure (mapProcedure : MapProcedure) (resolve : Resolve) (records
   if let some spec := raw.byteMap then return mapProcedure spec raw.name file loc raw.isPrivate
   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
   let mut p ← problemAt loc (header resolve loc file raw.name raw.isPrivate raw.sig)
+  if raw.isMethod then return { p with isMethod := true }
   if let some symbol := raw.foreignSymbol then
     return { p with foreignSymbol := some symbol, foreignMode := raw.foreignMode }
   if fields.isEmpty then
@@ -371,7 +378,12 @@ private def parseLinked (mapProcedure : MapProcedure) (sources : SourceTexts) : 
         else pure [d]
       raw.mapM (procedure mapProcedure resolve records fields f.path)
     ProcedureScope.checkNames procs
-    return ⟨{ records, procs }, fields⟩
+    let bindings ← files.flatMapM fun f => f.bindings.mapM fun line => problemAt line.location do
+      let ["bind", spec, target] := line.words | throw "expected 'bind method<T,...> implementation'"
+      let (method, args) ← nameArg spec
+      return { method, types := ← args.mapM (resolve []), target := ← identifier target,
+               origin := f.path, location := line.location : MethodBinding }
+    return ⟨{ records, procs, bindings }, fields⟩
 
 /-- Decode the checked-source declaration facts and the program in one pass. -/
 def parseSourceDeclarations (sources : SourceTexts) : Result SourceDeclarations :=

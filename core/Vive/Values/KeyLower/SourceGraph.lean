@@ -11,7 +11,7 @@ private def instancesWith (p : Checked) (callees : CheckedProc → List (String 
     (entry : String) : Result (List ProcInstance) :=
   (ProcInstance.mk entry []).reachableFrom fun at_ => do
     let proc ← procedure p at_.name
-    callees proc (proc.decl.params.zip at_.types)
+    p.selectCallees (← callees proc (proc.decl.params.zip at_.types))
 
 def instances (p : Checked) (entry : String) : Result (List ProcInstance) :=
   instancesWith p CheckedProc.calleesAt entry
@@ -40,6 +40,9 @@ private def sourceGraphWith (p : Checked) (allReachable : CheckedProc → Result
     if !inst.types.isEmpty then return none
     let proc ← procedure p inst.name
     let d := proc.decl
+    if !p.methods.isEmpty && proc.code.any (fun
+        | .step (.call name ..) .. => (p.methods.lookup name).isSome
+        | _ => false) then return none
     if !d.params.isEmpty || d.byteMap.isSome || d.tabulate.isSome ||
         !d.valueInputs.isEmpty || proc.code.any (fun ins => (keyOperand? ins).isSome) then
       return none

@@ -1,0 +1,62 @@
+import storage
+
+resource Ticket id:word
+record Fast state:word
+record Risk state:word
+method digest<P> in policy:ref<P> out?:word ok = out err =
+
+private proc fast in policy:ref<Fast> word?:word ok = word err =
+  set word 7
+  return ok
+end
+private proc risk in policy:ref<Risk> word?:word ok = word err =
+  fault
+end
+bind digest<Fast> fast
+bind digest<Risk> risk
+
+proc forwarded<P> in input:ref<P> out?:word ok = out err =
+  call digest input out ?
+  return ok
+end
+
+proc safe_use in ticket:Ticket policy:ref<Fast> value?:word ok = value err =
+  call forwarded policy value ?
+  return ok
+end
+
+private proc worker in x:word out?:word ok = out err =
+  locals retained:word p:Fast borrow:ref<Fast>
+  set retained x
+  pack p retained
+  ref.local borrow p
+  call forwarded borrow out else refused
+  drop borrow
+  drop p
+  return ok
+refused:
+  drop borrow
+  drop p
+  return err
+end
+private proc idle in x:word out?:word ok = out err =
+  set out x
+  return ok
+end
+proc workers in x:word y:word a?:word b?:word ok = a b err =
+  locals left:word right:word
+  parallel worker x left | idle y right -> ok fail fail fail fail
+ok:
+  set a left
+  set b right
+  return ok
+fail:
+  return err
+end
+
+proc worker_sum in x:word y:word sum?:word ok = sum err =
+  locals a:word b:word
+  call workers x y a b ?
+  add sum a b
+  return ok
+end

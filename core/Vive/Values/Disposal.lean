@@ -1,39 +1,6 @@
-import Vive.Values.Instantiation
+import Vive.Values.CallEffects
 
 namespace Vive.Values
-
-/-- A faulting call transfers its actuals to the callee. The other live
-    slots of the suspended caller will be destroyed during unwinding. -/
-def Instr.faultArgs (faulty : List String) : Instr → Option (List Nat)
-  | .fault | .step (.hash ..) .. => some []
-  | .step (.equal a b) .. | .step (.compareKeys _ a b) .. => if a == b then none else some []
-  | .step (.call name _ args _) .. => if faulty.contains name then some args else none
-  | _ => none
-
-private inductive FaultSite where
-  | direct
-  | call (callee : String)
-
-/-- Key derivation may introduce a fault before specialization. After
-    lowering, only real faults and calls that can reach them remain. -/
-def Checked.faultingProcs (p : Checked) : Result (List String) := do
-  let mut faulty := []
-  let mut calls := []
-  for proc in p.procs do
-    let name := proc.decl.name
-    let sites ← proc.filterMapReachable fun ins _ => match ins with
-      | .step (.call callee ..) .. => some (FaultSite.call callee)
-      | _ => if (ins.faultArgs []).isSome then some .direct else none
-    for site in sites do
-      match site with
-      | .direct => faulty := name :: faulty
-      | .call callee => calls := (name, callee) :: calls
-  for _ in p.procs do
-    let before := faulty.length
-    for (caller, callee) in calls do
-      if faulty.contains callee && !faulty.contains caller then faulty := caller :: faulty
-    if before == faulty.length then break
-  return faulty
 
 private abbrev Requirements := List (String × List String)
 
@@ -96,7 +63,7 @@ end Disposal
 
 /-- Determine which type parameters a procedure can dispose, directly or in
     a callee. Keep this permission separate from moving a generic value. -/
-private def demands (p : Checked) (faulty : List String) (known : Requirements)
+private def demands (p : Checked) (faulty : CallRestrictions) (known : Requirements)
     (proc : CheckedProc) (code : List (Instr × Nat)) : Result (List String) := do
   let mut sites := #[]
   for (ins, pc) in code do
@@ -104,7 +71,7 @@ private def demands (p : Checked) (faulty : List String) (known : Requirements)
     let mut types := match ins with
       | .step (.drop i) .. => [slotType i]
       | _ => []
-    if let some passed := ins.faultArgs faulty then
+    if let some passed := ins.faultArgsWith faulty.contains then
       types := types ++ ((proc.unwind[pc]!).filter (fun i => !passed.contains i)).map slotType
     if let .step (.call name args _ _) .. := ins then
       let some callee := p.findProc? name | throw s!"unknown procedure '{name}'"
@@ -118,9 +85,9 @@ private def demands (p : Checked) (faulty : List String) (known : Requirements)
 
 /-- Each pass can only add formal parameters to the finite set of requirements.
     The fixed point checks concrete uses through recursive and generic calls. -/
-def checkDisposal (p : Checked) : Result Unit := do
+def checkDisposal (p : Checked) (instances : List ProcInstance := []) : Result Unit := do
   unless p.records.any (fun r => r.isResource || r.isHostOwned) do return ()
-  let faulty ← p.faultingProcs
+  let faulty ← p.callRestrictions instances false
   let bodies ← p.procs.mapM fun proc => do return (proc, ← proc.reachable)
   let step := fun (known : Requirements) =>
     bodies.mapM fun (proc,code) => do
