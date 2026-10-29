@@ -484,13 +484,14 @@ The two members of a private `paired` position may each be anchored to an immuta
 
 Each fallible typed operation requires checked success/failure successors: `-> yes no`, `else no` with success at the next instruction, or the final `?` shorthand. An infallible operation cannot use `?`. A failed insertion retains the original element and storage. A `buffer<T>` owns its initialized prefix; `slots<T>` owns each occupied cell. Moving between sparse slots checks source/destination before altering either. `buffer.exchange buf index item` swaps a live caller item with a resident; `buffer.swap buf left right` swaps residents, with equal valid indices leaving the element in place. Both preserve length/capacity, allocate and dispose nothing, and leave the original positions unchanged on refusal. Empty-storage release requires zero residents, not zero capacity.
 
-<a id="scalar-buffer-copy"></a>
+<a id="buffer-reverse-range"></a>
 #### Reversing an initialized interval
 
 `buffer.reverse_range dst first count` reverses the `count` initialized elements starting at `first`. It accepts the operation when `first` is at most the current length and `count` is at most the remaining length. An invalid interval takes the failure edge before changing any element. Empty and one-element intervals succeed, including the empty interval starting at the end. Length, capacity and the elements outside the interval stay the same.
 
 The operation exchanges whole elements. A value that owns a resource keeps that resource as it changes position. Reversal neither clones nor disposes of a resident and requires no allocation. The checker requires exclusive access to the destination, including for an empty interval. Inside an exclusive split helper, `slice.reverse child` applies the same operation to exactly the selected child's interval. [Executable range and child reversal](examples/storage-reverse-range.vive) · [Rejected shared child](examples/storage-reverse-shared.vive) · [Rejected live root loan](../bench/typed-slice-loans/lexical/borrowed_reverse.vive)
 
+<a id="scalar-buffer-copy"></a>
 #### Copying overlapping scalar elements
 
 `buffer.copy_within buf first stop dest` copies the original elements at indices `[first,stop)` to the range beginning at `dest`. It requires exclusive access to an initialized `buffer<word>`, `buffer<f32>` or `buffer<f64>`. `first`, `stop` and `dest` count elements. The operation succeeds when `first ≤ stop ≤ length`, `dest ≤ length` and `stop − first ≤ length − dest`. An empty copy can start or end at `length`. An out-of-range position refuses even when the copy would otherwise do nothing.

@@ -332,7 +332,6 @@ static inline bool vv_buffer_extend_within(vv_buffer *buf, uint64_t first,
     return true;
 }
 
-/* Only scalar elements may be copied. Validate both extents even for a no-op. */
 /* Reverse complete blocks from opposite ends. The caller exchanges the
    remaining elements with its normal typed operation. */
 static inline size_t vv_reverse_blocks(void *start, size_t count, size_t stride) {
@@ -367,6 +366,7 @@ static inline size_t vv_reverse_blocks(void *start, size_t count, size_t stride)
 #endif
 }
 
+/* Only scalar elements may be copied. Validate both extents even for a no-op. */
 static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
                                          uint64_t stop, uint64_t dest, size_t stride) {
     if (first > stop || stop > buf->len || dest > buf->len || stop - first > buf->len - dest)
