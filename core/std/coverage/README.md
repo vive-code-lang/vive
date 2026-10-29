@@ -4,12 +4,12 @@ The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. Mut
 
 | Rust collection | Direct | Limited | Composable | Missing | Unsafe Rust only | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| LinkedList | 9 | 5 | 2 | 2 | 0 | 18 |
+| LinkedList | 9 | 6 | 2 | 1 | 0 | 18 |
 | BinaryHeap | 12 | 9 | 2 | 0 | 0 | 23 |
 | BTreeMap | 7 | 11 | 6 | 6 | 0 | 30 |
 | HashMap | 4 | 18 | 6 | 4 | 1 | 33 |
 | HashSet | 5 | 21 | 1 | 3 | 0 | 30 |
-| Total | 37 | 64 | 17 | 15 | 1 | 134 |
+| Total | 37 | 65 | 17 | 14 | 1 | 134 |
 
 A direct operation exposes the behavior through Vive's checked calling convention. A limited operation differs in a property such as the supported key types, the return value, who owns an input while a cursor lives, or allocation behavior. BTreeMap range and shared iteration can refuse while constructing nonempty path stacks. Hash maps and sets allocate initial storage even for a zero-capacity request. Composable means a client can express the indicated behavior with the listed public operations. Missing means the library lacks the operation with the stated semantics. The unsafe Rust row records the unchecked disjoint mutable-lookup API separately from the missing safe multi-key lookup. These counts describe API coverage. Performance measurements and ownership evidence belong to the implementation reports.
 

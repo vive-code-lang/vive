@@ -1,0 +1,171 @@
+import ../../std/linked_list.vive
+# A mandatory payload belongs to this caller so the predicate can mutate its words.
+resource Ticket payload:owner
+
+private proc make_ticket in tag:word item?:Ticket ok = item err =
+  locals data:owner check:word
+  xor check tag 90
+  owner.from data tag check ?
+  pack item data
+  return ok
+end
+
+private proc settle_ticket in item:Ticket ok - err -
+  locals data:owner
+  unpack item data
+  drop data
+  return ok
+end
+
+private proc ticket_tag in item:ref<Ticket> tag?:word ok = tag err =
+  locals data:ref<owner>
+  ref.field data item payload
+  ref.load tag data 0 else bad
+  drop data
+  return ok
+bad:
+  drop data
+  return err
+end
+
+private proc emit in out:mutbytes pos:word kind:word value:word ok = err =
+  locals code:word at:word
+  shl code kind 16
+  or code code value
+  shl at pos 3
+  bytes.write out at u64le code ?
+  add pos pos 1
+  return ok
+end
+
+private proc settle_list in list:LinkedList<Ticket> ok - err -
+  locals item:Ticket
+next:
+  call list_pop_front<Ticket> list item else empty
+  call settle_ticket item -> next next
+empty:
+  call list_release_empty<Ticket> list -> done next
+done:
+  return ok
+end
+
+private proc build_list in n:word layout:word list?:LinkedList<Ticket> ok = list err =
+  locals cap:word i:word tag:word odd:word item:Ticket
+  add cap n 1
+  call list_init<Ticket> list cap ?
+  set i 0
+fill:
+  lt i n else filled
+  add tag i 1
+  call make_ticket tag item else failed
+  eq layout 1 else back
+  and odd i 1
+  eq odd 1 -> front back
+front:
+  call list_push_front<Ticket> list item -> added bad_item
+back:
+  call list_push_back<Ticket> list item else bad_item
+added:
+  add i i 1
+  jump fill
+filled:
+  eq layout 2 else done
+  call list_pop_front<Ticket> list item else done
+  call list_push_back<Ticket> list item else bad_item
+done:
+  return ok
+bad_item:
+  call settle_ticket item -> failed failed
+failed:
+  call settle_list list -> refused refused
+refused:
+  return err
+end
+
+private proc mutate in item:Ticket ordinal:word old:word changed:word ok = err =
+  locals data:owner tag:word next:word check:word
+  unpack item data
+  owner.load tag data 0 else failed
+  add next tag 256
+  add next next ordinal
+  xor check next 90
+  owner.store data 0 next else failed
+  owner.store data 1 check else failed
+  pack item data
+  set old tag
+  set changed next
+  return ok
+failed:
+  pack item data
+  return err
+end
+
+proc extract_case in out:mutbytes n:word layout:word mask:word halt:word limit:word result?:word ok = result err =
+  locals list:LinkedList<Ticket> scan:ListExtractIf<Ticket> visit:ListVisit<Ticket> cur:ListCursor<Ticket> item:Ticket view:ref<Ticket> pos:word visited:word yielded:word old:word value:word resident:word bit:word
+  set pos 0
+  set old 0
+  set value 0
+  set visited 0
+  set yielded 0
+  call build_list n layout list ?
+  call list_extract_if<Ticket> list scan else bad_list
+next:
+  lt yielded limit else close
+  call list_extract_next<Ticket> scan visit item else close
+  call mutate item visited old value else bad_pending
+  call emit out pos 1 value else bad_pending
+  eq visited halt -> abort decide
+decide:
+  add visited visited 1
+  and bit old 7
+  shr bit mask bit
+  and bit bit 1
+  eq bit 0 -> keep extract
+keep:
+  call list_extract_keep<Ticket> visit item scan -> next bad_pending
+extract:
+  call list_extract_take<Ticket> visit scan else bad_pending
+  call emit out pos 2 value else bad_selected
+  add yielded yielded 1
+  call settle_ticket item -> next next
+abort:
+  call list_visit_close<Ticket> visit item cur -> close_cur abort
+close_cur:
+  call list_cursor_close<Ticket> cur list -> closed close_cur
+close:
+  call list_extract_close<Ticket> scan list -> closed close
+closed:
+  call emit out pos 3 0 else bad_list
+  set value 60000
+  call make_ticket value item else bad_list
+  call list_push_back<Ticket> list item else bad_item
+drain:
+  call list_pop_front<Ticket> list item else end_list
+  ref.local view item
+  call ticket_tag view resident else bad_view
+  drop view
+  call emit out pos 4 resident else bad_item
+  drop resident
+  call settle_ticket item -> drain drain
+end_list:
+  call list_release_empty<Ticket> list -> done drain
+done:
+  set result pos
+  return ok
+bad_view:
+  drop view
+bad_item:
+  call settle_ticket item -> bad_list bad_list
+bad_selected:
+  call settle_ticket item -> bad_scan bad_scan
+bad_scan:
+  call list_extract_close<Ticket> scan list -> bad_list bad_scan
+bad_pending:
+  call list_visit_close<Ticket> visit item cur -> bad_cursor bad_pending
+bad_cursor:
+  call list_cursor_close<Ticket> cur list -> bad_list bad_cursor
+bad_list:
+  call settle_list list -> refused refused
+refused:
+  return err
+end
