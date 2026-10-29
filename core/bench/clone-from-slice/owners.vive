@@ -1,0 +1,120 @@
+import ../../std/slice_clone.vive
+import ../slice-fill/item.vive
+
+private proc assign_range in source:slice<FillItem> dest:Vector<FillItem> first:word stop:word halt:word mode:word edge:word visits:word ok = err =
+  locals scan:CloneFrom<FillItem>@source visit:CloneFromVisit<FillItem>@source old:FillItem original:ref<FillItem>
+  call slice_clone_from<FillItem> source dest first stop scan else mismatch
+next:
+  call slice_clone_from_next<FillItem> source scan visit old original else complete
+  eq visits halt -> stopped assign
+assign:
+  call assign_item old original mode else stopped
+  drop original
+  call slice_clone_from_put<FillItem> source visit old scan -> advanced put_retry
+put_retry:
+  call slice_clone_from_put<FillItem> source visit old scan -> advanced put_retry
+advanced:
+  add visits visits 1
+  jump next
+stopped:
+  drop original
+restore:
+  call slice_clone_from_put<FillItem> source visit old scan -> partial restore
+partial:
+  set edge 17
+  jump finish
+complete:
+  set edge 11
+finish:
+  call slice_clone_from_finish<FillItem> source scan dest -> done done
+mismatch:
+  set edge 13
+done:
+  return ok
+end
+
+private proc release_table in vec:Vector<FillItem> ok - err -
+  locals item:FillItem h:word
+  set h 0
+more:
+  buffer.take vec item else empty
+  call settle item h -> more more
+empty:
+  buffer.release_empty vec -> done empty
+done:
+  return ok
+end
+
+private proc table in n:word base:word vec?:Vector<FillItem> ok n base vec err n base
+  locals i:word tag:word item:FillItem h:word
+  buffer.init vec n else refused
+  set i 0
+  set h 0
+next:
+  lt i n else done
+  add tag base i
+  call make_item tag item else release
+  call vector_push<FillItem> vec item else drop_item
+  add i i 1
+  jump next
+drop_item:
+  call settle item h -> release release
+release:
+  call release_table vec -> refused refused
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc write_table in vec:Vector<FillItem> out:mutbytes first:word ok out first err out first
+  locals n:word item:FillItem tag:word pos:word
+  buffer.len n vec
+more:
+  buffer.take vec item else empty
+  set tag 0
+  call settle item tag -> write write
+write:
+  sub n n 1
+  add pos first n
+  shl pos pos 3
+  bytes.write out pos u64le tag else release
+  jump more
+empty:
+  buffer.release_empty vec -> done empty
+done:
+  return ok
+release:
+  call release_table vec -> failed failed
+failed:
+  return err
+end
+
+proc clone_case in out:mutbytes n:word m:word first:word stop:word halt:word mode:word result?:word ok = result err =
+  locals dest:Vector<FillItem> inputs:Vector<FillItem> source:slice<FillItem> edge:word visits:word index:word dest_start:word source_start:word
+  call table n 2000 dest ?
+  call table m 1000 inputs else release_dest
+  slice.open source inputs 0 m else release_both
+  set edge 0
+  set visits 0
+  call assign_range source dest first stop halt mode edge visits else release_view
+  drop source
+  bytes.write out 0 u64le edge else release_both
+  bytes.write out 8 u64le visits else release_both
+  set dest_start 2
+  add source_start n 2
+  call write_table dest out dest_start else release_inputs
+  call write_table inputs out source_start ?
+  set result edge
+  return ok
+release_view:
+  drop source
+release_both:
+  call release_table inputs -> release_dest release_dest
+release_dest:
+  call release_table dest -> failed failed
+release_inputs:
+  call release_table inputs -> failed failed
+failed:
+  return err
+end
