@@ -1,13 +1,18 @@
 """Compare normal checked child reversal with Rust slices and C++ ranges."""
+import argparse
 import json
 import os
 from pathlib import Path
 import subprocess
-import sys
 
 here = Path(__file__).resolve().parent
 core = here.parents[2]
-issuer, out = map(Path, sys.argv[1:])
+args = argparse.ArgumentParser(description=__doc__)
+args.add_argument("issuer", type=Path)
+args.add_argument("out", type=Path)
+args.add_argument("--match-owner-layout", action="store_true")
+options = args.parse_args()
+issuer, out = options.issuer, options.out
 out.mkdir()
 bins = issuer / ".lake/build/bin"
 cc = os.environ["CC"]
@@ -17,8 +22,9 @@ flags = ["-O3", "-march=x86-64-v3"]
 layouts = ("clock-first", "clock-padded")
 geometries = {"empty": (0,0,1), "short": (16,16,0), "left": (4096,2048,0),
               "both": (16384,8192,1), "whole": (65536,65536,0)}
+kinds = [(1, "descriptor")] if options.match_owner_layout else [(0,"word"), (1,"box")]
 cases = {f"{kind}-{label}": (*args, boxed)
-         for boxed,kind in enumerate(("word","box")) for label,args in geometries.items()}
+         for boxed,kind in kinds for label,args in geometries.items()}
 
 def run(argv):
     p = subprocess.run(argv,text=True,capture_output=True)
@@ -56,11 +62,13 @@ for kind in ("words","boxes"):
     run([cc,*flags,"-std=c11","-I",core/"runtime","-c",unit,"-o",obj])
     roles["vive"].append(obj)
 lib=out/"rust/body.a"
-run([rust,"--edition=2021","--crate-type=staticlib","-Copt-level=3","-Cpanic=abort",
+rust_layout = ["--cfg", "matched_owner"] if options.match_owner_layout else []
+run([rust,*rust_layout,"--edition=2021","--crate-type=staticlib","-Copt-level=3","-Cpanic=abort",
      "-Ctarget-cpu=x86-64-v3",here/"reverse_cost.rs","-o",lib])
 roles["rust"].append(lib)
 obj=out/"cpp/body.o"
-run([cxx,*flags,"-std=c++20","-c",here/"reverse_cost.cpp","-o",obj])
+cpp_layout = ["-DMATCHED_OWNER"] if options.match_owner_layout else []
+run([cxx,*cpp_layout,*flags,"-std=c++20","-c",here/"reverse_cost.cpp","-o",obj])
 roles["cpp"].append(obj)
 subjects,bindings,controls={},{},{}
 for role,objects in roles.items():
@@ -89,5 +97,6 @@ for name,data in (("subjects",subjects),("bindings",bindings),("controls",contro
     write(name,data)
 write("profile",dict(source=run(["git","-C",core,"rev-parse","HEAD"]).strip(),
                      issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
-                     rust=run([rust,"--version"]).strip(),cpp=run([cxx,"--version"]).splitlines()[0],frontend=front))
+                     rust=run([rust,"--version"]).strip(),cpp=run([cxx,"--version"]).splitlines()[0],frontend=front,
+                     owner_control="pointer and length" if options.match_owner_layout else "single pointer"))
 print(len(controls),"complete child reversal products")

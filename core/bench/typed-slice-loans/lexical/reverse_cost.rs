@@ -20,10 +20,22 @@ pub extern "C" fn vive_reverse_words(n: u64, cut: u64, both: u64, out: &mut u64)
     true
 }
 
+#[cfg(matched_owner)]
+fn boxed(value: u64) -> Box<[u64]> { Box::new([value]) }
+#[cfg(matched_owner)]
+fn value(cell: Box<[u64]>) -> u64 { cell[0] }
+#[cfg(matched_owner)]
+const _: () = assert!(std::mem::size_of::<Box<[u64]>>() == 2 * std::mem::size_of::<usize>());
+
+#[cfg(not(matched_owner))]
+fn boxed(value: u64) -> Box<u64> { Box::new(value) }
+#[cfg(not(matched_owner))]
+fn value(cell: Box<u64>) -> u64 { *cell }
+
 #[no_mangle]
 pub extern "C" fn vive_reverse_boxes(n: u64, cut: u64, both: u64, out: &mut u64) -> bool {
-    let mut cells: Vec<Box<u64>>=(1..=n).map(Box::new).collect();
+    let mut cells: Vec<_>=(1..=n).map(boxed).collect();
     if !reverse(&mut cells,cut as usize,both) { return false; }
-    *out=cells.into_iter().rev().fold(7u64, |h,k| h.wrapping_mul(33).wrapping_add(*k));
+    *out=cells.into_iter().rev().fold(7u64, |h,k| h.wrapping_mul(33).wrapping_add(value(k)));
     true
 }
