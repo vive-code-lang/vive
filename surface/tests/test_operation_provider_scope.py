@@ -79,7 +79,11 @@ class OperationProviderScope(unittest.TestCase):
         for mode in ('named','canonical-row','positional-control'):
             with self.subTest(mode=mode),self.assertRaises(Diagnostic):probe(source,self.library(),result_mode=mode)
         from surface.compiler.modules import load
-        with self.assertRaises(Diagnostic):load(HERE/'scoped/generation.vive',self.library())
+        with self.assertRaises(Diagnostic) as caught:load(HERE/'scoped/generation.vive')
+        self.assertEqual(caught.exception.code,'S_LIBRARY')
+        checked=load(HERE/'scoped/generation.vive',self.library())
+        self.assertEqual(checked.operation_contract('finish')['admission'],
+                         'private-nested-operation-continuation')
 
     def test_source_maps_preserve_authored_bare_and_qualified_call_locations(self):
         source=(HERE/'scoped/generation.vive').read_text()

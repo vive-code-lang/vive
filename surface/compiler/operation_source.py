@@ -1,4 +1,4 @@
-"""Isolated nested-operation source experiment; not wired to the public loader.
+"""Bounded nested-operation elaboration and isolated source controls.
 
 Parsing needs no provider. Elaboration selects only complete checked roles and
 then delegates final frame admission to operation_trees. Emitted Core still
@@ -13,7 +13,7 @@ from .operation_trees import derive, emit_private
 
 
 class FrameMismatch(Diagnostic):
-    """Experimental repair context; facts only, with no implicit cleanup advice."""
+    """Repair context with typed facts and no implicit cleanup advice."""
     def __init__(self, token, previous, edge, earlier, current):
         super().__init__('S_TREE_RETURN', 'outer exit leaves must return the same complete frame', token)
         def roles(slots):

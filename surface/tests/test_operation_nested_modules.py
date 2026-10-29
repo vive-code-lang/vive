@@ -10,6 +10,7 @@ from surface.compiler.modules import Graph, load
 from surface.compiler.operation_source import probe
 from surface.compiler.operation_units import emit_unit
 from surface.tools.context import describe
+from scripts.spec_grammar import Grammar
 from surface.tests import test_operation_nested_compatibility as compatibility
 
 
@@ -40,11 +41,26 @@ class OperationNestedModules(unittest.TestCase):
             self.assertTrue(context['experimental'])
             self.assertEqual(checked.api()['functions'],{})
 
-    def test_default_loader_and_all_host_routes_remain_closed(self):
+    def test_reference_grammar_accepts_the_frozen_public_corpus(self):
+        import json
+        root=Path(__file__).resolve().parents[2]
+        directory=root/'surface/tests/operations/settlement/nested/source/integration'
+        grammar=Grammar((root/'surface/spec/grammar.ebnf').read_text())
+        for case in json.loads((directory/'public-cases.json').read_text())['positive']:
+            with self.subTest(case=case['id']):
+                self.assertTrue(grammar.accepts((directory/case['source']).read_text()))
+        self.assertTrue(grammar.accepts('module names; pub both()->Bool { return true; }'))
+
+    def test_default_loader_admits_private_unit_but_host_routes_remain_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             path,library=self.prepared(directory)
-            with self.assertRaises(Diagnostic):load(path,library)
-            checked=load(path,library,experimental_nested=True)
+            checked=load(path,library)
+            contract=checked.operation_contract('finish')
+            self.assertNotIn('experimental',contract)
+            self.assertEqual(contract['admission'],'private-nested-operation-continuation')
+            self.assertEqual(contract['source_form'],'continuation')
+            self.assertEqual(emit_unit(checked,'finish'),
+                             emit_unit(load(path,library,experimental_nested=True),'finish'))
             for action in (lambda:checked.api('finish'),lambda:Emitter(checked).program_export('finish'),
                            lambda:Emitter(checked).program('finish',[])):
                 with self.assertRaises(Diagnostic) as caught:action()

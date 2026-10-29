@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.58 - contract revision 57
+
+Surface admits bounded nested operation continuations in one standalone private unit. Calls resolve within the initial checked provider; exact anchors and all success/refusal duties remain explicit. Named word-result fields use canonical ASCII order, while bare return lists retain membership semantics. Existing flat contracts and diagnostics remain unchanged; no migration is needed. [Surface rule](../../surface/spec/SPEC.md#s-owner-010)
+
+Core semantics, instruction set, host admission and D57 exact-descriptor rules are unchanged. The connector emits ordinary checked calls, with no stored product or runtime allocation added by this source form. Public API selection, imported private units and owning host routes remain closed. Fresh public-tool and independent native qualification is pending at this implementation checkpoint; older internal receipts are not public evidence. [Admission gates](../../surface/tests/operations/settlement/nested/source/integration/ADMISSION.md)
+
 ## 0.1-draft.57 - contract revision 56
 
 A private Core record can depend on an incoming immutable byte descriptor. A checked library can validate that view and return metadata on either ordinary exit. When a position crosses a call, its byte root must be a bare argument. This protects both roots of a pair and distinguishes validating a parent from validating one of its windows. Helpers can work on a projected window locally and return words. [Core rule](../../core/spec/SPEC.md#positions-in-immutable-bytes) · [Native and interpreter results](../../core/bench/utf8/positions.md)

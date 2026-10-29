@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.57",
+  "edition": "0.1-draft.58",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 56,
+  "contract_revision": 57,
   "core_reviewed_commit": "64c40a5e17967067126bb8143ea616497975cce9",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -87,7 +87,12 @@
       "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
       "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
       "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
-      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json",
+      "nested_operation_scope": "S-OWNER-010: bounded standalone private continuations with nested public calls in one checked provider; complete exact-root frames, both ordinary exits and canonical named word fields; no stored linear sum, imported private unit, owning host grant, arithmetic conversion or physical I/O adapter",
+      "nested_operation_guide": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
+      "nested_operation_corpus": "surface/tests/operations/settlement/nested/source/integration/public-cases.json",
+      "nested_operation_source_receiver": "surface/tests/operations/settlement/nested/source/integration/public_check.py",
+      "nested_operation_qualification": "public CLI implementation; fresh native qualification pending"
     },
     {
       "id": "VC-005",
@@ -120,7 +125,12 @@
       "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
       "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
       "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json",
-      "byte_position_evidence": "core/bench/utf8/results/byte-positions.json"
+      "byte_position_evidence": "core/bench/utf8/results/byte-positions.json",
+      "nested_operation_scope": "S-OWNER-010: bounded standalone private continuations with nested public calls in one checked provider; complete exact-root frames, both ordinary exits and canonical named word fields; no stored linear sum, imported private unit, owning host grant, arithmetic conversion or physical I/O adapter",
+      "nested_operation_guide": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
+      "nested_operation_corpus": "surface/tests/operations/settlement/nested/source/integration/public-cases.json",
+      "nested_operation_source_receiver": "surface/tests/operations/settlement/nested/source/integration/public_check.py",
+      "nested_operation_qualification": "public CLI implementation; fresh native qualification pending"
     },
     {
       "id": "VC-006",
@@ -223,7 +233,12 @@
       "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
       "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
       "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json",
-      "core_joined_evidence": "docs/spec/results/core-joined-workers.json"
+      "core_joined_evidence": "docs/spec/results/core-joined-workers.json",
+      "nested_operation_scope": "S-OWNER-010: bounded standalone private continuations with nested public calls in one checked provider; complete exact-root frames, both ordinary exits and canonical named word fields; no stored linear sum, imported private unit, owning host grant, arithmetic conversion or physical I/O adapter",
+      "nested_operation_guide": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
+      "nested_operation_corpus": "surface/tests/operations/settlement/nested/source/integration/public-cases.json",
+      "nested_operation_source_receiver": "surface/tests/operations/settlement/nested/source/integration/public_check.py",
+      "nested_operation_qualification": "public CLI implementation; fresh native qualification pending"
     },
     {
       "id": "VC-012",
@@ -255,7 +270,12 @@
       "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
       "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
       "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
-      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json",
+      "nested_operation_scope": "S-OWNER-010: bounded standalone private continuations with nested public calls in one checked provider; complete exact-root frames, both ordinary exits and canonical named word fields; no stored linear sum, imported private unit, owning host grant, arithmetic conversion or physical I/O adapter",
+      "nested_operation_guide": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
+      "nested_operation_corpus": "surface/tests/operations/settlement/nested/source/integration/public-cases.json",
+      "nested_operation_source_receiver": "surface/tests/operations/settlement/nested/source/integration/public_check.py",
+      "nested_operation_qualification": "public CLI implementation; fresh native qualification pending"
     },
     {
       "id": "VC-013",
@@ -291,7 +311,12 @@
       "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
       "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
       "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json",
-      "byte_position_evidence": "core/bench/utf8/results/byte-positions.json"
+      "byte_position_evidence": "core/bench/utf8/results/byte-positions.json",
+      "nested_operation_scope": "S-OWNER-010: bounded standalone private continuations with nested public calls in one checked provider; complete exact-root frames, both ordinary exits and canonical named word fields; no stored linear sum, imported private unit, owning host grant, arithmetic conversion or physical I/O adapter",
+      "nested_operation_guide": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
+      "nested_operation_corpus": "surface/tests/operations/settlement/nested/source/integration/public-cases.json",
+      "nested_operation_source_receiver": "surface/tests/operations/settlement/nested/source/integration/public_check.py",
+      "nested_operation_qualification": "public CLI implementation; fresh native qualification pending"
     },
     {
       "id": "VC-014",
@@ -2198,6 +2223,11 @@
     "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
     "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
     "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
-    "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
+    "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json",
+    "nested_operation_scope": "S-OWNER-010: bounded standalone private continuations with nested public calls in one checked provider; complete exact-root frames, both ordinary exits and canonical named word fields; no stored linear sum, imported private unit, owning host grant, arithmetic conversion or physical I/O adapter",
+    "nested_operation_guide": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
+    "nested_operation_corpus": "surface/tests/operations/settlement/nested/source/integration/public-cases.json",
+    "nested_operation_source_receiver": "surface/tests/operations/settlement/nested/source/integration/public_check.py",
+    "nested_operation_qualification": "public CLI implementation; fresh native qualification pending"
   }
 }

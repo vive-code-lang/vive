@@ -71,13 +71,24 @@ class OperationResultRows(unittest.TestCase):
         self.assertEqual(changed.plan.boundary.roles('ok'),expected.plan.boundary.roles('ok'))
         self.assertEqual(expected.emit()[0],probe(source.replace('finish =','finish -> (reused, revision) ='),self.library()).emit()[0])
 
-    def test_legacy_membership_and_public_admission_are_unchanged(self):
+    def test_legacy_membership_and_public_named_rows_keep_their_contracts(self):
         from surface.compiler.modules import load
         legacy=(HERE/'legacy-return.vive').read_text()
         self.assertEqual(row(legacy,self.library()).emit()[0],probe(legacy,self.library()).emit()[0])
         self.assertFalse(row(legacy,self.library()).plan.result_words)
-        for name in ('inferred','explicit','generation','ambient'):
-            with self.subTest(name=name),self.assertRaises(Diagnostic):load(HERE/'row'/f'{name}.vive',self.library())
+        for name in ('inferred','explicit','generation'):
+            with self.subTest(name=name):
+                path=HERE/'row'/f'{name}.vive'
+                checked=load(path,self.library())
+                expected=row(path.read_text(),self.library())
+                self.assertEqual(checked.emit_unit('finish')[0],expected.emit()[0])
+                self.assertEqual(checked.operation_contract('finish')['result_fields'],
+                                 expected.contract()['result_fields'])
+        # This fixture's provider has no ambient measurement helper. Public
+        # admission must not invent it or search another provider for a match.
+        with self.assertRaises(Diagnostic) as caught:
+            load(HERE/'row/ambient.vive',self.library())
+        self.assertEqual(caught.exception.code,'S_TREE_BIND')
 
     def test_shared_prepass_preserves_depth_and_expansion_budgets(self):
         source='return (first:1, second:2);'

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.57 / contract 56.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `64c40a5e17967067126bb8143ea616497975cce9`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.58 / contract 57.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `64c40a5e17967067126bb8143ea616497975cce9`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -856,6 +856,16 @@ runtime allocation, pending finalizer or external-event authentication is implie
 Raw observed words acquire no Surface numeric-domain guarantee. The
 [public-tool and independent behavior gates](../../surface/tests/operations/composition/ADMISSION.md)
 are separate from historical direct-probe receipts and from any general proof.
+
+Surface's [S-OWNER-010](../../surface/spec/SPEC.md#s-owner-010) adds bounded nested
+calls within that standalone private unit. It selects public callable operations
+from the initial provider and preserves complete live roles on both ordinary
+exits. Named word results use canonical semantic-field order; bare membership
+lists do not reorder outputs. Each generated call and the complete procedure
+still undergo ordinary Core admission. The exact word-slice root is unchanged.
+This adds no Core instruction, host grant, stored linear-frame sum or captured
+continuation. It does not widen immutable-byte descriptor, projected-wrapper or
+paired-position admission. See the [normal-tool qualification gates](../../surface/tests/operations/settlement/nested/source/integration/ADMISSION.md).
 
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values

@@ -19,10 +19,11 @@ class OperationBodies(Checked):
             fail('S_LIBRARY', 'private operation bodies require a checked --core-library provider', fn.token)
         declaration = fn.forwarding
         literals = {formal.text: value.value for formal, value in declaration.bindings}
-        self.operation_experimental = declaration.branches.has_nested
-        if self.operation_experimental:
-            if not experimental_nested:
-                fail('S_BODY_SCOPE', 'nested continuation admission is still experimental', fn.token)
+        nested = declaration.branches.has_nested
+        # Keep explicitly selected research profiles identifiable in old receivers.
+        # The normal loader uses the same checked tree without that research label.
+        self.operation_experimental = nested and experimental_nested
+        if nested:
             from .operation_source import elaborate as elaborate_tree, from_branches
             body = elaborate_tree(from_branches(module.name, fn.token, declaration.target,
                                                literals, declaration.branches), library)
@@ -37,12 +38,14 @@ class OperationBodies(Checked):
         self.operation_body_units = {fn.name: body}
         self.operation_unit_names = (fn.name,)
         self.operation_profile = ('experimental-private-nested-continuation' if self.operation_experimental
+                                  else 'private-nested-operation-continuation' if nested
                                   else 'private-operation-continuation')
 
     def operation_contract(self, name):
         contract = self.operation_body_units[name].contract()
         if not self.operation_experimental:
             contract.pop('experimental')
+            contract['source_form'] = 'continuation'
         contract['admission'] = self.operation_profile
         contract['cleanup'] = 'no synthesized trap, cancellation, wait or finalizer'
         return contract

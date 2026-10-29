@@ -21,7 +21,12 @@ literal-binding = IDENT, ":", forwarding-literal ;
 forwarding-literal = INT | "true" | "false" | "(", forwarding-literal, ")" ;
 operation-body-decl = IDENT, "=", "core", ".", IDENT, "(", [ word-binding, { ",", word-binding } ], ")", ( operation-body, [ "else", operation-body ] | "else", operation-body ) ;
 word-binding = IDENT, ":", INT ;
-operation-body = "{", { operation-action }, "return", "(", [ IDENT, { ",", IDENT } ], ")", ";", "}" ;
+operation-body = "{", { operation-action }, ( operation-return | operation-call ), "}" ;
+operation-return = "return", "(", [ operation-result, { ",", operation-result } ], ")", ";" ;
+operation-result = IDENT, [ ":", ( INT | IDENT ) ] ;
+operation-call = [ "core", "." ], IDENT, "(", [ role-binding, { ",", role-binding } ], ")",
+                 ( "both", operation-body | operation-body, "else", operation-body ) ;
+role-binding = IDENT, ":", IDENT ;
 operation-action = IDENT, ":=", INT, ";" | "drop", "(", IDENT, ")", ";"
                  | "exchange", "(", IDENT, ",", INT, ",", IDENT, ")", "else", "{", "}" ;
 arguments = argument, { ",", argument } ;

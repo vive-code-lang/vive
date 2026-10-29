@@ -27,12 +27,13 @@ published `cc1dad12` (D57/C56). Its exact immutable-byte descriptor rule and
 reviewed `64c40a5e` inventory are integrated without changing Core implementation.
 The four local receiver commits are reconciled with that publication.
 
-**Next: implement and qualify bounded nested admission through normal tools.**
+**Next: qualify the locally implemented nested admission through normal tools.**
 The [admission proposal](tests/operations/settlement/nested/source/integration/ADMISSION.md)
 and seven-case public corpus are frozen. Normal receivers now cover settlement,
 generation/ambient roots, forced exits, literal/exchange, named ordering and
 provider edits/repairs. Closed preflights stop at actual `S_BODY_SCOPE`; positive
-normal-route qualification is still unrun. All 579 unit tests and paired static
+normal-route qualification is still unrun. The default loader now selects the
+private nested profile; explicitly selected research profiles retain their labels. All 579 unit tests and paired static
 checks passed before reconciliation. Publish no admission claim until fresh
 public receipts and the coordinated paired edition are complete. Preserve old
 five positives, 26 source refusals and 18 module refusals.

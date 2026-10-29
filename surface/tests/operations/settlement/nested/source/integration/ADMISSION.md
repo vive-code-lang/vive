@@ -1,10 +1,9 @@
-# Proposed bounded nested admission
+# Bounded nested admission qualification
 
-Status: prepared from the qualified internal module implementation. The normal
-CLI still rejects this extension. This document is not the language reference.
-Core owns the paired spec paths; apply a coordinated edition after handback and
-fresh public-tool qualification. Preserve S-OWNER-009 and reserve S-OWNER-010 for
-the extension if that ID is still free at integration time.
+Status: the normal CLI implementation is prepared with paired rule S-OWNER-010.
+Fresh public-tool and native qualification is pending; do not relabel internal
+receipts as public evidence. The language reference is the paired SPEC.md.
+D57/C56 was handed back by Core and its exact-descriptor rules remain intact.
 
 ## Surface rule to integrate
 

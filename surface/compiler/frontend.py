@@ -422,7 +422,7 @@ class Parser:
         self.take(')'); branches = None
         if has_body:
             from .operation_bodies import parse_branches
-            branches = parse_branches(self, name, allow_nested=self.experimental_nested)
+            branches = parse_branches(self, name, allow_nested=True)
             end = branches.end
         else:
             end = self.take(';')

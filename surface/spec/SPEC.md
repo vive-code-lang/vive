@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.57 / contract 56.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `64c40a5e17967067126bb8143ea616497975cce9`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.58 / contract 57.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `64c40a5e17967067126bb8143ea616497975cce9`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -76,7 +76,7 @@ The input contract bounds `n`; the comparison supplies `i`'s domain, and the ret
 
 `INT` is a decimal integer or `0x` hexadecimal integer; underscores may occur only between digits. A leading minus is a separate operator. `FLOAT` contains a decimal point with digits on both sides, or an exponent `e`/`E` with optional sign and digits. A dot followed by another dot starts a range rather than a float. `STRING` uses double quotes, valid Unicode scalars and escapes `\\`, `\"`, `\n`, `\r`, `\t`, `\0`, `\u{hex}`. Invalid escapes, surrogates and values above `0x10FFFF` are errors. There is no implicit Unicode normalization.
 
-Words quoted in the grammar are reserved except the contextual operation words `core`, `drop` and `exchange`. They retain their identifier meaning outside the qualifier/action positions of S-OWNER-009; the literal Boolean words remain reserved. Library names and built-in type names are resolved names, not additional lexical keywords. Semicolons terminate simple statements and the indicated declarations. There is no automatic insertion, implicit line continuation rule or silent spelling correction. Braces delimit blocks.
+Words quoted in the grammar are reserved except the contextual operation words `core`, `drop`, `exchange` and `both`. They retain their identifier meaning outside the qualifier/action positions of S-OWNER-009 and S-OWNER-010; the literal Boolean words remain reserved. Library names and built-in type names are resolved names, not additional lexical keywords. Semicolons terminate simple statements and the indicated declarations. There is no automatic insertion, implicit line continuation rule or silent spelling correction. Braces delimit blocks.
 
 The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `[ ]` for optional terms and `{ }` for repetition. Parentheses group grammar expressions. Uppercase lexical classes are defined above. This grammar is also maintained as [grammar.ebnf](grammar.ebnf).
 
@@ -105,7 +105,12 @@ literal-binding = IDENT, ":", forwarding-literal ;
 forwarding-literal = INT | "true" | "false" | "(", forwarding-literal, ")" ;
 operation-body-decl = IDENT, "=", "core", ".", IDENT, "(", [ word-binding, { ",", word-binding } ], ")", ( operation-body, [ "else", operation-body ] | "else", operation-body ) ;
 word-binding = IDENT, ":", INT ;
-operation-body = "{", { operation-action }, "return", "(", [ IDENT, { ",", IDENT } ], ")", ";", "}" ;
+operation-body = "{", { operation-action }, ( operation-return | operation-call ), "}" ;
+operation-return = "return", "(", [ operation-result, { ",", operation-result } ], ")", ";" ;
+operation-result = IDENT, [ ":", ( INT | IDENT ) ] ;
+operation-call = [ "core", "." ], IDENT, "(", [ role-binding, { ",", role-binding } ], ")",
+                 ( "both", operation-body | operation-body, "else", operation-body ) ;
+role-binding = IDENT, ":", IDENT ;
 operation-action = IDENT, ":=", INT, ";" | "drop", "(", IDENT, ")", ";"
                  | "exchange", "(", IDENT, ",", INT, ",", IDENT, ")", "else", "{", "}" ;
 arguments = argument, { ",", argument } ;
@@ -822,7 +827,7 @@ The experimental explicit `ok`/`err` wrapper is not an additional source spellin
 
 The following body handles ordinary success; `else { ... }` handles ordinary
 refusal. An omitted body forwards its complete exit unchanged. A written body
-MUST finish with `return (roles...);`, naming every remaining live non-root
+MUST finish with `return (roles...);`, or the terminal call in S-OWNER-010. A return names every remaining live non-root
 role exactly once. The original exact root remains live implicitly. A written
 empty body, a missing duty, a spent role, or an action after return rejects.
 Return-list order asserts membership, not positional transport order.
@@ -837,7 +842,7 @@ operands. Nonempty or omitted exchange-refusal bodies reject. Disposal requires
 a live word or word buffer; the root and opaque duties acquire no disposer.
 
 An observed word may contain all 64 bits. This profile provides no arithmetic,
-comparison, annotation, domain conversion, nested operation call or stored
+comparison, annotation, domain conversion or stored
 outcome for that word. In particular, no narrowing guard may introduce a trap
 that abandons a live duty. The complete emitted frame, including hidden provider
 operands and branch locals, MUST fit 256 slots; branch plans admit at most 256
@@ -863,6 +868,80 @@ finalizer, cancellation, wait or runtime allocation. A custody contract does not
 authenticate a completion event or establish behavior equivalence. The
 [independent admission and behavior controls](../tests/operations/composition/ADMISSION.md)
 retain those distinct obligations.
+
+<a id="s-owner-010"></a>
+
+**S-OWNER-010 - Bounded nested operation continuations.** The private standalone
+profile of S-OWNER-009 may end a written body with a checked operation call:
+
+```vive
+module settlement;
+finish = core.late_ack() {
+  recycle() {
+    close_ready() both { return (reused:1); }
+  } else { return (reused:0); }
+}
+```
+
+The initial `core.NAME` selects the sole provider. Nested `NAME` and `core.NAME`
+resolve only to that provider's public callable declarations. A call matching
+the private entry's name MUST use `core.`. Calls to provider operations named
+`drop` or `exchange` also require qualification. There is no import search,
+overload selection or dynamic dispatch.
+
+A nested call MUST have success and refusal bodies. `both { ... }` explicitly
+selects one authored policy for both outcomes and requires identical complete
+post-call live frames. Equal frames do not establish equal behavior. Calls and
+returns terminate their sequence. A nested leaf returns the enclosing initial
+outcome; an inner refusal does not become the outer refusal automatically.
+
+Actuals use `formal:role`. Each actual MUST satisfy the checked formal's closed
+type, exact anchor, entry occupancy and both ordinary exits. An omitted incoming
+resource role requires exactly one matching live role; spelling cannot resolve
+ambiguity. Word inputs require explicit bindings. Omitted outputs take their
+formal names only when compatible and vacant. Calls retain the original exact
+root. A new provider obligation MUST be retained or explicitly repaired.
+
+Bare return entries retain membership semantics. A binding `field:literal` or
+`field:word` instead introduces a semantic word-result field. Collect the initial
+success fields before provider elaboration, ordered by ASCII spelling. Every
+leaf of that success outcome MUST bind exactly those fields once. Labels MUST
+NOT shadow provider slots or live roles. Initial refusal cannot bind success
+fields, and bare words cannot replace named fields when a result row exists.
+Opaque duties remain membership entries. Permuting field bindings preserves
+transport order; renaming a field can change the derived interface. Result
+fields lower to ordinary flat Core roles, not a stored product.
+
+All leaves returning the same initial outcome MUST have the same complete live
+frame. An incompatible frame reports `S_TREE_RETURN`, the earlier return and
+typed role differences with exact anchors; it supplies no implicit disposer.
+Later receipts cannot be invented as inputs. Distinct resources remain separate
+until checked calls explicitly discharge or transfer their obligations.
+
+The existing raw-word locals, bounded literals, exchange refusal and disposal
+rules remain. Hidden initial literal operands are initialized before the first
+call and disposed on both ordinary exits. They are unavailable to authored
+bodies and count toward the complete frame limit. A local slot has one fixed
+type and cannot be redeclared while occupied. Nested checking permits at most
+256 authored actions, 256 expanded actions including generated returns and
+transfers, 256 total frame slots, and call depth 32. The depth bound is not a
+total-call-count bound. Existing source/token budgets also apply.
+
+Normal `check`, private context and `emit-core-unit` identify this profile as
+`private-nested-operation-continuation`. Context preserves source, ordered roles,
+types, anchors, both exits, bound literals and identity-forwarded exits. Its
+`result_fields` lists semantic labels in contract order, or an empty list for
+ordinary membership alone. Core admission remains `not-run` until the emitted
+unit is actually checked. Source revisions do not bind external providers;
+after a provider edit, query and regenerate the complete unit. Type-correct
+stale Core alone cannot establish semantic freshness.
+
+Flat programs retain S-OWNER-009 contracts and diagnostics. Imported private
+units, public API selection, ordinary execution, owning host exports and scalar
+body editing remain excluded. This extension adds no Core instruction, runtime
+object, raw-word conversion, implicit cleanup, concurrency or physical I/O
+guarantee. Its [independent public-tool and native qualification](../tests/operations/settlement/nested/source/integration/ADMISSION.md)
+is separate from internal experimental receipts and broader S0 admission.
 
 ## Access, dependencies and validity
 
