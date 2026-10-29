@@ -395,6 +395,14 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let some updated := IndexedBuffer.extendWithin live cap (← readArg slots first).toNat
         (← readArg slots stop).toNat | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+  | .copyFromSlice buf first stop src => do
+    let (cap, live) ← readBuffer slots buf
+    let start ← readArg slots first
+    let endAt ← readArg slots stop
+    let source ← readScalarSlice slots src
+    let some updated := IndexedBuffer.copyFromSlice live start.toNat endAt.toNat source
+      | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
   | .appendSlice buf src => do
     let (cap, live) ← readBuffer slots buf
     let source ← readScalarSlice slots src
@@ -464,6 +472,23 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
+
+/-- The source is copied between the original prefix and suffix. Any invalid
+    extent returns the original slots and neither outcome changes memory. -/
+theorem copyFromSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
+    (view : liveAt slots src = .ok (.slice cells lo hi))
+    (start : readArg slots first = .ok a) (stopAt : readArg slots stop = .ok b) :
+    runOp policy slots mem (.copyFromSlice buf first stop src) =
+      if a.toNat ≤ b.toNat ∧ b.toNat ≤ live.size ∧ b.toNat - a.toNat = (cells.toSubarray lo hi).size then
+        .ok ⟨true, slots.set! buf (some (.buffer cap (live.extract 0 a.toNat ++
+          (cells.toSubarray lo hi).toArray ++ live.extract b.toNat live.size))), mem⟩
+      else .ok ⟨false, slots, mem⟩ := by
+  have dest : readBuffer slots buf = .ok (cap, live) := by
+    simp [readBuffer, root, bind, Except.bind, pure, Except.pure]
+  have source : readScalarSlice slots src = .ok (cells.toSubarray lo hi) := by
+    simp [readScalarSlice, view, bind, Except.bind, pure, Except.pure]
+  by_cases fits : a.toNat ≤ b.toNat ∧ b.toNat ≤ live.size ∧ b.toNat - a.toNat = (cells.toSubarray lo hi).size <;>
+    simp [runOp, dest, start, stopAt, source, IndexedBuffer.copyFromSlice, fits, bind, Except.bind, pure, Except.pure]
 
 /-- A borrowed run appends to one destination slot only. A capacity refusal preserves
     the complete incoming frame. Neither outcome takes an allocator step. -/
