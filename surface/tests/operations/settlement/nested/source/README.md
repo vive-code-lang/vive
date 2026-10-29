@@ -114,3 +114,9 @@ the same provider/helper context. Include the test-only observer when charging
 the generation example. Token counts of uncompiled candidates are design screens,
 not measured authoring success or satisfaction of the minimum whole-agent gate.
 The paid authoring cohort remains stopped.
+
+The [qualified accounting](../../../../../authoring/operations/SETTLEMENT.md)
+records 42/103, 53/103, 57/134 and 56/124 Surface/Core client tokens for inferred,
+explicit, generation and ambient forms on both encodings. The provider and
+selected-context subtotals show substantially smaller gains. These are finite
+development diagnostics; the aggregate and whole-agent gates remain open.

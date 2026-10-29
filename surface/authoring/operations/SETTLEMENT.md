@@ -36,3 +36,37 @@ Report every pair and both encodings. Do not change the 2x aggregate/whole-agent
 gate, hide a regression, combine these correlated variants into a held-out win,
 or multiply isolated context and syntax gains. Continue reducing cost beyond a
 local 2x result while retaining custody, outcomes, exact roots and actual behavior.
+
+## Recorded development result
+
+Method `19c9af39` counts the execution-qualified sources at their own pins. Both
+tokenizers give the same client counts:
+
+| Qualified client | Surface | Concise Core | Core / Surface |
+| --- | ---: | ---: | ---: |
+| Inferred settlement | 42 | 103 | 2.45x |
+| Explicit settlement bindings | 53 | 103 | 1.94x |
+| Actual generation observation | 57 | 134 | 2.35x |
+| Ambient mandatory duty | 56 | 124 | 2.21x |
+
+The explicit alternative misses the 2x floor. The other fragment results exceed
+it locally, but these correlated development examples do not satisfy the
+aggregate gate. Including the common provider/helper leaves only about 3.5–5%
+fewer source tokens. Even the selected table plus client leaves Surface/Core
+ratios of roughly 0.91–0.93, before request/schema, teaching and repair costs.
+Context is the larger remaining cost in this diagnostic.
+
+The [complete record](../../../docs/spec/results/surface-settlement-source-counts.json)
+retains both encodings, every file, qualified revision, helper/bridge cost and
+context subtotal. Reproduce with:
+
+```sh
+.venv/bin/python surface/authoring/operations/settlement_count.py \
+  --output /tmp/vive-settlement-counts.json
+```
+
+Next compare lossless representations of the complete selected contract, with
+their reconstruction rules charged explicitly. Preserve access to the same
+representations for direct Core authors. Also seek larger independently specified
+clients where useful work, rather than a tiny declaration, dominates the task.
+Do not restart paid authoring or admit a public spelling from these counts alone.
