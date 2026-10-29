@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from .operation_branches import word
 from .operation_calls import BoundOperation, Formal, NAME, Operation, Slot, project
+from .operation_literals import specialize
 
 
 @dataclass(frozen=True)
@@ -25,9 +26,10 @@ class TreePlan:
     ok: tuple
     err: tuple
     result_words: tuple = ()
+    literals: tuple = ()
 
 
-def derive(library, operation, arms, *, result_words=(), local_words_first=False):
+def derive(library, operation, arms, *, result_words=(), local_words_first=False, literals=None):
     """Derive a finite private frame from an already freshly checked library."""
     def identifier(name):
         if not isinstance(name, str) or not NAME.fullmatch(name):
@@ -35,6 +37,8 @@ def derive(library, operation, arms, *, result_words=(), local_words_first=False
         return name
 
     initial = project(library, identifier(operation))
+    selected = specialize(initial, {} if literals is None else literals)
+    hidden = {name for name, _ in selected.literals}
     root = Slot(initial.root, 'slice<word>')
     slots = {root.name: root}
     for formal in initial.formals:
@@ -50,12 +54,14 @@ def derive(library, operation, arms, *, result_words=(), local_words_first=False
         raise ValueError('declared results must be distinct and cannot shadow provider roles')
     for name in result_words:
         slots[name] = Slot(name, 'word')
-    entry = frozenset(slots[name] for name in initial.roles('entry'))
+    entry = frozenset(slots[name] for name in selected.boundary.roles('entry'))
     count = 0
     returns, local_order = {}, []
 
     def declare(name, kind, anchor=None):
         identifier(name)
+        if name in hidden:
+            raise ValueError('cannot capture hidden provider operand '+name)
         if name not in slots:
             slots[name] = Slot(name, kind, anchor)
         slot = slots[name]
@@ -94,6 +100,15 @@ def derive(library, operation, arms, *, result_words=(), local_words_first=False
                     raise ValueError('drop requires a live word or word buffer')
                 live.remove(slot)
                 emitted.append(('drop', name))
+            elif set(action) == {'exchange', 'index', 'word', 'refusal'}:
+                buffer = slots.get(identifier(action['exchange']))
+                scalar = slots.get(identifier(action['word']))
+                if (buffer not in live or scalar not in live or buffer.core_type != 'buffer<word>'
+                        or scalar.core_type != 'word'):
+                    raise ValueError('exchange requires a live word buffer and live word')
+                if action['refusal'] != 'continue':
+                    raise ValueError('exchange requires an explicit continue-on-refusal policy')
+                emitted.append(('exchange', buffer.name, word(action['index']), scalar.name))
             elif set(action) == {'move', 'to'}:
                 name, target = identifier(action['move']), identifier(action['to'])
                 source, result = slots.get(name), slots.get(target)
@@ -157,7 +172,7 @@ def derive(library, operation, arms, *, result_words=(), local_words_first=False
         raise ValueError('provide both initial ordinary continuations')
     if len(slots) > 256:
         raise ValueError('operation tree requires at most 256 frame slots')
-    bound = initial.bind({f.name: slots[f.name] for f in initial.formals})
+    bound = selected.bind({f.name: slots[f.name] for f in selected.boundary.formals})
     good = sequence(arms['ok'], bound.advance(entry, 'ok'), 0)
     bad = sequence(arms['err'], bound.advance(entry, 'err'), 0)
     if set(returns) != {'ok', 'err'}:
@@ -174,7 +189,7 @@ def derive(library, operation, arms, *, result_words=(), local_words_first=False
         slots[name] in entry, slots[name] in returns['ok'], slots[name] in returns['err'])
         for name in order if slots[name] in exposed)
     return TreePlan(initial, Operation(initial.procedure, formals, root.name),
-                    tuple(slots.values()), good, bad, result_words)
+                    tuple(slots.values()), good, bad, result_words, selected.literals)
 
 
 def emit_private(plan, entry, *, origins=None):
@@ -200,9 +215,11 @@ def emit_private(plan, entry, *, origins=None):
     locals_ = [ids[s.name]+':'+typed(s) for s in plan.slots if s.name not in names]
     if locals_:
         append('  locals '+' '.join(locals_))
+    for name, value in plan.literals:
+        append(f'  set {ids[name]} {value}')
     counter = 0
 
-    def emit_call(procedure, actuals, good, bad, path=()):
+    def emit_call(procedure, actuals, good, bad, path=(), initial=False):
         nonlocal counter
         if target == procedure:
             raise ValueError('private tree entry collides with a provider')
@@ -211,6 +228,9 @@ def emit_private(plan, entry, *, origins=None):
         append(f'  call {procedure} {" ".join(ids[name] for name in actuals)} -> {label}_ok {label}_err', path)
         for edge, actions in (('ok', good), ('err', bad)):
             append(label+'_'+edge+':', path+(edge,))
+            if initial:
+                for name, _ in plan.literals:
+                    append('  drop '+ids[name], path+(edge,))
             for index, action in enumerate(actions):
                 origin = path+(edge, index)
                 if isinstance(action, Call):
@@ -222,8 +242,14 @@ def emit_private(plan, entry, *, origins=None):
                     append('  drop '+ids[action[1]], origin)
                 elif action[0] == 'move':
                     append('  move '+ids[action[1]]+' '+ids[action[2]], origin)
+                elif action[0] == 'exchange':
+                    after=f'exchange_{counter}'
+                    counter+=1
+                    append(f'  buffer.exchange {ids[action[1]]} {action[2]} {ids[action[3]]} -> {after} {after}', origin)
+                    append(after+':', origin)
                 else:
                     append('  return '+action[1], origin)
 
-    emit_call(plan.initial.procedure, [f.name for f in plan.initial.formals], plan.ok, plan.err)
-    return '\n'.join(lines+['end', ''])
+    emit_call(plan.initial.procedure, [f.name for f in plan.initial.formals], plan.ok, plan.err, initial=True)
+    append('end')
+    return '\n'.join(lines+[''])

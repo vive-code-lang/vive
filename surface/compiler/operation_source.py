@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from .frontend import MAX_DOMAIN, Parser, Diagnostic, fail
 from .operation_calls import Slot, project
+from .operation_literals import specialize
 from .operation_trees import derive, emit_private
 
 
@@ -20,6 +21,7 @@ class ParsedTree:
     names: frozenset
     result_words: tuple
     result_mode: str
+    literals: tuple = ()
 
 
 @dataclass
@@ -29,6 +31,17 @@ class TreeProbe:
     plan: object
     positions: dict
     identity_edges: tuple
+
+    def contract(self):
+        boundary = self.plan.boundary
+        return dict(public=False, experimental=True, source_form=self.parsed.result_mode,
+            source_target=self.parsed.target.text, bound_literals=dict(self.plan.literals),
+            roles=[dict(name=f.name, core_type=f.core_type, anchor=f.anchor,
+                        entry=f.entry, ok=f.ok, err=f.err) for f in boundary.formals],
+            ordinary_exits={edge:list(boundary.roles(edge)) for edge in ('ok','err')},
+            identity_forwarded_exits=list(self.identity_edges),
+            raw_words='private Core words; no Surface arithmetic or numeric-domain conversion',
+            transport='private flat Core exits; no stored product or host grant')
 
     def emit(self):
         origins = {}
@@ -66,10 +79,6 @@ def parse(source, *, source_name=None, result_mode='named'):
             if not p.accept(','): break
         p.take(')')
     p.take('='); target = p.reference()
-    p.take('(')
-    if p.token.text != ')':
-        fail('S_TREE_SCOPE', 'initial role bindings need a separate profile', target)
-    p.take(')')
     count = 0
 
     def raw_word():
@@ -81,6 +90,20 @@ def parse(source, *, source_name=None, result_mode='named'):
         if not 0 <= value <= MAX_DOMAIN:
             fail('S_TREE_WORD', 'authored word literals retain the Surface numeric bound', token)
         return value
+
+    p.take('('); literals = {}
+    if p.token.text != ')':
+        if result_mode != 'scoped-row':
+            fail('S_TREE_SCOPE', 'initial role bindings need a separate profile', target)
+        while True:
+            formal = p.name(); p.take(':')
+            if formal.text in literals:
+                fail('S_DUPLICATE', 'duplicate literal-bound role', formal)
+            literals[formal.text] = raw_word()
+            if p.token.text not in (',', ')'):
+                fail('S_TREE_WORD', 'provider bindings are literals, not expressions', p.token)
+            if not p.accept(','): break
+    p.take(')')
 
     def block(depth):
         nonlocal count
@@ -116,6 +139,14 @@ def parse(source, *, source_name=None, result_mode='named'):
             elif p.token.text == 'drop' and p.tokens[p.pos+1].text == '(':
                 p.take(); p.take('('); role = p.name(); p.take(')'); p.take(';')
                 action = dict(kind='drop', token=token, role=role.text)
+            elif result_mode == 'scoped-row' and p.token.text == 'exchange' and p.tokens[p.pos+1].text == '(':
+                p.take(); p.take('('); role = p.name(); p.take(','); index = raw_word()
+                if p.token.text != ',':
+                    fail('S_TREE_WORD', 'exchange index must be a literal', p.token)
+                p.take(','); value = p.name(); p.take(')')
+                if not p.accept('else') or not p.accept('{') or not p.accept('}'):
+                    fail('S_TREE_POLICY', 'exchange requires an explicit empty refusal block: else {}', token)
+                action = dict(kind='exchange', token=token, role=role.text, index=index, word=value.text)
             else:
                 local = p.reference()
                 if p.accept(':='):
@@ -178,7 +209,7 @@ def parse(source, *, source_name=None, result_mode='named'):
         fail('S_TREE_SCOPE', 'declared success results require a success body', name)
     if p.token.text != '<eof>': fail('S_TREE_SCOPE', 'the experiment accepts one declaration', p.token)
     return ParsedTree(module, name, target, arms, frozenset(t.text for t in p.tokens),
-                      tuple(results), result_mode)
+                      tuple(results), result_mode, tuple(literals.items()))
 
 
 def elaborate(parsed, library):
@@ -199,8 +230,16 @@ def elaborate(parsed, library):
     initial = operation(parsed.target)
     if parsed.name.text == 'core' or 'surface_'+parsed.name.text in {'surface_export', *library.names}:
         fail('S_TREE_SCOPE', 'private entry collides with the provider or a reserved entry', parsed.name)
-    if any(f.core_type == 'word' for f in initial.formals):
+    if parsed.result_mode != 'scoped-row' and any(f.core_type == 'word' for f in initial.formals):
         fail('S_TREE_SCOPE', 'initial word bindings need a separate profile', parsed.target)
+    try:
+        literals = dict(parsed.literals)
+        if set(literals) != {f.name for f in initial.formals if f.core_type == 'word'}:
+            raise ValueError('bind every initial word role and no resource role')
+        selected = specialize(initial, literals)
+    except ValueError as error:
+        fail('S_TREE_BIND', str(error), parsed.target)
+    hidden = set(literals)
     root = Slot(initial.root, 'slice<word>')
     slots = {root.name: root}
     for f in initial.formals:
@@ -221,6 +260,8 @@ def elaborate(parsed, library):
     expanded = 0
 
     def declare(name, kind, anchor=None):
+        if name in hidden:
+            raise ValueError('cannot capture hidden provider operand '+name)
         if name not in slots: slots[name] = Slot(name, kind, anchor)
         slot = slots[name]
         if slot.core_type != kind or slot.anchor is not anchor:
@@ -311,6 +352,13 @@ def elaborate(parsed, library):
                     returned[edge] = membership
                     add(dict(return_=edge, roles=names), token)
                     lowered[-1]['return'] = lowered[-1].pop('return_')
+                elif action['kind'] == 'exchange':
+                    buffer, scalar = slots.get(action['role']), slots.get(action['word'])
+                    if (buffer not in live or scalar not in live or buffer.core_type != 'buffer<word>'
+                            or scalar.core_type != 'word'):
+                        raise ValueError('exchange requires a live word buffer and live word')
+                    add(dict(exchange=buffer.name, index=action['index'], word=scalar.name,
+                             refusal='continue'), token)
                 else:
                     callee = operation(token, nested=True); explicit = action['bindings']
                     if not set(explicit) <= {f.name for f in callee.formals}:
@@ -353,20 +401,20 @@ def elaborate(parsed, library):
                 fail(code, str(error), token)
         return lowered
 
-    bound = initial.bind({f.name: slots[f.name] for f in initial.formals})
-    entry = frozenset(slots[n] for n in initial.roles('entry'))
+    bound = selected.bind({f.name: slots[f.name] for f in selected.boundary.formals})
+    entry = frozenset(slots[n] for n in selected.boundary.roles('entry'))
     arms = {}; identity = tuple(edge for edge in ('ok', 'err') if edge not in parsed.arms)
     for edge in ('ok', 'err'):
         after = bound.advance(entry, edge); positions[(edge,)] = parsed.target
         if edge in parsed.arms:
             arms[edge] = sequence(parsed.arms[edge], after, edge, (edge,))
         else:
-            arms[edge] = [{'return': edge, 'roles': [n for n in initial.roles(edge) if n != root.name]}]
+            arms[edge] = [{'return': edge, 'roles': [n for n in selected.boundary.roles(edge) if n != root.name]}]
             positions[(edge, 0)] = parsed.target
     try:
         plan = derive(library, initial.procedure, arms,
                       result_words=[results[i].name for i in sorted(results)],
-                      local_words_first=named)
+                      local_words_first=named, literals=literals)
     except ValueError as error:
         fail('S_TREE_PLAN', str(error), parsed.name)
     return TreeProbe(parsed, library, plan, positions, identity)

@@ -34,3 +34,10 @@ their expectations are not derived from the new emitter.
 
 The initial implementation step may change the isolated planner and source probe
 only. The public loader and existing spec edition remain unchanged until step 4.
+
+The isolated scoped-row parser and internal planner now implement steps 1–2.
+Five preserved flat controls keep their complete contracts, and fifteen frozen
+source neighbors reject. Tests also cover fresh provider exit-mask changes,
+source-map coverage and the 256-slot budget including hidden operands. All 541
+Surface tests pass. Native execution of this new combination is still pending;
+the public loader and its existing diagnostics remain unchanged.
