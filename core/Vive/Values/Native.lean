@@ -116,7 +116,8 @@ inductive ExportPlacement where
   | embedded (inlineRoot : Bool)
 
 private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
-    (placement : ExportPlacement) (tables : PreparedTables := .empty) : Result RenderedExport := do
+    (placement : ExportPlacement) (tables : PreparedTables := .empty)
+    (prepared : LinearByteFold.PreparedKernels := fun _ => none) : Result RenderedExport := do
   checkForeignOrigins p trustedModules
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
@@ -135,8 +136,8 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let wrapper ← Native.HostABI.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
     (faulty.contains proc) fixedReads fpEnvironment (inputsByName[proc]?.getD []) concurrent
   let types ← layout.emit p
-  let sections ← Native.emitWorkers p layout names faulty fpEnvironment workers inputsByName inlineRoot
-    (admittedByteLoans := true) (tables := tables)
+  let sections ← Native.renderWorkers p layout names faulty fpEnvironment workers inputsByName inlineRoot
+    true (tables.words p) prepared
   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
@@ -158,8 +159,9 @@ def prepareSourceExports (p : Program) (trusted : List String) (shareTables := f
     Result (String → String → ExportPlacement → Result RenderedExport) := do
   let (lower, tables) ← withSourceLowering p fun source lower =>
     (lower, if shareTables then PreparedTables.ofSource source lower else .empty)
+  let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
   return fun proc symbol placement => do
-    renderSpecialized (← lower proc) proc symbol trusted placement tables
+    renderSpecialized (← lower proc) proc symbol trusted placement tables prepared.find?
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
   return (← renderExport p proc symbol trustedModules .external).code
