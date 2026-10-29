@@ -42,7 +42,7 @@ open Target (clangX86Speed gccX86Speed)
 abbrev TableWords := String → TableSpec → Result (Array UInt64)
 
 private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false)
-    (inlineRoot : Bool := false) (copyBoundary : Bool := false) : String :=
+    (inlineRoot : Bool := false) (outlineTargets : List String := []) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     if e.valueInputs.contains i then
       (if s.ty.isByteView then "const " else "") ++ e.layout.ctype s.ty ++ " a" ++ toString i else
@@ -51,7 +51,8 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : 
   let qualifier := if outlined then "static __attribute__((noinline)) "
     else if !e.strips.isEmpty then "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline,optimize(\"tree-loop-vectorize\",\"vect-cost-model=very-cheap\")))\n#else\ninline\n#endif\n"
     else if inlineRoot then "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n__attribute__((always_inline))\n#endif\n"
-    else if copyBoundary then "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline))\n#else\ninline\n#endif\n"
+    else if !outlineTargets.isEmpty then "static\n#if " ++ String.intercalate " || " outlineTargets ++
+      "\n__attribute__((noinline))\n#else\ninline\n#endif\n"
     else "static inline "
   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
     cParameters params ++ ")"
@@ -506,6 +507,18 @@ private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.Read
   let symbols := if folds.any (·.kernel.usesProducts) then some e.foldSymbols.get else none
   return (← e.emitWorker p read prototype code folds, symbols)
 
+/-- Keep a worker that grows and shifts its caller's storage out of the loop that fills it. -/
+private def Emitter.relocatesStorage (e : Emitter) : Bool :=
+  e.proc.decl.args.zipIdx.any fun (arg, i) =>
+    arg.live && (arg.ty matches .buf _ | .slots _) &&
+      (e.proc.code.any fun
+        | .step (.reserve store _) .. => store == i
+        | _ => false) &&
+      (e.proc.code.any fun
+        | .step (.copyWithin store ..) .. | .step (.smoveWithin store ..) .. => store == i
+        | .step (.smove src _ dst _) .. => src == i && dst == i
+        | _ => false)
+
 def renderWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
     (inlineRoot : Option String) (admittedByteLoans : Bool) (tableWords : TableWords)
@@ -522,16 +535,19 @@ def renderWorkers (p : Checked) (layout : Layout) (names faulty : List String)
   let selected := inlineRoot.filter fun root => !p.procs.any fun proc => proc.code.any fun
     | .step (.call name ..) .. => name == root
     | _ => false
-  let prototype := fun (e : Emitter) => e.prototype (inlineRoot :=
-    selected == some e.proc.decl.name && e.proc.decl.foreignSymbol.isNone)
-    (copyBoundary := boundaries.contains e.proc.decl.name && BoundedCopy.outlineBoundary e.proc)
-  let declarations := emitters.flatMap fun e =>
-    [prototype e ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else []) ++
+  let signatures := emitters.map fun e =>
+    let copyBoundary := boundaries.contains e.proc.decl.name && BoundedCopy.outlineBoundary e.proc
+    let targets := (if e.relocatesStorage then [clangX86Speed] else []) ++
+      (if copyBoundary then [gccX86Speed] else [])
+    (e, e.prototype (inlineRoot := selected == some e.proc.decl.name && e.proc.decl.foreignSymbol.isNone)
+      (outlineTargets := targets))
+  let declarations := signatures.flatMap fun (e, prototype) =>
+    [prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else []) ++
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype "_finite" ++ ";\n#endif"] else [])
   let read := LinearByteFold.reader p tableWords
-  let definitions ← emitters.mapM fun e => do
+  let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let (body,products) ← e.emit p read prepared (prototype e)
+    let (body,products) ← e.emit p read prepared prototype
     if sites.isEmpty then return (body,products)
     let helpers ← sites.mapM e.joinTrampoline
     return (String.intercalate "\n\n" (helpers ++ [body]),products)
