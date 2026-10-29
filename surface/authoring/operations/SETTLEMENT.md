@@ -87,3 +87,10 @@ interface choice is part of the authored candidate, not a hidden reorder of the
 old `following` interface. Permutation and crossing-rename behavior have separate
 native ordering receipts. A row factor does not measure the teaching cost of its
 ordering rule, agent repairs or a whole-program efficiency gate.
+
+The checked-provider scope candidate uses `--provider-scoped`, its actual
+`surface-provider-scope-runtime.json` receipts and pinned `scoped/` sources.
+The initial `core.NAME` and every explicit binding remain charged; bare nested
+calls resolve only inside that one provider. Keep the same Core controls and
+context inventory. Lexical-resolution teaching, same-name qualification repairs
+and complete agent cost remain unmeasured.
