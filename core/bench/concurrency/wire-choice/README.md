@@ -63,13 +63,32 @@ executable occupied 14,432 bytes in both versions. Its text stayed at 1,053
 bytes at `-O3` and grew from 923 to 985 bytes at `-Oz`. No elapsed
 measurement was taken. [Data client](size-data.c)
 
+For a finite one-way route, a label has a third successful operation after
+sending and taking it. The receiver must match the held choice before it
+can receive again. The sender may already have filled the slot during that
+interval. For any well-typed route with `n` packets and `b` labels, Lean
+proves that unfinished work always has an enabled step, every successful
+step reduces the remaining count by one, and exactly `2n + b` successful
+steps deliver the original sequence in FIFO order. Both endpoints then
+admit an ordinary close. A nested example sends the second label before
+the first match and sends an owner before the second match. [Progress and
+the nested schedule](Progress.lean)
+
+The theorem assumes both endpoints stay open until the route drains and
+that the chosen finite route reaches its terminal phase. It counts successful
+steps. An execution that polls a disabled actor forever can still starve
+the other actor. The two physical steps use the existing queue semantics.
+Matching is a separate local step that consumes the held label. The theorem
+covers one lane; application wait cycles and host scheduling are separate.
+
 Run from `core/` with a built `vive` and `nativeC`, Lean 4.19, Rust and a
 Clang driver with its matching sanitizer runtimes.
 
 ```sh
 proof_dir=$(mktemp -d)
 lake env lean -o "$proof_dir/Queue.olean" bench/concurrency/owned-channel/Queue.lean
-LEAN_PATH="$proof_dir:$PWD/.lake/build/lib/lean" lean bench/concurrency/wire-choice/Choice.lean
+LEAN_PATH="$proof_dir:$PWD/.lake/build/lib/lean" lean -o "$proof_dir/Choice.olean" bench/concurrency/wire-choice/Choice.lean
+LEAN_PATH="$proof_dir:$PWD/.lake/build/lib/lean" lean bench/concurrency/wire-choice/Progress.lean
 python3 bench/concurrency/wire-choice/check.py /tmp/vive-wire-choice --clang clang-18
 ```
 
