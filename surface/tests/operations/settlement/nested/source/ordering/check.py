@@ -22,7 +22,7 @@ def main():
     parser.add_argument('--artifacts',type=Path,required=True)
     parser.add_argument('--lake',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
-    parser.add_argument('--candidate',choices=('named','membership'),help='isolated repair probe; omit for the actual public loader control')
+    parser.add_argument('--candidate',choices=('named','membership','row','row-branches'),help='isolated repair probe; omit for the actual public loader control')
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
@@ -32,12 +32,29 @@ def main():
             'surface/tests/results/Reference.lean','core']
     changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines();assert not changes
     corpus=json.loads((HERE/'cases.json').read_text())
+    row_mode=args.candidate in ('row','row-branches')
+    branching=args.candidate=='row-branches'
+    row_cases=json.loads((HERE.parent/'row/cases.json').read_text()) if row_mode else None
+    variants=['baseline','permuted','wrong-values','refused']
+    if args.candidate=='row':variants.append('crossing-rename')
+    if branching:variants+=['child-refused','child-permuted','wrong-child-values']
     report=dict(status='running',source_revision=revision,core_tools_built_from=tools,
                 working_changes=changes,environment=ENVIRONMENT,commands=[],observations={},
                 scope='existing public role-membership return ordering; no positional candidate admission')
     if args.candidate:
         report.update(scope='isolated named-result compatibility candidate; public loader unchanged',
                       candidate=args.candidate,derived_contracts={})
+    if row_mode:report['scope']='isolated canonical result row; public loader unchanged'
+
+    def expectation(variant, *, reference=False):
+        if variant=='refused':return corpus['reference_refusal' if reference else 'ordinary_refusal']
+        if branching:
+            key=('wrong_child_words' if variant=='wrong-child-values' else
+                 'child_refusal_words' if variant in ('child-refused','child-permuted') else
+                 'wrong_success_words' if variant=='wrong-values' else 'success_words')
+            return dict(ok=True,words=row_cases['distinct_branches'][key])
+        if variant=='crossing-rename':return dict(ok=True,words=row_cases['crossing_words'])
+        return corpus['admitted_wrong_policy']['observed'] if variant=='wrong-values' else corpus['ordinary_success']
 
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
@@ -61,10 +78,25 @@ def main():
         if args.candidate=='named':
             named=json.loads((HERE.parent/'named/cases.json').read_text())
             original=named['positive']['source']
-        for variant in ('baseline','permuted','wrong-values','refused'):
+        if row_mode:original=row_cases['distinct_branches']['source'] if branching else row_cases['source']
+        for variant in variants:
             directory=out/variant;directory.mkdir();path=directory/'protocol.vive'
             candidate=original;provider=base
-            if variant in ('permuted','wrong-values'):
+            if branching:
+                if variant in ('permuted','child-permuted'):
+                    candidate=candidate.replace('first:7, second:11','second:11, first:7').replace('first:13, second:19','second:19, first:13')
+                if variant=='wrong-values':candidate=candidate.replace('first:7, second:11','first:11, second:7')
+                if variant=='wrong-child-values':candidate=candidate.replace('first:13, second:19','first:19, second:13')
+                helper=row_cases['distinct_branches']['helper']
+                if variant in ('child-refused','child-permuted','wrong-child-values'):
+                    assert helper.count('  return ok')==1
+                    helper=helper.replace('  return ok','  return err')
+                provider+='\n'+helper
+            elif args.candidate=='row':
+                if variant=='permuted':candidate=row_cases['permuted']
+                if variant=='wrong-values':candidate=original.replace('first:1, second:2','first:2, second:1')
+                if variant=='crossing-rename':candidate=row_cases['crossing_rename']
+            elif variant in ('permuted','wrong-values'):
                 if args.candidate=='named':
                     candidate=(named['positive']['permuted'] if variant=='permuted' else
                                original.replace('first:a, second:b','first:b, second:a'))
@@ -83,7 +115,8 @@ def main():
                 from surface.compiler.operation_source import probe
                 interface=json.loads(run(variant+'-provider-query',[ROOT/'surface/vive','core-api',path,
                     '--core-query','compiled','--lake',lake]))
-                unit=probe(candidate,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive')
+                unit=probe(candidate,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive',
+                           result_mode='canonical-row' if row_mode else 'named')
                 emitted,mappings=unit.emit();client.write_text(emitted)
                 (directory/'source-map.json').write_text(json.dumps(mappings,indent=2)+'\n')
                 report['derived_contracts'][variant]={edge:list(unit.plan.boundary.roles(edge)) for edge in ('entry','ok','err')}
@@ -96,8 +129,7 @@ def main():
             run(variant+'-check',[CORE/'.lake/build/bin/vive','check',path])
             reference=json.loads(run(variant+'-reference',[lake,'env','lean','--run',
                 ROOT/'surface/tests/results/Reference.lean',path,'fixture_observe','-']))
-            expected=(corpus['reference_refusal'] if variant=='refused' else
-                      corpus['admitted_wrong_policy']['observed'] if variant=='wrong-values' else corpus['ordinary_success'])
+            expected=expectation(variant,reference=True)
             assert reference==dict(inputs=[],fault=None,**expected)
             report['observations'][variant+'-reference']=reference
             (directory/'generated.c').write_text(run(variant+'-export',[CORE/'.lake/build/bin/nativeC',
@@ -107,14 +139,14 @@ def main():
                 run(variant+'-'+profile+'-cc',[cc,'-std=c11',*flags,'-I',CORE/'runtime','-I',directory,
                     HERE/'observer.c','-o',binary])
                 observed=json.loads(run(variant+'-'+profile,[binary]))
-                expected=(corpus['ordinary_refusal'] if variant=='refused' else
-                          corpus['admitted_wrong_policy']['observed'] if variant=='wrong-values' else corpus['ordinary_success'])
+                expected=expectation(variant)
                 assert observed==expected
                 report['observations'][variant+'-'+profile]=observed;save()
         assert subprocess.check_output(status,cwd=ROOT,text=True).splitlines()==changes
         assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==revision
-        report.update(status='passed',normal_reference=3,normal_native=9,mutant_reference=1,mutant_native=3)
-        save();print('PASS:', args.candidate or 'public', 'ordering; three Reference/nine native observations; wrong-value control1/3; refused outputs untouched')
+        mutants=2 if branching else 1;normal=len(variants)-mutants
+        report.update(status='passed',normal_reference=normal,normal_native=normal*3,mutant_reference=mutants,mutant_native=mutants*3)
+        save();print('PASS:', args.candidate or 'public', f'ordering; {normal} Reference/{normal*3} native; wrong-value controls {mutants}/{mutants*3}; refused outputs untouched')
     except BaseException:
         report['status']='failed';save();raise
 
