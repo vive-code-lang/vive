@@ -1839,11 +1839,10 @@ retained:
   return err
 end
 
-# A cleared tree has no backing allocations. Its first insertion grows the
-# arenas and installs a root. Empty iterator recovery, above, retains capacity.
-proc btree_clear<K,V> in tree:BTreeMap<K,V> ok tree err tree
-  locals empty:BTreeMap<K,V> iter:BTreeIntoIter<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
-  owner.new nodes 0 else retained
+# Its first insertion grows the arenas and installs a root.
+private proc tree_empty<K,V> in tree?:BTreeMap<K,V> ok tree err -
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
+  owner.new nodes 0 ?
   owner.new links 0 else drop_nodes
   slots.init entries 0 else drop_links
   set root 0
@@ -1851,19 +1850,25 @@ proc btree_clear<K,V> in tree:BTreeMap<K,V> ok tree err tree
   set free_node 0
   set top 0
   set free 0
-  pack empty nodes entries links root top_node free_node top free
-  call btree_into_iter<K,V> tree iter else drop_empty
-  move empty tree
-  call btree_into_drop<K,V> iter else retained
+  pack tree nodes entries links root top_node free_node top free
   return ok
-drop_empty:
-  drop empty
-  return err
 drop_links:
   drop links
 drop_nodes:
   drop nodes
-retained:
+  return err
+end
+
+# A cleared tree releases its storage. Empty iterator recovery retains capacity.
+proc btree_clear<K,V> in tree:BTreeMap<K,V> ok tree err tree
+  locals empty:BTreeMap<K,V> iter:BTreeIntoIter<K,V>
+  call tree_empty<K,V> empty ?
+  call btree_into_iter<K,V> tree iter else drop_empty
+  move empty tree
+  call btree_into_drop<K,V> iter ?
+  return ok
+drop_empty:
+  drop empty
   return err
 end
 
@@ -2189,5 +2194,124 @@ failed:
   pack cur tree path depth reverse
   pack scan cur head removed
   pack visit scan slot
+  return err
+end
+
+# Count the smaller partition by walking outwards from the boundary. Both
+# readers close before any resident moves. The original arena keeps the larger side.
+private proc tree_split_count<K:ord,V> in tree:ref<BTreeMap<K,V>> query:ref<K> count?:word high_side?:word ok = count high_side err =
+  locals lower:BTreeReadCursor<K,V>@tree upper:BTreeReadCursor<K,V>@tree pair:ref<KeyValue<K,V>> strict:word reverse:word
+  set strict 1
+  set reverse 1
+  call btree_read_from<K,V> tree query strict reverse lower ?
+  call btree_read_next<K,V> tree lower pair else no_lower
+  drop pair
+  set strict 0
+  set reverse 0
+  call btree_read_from<K,V> tree query strict reverse upper else close_lower
+  set count 0
+count_upper:
+  call btree_read_next<K,V> tree upper pair else upper_done
+  drop pair
+  add count count 1
+  call btree_read_next<K,V> tree lower pair else lower_done
+  drop pair
+  jump count_upper
+no_lower:
+  # If both halves are empty, leave the caller's existing reserve with tree.
+  call btree_is_empty<K,V> tree high_side else close_lower
+  set count 0
+  drop lower
+  return ok
+lower_done:
+  set high_side 0
+  jump done
+upper_done:
+  set high_side 1
+done:
+  drop upper
+  drop lower
+  return ok
+close_lower:
+  drop lower
+  return err
+end
+
+# pop_end already visits the smaller partition in key order. Its j-th
+# resident goes straight to its final slot, without an insertion search.
+# Fill the links of the new sorted arena and build its node index once.
+private proc tree_collect_split<K:ord,V> in tree:BTreeMap<K,V> small:BTreeMap<K,V> count:word high:word ok = err =
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word taken:word at:word head:word pair:KeyValue<K,V> key:K value:V
+  unpack small nodes entries links root top_node free_node top free
+  set taken 0
+take:
+  eq taken count -> index move_next
+move_next:
+  call btree_pop_end<K,V> tree high pair else rollback
+  set at taken
+  eq high 0 -> link descending
+descending:
+  sub at count taken
+  sub at at 1
+link:
+  owner.store links at at else restore
+  slots.put entries at pair else restore
+  add taken taken 1
+  jump take
+index:
+  set head count
+  call tree_repack nodes links head count root top_node else rollback
+  set top count
+  pack small nodes entries links root top_node free_node top free
+  return ok
+rollback:
+  eq taken 0 -> refused undo
+undo:
+  sub taken taken 1
+  set at taken
+  eq high 0 -> recover undo_descending
+undo_descending:
+  sub at count taken
+  sub at at 1
+recover:
+  slots.take entries at pair -> restore recover
+restore:
+  unpack pair key value
+restore_key:
+  call btree_try_insert<K,V> tree key value -> rollback restore_key
+refused:
+  set top 0
+  pack small nodes entries links root top_node free_node top free
+  return err
+end
+
+# Keep keys below query in tree and transfer keys at or above query into upper.
+# Reserve for the exact number of residents that cross between the two arenas.
+proc btree_split_off<K:ord,V> in tree:BTreeMap<K,V> query:ref<K> upper?:BTreeMap<K,V> ok = upper err =
+  locals view:ref<BTreeMap<K,V>> small:BTreeMap<K,V> count:word high_side:word
+  ref.local view tree
+  call tree_split_count<K,V> view query count high_side else close_view
+  drop view
+  eq count 0 -> empty reserve
+empty:
+  call tree_empty<K,V> small else refused
+  jump partition
+reserve:
+  call btree_init<K,V> small count else refused
+  call tree_collect_split<K,V> tree small count high_side else release
+partition:
+  eq high_side 0 -> lower upper_ready
+lower:
+  move tree upper
+  move small tree
+  return ok
+upper_ready:
+  move small upper
+  return ok
+release:
+  call btree_release_empty<K,V> small -> refused release
+close_view:
+  drop view
+refused:
   return err
 end

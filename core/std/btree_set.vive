@@ -1207,3 +1207,15 @@ refused:
   pack scan inner
   return err
 end
+
+proc btree_set_split_off<K:ord> in set:BTreeSet<K> query:ref<K> upper?:BTreeSet<K> ok = upper err =
+  locals map:BTreeMap<K,word> high:BTreeMap<K,word>
+  unpack set map
+  call btree_split_off<K,word> map query high else refused
+  pack upper high
+  pack set map
+  return ok
+refused:
+  pack set map
+  return err
+end

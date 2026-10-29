@@ -165,6 +165,37 @@ pub extern "C" fn run_stock_entry(n:u64,mode:u64,out:&mut u64)->bool {
 }
 
 #[cfg(not(vive_clock))]
+fn split_off(n: u64, q: u64, shape: u64, reverse: u64, map: bool) -> u64 {
+    let ranks = (0..n).map(|i| 2 * match shape {
+        0 => i,
+        1 => n - i - 1,
+        _ => (31 * i + 17) % n,
+    } + 1);
+    let query = Scheduled::new(q, 3_000_000);
+    let mut h = 7;
+    if map {
+        let mut low = BTreeMap::new();
+        for r in ranks { assert!(low.insert(Scheduled::new(r, 1_000_000), Scheduled::new(r, 2_000_000)).is_none()); }
+        let high = low.split_off(&query);
+        query.finish(&mut h);
+        let (first, second) = if reverse == 0 { (low, high) } else { (high, low) };
+        for (k, v) in first { k.finish(&mut h); v.finish(&mut h); }
+        fold(&mut h, 0xfeed);
+        for (k, v) in second { k.finish(&mut h); v.finish(&mut h); }
+    } else {
+        let mut low = BTreeSet::new();
+        for r in ranks { assert!(low.insert(Scheduled::new(r, 1_000_000))); }
+        let high = low.split_off(&query);
+        query.finish(&mut h);
+        let (first, second) = if reverse == 0 { (low, high) } else { (high, low) };
+        for k in first { k.finish(&mut h); }
+        fold(&mut h, 0xfeed);
+        for k in second { k.finish(&mut h); }
+    }
+    h
+}
+
+#[cfg(not(vive_clock))]
 fn main() {
     let kind = std::env::args().nth(1).unwrap();
     for line in io::stdin().lock().lines() {
@@ -175,6 +206,7 @@ fn main() {
         println!("{}", match kind.as_str() {
             "map" => map(n,q),
             "set" => set(n,q),
+            "split-map" | "split-set" => split_off(n,q,fields.next().unwrap(),fields.next().unwrap(),kind == "split-map"),
             "recover" => recovered(n,q,fields.next().unwrap(),fields.next().unwrap(),visit_recover),
             "entry" => recovered(n,q,fields.next().unwrap(),fields.next().unwrap(),visit_entry),
             _ => unreachable!(),
