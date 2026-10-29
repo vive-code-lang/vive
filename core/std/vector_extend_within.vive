@@ -68,26 +68,29 @@ proc vector_extend_within_into_partial<T> in edit:VectorExtendWithin<T> vec?:Vec
   return ok
 end
 
-# Word copies have no observable Clone callback. Establish the initialized
-# destination first, then copy the original range through the checked buffer.
+# A pre-reserved tail admits one scalar append. When reserve grows the
+# backing, initialize the new words before copying the original range.
 proc vector_extend_words_within in vec:Vector<word> first:word stop:word ok = err =
-  locals edit:VectorExtendWithin<word> pos:word end:word dst:word count:word word:word
-  call vector_extend_from_within<word> vec first stop edit else refused
+  locals edit:VectorExtendWithin<word> pos:word end:word capacity:word dst:word count:word target:word word:word
+  buffer.capacity capacity vec
+  call vector_extend_from_within<word> vec first stop edit ?
   unpack edit vec pos end
   buffer.len dst vec
   sub count end pos
-  eq count 0 -> done fill
+  add target dst count
+  le target capacity -> spare fill
+spare:
+  buffer.extend_within vec pos end ?
+  return ok
 fill:
   set word 0
   buffer.put vec word else no_space
   sub count count 1
   eq count 0 -> copy fill
 copy:
-  buffer.copy_within vec pos end dst else refused
-done:
+  buffer.copy_within vec pos end dst ?
   return ok
 no_space:
   drop word
-refused:
   return err
 end

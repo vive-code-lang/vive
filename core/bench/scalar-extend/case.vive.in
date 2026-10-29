@@ -1,0 +1,46 @@
+import storage
+
+proc extend_case in input:bytes out:mutbytes n:word cap:word first:word stop:word result?:word ok = result err =
+  locals vec:buffer<@T@> item:@T@ i:word bits:word at:word length:word flag:word
+  buffer.init vec cap else failed
+  set i 0
+fill:
+  lt i n else extend
+  shl at i 3
+  bytes.read bits input at u64le else discard
+  @FROM_BITS@
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+extend:
+  buffer.extend_within vec first stop -> copied unchanged
+copied:
+  set flag 1
+  jump drain
+unchanged:
+  set flag 0
+drain:
+  buffer.len length vec
+  set i length
+pop:
+  eq i 0 -> done take
+take:
+  buffer.take vec item else discard
+  @TO_BITS@
+  drop item
+  sub i i 1
+  shl at i 3
+  bytes.write out at u64le bits else discard
+  jump pop
+done:
+  drop vec
+  shl result length 1
+  or result result flag
+  return ok
+bad_item:
+  drop item
+discard:
+  drop vec
+failed:
+  return err
+end

@@ -417,6 +417,9 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
   | .copyWithin i first stop dest =>
     let elem := e.layout.ctype (← elemType e i)
     return cond (s!"vv_buffer_copy_within(&{r i}, {a first}, {a stop}, {a dest}, sizeof({elem}))") yes no
+  | .extendWithin i first stop =>
+    let elem := e.layout.ctype (← elemType e i)
+    return cond (s!"vv_buffer_extend_within(&{r i}, {a first}, {a stop}, sizeof({elem}))") yes no
   | .releaseEmpty i =>
     let free ← match ← e.typeAt i with
       | .buf elem => pure (e.layout.storeFree elem false ("&" ++ r i))

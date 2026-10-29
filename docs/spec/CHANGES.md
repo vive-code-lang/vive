@@ -10,6 +10,10 @@ The Core declaration command distinguishes rejected source (65), file or import 
 
 Core VC-007 admits a checked move of occupied cells within one sparse backing. Wrapped deques use it after exact reservation to relocate their shorter run while retaining every resident. The operation accepts overlap, refuses a hole in its source or a new occupied destination, and preserves storage on refusal. Its exclusive input follows the existing resident-loan rule. [Core storage](../../core/spec/SPEC.md#vc-007)
 
+## Reserved scalar buffer append
+
+Core providers can append an original half-open scalar range into the reserved tail of the same buffer with `buffer.extend_within`. A checked refusal preserves the original buffer. Bounds count elements, including for floating-point values whose NaN payloads must survive the copy. The checker excludes aggregates, owners and a buffer with outstanding resident loans. The Surface provider interface can call this Core operation through its existing checked procedure boundary. [Core VC-007](../../core/spec/SPEC.md#scalar-buffer-extend) · [Surface VC-007](../../surface/spec/SPEC.md#vc-007) · [Positive example](../../core/spec/examples/storage-scalar-extend.vive) · [Owner rejection](../../core/spec/examples/storage-extend-owner.vive)
+
 ## 0.1-draft.60 - contract revision 59
 
 Surface S-OWNER-011 admits explicit checked incoming roles and terminal handler
@@ -1212,3 +1216,5 @@ Interface review at `3faf84c28a2449b99ab4c7b87533b4c60abb44b5`: Reviewed scalar-
 Interface review at `7a90987238c92fe0d714c2070837fa61582914bf`: Reviewed named borrowed-byte fields and their query metadata, per-access failure and partial writes, and declaration exit statuses for invalid source, I/O and usage.
 
 Interface review at `b9d273991e69f3c307e144d79efaef5382f2a937`: Reviewed the exclusive sparse move, its ordered original residents on overlap, refusal frame, and wrapped deque admission on public exact reserve.
+
+Interface review at `9f94e81e9ab9fef176f068d5836530890629f6c1`: Reviewed the checked scalar append and both word-vector capacity paths on the current public compiler. The operation excludes affine or borrowed elements and preserves the original frame and allocator on refusal.

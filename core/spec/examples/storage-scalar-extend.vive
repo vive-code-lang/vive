@@ -1,0 +1,23 @@
+import storage
+
+proc main in result?:word ok result err -
+  locals values:buffer<word> item:word len:word
+  buffer.init values 4 ?
+  set item 7
+  buffer.put values item else failed
+  set item 23
+  buffer.put values item else failed
+  buffer.extend_within values 1 2 else failed
+  buffer.extend_within values 0 2 -> failed inspect
+inspect:
+  buffer.extend_within values 3 3 else failed
+  buffer.len len values
+  buffer.take values item else failed
+  mul result len 100
+  add result result item
+  drop values
+  return ok
+failed:
+  drop values
+  return err
+end

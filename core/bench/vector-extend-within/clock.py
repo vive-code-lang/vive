@@ -14,6 +14,8 @@ out.mkdir(parents=True)
 contenders = list(roles[payload])
 if payload == "word":
     contenders.insert(2,"scalar")
+    if (products/payload/"cpp-matched/ordinary").is_file():
+        contenders.insert(1,"cpp-matched")
 controls, bindings, subjects = [], [], {}
 all_digests = json.loads((products/"controls.json").read_text())[payload]
 
@@ -38,10 +40,11 @@ for role in contenders:
                    if line.endswith(" T within_work")}
         (timed/"cost.o").write_bytes(subprocess.check_output(["ar","p",obj,member]))
         libs = ["-ldl","-lm","-lpthread"]
-    elif role == "cpp":
+    elif role in ("cpp","cpp-matched"):
         linker = cxx
         opts = ["-DOWNED"] if payload == "owner" else []
-        run([cxx,*flags,*opts,"-DWITHIN_CLOCK","-std=c++20","-c",here/"cost.cpp","-o",obj])
+        source=here.parent/"scalar-extend/matched.cpp" if role=="cpp-matched" else here/"cost.cpp"
+        run([cxx,*flags,*opts,"-DWITHIN_CLOCK","-std=c++20","-c",source,"-o",obj])
     else:
         src, hits = re.subn(r"if \((within_work\([^\n]+?\))\) goto (L\d+); goto (L\d+);",
             r"{ within_start(); bool ok = \1; within_stop(); if (ok) goto \2; goto \3; }",

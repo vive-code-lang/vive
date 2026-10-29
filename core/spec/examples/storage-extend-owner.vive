@@ -1,0 +1,6 @@
+import storage
+
+proc duplicate in owners:buffer<owner> ok = err =
+  buffer.extend_within owners 0 1 ?
+  return ok
+end
