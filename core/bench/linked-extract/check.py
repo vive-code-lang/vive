@@ -86,7 +86,7 @@ for index, (case, row, expected) in enumerate(zip(fail_cases, denied, fail_expec
 (out/"reference.tsv").write_text(tape(references))
 reference = run(["lean","--run",here/"Reference.lean",src,out/"reference.tsv"]).strip()
 
-body = src.read_text().replace("../../std/linked_list.vive",str(here.parents[1]/"std/linked_list.vive"))
+body = src.read_text().replace("../../std/linked_list.vive",os.path.relpath(here.parents[1]/"std/linked_list.vive", out))
 refusals = {}
 for name, text, reason in (
     ("lost-ticket", body.replace("  call mutate item visited", "  drop item\n  call mutate item visited"), "disposer"),
