@@ -1,5 +1,5 @@
 #[no_mangle]
-pub unsafe extern "C" fn sort_case(n:u64,cut:u64,half:u64,shape:u64,out:*mut u64)->bool {
+pub unsafe extern "C" fn vive_sort_case(n:u64,cut:u64,half:u64,shape:u64,out:*mut u64)->bool {
     let mut values:Vec<u64>=(0..n).map(|i| match shape {0=>i,1=>n-i,_=>(i*11939+17)%97}).collect();
     if cut>n {return false;}
     let (left,right)=values.split_at_mut(cut as usize);

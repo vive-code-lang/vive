@@ -16,7 +16,7 @@ def qualify(issuer,out):
     cases=[(n,cut,side,shape) for n in (0,1,2,7,15,16,17,31,32,33,97,128,257,4096,65536) for cut in sorted({0,1,n//2,n,n+1}) for side in (0,1) for shape in (0,1,2)]
     data=''.join(' '.join(map(str,r))+'\n' for r in cases);(out/'cases.tsv').write_text(data);refs=[]
     for direction in ('ascending','descending'):
-        entry='words_'+direction;unit=out/(entry+'.c');unit.write_text(run([bind/'nativeC','export',src,entry,'sort_case']))
+        entry='words_'+direction;unit=out/(entry+'.c');unit.write_text(run([bind/'nativeC','export',src,entry,'vive_sort_case']))
         lib=out/(entry+'.a');features=['--cfg','descending'] if direction=='descending' else []
         run([rust,'--edition=2021','--crate-type=staticlib','-Copt-level=3','-Ctarget-cpu=x86-64-v3','-Cpanic=abort',*features,HERE/'stock.rs','-o',lib]);stock=out/(entry+'-stock')
         run([cc,'-std=c11','-O3','-march=x86-64-v3','-DPROFILE',HERE/'word_host.c',lib,'-lm','-ldl','-pthread','-o',stock]);gold=run([stock],data);(out/(entry+'-stock.tsv')).write_text(gold)
