@@ -1,5 +1,6 @@
 import png_file_samples.vive
 import png_encode_filter.vive
+import ../../core/std/crc32_step.vive
 
 # Full image for pass zero. The Adam7 entries encode x0, y0, log2(dx), log2(dy).
 private table png_encode_grid u16
@@ -73,23 +74,6 @@ proc png_encode_pass in w:word h:word layout:word pass:word rows?:word rowbytes?
   return ok
 end
 
-private proc png_encode_crc_entry in value:word ok = err =
-  tabulate u32 256
-  locals bit:word n:word
-  set n 8
-next:
-  and bit value 1
-  shr value value 1
-  eq bit 0 -> advance polynomial
-polynomial:
-  xor value value 0xedb88320
-advance:
-  sub n n 1
-  lt 0 n -> next done
-done:
-  return ok
-end
-
 # The payload is already at offset eight. Frame its type, length and CRC in
 # place, so a compressor can fill the IDAT payload directly.
 proc png_encode_chunk in chunk:mutbytes kind:word size:word written?:word ok = written err =
@@ -107,7 +91,7 @@ next:
   bytes.load byte chunk i ?
   xor entry crc byte
   and entry entry 255
-  call png_encode_crc_entry entry ?
+  call crc32_ieee_step8 entry ?
   shr crc crc 8
   xor crc crc entry
   add i i 1

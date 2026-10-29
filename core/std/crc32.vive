@@ -1,21 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
-
-private proc crc32_ieee_byte in value:word ok = err =
-  tabulate u32 256
-  locals bit:word rounds:word
-  set rounds 8
-loop:
-  and bit value 1
-  shr value value 1
-  eq bit 0 -> advance feedback
-feedback:
-  xor value value 0xedb88320
-advance:
-  sub rounds rounds 1
-  eq rounds 0 -> done loop
-done: return ok
-end
+import crc32_step.vive
 
 # Continue a reflected IEEE CRC32. The caller chooses initial/final XOR values.
 proc crc32_ieee_update in src:bytes crc:word ok = err =
@@ -29,7 +13,7 @@ next:
   bytes.load octet src at ?
   xor index crc octet
   and index index 255
-  call crc32_ieee_byte index ?
+  call crc32_ieee_step8 index ?
   shr crc crc 8
   xor crc crc index
   add at at 1
