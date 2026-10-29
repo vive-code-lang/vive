@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "whole-operation-staged-control-frozen",
-    "summary": "D58/C57 published at79a79d79; next staged whole-client corpus is frozen before its implementation. Both original source refusals remain.",
+    "status": "whole-operation-stages-qualified",
+    "summary": "D58/C57 is published. Both explicit staged routes and Core independent handler control qualify; next complete source accounting and one lexical client experiment. Original unsupported whole-source forms still reject.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -303,9 +303,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Implement and qualify the frozen eight-case staged hand-Core driver; then substitute actual generated Surface units",
-      "Exercise real roles/labels with Core review; preserve both original whole-client refusals",
-      "Compare complete generated Surface-unit/Core client and context cost before choosing broader syntax"
+      "Count complete staged clients, caller adapters, handlers and context; do not claim a whole-Surface or whole-agent win",
+      "Freeze independent lexical-client inputs, outcomes and misuse expectations before a private prototype",
+      "Coordinate exact explicit incoming-role and branch-handler contracts with Core; keep shared references with their owner"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -324,7 +324,7 @@
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48
     },
-    "incoming_reconciliation": "D57/C56 atcc1dad12 merged; reviewed64c40a5e inventory preserved. All new public gates qualify against its Core source.",
+    "incoming_reconciliation": "Fresh tools at 3ac27ee9 include Core checker/native changes through fe576dfb. Fourteen actual receiver replays preserve normalized receipts except pins. Core retains paired references and reviewed64c40a5e inventory; no automatic source-lock refresh.",
     "selection_qualification": {
       "source": "a2d104185486afcabb5f4b09de73e62f33d141a2",
       "report": "docs/spec/results/surface-query-selection.json",
@@ -674,10 +674,33 @@
     "staged_whole_client": {
       "guide": "surface/tests/operations/whole_read/staged/README.md",
       "corpus": "surface/tests/operations/whole_read/staged/cases.json",
-      "status": "frozen-before-implementation",
+      "status": "both-staged-routes-qualified",
       "cases": 8,
       "policy_controls": 2,
-      "native_execution": false
+      "native_execution": true,
+      "hand_core_source_and_tools": "e9a4ddda",
+      "surface_units_source_and_tools": "c9c6c975",
+      "reconciled_source_and_tools": "3ac27ee9",
+      "reconciliation": "docs/research/results/operation-stages-reconciled.json",
+      "core_report": "docs/research/results/staged-whole-read-core.json",
+      "surface_units_report": "docs/research/results/staged-whole-read-surface-units.json",
+      "reference_observations_per_route": 8,
+      "native_observations_per_route": 48,
+      "policy_reference_observations_per_route": 16,
+      "policy_native_observations_per_route": 48,
+      "misuse_refusals_per_route": 3,
+      "single_composed_surface_program": false,
+      "peer_control": "core/bench/resource/read-continuations/README.md",
+      "peer_replay": "docs/research/results/core-read-continuations-replayed.json",
+      "limits": "Finite scripted provider; exact branch frames observed before cleanup. No stored linear sum, physical completion guarantee, or whole-agent token gate.",
+      "public_source_boundary_report": "docs/research/results/operation-composition-public-boundaries.json"
+    },
+    "current_validation": {
+      "full_unit_tests": 587,
+      "additional_replay_tests": 2,
+      "paired_static": "passed",
+      "source_and_tools": "3ac27ee9",
+      "no_reader_changes": true
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

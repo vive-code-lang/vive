@@ -22,10 +22,11 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**Bounded nested admission is qualified. Continue with the staged whole-client
-holdout; this checkpoint is not a stopping instruction.**
+**Bounded nested admission and staged whole-client execution are qualified.
+Continue with complete accounting and one lexical client experiment; this
+checkpoint is not a stopping instruction.**
 
-Implementation `345647e9` and evidence `9b76b8be` prepare D58/C57. Normal CLI
+Implementation `345647e9` and evidence `9b76b8be` underpin published D58/C57. Normal CLI
 source/context/emission passes seven cases plus the original five positives,
 26 source refusals and 18 module refusals. Independent receivers retain 79
 Reference/483 native observations and 124/128 policy controls. Provider edits
@@ -35,8 +36,9 @@ All 583 tests, paired static
 checks and 16 reader theme/viewport checks pass. Core's D57 exact-descriptor
 rules and reviewed `64c40a5e` inventory remain intact.
 
-Core handed back shared specs/atlas at `cc1dad12` for this edition. Publication79a79d79 and board receipt1565232078747082864 are complete.
-Shared paths are handed back to Core; do not edit them without a new handback. Preserve source/tool pins; this
+Core handed back shared specs/atlas at `cc1dad12` for that edition, published at
+`79a79d79`. Shared paths are now back with Core; do not edit or rebuild them
+without a new handback. Preserve source/tool pins; this
 Surface change needs no Core source-lock refresh. No general owning host path,
 first-class linear-frame sum or physical adapter was added.
 
@@ -50,11 +52,30 @@ Core confirmed both [whole-operation](../docs/research/operation-composition.md)
 refusals should stand. A later acknowledgement needs an explicit staged-call
 input; heterogeneous live resource frames cannot rejoin before their obligations
 agree. Current Core has no general stored linear-frame sum or captured region.
-The [eight-case staged corpus](tests/operations/whole_read/staged/README.md) is
-now frozen before its implementation. Qualify a hand-Core driver, then separately
-generated Surface units with the same observations. Core offered
-to exercise its actual roles/labels. Diagnostic replay at `ad5db659` identifies
-typed differences and the earlier return. No whole-client outcome has run.
+The [eight-case staged corpus](tests/operations/whole_read/staged/README.md) was
+frozen before implementation. Its hand-Core route at `e9a4ddda` and actual normal
+Surface-unit route at `c9c6c975` now agree on all eight Reference/48 native and
+16/48 policy observations. Three misuses reject in Core check and native export.
+The original single-Surface-source forms still reject through normal CLI at
+`4ae2c4a5`; a Core driver linking three Surface units is not one composed Surface
+program. Core's independently authored four-handler control is public at
+`1aace7b9` and provides a baseline for the next lexical client.
+
+Incoming Core checker/native changes through `fe576dfb` were rebuilt before
+fresh qualification at `3ac27ee9`. Both staged routes, all eleven D58 receivers
+and the whole-source refusals match every normalized receipt apart from pins;
+see [reconciliation](../docs/research/results/operation-stages-reconciled.json).
+Core's control also passes locally: 20 ordinary/20 allocation-denied inputs in
+Reference, Clang 18 O2 and fatal ASan/UBSan, with actual live-handler observations
+and machine custody witnesses. All 587 existing tests and paired static checks
+pass; two additional retained-replay tests pass. Earlier receipts keep their
+original revisions. Preserve reviewed `64c40a5e` metadata until Core's deliberate
+interface review, rather than automatically refreshing it after a merge.
+
+Next measure the complete staged source inventory, then freeze independent
+single-client expectations before implementing broader syntax. Explicit later
+inputs and separate branch handlers are the leading experiment; do not silently
+change the existing initial-outcome return rules or add automatic duty cleanup.
 
 Continue improving complete source/context cost beyond local 2x examples.
 Aggregate and whole-agent gates remain open; paid authoring trials stay stopped.

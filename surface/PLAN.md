@@ -39,17 +39,23 @@ output does not certify unchanged meaning. Recorded scoped source factors are
 form still misses the floor; common context greatly reduces savings. These are
 older source measurements, not a new whole-agent result from this qualification.
 
-The immediate step is a staged useful client and complete source/context cost
-comparison. Preserve every refusal, source map, private boundary, allocation
-denial, full-width generation and wrong-policy control while extending it.
+The staged useful client is qualified in both hand-Core and generated
+Surface-unit forms. Matching tools at `3ac27ee9` preserve its eight Reference/48
+native observations and 16/48 policy observations, plus all eleven D58 nested
+receivers. Next compare complete source/context cost and prototype one lexical
+client with explicit incoming roles and distinct branch handling. Preserve every
+refusal, source map, private boundary, allocation denial, full-width generation
+and wrong-policy control while extending it.
 
 In parallel, the [complete operation holdout](../docs/research/operation-composition.md)
-freezes the next useful client's four resource outcomes. Actual query/refusal
-receipts separate missing later inputs from unequal outer live frames; they do
-not execute that whole client. Core confirms that later acknowledgements must
-be explicit later-call inputs and heterogeneous resource frames must stay on
-separate paths. First qualify an explicit staged Core/Surface-unit driver; then
-evaluate lexical operation statements or linear alternatives with Core. Include every wrapper and handling path in the next cost comparison.
+preserves the useful client's four resource outcomes. Actual normal CLI refusals
+separate missing later inputs from unequal outer live frames; the original
+single-source forms remain unsupported. The staged drivers and Core's independent
+four-handler control execute those outcomes without merging live obligations.
+Later acknowledgements remain explicit inputs, and distinct frames stay on
+separate paths until handlers make them compatible. Evaluate lexical operation
+statements against that qualified control before introducing stored alternatives.
+Include every wrapper, handler and context item in the next cost comparison.
 No stored anchored sum, implicit pending finalizer, parallel Surface syntax or
 physical quiescence is granted. Continue beyond local 2x wins; paid authoring
 trials remain stopped.
