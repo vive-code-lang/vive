@@ -1,0 +1,20 @@
+{
+  "status": "independent expectations frozen before the fresh-provider receiver",
+  "source": "module settlement; finish = core.close_ready() { fixture_pair() both { return (first:left, second:right); } }",
+  "helper": "proc fixture_pair in slot:slice<word> left?:word right?:word ok slot left right err slot left right\n  set left 7\n  set right 11\n  return ok\nend\n",
+  "order_edit": {"old": "left?:word right?:word", "new": "right?:word left?:word"},
+  "private_callees": ["fixture_ready", "decode_ack"],
+  "private_diagnostic": "S_TREE_BIND",
+  "result_fields": ["first", "second"],
+  "contract": {"entry": ["slot", "ready"], "ok": ["slot", "first", "second"], "err": ["slot"]},
+  "variants": [
+    {"id": "before", "reordered": false, "emission": "fresh", "helper_exit": "ok", "initial_exit": "ok", "words": [7, 11]},
+    {"id": "stale-unit", "reordered": true, "emission": "reuse-before", "helper_exit": "ok", "initial_exit": "ok", "words": [11, 7]},
+    {"id": "refreshed", "reordered": true, "emission": "fresh", "helper_exit": "ok", "initial_exit": "ok", "words": [7, 11]},
+    {"id": "child-refused", "reordered": true, "emission": "fresh", "helper_exit": "err", "initial_exit": "ok", "words": [7, 11]},
+    {"id": "initial-refused", "reordered": true, "emission": "fresh", "helper_exit": "ok", "initial_exit": "err", "words": [17, 29]}
+  ],
+  "reference_refusal_words": [],
+  "native_profiles": ["Clang O0", "Clang O2", "fatal ASan/UBSan"],
+  "limits": "Finite internal-module freshness control, not public admission or an ABI-stability promise. The stale emitted Core unit can remain type-correct after equal-typed provider formals swap; it must be observed as the wrong-value control, never called a valid regenerated client. No physical I/O, new issuer authority or host export is admitted."
+}
