@@ -108,7 +108,8 @@ theorem refusal_keeps_caller (program : Checked) (policy : RunPolicy) (f : Machi
     Machine.advance program policy f stack mem = .ok (.next { f with pc := no } stack mem) := by
   simp [Machine.advance, site, refused, bind, Except.bind, pure, Except.pure]
 
-private theorem unique_position {args : List Nat} {i j k : Nat} (once : args.count i = 1)
+/-- The single occurrence of an argument index determines its formal position. -/
+theorem unique_position {args : List Nat} {i j k : Nat} (once : args.count i = 1)
     (atJ : args[j]? = some i) (atK : args[k]? = some i) : j = k := by
   have absent {rest : List Nat} {p : Nat} (one : (i :: rest).count i = 1)
       (later : rest[p]? = some i) : False := by
