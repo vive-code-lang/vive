@@ -10,15 +10,17 @@ def validate(record, *, candidate=None):
     assert record['status']=='passed' and not record['working_changes']
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
     assert record['source_revision']==record['core_tools_built_from']
-    row_mode=candidate in ('row','row-branches')
-    branching=candidate=='row-branches'
+    scoped=candidate=='scoped-branches'
+    row_mode=candidate in ('row','row-branches','scoped-branches')
+    branching=candidate in ('row-branches','scoped-branches')
     variants=['baseline','permuted','wrong-values','refused']
     if candidate=='row':variants.append('crossing-rename')
     if branching:variants+=['child-refused','child-permuted','wrong-child-values']
     row_cases=json.loads((HERE.parent/'row/cases.json').read_text()) if row_mode else None
     if candidate:
-        assert candidate in ('named','membership','row','row-branches') and record['candidate']==candidate
-        assert record['scope']==('isolated canonical result row; public loader unchanged' if row_mode else
+        assert candidate in ('named','membership','row','row-branches','scoped-branches') and record['candidate']==candidate
+        assert record['scope']==('isolated provider-scoped result row; public loader unchanged' if scoped else
+                                 'isolated canonical result row; public loader unchanged' if row_mode else
                                  'isolated named-result compatibility candidate; public loader unchanged')
         assert set(record['derived_contracts'])==set(variants)
         for variant,value in record['derived_contracts'].items():

@@ -22,7 +22,7 @@ def main():
     parser.add_argument('--artifacts',type=Path,required=True)
     parser.add_argument('--lake',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
-    parser.add_argument('--candidate',choices=('named','membership','row','row-branches'),help='isolated repair probe; omit for the actual public loader control')
+    parser.add_argument('--candidate',choices=('named','membership','row','row-branches','scoped-branches'),help='isolated repair probe; omit for the actual public loader control')
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
@@ -32,8 +32,9 @@ def main():
             'surface/tests/results/Reference.lean','core']
     changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines();assert not changes
     corpus=json.loads((HERE/'cases.json').read_text())
-    row_mode=args.candidate in ('row','row-branches')
-    branching=args.candidate=='row-branches'
+    scoped=args.candidate=='scoped-branches'
+    row_mode=args.candidate in ('row','row-branches','scoped-branches')
+    branching=args.candidate in ('row-branches','scoped-branches')
     row_cases=json.loads((HERE.parent/'row/cases.json').read_text()) if row_mode else None
     variants=['baseline','permuted','wrong-values','refused']
     if args.candidate=='row':variants.append('crossing-rename')
@@ -45,6 +46,7 @@ def main():
         report.update(scope='isolated named-result compatibility candidate; public loader unchanged',
                       candidate=args.candidate,derived_contracts={})
     if row_mode:report['scope']='isolated canonical result row; public loader unchanged'
+    if scoped:report['scope']='isolated provider-scoped result row; public loader unchanged'
 
     def expectation(variant, *, reference=False):
         if variant=='refused':return corpus['reference_refusal' if reference else 'ordinary_refusal']
@@ -79,6 +81,9 @@ def main():
             named=json.loads((HERE.parent/'named/cases.json').read_text())
             original=named['positive']['source']
         if row_mode:original=row_cases['distinct_branches']['source'] if branching else row_cases['source']
+        if scoped:
+            assert original.count('core.fixture_choice()')==1
+            original=original.replace('core.fixture_choice()', 'fixture_choice()')
         for variant in variants:
             directory=out/variant;directory.mkdir();path=directory/'protocol.vive'
             candidate=original;provider=base
@@ -116,7 +121,7 @@ def main():
                 interface=json.loads(run(variant+'-provider-query',[ROOT/'surface/vive','core-api',path,
                     '--core-query','compiled','--lake',lake]))
                 unit=probe(candidate,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive',
-                           result_mode='canonical-row' if row_mode else 'named')
+                           result_mode='scoped-row' if scoped else 'canonical-row' if row_mode else 'named')
                 emitted,mappings=unit.emit();client.write_text(emitted)
                 (directory/'source-map.json').write_text(json.dumps(mappings,indent=2)+'\n')
                 report['derived_contracts'][variant]={edge:list(unit.plan.boundary.roles(edge)) for edge in ('entry','ok','err')}
