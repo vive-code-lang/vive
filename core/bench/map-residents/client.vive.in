@@ -1,0 +1,78 @@
+import storage
+
+resource Duty payload:owner
+
+private proc make_duty in tag:word duty?:Duty ok = duty err =
+  locals data:owner tail:word
+  xor tail tag 90
+  owner.from data tag tail ?
+  pack duty data
+  return ok
+end
+
+private proc discard_duty in item:Duty ok - err -
+  locals data:owner
+  unpack item data
+  drop data
+  return ok
+end
+
+# EDIT_PAIR
+
+proc visit_pair in mask:word replace:word result?:word ok = result err =
+  locals cells:slots<Duty> item:Duty data:owner i:word bit:word tag:word seen?:word total:word good:word
+  set total 0
+  set i 0
+  slots.init cells 8 else refused
+fill:
+  lt i 8 else edit
+  shl bit 1 i
+  and bit bit mask
+  eq bit 0 -> next make
+make:
+  add tag i 10
+  call make_duty tag item else failed
+put: slots.put cells i item else put
+next:
+  add i i 1
+  jump fill
+edit:
+  eq replace 0 -> swap replace_value
+swap:
+  call swap_pair cells seen -> edited failed
+replace_value:
+  call replace_pair cells seen -> edited failed
+edited:
+  set good 1
+  jump scan
+failed:
+  set good 0
+  set seen 0
+scan:
+  set i 0
+drain:
+  slots.find i cells i 8
+  slots.take cells i item else empty
+  unpack item data
+  owner.load tag data 0 else malformed
+  mul total total 257
+  add total total i
+  add total total tag
+  drop data
+  add i i 1
+  jump drain
+malformed:
+  drop data
+  set good 0
+  add i i 1
+  jump drain
+empty:
+  slots.release_empty cells else scan
+  eq good 0 -> refused done
+done:
+  mul total total 257
+  add result total seen
+  return ok
+refused:
+  return err
+end

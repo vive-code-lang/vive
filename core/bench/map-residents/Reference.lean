@@ -34,6 +34,32 @@ theorem restore_resident (n : Nat) (cells : Array (Option Value)) (index : UInt6
   have count : n-1+1 = n := by omega
   simp [runOp, frame, readIndexed, readArg, liveAt, inside, count, bind, Except.bind, pure, Except.pure]
 
+private theorem put_in_hole (n : Nat) (cells : Array (Option Value)) (index : UInt64) (value : Value)
+    (empty : cells[index.toNat]? = some none) :
+    runOp policy (frame n cells (some value) index) mem (.sput 0 (.reg 2) 1) =
+      .ok ⟨true,frame (n+1) (cells.set! index.toNat (some value)) none index,mem⟩ := by
+  simp [runOp, frame, readIndexed, readArg, liveAt, empty, bind, Except.bind, pure, Except.pure]
+
+/-- On the two-cell lowering the checked restore's retry edge is unreachable.
+    Settling the second slot cannot fill the first slot's logical vacancy. -/
+theorem restore_two (cells : Array (Option Value)) (n : Nat) (i j : UInt64) (x y : Value)
+    (first : i.toNat < cells.size) (second : j.toNat < cells.size)
+    (apart : i.toNat ≠ j.toNat) (count : 2 ≤ n) :
+    let holes := (cells.set! i.toNat none).set! j.toNat none
+    let once := holes.set! j.toNat (some x)
+    runOp policy (frame (n-2) holes (some x) j) mem (.sput 0 (.reg 2) 1) =
+      .ok ⟨true,frame (n-2+1) once none j,mem⟩ ∧
+    runOp policy (frame (n-2+1) once (some y) i) mem (.sput 0 (.reg 2) 1) =
+      .ok ⟨true,frame n (once.set! i.toNat (some y)) none i,mem⟩ := by
+  dsimp only
+  constructor
+  · apply put_in_hole
+    simp [Array.set!_eq_setIfInBounds,second]
+  · have total : n-2+1+1 = n := by omega
+    rw [← total]
+    apply put_in_hole
+    simp [Array.set!_eq_setIfInBounds, first, Ne.symm apart]
+
 /-- The native candidate may keep a cell in place only while its owner is
     hidden. The two logical states differ observably at every occupied index. -/
 theorem resident_is_present (n : Nat) (cells : Array (Option Value)) (index : UInt64) (v : Value)
@@ -71,6 +97,7 @@ end Vive.Values.MapResidents
 #print axioms Vive.Values.MapResidents.take_resident
 #print axioms Vive.Values.MapResidents.open_is_vacant
 #print axioms Vive.Values.MapResidents.restore_resident
+#print axioms Vive.Values.MapResidents.restore_two
 #print axioms Vive.Values.MapResidents.resident_is_present
 
 def main : IO Unit := do
