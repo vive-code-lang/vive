@@ -82,4 +82,19 @@ def PreparedTables.words (tables : PreparedTables) (p : Checked) (name : String)
   -- Calls and explicit faults can name the caller's actual specialization.
   tabulateWords p name spec.count spec.width.bits
 
+structure TableResults (α : Type) where
+  private entries : Thunk (Std.HashMap (String × String) (Thunk (Option α)))
+
+/-- Share a derived value only when the batch has a successful, unambiguous
+    initializer. A missing result leaves the specialization's diagnostics intact. -/
+def PreparedTables.mapSuccess (tables : PreparedTables) (f : Array UInt64 → α) : TableResults α :=
+  ⟨Thunk.mk fun _ => tables.entries.filterMap fun _ entry => do
+    let values ← entry
+    return Thunk.mk fun _ => do
+      let .ok words ← values.get | none
+      return f words⟩
+
+def TableResults.find? (results : TableResults α) (spec : TableSpec) : Option α :=
+  results.entries.get[(spec.location,spec.sourceName)]?.bind fun cached => cached.get
+
 end Vive.Values

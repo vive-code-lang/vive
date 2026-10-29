@@ -22,6 +22,10 @@ import Vive.Values.Optimize.FiniteFma
 /-! Assemble the plans used to render each specialized worker. -/
 namespace Vive.Values.Native
 
+structure FoldSymbols where
+  products : String
+  lane : String
+
 structure Emitter where
   layout : Layout
   names : List String
@@ -42,6 +46,8 @@ structure Emitter where
   boundedCopies : List (BoundedCopy.Site proc) := []
   structuredLoops : List (StructuredLoop.Loop proc) := []
   copySymbol : String := layout.namePrefix ++ "copy_bounded"
+  foldSymbols : Thunk FoldSymbols := Thunk.mk fun _ =>
+    ⟨layout.namePrefix ++ "fold_products",layout.namePrefix ++ "fold_lane"⟩
   remaining : Remaining.Plan proc := []
   fixedBytes : FixedBytes.Plan proc := []
   fixedGroups : List (FixedGroups.Preflight.Field proc) := []
@@ -57,12 +63,14 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment admittedByteLoans : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan) : List Emitter :=
   let direct := CallBounds.directCalls workers
   let foreigns := p.procs.filterMap (·.decl.foreignSymbol)
-  let copySymbol := Id.run do
-    let mut name := layout.namePrefix ++ "copy_bounded"
+  let helper := fun suffix => Id.run do
+    let mut name := layout.namePrefix ++ suffix
     for _ in foreigns do
       if !foreigns.contains name then break
       name := name ++ "_"
     return name
+  let copySymbol := helper "copy_bounded"
+  let foldSymbols := Thunk.mk fun _ => FoldSymbols.mk (helper "fold_products") (helper "fold_lane")
   let finite := if fpEnvironment && admittedByteLoans then FiniteFma.build p inputsByName else {}
   let eligible := finite.rows.filter fun row => workers.any fun w =>
     w.proc.decl.name == row.name && w.ranges.guarded.isEmpty && w.stores.isNone &&
@@ -91,7 +99,7 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
        narrowWords := if arity then narrow else [],
        lowWords := storage, recordFields := if joined then [] else RecordFields.plans p w.proc low,
        strips := StripLoop.select w.proc low,
-       boundedCopies := BoundedCopy.select w.proc, copySymbol,
+       boundedCopies := BoundedCopy.select w.proc, copySymbol, foldSymbols,
        structuredLoops := if joined then [] else StructuredLoop.select w.proc,
        cursors := if arity then cursors else [],
        vacancies := CursorVacancy.select w.proc } : Emitter)
