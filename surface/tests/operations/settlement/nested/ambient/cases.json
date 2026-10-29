@@ -169,5 +169,10 @@
   "invalid_provider": "fresh query must reject after a prior successful query",
   "same_path_requeries": true,
   "private_constructor_grant": false,
-  "limits": "One same-root read while Settled stays live, plus fresh metadata edits; no arbitrary root mutation or whole-program proof. Independent original receiver stays unchanged."
+  "limits": "One same-root read while Settled stays live, plus fresh metadata edits; no arbitrary root mutation or whole-program proof. Independent original receiver stays unchanged.",
+  "forced_refusal_profile": {
+    "change": "Replace only fixture_measure_root return ok with return err after slice.len; preserve its complete signature.",
+    "expected": "The original settlement cases and policy detections remain identical for hand-Core and internal-plan callers. Settled remains ambient across the actual refusal and is recycled or retired afterward.",
+    "basis": "Adds cross-module mandatory ambient custody plus forced refusal, beyond the existing same-origin decoder positive."
+  }
 }
