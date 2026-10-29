@@ -743,7 +743,9 @@ private def countedSpeed := "defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__
 
 private def Emitter.loopHeader (e : Emitter) (loop : StructuredLoop.Loop e.proc) (scalar : Statement) : Statement :=
   let test := e.arg (.reg loop.index) ++ " < " ++ e.arg (.lit loop.limit)
-  .target Target.clangX86Speed ("#pragma clang loop unroll_count(8)\nfor (; " ++ test ++ ";) {") scalar
+  -- A body can reset its counter. C11 permits some loops with nonconstant
+  -- controlling expressions to be assumed terminating.
+  .target Target.clangX86Speed ("#pragma clang loop unroll_count(8)\nfor (;;) {\nif (!(" ++ test ++ ")) break;") scalar
 
 private def loopBack (loop : StructuredLoop.Loop p) (scalar : Statement) : Statement :=
   .target Target.clangX86Speed ("continue;\n}\n" ++ go loop.finish) scalar

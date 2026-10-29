@@ -6,8 +6,16 @@
 
 bool vive_observe(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                   uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool vive_progress(uint64_t, uint64_t *);
 
-int main(void) {
+int main(int argc, char **argv) {
+    if (argc==2) {
+        uint64_t result;
+        puts("entered"); fflush(stdout);
+        assert(vive_progress(strcmp(argv[1],"stall")==0 ? 0 : UINT64_MAX, &result));
+        assert(result==23);
+        return 0;
+    }
     size_t cases=0, len;
     while (scanf("%zu",&len)==1) {
         uint8_t bytes[33];
