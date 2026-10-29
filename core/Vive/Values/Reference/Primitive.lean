@@ -493,6 +493,17 @@ theorem exchange_buffer_at (root : liveAt slots buf = .ok (.buffer cap cells))
   | none => rfl
   | some pair => cases pair; rfl
 
+/-- A buffer swap exchanges two initialized positions and uses no allocator
+    state. If either index is outside the backing, the original frame returns. -/
+theorem swap_buffer_at (root : liveAt slots buf = .ok (.buffer cap cells))
+    (leftAt : readArg slots left = .ok i) (rightAt : readArg slots right = .ok j) :
+    runOp policy slots mem (.swap buf left right) =
+      match IndexedBuffer.swap cells i.toNat j.toNat with
+      | none => .ok ⟨false, slots, mem⟩
+      | some updated => .ok ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩ := by
+  simp only [runOp,readBuffer,root,leftAt,rightAt,bind,pure,Except.bind,Except.pure]
+  cases IndexedBuffer.swap cells i.toNat j.toNat <;> rfl
+
 /-- Opening changes custody and metadata only. A refused position preserves
     the complete incoming frame and allocator state. -/
 theorem compactOpen_at (policy : RunPolicy) (slots : Slots) (mem : Memory)

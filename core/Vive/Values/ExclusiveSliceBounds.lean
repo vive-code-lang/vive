@@ -75,4 +75,17 @@ theorem swap_child_residents {first count i j size : UInt64} {cells : Array α}
   have nj : k ≠ (first+j).toNat := by omega
   simp only [updated, Array.getElem?_swap, if_neg (Ne.symm nj), if_neg (Ne.symm ni)]
 
+/-- The checked reference swap updates only the owning buffer. The two
+    translated positions remain in the child and other residents keep their values. -/
+theorem swap_child_at {first count i j size : UInt64}
+    (span : first.toNat + count.toNat ≤ size.toNat) (left : i < count) (right : j < count)
+    (root : liveAt slots buf = .ok (.buffer cap cells)) (length : cells.size = size.toNat) :
+    ∃ updated, runOp policy slots mem (.swap buf (.lit (first+i)) (.lit (first+j))) =
+      .ok ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩ ∧ updated.Perm cells ∧
+      ∀ k, k < first.toNat ∨ first.toNat + count.toNat ≤ k → updated[k]? = cells[k]? := by
+  obtain ⟨updated, step, perm, outside⟩ := swap_child_residents span left right length
+  refine ⟨updated, ?_, perm, outside⟩
+  rw [swap_buffer_at root (show readArg slots (.lit (first+i)) = .ok (first+i) from rfl)
+        (show readArg slots (.lit (first+j)) = .ok (first+j) from rfl), step]
+
 end Vive.Values.ExclusiveSlices

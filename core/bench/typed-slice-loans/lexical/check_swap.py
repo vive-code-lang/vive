@@ -28,6 +28,14 @@ source.write_text(base.read_text().replace("import owned_halves.vive",
     "\n".join("import "+os.path.relpath(p,out) for p in imports))
     + "\n" + (here / "swap_witness.vive.in").read_text())
 front = run([bins/"vive","check",source]).strip()
+negative = here / "shared_swap.vive"
+rejected = {}
+for name, args in (("check", [bins/"vive","check",negative]),
+                   ("export", [bins/"nativeC","export",negative,"wrong_swap","rejected"])):
+    proc = subprocess.run(args, text=True, capture_output=True)
+    assert proc.returncode == 1 and "expected an exclusive slice parameter" in proc.stderr
+    rejected[name] = proc.stderr.strip()
+(out/"rejections.json").write_text(json.dumps(rejected,indent=2)+"\n")
 (out/"unit.c").write_text(run([bins/"nativeC","export",source,"swap_witness","vive_shift"]))
 run([os.environ["CC"],"-O2","-std=c11","-fsanitize=address,undefined","-fno-sanitize-recover=all",
     "-I",core/"runtime","-I",out,core/"bench/vector-shifts/audit.c","-o",out/"fatal"])
