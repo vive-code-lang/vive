@@ -1,5 +1,9 @@
 # Specification changes
 
+## Candidate — reserved scalar buffer append
+
+Core providers can append an original half-open scalar range into the reserved tail of the same buffer with `buffer.extend_within`. A checked refusal preserves the original buffer. Bounds count elements, including for floating-point values whose NaN payloads must survive the copy. The checker excludes aggregates, owners and a buffer with outstanding resident loans. The Surface provider interface can call this Core operation through its existing checked procedure boundary. [Core VC-007](../../core/spec/SPEC.md#scalar-buffer-extend) · [Surface VC-007](../../surface/spec/SPEC.md#vc-007) · [Positive example](../../core/spec/examples/storage-scalar-extend.vive) · [Owner rejection](../../core/spec/examples/storage-extend-owner.vive)
+
 ## 0.1-draft.59 - contract revision 58
 
 Typed Core calls can pass quoted UTF-8 text or escaped bytes directly to an immutable byte parameter. A provider can keep a fixed pattern in its implementation and expose only the data and results its caller supplies. Mutable parameters and positions tied to a different byte descriptor keep their existing restrictions. Existing source needs no migration. Surface scalar-0 keeps its existing syntax and admission rules. [Core byte arguments](../../core/spec/SPEC.md#quoted-byte-arguments) · [Surface provider rule](../../surface/spec/SPEC.md#vc-005)
@@ -1166,3 +1170,5 @@ Interface review at `b728584090b75bf14b57a75e95706a3f4c767c56`: Reviewed typed s
 Interface review at `663bb0b055c181f122bf744cd512274d8dd772a4`: Reviewed the call checker and checked host bounds for a literal empty mutable window beside a whole parent, and checked scalar buffer copies from resolution through Reference and native execution.
 
 Interface review at `64c40a5e17967067126bb8143ea616497975cce9`: Reviewed immutable byte anchors, root identity on entry and both exits, and argument preparation for projected calls.
+
+Interface review at `9f94e81e9ab9fef176f068d5836530890629f6c1`: Reviewed the checked scalar append and both word-vector capacity paths on the current public compiler. The operation excludes affine or borrowed elements and preserves the original frame and allocator on refusal.

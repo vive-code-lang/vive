@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "71d5f7528d990368c4f5d6513cd1e76e2281f192",
+  "reviewed_commit": "9f94e81e9ab9fef176f068d5836530890629f6c1",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1003,5 +1003,5 @@
       "path": "core/bench/byte-inputs/host.c"
     }
   ],
-  "review_reason": "Reviewed quoted byte decoding, ordinary-call typing, literal backing in Reference, and native rendering after the instruction module split. The mutable-view and exact-descriptor rules retain their existing meanings."
+  "review_reason": "Reviewed the checked scalar append and both word-vector capacity paths on the current public compiler. The operation excludes affine or borrowed elements and preserves the original frame and allocator on refusal."
 }
