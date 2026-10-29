@@ -146,6 +146,18 @@ def Arm.tag : Arm → UInt8
   | .left => 0
   | .right => 1
 
+/-- A pure scalar product may initialize a spare machine word on its short
+arm. Selecting that arm never observes the second word. -/
+def observeWords (arm : Arm) (first second : UInt64) : Sum UInt64 (UInt64 × UInt64) :=
+  match arm with
+  | .left => .inl first
+  | .right => .inr (first, second)
+
+theorem initialize_spare_word (arm : Arm) (first second spare : UInt64) :
+    observeWords arm first (if arm = .right then second else spare) =
+      observeWords arm first second := by
+  cases arm <;> rfl
+
 /-- The active field is ghost information about what was last stored in
 the overlapping payload area. Only the tag is explicit in emitted C. -/
 structure Carrier (L R : Type) where
@@ -205,6 +217,7 @@ end Vive.InlineChoice
 #print axioms Vive.InlineChoice.fits_either
 #print axioms Vive.InlineChoice.scoped_alternative
 #print axioms Vive.InlineChoice.live_roots
+#print axioms Vive.InlineChoice.initialize_spare_word
 #print axioms Vive.InlineChoice.lowered_agrees
 
 def main : List String → IO Unit

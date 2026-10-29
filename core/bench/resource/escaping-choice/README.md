@@ -44,4 +44,6 @@ On the same x86-64 host the file-or-pair carrier occupies **24 bytes**, aligns t
 python3 bench/resource/escaping-choice/inline.py /tmp/vive-escaping-choice /tmp/vive-inline-choice
 ```
 
+The [matched table workload](cost/README.md) measures construction, reverse consumption and release against the ordinary Core library, Rust and C++. It also isolates the cost of filling a spare scalar word on a mixed branch.
+
 
