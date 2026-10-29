@@ -91,3 +91,42 @@ done:
   set out byte
   return ok
 end
+
+# A four-word lookup table can share its backing bytes with the running result.
+# Short views keep every write made before the first missing word.
+proc indexed_lanes in src:mutbytes count:word seed:word out?:word ok = out err =
+  locals i:word offset:word x:word total:word
+  set i 0
+  set total 0
+head: lt i count else done
+  add offset i seed
+  and offset offset 3
+  shl offset offset 66
+  bytes.read x src offset u32be ?
+  xor total total x
+  and x total 255
+  bytes.store src 0 x ?
+  add i i 1
+  jump head
+done:
+  set out total
+  return ok
+end
+
+proc lookup_sum in src:bytes count:word seed:word out?:word ok = out err =
+  locals i:word offset:word x:word total:word
+  set i 0
+  set total 0
+head: lt i count else done
+  add offset seed i
+  and offset offset 5
+  mul offset offset 3
+  add offset offset 1
+  bytes.read x src offset u16be ?
+  add total total x
+  add i i 1
+  jump head
+done:
+  set out total
+  return ok
+end

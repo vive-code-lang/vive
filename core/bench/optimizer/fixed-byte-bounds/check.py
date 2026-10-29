@@ -85,6 +85,30 @@ def word_cases():
                 after[1] = out = value
         yield "word_defined",original,mode,value,out,bytes(after)
 
+    for n, count, seed in itertools.product((0,3,4,7,8,11,12,15,16,17), (0,1,2,4,5), (0,1,2,3,MAX)):
+        original = rng.randbytes(n)
+        after = bytearray(original)
+        total = 0
+        for i in range(count):
+            offset = 4 * ((i + seed) & 3)
+            if offset + 4 > n:
+                total = None
+                break
+            total ^= int.from_bytes(after[offset:offset+4],"big")
+            after[0] = total & 255
+        yield "indexed_lanes",original,count,seed,total,bytes(after)
+
+    for n, count, seed in itertools.product((0,2,3,5,6,14,15,17,18), (0,1,2,4,8), (0,1,4,5,MAX)):
+        data = rng.randbytes(n)
+        total = 0
+        for i in range(count):
+            offset = 3 * ((seed + i) & 5) + 1
+            if offset + 2 > n:
+                total = None
+                break
+            total += int.from_bytes(data[offset:offset+2],"big")
+        yield "lookup_sum",data,count,seed,total,data
+
 def check(core,cc,work,source,rows):
     encode = lambda data: ",".join(map(str,data)) or "-"
     record = work/"cases"
