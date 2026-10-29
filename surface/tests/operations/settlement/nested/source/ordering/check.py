@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[6]
@@ -21,6 +22,7 @@ def main():
     parser.add_argument('--artifacts',type=Path,required=True)
     parser.add_argument('--lake',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
+    parser.add_argument('--candidate',choices=('named','membership'),help='isolated repair probe; omit for the actual public loader control')
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
@@ -33,6 +35,9 @@ def main():
     report=dict(status='running',source_revision=revision,core_tools_built_from=tools,
                 working_changes=changes,environment=ENVIRONMENT,commands=[],observations={},
                 scope='existing public role-membership return ordering; no positional candidate admission')
+    if args.candidate:
+        report.update(scope='isolated named-result compatibility candidate; public loader unchanged',
+                      candidate=args.candidate,derived_contracts={})
 
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
@@ -53,21 +58,39 @@ def main():
         run('clang-version',[cc,'--version'])
         base=(CORE/'bench/resource/owned-read/protocol.vive').read_text()
         original=(HERE/corpus['legacy_source']).read_text()
+        if args.candidate=='named':
+            named=json.loads((HERE.parent/'named/cases.json').read_text())
+            original=named['positive']['source']
         for variant in ('baseline','permuted','wrong-values','refused'):
             directory=out/variant;directory.mkdir();path=directory/'protocol.vive'
             candidate=original;provider=base
             if variant in ('permuted','wrong-values'):
-                edit=corpus['return_permutation' if variant=='permuted' else 'admitted_wrong_policy']
-                assert candidate.count(edit['old'])==1;candidate=candidate.replace(edit['old'],edit['new'])
+                if args.candidate=='named':
+                    candidate=(named['positive']['permuted'] if variant=='permuted' else
+                               original.replace('first:a, second:b','first:b, second:a'))
+                else:
+                    edit=corpus['return_permutation' if variant=='permuted' else 'admitted_wrong_policy']
+                    assert candidate.count(edit['old'])==1;candidate=candidate.replace(edit['old'],edit['new'])
             if variant=='refused':
                 start=provider.index('proc close_ready in');end=provider.index('\nend',start)
                 body=provider[start:end];assert body.count('  return ok')==1
                 provider=provider[:start]+body.replace('  return ok','  return err')+provider[end:]
             path.write_text(provider)
             source=directory/'legacy.vive';source.write_text(candidate);client=directory/'client.vive'
-            run(variant+'-surface',[ROOT/'surface/vive','emit-core-unit',source,'--entry','finish',
-                '--core-library',path,'--core-query','compiled','--lake',lake,'--output',client,
-                '--map',directory/'source-map.json'])
+            if args.candidate:
+                sys.path.insert(0,str(ROOT))
+                from surface.compiler.core_calls import CoreLibrary
+                from surface.compiler.operation_source import probe
+                interface=json.loads(run(variant+'-provider-query',[ROOT/'surface/vive','core-api',path,
+                    '--core-query','compiled','--lake',lake]))
+                unit=probe(candidate,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive')
+                emitted,mappings=unit.emit();client.write_text(emitted)
+                (directory/'source-map.json').write_text(json.dumps(mappings,indent=2)+'\n')
+                report['derived_contracts'][variant]={edge:list(unit.plan.boundary.roles(edge)) for edge in ('entry','ok','err')}
+            else:
+                run(variant+'-surface',[ROOT/'surface/vive','emit-core-unit',source,'--entry','finish',
+                    '--core-library',path,'--core-query','compiled','--lake',lake,'--output',client,
+                    '--map',directory/'source-map.json'])
             client.write_text(client.read_text()+'\n'+(HERE/'forward.vive.inc').read_text())
             path.write_text(provider+'\n'+(HERE/'driver.vive.inc').read_text())
             run(variant+'-check',[CORE/'.lake/build/bin/vive','check',path])

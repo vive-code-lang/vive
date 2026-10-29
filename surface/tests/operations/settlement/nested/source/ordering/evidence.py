@@ -6,11 +6,19 @@ from surface.tests.operations.retire.evidence import commands, passed
 from .check import HERE, PROFILES, ENVIRONMENT
 
 
-def validate(record):
+def validate(record, *, candidate=None):
     assert record['status']=='passed' and not record['working_changes']
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
     assert record['source_revision']==record['core_tools_built_from']
-    assert record['scope']=='existing public role-membership return ordering; no positional candidate admission'
+    if candidate:
+        assert candidate in ('named','membership') and record['candidate']==candidate
+        assert record['scope']=='isolated named-result compatibility candidate; public loader unchanged'
+        assert set(record['derived_contracts'])=={'baseline','permuted','wrong-values','refused'}
+        for value in record['derived_contracts'].values():
+            assert value==dict(entry=['slot','ready'],ok=['slot','first','second'],err=['slot'])
+    else:
+        assert 'candidate' not in record
+        assert record['scope']=='existing public role-membership return ordering; no positional candidate admission'
     assert record['environment']==ENVIRONMENT
     corpus=json.loads((HERE/'cases.json').read_text())
     receipts=commands(record,'label');wanted=set();observed=set()
@@ -22,12 +30,19 @@ def validate(record):
     assert 'clang version' in row('clang-version',[cc,'--version'])['stdout'].lower()
     for variant in ('baseline','permuted','wrong-values','refused'):
         directory='$RUNS/'+variant;path=directory+'/protocol.vive';client=directory+'/client.vive'
-        emission=row(variant+'-surface',['$VIVE_ROOT/surface/vive','emit-core-unit',directory+'/legacy.vive',
-            '--entry','finish','--core-library',path,'--core-query','compiled','--lake','$LAKE',
-            '--output',client,'--map',directory+'/source-map.json'])
-        # This route writes the requested source/map files and succeeds silently.
-        # Their actual admission and execution are checked by subsequent receipts.
-        assert emission['stdout']==''
+        if candidate:
+            query=row(variant+'-provider-query',['$VIVE_ROOT/surface/vive','core-api',path,
+                '--core-query','compiled','--lake','$LAKE'])
+            procs=json.loads(query['stdout'])['procedures']
+            close=next(p for p in procs if p['name']=='close_ready')
+            assert [(f['name'],f['entry'],f['ok'],f['err']) for f in close['formals']]==[
+                ('slot',True,True,True),('ready',True,False,False)]
+        else:
+            emission=row(variant+'-surface',['$VIVE_ROOT/surface/vive','emit-core-unit',directory+'/legacy.vive',
+                '--entry','finish','--core-library',path,'--core-query','compiled','--lake','$LAKE',
+                '--output',client,'--map',directory+'/source-map.json'])
+            # Public CLI writes source/map files; actual artifacts are admitted below.
+            assert emission['stdout']==''
         row(variant+'-check',['$VIVE_ROOT/core/.lake/build/bin/vive','check',path])
         label=variant+'-reference';observed.add(label)
         reference=row(label,['$LAKE','env','lean','--run','$VIVE_ROOT/surface/tests/results/Reference.lean',

@@ -25,7 +25,9 @@ def main():
     parser.add_argument('--ambient-refusal',action='store_true',help='force the read-only helper to take its declared err exit')
     parser.add_argument('--declared-results',action='store_true',help='qualify declared word order and exact transfer with the generation receiver')
     parser.add_argument('--source',choices=('inferred','explicit','generation','ambient'),help='parse an isolated experimental source candidate; public loader remains closed')
+    parser.add_argument('--named-results',action='store_true',help='qualify the explicit named-result repair instead of the positional control')
     args=parser.parse_args()
+    if args.named_results and not args.source: parser.error('--named-results requires --source')
     if args.ambient and args.generation: parser.error('--ambient and --generation are separate receivers')
     if args.ambient_refusal and not args.ambient: parser.error('--ambient-refusal requires --ambient')
     if args.declared_results and not (args.planned and args.generation):
@@ -49,7 +51,7 @@ def main():
         core_tools_built_from=tools,working_changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines(),
         commands=[],observations={})
     if args.declared_results: report['source_kind']='internal declared-word generation plan'
-    if args.source: report['source_kind']='experimental nested source: '+args.source
+    if args.source: report['source_kind']=('experimental named-result source: ' if args.named_results else 'experimental nested source: ')+args.source
     if args.ambient_refusal: report['source_kind']+=' (forced helper refusal)'
     cases=json.loads((fixtures/'cases.json').read_text())
 
@@ -114,15 +116,17 @@ def main():
                     '--lake',lake,'--core-query','compiled']))
                 if args.source:
                     from surface.compiler.operation_source import probe
-                    from functools import partial
-                    probe = partial(probe, result_mode="positional-control")
-                    candidate=HERE/'nested/source'/(args.source+'.vive')
+                    candidate=HERE/'nested/source'
+                    if args.named_results: candidate=candidate/'named'
+                    candidate=candidate/(args.source+'.vive')
                     authored=candidate.read_text()
                     if label=='claim-retired-after-reuse':
-                        assert authored.count('return (1')==1
-                        authored=authored.replace('return (1','return (0')
+                        old,new=('reused:1','reused:0') if args.named_results else ('return (1','return (0')
+                        assert authored.count(old)==1
+                        authored=authored.replace(old,new)
                     unit=probe(authored,CoreLibrary(path,interface,output_directory=directory),
-                               source_name=str(candidate.relative_to(ROOT)))
+                               source_name=str(candidate.relative_to(ROOT)),
+                               result_mode='named' if args.named_results else 'positional-control')
                     source,mappings=unit.emit()
                     (directory/'client.map.json').write_text(json.dumps(mappings,indent=2)+'\n')
                 else:
