@@ -1,0 +1,6 @@
+import storage
+
+proc wrong in shared:slice<word> ok = err =
+  slice.reverse shared ?
+  return ok
+end

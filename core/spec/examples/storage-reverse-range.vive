@@ -1,0 +1,38 @@
+import storage
+
+private proc reverse_tail in left:mutslice<word> right:mutslice<word> ok = err =
+  slice.reverse right ?
+  return ok
+end
+
+proc main in result?:word ok result err -
+  locals root:buffer<word> item:word
+  buffer.init root 4 ?
+  set item 7
+  buffer.put root item else failed
+  set item 9
+  buffer.put root item else failed
+  set item 42
+  buffer.put root item else failed
+  set item 11
+  buffer.put root item else failed
+  buffer.reverse_range root 1 3 else failed
+  split.call reverse_tail root 2 else failed
+  buffer.reverse_range root 3 2 -> failed inspect
+inspect:
+  buffer.take root item else failed
+  eq item 42 else failed
+  drop item
+  buffer.take root item else failed
+  eq item 9 else failed
+  drop item
+  buffer.take root item else failed
+  eq item 11 else failed
+  drop item
+  buffer.take root result else failed
+  drop root
+  return ok
+failed:
+  drop root
+  return err
+end
