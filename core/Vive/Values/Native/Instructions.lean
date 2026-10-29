@@ -424,6 +424,9 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
   | .extendWithin i first stop =>
     let elem := e.layout.ctype (← elemType e i)
     return cond (s!"vv_buffer_extend_within(&{r i}, {a first}, {a stop}, sizeof({elem}))") yes no
+  | .appendSlice i src =>
+    let elem := e.layout.ctype (← elemType e i)
+    return cond (s!"vv_buffer_append_slice(&{r i}, &{r src}, sizeof({elem}))") yes no
   | .releaseEmpty i =>
     let free ← match ← e.typeAt i with
       | .buf elem => pure (e.layout.storeFree elem false ("&" ++ r i))

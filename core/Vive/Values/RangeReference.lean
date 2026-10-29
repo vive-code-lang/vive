@@ -272,6 +272,13 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
       simp [found, pure, Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
+  case appendSlice d src =>
+    obtain ⟨⟨cap, live⟩, _, next⟩ := bind_ok raw
+    obtain ⟨source, _, done⟩ := bind_ok next
+    cases found : IndexedBuffer.appendSlice live cap source <;>
+      simp [found, pure, Except.pure] at done <;> subst out <;> cases known
+    · exact fun _ _ => rfl
+    · exact set_other d _
   case smoveWithin d first stop dest =>
     obtain ⟨⟨_, cells⟩, _, next⟩ := bind_ok raw
     obtain ⟨a, _, next⟩ := bind_ok next
