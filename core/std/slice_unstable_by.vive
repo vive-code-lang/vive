@@ -288,20 +288,57 @@ bad_a:
   return err
 end
 
+# A nearly reversed range can be repaired just as cheaply as a nearly
+# ordered one. Sample its orientation before exchanging the whole child.
+private proc child_reverse_candidate<P,T> in child:mutslice<T> policy:ref<P> val n:word reverse?:word ok = reverse err =
+  locals last:word stride:word prior:word at:word step:word seen:word order:word
+  lt n 32 -> keep begin
+begin:
+  sub last n 1
+  shr stride last 3
+  set prior 0
+  set at stride
+  set seen 0
+sample:
+  call child_order_at<P,T> child policy prior at order ?
+  eq order 0 -> keep direction
+direction:
+  select.eq seen order 2 1 seen
+  drop order
+  eq at last -> done advance
+advance:
+  set prior at
+  sub step last at
+  select.lt step step stride step stride
+  add at at step
+  jump sample
+done:
+  set reverse seen
+  return ok
+keep:
+  set reverse 0
+  return ok
+end
+
 # Sort in place with no auxiliary allocation. Comparator refusal preserves
 # every original resident and may leave the selected child partially ordered.
 proc slice_sort_unstable_by<P,T> in child:mutslice<T> policy:ref<P> ok = err =
-  locals data:slice<T> n:word direction:word width:word limit:word zero:word complete:word
+  locals data:slice<T> n:word direction:word width:word limit:word zero:word complete:word reverse_first:word
   slice.len n child
   slice.view data child ?
   call child_direction<P,T> data policy n direction else failed
   drop data
   eq direction 0 -> done check_desc
 check_desc:
-  eq direction 1 -> reverse repair
+  eq direction 1 -> reverse orient
 reverse:
   slice.reverse child ?
   return ok
+orient:
+  call child_reverse_candidate<P,T> child policy n reverse_first ?
+  eq reverse_first 0 -> repair turn
+turn:
+  slice.reverse child ?
 repair:
   set zero 0
   call child_insertion<P,T> child policy zero n 8 complete ?
