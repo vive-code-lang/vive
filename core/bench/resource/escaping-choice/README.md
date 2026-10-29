@@ -30,3 +30,18 @@ Run from a checkout with a built Core, its matching Lean installation on `PATH`,
 python3 bench/resource/escaping-choice/check.py /path/to/built/core /tmp/vive-escaping-choice
 ```
 
+## Inline alternative
+
+The proposed type `Either<L,R>` stores exactly one live payload. Its constructor moves a payload into a vacant carrier. Matching requires two vacant result slots, consumes the carrier, initializes the slot for the selected arm and transfers control to that arm. A caller can hold as many independent choices as its ordinary frame allows. [Move rules and lowering](Inline.lean)
+
+The model decides admission from slot occupancy. Lean proves admission is equivalent to having a well-typed step, each step has a unique successor, and every step preserves the multiplicity of an arbitrary resource identity. The tagged transition agrees with each admitted move. Root requirements follow the type of a hidden choice: both possible arms must fit the surrounding scope. Matching recovers the selected arm's own requirements. A nested-value theorem connects that rule to the roots the active payload can actually use. A known independently owned arm can leave its scope after matching, even if the alternative would have required a local root. These seven lemmas are about the proposed move and scope rules. They use at most `propext` and `Quot.sound`.
+
+The emitter in the same Lean module generates a C tag and union for two concrete payload types. This prototype calls the generated constructors and matcher from a C client. The existing Core compiler continues to emit the two-buffer library above. The tagged-machine theorem relates the abstract representation to the move rules. The physical C layout, compiler and Linux provider are exercised separately. [File/socket client](inline-client.c) · [Nested client](inline-nested.c) · [Replay](inline.py)
+
+On the same x86-64 host the file-or-pair carrier occupies **24 bytes**, aligns to eight bytes, and has a 16-byte payload area. Each of the optimized and fatal ASan/UBSan builds replayed the same 60 inputs. All 60 succeeded, including the 40 rows that request a carrier allocation refusal in the library. The inline carrier makes no allocation request at either position. Each inline build closed 180 real descriptors in the expected acquisition-relative order. A second instantiation stores either a word or a file-or-pair choice. It occupies 32 bytes and passed 20 calls with 15 real closes per build. The linked allocator observer saw no auxiliary allocation and detected its separate calibration allocation. The prototype object, including both consumers and excluding the provider and observer, reports 533 bytes of text at `-O3` and 565 at `-Oz`. Its source and entry points differ from the ordinary Core object above.
+
+```sh
+python3 bench/resource/escaping-choice/inline.py /tmp/vive-escaping-choice /tmp/vive-inline-choice
+```
+
+
