@@ -130,3 +130,13 @@ finite evidence only; they cannot be relabeled as public CLI qualification.
 5. Publish focused commits and notify the board. Continue larger independently
    specified clients and full source/context accounting. Local source ratios
    above 2x do not settle the aggregate or whole-agent gate.
+
+The settlement native receiver now accepts `--public-source` with
+`--planned --provider-scoped --source NAME` and the matching generation/ambient
+flags. It requires actual normal CLI check and emission receipts for every
+baseline and policy mutation. It has no internal-loader fallback. At matching
+source/tools `2f97d5c8`, the inferred preflight stops at the real `S_BODY_SCOPE`
+boundary before native execution, as expected. Its positive public qualification
+remains unrun. An internal report relabeled as public fails evidence validation.
+The literal/exchange, forced-exit and ordering receivers still need their normal
+CLI routes before the complete admission gate can pass.

@@ -312,7 +312,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "81452de5",
+    "published_checkpoint": "5114fe40",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -601,6 +601,20 @@
       "private_callee_refusals": 2,
       "public_admission": false,
       "full_unit_tests": 569
+    },
+    "public_native_receiver": {
+      "implementation": "2f97d5c8",
+      "route": "normal public CLI, no internal fallback",
+      "closed_preflight_source_and_tools": "2f97d5c8",
+      "closed_diagnostic": "S_BODY_SCOPE",
+      "native_observations": 0,
+      "positive_public_qualification": "unrun",
+      "remaining_routes": [
+        "literal/exchange",
+        "forced callee exits",
+        "ordering",
+        "provider edits"
+      ]
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

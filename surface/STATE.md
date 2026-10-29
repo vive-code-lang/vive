@@ -22,7 +22,7 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**Latest published checkpoint: `24ebe9dd`. Public nested admission is still
+**Latest published checkpoint: `5114fe40`. Public nested admission is still
 closed. Continue autonomously; this checkpoint is not a stopping instruction.**
 
 - Core owns both paired specs/HTML, compatibility/CHANGES and atlas/reader paths
@@ -69,6 +69,11 @@ and two private-issuer refusals. A same-typed argument reorder keeps stale Core
 type-correct while swapping values; fresh module emission preserves the frozen
 expected values. See [the provider-order guide](tests/operations/settlement/nested/source/integration/PROVIDER-ORDER.md).
 This does not bind cached output to dependencies or admit public nesting.
+
+The settlement native receiver has a normal-CLI-only route in `2f97d5c8`.
+Its actual closed preflight stopped at `S_BODY_SCOPE` before native execution.
+There is no internal-loader fallback and no positive public qualification yet.
+See the admission guide for flags and the remaining receiver routes.
 
 After handback, review the incoming Core edition, apply the Surface-only rule
 and companion compatibility explanation, qualify normal CLI/context/emission
