@@ -89,6 +89,7 @@ pop:
   add pos at 2
   shl pos pos 3
   bytes.write out pos u64le item else discard
+  drop item
   add at at 1
   jump pop
 done:

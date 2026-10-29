@@ -58,18 +58,20 @@ theorem suffix_move (old : Nat → Option α) (cap gap pos : Nat) (held : α)
         if i = pos + gap then before pos else if i = pos then none else before i := by
   dsimp only
   have original : suffixState old cap gap (pos + 1) pos = some held := by
-    simp [suffixState, show ¬(pos + 1 + gap ≤ pos) by omega, source]
+    simp [suffixState, show ¬(pos + 1 + gap ≤ pos) by omega,
+      show ¬(pos + 1 ≤ pos) by omega, source]
   have vacant : suffixState old cap gap (pos + 1) (pos + gap) = none := by
     by_cases inside : pos + gap < cap
     · simp [suffixState, show ¬ (pos + 1 + gap ≤ pos + gap) by omega,
         show pos + 1 ≤ pos + gap by omega, inside]
     · simp [suffixState, show ¬ (pos + 1 + gap ≤ pos + gap) by omega,
-        inside, outside _ (by omega)]
+        inside, outside (pos + gap) (by omega)]
   refine ⟨original, vacant, ?_⟩
   intro i
   by_cases dest : i = pos + gap
   · subst i
-    simp [suffixState, original, show pos + gap < cap + gap by omega, source]
+    rw [if_pos rfl, original]
+    simp [suffixState, show pos + gap < cap + gap by omega, source]
   by_cases src : i = pos
   · subst i
     simp [suffixState, dest, show ¬(pos + gap ≤ pos) by omega, resident]
