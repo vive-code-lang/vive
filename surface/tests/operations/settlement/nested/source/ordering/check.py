@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Run public legacy returns through Core and native positional observation."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+HERE=Path(__file__).resolve().parent
+ROOT=HERE.parents[6]
+CORE=ROOT/'core'
+PROFILES={'clang_O0':['-O0'],'clang_O2':['-O2'],
+    'sanitized':['-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer']}
+ENVIRONMENT={'ASAN_OPTIONS':'detect_leaks=1','UBSAN_OPTIONS':'halt_on_error=1'}
+
+
+def main():
+    if not __debug__:raise SystemExit('qualification requires assertions')
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--artifacts',type=Path,required=True)
+    parser.add_argument('--lake',type=Path,required=True)
+    parser.add_argument('--core-tools-built-from',required=True)
+    args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
+    lake=args.lake.absolute()
+    revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
+    tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
+    assert revision==tools,'qualify matching source and tools'
+    status=['git','status','--porcelain','--','surface/compiler','surface/tests/operations/settlement',
+            'surface/tests/results/Reference.lean','core']
+    changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines();assert not changes
+    corpus=json.loads((HERE/'cases.json').read_text())
+    report=dict(status='running',source_revision=revision,core_tools_built_from=tools,
+                working_changes=changes,environment=ENVIRONMENT,commands=[],observations={},
+                scope='existing public role-membership return ordering; no positional candidate admission')
+
+    def save():
+        temp=out/'report.tmp';temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(out/'report.json')
+
+    def run(label,argv,export=False):
+        proc=subprocess.run(list(map(str,argv)),cwd=CORE,capture_output=True,text=True,timeout=180,
+                            env={**os.environ,**ENVIRONMENT})
+        norm=lambda s:s.replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
+        row=dict(label=label,argv=[norm(str(s)) for s in argv],exit_code=proc.returncode,
+                 stdout=norm(proc.stdout),stderr=norm(proc.stderr))
+        if export:row.update(stdout='Generated C remains outside Git.',stdout_bytes=len(proc.stdout.encode()))
+        report['commands'].append(row);save();assert proc.returncode==0 and not proc.stderr,(label,proc.stderr)
+        return proc.stdout
+
+    save()
+    try:
+        cc=shutil.which('clang');assert cc,'Clang required'
+        run('clang-version',[cc,'--version'])
+        base=(CORE/'bench/resource/owned-read/protocol.vive').read_text()
+        original=(HERE/corpus['legacy_source']).read_text()
+        for variant in ('baseline','permuted','wrong-values','refused'):
+            directory=out/variant;directory.mkdir();path=directory/'protocol.vive'
+            candidate=original;provider=base
+            if variant in ('permuted','wrong-values'):
+                edit=corpus['return_permutation' if variant=='permuted' else 'admitted_wrong_policy']
+                assert candidate.count(edit['old'])==1;candidate=candidate.replace(edit['old'],edit['new'])
+            if variant=='refused':
+                start=provider.index('proc close_ready in');end=provider.index('\nend',start)
+                body=provider[start:end];assert body.count('  return ok')==1
+                provider=provider[:start]+body.replace('  return ok','  return err')+provider[end:]
+            path.write_text(provider)
+            source=directory/'legacy.vive';source.write_text(candidate);client=directory/'client.vive'
+            run(variant+'-surface',[ROOT/'surface/vive','emit-core-unit',source,'--entry','finish',
+                '--core-library',path,'--core-query','compiled','--lake',lake,'--output',client,
+                '--map',directory/'source-map.json'])
+            client.write_text(client.read_text()+'\n'+(HERE/'forward.vive.inc').read_text())
+            path.write_text(provider+'\n'+(HERE/'driver.vive.inc').read_text())
+            run(variant+'-check',[CORE/'.lake/build/bin/vive','check',path])
+            reference=json.loads(run(variant+'-reference',[lake,'env','lean','--run',
+                ROOT/'surface/tests/results/Reference.lean',path,'fixture_observe','-']))
+            expected=(corpus['reference_refusal'] if variant=='refused' else
+                      corpus['admitted_wrong_policy']['observed'] if variant=='wrong-values' else corpus['ordinary_success'])
+            assert reference==dict(inputs=[],fault=None,**expected)
+            report['observations'][variant+'-reference']=reference
+            (directory/'generated.c').write_text(run(variant+'-export',[CORE/'.lake/build/bin/nativeC',
+                'export',path,'fixture_observe','vive_order_observe'],export=True))
+            for profile,flags in PROFILES.items():
+                binary=directory/(profile+'.bin')
+                run(variant+'-'+profile+'-cc',[cc,'-std=c11',*flags,'-I',CORE/'runtime','-I',directory,
+                    HERE/'observer.c','-o',binary])
+                observed=json.loads(run(variant+'-'+profile,[binary]))
+                expected=(corpus['ordinary_refusal'] if variant=='refused' else
+                          corpus['admitted_wrong_policy']['observed'] if variant=='wrong-values' else corpus['ordinary_success'])
+                assert observed==expected
+                report['observations'][variant+'-'+profile]=observed;save()
+        assert subprocess.check_output(status,cwd=ROOT,text=True).splitlines()==changes
+        assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==revision
+        report.update(status='passed',normal_reference=3,normal_native=9,mutant_reference=1,mutant_native=3)
+        save();print('PASS: three public/reference/nine native observations; wrong-order control1/3; refused outputs untouched')
+    except BaseException:
+        report['status']='failed';save();raise
+
+
+if __name__=='__main__':main()
