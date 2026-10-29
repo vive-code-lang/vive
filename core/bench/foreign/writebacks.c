@@ -2,6 +2,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+bool vf_sample(uint64_t left, uint64_t right, uint64_t *kept) {
+    assert(left == right);
+    *kept = 90 + left;
+    return left != 0;
+}
+
 bool vf_choose(uint64_t mode, uint64_t *first, uint64_t kept, uint64_t *second,
                uint64_t *common, uint64_t *unused) {
     assert(kept == 91);

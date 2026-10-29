@@ -1,10 +1,14 @@
 import storage
 
 private foreign trusted nounwind proc choose c vf_choose in mode:word first?:word kept:word second?:word common?:word unused?:word ok common kept first mode err common second mode
+private foreign trusted nounwind proc sample c vf_sample in left:word right:word kept?:word ok left right kept err left right
 
 proc ordinary_outputs in mode:word result?:word common?:word ok mode result common err mode
   locals kept:word first:word second:word unused:word
+  call sample mode mode kept -> choose_outputs fallback
+fallback:
   set kept 91
+choose_outputs:
   call choose mode first kept second common unused -> selected refused
 selected:
   set result first
