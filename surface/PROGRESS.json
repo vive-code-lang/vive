@@ -295,7 +295,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "opaque-stored-choice-control-qualified-cost-reduction-next",
-    "summary": "Existing opaque-owner Surface control qualifies108native observations and4source refusals; complete authored source812/811tokens versus404Core is ineligible for the efficiency gate and needs less facade/ABI glue. Read-only design consultation pending; no new source admission.",
+    "summary": "The existing opaque-owner Surface control qualifies 108 native observations and four source refusals. Fresh 9d66244a tools preserve all public receipts and six emitted C files. Complete authored source is 812/811 tokens versus 404 Core, so required facade and ABI glue remain the next target; semantic and whole-agent gates stay open.",
     "paths": [
       "surface/tests/operations/whole_read",
       "docs/research/operation-composition.md",
@@ -312,7 +312,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "edd6256637d4aa5214632c2c4331c279bce6bb16",
+    "published_checkpoint": "9d66244a8baf93d040ee91555105b1e9a5150b40",
     "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -893,9 +893,11 @@
       ],
       "reference_execution": false,
       "new_compiler_admission": false,
-      "full_unit_suite": 659,
-      "additional_evidence_tests": 2,
-      "consultation": "pending read-only Opus design review"
+      "full_unit_suite": 661,
+      "additional_evidence_tests": 1,
+      "consultation": "pending read-only Opus design review",
+      "backend_replay": "docs/research/results/stored-choice-backend-reconciled.json",
+      "reconciled_source_and_tools": "9d66244a8baf93d040ee91555105b1e9a5150b40"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

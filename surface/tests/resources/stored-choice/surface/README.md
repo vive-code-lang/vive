@@ -51,3 +51,10 @@ Next compare narrowly scoped binding improvements against these complete costs.
 A fallible constructor must preserve its returned input, and a reusable cleanup
 policy must still state what happens if finalization fails. A shorter client
 that shifts required work into a facade is insufficient.
+
+
+The [latest backend replay](../../../../../docs/research/results/stored-choice-backend-reconciled.json)
+uses matching `9d66244a` tools after Core's word-result, IR and SHA updates.
+All 62 control receipts and the separate 31 declaration-status receipts match
+apart from source/tool revisions. The six emitted C files are byte-identical.
+Original qualification and source inventories retain their actual pins.
