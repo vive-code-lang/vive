@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.64",
-  "contract_revision": 66,
+  "edition": "0.1-draft.65",
+  "contract_revision": 67,
   "passed": true,
-  "git_base": "b4e1498bf68b078f86b6c7c0fdf539b2a0c5f4d6",
-  "reviewed_core_revision": "b4e1498bf68b078f86b6c7c0fdf539b2a0c5f4d6",
+  "git_base": "98a04476287ca891ca391e04e3dfe12ce68b2ea8",
+  "reviewed_core_revision": "d9cffebdd188b865b1db621ca1100e8023288f41",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -147,7 +147,9 @@
     "core/bench/typed-slice-loans/lexical/shared_swap.vive",
     "core/spec/examples/storage-reverse-range.vive",
     "core/spec/examples/storage-reverse-shared.vive",
-    "core/bench/typed-slice-loans/lexical/borrowed_reverse.vive"
+    "core/bench/typed-slice-loans/lexical/borrowed_reverse.vive",
+    "core/spec/examples/recursive-stored-record.vive",
+    "core/spec/examples/recursive-expanding-record.vive"
   ],
   "fixtures": [
     {
@@ -1001,6 +1003,18 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "recursive-stored-record",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "recursive-expanding-record",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1047,7 +1061,8 @@
     "storage-scalar-copy",
     "storage-copy-from-slice",
     "storage-mutable-child-swap",
-    "storage-reverse-range"
+    "storage-reverse-range",
+    "recursive-stored-record"
   ],
   "native_rust_host_inputs": [
     "0",

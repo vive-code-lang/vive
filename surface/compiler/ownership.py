@@ -2,7 +2,13 @@
 from .frontend import ResultType, fail
 
 
-def check_ownership(checked):
+def check_ownership(checked, *, failure_site=None):
+    """Check ordinary custody, optionally recording eligible experimental exits.
+
+    The private planner may acknowledge a failure exit for later expansion. It
+    must then re-type and re-check the complete expanded program without this
+    callback; the normal Checked constructor never supplies it.
+    """
     # Live obligations are ordered by acquisition. Consuming only the last
     # entry preserves the existing nested trap-cleanup continuations.
     acquiring = {name for name, plan in checked.externals.items() if getattr(plan, 'mode', None) == 'acquire'}
@@ -45,13 +51,14 @@ def check_ownership(checked):
             elif live and node.value in owning:
                 error('a helper acquiring another owner requires a nested-owner profile', node)
             else:
-                fn = checked.functions.get(node.value)
-                if fn is not None and fn.body is not None:
-                    for arg, kind in zip(node.children, fn.parameter_types):
+                callee = checked.functions.get(node.value)
+                if callee is not None and callee.body is not None:
+                    for arg, kind in zip(node.children, callee.parameter_types):
                         if kind.root().name in checked.resources and arg.binding not in live:
                             error('helper owner is unavailable or already consumed', arg)
         if node.kind == 'propagate' and live != expected_exit:
-            error('propagation can abandon a live owner; finalize explicitly first', node)
+            if failure_site is None or not failure_site(fn, node, live, expected_exit):
+                error('propagation can abandon a live owner; finalize explicitly first', node)
         return live
 
     def join(states, node):
@@ -68,16 +75,17 @@ def check_ownership(checked):
                 live = expression(node.children[0], live)
                 if node.kind == 'return':
                     if live != expected_exit:
-                        error('ordinary return must consume its take duty and retain the exact view' if operation_body else
-                              'ordinary return must retain the helper input owner' if expected_exit else
-                              'ordinary return must consume the live owner', node)
+                        if failure_site is None or not failure_site(fn, node, live, expected_exit):
+                            error('ordinary return must consume its take duty and retain the exact view' if operation_body else
+                                  'ordinary return must retain the helper input owner' if expected_exit else
+                                  'ordinary return must consume the live owner', node)
                     return None
             elif node.kind == 'if':
                 live = expression(node.children[0], live)
                 live = join([statements(branch, live, loop_entry) for branch in node.children[1:]], node)
                 if live is None:
                     return None
-            elif node.kind == 'match':
+            elif node.kind in ('match', 'owner_match', 'transition_match'):
                 value = node.children[0]
                 live = expression(value, live)
                 kind = value.type.root().name

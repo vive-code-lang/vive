@@ -142,19 +142,36 @@ def Record.orderFieldsAt (r : Record) (args : List Ty) : List Field :=
   let fields := r.fieldsAt args
   if r.hasOrderProjection then fields.filter (·.isOrderField) else fields
 
+/-- A structural permission either finishes here, follows a store's element,
+    or collects obligations from the fields of a nominal specialization. -/
+inductive ParamStep where
+  | done (params : List String := [])
+  | element (ty : Ty)
+  | fields (members : List Field)
+
+/-- An active nominal specialization has already contributed its fields on this
+    path. A regular recursive edge therefore adds no duplicate obligations. -/
+partial def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) (active : List Ty := []) : Option (List String) := do
+  match ← step t with
+  | .done params => return params
+  | .element e => e.collectParams step active
+  | .fields fields =>
+    if active.contains t then return []
+    return (← fields.mapM fun f => f.ty.collectParams step (t :: active)).flatten.eraseDups
+
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/
-partial def Ty.dropParams (rs : List Record) : Ty → Option (List String)
-  | .word | .fp _ | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some []
-  | .var n => some [n]
-  | .buf elem | .slots elem | .compact elem => elem.dropParams rs
-  | .named name args => do
-    let r ← rs.find? (·.name == name)
-    if r.isResource then none else if r.isHostOwned then do
-      discard r.hostBinding
-      return []
-    else
-      return (← (r.fieldsAt args).mapM fun f => f.ty.dropParams rs).flatten.eraseDups
+def Ty.dropParams (rs : List Record) (ty : Ty) : Option (List String) :=
+  ty.collectParams fun
+    | .word | .fp _ | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some (.done [])
+    | .var n => some (.done [n])
+    | .buf e | .slots e | .compact e => some (.element e)
+    | .named name args => do
+      let r ← rs.find? (·.name == name)
+      if r.isResource then none else if r.isHostOwned then do
+        discard r.hostBinding
+        return .done []
+      else return .fields (r.fieldsAt args)
 
 def Ty.hostOwnedBinding (rs : List Record) : Ty → Option HostOwnedBinding
   | .named name [] => (rs.find? (·.name == name)).bind (·.hostBinding)

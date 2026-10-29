@@ -85,6 +85,18 @@ The independent `keep-cases.json` adds literal error-precedence expectations; it
 does not alter the original corpus. Both must run against real native and pure
 scripted providers, retaining their different physical/model scopes.
 
+The Core-reviewed `finalizer-error-cases.json` freezes eight additional literal
+histories: keep/replace, primary Err(0)/Err(2), and older cleanup succeeding or
+refusing. The inner finalizer physically consumes once and publishes Err(5),
+outside Code 0..4. Both policies must trap with unpublished outputs and finalize
+the older owner exactly once. This is an invalid **error** payload, distinct from
+the earlier invalid consumed success value. Provider variants remain separately
+labeled; these expectations are prospective until actually executed locally.
+
+`source-neighbors.json` also freezes positive explicit `return Err(e)` variants
+for both policies. They keep the original primary callback and complete event
+history, so they can reuse the unchanged baseline and keep-policy oracles.
+
 In addition, freeze source neighbors for missing/unknown policy, a live successful
 return, discarded refusal payload, duplicate/moved owner, unmarked owner leakage,
 wrong error contract, loop acquisition, nested propagation, dynamic Result return,
@@ -98,3 +110,39 @@ Core's current resource ABI is unchanged. Both paired specs and compatibility
 contracts need review **before public source admission**. Core currently owns
 those files. Measure the complete client, bindings and contexts after behavior
 qualifies; the 2× whole-agent minimum remains open even if this client gets shorter.
+
+## Isolated implementation
+
+`surface.compiler.failure_scopes.probe` implements the candidate outside the
+normal module loader. A private typed preparation phase resolves the real owner
+bindings; the existing custody walk identifies eligible failure exits after
+consuming calls update their live set. Expansion alpha-renames marked owners to
+avoid capture, inserts ordinary match/cleanup nodes and constructs a fresh normal
+`Checked` program. That constructor redoes typing and custody without the planning
+callback. Only the fully rechecked value is returned. Existing public CLI/API and
+context routes have no flag or metadata shortcut to this experiment.
+
+The isolated implementation is now qualified for the frozen finite histories;
+see the [actual receipts and limits](README.md). This original proposal and its
+frozen expectations remain distinct from execution evidence or a grammar freeze.
+
+## Full-flow receiver
+
+`check.py` queries real Core declarations and invokes the test-only `emit.py`
+entry point in a separate process. It checks all 16 normal-loader refusals,
+the five experimental source forms and 11 experimental refusals, and a checked
+Core provider whose refusal returns the input owner. Both experimental lowerings
+and independent manual Core keep/replace controls execute the literal histories.
+Malformed finalizer variants change only the checked provider's error payload;
+the physical provider and frozen expectations stay unchanged.
+
+```sh
+.venv/bin/python surface/tests/resources/failure-scope/check.py \
+  --artifacts .local/failure-scope/qualified --lake /path/to/lake \
+  --core-tools-built-from HEAD
+```
+
+Build `vive`, `nativeC` and `declarations` with the pinned Core Lake first, at the
+same clean source revision. The receiver requires 945 native observations across
+O0/O2/fatal sanitizers and 315 scripted Reference observations. Those are required
+counts, not a pass claim; preserve incomplete/failed reports when repairing it.

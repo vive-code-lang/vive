@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Qualify isolated failure scopes against frozen native and Reference histories."""
+import argparse
+from collections import defaultdict
+from copy import deepcopy
+import importlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
+CORE = ROOT / 'core'
+BASE = HERE.parent / 'stored-choice/lossless'
+sys.path.insert(0, str(ROOT))
+native = importlib.import_module('surface.tests.resources.stored-choice.lossless.check')
+reference = importlib.import_module('surface.tests.resources.stored-choice.lossless.reference_check')
+BAD = 'second-finalizer-error-5'
+SCOPE = ('Finite isolated syntax experiment, not public admission. Native observes physical '
+         'allocations/descriptors and events; Reference uses checked scripted leaves, actual '
+         'frames and allocation attempts. No general provider/native equivalence proof, '
+         'async settlement, native-fault recovery or whole-agent token gate.')
+
+
+def corpus():
+    original = json.loads((BASE / 'cases.json').read_text())['cases']
+    indexed = {case['id']: case for case in original}
+    keep = []
+    for row in json.loads((HERE / 'keep-cases.json').read_text())['cases']:
+        case = deepcopy(indexed[row['baseline_id']])
+        case['expected'].update(kind=row['kind'], payload=row['payload'])
+        keep.append(case)
+    malformed = json.loads((HERE / 'finalizer-error-cases.json').read_text())['cases']
+    policies = {policy: deepcopy(original if policy == 'replace' else keep) +
+                [deepcopy(case) for case in malformed if case['policy'] == policy]
+                for policy in ('replace', 'keep')}
+    forms = {}
+    template = (HERE / 'client.vive.in').read_text()
+    neighbors = json.loads((HERE / 'source-neighbors.json').read_text())['cases']
+    for row in neighbors:
+        source = template
+        for old, new in row['edits']:
+            assert old in source
+            source = source.replace(old, new)
+        policy = 'keep' if 'using keep' in source else 'replace'
+        forms[row['id']] = dict(source=source, policy=policy, admission=row['experimental'])
+    assert len(forms) == 16 and sum(f['admission'] == 'admit' for f in forms.values()) == 5
+    return policies, forms
+
+
+def bad_finalizer(text):
+    old = 'refused:\n  set code failure\n  return err\nend'
+    assert text.count(old) == 1
+    return text.replace(old, 'refused:\n  eq failure 4 -> malformed ordinary\n'
+        'malformed:\n  set code 5\n  return err\nordinary:\n  set code failure\n  return err\nend')
+
+
+def moved_imports(text, origin, destination):
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith('import ') and line.endswith('.vive'):
+            target = (origin / line.removeprefix('import ')).resolve()
+            lines[i] = 'import ' + os.path.relpath(target, destination)
+    return '\n'.join(lines) + '\n'
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--artifacts', type=Path, required=True)
+    p.add_argument('--lake', type=Path, required=True)
+    p.add_argument('--core-tools-built-from', required=True)
+    args = p.parse_args()
+    out = args.artifacts.resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    lake = args.lake.absolute()
+    revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    built = subprocess.check_output(['git', 'rev-parse', args.core_tools_built_from], cwd=ROOT, text=True).strip()
+    assert revision == built
+    assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'core',
+        'surface/compiler', 'surface/tools', str(HERE.relative_to(ROOT)),
+        str(BASE.relative_to(ROOT))], cwd=ROOT, text=True).strip()
+    policies, forms = corpus()
+    report = dict(status='running', source_revision=revision, core_tools_built_from=built,
+        working_changes=[], commands=[], runs=[], source_checks=[], native_observations=0,
+        reference_observations=0, public_admission=False, scope=SCOPE,
+        source_files=[str(path.relative_to(ROOT)) for path in sorted(HERE.iterdir()) if path.is_file()],
+        oracle_freezes=dict(original='5372a473', keep='cdf7bb2c', malformed='ca73fe1b'))
+
+    def norm(text):
+        return text.replace(str(out), '$RUNS').replace(str(lake), '$LAKE').replace(str(ROOT), '$VIVE_ROOT')
+
+    def save():
+        (out / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
+
+    def run(label, argv, stdin=None, cwd=ROOT, expected_exit=0, emission=False, diagnostic_stderr=False):
+        try:
+            process = subprocess.run([str(a) for a in argv], cwd=cwd, input=stdin,
+                capture_output=True, text=True, timeout=180,
+                env={**os.environ, 'ASAN_OPTIONS':'detect_leaks=1', 'UBSAN_OPTIONS':'halt_on_error=1'})
+        except subprocess.TimeoutExpired:
+            report['commands'].append(dict(label=label, argv=[norm(str(a)) for a in argv],
+                outcome='timeout', timeout_seconds=180))
+            save()
+            raise
+        row = dict(label=label, argv=[norm(str(a)) for a in argv], cwd=norm(str(cwd)),
+            exit_code=process.returncode, stderr=norm(process.stderr))
+        row.update({'stdout_bytes':len(process.stdout.encode())} if emission else {'stdout':norm(process.stdout)})
+        if stdin is not None:
+            row['stdin'] = stdin
+        report['commands'].append(row)
+        save()
+        assert process.returncode == expected_exit, (label, process.stdout, process.stderr)
+        if diagnostic_stderr:
+            assert not process.stdout and process.stderr, (label, process.stdout, process.stderr)
+            return process.stderr
+        assert not process.stderr, (label, process.stdout, process.stderr)
+        return process.stdout
+
+    def declarations(provider):
+        data = run(str(provider.relative_to(out)) + '-declarations',
+                   [CORE / '.lake/build/bin/declarations', provider])
+        path = provider.with_suffix('.json')
+        path.write_text(data)
+        assert 'procedures' in json.loads(data)
+        return path
+
+    def emit(label, client, provider, interface, destination, strategy):
+        receipt = json.loads(run(label + '-emit', [sys.executable, HERE / 'emit.py', client,
+            '--provider', provider, '--interface', interface, '--output', destination, '--calls', strategy]))
+        assert receipt['status'] == 'checked-experimental'
+        assert receipt['report']['ordinary_custody_rechecked'] and not receipt['report']['public_admission']
+        assert json.loads(destination.with_suffix('.map.json').read_text())['mappings']
+
+    def manual(policy, directory, provider):
+        source = BASE / 'control.vive' if policy == 'replace' else HERE / 'control-keep.vive'
+        destination = directory / 'control.vive'
+        destination.write_text(source.read_text().replace('import provider.vive',
+                              'import ' + os.path.relpath(provider, directory)))
+        return destination
+
+    def check_core(label, source):
+        run(label + '-core-check', [CORE / '.lake/build/bin/vive', 'check', source])
+
+    try:
+        run('clang-version', ['clang-18', '--version'])
+        run('lean-version', [lake, 'env', 'lean', '--version'], cwd=CORE)
+        providers = {}
+        for variant in ('original', BAD):
+            directory = out / 'native-providers' / variant
+            directory.mkdir(parents=True)
+            text = moved_imports((BASE / 'provider.vive').read_text(), BASE, directory)
+            provider = directory / 'provider.vive'
+            provider.write_text(bad_finalizer(text) if variant == BAD else text)
+            check_core(variant, provider)
+            providers[variant] = (provider, declarations(provider))
+        provider, interface = providers['original']
+        clients = out / 'clients'
+        clients.mkdir()
+        for name, form in forms.items():
+            client = clients / (name + '.vive')
+            client.write_text(form['source'])
+            refused = json.loads(run(name + '-normal-refusal', [ROOT / 'surface/vive', 'check', client,
+                '--core-library', provider, '--core-query', 'compiled', '--lake', lake],
+                expected_exit=2, diagnostic_stderr=True))
+            diagnostic = refused['diagnostic']
+            assert diagnostic['code'] == 'S_UNSUPPORTED'
+            assert diagnostic['message'] == 'statement is outside scalar-0'
+            probe = json.loads(run(name + '-isolated-check', [sys.executable, HERE / 'emit.py', client,
+                '--provider', provider, '--interface', interface],
+                expected_exit=0 if form['admission'] == 'admit' else 2))
+            assert probe['status'] == ('checked-experimental' if form['admission'] == 'admit' else 'rejected')
+            report['source_checks'].append(dict(id=name, normal=diagnostic, isolated=probe))
+        retained = out / 'retained'
+        retained.mkdir()
+        retained_provider = retained / 'provider.vive'
+        retained_provider.write_text((HERE / 'retained-provider.vive').read_text())
+        check_core('retained-owner', retained_provider)
+        retained_interface = declarations(retained_provider)
+        refused = json.loads(run('retained-owner-isolated-refusal', [sys.executable, HERE / 'emit.py',
+            clients / 'explicit-replacement.vive', '--provider', retained_provider,
+            '--interface', retained_interface], expected_exit=2))
+        assert refused['diagnostic']['code'] == 'S_LIBRARY' and 'occupancy' in refused['diagnostic']['message']
+        report['retained_owner_refusal'] = refused
+
+        admitted = {name: form for name, form in forms.items() if form['admission'] == 'admit'}
+        subjects = [(name, form['policy'], strategy) for name, form in admitted.items()
+                    for strategy in ('inline', 'shared')]
+        subjects += [('manual-' + policy, policy, 'core') for policy in policies]
+        for name, policy, strategy in subjects:
+            groups = defaultdict(list)
+            for case in policies[policy]:
+                variant = BAD if case.get('provider_variant') == BAD else 'original'
+                groups[variant].append(case)
+            for variant, cases in groups.items():
+                label = name + '-' + strategy + '-' + variant
+                directory = out / 'native' / label
+                directory.mkdir(parents=True)
+                provider, interface = providers[variant]
+                source, entry = directory / 'emitted.vive', 'surface_export'
+                if strategy == 'core':
+                    source, entry = manual(policy, directory, provider), 'observe'
+                else:
+                    emit(label, clients / (name + '.vive'), provider, interface, source, strategy)
+                check_core(label, source)
+                c = run(label + '-export', [CORE / '.lake/build/bin/nativeC', 'export', source, entry,
+                    'vive_observe', '--trust-foreign-module', native.PEER / 'handles.vive',
+                    '--trust-foreign-module', provider], emission=True)
+                (directory / 'generated.c').write_text(c)
+                inputs = ''.join(' '.join(map(str, case['input'] + [0 if variant == BAD else
+                    native.VARIANTS[case.get('provider_variant', 'original')]])) + '\n' for case in cases)
+                for mode, flags in native.MODES.items():
+                    binary = directory / mode
+                    run(label + '-' + mode + '-build', ['clang-18', '-std=c11', *flags,
+                        '-I', CORE / 'runtime', '-I', native.PEER, '-I', directory,
+                        BASE / 'host.c', BASE / 'provider.c', '-o', binary])
+                    actual = [native.decode(line) for line in run(label + '-' + mode + '-run',
+                        [binary], stdin=inputs).splitlines()]
+                    assert actual == [case['expected'] for case in cases], (label, mode, actual)
+                    report['runs'].append(dict(receiver='native', subject=name, strategy=strategy,
+                        provider=variant, mode=mode, cases=[case['id'] for case in cases], observations=actual))
+                    report['native_observations'] += len(actual)
+                    save()
+
+        for name, policy, strategy in subjects:
+            groups = defaultdict(list)
+            for case in policies[policy]:
+                model_case = deepcopy(case)
+                bad = case.get('provider_variant') == BAD
+                if bad:
+                    model_case['provider_variant'] = 'original'
+                groups[(reference.environment(model_case), bad)].append(case)
+            for (world, bad), cases in groups.items():
+                key = '-'.join(map(str, world)) + ('-bad-error' if bad else '')
+                label = name + '-' + strategy + '-' + key
+                directory = out / 'reference' / label
+                directory.mkdir(parents=True)
+                text = (BASE / 'scripted.vive.in').read_text()
+                substitutions = {'@CHOICE_IMPORT@':os.path.relpath(native.PEER / 'choice.vive', directory),
+                    '@FAIL_OPEN@':str(world[0]), '@FAIL_FIRST_OWNER@':str(world[1]),
+                    '@FAIL_SECOND_OWNER@':str(world[2]), '@BEHAVIOR@':str(world[3])}
+                for old, new in substitutions.items():
+                    assert old in text
+                    text = text.replace(old, new)
+                assert '@' not in text
+                provider = directory / 'provider.vive'
+                provider.write_text(bad_finalizer(text) if bad else text)
+                source, entry = directory / 'emitted.vive', 'surface_export'
+                if strategy == 'core':
+                    source, entry = manual(policy, directory, provider), 'observe'
+                else:
+                    emit(label, clients / (name + '.vive'), provider, declarations(provider), source, strategy)
+                check_core(label, source)
+                actual = [reference.decode_reference(line) for line in run(label + '-reference',
+                    [lake, 'env', 'lean', '--run', BASE / 'Trace.lean', source, entry],
+                    stdin=''.join(reference.input_row(case) + '\n' for case in cases), cwd=CORE).splitlines()]
+                assert actual == [reference.expected_reference(case) for case in cases], (label, actual)
+                report['runs'].append(dict(receiver='reference', subject=name, strategy=strategy,
+                    environment=key, cases=[case['id'] for case in cases], observations=actual))
+                report['reference_observations'] += len(actual)
+                save()
+        assert report['native_observations'] == 945 and report['reference_observations'] == 315
+        report.update(status='passed', admitted_source_forms=5, normal_source_refusals=16,
+                      isolated_source_refusals=11, retained_owner_source_refusals=1)
+        save()
+        print('PASS: 945 native and 315 scripted Reference observations; normal syntax remains closed')
+    except BaseException:
+        report['status'] = 'failed'
+        save()
+        raise
+
+
+if __name__ == '__main__':
+    main()

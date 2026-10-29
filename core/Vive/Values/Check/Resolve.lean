@@ -1,4 +1,5 @@
 import Vive.Values.ByteLayout
+import Vive.Values.TypeGrowth
 import Vive.Values.Aliases
 import Vive.Values.Check.ByteMap
 import Vive.Values.Check.Arguments
@@ -18,13 +19,43 @@ namespace Vive.Values
 open Check
 
 private partial def recordDeps : Ty → List String
-  | .word | .fp _ | .owner | .span | .bytes | .mutbytes | .var _ => []
   | .named n args => n :: args.flatMap recordDeps
   | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
+  | _ => []
 
-/-- Reject cycles even through storage: a dynamically sized field has a fixed
-    descriptor, but its element specialization and destructor must also be finite.
-    Repeated concrete applications such as Box<Box<word>> need no recursive declaration. -/
+/-- Size dependencies of one field. An inline generic record needs the size
+    only of the arguments it actually stores inline. -/
+private partial def inlineParams (known : List (String × List Bool)) : Ty → Option (List String)
+  | .var n => some [n]
+  | .named name args => do
+    let needed ← known.lookup name
+    return (← (needed.zip args).mapM fun (uses,arg) => if uses then inlineParams known arg else some []).flatten
+  | .ref e | .slice e => inlineParams known e
+  | _ => some []
+
+private def orderRecords {α} (records : List Record)
+    (classify : List (String × α) → Record → Option α) : Result (List Record) := do
+  let mut sorted : List Record := []
+  let mut known := []
+  let mut pending := records
+  for _ in [:records.length] do
+    if pending.isEmpty then break
+    let candidates := pending.map fun r => (r,classify known r)
+    let ready := candidates.filterMap fun (r,shape) => shape.map (r,·)
+    if ready.isEmpty then throw s!"cyclic record layout: {String.intercalate ", " (pending.map (·.name))}"
+    sorted := sorted ++ ready.map (·.1)
+    known := (ready.map fun (r,shape) => (r.name,shape)) ++ known
+    pending := candidates.filterMap fun (r,shape) => if shape.isNone then some r else none
+  return sorted
+
+private partial def fieldInstances (p : Program) (caller : String) (edges : List TypeGrowth.Edge) : Ty → List TypeGrowth.Edge
+  | .named name args =>
+    let params := (p.records.find? (·.name == name)).map Record.params
+    let edges := TypeGrowth.add edges caller name (params.getD []) args
+    args.foldl (fieldInstances p caller) edges
+  | .buf e | .slots e | .compact e | .ref e | .slice e => fieldInstances p caller edges e
+  | _ => edges
+
 private def checkRecords (p : Program) : Result (List Record) := do
   unique "record name" (p.records.map (·.name))
   for r in p.records do
@@ -53,16 +84,17 @@ private def checkRecords (p : Program) : Result (List Record) := do
     for f in r.fields do
       let role := r.pairedFields.any (fun (a,b) => f.name == a || f.name == b)
       atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params (r.anchorField.isSome || role) f.ty)
-  let mut sorted : List Record := []
-  let mut pending := p.records
-  for _ in [:p.records.length] do
-    if pending.isEmpty then break
-    let names := sorted.map (·.name)
-    let (ready, rest) := pending.partition fun r =>
-      r.fields.all fun f => (recordDeps f.ty).all names.contains
-    if ready.isEmpty then throw s!"cyclic record layout: {String.intercalate ", " (pending.map (·.name))}"
-    sorted := sorted ++ ready
-    pending := rest
+  -- Keep ordinary declarations in their existing dependency order. Only an
+  -- ownership cycle needs separate layout and specialization checks.
+  let fullOrder := orderRecords p.records fun (known : List (String × Unit)) r =>
+    if r.fields.all (fun f => (recordDeps f.ty).all (fun n => (known.lookup n).isSome)) then some () else none
+  if let .ok sorted := fullOrder then return sorted
+  let sorted ← orderRecords p.records fun known r => do
+    let fields ← r.fields.mapM fun f => inlineParams known f.ty
+    return r.params.map fields.flatten.contains
+  let edges := p.records.foldl (fun acc r =>
+    r.fields.foldl (fun acc f => fieldInstances p r.name acc f.ty) acc) []
+  TypeGrowth.check edges
   return sorted
 
 private def checkDecl (p : Program) (d : Proc) : Result Unit := do

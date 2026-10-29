@@ -62,14 +62,23 @@ checks pass. [Reconciled receipts](../docs/research/results/stored-choice-lossle
 
 The manual lossless G0 baseline is now qualified for these finite histories.
 The [failure-scope proposal](tests/resources/failure-scope/PROPOSAL.md) now freezes
-14 source neighbors and ten literal `keep`-policy histories before implementation.
-Two added gate checks confirm every candidate remains closed in the ordinary
-loader. After freezing the Core-reviewed rows below, implement the isolated
-experiment, reusing checked binding identity
-and existing custody analysis rather than adding a parallel resource checker. Retain
-explicit error policy, success consumption, exact source spans and all unmarked
-source behavior; keep loops and nested expression propagation outside the first
-slice. No `using` spelling or new admission is adopted. The peer's
+16 source neighbors, ten literal `keep`-policy histories and eight malformed
+finalizer-error histories before implementation.
+The isolated implementation now passes **945 native and 315 scripted Reference
+observations** at matching `b298066e` tools: five source forms, both lowerings,
+explicit error policies and independent manual Core controls. Both policies trap
+on malformed finalizer Err(5), keep outcomes unpublished and settle the older
+owner once. All 16 normal candidate forms still refuse; the actual provider
+returning an owner on refusal is separately rejected.
+[Receipts and limits](tests/resources/failure-scope/README.md).
+
+The post-refactor manual clients preserve all 279 native and 93 scripted
+observations at `55a4f6a4`, with exact original normalized receipts apart from
+revision metadata and byte-identical emitted C against the fresh pre-experiment
+`ca73fe1b` run. All 684 Surface tests pass, including evidence corruption checks.
+No public `using` admission is adopted. Next measure complete costs, prepare the
+paired admission review with Core and continue independent resource/translation
+gates. The whole-agent efficiency minimum remains open. The peer's
 exact 455-token guarded scalar client is retained under `tests/resources/stored-choice/peer/`;
 its earlier physical observations remain separate from this richer workload.
 
@@ -81,9 +90,9 @@ follow-ups enter existing S1/S3/S4/S5/S6 gates. Incoming Core through `fc58e3d2`
 is preserved; earlier Surface/Core receiver pins remain unchanged.
 
 Core reviewed the failure-scope proposal and supplied separate explicit-policy
-observations. Before implementation, freeze a named malformed finalizer `Err(5)`
-matrix under both policies and a positive explicit `return Err(e)` with two live
-owners. Preserve call-edge returned custody. These peer observations did not run
+observations. The named malformed finalizer `Err(5)` matrix under both policies
+and positive explicit `return Err(e)` variants with two live owners are now
+frozen. Preserve call-edge returned custody. These peer observations did not run
 the candidate spelling and have not been relabeled as local executions.
 
 Core owns shared specs/HTML, manifest, changelog and atlas. Both teams develop
