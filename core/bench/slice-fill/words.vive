@@ -1,0 +1,34 @@
+import ../../std/slice_fill.vive
+
+proc fill_words in n:word first:word stop:word value:word result?:word ok = result err =
+  locals vec:Vector<word> i:word item:word h:word
+  buffer.init vec n else refused
+  set i 0
+build:
+  lt i n else fill
+  and item i 3
+  buffer.put vec item else cleanup
+  add i i 1
+  jump build
+fill:
+  call slice_fill_words vec first stop value -> filled invalid
+filled:
+  set h 11
+  jump drain
+invalid:
+  set h 13
+drain:
+  buffer.take vec item else close
+  mul h h 33
+  add h h item
+  drop item
+  jump drain
+close:
+  drop vec
+  set result h
+  return ok
+cleanup:
+  drop vec
+refused:
+  return err
+end

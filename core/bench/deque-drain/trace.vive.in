@@ -1,0 +1,88 @@
+import @LIB@
+@HELPERS@
+
+private proc drain_range in q:Deque<@T@> first:word stop:word style:word limit:word h:word ok = err =
+  locals drain:DequeDrain<@T@> item:@T@ view:ref<DequeDrain<@T@>> size:word seen:word next:word ignored:word
+  call deque_drain<@T@> q first stop drain else invalid
+  set h 11
+  set seen 0
+  set ignored 0
+step:
+  lt seen limit else finish
+  ref.local view drain
+  call deque_drain_len<@T@> view size else lost
+  drop view
+  mul h h 33
+  add h h size
+  drop size
+  eq style 0 -> front choose
+choose:
+  eq style 1 -> back alternating
+alternating:
+  and next seen 1
+  eq next 0 -> front back
+front:
+  call deque_drain_next<@T@> drain item -> yielded finish
+back:
+  call deque_drain_next_back<@T@> drain item -> yielded finish
+yielded:
+  call fold_item item h -> advance advance
+advance:
+  add seen seen 1
+  jump step
+lost:
+  drop view
+finish:
+  call deque_drain_finish_empty<@T@> drain q -> ended pending
+ended:
+  mul h h 33
+  add h h 7
+  return ok
+pending:
+  mul h h 33
+  add h h 9
+  @CLOSE@
+invalid:
+  set h 13
+  return ok
+end
+
+proc drained in cap:word n:word front:word first:word stop:word style:word limit:word result?:word ok = result err =
+  locals q:Deque<@T@> item:@T@ i:word h:word size:word
+  call deque_init<@T@> q cap else refused
+  set i 0
+setup:
+  lt i n else run
+  call create_item i item else cleanup
+  lt i front -> prepend append
+prepend:
+  call deque_push_front<@T@> q item -> advance lost
+append:
+  call deque_push_back<@T@> q item -> advance lost
+advance:
+  add i i 1
+  jump setup
+run:
+  set h 0
+  call drain_range q first stop style limit h else cleanup
+  call deque_len<@T@> q size else cleanup
+  mul h h 33
+  add h h size
+read:
+  call deque_pop_front<@T@> q item else empty
+  call fold_item item h -> read read
+empty:
+  call deque_release_empty<@T@> q -> done read
+done:
+  set result h
+  return ok
+lost:
+  call dispose_item item -> cleanup cleanup
+cleanup:
+  call deque_pop_front<@T@> q item else release
+  call dispose_item item -> cleanup cleanup
+release:
+  call deque_release_empty<@T@> q -> refused cleanup
+refused:
+  return err
+end

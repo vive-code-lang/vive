@@ -131,4 +131,23 @@ theorem buildPlan_closed (p : Checked) :
     rw [empty]
     rfl
 
+/-- A selected trusted leaf receives a word which stays live on both returns.
+    Only vacant formals can receive a provider writeback. -/
+theorem buildPlan_foreign_input (p : Checked) {name : String} {i : Nat} {leaf : CheckedProc}
+    (selected : (name,i) ∈ planFormals (buildPlan p)) (found : p.findProc? name = some leaf)
+    (foreign : leaf.decl.foreignSymbol.isSome) :
+    Foreign.retainedInput leaf.decl i = true ∧
+      ∀ s ok, (s,i) ∉ Foreign.exitWrites leaf.decl (vacantParams leaf.decl.args.zipIdx) ok := by
+  have valid := List.all_eq_true.mp (buildPlan_closed p) (name,i) selected
+  change (p.findProc? name).any (fun proc =>
+    eligible proc i && proc.code.all (permits (planFormals (buildPlan p)) i)) = true at valid
+  rw [found] at valid
+  simp only [Option.any_some, Bool.and_eq_true] at valid
+  have retained := valid.1
+  rw [eligible, if_pos foreign] at retained
+  refine ⟨retained, ?_⟩
+  intro s ok copied
+  obtain ⟨slot,vacant,_⟩ := Foreign.mem_exitWrites.mp copied
+  simp [Foreign.retainedInput, foreign, slot, vacant] at retained
+
 end Vive.Values.ScalarInputs
