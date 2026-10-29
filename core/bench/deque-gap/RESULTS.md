@@ -39,3 +39,7 @@ The same library and callers ran with the compiler at `ee7c677e` and `60ff081f`.
 | Owned word pair | Worker first | 2,585.1 | 2,273.8 | 2,667.3 | 0.865 |
 
 Each row covers all six program orders. Every accepted batch spent at least 98% of its elapsed interval on CPU, with zero busy ticks on the parked sibling. Twenty-four of 25 groups passed. The ratios are medians of within-group ratios. The complete word workload executed 7,255,328, 4,732,191 and 3,258,405 guest instructions for previous Vive, outlined Vive and C++ respectively. The owned workload executed 28,950,157, 26,754,714 and 31,572,450. [All samples, including pilots and the rejected group](results/clang-storage-relocation.tsv)
+
+The first placement rule also outlined the capacity test inside `reserve_gap`, which made repeated calls with sufficient capacity slower. The final compiler at `ad17a936` outlines a relocation worker only when its first instruction reserves the same backing. It emitted byte-identical executables for all 12 timed deque programs and both link orders in the table above.
+
+The sparse client calls the actual library 65,536 times. With no growth, previous/final Clang programs both used 1,715,528 instructions. Growing once every 256 calls took 2,130,688 in both. The broader rule used 2,497,869 and 3,311,244 on those inputs. The oracle checked the retained item’s position after all 256 insertions. [Sparse client](reserve_loop.vive)
