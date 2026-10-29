@@ -19,6 +19,8 @@ class Source:
     inputs: tuple
     literals: dict
     arms: dict
+    start: object
+    end: object
 
 
 @dataclass
@@ -52,6 +54,13 @@ class LexicalProbe:
 def parse(text, *, source_name=None):
     p = Parser(text, allow_imports=True, source_name=source_name)
     p.take('module'); module = p.reference().text; p.take(';'); name = p.name()
+    source = parse_declaration(p, module, name)
+    if p.token.text != '<eof>': fail('S_LEX_SCOPE', 'one private lexical declaration is supported', p.token)
+    return source
+
+
+def parse_declaration(p, module, name, *, start=None):
+    """Consume one declaration from a module's existing provider-free token stream."""
     p.take('('); inputs, names = [], set()
     if p.token.text != ')':
         while True:
@@ -115,8 +124,8 @@ def parse(text, *, source_name=None):
     arms = dict(ok=block(0))
     if not p.accept('else'): fail('S_LEX_POLICY', 'the initial operation requires both continuations', target)
     arms['err'] = block(0)
-    if p.token.text != '<eof>': fail('S_LEX_SCOPE', 'one private lexical declaration is supported', p.token)
-    return Source(module, name, target, tuple(inputs), literals, arms)
+    return Source(module, name, target, tuple(inputs), literals, arms,
+                  name if start is None else start, p.tokens[p.pos - 1])
 
 
 def elaborate(source, library):
