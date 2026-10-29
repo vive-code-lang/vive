@@ -1,0 +1,39 @@
+import storage
+
+private foreign trusted nounwind noescape proc read c ff_read_bytes in input:bytes mode:word out?:word ok = out err =
+private foreign trusted nounwind noescape proc pair c ff_read_pair in left:bytes right:bytes out?:word ok = out err =
+private foreign trusted nounwind noescape proc report c ff_split_report in input:bytes mode:word success?:word failure?:word ok = success err = failure
+
+proc direct in buffer:bytes mode:word out?:word ok = out err =
+  call read buffer mode out ?
+  return ok
+end
+
+proc window in buffer:bytes first:word count:word mode:word out?:word ok = out err =
+  call read buffer[first,count] mode out ?
+  return ok
+end
+
+proc nested in buffer:bytes first:word count:word mode:word out?:word ok = out err =
+  call window buffer[first,count] 1 2 mode out ?
+  return ok
+end
+
+proc reborrow in buffer:mutbytes first:word count:word mode:word out?:word ok = out err =
+  call read buffer[first,count] mode out ?
+  return ok
+end
+
+proc overlapping in buffer:bytes out?:word ok = out err =
+  call pair buffer[1,3] buffer[2,2] out ?
+  return ok
+end
+
+proc reported in buffer:bytes mode:word out?:word ok = out err =
+  locals good:word bad:word
+  call report buffer mode good bad -> yes no
+yes: set out good
+  return ok
+no: set out bad
+  return ok
+end
