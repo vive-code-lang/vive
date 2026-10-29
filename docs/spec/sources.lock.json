@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3faf84c28a2449b99ab4c7b87533b4c60abb44b5",
+  "reviewed_commit": "b9d273991e69f3c307e144d79efaef5382f2a937",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1015,5 +1015,5 @@
       "path": "core/Vive/Values/WordDemandBounds.lean"
     }
   ],
-  "review_reason": "Reviewed scalar-only calls in CountedAccess preserving actual-slot writes and failure prefixes; extracted ByteRanges.separateArgs and C signatures retain definitions and host imports. Reviewed PreparedTables source-local lazy cache, duplicate-origin fallback, name-independent failure eligibility, unchanged per-root foreign admission and single-export fallback. Added CSignatures inventory; no Surface grammar/custody/host admission change."
+  "review_reason": "Reviewed the exclusive sparse move, its ordered original residents on overlap, refusal frame, and wrapped deque admission on public exact reserve."
 }
