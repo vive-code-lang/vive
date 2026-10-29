@@ -29,6 +29,7 @@ observations = [
     ("recover_state", 0, 20), ("recover_state", 9, 28),
     ("counted_prefix", 0, 10), ("counted_prefix", 2, 11), ("counted_prefix", 4, 116),
     ("field_snapshot", 5, 18), ("field_snapshot", 2**64-1, 0),
+    ("layout_and_local", 47, 102),
 ]
 for name, input_word, expected in observations:
     result = invoke("reference", SOURCE, name, str(input_word))
@@ -60,7 +61,7 @@ for seed in (0, 1, 6, 7, 2**64 - 1):
 with tempfile.TemporaryDirectory() as scratch:
     temp = Path(scratch)
     units = []
-    for name in ("repeated", "mixed_divisor", "dynamic_state", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words", "weight_sum", "recover_state", "counted_prefix", "field_snapshot"):
+    for name in ("repeated", "mixed_divisor", "dynamic_state", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words", "weight_sum", "recover_state", "counted_prefix", "field_snapshot", "layout_and_local"):
         unit = temp / f"{name}.c"
         with unit.open("w") as output:
             subprocess.run([TOOL, "export", SOURCE, name, "vive_" + name], stdout=output, check=True)
@@ -143,6 +144,10 @@ end
 """)
     rejected = invoke("export", path, "external", "vive_test")
     assert rejected.returncode == 1 and "record 'Pair' is private to its module" in rejected.stderr, rejected.stderr
+
+    path.write_text(SOURCE.read_text().replace("item_extent", "PacketLayout"))
+    rejected = invoke("export", path, "layout_and_local", "vive_test")
+    assert rejected.returncode == 1 and "'PacketLayout.extent' is ambiguous" in rejected.stderr, rejected.stderr
 
     for written in ("a", "b"):
         for edge in ("ok", "err"):

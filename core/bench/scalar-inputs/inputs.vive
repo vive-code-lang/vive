@@ -204,6 +204,22 @@ private proc accumulate in value:word total:word ok = err =
   return ok
 end
 
+bytefields PacketLayout 8 kind:u8@0
+private record ExtentSample extent:word
+
+proc layout_and_local in seed:word out?:word ok = out err =
+  locals item_extent:ExtentSample n:word total:word
+  set n seed
+  pack item_extent n
+  set total item_extent.extent
+  call accumulate item_extent.extent total else failed
+  add out total PacketLayout.extent
+  drop item_extent
+  return ok
+failed: drop item_extent
+  return err
+end
+
 proc field_snapshot in seed:word result?:word ok = result err =
   locals row:PairHolder pair:WordPair x:word y:word i:word total:word last:word
   set x seed

@@ -328,7 +328,8 @@ private def procedure (mapProcedure : MapProcedure) (resolve : Resolve) (records
     for ln in raw.body do p ← problemAt ln.location (appendLine resolve records p ln)
   else
     for ln in raw.body do
-      p ← problemAt ln.location do appendLine resolve records p (← ByteFields.resolveLine fields ln)
+      p ← problemAt ln.location do
+        appendLine resolve records p (← ByteFields.resolveLine fields (FieldProjection.recordReceiver p) ln)
   if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
   if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"
   return p

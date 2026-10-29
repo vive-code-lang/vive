@@ -24,6 +24,12 @@ def actual (s callee : String) (pc : Nat) := s!"field '{s}' for '{callee}' (inst
 
 def isActual (name : String) := name.startsWith "field '"
 
+def recordReceiver (p : Proc) (name : String) : Bool :=
+  (p.slots.find? (·.name == name)).any fun slot =>
+    match slot.ty with
+    | .named .. | .ref (.named ..) => true
+    | _ => false
+
 /-- Emit a complete shared read before transferring any call arguments. Each
     field has its own privacy check; drop child references before their parents. -/
 def read (records : List Record) (p : Proc) (line : Line) (root : String)
