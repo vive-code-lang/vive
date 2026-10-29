@@ -1,4 +1,5 @@
 import Vive.Values.Reference.Primitive
+import Vive.Values.CallSlots
 
 /-! Call arguments, byte-window projection and restoration on ordinary returns. -/
 namespace Vive.Values
@@ -16,22 +17,11 @@ def moveArgs (slots : Slots) (args : List Nat) : Slots :=
 def restoreArgs (saved : Slots) (args : List Nat) (returned : Slots) : Slots :=
   args.zipIdx.foldl (fun (s : Slots) (i,j) => s.set! i returned[j]!) saved
 
-private def restoreArgsDirect (saved : Slots) (args : List Nat) (returned : Slots) : Slots :=
-  go args 0 saved
-where
-  go : List Nat → Nat → Slots → Slots
-    | [], _, s => s
-    | i :: rest, j, s => go rest (j + 1) (s.set! i returned[j]!)
+private def restoreArgsDirect : Slots → List Nat → Slots → Slots := CallSlots.restore
 
 @[csimp] private theorem restoreArgs_eq_direct : restoreArgs = restoreArgsDirect := by
   funext saved args returned
-  have go (xs : List Nat) (j : Nat) (s : Slots) :
-      (xs.zipIdx j).foldl (fun (s : Slots) (i,k) => s.set! i returned[k]!) s =
-        restoreArgsDirect.go returned xs j s := by
-    induction xs generalizing j s with
-    | nil => rfl
-    | cons i rest ih => exact ih (j + 1) (s.set! i returned[j]!)
-  exact go args 0 saved
+  exact CallSlots.restore_eq saved args returned
 
 end Reference
 
@@ -50,14 +40,11 @@ private def prepareWindows (slots : Slots) (args : List Nat) :
 private def gatherArgs (slots : Slots) (args : List Nat) : Slots :=
   (args.map (fun i => slots[i]!)).toArray
 
-private def gatherArgsDirect (slots : Slots) (args : List Nat) : Slots :=
-  args.foldl (fun out i => out.push slots[i]!) (Array.emptyWithCapacity args.length)
+private def gatherArgsDirect : Slots → List Nat → Slots := CallSlots.gather
 
 @[csimp] private theorem gatherArgs_eq_direct : gatherArgs = gatherArgsDirect := by
   funext slots args
-  unfold gatherArgs gatherArgsDirect
-  rw [← List.foldl_map (f := fun i => slots[i]!) (g := Array.push), List.foldl_push]
-  simp [Array.emptyWithCapacity]
+  exact CallSlots.gather_eq slots args
 
 /-- Evaluate windows against the untouched caller and retain every parent
     descriptor for restoration on either ordinary callee return. -/
