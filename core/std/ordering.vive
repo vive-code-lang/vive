@@ -1,0 +1,39 @@
+import storage
+
+# Only this module can construct Ordering. Its three values encode less,
+# equal and greater in the same order as Core's comparison operations.
+private record Ordering tag:word
+
+proc order_words in val left:word val right:word result?:Ordering ok result err -
+  locals tag:word
+  value.cmp tag left right
+  pack result tag
+  return ok
+end
+
+proc order_refs<T:ord> in left:ref<T> right:ref<T> result?:Ordering ok = result err =
+  locals tag:word
+  ref.cmp tag left right
+  pack result tag
+  return ok
+end
+
+proc order_less in result?:Ordering ok result err -
+  call order_words 0 1 result ?
+  return ok
+end
+
+proc order_equal in result?:Ordering ok result err -
+  call order_words 0 0 result ?
+  return ok
+end
+
+proc order_greater in result?:Ordering ok result err -
+  call order_words 1 0 result ?
+  return ok
+end
+
+proc order_code in result:Ordering tag?:word ok tag err -
+  unpack result tag
+  return ok
+end

@@ -1,11 +1,10 @@
-import storage
+import ordering.vive
 
-# A comparator borrows both adjacent values. It returns 0, 1 or 2 for
-# less, equal or greater. Its ordinary refusal propagates to the caller.
-method compare_by<P,T> in policy:ref<P> previous:ref<T> item:ref<T> order?:word ok = order err =
+# Compare adjacent borrowed values. An ordinary refusal leaves sorted vacant.
+method compare_by<P,T> in policy:ref<P> previous:ref<T> item:ref<T> order?:Ordering ok = order err =
 
 proc slice_is_sorted_by<P,T> in policy:ref<P> data:slice<T> sorted?:word ok = sorted err =
-  locals len:word i:word j:word previous:ref<T> item:ref<T> order:word
+  locals len:word i:word j:word previous:ref<T> item:ref<T> order:Ordering tag:word
   slice.len len data
   set i 1
 next:
@@ -16,9 +15,10 @@ next:
   call compare_by policy previous item order else both_held
   drop previous
   drop item
-  eq order 2 -> inversion advance
+  call order_code order tag ?
+  eq tag 2 -> inversion advance
 advance:
-  drop order
+  drop tag
   add i i 1
   jump next
 ordered:
