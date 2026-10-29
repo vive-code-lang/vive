@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "lossless-manual-baseline-qualified-failure-scope-cases-frozen",
-    "summary": "Both owner-approved layer plans are aligned. Failure-scope source corpus now freezes 16 variants, ten keep-policy histories and eight malformed-finalizer histories before implementation. Normal admission remains closed; next implement the isolated checked experiment and qualify actual Core/Reference/native execution.",
+    "status": "isolated-failure-scope-implemented-runtime-qualification-pending",
+    "summary": "Both layer plans are aligned. The isolated failure-scope probe expands checked owner identities into ordinary matches and repeats typing/custody; all 680 Surface tests pass. Actual runtime matrix remains pending; normal CLI stays closed.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -305,7 +305,7 @@
       "docs/research/stored-resource-outcomes.md"
     ],
     "next": [
-      "Implement the isolated failure-scope experiment using checked binding identity and existing custody analysis, preserving all unmarked diagnostics/output",
+      "Qualify the isolated implementation against actual Core declarations and the frozen native/scripted histories; retain source pins and both policies",
       "Qualify both policies and source refusals through actual Surface to Core to scripted Reference/native execution, including malformed cleanup error payloads",
       "Coordinate paired spec admission with Core before public source syntax; measure complete authoring/context costs after behavior qualifies"
     ],
@@ -920,17 +920,20 @@
       "additional_replay_tests": 2
     },
     "failure_scope_experiment": {
-      "status": "proposed-cases-frozen-normal-loader-closed",
+      "status": "isolated-implementation-unit-checked-runtime-pending",
       "proposal": "surface/tests/resources/failure-scope/PROPOSAL.md",
       "candidate": "surface/tests/resources/failure-scope/client.vive.in",
       "source_cases": 16,
       "keep_policy_histories": 10,
-      "implementation": false,
+      "implementation": true,
       "public_admission": false,
       "normal_loader_tests": 2,
       "companion_compatibility": "No grammar, type, ABI or admission change. Existing paired Surface/Core contracts remain unchanged; Core owns shared specs and compatibility review before any future public admission.",
       "malformed_finalizer_histories": 8,
-      "explicit_return_controls": 2
+      "explicit_return_controls": 2,
+      "implementation_entry": "surface.compiler.failure_scopes.probe",
+      "unit_suite_tests": 680,
+      "experimental_unit_tests": 6
     },
     "cross_layer_research": {
       "study": "docs/research/bend-2-source-study.md",

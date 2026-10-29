@@ -110,3 +110,18 @@ Core's current resource ABI is unchanged. Both paired specs and compatibility
 contracts need review **before public source admission**. Core currently owns
 those files. Measure the complete client, bindings and contexts after behavior
 qualifies; the 2× whole-agent minimum remains open even if this client gets shorter.
+
+## Isolated implementation
+
+`surface.compiler.failure_scopes.probe` implements the candidate outside the
+normal module loader. A private typed preparation phase resolves the real owner
+bindings; the existing custody walk identifies eligible failure exits after
+consuming calls update their live set. Expansion alpha-renames marked owners to
+avoid capture, inserts ordinary match/cleanup nodes and constructs a fresh normal
+`Checked` program. That constructor redoes typing and custody without the planning
+callback. Only the fully rechecked value is returned. Existing public CLI/API and
+context routes have no flag or metadata shortcut to this experiment.
+
+The first source/identity/refusal tests and one actual Core admission preflight
+pass. Full native/Reference qualification is still required; this paragraph is
+not execution evidence for all prospective histories or a grammar freeze.

@@ -588,6 +588,12 @@ class Checked:
             self.resource_core_names[nominal] = spelling
 
     def __init__(self, source, library=None, *, parsed=None):
+        self._prepare(source, library, parsed=parsed)
+        self._validate_ownership()
+
+    def _prepare(self, source, library=None, *, parsed=None):
+        """Private typed phase; only a fully validated Checked may be emitted."""
+        self._ownership_validated = False
         self.source = source
         self.library, self.externals = library, {}
         parser = parsed if parsed is not None else Parser(source)
@@ -778,9 +784,12 @@ class Checked:
         self.call_heights = {}
         for name in self.functions:
             self.check_calls(name, [])
+
+    def _validate_ownership(self):
         if self.resources:
             from .ownership import check_ownership
             check_ownership(self)
+        self._ownership_validated = True
 
     def owns(self, kind):
         return isinstance(kind, OutcomeType) and any(p in self.resources for _, fields in kind.variants() for p in fields)
@@ -1127,6 +1136,8 @@ class Checked:
 
 class Emitter:
     def __init__(self, checked):
+        if getattr(checked, '_ownership_validated', True) is False:
+            raise ValueError('incomplete typed preparation cannot be emitted')
         self.checked = checked
         self.slots, self.lines, self.maps = [], [], []
         self.slot_types, self.owner_traps = {}, {}
