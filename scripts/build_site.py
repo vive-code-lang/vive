@@ -157,6 +157,9 @@ def build():
     sources += sorted((SURFACE / 'tests/collections/direct').glob('*.md'))
     sources += sorted((SURFACE / 'tests/collections/opaque').rglob('*.md'))
     sources += sorted((SURFACE / 'tests/operations').rglob('*.md'))
+    sources += sorted((SURFACE / 'tests/resources/failure-scope').rglob('*.md'))
+    sources += sorted((SURFACE / 'tests/resources/stored-choice').rglob('*.md'))
+    sources += [ROOT / 'experiments/bend-study/README.md']
     sources += sorted((SURFACE / 'tests/named-exports').glob('*.md'))
     sources += [ROOT / 'tests/operation_contracts/README.md']
     sources += [ROOT / 'docs/README.md']
@@ -170,6 +173,8 @@ def build():
             return source.relative_to(DOCS)
         if source.is_relative_to(ROOT / 'tests'):
             return Path('tests') / source.relative_to(ROOT / 'tests')
+        if source.is_relative_to(ROOT / 'experiments'):
+            return source.relative_to(ROOT)
         return source.relative_to(ROOT / 'docs')
 
     document_urls = {source.resolve(): Path('docs') / relative_document(source).with_suffix('.html')
@@ -242,7 +247,7 @@ def build():
                         shutil.copy(target, SITE / destination)
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
-                    elif target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'core') or target.is_relative_to(ROOT / 'ports') or target.is_relative_to(ROOT / 'tests') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
+                    elif target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'core') or target.is_relative_to(ROOT / 'ports') or target.is_relative_to(ROOT / 'tests') or target.is_relative_to(ROOT / 'experiments') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
                         repository_path = target.relative_to(ROOT).as_posix()
                         link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
             if source.is_relative_to(SURFACE):
