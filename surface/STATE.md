@@ -108,7 +108,13 @@ initial literal bindings, explicit exchange refusal, module/import precedence,
 fresh provider checks or closed host/tool routes. Retain one parser and checked
 contract path per public profile rather than dispatching from raw text patterns.
 Core still owns paired specs/atlas; coordinate an edition handback before public
-admission. Continue independent work on integration controls in the meantime.
+admission. Internal literal/exchange compatibility is now qualified at matching
+source/tools `6390c454`: old flat source, nested helper and forced helper refusal
+each retain 6 Reference/48 native plus 18/18 policy observations. The fifteen
+frozen source refusals, hidden-frame budget and fresh provider-mask checks pass.
+All 543 unit tests and paired static checks pass. Continue provider-independent
+parser integration, preserving the existing public diagnostics and source tools;
+public nested admission still needs its own actual CLI receipts and spec edition.
 
 ### Earlier internal-plan checkpoints
 

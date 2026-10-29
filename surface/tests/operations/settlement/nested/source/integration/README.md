@@ -38,6 +38,10 @@ only. The public loader and existing spec edition remain unchanged until step 4.
 The isolated scoped-row parser and internal planner now implement steps 1–2.
 Five preserved flat controls keep their complete contracts, and fifteen frozen
 source neighbors reject. Tests also cover fresh provider exit-mask changes,
-source-map coverage and the 256-slot budget including hidden operands. All 541
-Surface tests pass. Native execution of this new combination is still pending;
-the public loader and its existing diagnostics remain unchanged.
+source-map coverage and the 256-slot budget including hidden operands. The flat source, nested helper and forced helper-refusal receiver now qualify at
+matching source/tools `6390c454`. Each passes 6 Reference/48 native observations
+and all three admitted policy mutants in 18/18 observations. The original
+allocation denial, stale notice, MAX generation and explicit release expectations
+are unchanged. Lossless records are `surface-nested-*-compatibility.json` under
+`docs/spec/results/`. All 543 Surface tests and paired static checks pass. These
+are finite compatibility observations; public loader admission remains pending.

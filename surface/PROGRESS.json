@@ -294,7 +294,7 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "provider-scope-qualified-prepare-public-integration",
+    "status": "nested-compatibility-qualified-parser-integration",
     "summary": "Fixed checked-provider scope preserves independent runtime and refusal behavior. Client factors improve to 2.24x/1.81x/2.16x/2.10x; shared context and whole-agent gates remain open. Continue compatibility-preserving nested integration and larger useful clients.",
     "paths": [
       "surface/compiler/operation_trees.py",
@@ -305,13 +305,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze public integration controls preserving legacy membership, literal bindings, exchange refusal, imports, source freshness and closed host routes",
+      "Unify public body parsing behind an internal flag, preserving old diagnostics, declaration boundaries and provider-independent syntax",
       "Integrate only the bounded checked-provider row after compatibility and actual CLI/Core/native qualification; coordinate shared specs with Core",
       "Exercise larger useful clients and complete context costs; paid authoring remains stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "edc73f1d85756c3f16c03cf8536eca4917f2b038",
+    "published_checkpoint": "4ccfa9ce1a3e2287a0351620c49872e4afff533e",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -529,6 +529,27 @@
           "whole_agent_cost": "unmeasured",
           "public_admission": false,
           "next": "Prepare compatibility-preserving public nested integration and larger useful clients. Core holds paired specs and atlas."
+        },
+        "integration_compatibility": {
+          "guide": "surface/tests/operations/settlement/nested/source/integration/README.md",
+          "frozen_corpus": "efe43086",
+          "implementation": "f531d503",
+          "source_and_tools": "6390c454",
+          "reports": [
+            "docs/spec/results/surface-nested-flat-compatibility.json",
+            "docs/spec/results/surface-nested-helper-compatibility.json",
+            "docs/spec/results/surface-nested-helper-refusal-compatibility.json"
+          ],
+          "profiles_each": {
+            "reference": 6,
+            "native": 48,
+            "policy_reference": 18,
+            "policy_native": 18
+          },
+          "source_refusals": 15,
+          "full_unit_tests": 543,
+          "public_admission": false,
+          "next": "Provider-independent parser integration; actual public CLI and paired edition remain pending."
         }
       }
     }
