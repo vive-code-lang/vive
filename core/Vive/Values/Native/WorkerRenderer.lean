@@ -1,3 +1,4 @@
+import Vive.Values.Native.Sha256
 import Vive.Values.CLayout
 import Vive.Values.Native.Workers
 import Vive.Values.Native.Instructions
@@ -40,17 +41,6 @@ open Instructions
 open Target (clangX86Speed gccX86Speed)
 
 abbrev TableWords := String → TableSpec → Result (Array UInt64)
-
-private def Sha256Plan.header (plan : Sha256Plan) : String :=
-  String.intercalate "\n" ["#if " ++ clangX86Speed, "#define VV_SHA256_TRY " ++ plan.attempt,
-    "#define VV_SHA256_BLOCK " ++ plan.block, "#include \"vive_sha256_block.h\"",
-    "#undef VV_SHA256_BLOCK", "#undef VV_SHA256_TRY", "#endif"]
-
-private def Sha256Plan.entry (plan : Sha256Plan) (view : String) : Statement :=
-  let words := String.intercalate "," (plan.constants.toList.map (toString ·.toNat))
-  .whenTarget clangX86Speed <| Statement.text <| "  if (" ++ view ++ ".len >= 104) {\n" ++
-    "    static const uint32_t constants[64] = {" ++ words ++ "};\n" ++
-    "    if (" ++ plan.attempt ++ "(" ++ view ++ ".data, constants)) return true;\n  }"
 
 private def Emitter.tabulation (e : Emitter) (tableWords : TableWords) : Result (List String) := do
   let some spec := e.proc.decl.tabulate | return []
@@ -158,8 +148,9 @@ private def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) (
     s!"    {e.place loop.byte} = {srcView}.data[{i} - 1];",
     "    if (" ++ j ++ " == write_stop) " ++ go loop.writeExit ++ " " ++ .jump (label site.head ++ "_copy_scalar"),
     "  }", "}", "}"]
-  Statement.whenTarget Target.boundedCopySpeed fast ++ "\n" ++
+  let fallback := Statement.whenTarget Target.boundedCopySpeed fast ++ "\n" ++
     Statement.mark (label site.head ++ "_copy_scalar") ++ " " ++ scalar
+  (e.blockStreams.lookup site.head).elim fallback fun plan => e.blockStream site plan ++ "\n" ++ fallback
 
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
   | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
@@ -562,6 +553,7 @@ def renderWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
   let headers := headers ++ ((definitions.findSome? (·.2)).map FoldSymbols.header).toList
   let headers := headers ++ ((emitters.findSome? (·.sha256)).map Sha256Plan.header).toList
+  let headers := headers ++ emitters.filterMap (fun e => e.sha256.map Sha256Plan.tableDefinition)
   return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions.map (·.1)
 
 end Native
