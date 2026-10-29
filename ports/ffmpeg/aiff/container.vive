@@ -17,10 +17,8 @@ proc aiff_pcm in codec:word channels:word bits?:word align?:word tag?:word ok = 
   le channels 8 ?
   le 1 codec ?
   sub i codec 1
-  set n i
-  set t i
-  call aiff_bits n ?
-  call aiff_tags t ?
+  call aiff_bits i => n ?
+  call aiff_tags i => t ?
   set bits n
   shr n n 3
   mul align n channels
@@ -261,15 +259,13 @@ proc aiff_channel in src:bytes channels?:word ok = channels err =
   eq descriptions 0 ?
   set i 0
 next:
-  set code i
-  call aiff_layout_tag code ?
+  call aiff_layout_tag i => code ?
   eq code tag -> found advance
 advance:
   add i i 1
   jump next
 found:
-  set bits i
-  call aiff_layout_mask bits ?
+  call aiff_layout_mask i => bits ?
   eq bits mask ?
   add channels i 3
   return ok

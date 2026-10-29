@@ -52,15 +52,13 @@ end
 
 proc metadata_literal in token:word out:mutbytes at:word next?:word ok = next err =
   locals first:word stop:word pos:word octet:word
-  set first token
-  call metadata_offsets first ?
+  call metadata_offsets token => first ?
   add stop token 1
   call metadata_offsets stop ?
   set pos at
 copy:
   lt first stop else finish
-  set octet first
-  call metadata_octets octet ?
+  call metadata_octets first => octet ?
   bytes.store out pos octet ?
   add pos pos 1
   add first first 1

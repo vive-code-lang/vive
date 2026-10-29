@@ -14,6 +14,8 @@ bool vive_double_bits(uint64_t input, uint64_t *first, uint64_t *second);
 bool vive_windowed(const uint8_t *data, size_t length, uint64_t count, uint64_t *out);
 bool vive_byte_alias(uint8_t *data, size_t length, uint64_t value, uint64_t *out);
 bool vive_record_words(uint64_t input, uint64_t *out);
+bool vive_weight_sum(uint64_t count, uint64_t *out);
+bool vive_recover_state(uint64_t value, uint64_t *out);
 bool vive_borrowed(uint64_t value, uint64_t *out);
 bool vive_foreign_inputs(uint64_t value, uint64_t *out);
 bool vive_forwarded_inputs(uint64_t value, uint64_t *out);
@@ -36,6 +38,10 @@ int main(void) {
     uint64_t observed = 7;
     assert(!vive_record_words(0, &observed) && observed == 7);
     assert(vive_record_words(UINT64_MAX, &observed) && observed == 31);
+    assert(!vive_weight_sum(4, &observed) && observed == 31);
+    assert(vive_weight_sum(3, &observed) && observed == 14);
+    assert(vive_recover_state(0, &observed) && observed == 20);
+    assert(vive_recover_state(9, &observed) && observed == 28);
     const uint64_t words[] = {0, 1, 2, 3, 7, 8, 1024, UINT64_MAX};
     const uint64_t sentinel = 19;
     for (size_t i = 0; i < sizeof words / sizeof *words; i++) {
