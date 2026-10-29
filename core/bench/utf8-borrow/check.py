@@ -66,7 +66,7 @@ release:
 invalid:
   return err
 end"""),
- 'projected_open':('project',"""proc bad in a:bytes at:word count:word result?:word ok = result err =
+ 'projected_open':('a scoped position requires its original byte view',"""proc bad in a:bytes at:word count:word result?:word ok = result err =
   locals v:BorrowedStr@a valid:word error:word
   call utf8_from_bytes a[at,count] v valid error else invalid
   call utf8_borrow_len a v result else release
@@ -77,7 +77,7 @@ release:
 invalid:
   return err
 end"""),
- 'projected_read':('project',"""proc bad in a:bytes at:word count:word result?:word ok = result err =
+ 'projected_read':('a scoped position requires its original byte view',"""proc bad in a:bytes at:word count:word result?:word ok = result err =
   locals v:BorrowedStr@a valid:word error:word zero:word
   call utf8_from_bytes a v valid error else invalid
   set zero 0
@@ -104,7 +104,7 @@ for name,(reason,body) in fixtures.items():
         assert proc.returncode==1 and reason in proc.stderr.lower(),(name,mode,proc.stderr)
         refusals[name+'/'+mode]=proc.stderr.strip()
 proc=sp.run([bins/'nativeC','export',core/'std/utf8_borrow.vive','utf8_from_bytes','vive_raw'],text=True,capture_output=True)
-assert proc.returncode==1 and 'host' in proc.stderr.lower(),proc.stderr
+assert proc.returncode==1 and 'value entry needs a non-generic procedure' in proc.stderr,proc.stderr
 refusals['scoped_host']=proc.stderr.strip()
 q=dict(source=run(['git','-C',core,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
        rust=version,checked=checked,stock=stock,native=profiles,reference=reference,refusals=refusals)
