@@ -1,0 +1,148 @@
+import policies.vive
+
+private foreign trusted nounwind proc mark c policy_churn_marker in phase:word ok = err =
+private record BandBuilder mask:word
+private proc band_hash in builder:ref<BandBuilder> key:ref<word> digest?:word ok = digest err =
+  locals field:ref<word> mask:word rank:word
+  ref.field field builder mask
+  ref.word mask field
+  drop field
+  ref.word rank key
+  and digest rank mask
+  return ok
+end
+bind policy_hash<BandBuilder,word> band_hash
+
+private proc insert_word<P> in map:PolicyMap<word,word,P> val rank:word ok = err =
+  locals key:word value:word duplicate:word
+  set key rank
+  mul value rank 17
+  add value value 39
+  call policy_map_try_insert<word,word,P> map key value duplicate else refused
+  return ok
+refused:
+  return err
+end
+
+private proc take_word<P> in map:PolicyMap<word,word,P> val rank:word h:word ok = err =
+  locals query:ref<word> view:ref<PolicyMap<word,word,P>> resident:ref<word> data:ref<word> key:word value:word seen:word
+  ref.local query rank
+  ref.local view map
+  call policy_map_get_key_value<word,word,P> view query resident data else missing
+  ref.word seen data
+  drop data
+  drop resident
+  drop view
+  call policy_map_take_entry<word,word,P> map query key value else failed
+  drop query
+  eq key rank else invalid
+  eq value seen else invalid
+  mul h h 33
+  add h h key
+  mul h h 33
+  add h h value
+  return ok
+missing:
+  drop view
+failed:
+  drop query
+invalid:
+  return err
+end
+
+# Reserve for n residents. Remove alternating members, refill every hole,
+# and then take every survivor. The directory never exceeds n distinct keys.
+private proc churn<P> in n:word rounds:word builder:P result?:word ok n rounds result err n rounds
+  locals map:PolicyMap<word,word,P> base:word step:word round:word i:word key:word h:word cap:word view:ref<PolicyMap<word,word,P>>
+  call policy_map_with_hasher<word,word,P> builder map else failed_builder
+  call policy_map_reserve<word,word,P> map n else failed
+  ref.local view map
+  call policy_map_capacity<word,word,P> view cap else bad_view
+  drop view
+  le n cap else failed
+  set h 7
+  set base 0
+  mul step n 2
+  add step step 1
+  set round 0
+  call mark 1 -> wave wave
+wave:
+  lt round rounds else done
+  set i 0
+fill:
+  lt i n else remove_start
+  add key base i
+  call insert_word<P> map key else bad_wave
+  add i i 1
+  jump fill
+remove_start:
+  set i 0
+remove:
+  lt i n else refill_start
+  add key base i
+  call take_word<P> map key h else bad_wave
+  add i i 2
+  jump remove
+refill_start:
+  set i 0
+refill:
+  lt i n else drain_start
+  add key base n
+  add key key i
+  call insert_word<P> map key else bad_wave
+  add i i 2
+  jump refill
+drain_start:
+  set i 0
+drain:
+  lt i n else next
+  add key base i
+  and cap i 1
+  eq cap 0 -> replaced take
+replaced:
+  add key key n
+take:
+  call take_word<P> map key h else bad_wave
+  add i i 1
+  jump drain
+next:
+  add base base step
+  add round round 1
+  jump wave
+done:
+  call mark 2 -> release release
+release:
+  drop map
+  set result h
+  return ok
+bad_wave:
+  call mark 2 -> failed failed
+bad_view:
+  drop view
+failed:
+  drop map
+  return err
+failed_builder:
+  drop builder
+  return err
+end
+
+proc rotate_churn in n:word rounds:word seed:word result?:word ok = result err =
+  locals builder:RotateBuilder
+  call rotate_builder seed builder ?
+  call churn<RotateBuilder> n rounds builder result ?
+  return ok
+end
+proc constant_churn in n:word rounds:word seed:word result?:word ok = result err =
+  locals builder:ConstantBuilder
+  call constant_builder seed builder ?
+  call churn<ConstantBuilder> n rounds builder result ?
+  return ok
+end
+proc band_churn in n:word rounds:word seed:word result?:word ok = result err =
+  locals builder:BandBuilder mask:word
+  set mask 3
+  pack builder mask
+  call churn<BandBuilder> n rounds builder result ?
+  return ok
+end
