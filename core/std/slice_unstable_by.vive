@@ -78,12 +78,18 @@ done:
   return ok
 end
 
-private proc child_small<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word ok = err =
-  locals i:word j:word before:word order:word
+# Allow a few exchanges initially and one more per sixteen positions.
+# A small final partition has enough initial credit to finish in all cases.
+private proc child_insertion<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word val credit:word complete?:word ok = complete err =
+  locals i:word j:word before:word order:word moved:word available:word
   set i base
+  set moved 0
 next:
   add i i 1
   lt i end else done
+  sub available i base
+  shr available available 4
+  add available available credit
   set j i
 insert:
   lt base j else next
@@ -92,20 +98,26 @@ insert:
   eq order 0 -> swap placed
 swap:
   drop order
+  lt moved available else stopped
   slice.swap child j before ?
+  add moved moved 1
   set j before
   jump insert
 placed:
   drop order
   jump next
 done:
+  set complete 1
+  return ok
+stopped:
+  set complete 0
   return ok
 end
 
 # The pivot stays in the last slot. Keep the equal band together so that
 # neither recursive call revisits those residents.
 private proc child_partition<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word low?:word high?:word ok = low high err =
-  locals last:word mid:word i:word left:word equal:word order:word step:word
+  locals last:word mid:word i:word left:word equal:word order:word
   sub last end 1
   sub mid end base
   shr mid mid 1
@@ -118,10 +130,12 @@ distinct:
   call child_order_at<P,T> child policy i last order ?
   eq order 1 -> first_tie separate
 separate:
+  eq order 0 -> smaller_distinct passed
+smaller_distinct:
   slice.swap child left i ?
-  select.eq step order 0 1 0
+  add left left 1
+passed:
   drop order
-  add left left step
   add i i 1
   jump distinct
 first_tie:
@@ -157,7 +171,7 @@ end
 # Recurse only on the shorter partition. After two levels per bit of the
 # original length, heapsort bounds the work on the remaining range.
 private proc child_quick<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word val limit:word ok = err =
-  locals lo:word hi:word depth:word width:word left:word right:word nleft:word nright:word
+  locals lo:word hi:word depth:word width:word left:word right:word nleft:word nright:word complete:word
   set lo base
   set hi end
   set depth limit
@@ -190,7 +204,7 @@ release:
   drop right
   jump next
 small:
-  call child_small<P,T> child policy lo hi ?
+  call child_insertion<P,T> child policy lo hi 128 complete ?
   return ok
 heap:
   call child_heap<P,T> child policy lo hi ?
@@ -245,17 +259,21 @@ end
 # Sort in place with no auxiliary allocation. Comparator refusal preserves
 # every original resident and may leave the selected child partially ordered.
 proc slice_sort_unstable_by<P,T> in child:mutslice<T> policy:ref<P> ok = err =
-  locals data:slice<T> n:word direction:word width:word limit:word zero:word
+  locals data:slice<T> n:word direction:word width:word limit:word zero:word complete:word
   slice.len n child
   slice.view data child ?
   call child_direction<P,T> data policy n direction else failed
   drop data
   eq direction 0 -> done check_desc
 check_desc:
-  eq direction 1 -> reverse budget
+  eq direction 1 -> reverse repair
 reverse:
   slice.reverse child ?
   return ok
+repair:
+  set zero 0
+  call child_insertion<P,T> child policy zero n 8 complete ?
+  eq complete 1 -> done budget
 budget:
   set width n
   set limit 0
@@ -266,7 +284,6 @@ level:
   add limit limit 2
   jump levels
 sort:
-  set zero 0
   call child_quick<P,T> child policy zero n limit ?
 done:
   return ok
