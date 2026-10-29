@@ -1,0 +1,38 @@
+{
+  "status": "expected-private-boundary-refusals",
+  "cases": [
+    {
+      "source": "selector",
+      "source_revision": "a36703e8e2476a6cf256859890d9e4ddc9c3977f",
+      "core_tools_built_from": "a36703e8e2476a6cf256859890d9e4ddc9c3977f",
+      "receipt": {
+        "label": "baseline-check",
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/baseline/entry.vive"
+        ],
+        "exit_code": 1,
+        "stdout": "",
+        "stderr": "$RUNS/baseline/entry.vive:11: procedure 'surface_finish' is private to its module\n"
+      }
+    },
+    {
+      "source": "explicit",
+      "source_revision": "a36703e8e2476a6cf256859890d9e4ddc9c3977f",
+      "core_tools_built_from": "a36703e8e2476a6cf256859890d9e4ddc9c3977f",
+      "receipt": {
+        "label": "baseline-check",
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/baseline/entry.vive"
+        ],
+        "exit_code": 1,
+        "stdout": "",
+        "stderr": "$RUNS/baseline/entry.vive:11: procedure 'surface_finish' is private to its module\n"
+      }
+    }
+  ],
+  "limits": "Selected failed admission receipts from the first direct-entry attempt. These failed runs are not counted as successful native qualifications. The subsequent probe is colocated; no public visibility change."
+}

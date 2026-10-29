@@ -1,0 +1,17 @@
+proc finish_read in slot:slice<word> both:Read<Both>@slot target:Receipt<Target>@slot ack:Receipt<Ack>@slot kind?:word payload?:word identity?:word receipt?:word ok slot kind payload identity receipt err slot
+  locals data:buffer<word> late:LateAck@slot done:Settled@slot next:Ready@slot
+  call target_first slot both target 0 data late else pending
+  call late_ack slot late ack done else late
+  call recycle slot done next else retired
+  call on_ready slot data next kind payload identity receipt ?
+  return ok
+retired:
+  call on_retired slot data kind payload identity receipt ?
+  return ok
+late:
+  call on_late slot data late kind payload identity receipt ?
+  return ok
+pending:
+  call on_pending slot both ack kind payload identity receipt ?
+  return ok
+end

@@ -116,10 +116,17 @@ Complete lexical counts at `fd1d5d22` show a 72-token selector plus 101-token
 adapter, versus the existing 264/268-token Core client. Shared handlers/entry
 reduce savings to about 6%, equal checked context to about 3%; retrieving full
 Surface resolved context costs more. No minimum or whole-agent gate passes.
-Next qualify a direct entry and concise fixed-zero Core control, then reduce
-real handler/context costs. Keep duties and complete inventory visible. Do not silently
-change existing initial-outcome returns or add automatic duty cleanup. All 608
-Surface tests pass after retaining the D59 replay. The bounded read-only Opus review is complete; see
+The direct entry now qualifies at `4f507b85`: both spellings and the concise
+fixed-zero Core control each pass 320 Reference/960 native observations. The
+first cross-module call correctly refused privacy; the successful test entry is
+colocated with the private client, with no visibility change or public connector.
+Counts at `12dfb701` give 72/191 tokens (2.65x) for this isolated selector/client;
+complete source savings remain about 9.4%, equal selected context about 4%.
+Next compare reversible checked-context encodings, charging schema guidance
+and applying the same declaration encoding to Core, then extend checked handler
+composition. Keep duties and complete inventory visible. Do not silently
+change existing initial-outcome returns or add automatic duty cleanup. All 613
+Surface tests pass after retaining the direct-entry evidence. The bounded read-only Opus review is complete; see
 [disposition](tests/operations/whole_read/lexical/source/REVIEW.md). Start with the
 explicit selector and independent typed boundary; defer unconstrained entry-name
 inference. Expose resolved call bindings so ambient capture after provider edits

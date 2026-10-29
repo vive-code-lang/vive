@@ -1,0 +1,851 @@
+{
+  "status": "counted-after-matched-finite-receivers",
+  "study_revision": "12dfb701cd39945b52a84f332f3e287440341e36",
+  "receiver_source_and_tools": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
+  "tiktoken": "0.12.0",
+  "shared_paths": {
+    "provider": "core/bench/resource/owned-read/protocol.vive",
+    "handlers": "core/bench/resource/read-continuations/fixture.vive.in",
+    "entry": "core/bench/resource/read-continuations/entry.vive.in",
+    "reference_observer": "core/bench/resource/read-continuations/Trace.lean",
+    "native_observer": "core/bench/resource/read-continuations/host.c",
+    "oracle": "surface/tests/operations/whole_read/lexical/cases.json"
+  },
+  "authored_core": "surface/tests/operations/whole_read/lexical/direct/finish.vive",
+  "authored_surface": [
+    "surface/tests/operations/whole_read/lexical/source/selector.vive",
+    "surface/tests/operations/whole_read/lexical/source/explicit-exits.vive"
+  ],
+  "direct_entry": true,
+  "adapter": null,
+  "context": {
+    "request": {
+      "operations": [
+        "target_first",
+        "late_ack",
+        "recycle",
+        "on_pending",
+        "on_late",
+        "on_ready",
+        "on_retired"
+      ]
+    },
+    "reply": {
+      "limits": "Checked ordinary custody declarations only. No event authentication, fault freedom, disposal policy, host grant or behavior equivalence is inferred. Provider implementation and independent tests remain separate evidence.",
+      "declarations": {
+        "procedures": [
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "target_first",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "kind": "slice",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": true,
+                "name": "slot",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Read",
+                  "kind": "nominal",
+                  "arguments": [
+                    {
+                      "name": "Both",
+                      "kind": "nominal",
+                      "arguments": []
+                    }
+                  ]
+                },
+                "ok": false,
+                "name": "both",
+                "loanFrom": "slot",
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Receipt",
+                  "kind": "nominal",
+                  "arguments": [
+                    {
+                      "name": "Target",
+                      "kind": "nominal",
+                      "arguments": []
+                    }
+                  ]
+                },
+                "ok": false,
+                "name": "notice",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "value",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "buffer",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": true,
+                "name": "data",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "name": "LateAck",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "late",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "late_ack",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "kind": "slice",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": true,
+                "name": "slot",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "LateAck",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "late",
+                "loanFrom": "slot",
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Receipt",
+                  "kind": "nominal",
+                  "arguments": [
+                    {
+                      "name": "Ack",
+                      "kind": "nominal",
+                      "arguments": []
+                    }
+                  ]
+                },
+                "ok": false,
+                "name": "notice",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Settled",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "done",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "recycle",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "kind": "slice",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": true,
+                "name": "slot",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Settled",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "done",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Ready",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "next",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "on_pending",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "kind": "slice",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": true,
+                "name": "slot",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Read",
+                  "kind": "nominal",
+                  "arguments": [
+                    {
+                      "name": "Both",
+                      "kind": "nominal",
+                      "arguments": []
+                    }
+                  ]
+                },
+                "ok": false,
+                "name": "both",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Receipt",
+                  "kind": "nominal",
+                  "arguments": [
+                    {
+                      "name": "Ack",
+                      "kind": "nominal",
+                      "arguments": []
+                    }
+                  ]
+                },
+                "ok": false,
+                "name": "ack",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "kind",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "payload",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "identity",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "receipt",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "on_late",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "kind": "slice",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": true,
+                "name": "slot",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "buffer",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": false,
+                "name": "data",
+                "loanFrom": null,
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "LateAck",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "late",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "kind",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "payload",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "identity",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "receipt",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "on_ready",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "kind": "slice",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": true,
+                "name": "slot",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "buffer",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": false,
+                "name": "data",
+                "loanFrom": null,
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Ready",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "next",
+                "loanFrom": "slot",
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "kind",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "payload",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "identity",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "receipt",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "on_retired",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "kind": "slice",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": true,
+                "name": "slot",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "buffer",
+                  "element": {
+                    "kind": "word"
+                  }
+                },
+                "ok": false,
+                "name": "data",
+                "loanFrom": null,
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "kind",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "payload",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "identity",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "receipt",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              }
+            ]
+          }
+        ],
+        "nominals": [
+          {
+            "resource": false,
+            "params": [],
+            "name": "Both",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": true,
+            "anchor": null
+          },
+          {
+            "resource": false,
+            "params": [],
+            "name": "Target",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": true,
+            "anchor": null
+          },
+          {
+            "resource": false,
+            "params": [],
+            "name": "Ack",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": true,
+            "anchor": null
+          },
+          {
+            "resource": false,
+            "params": [],
+            "name": "Ready",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchorView": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "anchor": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            }
+          },
+          {
+            "resource": false,
+            "params": [
+              "P"
+            ],
+            "name": "Read",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchorView": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "anchor": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            }
+          },
+          {
+            "resource": false,
+            "params": [],
+            "name": "LateAck",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchorView": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "anchor": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            }
+          },
+          {
+            "resource": false,
+            "params": [],
+            "name": "Settled",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchorView": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "anchor": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            }
+          },
+          {
+            "resource": false,
+            "params": [
+              "K"
+            ],
+            "name": "Receipt",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchorView": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "anchor": {
+              "kind": "slice",
+              "element": {
+                "kind": "word"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "counts": {
+    "cl100k_base": {
+      "source": {
+        "selector": 72,
+        "explicit-exits": 140
+      },
+      "authored_core": 191,
+      "surface_adapter": 0,
+      "shared": {
+        "provider": 1331,
+        "handlers": 963,
+        "entry": 221,
+        "reference_observer": 912,
+        "native_observer": 369,
+        "oracle": 1685
+      },
+      "actual_entries": {
+        "selector": 204,
+        "explicit-exits": 204,
+        "core": 214
+      },
+      "client_including_adapter": {
+        "core": 191,
+        "selector": 72,
+        "explicit-exits": 140
+      },
+      "client_surface_over_core": {
+        "selector": 0.3769633507853403,
+        "explicit-exits": 0.7329842931937173
+      },
+      "complete_authored_client": {
+        "core": 1368,
+        "selector": 1239,
+        "explicit-exits": 1307
+      },
+      "complete_surface_over_core": {
+        "selector": 0.9057017543859649,
+        "explicit-exits": 0.9554093567251462
+      },
+      "shared_selected_context": 1891,
+      "plus_context": {
+        "core": 3259,
+        "selector": 3130,
+        "explicit-exits": 3198
+      },
+      "plus_context_surface_over_core": {
+        "selector": 0.960417305922062,
+        "explicit-exits": 0.981282602025161
+      },
+      "surface_resolved_contract": 1918,
+      "plus_context_and_surface_contract": {
+        "core": 3259,
+        "selector": 5048,
+        "explicit-exits": 5116
+      },
+      "all_listed_source_and_context": {
+        "core": 7556,
+        "selector": 7427,
+        "explicit-exits": 7495
+      },
+      "generated_core": 412
+    },
+    "o200k_base": {
+      "source": {
+        "selector": 72,
+        "explicit-exits": 140
+      },
+      "authored_core": 191,
+      "surface_adapter": 0,
+      "shared": {
+        "provider": 1312,
+        "handlers": 959,
+        "entry": 221,
+        "reference_observer": 925,
+        "native_observer": 367,
+        "oracle": 1682
+      },
+      "actual_entries": {
+        "selector": 204,
+        "explicit-exits": 204,
+        "core": 214
+      },
+      "client_including_adapter": {
+        "core": 191,
+        "selector": 72,
+        "explicit-exits": 140
+      },
+      "client_surface_over_core": {
+        "selector": 0.3769633507853403,
+        "explicit-exits": 0.7329842931937173
+      },
+      "complete_authored_client": {
+        "core": 1364,
+        "selector": 1235,
+        "explicit-exits": 1303
+      },
+      "complete_surface_over_core": {
+        "selector": 0.905425219941349,
+        "explicit-exits": 0.9552785923753666
+      },
+      "shared_selected_context": 1923,
+      "plus_context": {
+        "core": 3287,
+        "selector": 3158,
+        "explicit-exits": 3226
+      },
+      "plus_context_surface_over_core": {
+        "selector": 0.9607544873745056,
+        "explicit-exits": 0.9814420444174019
+      },
+      "surface_resolved_contract": 1903,
+      "plus_context_and_surface_contract": {
+        "core": 3287,
+        "selector": 5061,
+        "explicit-exits": 5129
+      },
+      "all_listed_source_and_context": {
+        "core": 7573,
+        "selector": 7444,
+        "explicit-exits": 7512
+      },
+      "generated_core": 415
+    }
+  },
+  "minimum_gate_established": false,
+  "limits": [
+    "Existing independent Core control, not a strongest-Core or held-out acceptance baseline.",
+    "Both clients fix the value to zero. Surface test probe is colocated with its private generated unit; actual entry composition is charged, not a public admission feature.",
+    "Every source byte, comment and import is counted; files are tokenized separately. Shared handlers include actual sampling, setup and cleanup.",
+    "No test adapter remains. Each actual authored entry is charged separately; the shared inventory retains the original entry as a historical reference.",
+    "Selected custody context covers all seven client calls, not every fixture helper. Equal context and extra Surface resolved-contract costs are separately shown.",
+    "Reference observer selection and retained edit fixtures are test tooling, not free compiler language features.",
+    "No runtime, binary-size, public-admission or whole-agent-cost result. Envelopes, reasoning, retrieval, teaching and repairs are unmeasured."
+  ]
+}

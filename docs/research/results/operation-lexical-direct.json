@@ -1,0 +1,648 @@
+{
+  "status": "passed",
+  "format": "lossless normalized command/observation replay",
+  "profiles": [
+    {
+      "profile": "selector",
+      "base_report": "docs/research/results/operation-lexical-source-selector.json",
+      "remove_top_level": [],
+      "replace_top_level": {
+        "source_revision": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
+        "core_tools_built_from": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
+        "direct_entry": true,
+        "core_control": "surface/tests/operations/whole_read/lexical/direct/finish.vive",
+        "entry_layout": "colocated private client and test probe"
+      },
+      "remove_commands": [],
+      "replace_commands": [
+        {
+          "label": "hand-core-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/hand-core/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15839
+        },
+        {
+          "label": "baseline-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/baseline/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "baseline-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/baseline/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15929
+        },
+        {
+          "label": "pending-refuses-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/pending-refuses/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "pending-refuses-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/pending-refuses/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15994
+        },
+        {
+          "label": "late-refuses-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/late-refuses/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "late-refuses-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/late-refuses/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15994
+        },
+        {
+          "label": "ready-refuses-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/ready-refuses/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "ready-refuses-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/ready-refuses/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15994
+        },
+        {
+          "label": "retired-refuses-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/retired-refuses/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "retired-refuses-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/retired-refuses/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15986
+        },
+        {
+          "label": "mislabel-retirement-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/mislabel-retirement/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "mislabel-retirement-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/mislabel-retirement/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15929
+        },
+        {
+          "label": "write-before-target-validation-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/write-before-target-validation/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "write-before-target-validation-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/write-before-target-validation/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 16305
+        }
+      ]
+    },
+    {
+      "profile": "explicit",
+      "base_report": "docs/research/results/operation-lexical-source-explicit.json",
+      "remove_top_level": [],
+      "replace_top_level": {
+        "source_revision": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
+        "core_tools_built_from": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
+        "direct_entry": true,
+        "core_control": "surface/tests/operations/whole_read/lexical/direct/finish.vive",
+        "entry_layout": "colocated private client and test probe"
+      },
+      "remove_commands": [],
+      "replace_commands": [
+        {
+          "label": "hand-core-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/hand-core/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15839
+        },
+        {
+          "label": "baseline-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/baseline/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "baseline-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/baseline/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15929
+        },
+        {
+          "label": "pending-refuses-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/pending-refuses/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "pending-refuses-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/pending-refuses/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15994
+        },
+        {
+          "label": "late-refuses-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/late-refuses/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "late-refuses-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/late-refuses/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15994
+        },
+        {
+          "label": "ready-refuses-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/ready-refuses/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "ready-refuses-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/ready-refuses/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15994
+        },
+        {
+          "label": "retired-refuses-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/retired-refuses/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "retired-refuses-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/retired-refuses/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15986
+        },
+        {
+          "label": "mislabel-retirement-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/mislabel-retirement/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "mislabel-retirement-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/mislabel-retirement/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15929
+        },
+        {
+          "label": "write-before-target-validation-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/write-before-target-validation/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "write-before-target-validation-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/write-before-target-validation/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 16305
+        }
+      ]
+    },
+    {
+      "profile": "core",
+      "base_report": "docs/research/results/operation-lexical-source-selector.json",
+      "remove_top_level": [
+        "source_kind",
+        "source_maps"
+      ],
+      "replace_top_level": {
+        "source_revision": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
+        "core_tools_built_from": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
+        "route": "compact fixed-zero Core control",
+        "contracts": {},
+        "direct_entry": true,
+        "core_control": "surface/tests/operations/whole_read/lexical/direct/finish.vive"
+      },
+      "remove_commands": [
+        "baseline-public-refusal",
+        "baseline-query",
+        "late-refuses-public-refusal",
+        "late-refuses-query",
+        "mislabel-retirement-public-refusal",
+        "mislabel-retirement-query",
+        "pending-refuses-public-refusal",
+        "pending-refuses-query",
+        "ready-refuses-public-refusal",
+        "ready-refuses-query",
+        "retired-refuses-public-refusal",
+        "retired-refuses-query",
+        "write-before-target-validation-public-refusal",
+        "write-before-target-validation-query"
+      ],
+      "replace_commands": [
+        {
+          "label": "hand-core-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/hand-core/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15839
+        },
+        {
+          "label": "baseline-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/baseline/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "baseline-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/baseline/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15839
+        },
+        {
+          "label": "pending-refuses-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/pending-refuses/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "pending-refuses-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/pending-refuses/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15904
+        },
+        {
+          "label": "late-refuses-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/late-refuses/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "late-refuses-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/late-refuses/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15904
+        },
+        {
+          "label": "ready-refuses-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/ready-refuses/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "ready-refuses-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/ready-refuses/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15904
+        },
+        {
+          "label": "retired-refuses-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/retired-refuses/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "retired-refuses-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/retired-refuses/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15896
+        },
+        {
+          "label": "mislabel-retirement-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/mislabel-retirement/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "mislabel-retirement-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/mislabel-retirement/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 15839
+        },
+        {
+          "label": "write-before-target-validation-check",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/vive",
+            "check",
+            "$RUNS/write-before-target-validation/entry.vive"
+          ],
+          "exit_code": 0,
+          "stdout": "checked 25 typed procedures\n",
+          "stderr": ""
+        },
+        {
+          "label": "write-before-target-validation-export",
+          "argv": [
+            "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+            "export",
+            "$RUNS/write-before-target-validation/entry.vive",
+            "probe",
+            "vive_finish_probe"
+          ],
+          "exit_code": 0,
+          "stdout": "Generated C remains outside Git.",
+          "stderr": "",
+          "stdout_bytes": 16215
+        }
+      ]
+    }
+  ],
+  "emitted_c_equal_between_sources": {
+    "baseline": 15929,
+    "hand-core": 15839,
+    "late-refuses": 15994,
+    "mislabel-retirement": 15929,
+    "pending-refuses": 15994,
+    "ready-refuses": 15994,
+    "retired-refuses": 15986,
+    "write-before-target-validation": 16305
+  },
+  "limits": "Actual fresh4f507b85 runs for both colocated private sources and independently authored compact Core.320Reference/960native per route over the same repeated40inputs. Earlier separate-module call refusals remain retained. No physical adapter, public grammar or native correctness proof."
+}

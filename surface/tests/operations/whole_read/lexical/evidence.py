@@ -46,17 +46,25 @@ def source_contract(contract, query, maps, source):
         assert 0 < item['column'] <= len(text.splitlines()[item['line'] - 1])
 
 
-def validate(record, *, source=None):
+def validate(record, *, source=None, compact_core=False):
     assert record['status'] == 'passed' and record['working_changes'] == []
     assert re.fullmatch('[0-9a-f]{40}', record['source_revision'])
     assert record['source_revision'] == record['core_tools_built_from']
-    if source is None:
+    if compact_core:
+        assert source is None and record['route'] == 'compact fixed-zero Core control'
+        assert record['contracts'] == {} and 'source_kind' not in record and 'source_maps' not in record
+        assert record['direct_entry'] is True
+    elif source is None:
         assert record['route'] == 'internal explicit-input plan; not public Surface source'
         assert 'source_kind' not in record and 'source_maps' not in record
     else:
         assert source in ('selector', 'explicit-exits') and record['source_kind'] == source
         assert record['route'] == 'isolated parsed lexical source; not public Surface source'
     assert record['public_admission'] is False and record['physical_adapter'] is False
+    if record.get('direct_entry'):
+        assert (source is not None or compact_core) and record['direct_entry'] is True
+        assert record['core_control'] == 'surface/tests/operations/whole_read/lexical/direct/finish.vive'
+        if source is not None: assert record['entry_layout'] == 'colocated private client and test probe'
     corpus = json.loads((HERE / 'cases.json').read_text())
     base = json.loads((ROOT / 'docs/research/results/core-read-continuations-replayed.json').read_text())['runs'][0]
     assert record['variants'] == corpus['receiver_variants'] and record['limits'] == corpus['limits']
@@ -74,7 +82,7 @@ def validate(record, *, source=None):
     baseline_query = None
     for variant in [dict(id='hand-core', handler_refuses=None), *corpus['receiver_variants']]:
         key = variant['id']; directory = '$RUNS/' + key
-        if key != 'hand-core':
+        if key != 'hand-core' and not compact_core:
             query = json.loads(row(key + '-query', ['$VIVE_ROOT/surface/vive', 'core-api',
                 directory + '/provider.vive', '--core-query', 'compiled', '--lake', '$LAKE'])['stdout'])
             if baseline_query is None: baseline_query = query
@@ -102,7 +110,8 @@ def validate(record, *, source=None):
                     notice='Receipt<Target>', ack='Receipt<Ack>').get(field['name'], 'word')
         entry = directory + '/entry.vive'
         checked = row(key + '-check', ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', entry])
-        assert checked['stdout'].strip() == ('checked 25 typed procedures' if key == 'hand-core' else 'checked 26 typed procedures')
+        count = 25 if key == 'hand-core' or record.get('direct_entry') else 26
+        assert checked['stdout'].strip() == f'checked {count} typed procedures'
         reference, native = expected_rows(base, variant)
         assert row(key + '-reference', ['$LEAN', '--run', directory + '/Trace.lean', entry])['stdout'] == reference
         export = row(key + '-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeC', 'export', entry, 'probe', 'vive_finish_probe'])
@@ -114,6 +123,6 @@ def validate(record, *, source=None):
                 '$VIVE_ROOT/core/bench/resource/read-continuations/host.c', '-o', binary])
             result = row(key + '-' + profile + '-run', [binary])
             assert result['stdin'] == base['inputs'] and result['stdout'] == native
-    assert set(record['contracts']) == {v['id'] for v in corpus['receiver_variants']}
+    assert set(record['contracts']) == (set() if compact_core else {v['id'] for v in corpus['receiver_variants']})
     if source is not None: assert set(record['source_maps']) == set(record['contracts'])
     assert set(receipts) == wanted and record['counts'] == dict(reference=320, native=960)

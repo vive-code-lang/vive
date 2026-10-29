@@ -53,7 +53,11 @@ def main():
     parser.add_argument('--core-tools-built-from', required=True)
     parser.add_argument('--source', choices=('selector', 'explicit-exits'),
                         help='parse an isolated frozen source; normal CLI must still reject it')
+    parser.add_argument('--direct-entry', action='store_true', help='call the parsed source directly without a test wrapper')
+    parser.add_argument('--compact-core', action='store_true', help='execute the independently authored fixed-zero Core control in every variant')
     args = parser.parse_args()
+    if args.direct_entry and not args.source: parser.error('--direct-entry requires --source')
+    if args.compact_core and (args.source or args.direct_entry): parser.error('--compact-core is a separate Core control')
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute(); lean = lake.with_name('lean')
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -70,6 +74,10 @@ def main():
     if args.source:
         report.update(route='isolated parsed lexical source; not public Surface source',
                       source_kind=args.source, source_maps={})
+    if args.direct_entry or args.compact_core:
+        report.update(direct_entry=True, core_control='surface/tests/operations/whole_read/lexical/direct/finish.vive')
+    if args.direct_entry: report['entry_layout'] = 'colocated private client and test probe'
+    if args.compact_core: report['route'] = 'compact fixed-zero Core control'
 
     def save():
         tmp = out / 'report.tmp'; tmp.write_text(json.dumps(report, indent=2) + '\n'); tmp.replace(out / 'report.json')
@@ -110,8 +118,9 @@ def main():
                 body = body.replace('  return ok', '\n'.join('  drop ' + n for n in corpus['plan']['result_words']) + '\n  return err')
                 handlers = handlers[:start] + body + handlers[end:]
             path = directory / 'provider.vive'; path.write_text(provider + handlers)
-            if key == 'hand-core':
-                client = 'import provider.vive\n' + (PEER / 'finish.vive.in').read_text()
+            if key == 'hand-core' or args.compact_core:
+                control = HERE / 'direct/finish.vive' if args.direct_entry or args.compact_core else PEER / 'finish.vive.in'
+                client = 'import provider.vive\n' + control.read_text()
             else:
                 query = json.loads(run(key + '-query', [ROOT / 'surface/vive', 'core-api', path,
                     '--core-query', 'compiled', '--lake', lake]))
@@ -139,13 +148,25 @@ def main():
                         assert list(plan.boundary.roles(edge)) == corpus['expected'][edge]
                     report['contracts'][key] = [vars(f) for f in plan.boundary.formals]
                     client = 'import storage\nimport provider.vive\n' + emit_private(plan, 'finish_read')
-                client += '\n' + wrapper
+                if not args.direct_entry: client += '\n' + wrapper
             (directory / 'client.vive').write_text(client)
             entry = directory / 'entry.vive'
-            entry.write_text('import provider.vive\nimport client.vive\n' + (PEER / 'entry.vive.in').read_text())
+            entry_text = (PEER / 'entry.vive.in').read_text()
+            if args.direct_entry or args.compact_core:
+                old = '  set word 0\n  call finish_read slot both target ack word kind payload identity receipt else bad_slot'
+                assert entry_text.count(old) == 1
+                selected = ('surface_finish slot both target ack identity kind payload receipt'
+                    if args.direct_entry and key != 'hand-core' else 'finish_read slot both target ack kind payload identity receipt')
+                entry_text = entry_text.replace(old, '  call ' + selected + ' else bad_slot')
+            if args.direct_entry and key != 'hand-core':
+                # Private source stays private: the authored probe is in its
+                # module. Never export the generated function to avoid a wrapper.
+                entry.write_text(client + '\n' + entry_text)
+            else:
+                entry.write_text('import provider.vive\nimport client.vive\n' + entry_text)
             run(key + '-check', [CORE / '.lake/build/bin/vive', 'check', entry])
             trace = (PEER / 'Trace.lean').read_text()
-            if key != 'hand-core':
+            if key != 'hand-core' and not args.compact_core:
                 assert trace.count('findProc checked "finish_read"') == 1
                 selected = 'surface_finish' if args.source else 'surface_finish_read'
                 trace = trace.replace('findProc checked "finish_read"', 'findProc checked "' + selected + '"')
