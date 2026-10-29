@@ -290,6 +290,8 @@ private def parseFile (path : String) (source : String) : Result Source := do
           | "transfer" => pure ForeignMode.transport
           | _ => throw s!"{loc}: expected threadsafe or transfer foreign contract"
         doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol, foreignMode := mode }] }
+      | "private" :: "foreign" :: "trusted" :: "nounwind" :: "noescape" :: "proc" :: name :: "c" :: symbol :: sig =>
+        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol, foreignMode := .noescape }] }
       | "private" :: "foreign" :: "trusted" :: "nounwind" :: "proc" :: name :: "c" :: symbol :: sig =>
         doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol }] }
       | "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := false }

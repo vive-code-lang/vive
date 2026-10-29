@@ -271,7 +271,7 @@ def MapSpec.inPlace (s : MapSpec) := s.separateOutput.isNone
 
 /-- A descriptor transport is parametric in its buffer element. The trusted provider moves
     whole descriptors without observing or disposing their elements and may cross threads. -/
-inductive ForeignMode where | localCall | threadSafe | transport
+inductive ForeignMode where | localCall | threadSafe | transport | noescape
   deriving Repr, Inhabited, BEq
 
 structure Proc where
@@ -300,7 +300,7 @@ structure Proc where
   floatFamily : Bool := false
   deriving Repr, Inhabited
 
-def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode != .localCall
+def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .transport
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
 
