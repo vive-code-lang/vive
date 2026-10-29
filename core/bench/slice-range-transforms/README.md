@@ -18,7 +18,7 @@ Run `python3 bench/slice-range-transforms/fresh.py BEFORE_COST AFTER_COST BEFORE
 
 ## Copying from a disjoint slice
 
-`vector_copy_from_words`, `vector_copy_from_f32` and `vector_copy_from_f64` replace an initialized vector range with an equally long source slice. The checker excludes a source borrowed from the destination, including through an intermediate call. The operation checks both bounds and the length before the first write. It keeps the original allocation and copies floating-point bit patterns, including NaN payloads. [Reference semantics and range proof](CopyFrom.lean)
+`vector_copy_from_words`, `vector_copy_from_f32` and `vector_copy_from_f64` replace an initialized vector range with an equally long source slice. The checker excludes a source borrowed from the destination, including through an intermediate call. The operation checks both bounds and the length before the first write. It keeps the original allocation and copies floating-point bit patterns, including NaN payloads. [Reference semantics and range proof](../../Vive/Values/Reference/Primitive.lean) · [Reference replay](CopyFrom.lean)
 
 The native suite at `da0a53f3` matched Rust 1.88 across 4,644 histories and checked 99 complete reference images. The checker and native exporter rejected owning elements, unequal scalar types and both direct and indirect attempts to alias the destination. The native tests ran under ASan, LSan and UBSan. [Rust and native receiver](check_from_slice.py)
 
