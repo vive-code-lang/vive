@@ -1,4 +1,4 @@
-import Vive.Values.Check.Resolve
+import Vive.Values.Check.Arguments
 
 /-! Ownership requirements and outgoing slot states for an instruction or return. -/
 namespace Vive.Values

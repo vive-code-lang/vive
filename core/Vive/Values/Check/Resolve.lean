@@ -12,13 +12,7 @@ import Vive.Values.Check.SlotDeclarations
 /-! Check declarations and resolve source instructions into typed Core operations. -/
 namespace Vive.Values
 
-def Check.atSource (loc : String) (r : Result α) : Result α :=
-  r.mapError fun msg => s!"{loc}: {msg}"
-
 open Check
-
-def Check.findProc (p : Program) (name : String) : Result Proc :=
-  (findDecl? p.procs Proc.name name).elim (.error s!"unknown procedure '{name}'") .ok
 
 private partial def recordDeps : Ty → List String
   | .word | .fp _ | .owner | .span | .bytes | .mutbytes | .var _ => []

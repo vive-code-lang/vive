@@ -1,5 +1,6 @@
 import Vive.Values.ByteMap
 import Vive.Values.Check.Flow
+import Vive.Values.Check.Resolve
 import Vive.Values.ExclusiveSlices
 import Vive.Values.ScalarInputs
 import Vive.Values.Parallel
