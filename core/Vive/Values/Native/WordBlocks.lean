@@ -1,18 +1,27 @@
-import Vive.Values.Native.Instructions
+import Vive.Values.Native.Sha256
 
 namespace Vive.Values.Native
 
 open Instructions Target
+open Vive.Std.WordBlocks (Plan Symbols)
 
 /-- Each emitted translation unit chooses symbols outside its foreign names. -/
-def BlockSymbols.header (symbols : BlockSymbols) (family includeFile : String) : String :=
-  let stem := "VV_" ++ family
+private def blockHeader (symbols : Symbols) : String :=
+  let stem := "VV_" ++ symbols.family
   String.intercalate "\n" ["#if " ++ clangX86Speed, "#define " ++ stem ++ "_TRY " ++ symbols.attempt,
-    "#define " ++ stem ++ "_BLOCK " ++ symbols.block, "#include \"" ++ includeFile ++ "\"",
+    "#define " ++ stem ++ "_BLOCK " ++ symbols.block, "#include \"" ++ symbols.includeFile ++ "\"",
     "#undef " ++ stem ++ "_BLOCK", "#undef " ++ stem ++ "_TRY", "#endif"]
 
-def BlockSymbols.sha1Entry (symbols : BlockSymbols) (view : String) : Statement :=
-  .whenTarget clangX86Speed <| Statement.text <| "  if (" ++ view ++ ".len >= 92 && " ++
-    symbols.attempt ++ "(" ++ view ++ ".data)) return true;"
+def wordBlockEntry (view : String) : Plan → Statement
+  | .resident symbols extent =>
+    .whenTarget clangX86Speed <| Statement.text <| "  if (" ++ view ++ ".len >= " ++ toString extent ++ " && " ++
+      symbols.attempt ++ "(" ++ view ++ ".data)) return true;"
+  | .stream plan => streamEntry plan view
+
+def wordBlockHeaders (plans : List Plan) : List String :=
+  let resident := plans.filterMap fun | .resident symbols _ => some symbols | .stream _ => none
+  let streams := plans.filterMap (·.stream?)
+  let symbols := (resident ++ streams.map (·.symbols)).eraseDups
+  symbols.map blockHeader ++ streams.map streamTableDefinition
 
 end Vive.Values.Native
