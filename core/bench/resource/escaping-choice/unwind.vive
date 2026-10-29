@@ -1,0 +1,54 @@
+import choice.vive
+import handles.vive
+
+private proc acquire in arm:word tag:word choice?:Choice<HeldFile,owner> ok = choice err =
+  locals file:HeldFile heap:owner observed:word
+  eq arm 0 -> file_arm heap_arm
+file_arm:
+  call hold_file tag file ?
+  call left_choice<HeldFile,owner> file choice else close_file
+  return ok
+close_file:
+  call use_file file observed -> refused refused
+heap_arm:
+  owner.from heap tag ?
+  call right_choice<HeldFile,owner> heap choice else drop_heap
+  return ok
+drop_heap:
+  drop heap
+refused:
+  return err
+end
+
+# The ordinary refusal returns to the caller. A fault skips that continuation.
+private proc interrupt in edge:word trace:mutbytes ok = err =
+  locals scratch:owner
+  eq edge 0 -> refuse crash
+refuse:
+  return err
+crash:
+  owner.from scratch edge else refuse
+  bytes.store trace 1 226 else short
+  fault
+short:
+  drop scratch
+  return err
+end
+
+proc unwind_choice in arm:word tag:word edge:word trace:mutbytes ok = err =
+  locals choice:Choice<HeldFile,owner> file:HeldFile heap:owner observed:word
+  call acquire arm tag choice ?
+  call choose<HeldFile,owner> choice file heap -> file_arm heap_arm
+file_arm:
+  call use_file file observed ?
+  bytes.store trace 0 161 ?
+  call interrupt edge trace -> resumed resumed
+heap_arm:
+  bytes.store trace 0 162 else release
+  call interrupt edge trace -> release release
+release:
+  drop heap
+resumed:
+  bytes.store trace 2 195 ?
+  return err
+end

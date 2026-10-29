@@ -1,0 +1,37 @@
+import storage
+
+resource HeldFile fd:word
+resource SocketPair send:word recv:word
+
+private foreign trusted nounwind proc open_file c ec_open_file in tag:word fd?:word ok = fd err =
+private foreign trusted nounwind proc open_pair c ec_open_pair in tag:word send?:word recv?:word ok = send recv err =
+private foreign trusted nounwind proc take_file c ec_take_file in fd:word value?:word ok value err -
+private foreign trusted nounwind proc take_pair c ec_take_pair in send:word recv:word value?:word ok value err -
+
+proc hold_file in tag:word file?:HeldFile ok = file err =
+  locals fd:word
+  call open_file tag fd ?
+  pack file fd
+  return ok
+end
+
+proc hold_pair in tag:word pair?:SocketPair ok = pair err =
+  locals send:word recv:word
+  call open_pair tag send recv ?
+  pack pair send recv
+  return ok
+end
+
+proc use_file in file:HeldFile value?:word ok value err -
+  locals fd:word
+  unpack file fd
+  call take_file fd value ?
+  return ok
+end
+
+proc use_pair in pair:SocketPair value?:word ok value err -
+  locals send:word recv:word
+  unpack pair send recv
+  call take_pair send recv value ?
+  return ok
+end
