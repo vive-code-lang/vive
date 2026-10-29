@@ -270,8 +270,7 @@ small_mode:
 mode_check:
   lt 6 mode -> failed dimensions
 dimensions:
-  set bit mode
-  call pred_edges bit ?
+  call pred_edges mode => bit ?
   call pred_layout plane origin stride depth side bit unit top left ?
   mul width side unit
   eq mode 3 -> planar basic
@@ -435,8 +434,7 @@ high:
   lt 12 mode -> failed load
 load:
   set side 4
-  set edges mode
-  call pred_edges edges ?
+  call pred_edges mode => edges ?
   call pred_layout plane origin stride depth side edges unit top left ?
   mul bits unit 8
   select.eq mask unit 1 0xff 0xffff
@@ -502,8 +500,7 @@ line:
   set at pos
   set col 0
 pixel:
-  set recipe index
-  call dir4_taps recipe ?
+  call dir4_taps index => recipe ?
   call directional_pixel primary secondary extra corner recipe bits mask v ?
   call pred_write plane at unit v ?
   drop v
@@ -621,8 +618,7 @@ mode_check:
   lt 10 mode -> failed layout
 layout:
   set cols 8
-  set edges mode
-  call chroma_edge_flags edges ?
+  call chroma_edge_flags mode => edges ?
   call pred_layout_grid plane origin stride depth cols height edges unit top left ?
   mul width cols unit
   select.eq repeat unit 1 0x0101010101010101 0x0001000100010001
@@ -652,8 +648,7 @@ write_line:
 dc:
   set four 4
   mul half four unit
-  set flags mode
-  call chroma_left_bands flags ?
+  call chroma_left_bands mode => flags ?
   set effective mode
   set tight 0
   eq height 16 -> overlap_geometry initial_band
@@ -905,8 +900,7 @@ proc h264_pred_luma8 in plane:mutbytes taps:mutbytes origin:word stride:word dep
 check_mode:
   eq mode 3 -> failed layout
 layout:
-  set mask mode
-  call pred_edges mask ?
+  call pred_edges mode => mask ?
   and edges mask 3
   set size 8
   call pred_layout plane origin stride depth size edges unit top left ?
