@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "named-callable-composition-qualification",
+  "phase": "checked-failure-scope-qualification",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "failure-scope-shared-joins-qualified-admission-review-next",
-    "summary": "The shared cleanup joins repeat all 945 native/315 Reference observations at matching a3b9f571 tools, with unchanged normalized runtime receipts. All 687 Surface tests pass. Main expansion/C text is smaller; O2 fixture text is unchanged. Normal syntax remains closed; complete costs and bounded paired-admission review are next.",
+    "status": "failure-scope-qualified-costs-recorded-normal-admission-open",
+    "summary": "Both layer plans are updated. Isolated failure scopes and shared cleanup joins qualify all 945 native/315 Reference observations; 687 tests pass. Complete client/shared/context/artifact costs are recorded. Core supports the reviewed bounded semantics, while its extra holdouts remain peer-only. The paired normal-admission review is prepared; source/API/context integration and whole-agent cost gates remain open.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -307,14 +307,15 @@
       "surface/tests/resources/failure-scope"
     ],
     "next": [
-      "Prepare the paired admission review with Core before enabling any normal using spelling",
+      "Obtain exact Core-reviewed holdout inputs/provider variants and freeze their independent local replay; extend positive admission-neighbor runtime checks",
+      "Coordinate paired spec/grammar/manifest updates and normal standalone loader/API/context qualification with Core; normal using remains closed until then",
       "Extend fresh independent resource cases and translation obligations without weakening existing guards or custody",
       "Measure matched closed-interface retrieval/edit tasks and investigate a bounded numeric-fact translation rule with independent overflow/provider/resource controls"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
     "published_checkpoint": "dfebf86f5d324702ca8a5006b6cb354b432c756b",
-    "admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
+    "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
     "qualified_source_and_tools": "345647e97e729d1c43fb2bdb210f4b70bd150383",
@@ -1013,7 +1014,8 @@
       "normal_admission": "unchanged; isolated failure-scope experiment remains closed in normal loader",
       "core_work": "Jeff team: obligations, phase costs, retention attribution, refusal-preserving optimization, bounded native disposal and optional runtime trials",
       "surface_work": "Shahzad team: complete independent failure-scope cases, isolated checked implementation, full-flow qualification and complete authoring costs"
-    }
+    },
+    "previous_admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

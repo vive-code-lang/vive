@@ -85,3 +85,7 @@ universal resource guarantee, performance win or whole-agent token result follow
 from these observations. Measure complete source/provider/context costs, then
 coordinate paired specs and compatibility mappings with Core before considering
 normal admission. Preserve the frozen oracles when extending the matrix.
+
+The [bounded admission review](ADMISSION.md) maps the proposed rule to the paired
+VC contracts, records Core's independent review and separates six later
+unit-only source neighbors from the qualified runtime corpus.
