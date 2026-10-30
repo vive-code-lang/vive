@@ -16,12 +16,26 @@ private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
     ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || ('0' ≤ c && c ≤ '9') || c == '_'
 
-private def hostParam (s : Slot) (i : Nat) : List String :=
-  let n := toString i
-  if !s.live then [] else if s.ty == .span then ["const uint64_t *p" ++ n, "size_t n" ++ n]
-  else if s.ty.isByteView then
-    [(if s.ty == .bytes then "const " else "") ++ "uint8_t *p" ++ n, "size_t n" ++ n]
-  else ["uint64_t x" ++ n]
+/-- The live inputs of an admitted host entry, in parameter order. -/
+inductive Input where
+  | word (index : Nat)
+  | span (index : Nat)
+  | bytes (index : Nat) (writable : Bool)
+
+private def hostInput? (s : Slot) (i : Nat) : Option Input :=
+  if !s.live then none
+  else if s.ty == .span then some (.span i)
+  else if s.ty.isByteView then some (.bytes i (s.ty == .mutbytes))
+  else some (.word i)
+
+private def Input.cParameters : Input → List String
+  | .word i => [s!"uint64_t x{i}"]
+  | .span i => [s!"const uint64_t *p{i}", s!"size_t n{i}"]
+  | .bytes i writable => [(if writable then "" else "const ") ++ s!"uint8_t *p{i}", s!"size_t n{i}"]
+
+structure ValueSignature where
+  inputs : List Input
+  fields : List String
 
 /-- The caller owns the supplied storage. Each result is a writable word,
     so it must be disjoint from every other result and every nonempty view. -/
@@ -91,6 +105,7 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
 structure Wrapper where
   code : String
   header : Option String := none
+  valueSignature : Option ValueSignature := none
 
 private def resultTypeStart (symbol : String) : String :=
   let guard := "VV_RESULT_TYPE_" ++ symbol
@@ -109,7 +124,7 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
   let single := outputs.length == 1
   let results := outputs.zipIdx.map fun (_,i) => if single then "result" else "result" ++ toString i
   let args := entry.args.zipIdx
-  let inputs := args.flatMap fun (s,i) => hostParam s i
+  let inputs := args.filterMap fun (s,i) => hostInput? s i
   let views := args.filter fun (s,_) => s.ty.isHostView
   let descriptors := views.map fun (s,i) =>
     let n := toString i
@@ -124,7 +139,7 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
   let fields := if byValue then outputs.zipIdx.map (fun ((s, _), i) =>
     if Identifier.valid s.name then "out_" ++ s.name else "out" ++ toString i) else []
   let ret := if byValue then "struct " ++ symbol ++ "_result" else "bool"
-  let signature := ret ++ " " ++ symbol ++ "(" ++ cParameters (inputs ++ pointers.map ("uint64_t *" ++ ·)) ++ ")"
+  let signature := ret ++ " " ++ symbol ++ "(" ++ cParameters (inputs.flatMap Input.cParameters ++ pointers.map ("uint64_t *" ++ ·)) ++ ")"
   let typeDecl := if byValue then
     resultTypeStart symbol ++ String.intercalate "\n" (fields.map (fun f => "  uint64_t " ++ f ++ ";") ++ ["};", "#endif", ""])
     else ""
@@ -145,7 +160,7 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
     String.intercalate "\n" (guards ++ descriptors ++ locals) ++ "\n" ++ finish
   let header := if byValue && !embedded then some (resultIncludes ++
       typeDecl ++ signature ++ ";\n") else none
-  return { code, header }
+  return { code, header, valueSignature := if header.isSome then some ⟨inputs, fields⟩ else none }
 
 end HostABI
 
