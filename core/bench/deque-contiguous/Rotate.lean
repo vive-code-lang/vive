@@ -1,3 +1,4 @@
+import Vive.Values.IndexedBuffer
 import Vive.Values.Reference.Operations
 
 namespace Vive.Std.DequeContiguous
