@@ -73,3 +73,32 @@
 +#endif
  }
  
+@@ -343,4 +369,22 @@
+     is_av1c = !!(buf[0] & 0x80);
+     if (is_av1c) {
++#if CONFIG_LIBVIVE_AV1_OBU
++        struct vive_av1_config_record_result record = vive_av1_config_record(buf, size);
++        if (!record.ok)
++            return AVERROR_INVALIDDATA;
++        *seq = (AV1SequenceParameters) {
++            .profile = record.out_profile,
++            .level = record.out_level,
++            .tier = record.out_tier,
++            .bitdepth = record.out_depth,
++            .monochrome = record.out_mono,
++            .chroma_subsampling_x = record.out_chroma_x,
++            .chroma_subsampling_y = record.out_chroma_y,
++            .chroma_sample_position = record.out_position,
++            .color_primaries = AVCOL_PRI_UNSPECIFIED,
++            .transfer_characteristics = AVCOL_TRC_UNSPECIFIED,
++            .matrix_coefficients = AVCOL_SPC_UNSPECIFIED,
++        };
++#else
+         GetBitContext gb;
+         int ret, version = buf[0] & 0x7F;
+@@ -368,4 +412,5 @@
+         seq->transfer_characteristics = AVCOL_TRC_UNSPECIFIED;
+         seq->matrix_coefficients      = AVCOL_SPC_UNSPECIFIED;
++#endif
+ 
+         size -= 4;
