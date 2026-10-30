@@ -35,3 +35,41 @@
 +
  AVRational ff_av1_framerate(int64_t ticks_per_frame, int64_t units_per_tick,
                              int64_t time_scale);
+--- a/libavformat/av1.c
++++ b/libavformat/av1.c
+@@ -34,4 +34,29 @@
+                            int size, int *offset)
+ {
++#if CONFIG_LIBVIVE_AV1_OBU
++    if (!pb) {
++        struct vive_av1_obu_filter_plan_result plan =
++            vive_av1_obu_filter_plan(buf, FFMAX(size, 0));
++        if (!plan.ok)
++            return AVERROR_INVALIDDATA;
++        if (offset)
++            *offset = plan.out_fragmented ? -1 : (int)plan.out_offset;
++        return plan.out_size;
++    }
++
++    int written = 0;
++    while (size > 0) {
++        struct vive_av1_obu_filter_next_result range = vive_av1_obu_filter_next(buf, size);
++        if (!range.ok)
++            return AVERROR_INVALIDDATA;
++        int count = range.out_total - range.out_start;
++        if (count)
++            avio_write(pb, buf + range.out_start, count);
++        written += count;
++        buf += range.out_total;
++        size -= range.out_total;
++    }
++    return written;
++#else
+     const uint8_t *start = buf, *end = buf + size;
+     int off;
+@@ -79,4 +104,5 @@
+ 
+     return size;
++#endif
+ }
+ 

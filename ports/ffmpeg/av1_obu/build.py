@@ -1,4 +1,4 @@
-"""Build the checked AV1 OBU reader for FFmpeg's AVCodec parser."""
+"""Build the checked AV1 packet readers and filters used by FFmpeg."""
 import argparse
 from pathlib import Path
 import shutil
@@ -13,10 +13,12 @@ def library(out, core, native, cc, cflags=(), local_exports=False):
     adapter = out / 'av1_obu_adapter.h'
     shutil.copyfile(HERE / header, out / header)
     shutil.copyfile(HERE / adapter.name, adapter)
+    filters = ('av1_obu_filter_next', 'av1_obu_filter_plan')
     groups = [(HERE / 'header.vive', ('av1_obu_header', 'av1_obu_header_value'), ()),
-              (HERE / 'bits.vive', ('av1_obu_payload_bits',), ())]
+              (HERE / 'bits.vive', ('av1_obu_payload_bits',), ()),
+              (HERE / 'filter.vive', filters, ())]
     options = dict(procedures={'av1_obu_header_value': 'av1_obu_header'},
-                   value_roots=('av1_obu_header_value', 'av1_obu_payload_bits'))
+                   value_roots=('av1_obu_header_value', 'av1_obu_payload_bits', *filters))
     if local_exports:
         embed_exports(adapter, native, core / 'runtime', 'VIVE_AV1_OBU_LOCAL', header, groups, **options)
     return archive_exports(out, native, core / 'runtime', cc, header, 'libvive_av1_obu.a',
