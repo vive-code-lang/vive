@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e98478b699b1514e399963b67f9c411de7d44f24",
+  "reviewed_commit": "c9fb9722e8169464269868aa55b605b10098267b",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1502,7 +1502,10 @@
     },
     {
       "path": "core/bench/utf8-mutate/matches-live-pattern.vive"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/BytePredicates.lean"
     }
   ],
-  "review_reason": "Reviewed the separate Check.Declarations module and unchanged instruction resolver on current joined word spans and literal match iterators. Declaration and slot checks keep their bodies and public names; Surface contracts and all 180 fixtures remain compatible. Original 503/8b0a qualification is retained."
+  "review_reason": "The borrowed Rust backend groups checked immutable byte scans and preserves short reads and distinct mismatch exits. The public integration reserves plain equality searches and keeps the current library, application sources, Core and Surface contracts. The two original studies retain their measured issuers and adverse short-input rows."
 }

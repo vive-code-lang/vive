@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e98478b699b1514e399963b67f9c411de7d44f24`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c9fb9722e8169464269868aa55b605b10098267b`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1174,6 +1174,8 @@ A borrowed Rust record scan may return the fields used by a straight-line termin
 
 When both ordinary Rust block layouts would need a program-counter dispatcher, the renderer may place one copy of a loop body before its header. Side entries may enter the reachable copies while the original loop keeps its single entry. The copied graph preserves the ordered source destinations for every emitted edge. [Control-flow proof](../Vive/ControlFlow/LoopEntry.lean)
 
+The borrowed Rust backend can group a unit-stride scan of immutable bytes when each comparison uses a loop-invariant word. On a forward entry, a group of 32 matching bytes advances the cursor and records the last matching byte. If different comparisons lead to different exits, the original comparisons resume at the first mismatching byte. A short view retains the cursor and last byte visible to the source. A uniform failure may return directly when the changed slots are unobservable on both immediate refusal paths. The emitted Rust requires a 64-bit target. [Checked predicate and prefix lemmas](../Vive/Values/Optimize/BytePredicates.lean) · [Executable source and refusal cases](../bench/read-span/host/rust.py)
+
 The borrowed Rust backend may reorder checked blocks and simplify read-only spans. A reordered branch must still reach its original destination. Short inputs must preserve the order of reads and intervening calls, including word changes visible to a caller that handles refusal. `ControlFlow.Layout.target` relates reordered successors to the source graph. The word-span and byte-window replays compare compiled behavior separately. These results cover the stated graph relation and the exercised programs. Full Rust backend refinement remains open. [Control-flow proof](../Vive/ControlFlow.lean) · [Span replay](../bench/read-span/host/rust.py) · [Window replay](../bench/byte-windows/rust.py)
 
 For square root, the reference brackets the exact integer radicand between adjacent squared significands, chooses the nearest significand, and packs it once. The decoded-input proof covers every finite nonzero operand's shift onto the significand grid. Native conformance also depends on the selected floating-point environment and the platform square-root routine. [Integer bounds and rounding](../Vive/IEEE/Sqrt.lean) · [Decoded grid](../Vive/IEEE/SqrtBounds.lean)
@@ -1868,4 +1870,5 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/utf8-mutate/matches-wrong-owner.vive](../bench/utf8-mutate/matches-wrong-owner.vive) |
 | [core/bench/utf8-mutate/matches-reversed-roots.vive](../bench/utf8-mutate/matches-reversed-roots.vive) |
 | [core/bench/utf8-mutate/matches-live-pattern.vive](../bench/utf8-mutate/matches-live-pattern.vive) |
+| [core/Vive/Values/Optimize/BytePredicates.lean](../Vive/Values/Optimize/BytePredicates.lean) |
 <!-- sources:end -->
