@@ -7,7 +7,11 @@ instruction, source spelling, resource policy or host ABI.
 ## Proposed invariant
 
 Only freshly allocated **word** actuals corresponding to a checked Core formal
-with `entry: false` may start vacant. Owner slots, incoming values, source locals,
+with `entry: false` may start vacant. Named payloads must already have a scalar
+destination; normalization must not allocate another slot. Wildcard payloads
+that still need a domain guard keep their original ordinary output storage,
+including its pre-call vacancy and per-exit restoration. This preserves the
+normal emitter's source budget. Owner slots, incoming values, source locals,
 Surface helper arguments/results and public output slots keep their existing
 custody and initialization rules. Each eligible temporary is vacant before its
 call and again before every source continuation, guard, branch/loop join and
@@ -64,7 +68,11 @@ become a trusted numeric fact or leak to a caller output on a trap.
 Compare against the same source and provider using the normal emitter. Retain
 emitted Core/C, source maps, actual Reference/native observations, sanitizer
 failures and native symbol/section sizes. Do not infer removable native bytes
-from source-level zero stores. Compile/runtime speed requires controlled trials;
+from source-level zero stores. Check the frozen 31/32/36/37-acquisition slot boundary,
+including malformed ignored errors and the existing consumed-input acquisition
+refusal. The lazy-local combination explicitly initializes ordinary wildcard
+storage before its pre-call drop; it remains a separate experiment.
+Compile/runtime speed requires controlled trials;
 fixture symbol sizes are not complete deployment sizes.
 
 The optional Opus 5.5 max-effort consultation was attempted but hit the local

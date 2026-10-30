@@ -1,0 +1,11 @@
+module sequential_owner_budget;
+domain Tag=0..5;
+domain Code=0..4;
+domain Done=0..0;
+resource Item using close_it;
+acquire(tag:Tag)->Result[Item,Code];
+close_it(take owner:Item)->Result[Done,Code];
+pub run(tag:Tag)->Done {
+@MATCHES@
+  return 0;
+}

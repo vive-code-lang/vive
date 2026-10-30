@@ -48,10 +48,23 @@ def archive_temporary(report):
 def validate_temporary(data):
     assert data['format'] == 'failure-scope-temporary-words-v1'
     assert data['qualification_route'] == 'temporary-words-v1'
-    assert data['experimental_emission'] is True
+    assert data['experimental_emission'] is True and not data.get('lazy_locals',False)
     profile = data.get('source_suite', 'original')
     assert profile in ('original', 'admission-neighbors')
     _validate(data, profile, normal=True, temporary=True)
+
+
+def archive_lazy(report):
+    return _archive(report, 'failure-scope-lazy-scalar-v1', validate_lazy)
+
+
+def validate_lazy(data):
+    assert data['format'] == 'failure-scope-lazy-scalar-v1'
+    assert data['qualification_route'] == 'lazy-scalar-v1'
+    assert data['experimental_emission'] is True and data['lazy_locals'] is True
+    profile=data.get('source_suite','original')
+    assert profile in ('original','admission-neighbors')
+    _validate(data,profile,normal=True,temporary=True,lazy=True)
 
 
 def _archive(report, format_name, validator):
@@ -93,7 +106,7 @@ def validate_admission(data):
     _validate(data, 'admission-neighbors')
 
 
-def _validate(data, profile, normal=False, temporary=False):
+def _validate(data, profile, normal=False, temporary=False, lazy=False):
     contract = profile_contract(profile)
     assert data['status'] == 'passed' and data['working_changes'] == []
     assert data['source_revision'] == data['core_tools_built_from']
@@ -222,6 +235,8 @@ def _validate(data, profile, normal=False, temporary=False):
                 result=json.loads(emit['stdout'])
                 assert result['status']=='experimental-emission' and result['temporary_outputs'] is True
                 assert result['source_admission']=='normal' and result['calls']==strategy and result['entry']=='run'
+                assert result.get('lazy_locals',False) is lazy
+                assert ('--lazy-locals' in emit['argv']) is lazy
             elif normal:
                 assert emit['argv'][:3]==['$VIVE_ROOT/surface/vive','emit-core-export','$RUNS/clients/'+subject+'.vive']
                 assert emit['argv'][emit['argv'].index('--core-query')+1]=='compiled'

@@ -52,7 +52,10 @@ def main():
     parser.add_argument('--temporary-outputs',action='store_true',help='qualify the opt-in emitter through unchanged literal histories')
     parser.add_argument('--artifacts',type=Path,required=True);parser.add_argument('--report',type=Path,required=True)
     parser.add_argument('--require-clean-source',action='store_true')
-    args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
+    parser.add_argument('--lazy-locals',action='store_true')
+    args=parser.parse_args()
+    if args.lazy_locals:args.temporary_outputs=True
+    out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     cc=shutil.which(args.cc);lake=Path(shutil.which(args.lake) or args.lake).absolute()
     env={**os.environ,'PATH':str(lake.parent)+os.pathsep+os.environ['PATH'],
          'ASAN_OPTIONS':'detect_leaks=1','UBSAN_OPTIONS':'halt_on_error=1'}
@@ -62,7 +65,7 @@ def main():
     report=dict(status='running',passed=False,freeze_commit='bc8d751',generated_from_surface=True,
                 reference=[],native={},rejections=[],controls=[])
     if args.temporary_outputs:
-        report['experimental_emission']='temporary-words-v1'
+        report['experimental_emission']='lazy-scalar-v1' if args.lazy_locals else 'temporary-words-v1'
     def save():
         args.report.parent.mkdir(parents=True,exist_ok=True)
         tmp=args.report.with_suffix('.tmp');tmp.write_text(json.dumps(report,indent=2)+'\n');tmp.replace(args.report)
@@ -78,7 +81,7 @@ def main():
             interface.write_text(run(label+'-declarations',[CORE/'.lake/build/bin/declarations',library]).stdout)
             result=json.loads(run(label+'-surface',[sys.executable,ROOT/'surface/tests/temporary-words/emit.py',
                 source,'--provider',library,'--interface',interface,'--entry',entry,
-                '--calls',strategy,'--output',path]).stdout)
+                '--calls',strategy,'--output',path,*(['--lazy-locals'] if args.lazy_locals else [])]).stdout)
             assert result['status']=='experimental-emission' and result['temporary_outputs']
         else:
             run(label+'-surface',[ROOT/'surface/vive','emit-core-export',source,'--core-library',library,

@@ -1143,12 +1143,15 @@ class Checked:
 
 
 class Emitter:
-    def __init__(self, checked, *, temporary_outputs=False):
+    def __init__(self, checked, *, temporary_outputs=False, lazy_locals=False):
         if getattr(checked, '_ownership_validated', True) is False:
             raise ValueError('incomplete typed preparation cannot be emitted')
         self.checked = checked
         self.slots, self.lines, self.maps = [], [], []
         self.slot_types, self.owner_traps = {}, {}
+        if lazy_locals and not temporary_outputs:
+            raise ValueError('lazy scalar locals require normalized call outputs')
+        self.lazy_locals = lazy_locals
         self.temporary_outputs = temporary_outputs
         self.temporary_words = set()
         self.labels, self.expansions = 0, 0
@@ -1163,11 +1166,15 @@ class Emitter:
         self.slot_types[name] = getattr(self.checked, 'resource_core_names', {}).get(kind, kind)
         return name
 
-    def output_word(self, token):
+    def output_word(self, token, *, call_local=True):
         slot = self.slot()
-        if self.temporary_outputs:
+        if self.temporary_outputs and call_local:
             self.temporary_words.add(slot)
         else:
+            # Lazy locals have no entry initialization. An ignored payload
+            # still uses ordinary storage, including on repeated calls.
+            if self.lazy_locals:
+                self.emit(f'set {slot} 0', token)
             self.emit(f'drop {slot}', token)
         return slot
 
@@ -1178,7 +1185,8 @@ class Emitter:
         # Snapshot a selected output before ending its call-local lifetime.
         # Do this before any guard can branch to a common trap continuation.
         if value in self.temporary_words:
-            destination = destination if destination is not None else self.slot()
+            if destination is None:
+                raise ValueError('temporary payload needs an existing destination')
             self.emit(f'set {destination} {value}', token)
             value = destination
         for name, occupancy in zip(plan.formals, plan.occupancy):
@@ -1318,6 +1326,9 @@ class Emitter:
         call = node.children[0]
         fn = self.checked.functions[call.value]; plan = self.checked.externals[fn.name]
         ok_arm = next(a for a in node.value if a.token.text == 'Ok')
+        err_arm = next(a for a in node.value if a.token.text == 'Err')
+        # Keep a discarded payload in its existing word through the domain guard.
+        ignored = plan.error if err_arm.binding[0] is None else None
         owner = env[ok_arm.binding[0]]
         actuals = {plan.owner: owner}
         for name, child in zip(plan.inputs, call.children):
@@ -1327,7 +1338,7 @@ class Emitter:
             actuals[name] = snapshot
         for name, occupancy in zip(plan.formals, plan.occupancy):
             if not occupancy[0] and name != plan.owner:
-                actuals[name] = self.output_word(node.token)
+                actuals[name] = self.output_word(node.token, call_local=name != ignored)
         labels = {'Ok': self.label(), 'Err': self.label()}
         outer, cleanup, done = self.trap, self.label(), self.label()
         self.owner_traps[owner] = (cleanup, outer)
@@ -1386,9 +1397,11 @@ class Emitter:
                     b.type.root().name in self.checked.resources) for arm in node.value}
         owner = env[bindings['Ok']]
         actuals[plan.output_owner] = owner
+        ignored = {plan.success if arm.token.text == 'Ok' else plan.error
+                   for arm in node.value if None in arm.binding}
         for name, occupancy in zip(plan.formals, plan.occupancy):
             if not occupancy[0] and name != plan.output_owner:
-                actuals[name] = self.output_word(node.token)
+                actuals[name] = self.output_word(node.token, call_local=name not in ignored)
         labels = {'Ok': self.label(), 'Err': self.label()}
         cleanup, done = self.label(), self.label()
         self.owner_traps[owner] = (cleanup, outer)
@@ -1632,12 +1645,12 @@ class Emitter:
         self.function(fn, arguments, outputs if isinstance(fn.result, OutcomeType) else self.result)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
-            if self.persistent_word(slot):
+            if not self.lazy_locals and self.persistent_word(slot):
                 self.emit(f'drop {slot}')
         self.emit('return ok')
         self.mark(self.trap)
         for slot in scratch:
-            if self.persistent_word(slot):
+            if not self.lazy_locals and self.persistent_word(slot):
                 self.emit(f'drop {slot}')
         for slot in outputs:
             self.emit(f'drop {slot}')
@@ -1650,7 +1663,8 @@ class Emitter:
                   f'proc {target} in {inputs} ok {success} err {failure}']
         if scratch:
             prefix.append('  locals ' + ' '.join(f'{slot}:{self.slot_types[slot]}' for slot in scratch))
-        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.persistent_word(slot)]
+        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.persistent_word(slot)
+                   and (not self.lazy_locals or slot in outputs)]
         body = [line if line.endswith(':') else '  ' + line for line in self.lines]
         source = '\n'.join(prefix + body + ['end', ''])
         mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1],
