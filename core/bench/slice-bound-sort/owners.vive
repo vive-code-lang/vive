@@ -44,10 +44,49 @@ invalid:
 end
 bind compare_by<ResidentOrder,SortResident> resident_order
 
+# Only rank contributes to ordering. Every projected key also owns a distinct
+# allocation tagged with the identity of the original resident.
+private record ResidentKey order rank:word ticket:owner
+private proc resident_key in policy:ref<ResidentOrder> item:ref<SortResident> key?:ResidentKey ok = key err =
+  locals member:ref<word> id:word tag:word tail:word forbidden:word reverse:word rank:word ticket:owner
+  ref.field member item id
+  ref.word id member
+  drop member
+  add tag id 4096
+  call phase tag ?
+  ref.field member policy forbidden
+  ref.word forbidden member
+  drop member
+  eq forbidden id -> refused project
+project:
+  ref.field member item rank
+  ref.word rank member
+  drop member
+  ref.field member policy reverse
+  ref.word reverse member
+  drop member
+  eq reverse 0 -> ticketed invert
+invert:
+  sub rank 18446744073709551615 rank
+ticketed:
+  xor tail tag 90
+  owner.from ticket tag tail ?
+  pack key rank ticket
+  return ok
+refused:
+  return err
+end
+bind cache_key<ResidentOrder,SortResident,ResidentKey> resident_key
+
 private proc visit_child in child:mutslice<SortResident> policy:ref<ResidentOrder> operation:word rank:word ok = err =
   eq operation 0 -> sort choose
 choose:
-  eq operation 1 -> select stable
+  eq operation 1 -> select stable_or_cached
+stable_or_cached:
+  eq operation 2 -> stable cached
+cached:
+  call slice_sort_by_cached_key<ResidentOrder,SortResident,ResidentKey> child policy ?
+  return ok
 stable:
   call slice_sort_by<ResidentOrder,SortResident> child policy ?
   return ok
@@ -174,5 +213,10 @@ end
 
 proc stable_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
   call resident_history n cut which shape reverse forbidden 2 0 result ?
+  return ok
+end
+
+proc cached_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
+  call resident_history n cut which shape reverse forbidden 3 0 result ?
   return ok
 end
