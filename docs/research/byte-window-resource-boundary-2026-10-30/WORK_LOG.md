@@ -11,3 +11,12 @@
 - Added only these three research Markdown files. No language, stdlib, specification, compiler or runtime implementation changed. No compiler/checker/exporter, static-check tool, proof, test, native program or clock benchmark was run for this documentation.
 
 The review stops at the source argument and recorded limits. Runtime qualification remains attributed to its actual issuer, and this note adds no acceptance condition to the library owner's existing work.
+
+## 2026-10-30 optional proof review
+
+- Reviewed the actual `9ec87d7dd8e99e93768309dd0179b0dc7e55f71e` word-window replacement, original compiled-reduction axiom report and replacement report. A second manual pass found no weakened statement, no-carry discrepancy or finite-domain gap.
+- Reviewed `8419544760bff1fa5830e9e294261e4c881a20af` against its exact `50366e5e` parent. All seven statements and four untouched proof bodies are preserved. A second manual pass checked both join extremes, reconstruction of every bit and the OR/XOR equivalences.
+- Kept the old group-equality report distinct: it already lacked `Lean.ofReduceBool`. Recorded owner-produced axiom results separately from this manual review.
+- Consumed the original published `c6afea8742bdfa08dcacab32c2bb15c91359d45e` Git carrier, publisher's authenticated readback and seven lane/bounds print records. Verified actual tree/parents, retained source ancestry, exact packed-copy file and the word-window's added pair theorem. Returned the source mapping through the existing publisher discussion.
+- Added `PROOF_REVIEW.md` and this log append in a detached sparse worktree based on the published source under review. Seeded the owned index before sparse materialization. Shared checkout, refs and staged work remain untouched.
+- Verification was immutable Git inspection and manual source review. No proof/compiler/checker/static-check/test/native/benchmark execution, implementation or interface change. The root 13-proof checkpoint and existing runtime qualification remain separate.
