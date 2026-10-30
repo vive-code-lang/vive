@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-scope-switch-qualification-pending",
-    "summary": "Internal loader qualification completed at 74e942a6. Normal loader switch and draft.70/contract72 authored; clean-source public CLI and runtime qualification next. Core b69890b9 lock unchanged.",
+    "status": "normal-failure-scope-qualified",
+    "summary": "Normal standalone failure bindings are implemented and qualified at matching 2d304fab source/tools:108 public tool commands, original945/315 and neighbor651/217 native/Reference observations. Paired draft70/contract72, Core conformance and browser checks pass. Retain the b69890b9 review and 409 sources; no deployment or whole-agent cost win claimed.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -307,9 +307,9 @@
       "surface/tests/resources/failure-scope"
     ],
     "next": [
-      "Run normal loader/API/context/provider snapshots and both frozen behavior suites through ordinary CLI emission",
-      "Retain exact source/tool evidence, reconcile and publish the paired specs",
-      "Continue closed-interface retrieval/edit and numeric-fact pilots with independent guards"
+      "Receive independent Core review of the ordinary switch and paired wording; preserve current bounded scope",
+      "Continue matched closed-interface retrieval/edit tasks and a bounded numeric-fact translation pilot",
+      "Extend independent resource histories before widening imported, pending or asynchronous cleanup"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1056,6 +1056,13 @@
       "provider_snapshot_commands": 15,
       "source_span_reparse": false,
       "public_admission": false
+    },
+    "normal_failure_scope": {
+      "source_and_tools": "2d304fab8a7915f3b093618b7868e34a757e9795",
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

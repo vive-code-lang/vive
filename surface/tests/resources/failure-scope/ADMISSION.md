@@ -5,7 +5,13 @@ under [S-OWNER-012](../../../spec/SPEC.md#s-owner-012). The new public route is
 qualified separately with `loader_check.py --normal` and `check.py --normal`
 (for both `--source-suite original` and `--source-suite admission-neighbors`).
 The [normal source contract](normal-cases.json) is frozen independently.
-The clean-source runs are pending at this implementation checkpoint. The
+At matching `2d304fab` source/tools the normal tools pass 108 commands, original
+runtime histories pass 945 native/315 Reference observations, and the extra
+neighbors pass 651/217. [Tools](../../../../docs/spec/results/failure-scopes/tools.json),
+[original](../../../../docs/spec/results/failure-scopes/original.json) and
+[neighbors](../../../../docs/spec/results/failure-scopes/neighbors.json) retain the
+actual receipts. `evidence.validate_normal` and `loader_evidence.validate_normal`
+check completeness and independent expectations without relabeling older reports. The
 proposal and pre-admission records below retain their historical scope.
 
 

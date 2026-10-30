@@ -22,18 +22,25 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-The internal loader is qualified at `74e942a6`: eight source/API/context forms,
-16 Core admissions, four module refusals and 15 provider snapshot commands pass.
-The public switch is now authored with draft.70 / contract72. The Core reviewed
-source pin remains `b69890b9`, with its 409 entries unchanged. Next run the new
-`--normal` modes of the loader and runtime receivers at a clean source revision;
-old closed-loader records remain historical evidence only.
+Normal standalone failure bindings are implemented in draft.70 / contract72.
+Matching `2d304fab` source/tools pass 108 public command checks, the original
+945 native/315 Reference observations and the additional 651/217 observations.
+Both inline and shared emission use the ordinary CLI. Provider consuming →
+retaining → restored snapshots, authored contexts, stale source and imported
+marker refusals are checked. Core conformance and 16 reader theme/viewport cases
+pass. The Core review pin remains `b69890b9` with all 409 entries unchanged.
 
-The original isolated matrix passes 945 native/315 Reference observations, and
-the three additional bodies pass 651/217 at `0e946b28`. Those observations do not
-by themselves qualify the new public CLI route. Main-client source compression
-is about 2.09–2.18x, while charging shared fixture source leaves ratios around
-0.90. Whole-agent cost, compiler timing and deployment improvements remain open.
+[Normal receipts](../docs/spec/results/failure-scopes/tools.json),
+[original histories](../docs/spec/results/failure-scopes/original.json) and
+[additional histories](../docs/spec/results/failure-scopes/neighbors.json) retain
+the actual source revision. Historical isolated/internal records remain distinct.
+Next receive the independent normal-switch review, then continue closed-interface
+retrieval/edit and bounded numeric-fact pilots without discarding provider guards.
+
+Main-client source compression is about 2.09–2.18x; charging shared fixture source
+leaves ratios around 0.90. Whole-agent cost, compiler timing and complete
+deployment improvements remain open. General resource and async scope handling
+remain outside this bounded synchronous connector.
 
 - [Qualified experiment and receipts](tests/resources/failure-scope/README.md)
 - [Complete cost inventory](tests/resources/failure-scope/COSTS.md)
