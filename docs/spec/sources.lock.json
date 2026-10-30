@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ed3895abf1195c780b08ed4d3b5387dfb9c735dd",
+  "reviewed_commit": "198e36c6ae86d6083e4bd65b2d3548c3024758e7",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1291,5 +1291,5 @@
       "path": "core/spec/examples/storage-chunk-resident-edit.vive"
     }
   ],
-  "review_reason": "Reviewed the final e7d54c45 resident callback, the dynamic same-spelling regression and the external owning Rust client on public 5dcdcdfe. The checked worker resolves the ordinary handler in its final defining-module scope. Child bounds, both ordinary exits, live owner settlement and fault unwinding retain their existing semantics. Surface grammar and lowering remain unchanged."
+  "review_reason": "Review the joined resident edit, bound mutable-child targets and occupied sparse rotation on the published owner-header and word-update compiler."
 }
