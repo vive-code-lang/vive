@@ -1,3 +1,4 @@
+import Vive.ControlFlow.LoopEntry
 import Vive.IEEE.SqrtBounds
 import Vive.Values.CursorReference
 import Vive.Values.ExclusiveSliceBounds

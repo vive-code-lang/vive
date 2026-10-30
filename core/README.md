@@ -58,6 +58,9 @@ specialize to Rust helpers. A checked byte window passes a borrowed subslice.
 Both return edges restore the caller's parent view and changed word arguments.
 [Borrowed call examples](bench/read-span/host/calls.vive)
 
+If a branch enters the middle of a loop, the borrowed Rust exporter can emit a
+copy of the first lap for that branch. Subsequent laps use the original loop.
+The compiler checks the resulting control flow before emitting Rust labels.
 Checked comparisons use slice equality when both views cover the span.
 When a loop only validates fields at fixed offsets in each record, the
 exporter can decide whether every read fits from the slice length, loop bound
