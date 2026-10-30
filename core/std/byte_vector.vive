@@ -1,27 +1,67 @@
-import packed_bytes.vive
+import storage
 
-# The packing's length is the byte capacity. Only the prefix of length size
-# is live. Shrinking the prefix therefore preserves the original allocation.
-private record ByteVector storage:PackedBytes size:word
+# Capacity is in bytes. The buffer owns only initialized words in its live
+# prefix. A shorter logical string may retain previously written words.
+private record ByteVector data:buffer<word> size:word capacity:word
+
+private proc word_count in val bytes:word count?:word ok = count err =
+  locals tail:word extra:word
+  shr count bytes 3
+  and tail bytes 7
+  select.eq extra tail 0 0 1
+  add count count extra
+  return ok
+end
 
 proc byte_vector_with_capacity in val capacity:word vec?:ByteVector ok = vec err =
-  locals storage:PackedBytes size:word
+  locals words:word data:buffer<word> size:word cap:word
   le capacity 9223372036854775807 else refused
-  call packed_zeroed capacity storage ?
+  call word_count capacity words ?
+  buffer.init data words ?
   set size 0
-  pack vec storage size
+  set cap capacity
+  pack vec data size cap
   return ok
 refused:
   return err
 end
 
 proc byte_vector_from_bytes in src:bytes vec?:ByteVector ok = vec err =
-  locals size:word zero:word storage:PackedBytes
+  locals data:buffer<word> size:word cap:word words:word full:word tail:word pos:word value:word byte:word shift:word
   bytes.len size src
-  set zero 0
-  call packed_from src zero size storage ?
-  pack vec storage size
+  call word_count size words ?
+  buffer.init data words ?
+  and tail size 7
+  sub full size tail
+  set pos 0
+blocks:
+  lt pos full else remainder
+  bytes.read value src pos u64be else invalid
+  buffer.put data value else invalid
+  add pos pos 8
+  jump blocks
+remainder:
+  eq tail 0 -> done partial
+partial:
+  set value 0
+read:
+  bytes.load byte src pos else invalid
+  shl value value 8
+  or value value byte
+  add pos pos 1
+  lt pos size -> read pad
+pad:
+  sub shift 8 tail
+  shl shift shift 3
+  shl value value shift
+  buffer.put data value else invalid
+done:
+  set cap size
+  pack vec data size cap
   return ok
+invalid:
+  drop data
+  return err
 end
 
 proc byte_vector_len in vec:ref<ByteVector> size?:word ok = size err =
@@ -33,90 +73,200 @@ proc byte_vector_len in vec:ref<ByteVector> size?:word ok = size err =
 end
 
 proc byte_vector_capacity in vec:ref<ByteVector> capacity?:word ok = capacity err =
-  locals storage:ref<PackedBytes>
-  ref.field storage vec storage
-  call packed_len storage capacity -> done failed
-done:
-  drop storage
+  locals field:ref<word>
+  ref.field field vec capacity
+  ref.word capacity field
+  drop field
   return ok
-failed:
-  drop storage
-  return err
+end
+
+private proc read_word in data:ref<buffer<word>> val slot:word value?:word ok = value err =
+  locals cell:ref<word>
+  buffer.borrow cell data slot ?
+  ref.word value cell
+  drop cell
+  return ok
 end
 
 proc byte_vector_get in vec:ref<ByteVector> index:word byte?:word ok = byte err =
-  locals size:word storage:ref<PackedBytes>
-  call byte_vector_len vec size ?
+  locals data:ref<buffer<word>> size:word i:word shift:word value:word
+  call byte_vector_len vec size else absent
   lt index size else absent
-  ref.field storage vec storage
-  call packed_get storage index byte -> done failed
-done:
-  drop storage
+  ref.field data vec data
+  shr i index 3
+  call read_word data i value else release
+  drop data
+  and shift index 7
+  sub shift 7 shift
+  shl shift shift 3
+  shr byte value shift
+  and byte byte 255
   return ok
-failed:
-  drop storage
+release:
+  drop data
 absent:
   return err
 end
 
+# Read at most eight logical bytes, left-aligned. Mask any retained suffix.
 proc byte_vector_prefix_word in vec:ref<ByteVector> index:word window?:word ok = window err =
-  locals size:word storage:ref<PackedBytes>
-  call byte_vector_len vec size ?
-  ref.field storage vec storage
-  call packed_prefix_word storage index size window -> done failed
+  locals limit:word data:ref<buffer<word>> slot:word skip:word shift:word value:word next:word room:word part:word
+  call byte_vector_len vec limit ?
+  lt index limit else refused
+  ref.field data vec data
+  shr slot index 3
+  call read_word data slot value else invalid
+  sub room limit index
+  and skip index 7
+  eq skip 0 -> mask shifted
+shifted:
+  shl shift skip 3
+  shl value value shift
+  sub part 8 skip
+  le room part -> mask second
+second:
+  add slot slot 1
+  call read_word data slot next else invalid
+  sub shift 64 shift
+  shr next next shift
+  or value value next
+mask:
+  lt room 8 else done
+  sub shift 8 room
+  shl shift shift 3
+  shr value value shift
+  shl value value shift
 done:
-  drop storage
+  drop data
+  set window value
   return ok
-failed:
-  drop storage
+invalid:
+  drop data
+refused:
   return err
 end
 
+# Skip four complete ASCII words at a time within the logical prefix.
 proc byte_vector_ascii_end in vec:ref<ByteVector> start:word next?:word ok = next err =
-  locals size:word storage:ref<PackedBytes>
-  call byte_vector_len vec size ?
-  ref.field storage vec storage
-  call packed_ascii_end storage start size next -> done failed
+  locals limit:word data:ref<buffer<word>> at:word slot:word skip:word shift:word value:word room:word step:word lane:word lanes:word other:word
+  call byte_vector_len vec limit ?
+  le start limit else refused
+  ref.field data vec data
+  set at start
+scan:
+  lt at limit else done
+  shr slot at 3
+  and skip at 7
+  sub room limit at
+  eq skip 0 -> aligned single
+aligned:
+  le 32 room else single
+  call read_word data slot value else invalid
+  add lane slot 1
+  call read_word data lane lanes else invalid
+  add lane lane 1
+  call read_word data lane other else invalid
+  or lanes lanes other
+  drop other
+  add lane lane 1
+  call read_word data lane other else invalid
+  or lanes lanes other
+  drop other
+  or lanes lanes value
+  and lanes lanes 0x8080808080808080
+  eq lanes 0 -> wide narrow
+wide:
+  drop lanes
+  drop value
+  add at at 32
+  jump scan
+narrow:
+  drop lanes
+  jump inspect
+single:
+  call read_word data slot value else invalid
+inspect:
+  shl shift skip 3
+  shl value value shift
+  and value value 0x8080808080808080
+  eq value 0 -> advance hit
+advance:
+  drop value
+  sub step 8 skip
+  select.lt step room step room step
+  add at at step
+  jump scan
+hit:
+  clz step value
+  shr step step 3
+  select.lt step room step room step
+  add at at step
 done:
-  drop storage
+  drop data
+  set next at
   return ok
-failed:
-  drop storage
+invalid:
+  drop data
+refused:
   return err
 end
 
 proc byte_vector_write in vec:ref<ByteVector> out:mutbytes offset:word ok = err =
-  locals size:word storage:ref<PackedBytes>
+  locals data:ref<buffer<word>> size:word cap:word room:word full:word i:word pos:word tail:word value:word byte:word
   call byte_vector_len vec size ?
-  ref.field storage vec storage
-  call packed_write_prefix storage out offset size -> done failed
+  bytes.len cap out
+  le offset cap else refused
+  sub room cap offset
+  le size room else refused
+  ref.field data vec data
+  shr full size 3
+  set i 0
+  set pos offset
+blocks:
+  lt i full else remainder
+  call read_word data i value else invalid
+  bytes.write out pos u64be value else invalid
+  drop value
+  add pos pos 8
+  add i i 1
+  jump blocks
+remainder:
+  and tail size 7
+  eq tail 0 -> done partial
+partial:
+  call read_word data i value else invalid
+last:
+  shr byte value 56
+  bytes.store out pos byte else invalid
+  shl value value 8
+  add pos pos 1
+  sub tail tail 1
+  eq tail 0 -> done last
 done:
-  drop storage
+  drop data
   return ok
-failed:
-  drop storage
+invalid:
+  drop data
+refused:
   return err
 end
 
 proc byte_vector_truncate in vec:ByteVector length:word ok = err =
-  locals storage:PackedBytes size:word
-  unpack vec storage size
+  locals data:buffer<word> size:word cap:word
+  unpack vec data size cap
   select.lt size length size length size
-  pack vec storage size
+  pack vec data size cap
   return ok
 end
 
-# Additional capacity is measured in bytes. Exact reserve adds only the
-# requested space. Geometric growth starts at eight, as for Rust Vec<u8>.
+# Word capacity follows the chosen byte capacity, even when two logical
+# capacities fit in the same physical word.
 private proc reserve_bytes in vec:ByteVector val additional:word val exact:word ok = err =
-  locals storage:PackedBytes size:word view:ref<PackedBytes> cap:word next:word room:word needed:word
-  unpack vec storage size
+  locals data:buffer<word> size:word cap:word next:word words:word room:word needed:word
+  unpack vec data size cap
   sub room 9223372036854775807 size
   le additional room else restore
   add needed size additional
-  ref.local view storage
-  call packed_len view cap else held
-  drop view
   le needed cap -> done choose
 choose:
   eq exact 1 -> exact_size geometric
@@ -129,14 +279,14 @@ geometric:
   select.lt next next 8 8 next
   le next 9223372036854775807 else restore
 grow:
-  call packed_grow storage next else restore
+  call word_count next words else restore
+  buffer.reserve data words else restore
+  set cap next
 done:
-  pack vec storage size
+  pack vec data size cap
   return ok
-held:
-  drop view
 restore:
-  pack vec storage size
+  pack vec data size cap
   return err
 end
 
@@ -150,19 +300,74 @@ proc byte_vector_reserve_exact in vec:ByteVector val additional:word ok = err =
   return ok
 end
 
-# The leading count bytes of wire are appended together. Capacity is
-# secured before writing any of them, including when they span two words.
+# Appends visit consecutive slots. Each word is either already initialized
+# (possibly before a truncate) or is the first slot after the live prefix.
+private proc store_word in data:buffer<word> val slot:word val value:word ok = err =
+  locals live:word item:word
+  buffer.len live data
+  set item value
+  lt slot live -> replace append
+replace:
+  buffer.exchange data slot item ?
+  return ok
+append:
+  buffer.put data item ?
+  return ok
+end
+
+# The fragment begins at the logical end. Only earlier bytes of the same
+# word are retained. Masking leaves the bytes after the fragment zero.
+private proc append_fragment in data:buffer<word> val pos:word val wire:word val count:word ok = err =
+  locals slot:word offset:word shift:word value:word cell:ref<word> old:word
+  shr slot pos 3
+  and offset pos 7
+  sub shift 8 count
+  shl shift shift 3
+  shr value wire shift
+  shl value value shift
+  eq offset 0 -> store keep
+keep:
+  buffer.borrow cell data slot ?
+  ref.word old cell
+  drop cell
+  shl shift offset 3
+  shr value value shift
+  sub shift 64 shift
+  shr old old shift
+  shl old old shift
+  or value value old
+  buffer.exchange data slot value ?
+  return ok
+store:
+  call store_word data slot value ?
+  return ok
+end
+
 proc byte_vector_append_word in vec:ByteVector val wire:word val count:word ok = err =
-  locals storage:PackedBytes size:word
+  locals data:buffer<word> size:word cap:word offset:word step:word tail:word pos:word shift:word rest:word
   le count 8 else refused
+  eq count 0 -> unchanged reserve
+reserve:
   call byte_vector_reserve vec count ?
-  unpack vec storage size
-  call packed_store_prefix storage size wire count else restore
+  unpack vec data size cap
+  and offset size 7
+  sub step 8 offset
+  select.lt step count step count step
+  call append_fragment data size wire step else restore
+  eq step count -> done cross
+cross:
+  shl shift step 3
+  shl tail wire shift
+  add pos size step
+  sub rest count step
+  call append_fragment data pos tail rest else restore
+done:
   add size size count
-  pack vec storage size
+  pack vec data size cap
+unchanged:
   return ok
 restore:
-  pack vec storage size
+  pack vec data size cap
 refused:
   return err
 end
@@ -177,26 +382,139 @@ refused:
   return err
 end
 
-# Reserve before any write, then publish the new logical length only after
-# the selected source bytes are present.
+# A truncate can leave initialized words after the public end. Overwrite
+# that portion first, then initialize the remaining spare slots in one copy.
+private proc copy_aligned in data:buffer<word> src:ref<buffer<word>> val to:word val from:word val words:word ok = err =
+  locals live:word used:word stop:word at:word rest:word view:slice<word>
+  buffer.len live data
+  sub used live to
+  select.lt used used words used words
+  eq used 0 -> remainder replace
+replace:
+  slice.open view src from used ?
+  add stop to used
+  buffer.copy_from_slice data to stop view else held
+  drop view
+remainder:
+  eq used words -> done append
+append:
+  add at from used
+  sub rest words used
+  slice.open view src at rest ?
+  buffer.extend_from_slice data view else held
+  drop view
+done:
+  return ok
+held:
+  drop view
+  return err
+end
+
+# Preserve the previous source word between steps. Each new word finishes
+# the preceding eight-byte window.
+private proc next_shifted in src:slice<word> val index:word val shift:word val right:word carry:word item?:word ok = item err =
+  locals cell:ref<word> next:word part:word
+  slice.get cell src index ?
+  ref.word next cell
+  drop cell
+  shl item carry shift
+  shr part next right
+  or item item part
+  set carry next
+  return ok
+end
+
+private proc copy_shifted in data:buffer<word> src:ref<buffer<word>> val to:word val from:word val words:word val offset:word ok = err =
+  locals shift:word right:word live:word existing:word count:word view:slice<word> carry:word index:word write:word item:word
+  buffer.len live data
+  sub existing live to
+  select.lt existing existing words existing words
+  add count words 1
+  slice.open view src from count ?
+  call read_word src from carry else held
+  shl shift offset 3
+  sub right 64 shift
+  set index 0
+  set write to
+replace:
+  lt index existing else append
+  add index index 1
+  call next_shifted view index shift right carry item else held
+  buffer.exchange data write item else held
+  drop item
+  add write write 1
+  jump replace
+append:
+  lt index words else done
+  add index index 1
+  call next_shifted view index shift right carry item else held
+  buffer.put data item else held
+  jump append
+done:
+  drop view
+  return ok
+held:
+  drop view
+  return err
+end
+
 proc byte_vector_extend_range in vec:ByteVector source:ref<ByteVector> val start:word val count:word ok = err =
-  locals length:word room:word data:PackedBytes size:word backing:ref<PackedBytes>
+  locals length:word room:word data:buffer<word> size:word cap:word src:ref<buffer<word>> from:word to:word left:word offset:word step:word wire:word words:word read_slot:word write_slot:word
   call byte_vector_len source length ?
   le start length else invalid
   sub room length start
   le count room else invalid
+  eq count 0 -> unchanged reserve
+reserve:
   call byte_vector_reserve vec count ?
-  ref.field backing source storage
-  unpack vec data size
-  call packed_copy_range data backing size start count -> done restore
+  unpack vec data size cap
+  set from start
+  set to size
+  set left count
+  and offset to 7
+  eq offset 0 -> middle prefix
+prefix:
+  sub step 8 offset
+  select.lt step left step left step
+  call byte_vector_prefix_word source from wire else restore
+  call append_fragment data to wire step else restore
+  drop wire
+  add from from step
+  add to to step
+  sub left left step
+middle:
+  shr words left 3
+  eq words 0 -> tail borrow
+borrow:
+  ref.field src source data
+  shr read_slot from 3
+  shr write_slot to 3
+  and offset from 7
+  eq offset 0 -> aligned shifted
+aligned:
+  call copy_aligned data src write_slot read_slot words -> release held
+shifted:
+  call copy_shifted data src write_slot read_slot words offset -> release held
+release:
+  drop src
+  shl step words 3
+  add from from step
+  add to to step
+  sub left left step
+tail:
+  eq left 0 -> done suffix
+suffix:
+  call byte_vector_prefix_word source from wire else restore
+  call append_fragment data to wire left else restore
 done:
-  drop backing
   add size size count
-  pack vec data size
+  pack vec data size cap
+unchanged:
   return ok
+held:
+  drop src
 restore:
-  drop backing
-  pack vec data size
+  pack vec data size cap
 invalid:
   return err
 end

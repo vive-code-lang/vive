@@ -11,3 +11,5 @@ The raw constructor validates a bare immutable byte descriptor without allocatin
 The owning representation keeps an explicit byte length and capacity over packed storage. A string can change length without releasing its backing. Four consecutive two-byte scalars can be recognized together in a checked word; the bit-vector proof covers every possible word. [Ownership histories, corpus and instruction counts](../../bench/utf8-owned-bytes/README.md)
 
 Strings can be created empty or with capacity, reserve additional bytes and append either a typed Unicode scalar or a borrowed string view. The scalar constructor accepts every Unicode scalar and excludes surrogates and oversized inputs. [Scalar and range append evidence](../../bench/utf8-mutate/README.md)
+
+Reserved byte capacity can include uninitialized words. A checked buffer tracks its initialized prefix separately, so truncating keeps the allocation while subsequent appends overwrite live words or initialize spare slots. [Implementation](../byte_vector.vive) · [Truncation histories and offset measurements](../../bench/utf8-mutate/README.md#reserving-space-without-initializing-it)

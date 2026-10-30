@@ -118,9 +118,13 @@ adjust:
 geometric:
   call utf8_string_reserve text arg -> done reserve_failed
 rest:
-  eq action 2 -> exact range
+  eq action 2 -> exact maybe_truncate
 exact:
   call utf8_string_reserve_exact text arg -> done reserve_failed
+maybe_truncate:
+  eq action 4 -> truncate range
+truncate:
+  call utf8_string_truncate text arg else text_failed
 range:
   drop returned
   call append_range text raw lo hi tag returned else text_failed

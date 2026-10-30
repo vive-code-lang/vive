@@ -35,6 +35,17 @@ fn main() {
             prefix as u64,first as u64,stop as u64,op as u64,arg as u64,&mut sample)});
         sample
     };
+    let mut expected=String::with_capacity(cap);
+    expected.extend(std::iter::repeat_n('A',prefix));
+    match op {
+        0=>expected.push_str(std::str::from_utf8(&raw[first..stop]).unwrap()),
+        1=>expected.push(char::from_u32(arg as u32).unwrap()),
+        2=>expected.reserve(arg),
+        _=>unreachable!(),
+    }
+    assert_eq!(sample,(expected.len()*33+expected.capacity()) as u64);
+    assert_eq!(&out[..expected.len()],expected.as_bytes());
+    assert!(out[expected.len()..].iter().all(|&byte|byte==0xa5));
     let digest=out.iter().fold(sample,|h,x|h.wrapping_mul(257).wrapping_add(*x as u64));
     println!("{sample} {digest}");
 }
