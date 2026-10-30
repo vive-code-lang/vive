@@ -1,35 +1,31 @@
 import ../../std/slice_edit.vive
 
-resource Resident box:owner
+resource Resident box:owner value:word
 private record Editor seen:word order:word halt:word replace:word
 
 private proc edit in state:Editor item:Resident ok = err =
   locals old:owner fresh:owner seen:word order:word halt:word replace:word tag:word value:word next:word
   unpack state seen order halt replace
-  unpack item old
+  unpack item old value
   owner.load tag old 0 else refused
-  owner.load value old 1 else refused
   add seen seen 1
   mul order order 33
   add order order tag
-  add value value seen
   eq replace 0 -> write allocate
 allocate:
   add next tag 1000
-  owner.from fresh next value else refused
+  owner.from fresh next else refused
   drop old
   move fresh old
-  jump checkpoint
 write:
-  owner.store old 1 value else refused
-checkpoint:
+  add value value seen
   eq seen halt -> refused accepted
 accepted:
-  pack item old
+  pack item old value
   pack state seen order halt replace
   return ok
 refused:
-  pack item old
+  pack item old value
   pack state seen order halt replace
   return err
 end
@@ -84,11 +80,12 @@ suffix:
 end
 
 private proc settle in vec:buffer<Resident> ok - err -
-  locals item:Resident box:owner
+  locals item:Resident box:owner value:word
 next:
   buffer.take vec item else empty
-  unpack item box
+  unpack item box value
   drop box
+  drop value
   jump next
 empty:
   buffer.release_empty vec -> done empty
@@ -112,8 +109,8 @@ fill:
   lt id n else open
   add id id 1
   mul value id 17
-  owner.from box id value else bad_vec
-  pack item box
+  owner.from box id else bad_vec
+  pack item box value
   buffer.put vec item else unplaced
   jump fill
 open:
@@ -136,9 +133,8 @@ header:
   call emit out pos order else bad_vec
 pop:
   buffer.take vec item else done
-  unpack item box
+  unpack item box value
   owner.load id box 0 else bad_box
-  owner.load value box 1 else bad_box
   drop box
   call emit out pos id else bad_vec
   call emit out pos value else bad_vec
@@ -148,7 +144,7 @@ done:
   move pos result
   return ok
 unplaced:
-  unpack item box
+  unpack item box value
 bad_box:
   drop box
 bad_vec:
