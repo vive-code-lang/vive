@@ -1,4 +1,5 @@
 import Vive.Memory
+import Vive.Values.Compaction
 import Vive.Values.Reference.Operations
 
 namespace Vive.Values.ExclusiveSlices
@@ -108,6 +109,16 @@ theorem swap_child_at {first count i j size : UInt64}
   refine ⟨updated, ?_, perm, outside⟩
   rw [swap_buffer_at root (show readArg slots (.lit (first+i)) = .ok (first+i) from rfl)
         (show readArg slots (.lit (first+j)) = .ok (first+j) from rfl), step]
+
+/-- After either exit from a resident edit, keeping the returned value closes
+    the cursor immediately, restoring both neighboring regions in order. -/
+theorem edit_child_resident (cells : Array α) (before after : List α) (old updated : α)
+    (split : cells.toList = before ++ old :: after) :
+    (do let (original, cursor) ← (Compaction.startAt cells before.length).next
+        let kept ← cursor.keep updated
+        return (original, ← kept.close)) = some (old, (before ++ updated :: after).toArray) := by
+  rw [Compaction.startAt_next_split cells before after old split]
+  simp [Compaction.keep, Compaction.close, Compaction.finish, Compaction.contents, List.append_assoc]
 
 /-- Reversing the exact middle child keeps both exterior lists in place. -/
 theorem reverse_child_residents (before middle after : List α) :

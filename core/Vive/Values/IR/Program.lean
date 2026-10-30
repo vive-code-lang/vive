@@ -1,4 +1,5 @@
 import Vive.Values.IR.Declarations
+import Vive.Values.IR.ResidentCall
 import Vive.BitCount
 
 /-! Resolved instructions and checked value procedures. -/
@@ -153,6 +154,8 @@ structure Checked where
   procs : List CheckedProc
   byteData : Array (Array UInt8) := #[]
   methods : MethodTable := []
+  /-- Private resident workers issued by exclusive-slice lowering. -/
+  residentEdits : List (String × ResidentCall) := []
   deriving Repr, Inhabited
 
 /-- Find the first named declaration in source order. The concrete name projection

@@ -22,7 +22,7 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
       if d.floatFamily then pure d
       else pure (spec.elaborate d.name d.origin d.location d.isPrivate)
     | none => atSource d.location (ValueInputs.expand d)
-  let (p, workers, authored) ← ExclusiveSlices.lower {p with procs := sources}
+  let (p, workers, authored, residentEdits) ← ExclusiveSlices.lower {p with procs := sources}
   let scope ← ProcedureScope.bind p.procs
   -- Generated names are fresh across every input declaration and call token.
   -- Expose only these private workers while resolving the synthesized bodies.
@@ -52,7 +52,7 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
       code := code.push (← atSource line.location (resolveLine p bodyCalls methods body sourceSize pc line))
     let unwind ← Check.flow p body code
     pure { decl := d, code := code, unwind : CheckedProc }
-  let checked := ByteLiterals.intern { records, procs, methods }
+  let checked := ByteLiterals.intern { records, procs, methods, residentEdits }
   ScalarInputs.checkCalls checked p.procs
   finiteNativeInstantiations checked
   let instances ← checked.methodInstances
