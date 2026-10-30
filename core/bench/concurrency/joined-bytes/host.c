@@ -9,6 +9,8 @@ bool vive_paint_split(uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
 bool vive_read_split(uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
 bool vive_joined_tail(const uint8_t *, size_t, const uint8_t *, size_t,
                       const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+bool vive_read_word_pair(const uint64_t *, size_t, const uint64_t *, size_t, uint64_t, uint64_t, uint64_t *);
+bool vive_read_and_paint(const uint64_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
 int __real_pthread_create(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *);
 
 static unsigned starts;
@@ -38,4 +40,15 @@ int main(void) {
     assert(!memcmp(data, (uint8_t[]){9, 9, 33, 33, 33}, 5));
     assert(vive_joined_tail(data, 2, data + 2, 3, records, 14, 9, 33, 18, &code, &last));
     assert(code == 255 && last == UINT64_C(0x0d0e) && starts == 7);
+
+    uint64_t words[] = {17, 33, 41};
+    assert(vive_read_word_pair(words, 2, words + 1, 2, 17, 33, &code) && code == 255 && starts == 8);
+    deny = false;
+    assert(vive_read_word_pair(words, 2, words + 1, 2, 17, 33, &code) && code == 3);
+    assert(vive_read_word_pair(words, 1, words, 1, 99, 17, &code) && code == 2);
+    assert(vive_read_word_pair(words, 1, NULL, 0, 17, 0, &code) && code == 1);
+    assert(vive_read_word_pair(NULL, 0, NULL, 0, 0, 0, &code) && code == 0 && starts == 12);
+    assert(vive_read_and_paint(words, 1, data, 1, 17, 53) && data[0] == 53 && starts == 13);
+    assert(!vive_read_and_paint(words, 1, (uint8_t *)words + 7, 1, 17, 77));
+    assert(words[0] == 17 && starts == 13);
 }
