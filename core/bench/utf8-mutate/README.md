@@ -20,3 +20,9 @@ Each Callgrind region covers one operation and its final public length and capac
 | Unaligned, growing | 877,037 | 197,238 | 65,812 |
 
 A reserved ASCII scalar push used 98 Vive / 36 Rust instructions. A reserved U+10FFFF push used 174 / 59. A reserve already covered by existing capacity used 37 / 27. Growing from eight to 4,096 bytes used 4,526 / 286. The current packed-word owner zeroes new capacity on growth. All 46 previous owned text and raw-validator instruction cases retained their earlier results.
+
+## Split and literal edges
+
+An owning string can split a suffix into a new string at a UTF-8 boundary. The original keeps its backing and capacity. An invalid cut or a refused allocation leaves it intact. Rust 1.88 and the optimized/fatal native builds agreed on 12,966 ordinary and 2,833 allocation-denial cases. The suite observed 9,708 nonempty suffix allocations distinct from the original. The interpreter matched 112 complete frames with both strings' capacities, lengths and bytes. [Split workload](split.vive) · [Rust oracle](split.rs) · [Allocation observer](split_observer.c)
+
+Literal prefix and suffix checks accept borrowed string views. Stripping a match returns a view tied to the original text. All four methods agree with Rust on 8,156 ordinary and 3,526 allocation-denial cases, including 856 completed same-owner comparisons. The receiver checks both boolean results and every byte of the selected strip result. There were 4,868 matches and 2,844 absent strips among the frames reaching those operations. The interpreter matched 96 complete frames. All three entry points reject giving the stripped view to the pattern's owner. [Literal workload](literal.vive) · [Rust oracle](literal.rs) · [Wrong-owner caller](literal-wrong-owner.vive)
