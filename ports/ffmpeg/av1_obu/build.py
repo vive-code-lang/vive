@@ -1,4 +1,4 @@
-"""Build the checked AV1 packet readers and filters used by FFmpeg."""
+"""Build the checked AV1 readers and packet filters used by FFmpeg."""
 import argparse
 from pathlib import Path
 import shutil
@@ -7,7 +7,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from avutil.local_exports import archive_exports, embed_exports
 
-def library(out, core, native, cc, cflags=(), local_exports=False):
+def library(out, core, native, cc, cflags=(), local_exports=True):
     out.mkdir(exist_ok=True, parents=True)
     header = 'av1_obu_vive.h'
     adapter = out / 'av1_obu_adapter.h'
@@ -16,9 +16,11 @@ def library(out, core, native, cc, cflags=(), local_exports=False):
     filters = ('av1_obu_filter_next', 'av1_obu_filter_plan')
     groups = [(HERE / 'header.vive', ('av1_obu_header', 'av1_obu_header_value'), ()),
               (HERE / 'bits.vive', ('av1_obu_payload_bits',), ()),
-              (HERE / 'filter.vive', filters, ())]
+              (HERE / 'filter.vive', filters, ()),
+              (HERE / 'sequence.vive', ('av1_config_record',), ()),
+              (HERE / 'payload.vive', ('av1_sequence_payload',), ())]
     options = dict(procedures={'av1_obu_header_value': 'av1_obu_header'},
-                   value_roots=('av1_obu_header_value', 'av1_obu_payload_bits', *filters))
+                   value_roots=('av1_obu_header_value', 'av1_obu_payload_bits', *filters, 'av1_config_record', 'av1_sequence_payload'))
     if local_exports:
         embed_exports(adapter, native, core / 'runtime', 'VIVE_AV1_OBU_LOCAL', header, groups, **options)
     return archive_exports(out, native, core / 'runtime', cc, header, 'libvive_av1_obu.a',
@@ -30,7 +32,7 @@ if __name__ == '__main__':
     parser.add_argument('--core', type=Path, default=HERE.parents[2] / 'core')
     parser.add_argument('--native', type=Path)
     parser.add_argument('--cc', default='clang')
-    parser.add_argument('--local-exports', action='store_true')
+    parser.add_argument('--local-exports', action=argparse.BooleanOptionalAction, default=True)
     args = parser.parse_args()
     native = args.native or args.core / '.lake/build/bin/nativeC'
     print(library(args.output, args.core, native, args.cc, local_exports=args.local_exports))

@@ -8,7 +8,7 @@ Build the provider from the Vive checkout with a normal `nativeC` compiler and C
 
 ```sh
 export VIVE_STDLIB="$PWD/core/std"
-python3 ports/ffmpeg/av1_obu/build.py /tmp/vive-av1-obu --cc clang-18 --local-exports
+python3 ports/ffmpeg/av1_obu/build.py /tmp/vive-av1-obu --cc clang-18
 ```
 
 Apply `ffmpeg.patch` to an FFmpeg 8.1.1 source tree. Add the following options to its normal configuration.
@@ -18,6 +18,10 @@ Apply `ffmpeg.patch` to an FFmpeg 8.1.1 source tree. Add the following options t
   --extra-cflags=-I/tmp/vive-av1-obu --extra-ldflags=-L/tmp/vive-av1-obu
 ```
 
-The compiler returns each result as a typed C value. It emits C declarations for external callers and lets Clang inline the same procedures in a local build. Omit `--local-exports` to use the external archive. The original pointer form of `vive_av1_obu_header` remains available to existing callers. The registered `extract_extradata` and `remove_extra` filters, raw OBU demuxer, and MP4 and Matroska writers all reach these readers.
+The compiler returns each result as a typed C value. It emits C declarations for external callers and lets Clang inline the same procedures in a local build. Pass `--no-local-exports` to use the external archive alone. The original pointer form of `vive_av1_obu_header` remains available to existing callers. The registered `extract_extradata` and `remove_extra` filters, raw OBU demuxer, and MP4 and Matroska writers all reach these readers.
 
 The buffered filter borrows the input when the retained units are contiguous. Otherwise FFmpeg allocates a destination and writes the selected ranges. The streaming filter writes each retained unit in its original order, including units emitted before a later parse error.
+
+The configuration-record reader decodes the fixed four-byte AV1CodecConfigurationRecord prefix. The registered FFmpeg reader continues through any appended OBUs.
+
+The sequence payload reader handles operating points, timing, frame tools and color configuration. MOV and RTP receive the thirteen parsed fields and the original final-length status. Truncated sequences retain their partially decoded fields. The physical view ends at the end of the containing packet, including any following OBU.
