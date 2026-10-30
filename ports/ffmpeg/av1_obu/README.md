@@ -26,4 +26,4 @@ The configuration-record reader decodes the fixed four-byte AV1CodecConfiguratio
 
 The sequence payload reader handles operating points, timing, frame tools and color configuration. MOV and RTP receive the thirteen parsed fields and the original final-length status. Truncated sequences retain their partially decoded fields. The physical view ends at the end of the containing packet, including any following OBU.
 
-The AV1 configuration writer selects sequence and metadata OBUs in Vive and packs the four-byte record there. FFmpeg keeps the original dynamic AVIO buffer and writes the optional sequence header and collected metadata in their original order.
+The sequence reader and configuration writer share a checked OBU scan. The reader takes the first sequence header. The writer retains sequence and metadata OBUs in order, rejects a second sequence, and packs the four-byte record in Vive. FFmpeg keeps the original dynamic AVIO buffer and writes the optional sequence header and collected metadata in their original order.

@@ -1,57 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import ./header.vive
+import ./select.vive
 
-private proc config_obu in input:bytes width:word lead:word body:word kind:word ok = err =
-  locals span?:word start?:word size?:word tag?:word temporal?:word spatial?:word
-  call av1_obu_header input span start size tag temporal spatial ?
-  set width span
-  set lead start
-  set body size
-  set kind tag
-  return ok
-end
-
-# Return the next whole sequence or metadata OBU and its payload. Equal begin
-# and end positions mean that only irrelevant units remained.
+# Return the next sequence or metadata OBU, preserving their order.
 proc av1_config_next in input:bytes seen:word end?:word begin?:word payload_at?:word payload_bytes?:word sequence?:word ok = end begin payload_at payload_bytes sequence err =
-  locals n:word pos:word room:word width:word lead:word body:word kind:word is_sequence:word
-  bytes.len n input
-  set pos 0
-  set width 0
-  set lead 0
-  set body 0
-  set kind 0
-scan:
-  eq pos n -> empty unit
-unit:
-  sub room n pos
-  call config_obu input[pos,room] width lead body kind ?
-  eq kind 1 -> seq meta
-meta:
-  eq kind 5 -> metadata skip
-skip:
-  add pos pos width
-  jump scan
-seq:
-  eq seen 0 ?
-  set is_sequence 1
-  jump retained
-metadata:
-  set is_sequence 0
-retained:
-  lt 0 body ?
-  set begin pos
-  add end pos width
-  add payload_at pos lead
-  set payload_bytes body
-  set sequence is_sequence
-  return ok
-empty:
-  set begin n
-  set end n
-  set payload_at n
-  set payload_bytes 0
-  set sequence 0
+  locals kind?:word forbidden:word
+  select.eq forbidden seen 0 0 0x2
+  call av1_select_config_obu input 0x22 forbidden end begin payload_at payload_bytes kind ?
+  select.eq sequence kind 1 1 0
   return ok
 end
 

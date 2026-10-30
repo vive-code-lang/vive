@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
+import ../../../core/std/bit_reader.vive
 
 # FFmpeg's sequence reader advances at most eight bits past the logical end.
 # A containing packet may already hold another OBU after this one.
@@ -9,36 +9,12 @@ private proc av1_advance in pos:word cap:word width:word ok = err =
   return ok
 end
 
-# Sequence fields use one to eight bits. Read at most two octets and supply
-# zeroes beyond the physical view, as FFmpeg does for its input padding.
+# FFmpeg consumes the padded value on both complete and truncated fields.
 private proc av1_field in src:bytes pos:word cap:word width:word value:word ok = err =
-  locals at:word offset:word window:word shift:word mask:word
-  shr at pos 3
-  and offset pos 7
-  eq width 1 -> bit field
-bit:
-  bytes.load window src at else zero
-  sub shift 7 offset
-  shr value window shift
-  and value value 1
-  jump advance
-field:
-  bytes.read window src at u16be else last
-  jump extract
-last:
-  bytes.load window src at else zero
-  shl window window 8
-extract:
-  sub shift 16 offset
-  sub shift shift width
-  shr value window shift
-  shl mask 1 width
-  sub mask mask 1
-  and value value mask
-  jump advance
-zero:
-  set value 0
+  locals field:word
+  call bits_peek_u8 src pos width field else advance
 advance:
+  set value field
   call av1_advance pos cap width ?
   return ok
 end
