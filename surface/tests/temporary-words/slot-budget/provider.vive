@@ -1,0 +1,19 @@
+import storage
+resource Item value:word
+proc acquire in tag:word owner?:Item code?:word ok tag owner err tag code
+  locals value:word
+  eq tag 1 else refused
+  set value tag
+  pack owner value
+  return ok
+refused:
+  set code tag
+  return err
+end
+proc close_it in owner:Item code?:word ok code err code
+  locals value:word
+  unpack owner value
+  drop value
+  set code 0
+  return ok
+end
