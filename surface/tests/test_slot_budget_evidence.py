@@ -21,6 +21,7 @@ class SlotBudgetEvidence(unittest.TestCase):
             scalar.validate_scalar(read('repaired-' + name))
         for name in ('resources', 'neighbors'):
             resources.validate_temporary(read('repaired-' + name))
+        scalar.validate_owners(read('repaired-owners'))
 
     def test_retained_boundaries_and_behavior(self):
         validate(read('regression'), expectation='regression')
