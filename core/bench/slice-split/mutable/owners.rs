@@ -1,0 +1,91 @@
+use std::cell::RefCell;
+use std::io::{self, BufRead};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::rc::Rc;
+
+type Releases = Rc<RefCell<Vec<(u64, u64)>>>;
+struct Ticket { ordinal: u64, tag: Box<u64>, releases: Releases }
+impl Drop for Ticket {
+    fn drop(&mut self) { self.releases.borrow_mut().push((self.ordinal, *self.tag)); }
+}
+
+fn compare(args: &[u64]) -> (u64, u64, u64, Vec<(u64,u64)>) {
+    let [n, kind, back, limit, pf, vf, deny] = *<&[u64; 7]>::try_from(args).unwrap();
+    let releases = Releases::default();
+    let mut attempts = 0;
+    let mut allocate = || {
+        let id = attempts;
+        attempts += 1;
+        (id != deny).then_some(id)
+    };
+    let ticket = |id, tag| Ticket { ordinal: id, tag: Box::new(tag), releases: releases.clone() };
+    let mut words = Vec::with_capacity(n as usize);
+    let result = (|| {
+        if n > 0 { allocate()?; }
+        for i in 0..n { words.push(ticket(allocate()?, i & 1)); }
+        let mut spare = ticket(allocate()?, 3);
+        let mut gate = ticket(allocate()?, 7);
+        let mut calls = 0;
+        let mut entries = 0;
+        let pred = |item: &Ticket| {
+            calls += 1;
+            *gate.tag = calls;
+            if calls == pf { panic!("predicate refused"); }
+            *item.tag & 1 != 0
+        };
+        let mut visit = |part: &mut [Ticket]| {
+            entries += 1;
+            part.reverse();
+            if let Some(first) = part.first_mut() { std::mem::swap(first, &mut spare); }
+            entries != vf
+        };
+        let mut code = 0;
+        macro_rules! double {
+            ($it:expr) => {{
+                let mut iter = $it;
+                for step in 0..2 {
+                    let accepted = catch_unwind(AssertUnwindSafe(|| {
+                        let part = if back ^ step == 0 { iter.next() } else { iter.next_back() };
+                        part.is_some_and(&mut visit)
+                    })).unwrap_or(false);
+                    code = (code << 1) + u64::from(accepted);
+                }
+            }};
+        }
+        macro_rules! bounded {
+            ($it:expr) => {{
+                let mut iter = $it;
+                for _ in 0..2 {
+                    let accepted = catch_unwind(AssertUnwindSafe(|| iter.next().is_some_and(&mut visit)))
+                        .unwrap_or(false);
+                    code = (code << 1) + u64::from(accepted);
+                }
+            }};
+        }
+        match kind {
+            0 => double!(words.split_mut(pred)),
+            1 => double!(words.rsplit_mut(pred)),
+            2 => double!(words.split_inclusive_mut(pred)),
+            3 => bounded!(words.splitn_mut(limit as usize, pred)),
+            4 => bounded!(words.rsplitn_mut(limit as usize, pred)),
+            _ => unreachable!(),
+        }
+        drop(spare);
+        drop(gate);
+        Some((calls << 4) + (entries << 2) + code)
+    })();
+    while let Some(word) = words.pop() { drop(word); }
+    let released = releases.take();
+    (u64::from(result.is_some()), result.unwrap_or(0), attempts, released)
+}
+
+fn main() {
+    std::panic::set_hook(Box::new(|_| {}));
+    for row in io::stdin().lock().lines() {
+        let args: Vec<u64> = row.unwrap().split_whitespace().map(|s| s.parse().unwrap()).collect();
+        let (ok, result, attempts, releases) = compare(&args);
+        print!("{ok} {result} {attempts}");
+        for (id, tag) in releases { print!(" {id}:{tag}"); }
+        println!();
+    }
+}

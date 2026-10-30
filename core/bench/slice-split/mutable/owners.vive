@@ -1,0 +1,173 @@
+import ../../../std/slice_split_mut.vive
+
+resource SplitTicket box:owner
+resource SplitSwap spare:SplitTicket entries:word halt:word
+resource SplitGate gate:owner calls:word fail:word
+
+private proc swap_first in child:mutslice<SplitTicket> state:SplitSwap ok = err =
+  locals spare:SplitTicket entries:word halt:word n:word
+  unpack state spare entries halt
+  add entries entries 1
+  slice.reverse child else refused
+  slice.len n child
+  eq n 0 -> done exchange
+exchange:
+  slice.exchange child 0 spare else refused
+done:
+  eq entries halt -> refused success
+success:
+  pack state spare entries halt
+  return ok
+refused:
+  pack state spare entries halt
+  return err
+end
+bind visit_mut_chunk<SplitSwap,SplitTicket> swap_first
+
+private proc mark_ticket in state:SplitGate item:ref<SplitTicket> yes?:word ok = yes err =
+  locals gate:owner calls:word fail:word box:ref<owner> tag:word
+  unpack state gate calls fail
+  add calls calls 1
+  owner.store gate 0 calls else refused
+  eq calls fail -> refused inspect
+inspect:
+  ref.field box item box
+  ref.load tag box 0 else release
+  drop box
+  and yes tag 1
+  pack state gate calls fail
+  return ok
+release:
+  drop box
+refused:
+  pack state gate calls fail
+  return err
+end
+bind split_mut_separator<SplitGate,SplitTicket> mark_ticket
+
+private proc visit_ends in data:buffer<SplitTicket> pred:SplitGate visitor:SplitSwap kind:word back:word code:word ok = err =
+  locals iter:SliceSplitMut<SplitGate,SplitTicket,MutableSplitEnds> i:word dir:word
+  eq kind 0 -> forward other
+other:
+  eq kind 1 -> reverse inclusive
+forward:
+  call slice_split_mut data pred iter -> begin failed
+reverse:
+  call slice_rsplit_mut data pred iter -> begin failed
+inclusive:
+  call slice_split_inclusive_mut data pred iter -> begin failed
+begin:
+  set i 0
+  set dir back
+loop:
+  eq i 2 -> close visit
+visit:
+  shl code code 1
+  eq dir 0 -> next prev
+next:
+  call slice_split_mut_next iter visitor -> accepted advance
+prev:
+  call slice_split_mut_next_back iter visitor -> accepted advance
+accepted:
+  add code code 1
+advance:
+  xor dir dir 1
+  add i i 1
+  jump loop
+close:
+  call slice_split_mut_close iter data pred else close
+  return ok
+failed:
+  return err
+end
+
+private proc visit_bounded in data:buffer<SplitTicket> pred:SplitGate visitor:SplitSwap kind:word limit:word code:word ok = err =
+  locals iter:SliceSplitMut<SplitGate,SplitTicket,MutableSplitLimit> i:word
+  eq kind 3 -> forward reverse
+forward:
+  call slice_splitn_mut data pred limit iter -> begin failed
+reverse:
+  call slice_rsplitn_mut data pred limit iter -> begin failed
+begin:
+  set i 0
+loop:
+  eq i 2 -> close visit
+visit:
+  shl code code 1
+  call slice_split_mut_next iter visitor -> accepted advance
+accepted:
+  add code code 1
+advance:
+  add i i 1
+  jump loop
+close:
+  call slice_split_mut_close iter data pred else close
+  return ok
+failed:
+  return err
+end
+
+private proc drain_tickets in data:buffer<SplitTicket> ok - err -
+  locals item:SplitTicket box:owner
+next:
+  buffer.take data item else empty
+  unpack item box
+  drop box
+  jump next
+empty:
+  buffer.release_empty data -> done empty
+done:
+  return ok
+end
+
+proc owner_split in n:word kind:word back:word limit:word pred_fail:word visit_fail:word result?:word ok = result err =
+  locals data:buffer<SplitTicket> pred:SplitGate visitor:SplitSwap i:word tag:word box:owner gate:owner item:SplitTicket calls:word pf:word entries:word vf:word code:word
+  buffer.init data n ?
+  set i 0
+fill:
+  lt i n else spare
+  and tag i 1
+  owner.from box tag else failed
+  pack item box
+  buffer.put data item else failed_item
+  add i i 1
+  jump fill
+spare:
+  set tag 3
+  owner.from box tag else failed
+  pack item box
+  set tag 7
+  owner.from gate tag else failed_item
+  set calls 0
+  set pf pred_fail
+  pack pred gate calls pf
+  set entries 0
+  set vf visit_fail
+  pack visitor item entries vf
+  set code 0
+  lt kind 3 -> both some
+both:
+  call visit_ends data pred visitor kind back code -> finish finish
+some:
+  call visit_bounded data pred visitor kind limit code -> finish finish
+finish:
+  unpack visitor item entries vf
+  unpack item box
+  drop box
+  unpack pred gate calls pf
+  drop gate
+  call drain_tickets data -> done done
+done:
+  shl result calls 4
+  shl entries entries 2
+  add result result entries
+  add result result code
+  return ok
+failed_item:
+  unpack item box
+  drop box
+failed:
+  call drain_tickets data else refused
+refused:
+  return err
+end
