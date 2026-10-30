@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
+#include "libavutil/intfloat.h"
 #ifdef VIVE_AMR_BITS_LOCAL
 #include VIVE_AMR_BITS_LOCAL
 #else
@@ -19,6 +20,16 @@ static inline void ff_vive_amrnb_pitch(int *lag, int *fraction, unsigned mode,
     vive_amrnb_pitch(mode, subframe, index, previous, &integer, &fraction_plus_two);
     *lag = (int)integer;
     *fraction = (int)fraction_plus_two - 2;
+}
+
+static inline void ff_vive_amrnb_gains(unsigned mode, unsigned subframe, unsigned pitch,
+                                       unsigned fixed, unsigned even0, unsigned even2,
+                                       float *pitch_gain, float *fixed_gain)
+{
+    uint64_t gain, factor;
+    vive_amrnb_gains(mode, subframe, pitch, fixed, even0, even2, &gain, &factor);
+    *pitch_gain = av_int2float((uint32_t)gain);
+    *fixed_gain = av_int2float((uint32_t)factor);
 }
 
 static inline int ff_vive_amrnb_sparse_low(unsigned mode, unsigned subframe,

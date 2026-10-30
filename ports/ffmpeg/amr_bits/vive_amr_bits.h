@@ -14,6 +14,8 @@ bool vive_acelp_five_tracks(const uint8_t *, size_t, const uint8_t *, size_t,
                             uint64_t, uint64_t, uint8_t *, size_t, uint8_t *, size_t);
 bool vive_amrnb_eight_pulses(const uint8_t *, size_t, uint64_t, uint8_t *, size_t,
                              uint8_t *, size_t);
+bool vive_amrnb_gains(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                     uint64_t *, uint64_t *);
 bool vive_amrwb_pitch(uint64_t, uint64_t, uint64_t, uint64_t,
                       uint64_t *, uint64_t *, uint64_t *);
 #endif
