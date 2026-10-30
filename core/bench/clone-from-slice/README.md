@@ -13,3 +13,15 @@ The clock used `eda45ac8` through `f35ec1b5`, stock Rust 1.88 and Clang++ on a X
 | 65,536 words | 14.23 µs | 11.05 µs | 11.13 µs |
 | Reuse 4,096 boxes | 7.83 µs | 3.51 µs | 3.49 µs |
 | Replace 4,096 boxes | 32.65 µs | 35.87 µs | 39.39 µs |
+
+## Current integration
+
+Source `bd804892` preserves the clone-into-range implementation against the published cached sorter. With the stock compiler on `3b8caf05` and the integrated compiler `8cb65a78`, Rust 1.88, the optimized native build, and the fatal sanitizer build agreed on all 736 ordinary cases and 240 injected allocation failures. Both issuers produced the same complete case tapes, including 14,837 releases and 65 Reference histories. The bounds and equal-length checks run before exchanging the first resident. A refusal during cloning retains the completed prefix. [Ownership receiver](check.py)
+
+The following counts cover one clone into an existing destination, with construction and full-content checks outside the measured region. They use the actual `8cb65a78` compiler on source `fa1e4696`. Rust and Clang++ used fewer instructions to reuse existing boxes, while Vive used fewer guest instructions to copy an entire word range. The elapsed measurements above were made on the earlier source. [Reproduce with `--instructions`](perf.py)
+
+| Full destination | Vive instructions | Rust instructions | Clang++ instructions |
+| --- | ---: | ---: | ---: |
+| 65,536 words | 57,544 | 524,288 | 525,139 |
+| Reuse 4,096 boxes | 110,632 | 18,463 | 20,504 |
+| Replace 4,096 boxes | 717,827 | 676,004 | 693,944 |
