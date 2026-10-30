@@ -3,24 +3,10 @@ import Vive.Values.ByteLiterals
 import Vive.Values.FieldProjection
 import Vive.Values.SourceScope
 import Vive.Values.ScalarInputs.Preservation
+import Vive.Values.ScalarInputs.WordActual
 import Vive.Values.ValueInputs
 
 namespace Vive.Values.ScalarInputs
-
-private def literalSlot (value : UInt64) := s!"(call word {value})"
-
-private def isLiteralSlot (name : String) := name.startsWith "(call word "
-
-/-- Recover a materialized word from its checked initializer. The checker prevents
-    calls from writing back to this compiler-owned local. -/
-def wordActual? (p : CheckedProc) (actual : Nat) : Option UInt64 := do
-  let formals := p.decl.args.length
-  guard (formals ≤ actual)
-  let slot ← p.decl.locals[actual - formals]?
-  guard (isLiteralSlot slot.name)
-  p.code.findSome? fun
-    | .step (.set dst (.lit n)) .. => if dst == actual then some n else none
-    | _ => none
 
 /-- Materialize each distinct literal in an unspellable local at entry. Branches
     to the original first line skip that prelude, and the caller's instructions

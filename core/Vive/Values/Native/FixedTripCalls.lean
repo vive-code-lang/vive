@@ -1,4 +1,4 @@
-import Vive.Values.ScalarInputs
+import Vive.Values.ScalarInputs.WordActual
 
 /-! Clang can specialize a private counted loop when its caller supplies the bound. -/
 namespace Vive.Values.Native.FixedTripCalls
