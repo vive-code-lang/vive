@@ -1,0 +1,82 @@
+"""Internal resource-edit experiment; not exposed by the ordinary edit CLI."""
+import json
+from pathlib import Path
+
+from surface.compiler.core_calls import CoreLibrary
+from surface.compiler.failure_scopes import _Parser
+from surface.compiler.frontend import Diagnostic, Token, PROFILE
+from surface.compiler.modules import Graph
+from surface.tools import edit, provider_snapshot
+
+
+def selected_span(root, entry):
+    fn = root.functions.get(entry)
+    if fn is None or fn.body is None or fn.body_span is None:
+        raise edit.EditError('E_ENTRY', 'select a root Surface function with a brace-delimited body')
+    return edit.span_offsets(root.text, fn.body_span)
+
+
+def bound_revision(graph, root, provider):
+    manifest = json.dumps([edit.source_revision(graph, root), provider.revision],
+                          separators=(',', ':')).encode()
+    return edit.revision(b'vive-provider-bound-edit-v1\0' + manifest)
+
+
+def boundary(provider):
+    return dict(profile=PROFILE, experiment='provider-bound-edit-v1',
+        revision_scope='surface-source-graph-and-core-provider-closure',
+        provider_revision=provider.revision, core_admission='not-run',
+        boundaries=dict(public_editor='unchanged', source='one root body only',
+            provider='checked source declarations; no provider operation executed',
+            unbound='compiler, foreign implementations, tests and intent',
+            publication='single-file replace; noncooperating writers may race final checks'))
+
+
+def inspect(path, entry, provider, *, lake=None):
+    path = Path(path)
+    data, _ = edit.read_source(path)
+    graph, root = edit.source_graph(path, data)
+    start, end = selected_span(root, entry)
+    captured = provider_snapshot.capture(provider, lake=lake)
+    result = dict(entry=entry, revision=bound_revision(graph, root, captured),
+                  body=root.text[start:end], **boundary(captured))
+    try:
+        graph.check(root, CoreLibrary(captured.entry, captured.interface))
+        result['validation'] = 'surface-check-passed'
+    except Diagnostic as error:
+        result.update(validation='surface-check-failed', diagnostic=error.record())
+    captured.check_bytes()
+    if not graph.unchanged():
+        raise edit.EditError('E_STALE', 'Surface source changed during inspection')
+    return result
+
+
+def apply(path, entry, expected, body, provider, *, lake=None):
+    path = Path(path)
+    fragment = _Parser(body, allow_imports=True)
+    fragment.block()
+    fragment.take('<eof>')
+    with edit.edit_lock():
+        data, info = edit.read_source(path)
+        graph, root = edit.source_graph(path, data)
+        start, end = selected_span(root, entry)
+        captured = provider_snapshot.capture(provider, lake=lake)
+        if bound_revision(graph, root, captured) != expected:
+            raise edit.EditError('E_STALE', 'Surface or Core source changed; inspect again')
+        updated = (root.text[:start] + body + root.text[end:]).encode('utf-8')
+        new_graph = Graph(path, source=updated.decode('utf-8'))
+        new_root = new_graph.read(new_graph.entry, Token('', 1, 1, new_graph.entry.name))
+        new_graph.check(new_root, CoreLibrary(captured.entry, captured.interface))
+        next_revision = bound_revision(new_graph, new_root, captured)
+
+        def verify():
+            captured.require_current(lake=lake)
+            current, current_info = edit.read_source(path)
+            if (current != data or (current_info.st_dev, current_info.st_ino, current_info.st_mtime_ns)
+                    != (info.st_dev, info.st_ino, info.st_mtime_ns)
+                    or not graph.unchanged() or not new_graph.unchanged()):
+                raise edit.EditError('E_STALE', 'Surface source changed; edit not published')
+
+        durability = edit.publish(path, updated, info, verify)
+        return dict(status='applied', revision=next_revision, validation='surface-check-passed',
+                    **boundary(captured), **durability)

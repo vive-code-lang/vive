@@ -52,3 +52,25 @@ directory and the actual Core executable build revision:
 The receiver records dirty source honestly. It is source-closure qualification,
 not native execution of a resource edit, proof of behavior preservation, a
 performance measurement or an agent-token result.
+
+## Isolated resource writer
+
+[`resource_edit.py`](../../../tools/resource_edit.py) is an internal experiment,
+not a flag on the public editor. `inspect(path, entry, provider, lake=...)` returns
+a revision over both source closures and the authored body. `apply` accepts that
+revision and exactly one replacement block. It checks the complete new Surface
+graph against the captured Core interface, reloads the provider closure, rechecks
+Surface files, then uses the ordinary editor's single-file atomic publication.
+The shared lock, fsync behavior and noncooperating-writer limits remain intact.
+
+The internal writer can inspect a syntactically valid Surface module with a
+semantic error for repair. A rejected Core provider produces no valid snapshot.
+Source-only revisions from the ordinary tool cannot authorize a resource edit.
+Bodyless bindings and imported-body selections reject with `E_ENTRY`.
+
+Nine focused transaction tests cover valid/repaired bodies, exact next revisions,
+failure-scope source preservation, same-interface provider changes, changed
+cleanup exit contracts, stale retries, owner leaks, malformed/injected bodies and
+changes during validation. Their provider projection is a disclosed test double;
+the separate execution receiver must use actual Core tools. Both specs retain
+their current public admission boundary; promoting this writer is a later gate.
