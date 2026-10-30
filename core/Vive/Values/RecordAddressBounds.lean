@@ -140,6 +140,14 @@ private theorem outside_words (ops : List RowOp) (slots : Words) (origin view i)
     simp only [List.map_cons,List.mem_cons,not_or] at outside
     simpa [run,step,outside.1] using ih outside.2
 
+/-- A last-row return observes the same words after executing just the
+    operations that provide its operands. -/
+theorem FittedRow.observed_words (row : FittedRow cursor last) (live : List Nat) (slots : Words) (view : View) :
+    ∀ i ∈ live, run false (slots cursor) view row.ops.reverse slots i =
+      run true (slots cursor) view (row.forWords live).reverse slots i := by
+  rw [row.same_words]
+  simpa [FittedRow.forWords] using select_words row.ops.reverse live slots (slots cursor) view
+
 /-- Dead writes are removed only from a fitted copy. Every word, including
     scratch state observed on a later partial row, matches the original. -/
 theorem FittedRow.live_words (row : FittedRow cursor last) (slots : Words) (view : View) :
@@ -148,7 +156,7 @@ theorem FittedRow.live_words (row : FittedRow cursor last) (slots : Words) (view
   rw [row.same_words]
   let live := row.ops.map RowOp.destination
   let kept := RecordReplay.selectWrites RowOp.destination RowOp.fixedInputs live row.ops.reverse
-  have eqOps : row.liveOps.reverse = kept := by simp [FittedRow.liveOps,kept,live]
+  have eqOps : row.liveOps.reverse = kept := by simp [FittedRow.liveOps,FittedRow.forWords,kept,live]
   rw [eqOps]
   funext i
   by_cases used : i ∈ live

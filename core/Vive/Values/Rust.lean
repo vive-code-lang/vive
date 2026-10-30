@@ -263,13 +263,48 @@ private def validateExtent (plan : RecordValidation.Plan) (fn : Function)
     s!"let bytes = v{plan.view}.len() as u64;", "let complete = " ++ test ++ ";",
     "if complete { " ++ yes ++ " }", (short.map fn.returnExit).getD ""]
 
+private def recordOp : RecordValidation.RowOp → String
+  | .copy dst a => s!"v{dst} = {arg a};"
+  | .binary fn dst a b => s!"v{dst} = {binary fn a b};"
+  | .read dst _ offset layout _ =>
+    let b := s!"let b: &[u8; {layout.bytes}] = row[{offset}..{offset+layout.bytes}].try_into().unwrap();"
+    "{ " ++ b ++ s!" v{dst} = {decoded layout};" ++ " }"
+
+private def finishRow (plan : RecordValidation.Plan) (row : RecordValidation.FittedRow plan.cursor plan.extent)
+    (fn : Function) (exit : TerminalWords.Exit) : String :=
+  let ops := row.forWords (RecordReplay.registers exit.words)
+  let borrow := if ops.any (fun | .read .. => true | _ => false) then
+    [s!"let row = &v{plan.view}[start..start + {plan.extent}];"] else []
+  String.intercalate "\n" ([s!"let start = (v{plan.cursor} + skip) as usize;"] ++ borrow ++
+    [s!"v{plan.cursor} = start as u64;"] ++ ops.map recordOp ++ [fn.returnExit exit])
+
+/-- If the last visited row fits, return its live operands directly. A short
+    view enters the original row code with all its observable scratch words. -/
+private def returnLastRow (plan : RecordValidation.Plan) (row : RecordValidation.FittedRow plan.cursor plan.extent)
+    (fn : Function) (finish : TerminalWords.Exit) (short : Option TerminalWords.Exit) : String :=
+  let pos := s!"v{plan.cursor}"
+  let limit := arg plan.limit
+  let minimum := if short.isNone then plan.extent + plan.stride else plan.extent
+  let room := s!"(tail - {plan.extent})"
+  let refuse := short.map fn.returnExit
+  let fallback := refuse.getD s!"{pos} += {room} / {plan.stride} * {plan.stride};"
+  String.intercalate "\n" [
+    s!"if {pos} < {limit}" ++ " {",s!"let tail = (v{plan.view}.len() as u64).saturating_sub({pos});",
+    s!"if tail >= {minimum}" ++ " {",
+    s!"let skip = ({limit} - 1 - {pos}) / {plan.stride} * {plan.stride};",
+    s!"if skip <= {room}" ++ " {",finishRow plan row fn finish,"}",fallback,
+    refuse.elim "}" (fun exit => "} else { " ++ exit ++ " }"),
+    "} else { " ++ fn.returnExit finish ++ " }",""]
+
 /-- When the state after one full row depends only on its cursor and
     unchanged words, replay the last fitted row to reconstruct that state.
     A partial row then takes its original checked edge. -/
 private def recordValidation (plan : RecordValidation.Plan) (fn : Function) : String :=
   match plan.action with
   | .validate complete short => validateExtent plan fn complete short
-  | .replay complete short _ =>
+  | .replay (.afterRow exit) short row => returnLastRow plan row fn exit short
+  | .replay completion short _ =>
+    let complete := completion.stable?
     let pos := s!"v{plan.cursor}"
     let limit := arg plan.limit
     let finish := complete.map fn.returnExit

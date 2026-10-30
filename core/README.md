@@ -66,6 +66,9 @@ short read publishes intermediate values, the original error path computes them.
 If a complete row overwrites its scratch words using only the cursor and
 unchanged inputs, the exporter can skip earlier rows and run the last
 complete or partial record to recover the exact result.
+When the complete exit returns words from that row, the borrowed Rust
+exporter reads only the fields that feed those words. A partial final row
+still runs the original checked reads and preserves the words visible on refusal.
 Native C workers apply the same record analysis to immutable byte views.
 A checked extent covers every fixed-offset read in the final complete row.
 A partial row runs its original instructions so callers see the same word

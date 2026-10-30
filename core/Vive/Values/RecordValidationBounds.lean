@@ -54,6 +54,17 @@ theorem replay_prefix {distance bytes stride extent j : Nat} (ordered : 0 < dist
   have fit := (Nat.le_div_iff_mul_le positive).mp (Nat.le_trans inside (Nat.min_le_right _ _))
   omega
 
+/-- The last visited row begins below the bound and advances to or beyond
+    it. All operations use natural sizes before lowering to word arithmetic. -/
+theorem final_visit {distance stride : Nat} (ordered : 0 < distance) (positive : 0 < stride) :
+    let skip := ((distance - 1) / stride) * stride
+    skip < distance ∧ distance ≤ skip + stride := by
+  have parts := Nat.mod_add_div (distance - 1) stride
+  rw [Nat.mul_comm stride] at parts
+  have remainder := Nat.mod_lt (distance - 1) positive
+  dsimp
+  omega
+
 /-- A stable success can compare the distance to the start after the last
     fitted row. Only the fitted byte count needs to be rounded. -/
 theorem fits_from_last {distance room stride : Nat} (ordered : 0 < distance) (positive : 0 < stride) :

@@ -48,7 +48,8 @@ def Emitter.recordGate (e : Emitter) (words : List Nat) (plan : RecordValidation
       [s!"if (pos >= limit) {publish complete}", "const uint64_t distance = limit - pos;",
        "const uint64_t tail = pos <= bytes ? bytes - pos : 0;",s!"if ({test}) {publish complete}"] ++
        short.toList.map publish
-    | .replay complete short row =>
+    | .replay completion short row =>
+      let complete := completion.stable?
       -- Capture the checked row start before its cursor advances. Every
       -- emitted load uses an offset within this row's certified extent.
       let advance := String.intercalate "\n" (

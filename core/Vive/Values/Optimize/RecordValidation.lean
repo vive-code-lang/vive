@@ -80,12 +80,13 @@ structure FittedRow (cursor last : Nat) where
   traced : ∃ facts, AddressTrace cursor ops.reverse facts
   within : ∀ op ∈ ops, ∀ n failure, op.field? = some (n,failure) → n ≤ last
 
-/-- All final word values are visible to the continuation. A field in a
-    fitted row reads the immutable base directly, independent of scratch
-    words holding its address in the source loop. -/
+/-- Only words used by a continuation need to be restored after a fitted row. -/
+def FittedRow.forWords (row : FittedRow cursor last) (live : List Nat) : List RowOp :=
+  (RecordReplay.selectWrites RowOp.destination RowOp.fixedInputs live row.ops.reverse).reverse
+
+/-- The scalar continuation of a partial record can observe the full state. -/
 def FittedRow.liveOps (row : FittedRow cursor last) : List RowOp :=
-  (RecordReplay.selectWrites RowOp.destination RowOp.fixedInputs
-    (row.ops.map RowOp.destination) row.ops.reverse).reverse
+  row.forWords (row.ops.map RowOp.destination)
 
 private def fitted (ops : List RowOp) (trace : AddressTrace cursor ops.reverse facts) :
     FittedRow cursor (extent ((ops.filterMap RowOp.field?).map Prod.fst)) :=
@@ -114,9 +115,20 @@ private def lap (p : CheckedProc) (head view pc : Nat) (body : Body cursor) : Na
       | some offset => lap p head view next (body.assign pc (.read word pos offset field failure) known) fuel
     | _ => none
 
+/-- A completion can use unchanged words, words produced by the last row,
+    or arbitrary scalar control flow. -/
+inductive Completion where
+  | stable (exit : TerminalWords.Exit)
+  | afterRow (exit : TerminalWords.Exit)
+  | scalar
+
+def Completion.stable? : Completion → Option TerminalWords.Exit
+  | .stable exit => some exit
+  | _ => none
+
 inductive Action (cursor last : Nat) where
   | validate (complete : TerminalWords.Exit) (short : Option TerminalWords.Exit)
-  | replay (complete short : Option TerminalWords.Exit) (row : FittedRow cursor last)
+  | replay (complete : Completion) (short : Option TerminalWords.Exit) (row : FittedRow cursor last)
 
 def Action.total : Action cursor last → Bool
   | .validate _ (some _) => true
@@ -150,17 +162,19 @@ def find? (p : CheckedProc) (observed : Bool → List Nat) (pc : Nat) : Option P
   let written := (writes.map RecordReplay.Write.dst).eraseDups
   guard (!written.any fun i => limit == .reg i)
   let result := TerminalWords.summarize p observed written
-  let complete := result finish
+  let complete : Completion := match TerminalWords.describe p observed finish with
+    | some exit => if exit.independent written then .stable exit else .afterRow exit
+    | none => .scalar
   let short := do
     let (exit :: rest) ← (fields.map Prod.snd).eraseDups.mapM result | none
     guard (rest.all (· == exit))
     return exit
-  let action : Action cursor last ← match complete,short with
+  let action : Action cursor last ← match complete.stable?,short with
     | some hit,some miss => some (.validate hit (some miss))
     | _,_ =>
       if RecordReplay.replayable writes cursor then
         some (.replay complete short (fitted row (by simpa [row] using body.trace)))
-      else complete.map fun hit => .validate hit short
+      else complete.stable?.map fun hit => .validate hit short
   if bounded : 0 < stride ∧ stride < 2^63 ∧ last < 2^63 then
     return ⟨back,cursor,view,limit,stride,last,action,bounded⟩
   else none

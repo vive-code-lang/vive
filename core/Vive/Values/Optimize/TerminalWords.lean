@@ -61,10 +61,26 @@ private def exitAt (p : CheckedProc) (observed : Bool → List Nat) (pc : Nat) :
           sound (fun i => if i = dst then read slots value else slots i)⟩
     | _ => none
 
+/-- Describe a return edge in terms of the words at that edge. -/
+def describe (p : CheckedProc) (observed : Bool → List Nat) (pc : Nat) : Option Exit :=
+  (exitAt p observed pc p.code.size).map Subtype.val
+
+theorem describe_returns {p : CheckedProc} {observed pc exit}
+    (found : describe p observed pc = some exit) (slots : Nat → UInt64) :
+    Returns p observed pc slots exit.ok (exit.words.map (read slots)) := by
+  cases checked : exitAt p observed pc p.code.size with
+  | none => simp [describe,checked] at found
+  | some e =>
+    have same : e.val = exit := by simpa [describe,checked] using found
+    subst exit
+    exact e.property slots
+
+def Exit.independent (e : Exit) (written : List Nat) : Bool :=
+  e.words.all fun a => !written.any fun i => a == .reg i
+
 def summarize (p : CheckedProc) (observed : Bool → List Nat) (written : List Nat)
-    (pc : Nat) : Option Exit := do
-  let e ← exitAt p observed pc p.code.size
-  if e.val.words.all fun a => !written.any fun i => a == .reg i then some e.val else none
+    (pc : Nat) : Option Exit :=
+  (describe p observed pc).filter (·.independent written)
 
 /-- Whenever the compiler summarizes a terminal edge, every machine state
     agreeing outside the skipped writes returns exactly those same words. -/
@@ -73,10 +89,10 @@ theorem terminal_returns {p : CheckedProc} {observed written pc exit}
     (agree : ∀ i, i ∉ written → before i = after i) :
     Returns p observed pc after exit.ok (exit.words.map (read before)) := by
   cases checked : exitAt p observed pc p.code.size with
-  | none => simp [summarize,checked] at selected
+  | none => simp [summarize,describe,checked,Exit.independent] at selected
   | some e =>
-    simp [summarize,checked] at selected
-    obtain ⟨stable,rfl⟩ := selected
+    simp [summarize,describe,checked,Exit.independent] at selected
+    obtain ⟨rfl,stable⟩ := selected
     have same : e.val.words.map (read before) = e.val.words.map (read after) := by
       apply List.map_congr_left
       intro a member

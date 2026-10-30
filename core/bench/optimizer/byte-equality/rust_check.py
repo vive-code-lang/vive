@@ -52,6 +52,7 @@ def cases():
             swap_ok = (stop + 1) // 2 * 2 <= n
             yield 'record_swap',data,b'',start,stop,((start ^ 123)*31 + start + (7 if swap_ok else 3)) & MAX
             complete = all(i+6 <= n for i in range(start, stop, 6))
+            yield 'final_worker_words',data,b'',start,stop,(field*31 + pos + (7 if complete else 3)) & MAX
             published = stop+31 if complete else start+13
             yield 'published_rows',data,b'',start,stop,published & MAX
 
@@ -59,7 +60,7 @@ def run(dest):
     source = HERE/'cases.vive'
     names = ('text_equal','prefix_exit','observed','read_fields','read_six','alternate',
              'alternate_observed','counter_exits','records_fit','last_field',
-             'published_rows','last_record','record_swap','retained_read')
+             'published_rows','last_record','record_swap','retained_read','final_worker_words')
     for name in names:
         with (dest/(name+'.rs')).open('wb') as out:
             subprocess.run([CORE/'.lake/build/bin/nativeRust','export',source,name],cwd=CORE,stdout=out,check=True)
@@ -102,6 +103,7 @@ fn main() {
             "last_record" => last_record::evaluate(&a,&b,i,n),
             "record_swap" => record_swap::evaluate(&a,&b,i,n),
             "retained_read" => retained_read::evaluate(&a,&b,i,n),
+            "final_worker_words" => final_worker_words::evaluate(&a,&b,i,n),
             "published_rows" => published_rows::evaluate(&a,&b,i,n),
             _ => unreachable!(),
         };
@@ -129,7 +131,7 @@ fn main() {
     print('2 full-width Rust and 3 native C counter frames',flush=True)
 
 def native_records(dest, source, rows):
-    names = ('records_fit', 'last_field', 'last_record', 'published_rows', 'record_swap', 'retained_read')
+    names = ('records_fit', 'last_field', 'last_record', 'published_rows', 'record_swap', 'retained_read', 'final_worker_words')
     generated = dest/'native-records'
     generated.mkdir()
     symbols = [part for name in names for part in (name, 'vive_'+name)]

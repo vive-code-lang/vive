@@ -294,3 +294,32 @@ publish:
   add result saved field
   return ok
 end
+
+# A complete row can terminate on a worker's refusal edge with live writes.
+private proc decline_complete in data:bytes pos:word limit:word field:word ok = err =
+head:
+  lt pos limit else complete
+  bytes.read field data pos u16be else short
+  add pos pos 2
+  bytes.read field data pos u32le else short
+  add pos pos 4
+  jump head
+complete: return err
+short: return ok
+end
+
+proc final_worker_words in data:bytes unused:bytes start:word limit:word result?:word ok = result err =
+  locals pos:word field:word edge:word
+  set pos start
+  set field 177
+  call decline_complete data pos limit field else complete
+  set edge 3
+  jump publish
+complete:
+  set edge 7
+publish:
+  mul result field 31
+  add result result pos
+  add result result edge
+  return ok
+end
