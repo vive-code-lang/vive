@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9ec87d7dd8e99e93768309dd0179b0dc7e55f71e",
+  "reviewed_commit": "b59974c6392592d3868943af4e39ca088f76ae72",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1477,5 +1477,5 @@
       "path": "core/bench/utf8-mutate/window_fixture.vive"
     }
   ],
-  "review_reason": "The proof of window_equal_lane now derives byte independence from carry-free word addition. Lean 4.19 checks the original statement with propext, Classical.choice and Quot.sound. The byte mask, source program, runner, and Surface lowering are unchanged."
+  "review_reason": "Review adjacent byte searches, overlapping immutable word spans, matched instruction counts and kernel-checked library proofs."
 }

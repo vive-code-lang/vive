@@ -53,14 +53,36 @@ def search_cases():
     return sorted(rows)
 
 
+def pair_cases():
+    rows=set()
+    # Cover every two-byte pattern on a fixed input, including zero lanes.
+    raw=bytes.fromhex('ff000100ff000102')
+    for probe in range(65536):
+        rows.add((8,0,8,0,8,probe,probe&1,raw))
+    for n in (0,8,32,256,1024):
+        raw=bytes((197*i+73)&255 for i in range(n))
+        repeated=(b'\x00\x01\xff\x00\x01\x00\xfe\x01'*(n//8))
+        for data in (raw,repeated,b'\0'*n):
+            for start in range(min(8,n+1)):
+                for span in (0,1,2,7,8,9,15,16,31,32,127,255,256,n-start):
+                    probes={0,1,256,255,65280,65535,65536,MAX}
+                    for i in (start,start+7,start+15,n//2,n-2):
+                        if 0<=i<n-1:probes.add(int.from_bytes(data[i:i+2],'big'))
+                    for probe in probes:
+                        for reverse in (0,1):
+                            rows.add((n,0,n,start,span,probe,reverse,data))
+    return sorted(rows)
+
+
 def qualify(issuer,out,mode='read'):
-    find=mode=='find'
-    entry='projected_find' if find else 'projected'
-    src=HERE/('word_find.vive' if find else 'word_window.vive')
+    entry,source,corpus={'read':('projected','word_window.vive',cases),
+                         'find':('projected_find','word_find.vive',search_cases),
+                         'pair':('projected_pair','word_find.vive',pair_cases)}[mode]
+    src=HERE/source
     out.mkdir();bins=issuer/'.lake/build/bin';rust=os.environ['RUSTC']
     checked=run([bins/'vive','check',src]).stdout.strip()
     run([rust,'--edition=2021','-O',HERE/'word_window.rs','-o',out/'stock'])
-    rows=search_cases() if find else cases()
+    rows=corpus()
     tape=''.join(' '.join(map(str,r[:-1]))+' '+(r[-1].hex() or '-')+'\n' for r in rows)
     (out/'cases.txt').write_text(tape)
     gold=run([out/'stock',mode],tape).stdout;(out/'rust.txt').write_text(gold)

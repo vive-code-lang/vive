@@ -85,6 +85,15 @@ theorem window_equal_lane (word : BitVec 64) (wanted : BitVec 8) (k : Nat) (in_r
   rw [BitVec.extractLsb'_xor, repeated_byte wanted lane]
   exact BitVec.xor_eq_zero_iff
 
+/-- Intersecting the masks of neighboring reads keeps exactly the starts
+    whose two bytes both match. -/
+theorem window_equal_pair_lane (left right : BitVec 64) (a b : BitVec 8) (k : Nat) (in_range : k < 8) :
+    ((equalLanes left a) &&& (equalLanes right b)).extractLsb' (8*k+7) 1 = 1 ↔
+      left.extractLsb' (8*k) 8 = a ∧ right.extractLsb' (8*k) 8 = b := by
+  rw [← window_equal_lane left a k in_range, ← window_equal_lane right b k in_range]
+  rw [BitVec.extractLsb'_and]
+  exact BitVec.and_eq_allOnes_iff
+
 def main (args : List String) : IO Unit := do
   let [source, tape, entry] := args | throw (IO.userError "expected window source, tape and entry")
   let program ← IO.ofExcept (check (← readProgram source))

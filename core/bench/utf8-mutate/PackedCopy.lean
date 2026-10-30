@@ -1,4 +1,4 @@
-import Std.Tactic.BVDecide
+import Std
 
 private def headBytes (dest count : Nat) : Nat :=
   if dest % 8 = 0 then 0 else min count (8 - dest % 8)
@@ -22,8 +22,20 @@ theorem packed_copy_partition (dest count : Nat) :
 theorem packed_join_bytes (hi lo : BitVec 64) (k : Nat) (below : k < 8) :
     (hi <<< (8*k) ||| lo >>> (64-8*k)) =
       (((hi ++ lo) >>> (64-8*k)).setWidth 64) := by
-  have cases : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 := by omega
-  rcases cases with h|h|h|h|h|h|h|h <;> subst k <;> bv_decide
+  apply BitVec.eq_of_getLsbD_eq
+  intro i inside
+  by_cases lower : i < 8*k
+  · have left : 64 - 8*k + i < 64 := by omega
+    simp [BitVec.getLsbD_append, inside, lower, left]
+    rw [BitVec.getLsbD_append]
+    simp [left]
+  · have right : 64 ≤ 64 - 8*k + i := by omega
+    have index : 64 - 8*k + i - 64 = i - 8*k := by omega
+    simp [BitVec.getLsbD_append, inside, lower, Nat.not_lt_of_ge right,
+      BitVec.getLsbD_ge lo _ right, index]
+    rw [BitVec.getLsbD_append]
+    simp [Nat.not_lt_of_ge right, index]
+    exact (BitVec.getLsbD_eq_getElem (by omega)).symm
 
 /-- A partial word at the logical end is already initialized. -/
 theorem packed_partial_slot (size live : Nat) (initialized : (size + 7) / 8 ≤ live)
@@ -58,8 +70,26 @@ theorem packed_word_byte_equality (x y : BitVec 64) :
       x.extractLsb' 24 8 = y.extractLsb' 24 8 ∧
       x.extractLsb' 16 8 = y.extractLsb' 16 8 ∧
       x.extractLsb' 8 8 = y.extractLsb' 8 8 ∧
-      x.extractLsb' 0 8 = y.extractLsb' 0 8 := by bv_decide
+      x.extractLsb' 0 8 = y.extractLsb' 0 8 := by
+  constructor
+  · rintro rfl
+    simp
+  · rintro ⟨h56, h48, h40, h32, h24, h16, h8, h0⟩
+    apply BitVec.eq_of_getLsbD_eq
+    intro i inside
+    let start := i / 8 * 8
+    have choices : start = 0 ∨ start = 8 ∨ start = 16 ∨ start = 24 ∨
+        start = 32 ∨ start = 40 ∨ start = 48 ∨ start = 56 := by dsimp [start]; omega
+    have field : x.extractLsb' start 8 = y.extractLsb' start 8 := by
+      rcases choices with h|h|h|h|h|h|h|h <;> simp_all
+    have bit := congrArg (fun v : BitVec 8 => v.getLsbD (i % 8)) field
+    have offset : start + i % 8 = i := by dsimp [start]; omega
+    simpa only [BitVec.getLsbD_extractLsb', show i % 8 < 8 by omega, decide_true,
+      Bool.true_and, offset] using bit
 
 /-- OR-reducing differences skips an equal group without hiding a mismatch. -/
 theorem packed_group_equal (a b c d : BitVec 64) :
-    ((a ^^^ b) ||| (c ^^^ d)) = 0 ↔ a = b ∧ c = d := by bv_decide
+    ((a ^^^ b) ||| (c ^^^ d)) = 0 ↔ a = b ∧ c = d := by
+  exact (BitVec.or_eq_zero_iff (x := a ^^^ b) (y := c ^^^ d)).trans
+    (and_congr (BitVec.xor_eq_zero_iff (x := a) (y := b))
+      (BitVec.xor_eq_zero_iff (x := c) (y := d)))

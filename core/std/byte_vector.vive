@@ -136,14 +136,19 @@ refused:
   return err
 end
 
-proc byte_vector_find_byte in vec:ref<ByteVector> val first:word val count:word val wanted:word val reverse:word at?:word ok = at err =
+proc byte_vector_find_octets in vec:ref<ByteVector> val first:word val count:word val wanted:word val second:word val width:word val reverse:word at?:word ok = at err =
   locals logical:word live:word data:ref<buffer<word>> words:slice<word> view:WordByteWindow@words
   call byte_vector_len vec logical ?
   ref.field data vec data
   buffer.len live data
   slice.open words data 0 live else held_data
   call word_byte_window words logical first count view else held_words
+  eq width 1 -> single other
+single:
   call word_byte_window_find words view wanted reverse at -> done held_view
+other:
+  eq width 2 else held_view
+  call word_byte_window_find_pair words view wanted second reverse at -> done held_view
 done:
   drop view
   drop words
@@ -156,6 +161,11 @@ held_words:
 held_data:
   drop data
   return err
+end
+
+proc byte_vector_find_byte in vec:ref<ByteVector> val first:word val count:word val wanted:word val reverse:word at?:word ok = at err =
+  call byte_vector_find_octets vec first count wanted 0 1 reverse at ?
+  return ok
 end
 
 # Skip four complete ASCII words at a time within the logical prefix.
@@ -552,18 +562,18 @@ private proc slice_word in view:slice<word> val i:word value?:word ok = value er
   return ok
 end
 
-# Each lane reads its two adjacent source words independently. Bounds come
-# from the input views, so the native optimizer can combine adjacent lanes.
+# The following view starts one word later. The same lane index reads both
+# adjacent words, including the final initialized word of a partial group.
 private proc shifted_group in left:slice<word> right:slice<word> val count:word val shift:word val inverse:word equal?:word ok = equal err =
-  locals i:word next:word bits:word actual:word high:word low:word term:word part:word
+  locals following:slice<word> i:word bits:word actual:word high:word low:word term:word part:word
+  slice.open following right 1 count ?
   set i 0
   set bits 0
 next_lane:
   lt i count else done
-  call slice_word left i actual ?
-  call slice_word right i high ?
-  add next i 1
-  call slice_word right next low ?
+  call slice_word left i actual else held
+  call slice_word right i high else held
+  call slice_word following i low else held
   shl term high shift
   shr part low inverse
   or term term part
@@ -572,11 +582,15 @@ next_lane:
   drop actual
   drop high
   drop low
-  set i next
+  add i i 1
   jump next_lane
 done:
   select.eq equal bits 0 1 0
+  drop following
   return ok
+held:
+  drop following
+  return err
 end
 
 # Full groups have the same two checked extents on every iteration. The
