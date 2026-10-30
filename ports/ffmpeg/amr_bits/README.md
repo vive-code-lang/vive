@@ -6,6 +6,10 @@ The wideband decoder also uses `pitch.vive` to turn each adaptive codebook index
 
 The narrowband decoder uses `narrowband_pitch.vive` for all eight speech modes. It expresses the relative and absolute indices in sixths of a sample, so the one-third and one-sixth grids share one division for the integer lag and fractional phase. FFmpeg stores the new lag and passes the phase to its existing interpolation routine.
 
+For the six narrowband modes through 7.95 kbit/s, `narrowband_pulses.vive` decodes the fixed-codebook pulse positions and signs. At 5.9 kbit/s, two coincident pulses contribute a single pulse to synthesis.
+
+At 12.2 kbit/s, `acelp_pulses.vive` decodes five track pairs from checked views of the input indices and Gray table, writing the pulse positions and floating-point signs into FFmpeg’s fixed codebook.
+
 Build stock and Vive from the same FFmpeg 8.1.1 archive. The Vive build enables `--enable-libvive-amr-bits`. Pass `--local-exports` to compile the checked routine inside the decoder translation units.
 
 ```sh

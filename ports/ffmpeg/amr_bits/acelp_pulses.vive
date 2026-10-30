@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Five-track algebraic pulses from FFmpeg acelp_vectors.c.
+# Copyright (c) 2008 Vladimir Voroshilov.
+import ../../../core/std/byte_io.vive
+
+private proc acelp_track in indices:bytes gray:bytes x:mutbytes y:mutbytes big:word track:word field_mask:word sign_bit:word ok = err =
+  locals at:word even:word odd:word e:word o:word negative:word even_y:word odd_y:word
+  shl at track 2
+  call read_u16_order indices at big even ?
+  add at at 2
+  call read_u16_order indices at big odd ?
+  and e even field_mask
+  bytes.load e gray e ?
+  add e e track
+  and o odd field_mask
+  bytes.load o gray o ?
+  add o o track
+  and negative odd sign_bit
+  eq negative 0 -> plus minus
+plus: set odd_y 0x3f800000
+  jump polarity
+minus: set odd_y 0xbf800000
+polarity:
+  set even_y odd_y
+  lt e o -> flip store
+flip: xor even_y even_y 0x80000000
+store:
+  shl at track 3
+  call write_u32_order x at big e ?
+  call write_u32_order y at big even_y ?
+  add at at 4
+  call write_u32_order x at big o ?
+  call write_u32_order y at big odd_y ?
+  return ok
+end
+
+# Each input pair is two host-order 16-bit indices. The sign bit follows
+# the position field. Emit integer positions and the IEEE f32 signs in order.
+proc acelp_five_tracks in indices:bytes gray:bytes bits:word big:word x:mutbytes y:mutbytes ok = err =
+  locals track:word field_mask:word sign_bit:word
+  set sign_bit 1
+  shl sign_bit sign_bit bits
+  sub field_mask sign_bit 1
+  set track 0
+next:
+  call acelp_track indices gray x y big track field_mask sign_bit ?
+  add track track 1
+  lt track 5 -> next done
+done: return ok
+end
