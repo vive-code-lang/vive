@@ -1,0 +1,31 @@
+"""Build the checked AV1 OBU reader for FFmpeg's AVCodec parser."""
+import argparse
+from pathlib import Path
+import shutil
+import sys
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from avutil.local_exports import archive_exports, embed_exports
+
+def library(out, core, native, cc, cflags=(), local_exports=False):
+    out.mkdir(exist_ok=True, parents=True)
+    header = 'av1_obu_vive.h'
+    adapter = out / 'av1_obu_adapter.h'
+    shutil.copyfile(HERE / header, out / header)
+    shutil.copyfile(HERE / adapter.name, adapter)
+    groups = [(HERE / 'header.vive', ('av1_obu_header',), ())]
+    if local_exports:
+        embed_exports(adapter, native, core / 'runtime', 'VIVE_AV1_OBU_LOCAL', header, groups)
+    return archive_exports(out, native, core / 'runtime', cc, header, 'libvive_av1_obu.a', groups, cflags)
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--core', type=Path, default=HERE.parents[2] / 'core')
+    parser.add_argument('--native', type=Path)
+    parser.add_argument('--cc', default='clang')
+    parser.add_argument('--local-exports', action='store_true')
+    args = parser.parse_args()
+    native = args.native or args.core / '.lake/build/bin/nativeC'
+    print(library(args.output, args.core, native, args.cc, local_exports=args.local_exports))
+
