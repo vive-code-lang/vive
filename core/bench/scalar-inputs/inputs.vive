@@ -276,3 +276,27 @@ proc storage_literal in out?:word ok out err -
   call allocate_storage 4 out ?
   return ok
 end
+
+private proc bump_worker in counter:word ok = err =
+  add counter counter 1
+  return ok
+end
+
+private proc joined_sum in bias:word a:word b:word out?:word ok = out err =
+  parallel bump_worker a | bump_worker b -> total total total total serial
+serial:
+  add a a 1
+  add b b 1
+total:
+  add out a b
+  add out out bias
+  return ok
+end
+
+proc joined_literal in input:word out?:word ok = out err =
+  locals a:word b:word
+  set a input
+  set b 0
+  call joined_sum 9 a b out ?
+  return ok
+end
