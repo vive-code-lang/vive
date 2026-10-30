@@ -17,6 +17,34 @@ class LoopScopeControls(unittest.TestCase):
     def test_every_frozen_history_has_real_admission_and_execution(self):
         evidence.validate(self.data)
 
+    def test_internal_expansion_receipts_are_complete_and_lossless(self):
+        for name in ('internal-scope', 'internal-malformed'):
+            data = json.loads((ROOT / 'docs/research/results/module-failure-loops' / (name + '.json')).read_text())
+            with self.subTest(name=name):
+                evidence.validate(data)
+                self.assertEqual(evidence.archive(evidence.expand(data)), data)
+
+    def test_internal_receipts_cannot_hide_source_or_bypass_the_default_gate(self):
+        original = json.loads((ROOT / 'docs/research/results/module-failure-loops/internal-scope.json').read_text())
+        for mutation in ('source', 'public', 'recheck', 'map', 'declarations', 'run', 'sanitizer', 'closed'):
+            data = evidence.expand(original)
+            if mutation == 'source':
+                data['surface'][0]['source'] = 'hidden source'
+            elif mutation in ('public', 'recheck'):
+                data['surface'][0]['report'][{'public': 'public_admission', 'recheck': 'ordinary_custody_rechecked'}[mutation]] = mutation == 'public'
+            elif mutation == 'map':
+                data['surface'][0]['mappings'] = []
+            elif mutation == 'declarations':
+                data['commands'].remove(next(c for c in data['commands'] if c['label'].endswith('-declarations')))
+            elif mutation == 'run':
+                data['runs'].pop()
+            elif mutation == 'sanitizer':
+                next(c for c in data['commands'] if c['label'].endswith('-sanitized-build'))['argv'].remove('-fno-sanitize-recover=all')
+            else:
+                data['commands'][2]['exit_code'] = 0
+            with self.subTest(mutation=mutation), self.assertRaises((AssertionError, KeyError)):
+                evidence.validate(data)
+
     def test_invalid_errors_trap_even_when_the_policy_would_ignore_them(self):
         data = json.loads((ROOT / 'docs/research/results/module-failure-loops/malformed-controls.json').read_text())
         evidence.validate(data)

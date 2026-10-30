@@ -1,6 +1,6 @@
 # Failure cleanup across a custody-preserving loop
 
-**Internal experiment; runtime qualification pending.** Paired contract78 admits
+**Qualified internal experiment; normal admission unchanged.** Paired contract78 admits
 private-module failure scopes and still rejects marked loops. The internal
 standalone `probe(..., experimental_loops=True)` composes existing scope
 expansion with ordinary loop custody checking; no CLI/module gate changes.
@@ -65,7 +65,8 @@ branch's original owner stack, evaluation order and zero-iteration trap cleanup.
 Do not derive expectations from emitted code or change an oracle to fit it.
 
 The first implementation allows one marked acquisition per loop-bearing
-function, before the loop. Markers inside loops remain refused. Both parsed
+function, outside loops. The qualified client acquires before entering its loop.
+Markers inside loops remain refused. Both parsed
 planning and complete ordinary rechecking use the existing custody walk; no
 planning callback survives in the result. Public resources and imports are
 outside this standalone probe. This deliberately narrow experiment leaves the
@@ -111,4 +112,32 @@ The explicit sources also pass these holdouts: receiver `05acd334`, unchanged
 Core tools `941e81a7`, **16 Reference / 48 native observations**. The separate
 [complete receipts](../../../../../docs/research/results/module-failure-loops/malformed-controls.json)
 preserve all four traps for both policies/emitters and all native modes. These
-results still exercise explicit cleanup; failure-scope loops remain unimplemented.
+results exercise explicit cleanup before the expansion qualification below.
+
+## Internal expansion qualification
+
+Receiver and rebuilt Core tools `5a33470d` pass the same **80 Reference / 240
+native observations** for the new scope expansion. The later malformed-error
+suite independently adds **16 / 48**. Both policies, both emitters and all native
+O0/O2/fatal sanitizer modes preserve the original literal values, error zero,
+events, exact finalization and untouched trap outputs. Two actual normal commands
+in each suite still reject the marked-loop sources.
+
+| Record | What actually ran |
+| --- | --- |
+| [Original histories](../../../../../docs/research/results/module-failure-loops/internal-scope.json) | Separate experimental source process, actual Core declarations/checker/export, scripted Reference and physical files |
+| [Malformed errors](../../../../../docs/research/results/module-failure-loops/internal-malformed.json) | Invalid error 64 still traps under both policies, including when `keep` would discard an ordinary cleanup error |
+
+The records intern repeated declaration replies, captured source, maps and
+metadata losslessly. Expanding them reconstructs every command and observation:
+3,565,288 → 627,215 bytes and 896,731 → 250,875 bytes. Missing source, ordinary
+rechecking, required queries, runtime observations, source maps, fatal sanitizers
+or default-gate refusals fail evidence validation. This is record compaction,
+not a compiler or deployment-size result.
+
+The first preflight refused the old `941e81a7` Core-tree pin after the paired
+spec files changed; no program execution was counted. Core tools were rebuilt
+at `5a33470d` before these fresh qualified runs. Historical explicit controls
+keep their own pins. All 829 existing units pass at the implementation step;
+the new receipts have separate corruption/roundtrip checks. General imports,
+two marked owners across a loop, native faults and async cleanup remain excluded.
