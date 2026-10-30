@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a9ab16a2b09e6fb0551cb97c5f45bd7f64fff714",
+  "reviewed_commit": "7727d2dd65f40c28479b36914f092218d06445ec",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1810,5 +1810,5 @@
       "path": "core/spec/examples/shared-heap-resident.vive"
     }
   ],
-  "review_reason": "Verify octet loads and searches under scalar narrowing and cover every finite reference value in the release inventory after introducing u8. The two proof modules restore the aggregate verification target on the octet source."
+  "review_reason": "Review the shared line and heap iterator sources and fixtures with the published octet proof and CID records."
 }

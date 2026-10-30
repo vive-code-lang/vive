@@ -1498,3 +1498,5 @@ Interface review at `d57fdeef2b1df77f3c2300e48aa556ff4d16ea4c`: Review the uncha
 Interface review at `a9ab16a2b09e6fb0551cb97c5f45bd7f64fff714`: Verify octet loads and searches under scalar narrowing and cover every finite reference value in the release inventory after introducing u8. The two proof modules restore the aggregate verification target on the octet source.
 
 Interface review at `bff307525c9b20a4c7b091b840258ee69e7e0788`: Review the shared heap and line APIs, original byte and owner evidence, and measured traversal reports while retaining the published ordered and checked scalar records.
+
+Interface review at `7727d2dd65f40c28479b36914f092218d06445ec`: Review the shared line and heap iterator sources and fixtures with the published octet proof and CID records.
