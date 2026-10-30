@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.69 - contract revision 71
+
+Core storage can split a checked mutable child again with the existing `split.call` form. Both descendants stay within the parent. A cut outside the parent refuses before callback entry. A live shared view still prevents a mutable call on the same backing. Surface scalar-0 retains its current grammar. [Core rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Owning endpoint examples](../../core/bench/typed-slice-loans/lexical/end_exchanges.vive)
+
 ## 0.1-draft.68 - contract revision 70
 
 A Core storage callback can lend one mutable child’s initialized range to an ordinary shared-slice helper with `slice.view dst child`. The loan belongs to the backing buffer. End the view and its derived references before writing to either child. Existing callers keep their source and ABI. The Surface scalar connector keeps its current grammar. [Core storage rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Positive example](../../core/spec/examples/storage-mutable-child-view.vive)
@@ -1300,3 +1304,7 @@ Interface review at `2f342e31daba3517105e5716a06c772a11ed2f4b`: Reviewed the pri
 Interface review at `7f1edb362f24fc654aa6bbd1a6e4de3dcc3df68d`: Reviewed the scoped child read-view lowering, root-backed loan lifetime, callback boundary and unchanged Surface scalar profile on the joined compiler and library source.
 
 Interface review at `0b390b71d89507b954f26fabd3c015162931a733`: Reviewed the literal relocation of eight key kinds, derived instances and both RefRelation cases into Keys.Kind. Core and Surface syntax, admission, custody and ABI are unchanged. Runtime validation and timing remain the original 16c0/0ecd observations.
+
+Interface review at `035a6eb2de633a6a071b53da3ed9d535c45a66c0`: Reviewed child-relative split lowering and its bounds proof alongside the published key-kind definitions. The existing root-backed view and the typed Surface boundary are preserved.
+
+Interface review at `49c518b3e164d6d39df6b1287327f590ad218f78`: Reviewed the literal move of procName, Emitter.place/arg and Instructions.label/go into Native.Operands and the three importer changes. Core and Surface syntax, admission, custody and ABI are unchanged. Runtime and timing remain original a2a/ca8 observations.

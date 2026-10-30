@@ -1,0 +1,26 @@
+import Vive.Values.Native.Emitter
+import Vive.Values.Native.Statement
+
+/-! Spell procedure names, operands and jump targets in generated C workers. -/
+namespace Vive.Values.Native
+
+def procName (namePrefix : String) (names : List String) (name : String) := namePrefix ++ "p_" ++ toString (names.idxOf name)
+
+def Emitter.place (e : Emitter) (i : Nat) : String :=
+  if e.valueInputs.contains i then "a" ++ toString i
+  else if i < e.argumentCount then "(*a" ++ toString i ++ ")"
+  else if let some (root, field) := e.recordFields.findSome? (fun p => (p.field? i).map (p.root, ·)) then
+    "((*a" ++ toString root ++ ").f" ++ toString field ++ ")"
+  else "s" ++ toString i
+
+def Emitter.arg (e : Emitter) : Arg → String
+  | .lit w => "UINT64_C(" ++ toString w ++ ")"
+  | .reg i => if e.lowWords.contains i then "((uint64_t)" ++ e.place i ++ ")" else e.place i
+
+def Instructions.label (pc : Nat) := "L" ++ toString pc
+
+open Instructions
+
+def Instructions.go (pc : Nat) := Statement.jump (label pc)
+
+end Vive.Values.Native

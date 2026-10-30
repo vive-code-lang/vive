@@ -1,0 +1,23 @@
+import storage
+
+private proc reverse_grandchild in first:mutslice<word> rest:mutslice<word> ok = err =
+  slice.reverse rest ?
+  return ok
+end
+
+private proc split_while_reading in left:mutslice<word> right:mutslice<word> cut:word ok = err =
+  locals data:slice<word>
+  slice.view data left ?
+  split.call reverse_grandchild right cut -> done refused
+done:
+  drop data
+  return ok
+refused:
+  drop data
+  return err
+end
+
+proc wrong_nested_view in root:buffer<word> cut:word ok = err =
+  split.call split_while_reading root cut cut ?
+  return ok
+end

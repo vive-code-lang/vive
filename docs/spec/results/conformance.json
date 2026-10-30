@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.67",
-  "contract_revision": 69,
+  "edition": "0.1-draft.69",
+  "contract_revision": 71,
   "passed": true,
-  "git_base": "db3d1716808ec5556dbc3e2e7b2067b80fbb7f15",
-  "reviewed_core_revision": "2f342e31daba3517105e5716a06c772a11ed2f4b",
+  "git_base": "44ecc08730c7e9747cf7333ad998c080478d7b02",
+  "reviewed_core_revision": "035a6eb2de633a6a071b53da3ed9d535c45a66c0",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -144,6 +144,13 @@
     "core/spec/examples/storage-copy-from-slice.vive",
     "core/spec/examples/storage-copy-from-alias.vive",
     "core/spec/examples/storage-mutable-child-swap.vive",
+    "core/spec/examples/storage-mutable-child-view.vive",
+    "core/bench/slice-bound-sort/rejected/live-view.vive",
+    "core/spec/examples/storage-live-sibling-view.vive",
+    "core/bench/slice-bound-sort/rejected/escape-view.vive",
+    "core/spec/examples/storage-nested-split.vive",
+    "core/spec/examples/storage-nested-live-view.vive",
+    "core/bench/typed-slice-loans/lexical/nested_alias.vive",
     "core/bench/typed-slice-loans/lexical/shared_swap.vive",
     "core/spec/examples/storage-reverse-range.vive",
     "core/spec/examples/storage-reverse-shared.vive",
@@ -984,6 +991,48 @@
       "expected": "positive"
     },
     {
+      "id": "mutable-child-view",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "mutable-child-view-live",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "mutable-child-view-sibling",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "mutable-child-view-return",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "nested-child-split",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "nested-child-split-live-view",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "nested-child-split-repeated",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
       "id": "shared-child-swap",
       "profile": "storage",
       "outcome": "passed",
@@ -1082,6 +1131,8 @@
     "storage-scalar-copy",
     "storage-copy-from-slice",
     "storage-mutable-child-swap",
+    "storage-mutable-child-view",
+    "storage-nested-split",
     "storage-reverse-range",
     "recursive-stored-record",
     "static-order-policy"
