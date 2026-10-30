@@ -157,6 +157,28 @@ edge:
   return ok
 end
 
+private proc critical_pair_start in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val size:word val n:word val reverse:word val cut:word val lower:word pos?:word ok = pos err =
+  locals i:word next:word a:word b:word left:word right:word hit:word rank:word
+  sub i n 2
+  select.lt i cut i cut i
+  add next i 1
+  call search_byte pattern needle n reverse i a ?
+  call search_byte pattern needle n reverse next b ?
+  select.eq left reverse 0 a b
+  select.eq right reverse 0 b a
+  call utf8_str_find_pair text view left right reverse hit ?
+  sub rank size 2
+  sub rank rank hit
+  select.eq rank reverse 0 hit rank
+  le i rank else unchanged
+  sub rank rank i
+  select.lt pos lower rank rank lower
+  return ok
+unchanged:
+  set pos lower
+  return ok
+end
+
 private proc literal_search in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val reverse:word result?:word ok = result err =
   locals size:word n:word last:word tail:word pos:word cut:word shift:word saved:word memory:word bits:word bit:word i:word at:word a:word b:word step:word equal:word start:word stop:word trial:Utf8Str@text
   call utf8_str_len text view size ?
@@ -167,10 +189,17 @@ empty:
   select.eq result reverse 0 0 size
   return ok
 nonempty:
-  eq n 1 -> single prepare
+  eq n 1 -> single multiple
 single:
   call utf8_str_byte pattern needle 0 a ?
   call utf8_str_find_byte text view a reverse result ?
+  return ok
+multiple:
+  eq n 2 -> pair prepare
+pair:
+  call utf8_str_byte pattern needle 0 a ?
+  call utf8_str_byte pattern needle 1 b ?
+  call utf8_str_find_pair text view a b reverse result ?
   return ok
 prepare:
   sub last size n
@@ -210,6 +239,9 @@ next_candidate:
   le pos last else absent
 factor:
   call search_factor pattern needle n reverse cut shift saved ?
+  set step pos
+  drop pos
+  call critical_pair_start text view pattern needle size n reverse cut step pos ?
   call search_byte_set pattern needle n bits ?
   sub tail n 1
   set memory 0
