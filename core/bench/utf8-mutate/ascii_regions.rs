@@ -16,7 +16,16 @@ fn visit(text: &str, op: u64, mut out: Option<&mut [u8]>) -> u64 {
             pos += 8+n;
         }
     };
-    if op < 3 {
+    if op >= 6 {
+        let mut lines = text.lines();
+        let mut count = 0;
+        loop {
+            let back = op == 7 || (op == 8 && count & 1 != 0);
+            let Some(item) = (if back { lines.next_back() } else { lines.next() }) else { break };
+            take(item);
+            count += 1;
+        }
+    } else if op < 3 {
         let mut words = text.split_ascii_whitespace();
         let mut count = 0;
         loop {
@@ -39,7 +48,10 @@ fn main() {
     let pattern = match args[2].as_str() {
         "spaces" => " \t\r\n\u{c}", "solid" => "a", "dense" => "x ",
         "unicode" => "é\u{a0} x\u{b}中\t", "vertical" => "\u{b}x\u{b}\t",
-        "edges" => " ", _ => unreachable!(),
+        "edges" => " ",
+        "lf" => "x\n", "crlf" => "x\r\n", "blank" => "\n", "long-line" => "q",
+        "unicode-lines" => "é🙂\r\n中\u{2028}\n", "stray-cr" => "a\rb\n\r\n",
+        _ => unreachable!(),
     };
     let mut text = pattern.repeat(n/pattern.len());
     if args[2] == "edges" { text.replace_range(n/2..n/2+1,"x"); }

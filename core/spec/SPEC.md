@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a9e2979b997ab55418113f52a8720765966dc0a4`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `bff307525c9b20a4c7b091b840258ee69e7e0788`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -306,6 +306,10 @@ A slot `pos:PairPos@a&b` depends on the exact ordered pair of live shared views.
 Closing a paired position releases its owned fields and their disposal duties. An item declared `ref<T>@a|b` may outlive that position while its possible origins remain live. The `|` annotation is an alternative-origin loan, not an ordered pair, and cannot replace `@a&b`; an ordinary reference cannot use `&`. The [paired-position client](../bench/paired-positions/walk.vive) and [substitution controls](../bench/paired-positions/check.py) exercise the distinction. These static dependency rules do not establish foreign lifetime or native-renderer refinement.
 
 A shared ordered map or set iterator reports its exact remaining length across reads from either end. A checked clone copies its position while both iterators borrow the same tree. Returned keys and pairs stay live after either iterator closes while the tree view remains live. A refused clone leaves its original position usable. [Bounded set clone](examples/ordered-iterator-clone.vive)
+
+A line cursor borrows its original checked string. LF and CRLF terminate lines, and a final lone CR is part of the last line. A clone copies the remaining interval. Both cursors can read from either end, and a line remains valid after they close while the string view is live. [Cloned line positions](examples/utf8-lines.vive)
+
+A shared binary heap iterator retains its heap across either traversal direction, cloning and returned element references. Its length is exact, and opening or cloning requires no new backing storage. [Retained heap item](examples/shared-heap-resident.vive)
 
 An ASCII whitespace cursor skips 0x09, 0x0a, 0x0c, 0x0d and 0x20 in both directions. Its items and the three ASCII trim operations return validated subranges of the original string. Vertical tab and non-ASCII whitespace stay in those ranges. [Checked traversal](examples/utf8-ascii-whitespace.vive)
 
@@ -1980,4 +1984,15 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/owned-octets/non-octet-search.vive](../bench/owned-octets/non-octet-search.vive) |
 | [core/bench/owned-octets/word-needle.vive](../bench/owned-octets/word-needle.vive) |
 | [core/spec/examples/utf8-octet-search.vive](examples/utf8-octet-search.vive) |
+| [core/bench/utf8-mutate/lines.vive](../bench/utf8-mutate/lines.vive) |
+| [core/bench/utf8-mutate/lines.rs](../bench/utf8-mutate/lines.rs) |
+| [core/bench/utf8-mutate/check_lines.py](../bench/utf8-mutate/check_lines.py) |
+| [core/bench/utf8-mutate/lines-wrong-owner.vive](../bench/utf8-mutate/lines-wrong-owner.vive) |
+| [core/spec/examples/utf8-lines.vive](examples/utf8-lines.vive) |
+| [core/bench/heap-storage/iterator.rs](../bench/heap-storage/iterator.rs) |
+| [core/bench/heap-storage/check_iterator.py](../bench/heap-storage/check_iterator.py) |
+| [core/bench/heap-storage/iterator-owner.vive](../bench/heap-storage/iterator-owner.vive) |
+| [core/bench/heap-storage/profile_iterator.py](../bench/heap-storage/profile_iterator.py) |
+| [core/bench/heap-storage/iterator_cost.c](../bench/heap-storage/iterator_cost.c) |
+| [core/spec/examples/shared-heap-resident.vive](examples/shared-heap-resident.vive) |
 <!-- sources:end -->

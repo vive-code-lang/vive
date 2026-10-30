@@ -19,6 +19,16 @@ proc vector_iter_len<T> in vec:ref<Vector<T>> iter:VectorIter<T>@vec n?:word ok 
   return ok
 end
 
+proc vector_iter_clone<T> in vec:ref<Vector<T>> iter:VectorIter<T>@vec copy?:VectorIter<T>@vec ok = copy err =
+  locals first:word end:word lo:word hi:word
+  unpack iter first end
+  set lo first
+  set hi end
+  pack copy lo hi
+  pack iter first end
+  return ok
+end
+
 private proc vector_iter_step<T> in vec:ref<Vector<T>> iter:VectorIter<T>@vec reverse:word item?:ref<T>@vec ok = item err =
   locals first:word end:word index:word
   unpack iter first end

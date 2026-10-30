@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 74,
-  "core_reviewed_commit": "a9e2979b997ab55418113f52a8720765966dc0a4",
+  "core_reviewed_commit": "bff307525c9b20a4c7b091b840258ee69e7e0788",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -3203,6 +3203,52 @@
       "kind": "negative",
       "check": "check",
       "diagnostic": "expected slice<u8>",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-lines-clone",
+      "path": "core/spec/examples/utf8-lines.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 51,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-lines-origin",
+      "path": "core/bench/utf8-mutate/lines-wrong-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "heap-retained-resident",
+      "path": "core/spec/examples/shared-heap-resident.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 42,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "heap-iterator-origin",
+      "path": "core/bench/heap-storage/iterator-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
       "contracts": [
         "VC-005"
       ]
