@@ -170,8 +170,8 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
   unless nested.contains linked.name do return [worker,wrapper]
   let rangeHead := [root,slot n.first .word,slot n.count .word,slot n.cut .word]
   let boundary := n.first++"_end"
-  let invoke := {call with words := ["call",name,n.root,n.first,n.cut,boundary,n.right] ++
-    ordinary.map (·.name) ++ ["else",n.refusal]}
+  let tail := ordinary.map (·.name) ++ ["else",n.refusal]
+  let invoke := {call with words := ["call",name,n.root,n.first,n.cut,boundary,n.right] ++ tail}
   let reborrow := {wrapper with
     name := name++"_split_child", args := rangeHead++ordinary
     locals := [{name := boundary, ty := .word},{name := n.right, ty := .word}]
