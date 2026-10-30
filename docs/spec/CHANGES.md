@@ -2,6 +2,8 @@
 
 ## 0.1-draft.70 - contract revision 73
 
+The library can lend a logical byte window from an initialized shared word slice. Nested windows retain their original source and permit reads only inside their own extent. Borrowed UTF-8 strings use these rules for literal searches in either direction and for split results anchored to the haystack. The Core and Surface grammars are unchanged. [Library rule](../../core/spec/SPEC.md#packed-word-byte-windows) · [Search and projection checks](../../core/bench/utf8-mutate/README.md)
+
 Typed storage now distinguishes a direct callee with no ordinary refusal from a call that can fail byte-window preflight. A scoped worker can borrow a compatible incoming byte view until the join. Whole mobile captures and Surface’s independent task syntax retain their existing rules. Vive records the original cursor and terminal observations used by borrowed Rust record scans and the operand bounds used for narrower stored minima.
 
 Core compares two initialized shared word slices without consuming either loan. The UTF-8 library uses this operation for aligned, complete words in literal prefix and suffix comparisons. Leading and trailing bytes remain bounded by the original string views. The Surface scalar connector is unchanged. [Core rule](../../core/spec/SPEC.md#shared-word-slice-equality) · [Checked word comparison](../../core/bench/utf8-mutate/word_equal.vive)

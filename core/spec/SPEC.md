@@ -562,6 +562,11 @@ On success the length, capacity and backing stay the same. Each destination elem
 
 `slice.eq_words out left right` reads two `slice<word>` descriptors and writes one word to a vacant output. It returns 1 if their lengths and every corresponding word agree, otherwise 0. Two empty slices compare equal. The views may overlap or refer to the same buffer. The operation preserves both input loans, their backing storage and allocator state. Subsequent mutation of either borrowed owner still requires its loan to end. The native renderer compares only initialized words and skips the memory read for an empty comparison. [Nested shared and independent views](../bench/utf8-mutate/word_equal.vive)
 
+<a id="packed-word-byte-windows"></a>
+#### Reading logical bytes of initialized words
+
+The `WordByteWindow` library record is anchored to an exact shared `slice<word>`. Construction checks the logical byte length against its initialized words, then checks the requested start and count against that logical length. A child window narrows the range and retains the same source, including when empty. A read beyond the child takes the ordinary failure exit even if neighboring bytes are initialized. The first byte of a word occupies its most significant bits. Only complete words wholly inside the window can be lent as a typed slice. Prefix, byte and eight-byte reads, and forward or reverse byte search use the existing typed storage and anchored-record rules. [Runnable nested window](examples/packed-word-window.vive) · [Rust and Reference checks](../bench/utf8-mutate/README.md)
+
 <a id="scalar-buffer-slice-append"></a>
 #### Appending a borrowed scalar slice
 

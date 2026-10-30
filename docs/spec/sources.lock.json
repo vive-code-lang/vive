@@ -1433,6 +1433,48 @@
     },
     {
       "path": "core/Vive/ControlFlow/LoopEntry.lean"
+    },
+    {
+      "path": "core/std/word_byte_window.vive"
+    },
+    {
+      "path": "core/std/word_byte_search.vive"
+    },
+    {
+      "path": "core/std/utf8_search.vive"
+    },
+    {
+      "path": "core/spec/examples/packed-word-window.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/WordWindow.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/LiteralSearch.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/window-wrong-view.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/window-live-root.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/search-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word_window.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word_find.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/search_case.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/view_fixture.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/window_fixture.vive"
     }
   ],
   "review_reason": "Reviewed direct closed-callee custody, fault versus ordinary or preflight refusal, joined incoming byte reborrows, bounded stored minima, final-record observations and the preserved parser/operand interfaces. Surface retains its existing source grammar and connector scope."
