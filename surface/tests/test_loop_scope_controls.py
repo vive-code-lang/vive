@@ -55,19 +55,19 @@ class LoopScopeControls(unittest.TestCase):
             evidence.validate(changed)
 
     def test_core_reconciliation_preserves_every_prior_admission_and_snapshot(self):
-        data = json.loads((ROOT / 'docs/research/results/module-failure-loops/core-reconciliation.json').read_text())
-        evidence.validate_reconciliation(data)
-        for mutation in ('missing-query', 'wrong-snapshot', 'count'):
-            changed = deepcopy(data)
-            if mutation == 'missing-query':
-                changed['commands'].remove(next(c for c in changed['commands'] if 'stdout_receipt' in c))
-            elif mutation == 'wrong-snapshot':
-                changed['stdout_pool'][0] = '{}'
-            else:
-                changed['exact_c'] -= 1
-            with self.subTest(mutation=mutation), self.assertRaises((AssertionError, KeyError)):
-                evidence.validate_reconciliation(changed)
-
+        for filename in ('core-reconciliation.json', 'foreign-reconciliation.json'):
+            data = json.loads((ROOT / 'docs/research/results/module-failure-loops' / filename).read_text())
+            evidence.validate_reconciliation(data)
+            for mutation in ('missing-query', 'wrong-snapshot', 'count'):
+                changed = deepcopy(data)
+                if mutation == 'missing-query':
+                    changed['commands'].remove(next(c for c in changed['commands'] if 'stdout_receipt' in c))
+                elif mutation == 'wrong-snapshot':
+                    changed['stdout_pool'][0] = '{}'
+                else:
+                    changed['exact_c'] -= 1
+                with self.subTest(mutation=mutation), self.assertRaises((AssertionError, KeyError)):
+                    evidence.validate_reconciliation(changed)
     def test_invalid_errors_trap_even_when_the_policy_would_ignore_them(self):
         data = json.loads((ROOT / 'docs/research/results/module-failure-loops/malformed-controls.json').read_text())
         evidence.validate(data)
