@@ -8,5 +8,7 @@
 #ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
 bool vive_amr_unpack(const uint8_t *, size_t, const uint8_t *, size_t,
                      uint8_t *, size_t, uint64_t, uint64_t);
+bool vive_amrwb_pitch(uint64_t, uint64_t, uint64_t, uint64_t,
+                      uint64_t *, uint64_t *, uint64_t *);
 #endif
 #endif

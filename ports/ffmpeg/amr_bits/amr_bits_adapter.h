@@ -11,3 +11,13 @@ static inline bool ff_vive_amr_unpack(void *frame, size_t frame_bytes, const uin
     return vive_amr_unpack(payload, payload_bytes, table.data,
                            table.bytes, frame, frame_bytes, sizeof(R_TABLE_TYPE), HAVE_BIGENDIAN);
 }
+
+static inline void ff_vive_amrwb_pitch(int *lag, int *fraction, uint8_t *base,
+                                       unsigned mode, unsigned subframe, unsigned index)
+{
+    uint64_t integer, fraction_plus_two, next_base;
+    vive_amrwb_pitch(mode, subframe, index, *base, &integer, &fraction_plus_two, &next_base);
+    *lag = (int)integer;
+    *fraction = (int)fraction_plus_two - 2;
+    *base = (uint8_t)next_base;
+}
