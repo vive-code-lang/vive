@@ -1,0 +1,62 @@
+# Failure cleanup across a custody-preserving loop
+
+**Prospective experiment.** The normal module admission candidate still rejects
+loops in marked functions. Finish that paired release first; this proposal does
+not change its source, specification, default gate or qualified observations.
+
+The existing [retained-reader loop corpus](../../loops/README.md) already admits
+ordinary loops whose continuing edges preserve the same live owner bindings.
+The failure-scope expander separately handles statement propagation and explicit
+error returns. Test their composition before inventing another loop syntax or
+relaxing custody rules.
+
+## First bounded profile
+
+Acquire the marked reader **before** entering a loop. Conditions, back edges,
+break and continue preserve its exact binding, and every ordinary successful
+exit still consumes it explicitly. A statement-level read refusal may finalize
+the marked owner and return an exact error from inside the loop. `keep` preserves
+that error; `replace` chooses the finalizer's admitted error. Invalid read/error
+payloads remain modeled traps, including when an ordinary error would be ignored.
+
+Do not admit acquisition/owner transitions inside the loop, incoming marked
+owners, ownership replacement, pending duties, mixed policies or general stored
+linear outcomes. Preserve the two-live-owner bound and all source/expansion/frame
+budgets. A loop can still fail to terminate; this profile does not prove progress,
+deadlock freedom, external completion or cleanup after native faults.
+
+## Independent expectations before implementation
+
+The [source](reader.vive.in) is the explicit single-owner experiment. The
+[policy table](cases.json) uses all twenty existing literal reader histories,
+including zero iterations, three reads, continue/break, condition/body/payload
+traps, early return and cleanup error zero. Events, provider inputs, physical
+file identity, exactly one finalization and no remaining liveness must stay
+identical to each named baseline. This is a new scalar-result policy projection,
+not a replacement for the older Report oracle or a fresh execution result.
+
+The both-error history distinguishes the policies: read error zero plus cleanup
+error nine returns Err(0) under `keep` and Err(9) under `replace`, with the same
+read/close events. Trap outputs remain unpublished. Acquiring refusal finalizes
+nothing. An early consuming return must not remove cleanup from the separate
+zero-iteration condition/body path.
+
+Use explicit manual Surface/Core cleanup as controls. Require actual Core
+admission, separately scripted Reference and real-file native O0/O2/fatal
+sanitizers. Preserve the older wrong-break control and add an admitted wrong
+cleanup policy. Include malformed returned cleanup errors and authored-name
+collisions. Native faults, async cleanup and whole-agent costs remain separate.
+
+## Implementation review before any gate
+
+Start behind a separate internal entry, leaving normal admission unchanged.
+Reuse the existing loop custody walk and scope expansion, then run complete
+ordinary typing/custody again. Preserve per-iteration scalar lifetimes, each
+branch's original owner stack, evaluation order and zero-iteration trap cleanup.
+Do not derive expectations from emitted code or change an oracle to fit it.
+
+Both paired specifications and VC-003/004/011/015/018/019 need review before
+public admission. Existing Core calls/control flow should suffice; an apparent
+need to erase a duty is a rejected design, not a backend shortcut. Measure
+complete client/provider/context costs against equally capable Core controls;
+passing these finite histories does not establish the minimum 2x token gate.

@@ -1,0 +1,30 @@
+{
+  "status": "frozen-before-loop-scope-implementation",
+  "baseline": "surface/tests/resources/loops/cases.json",
+  "events_and_custody": "Identical to each literal baseline: same inputs/provider, events, finalization, remaining liveness and untouched trap outputs.",
+  "policy_result_format": "Each policy is [ok,value], [err,code], or [trap]. These expectations precede new execution and do not replace the original Report oracle.",
+  "cases": [
+    {"id":"zero-iterations","keep":["ok",0],"replace":["ok",0]},
+    {"id":"three-reads","keep":["ok",10],"replace":["ok",10]},
+    {"id":"continue-preserves-reader","keep":["ok",5],"replace":["ok",5]},
+    {"id":"break-preserves-reader","keep":["ok",2],"replace":["ok",2]},
+    {"id":"helper-early-return","keep":["ok",5],"replace":["ok",5]},
+    {"id":"eof-zero-after-one-read","keep":["err",0],"replace":["err",0]},
+    {"id":"read-error-zero","keep":["err",0],"replace":["err",0]},
+    {"id":"read-and-close-errors","keep":["err",0],"replace":["err",9]},
+    {"id":"close-error-zero","keep":["err",0],"replace":["err",0]},
+    {"id":"body-trap-third-read","keep":["trap"],"replace":["trap"]},
+    {"id":"condition-trap-before-read","keep":["trap"],"replace":["trap"]},
+    {"id":"zero-iterations-short-circuit-condition","keep":["ok",0],"replace":["ok",0]},
+    {"id":"checked-condition-and-body","keep":["ok",10],"replace":["ok",10]},
+    {"id":"invalid-read-payload","keep":["trap"],"replace":["trap"]},
+    {"id":"trap-with-close-refusal","keep":["trap"],"replace":["trap"]},
+    {"id":"acquisition-error-zero","keep":["err",0],"replace":["err",0]},
+    {"id":"caller-early-return","keep":["ok",0],"replace":["ok",0]},
+    {"id":"zero-exit-retains-trap-cleanup","keep":["trap"],"replace":["trap"]},
+    {"id":"zero-exit-normal-cleanup","keep":["ok",3],"replace":["ok",3]},
+    {"id":"zero-exit-cleanup-refuses","keep":["trap"],"replace":["trap"]}
+  ],
+  "negative": ["normal-gate-stays-closed", "acquisition-inside-loop", "owner-transition-inside-loop", "live-owner-changed-on-continue", "live-owner-changed-on-break", "success-abandons-owner", "incoming-owner", "pending-duty", "mixed-policies", "expression-propagation"],
+  "limits": "Prospective twenty-history experiment for two policies; no new admission, execution, native proof, async cleanup or token result."
+}
