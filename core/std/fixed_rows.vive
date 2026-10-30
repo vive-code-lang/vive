@@ -68,7 +68,7 @@ invalid:
   return err
 end
 
-proc fixed_array_into_vector<W,T> in array:FixedArray<W,T> data?:Vector<T> ok data err array
+proc fixed_array_into_vector<W,T> in array:FixedArray<W,T> data?:Vector<T> ok data err -
   unpack array data
   return ok
 end
@@ -174,7 +174,7 @@ full:
   return err
 end
 
-proc vector_into_flattened<W,T> in table:RowVector<W,T> flat?:Vector<T> ok flat err table
+proc vector_into_flattened<W,T> in table:RowVector<W,T> flat?:Vector<T> ok flat err -
   locals width:FixedWidth<W> rows:word
   unpack table flat width rows
   drop width

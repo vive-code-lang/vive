@@ -140,9 +140,10 @@ done:
   return ok
 inconsistent:
   drop borrow
-broken:
-  fault
+  call vector_into_flattened<W,Ticket> table flat else broken
 bad_frame:
+  call settle flat -> broken broken
+broken:
   fault
 end
 
