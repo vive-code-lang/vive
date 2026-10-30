@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Real-loader identity controls; source-only replies never grant admission."""
 import argparse
-from dataclasses import asdict
 import json
 from pathlib import Path
 import shutil

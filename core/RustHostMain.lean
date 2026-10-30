@@ -5,11 +5,11 @@ import Vive.Values.Rust
 
 open Vive
 
-private def exporter (file : String) : IO (String → Frontend.Result String) := do
+private def exporter (file : String) (multipleEntries := false) : IO (String → Frontend.Result String) := do
   let input ← Values.readInput file
   let result := if input.usesStorage then do
-      let program ← Values.parseForCheck input.texts >>= Values.check
-      pure (Values.Rust.emit program)
+      let program ← Values.parseForCheck input.texts
+      Values.Rust.prepare program multipleEntries
     else RustHost.prepare input.texts.head!.2
   let atFile := fun (err : String) => s!"{file}: {err}"
   let emit ← IO.ofExcept (result.mapError atFile)
@@ -27,14 +27,25 @@ private def exports : List String → Option (List Export)
   | _ => none
 
 private def exportMany (entries : List Export) : IO Unit := do
-  let outputs := entries.map (·.output)
-  unless outputs.eraseDups.length == outputs.length do
-    throw <| IO.userError "export output paths must be distinct"
-  let groups := entries.splitBy fun a b => a.source == b.source
-  let jobs ← groups.mapM fun group => do
-    let emit ← exporter group.head!.source
-    return group.map fun entry => (entry.output, Task.spawn fun _ => emit entry.procedure)
-  let units ← jobs.flatten.mapM fun (output, job) => do
+  let mut seenOutputs : Std.HashSet String := {}
+  let mut repeated : Std.HashMap String Bool := {}
+  for entry in entries do
+    if seenOutputs.contains entry.output then
+      throw <| IO.userError "export output paths must be distinct"
+    seenOutputs := seenOutputs.insert entry.output
+    repeated := repeated.insert entry.source (repeated.contains entry.source)
+  let mut sources : Std.HashMap String (String → Frontend.Result String) := {}
+  let mut jobs := #[]
+  for entry in entries do
+    let (emit, next) ← match sources[entry.source]? with
+      | some prepared => pure (prepared, sources)
+      | none => do
+        let share := repeated[entry.source]!
+        let prepared ← exporter entry.source share
+        pure (prepared, if share then sources.insert entry.source prepared else sources)
+    sources := next
+    jobs := jobs.push (entry.output, Task.spawn fun _ => emit entry.procedure)
+  let units ← jobs.mapM fun (output, job) => do
     return (output, ← IO.ofExcept job.get)
   for (file, code) in units do IO.FS.writeFile file (code ++ "\n")
 

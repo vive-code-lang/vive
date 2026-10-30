@@ -1,0 +1,99 @@
+{
+  "status": "passed",
+  "source_revision": "f6d33b76dc40e813a66fa8d11d2948b9dbd874ba",
+  "core_tools_built_from": "f6d33b76dc40e813a66fa8d11d2948b9dbd874ba",
+  "interfaces": {
+    "interpreted": {
+      "procedures": [
+        {
+          "params": [],
+          "orderParams": [],
+          "name": "byte_identity",
+          "keyParams": [],
+          "formals": [
+            {
+              "ty": {
+                "kind": "u8"
+              },
+              "ok": true,
+              "name": "value",
+              "loanFrom": null,
+              "err": true,
+              "entry": true
+            }
+          ]
+        },
+        {
+          "params": [],
+          "orderParams": [],
+          "name": "byte_view",
+          "keyParams": [],
+          "formals": [
+            {
+              "ty": {
+                "kind": "slice",
+                "element": {
+                  "kind": "u8"
+                }
+              },
+              "ok": true,
+              "name": "input",
+              "loanFrom": null,
+              "err": true,
+              "entry": true
+            }
+          ]
+        }
+      ],
+      "nominals": []
+    },
+    "compiled": {
+      "procedures": [
+        {
+          "params": [],
+          "orderParams": [],
+          "name": "byte_identity",
+          "keyParams": [],
+          "formals": [
+            {
+              "ty": {
+                "kind": "u8"
+              },
+              "ok": true,
+              "name": "value",
+              "loanFrom": null,
+              "err": true,
+              "entry": true
+            }
+          ]
+        },
+        {
+          "params": [],
+          "orderParams": [],
+          "name": "byte_view",
+          "keyParams": [],
+          "formals": [
+            {
+              "ty": {
+                "kind": "slice",
+                "element": {
+                  "kind": "u8"
+                }
+              },
+              "ok": true,
+              "name": "input",
+              "loanFrom": null,
+              "err": true,
+              "entry": true
+            }
+          ]
+        }
+      ],
+      "nominals": []
+    }
+  },
+  "scalar_bindings_refused": [
+    "byte_identity",
+    "byte_view"
+  ]
+}

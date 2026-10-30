@@ -1,0 +1,9 @@
+import storage
+
+proc byte_identity in value:u8 ok value err value
+  return ok
+end
+
+proc byte_view in input:slice<u8> ok input err input
+  return ok
+end

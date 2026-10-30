@@ -66,3 +66,51 @@ The runner requires clean relevant source and a fresh artifact directory.
 Runtime behavior is covered by the separate
 [pure-owner](../../tests/editing/provider-snapshot/README.md) and
 [physical-file](../../tests/editing/physical-files/README.md) histories.
+
+## Qualified source-only recheck: modest benefit
+
+The [candidate protocol](RECHECK.md) is now fully replayed at `f6d33b76` with
+matching Core tools. The
+[matched record](../../../docs/research/results/provider-bound-edits/rechecks/recheck-matched.json)
+retains all four preflights and 44 samples. Every emitted Core/map/C/object is
+byte-identical between modes and rounds; actual replies and disclosed contexts
+are identical too. The explicit mode keyword is charged in both requests.
+
+| Complete warm median | Checked final recheck | Source-only final recheck |
+| --- | ---: | ---: |
+| Ticket | 2,297.3 ms | 2,249.6 ms |
+| File | 2,297.2 ms | 2,250.0 ms |
+| Ticket child CPU | 1.818 s | 1.743 s |
+| File child CPU | 1.832 s | 1.769 s |
+
+The total-time reduction is about **2%**, with no token saving. Paired
+source/checked elapsed ratios span 0.955–1.077 for Ticket and 0.951–1.025 for File;
+some candidate samples are slower. These ranges are individual observations,
+not confidence intervals. Keep the full checked default. The source-only route
+remains a qualified internal control, with a modest result on these small
+providers. It does not establish a broad performance win.
+
+Both modes separately pass nine real-provider transaction controls, six exact
+peer stale/inspection cases, 48 Reference/144 native pure-owner observations,
+and 72 Reference/216 native physical-file observations. Each physical mode
+checks 144 real opens/closes. Eight additional source-only loader controls
+preserve exact CRLF, invalid-source separation, missing imports, post-read
+mutation and equal-byte symlink retarget refusals. The
+[retained records](../../../docs/research/results/provider-bound-edits/rechecks/)
+keep their pins; these new runs do not relabel the older baseline.
+
+The fresh Core rebuild first exposed a missing octet projection case. Mogball's
+exact two-file repair was applied with attribution at `f6d33b76`; the declaration
+suite and both real query engines now preserve `u8`/`slice<u8>`. Surface word
+binding still rejects those types. The actual pre-repair tool failure preserved
+previous Core/map artifacts. An initial multi-target rebuild also reported a
+duplicate Projection write failure; a targeted locked declaration rebuild and
+subsequent native-tool build passed. No stale metadata fallback was used.
+
+The next candidate should address query process/setup cost while preserving
+fresh source checks. Core was asked about snapshot/source envelopes on its
+**existing optional declaration executable**, rather than another compiled
+binary or a Python import resolver. This remains a coordinated proposal. Keep
+the earlier first-build/disk tradeoffs visible, and compare on one matching
+source/tool base before selecting it. The optional Opus consultation timed out
+without a result and supplies no review evidence.

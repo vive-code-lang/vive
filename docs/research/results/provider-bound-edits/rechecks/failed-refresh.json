@@ -1,0 +1,25 @@
+{
+  "status": "passed",
+  "source_revision": "37a2b3a6013fe12580ce54fc4117c7532b7155ee",
+  "command": [
+    "$VIVE_ROOT/.venv/bin/python",
+    "$VIVE_ROOT/surface/vive",
+    "emit-core-export",
+    "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/client.vive",
+    "--entry",
+    "run",
+    "--core-library",
+    "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/provider.vive",
+    "--lake",
+    "$LAKE",
+    "--output",
+    "$RUNS/previous.vive",
+    "--map",
+    "$RUNS/previous.json"
+  ],
+  "exit_code": 3,
+  "stdout": "",
+  "stderr": "{\"status\": \"tool-error\", \"message\": \"Core declaration query dependency build failed:\\nstdout:\\n\\u2716 [71/72] Building Vive.Values.Declarations.Projection\\ntrace: .> LEAN_PATH=././.lake/build/lib/lean $VIVE_ROOT/.local/spec-tools/lean-4.19.0-linux/bin/lean ././././Vive/Values/Declarations/Projection.lean -R ./././. -o ././.lake/build/lib/lean/Vive/Values/Declarations/Projection.olean -i ././.lake/build/lib/lean/Vive/Values/Declarations/Projection.ilean -c ././.lake/build/ir/Vive/Values/Declarations/Projection.c --json\\nerror: ././././Vive/Values/Declarations/Projection.lean:14:2: missing cases:\\nTy.octet\\nerror: Lean exited with code 1\\nSome required builds logged failures:\\n- Vive.Values.Declarations.Projection\\nstderr:\\nerror: build failed\"}\n",
+  "previous_core_and_map_preserved": true,
+  "source_error_falsely_claimed": false
+}

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4c001d097b566ca933eb919a1d0440d91e5642a9",
+  "reviewed_commit": "6c9fedd890a4bd4d760cf23f06c0409a90db02d9",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1808,7 +1808,22 @@
     },
     {
       "path": "core/spec/examples/shared-heap-resident.vive"
+    },
+    {
+      "path": "core/Vive/Values/Native/RustBindings.lean"
+    },
+    {
+      "path": "core/bench/host-results/host.rs"
+    },
+    {
+      "path": "core/Vive/Values/Disposal/ResourcePath.lean"
+    },
+    {
+      "path": "core/bench/resource/escaping-choice/Nested.lean"
+    },
+    {
+      "path": "core/bench/declarations/check.py"
     }
   ],
-  "review_reason": "Review exhaustive octet declaration-type projections and the scalar/nested-slice regression. This restores u8 metadata already defined by Core while preserving Surface word-only admission, host transport, all contracts and fixtures."
+  "review_reason": "Review the shared Lake DeclarationAPI dependency for compiled and interpreted declaration queries; one module job graph, unchanged query behavior and nativeC configuration. No language, ownership or ABI admission change."
 }
