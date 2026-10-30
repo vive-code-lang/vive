@@ -39,13 +39,16 @@ Core updates through `0213c9b9` are preserved at `949d8d96`, including the revie
 That receiver does not relabel or reexecute the old native/Reference runs.
 All 833 units and paired C78 checks pass.
 
-Next retain a matched source/ELF inventory and investigate the preliminary size
-regression: the four main loop entries gain 16–32 O2 text bytes against explicit
+The matched source/ELF inventory is retained in
+`docs/research/results/module-failure-loops/size-before.json` at `2a431dbf`: the four main loop entries gain 16–32 O2 text bytes against explicit
 Surface cleanup, while the shared early entries save 32 and full ELF length is
 unchanged. This is a source/size screen against **Surface** controls, not Core,
 whole-agent savings or a deployment result. Preserve complete outcomes and every
 guard/finalizer while reducing emitted code; do not promote public loops yet.
-Continue after the next focused checkpoint and retain the push receipt.
+Finish readers/atlas, publish this qualified internal checkpoint and retain
+the board receipt. Then implement the opt-in terminal-sharing plan frozen at
+`a07b9a09`, preserving binding identity, nested-loop control, narrowing order
+and both origins. Continue through its actual execution and size gates.
 
 ## Private-module admission published; continue with bounded loop cleanup
 

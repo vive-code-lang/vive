@@ -308,10 +308,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Retain a matched complete-source and native section inventory, with all losses, source pins and comparator limits.",
-      "Investigate the 16\u201332 O2 text-byte regression without weakening guards/custody; freeze independent behavior before any optimization.",
-      "Finish current readers/atlas, publish focused original commits and retain the board receipt, then continue.",
-      "Seek independent review before any public loop admission; whole-agent minimum2x and complete deployment gates remain open."
+      "Finish readers/atlas and publish the qualified internal-loop checkpoint with its board receipt.",
+      "Implement the frozen typed same-terminal-to-break experiment behind a separate internal flag; preserve both source origins and complete ordinary rechecking.",
+      "Repeat all original, malformed, mutation and five new literal cases through actual Core/Reference/native; compare every matched size row and retain losses."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -3092,6 +3091,24 @@
     "reconciliation_core_tools": "949d8d96",
     "reconciled_admissions": 116,
     "reconciled_declarations": 116,
-    "reconciled_exact_c": 16
+    "reconciled_exact_c": 16,
+    "size_inventory": "docs/research/results/module-failure-loops/size-before.json",
+    "size_source": "2a431dbf",
+    "size_comparator": "Explicit Surface cleanup, not handwritten Core or whole-agent tasks",
+    "main_text_regression_bytes": [
+      32,
+      16,
+      16,
+      16
+    ],
+    "whole_agent_gate": false
+  },
+  "loop_terminal_sharing": {
+    "status": "frozen-not-implemented",
+    "freeze": "a07b9a09",
+    "plan": "surface/tests/resources/failure-scope/loops/terminal-sharing/PLAN.md",
+    "cases": 5,
+    "default": "unchanged-off",
+    "limits": "Typed same-owner/same-binding tail sharing only; no normal loop admission, guard removal, ABI change, proof or size win yet."
   }
 }
