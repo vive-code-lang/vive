@@ -70,6 +70,50 @@ private def calleeName (target name : String) : String :=
   | _ :: args@(_ :: _) => name ++ "<" ++ String.intercalate "<" args
   | _ => name
 
+-- Park the owner in a compaction cursor while the checked callee edits its
+-- resident. Keeping the item refills exactly the slot that was taken. The
+-- next unread position and the retained prefix coincide again on either exit.
+private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Result Proc := do
+  let item :: extra := d.args | throw "edit.call requires a resident parameter"
+  unless d.foreignSymbol.isNone && !d.isMethod && (children d).isEmpty do
+    throw "edit.call requires an ordinary checked resident procedure"
+  unless d.args.all (fun a => a.live && d.yes.contains a.name && d.no.contains a.name) do
+    throw "edit.call requires its resident and state to stay live on both exits"
+  let args := [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word, slot n.cut .word] ++ extra
+  let cur := n.root ++ "_cursor"
+  let pos := n.root ++ "_position"
+  let invoke := {loc d (["call", sourceName, item.name] ++ extra.map (·.name) ++ ["->","keep_yes","keep_no"]) with
+    resolvedCall := some (d.params.map Ty.var)}
+  return {d with
+    name, args, locals := [{name := pos, ty := .word}, {name := cur, ty := .compact item.ty},
+      {item with live := false}], yes := args.map (·.name), no := args.map (·.name),
+    isPrivate := true, tabulate := none, byteMap := none, valueInputs := [],
+    labels := [("keep_yes",5),("close_yes",6),("keep_no",8),("close_no",9),("restore",11),(n.refusal,12)],
+    body := #[loc d ["lt",n.cut,n.count,"else",n.refusal],
+      loc d ["add",pos,n.first,n.cut], loc d ["compact.open",cur,n.root,pos,"else",n.refusal],
+      loc d ["compact.next",cur,item.name,"else","restore"], invoke,
+      loc d ["compact.keep",cur,item.name,"else","keep_yes"],
+      loc d ["compact.close",n.root,cur,"else","close_yes"], loc d ["return","ok"],
+      loc d ["compact.keep",cur,item.name,"else","keep_no"],
+      loc d ["compact.close",n.root,cur,"else","close_no"], loc d ["return","err"],
+      loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}
+
+private def editTargets (scope : ProcedureScope) (n : Names) (stem : String)
+    (procs : List Proc) : Result (List (String × String) × List Proc) := do
+  let mut ids := []
+  let mut workers := []
+  for d in procs do
+    for line in d.body do
+      if let "edit.call" :: target :: _ := line.words then
+        let (sourceName, _) ← nameArg target
+        let callee ← scope.resolve d.origin sourceName
+        unless (ids.lookup callee.name).isSome do
+          let name := stem ++ "edit_" ++ toString ids.length
+          let worker ← (editWorker n sourceName name callee).mapError fun e => s!"{line.location}: {e}"
+          ids := (callee.name,name) :: ids
+          workers := worker :: workers
+  return (ids,workers)
+
 private def nestedSplitTargets (scope : ProcedureScope) (procs : List Proc) : Result (List String) := do
   let mut targets := []
   for d in procs do
@@ -83,11 +127,17 @@ private def nestedSplitTargets (scope : ProcedureScope) (procs : List Proc) : Re
             if !targets.contains callee.name then targets := callee.name :: targets
   return targets
 
-private def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (n : Names)
+private def lowerLine (scope : ProcedureScope) (ids edits : List (String × String)) (n : Names)
     (d : Proc) (spans : List Child) (line : Line) : Result Line := do
   let get := fun name => (spans.find? (·.name == name)).elim
     (throw s!"expected an exclusive slice parameter, found '{name}'") pure
   match line.words with
+  | "edit.call" :: target :: parent :: index :: tail =>
+    let c ← get parent
+    let (name,_) ← nameArg target
+    let callee ← scope.resolve d.origin name
+    let some worker := edits.lookup callee.name | throw "missing resident edit procedure"
+    return {line with words := ["call",calleeName target worker,n.root,c.first,c.count,index] ++ tail}
   | "slice.view" :: dst :: name :: edge =>
     let c ← get name
     return {line with words := ["slice.open",dst,n.root,c.first,c.count] ++ edge}
@@ -130,7 +180,7 @@ private def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (
     | _, _, _ => throw s!"exclusive children of '{name}' must come from one split or a live child parameter"
   | _ => return line
 
-private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (n : Names)
+private def lowerProc (scope : ProcedureScope) (ids edits : List (String × String)) (n : Names)
     (nested : List String) (d : Proc) :
     Result (List Proc) := do
   let cs := children d
@@ -140,7 +190,7 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
   for c in cs do
     unless c.live && d.yes.contains c.name && d.no.contains c.name && c.loanFrom.isNone do
       throw s!"exclusive child '{c.name}' must stay in its parameter on both exits"
-  let rewrite := fun spans => d.body.mapM fun l => (lowerLine scope ids n d spans l).mapError fun e => s!"{l.location}: {e}"
+  let rewrite := fun spans => d.body.mapM fun l => (lowerLine scope ids edits n d spans l).mapError fun e => s!"{l.location}: {e}"
   if cs.isEmpty then return [{d with body := ← rewrite []}]
   if d.foreignSymbol.isSome || d.isMethod then throw "an exclusive child requires a checked callee"
   let some t := element? cs.head!.ty | throw "expected an exclusive child"
@@ -185,8 +235,8 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
 
 /-- Only freshly generated workers may link across their source modules.
     The caller receives the ordinary source scope separately. -/
-def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope) := do
-  unless p.procs.any (fun d => d.args.any (fun a => (element? a.ty).isSome)) do return (p,[],none)
+def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope × List String) := do
+  unless p.procs.any (fun d => d.args.any (fun a => (element? a.ty).isSome)) do return (p,[],none,[])
   let scope ← ProcedureScope.bind p.procs
   let words := p.procs.flatMap fun d => [d.name] ++ d.slots.map (·.name) ++ d.labels.map Prod.fst ++ d.body.toList.flatMap (·.words)
   let stem := freshPrefix words
@@ -194,11 +244,13 @@ def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope)
   let ids := scope.procs.zipIdx.filterMap fun (d,i) =>
     if (children d).isEmpty then none else some (d.name,stem++"callee_"++toString i)
   let nested ← nestedSplitTargets scope p.procs
-  let ps ← p.procs.mapM fun d => (lowerProc scope ids n nested d).mapError fun e => s!"{d.location}: {e}"
+  let (edits, editWorkers) ← editTargets scope n stem p.procs
+  let ps ← p.procs.mapM fun d => (lowerProc scope ids edits n nested d).mapError fun e => s!"{d.location}: {e}"
   let workers := (p.procs.zip ps).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
-  let operations := exchange n.exchange :: (if usesSwap then [swap n.swap] else [])
-  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some scope)
+  let operations := exchange n.exchange :: ((if usesSwap then [swap n.swap] else []) ++ editWorkers)
+  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some scope,
+    editWorkers.map (·.name))
 
 end Vive.Values.ExclusiveSlices

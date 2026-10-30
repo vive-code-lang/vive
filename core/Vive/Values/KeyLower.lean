@@ -71,6 +71,9 @@ private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstan
   let linked := procs.map fun d =>
     if d.isPrivate && d.foreignSymbol.isNone then {d with isPrivate := false} else d
   let checked ← check { records := p.records, procs := linked ++ derived }
+  let checked := if p.residentEdits.isEmpty then checked else
+    {checked with residentEdits := named.filterMap fun (inst, symbol) =>
+      if p.residentEdits.contains inst.name then some symbol else none}
   -- Borrowed key operations can run while an unrelated resource is unsettled.
   -- Each checked expansion must preserve that non-faulting effect.
   let readOps := requests.filterMap fun (kind,t) =>

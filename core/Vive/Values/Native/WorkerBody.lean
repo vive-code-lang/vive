@@ -522,10 +522,35 @@ private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFol
     bodies := bodies ++ [← e.emitBody p read code folds plans window plan true (e.prototype "_full")]
   return String.intercalate "\n\n" bodies
 
+-- A checked resident procedure returns the selected item on both ordinary
+-- exits. Lend its initialized C slot directly. A fault may instead discharge
+-- the other parked owners, so faulting workers retain the cursor/unwind body.
+private def Emitter.residentBody? (e : Emitter) (p : Checked) (prototype : String) :
+    Result (Option String) := do
+  unless p.residentEdits.contains e.proc.decl.name && !e.faulty.contains e.proc.decl.name do return none
+  let some (target, args) := e.proc.code.findSome? (fun
+    | .step (.call name _ args []) _ _ => some (name, args)
+    | _ => none) | return none
+  let _ :: extra := args | return none
+  let .buf elem ← e.typeAt 0 | return none
+  let root := e.place 0
+  let first := e.place 1
+  let count := e.place 2
+  let index := e.place 3
+  let cell := e.layout.typedCell elem root (first ++ " + " ++ index)
+  let values := e.inputsByName[target]?.getD []
+  let actual := fun pos value => (if values.contains pos then "" else "&") ++ value
+  let arguments := actual 0 cell :: extra.zipIdx.map (fun (i,j) => actual (j+1) (e.place i))
+  let symbol := procName e.layout.namePrefix e.names target
+  return some (prototype ++ " {\n  if (" ++ first ++ " > " ++ root ++ ".len || " ++ count ++
+    " > " ++ root ++ ".len - " ++ first ++ " || " ++ index ++ " >= " ++ count ++
+    ") return false;\n  return " ++ symbol ++ "(" ++ String.intercalate ", " arguments ++ ");\n}")
+
 private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
     (prepared : LinearByteFold.PreparedKernels) (prototype : String) : Result (String × Option FoldSymbols) := do
   if let some symbol := e.proc.decl.foreignSymbol then
     return (e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol,none)
+  if let some body ← e.residentBody? p prototype then return (body,none)
   let e := {e with discardedDivResults := SlotUse.discardedDivResults e.proc}
   let code ← e.proc.reachable
   let folds := LinearByteFold.plans p read prepared e.proc code
