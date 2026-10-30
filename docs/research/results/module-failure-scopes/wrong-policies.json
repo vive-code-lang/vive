@@ -1,0 +1,1099 @@
+{
+  "status": "passed",
+  "source_revision": "5822a51c5069d1da528520cb1df47745541d9431",
+  "core_tools_built_from": "dbc24cc0e6d837b050328457468ffbcdb0ad72fc",
+  "source_dirty": false,
+  "scope": "Two admitted wrong policies, compared with both independent literal expectations. Finite mutation strength, not public admission or native proof.",
+  "commands": [
+    {
+      "label": "replace-as-keep-native-query",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/replace-as-keep-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"SocketPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "replace-as-keep-native-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/replace-as-keep-native/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 21 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "replace-as-keep-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/replace-as-keep-native/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/replace-as-keep-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 29824,
+      "stderr": ""
+    },
+    {
+      "label": "replace-as-keep-native-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-as-keep-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-as-keep-native/O0"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "replace-as-keep-native-O0-run",
+      "argv": [
+        "$RUNS/replace-as-keep-native/O0"
+      ],
+      "exit_code": 0,
+      "stdout": "1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n"
+    },
+    {
+      "label": "replace-as-keep-native-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-as-keep-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-as-keep-native/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "replace-as-keep-native-O2-run",
+      "argv": [
+        "$RUNS/replace-as-keep-native/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n"
+    },
+    {
+      "label": "replace-as-keep-native-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-as-keep-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-as-keep-native/sanitized"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "replace-as-keep-native-sanitized-run",
+      "argv": [
+        "$RUNS/replace-as-keep-native/sanitized"
+      ],
+      "exit_code": 0,
+      "stdout": "1 1 2 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n"
+    },
+    {
+      "label": "replace-as-keep-reference-query",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/replace-as-keep-reference/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"observe_open\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"outcome\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"observe_release\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"refused\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"observe_primary\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"ScriptFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"ScriptPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "replace-as-keep-reference-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/replace-as-keep-reference/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "replace-as-keep-reference-run",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/replace-as-keep-reference/emitted.vive",
+        "surface_export"
+      ],
+      "exit_code": 0,
+      "stdout": "1 1 2 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 0 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n"
+    },
+    {
+      "label": "keep-as-replace-native-query",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/keep-as-replace-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"SocketPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "keep-as-replace-native-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/keep-as-replace-native/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 21 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "keep-as-replace-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/keep-as-replace-native/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/keep-as-replace-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 30224,
+      "stderr": ""
+    },
+    {
+      "label": "keep-as-replace-native-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-as-replace-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-as-replace-native/O0"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "keep-as-replace-native-O0-run",
+      "argv": [
+        "$RUNS/keep-as-replace-native/O0"
+      ],
+      "exit_code": 0,
+      "stdout": "1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n"
+    },
+    {
+      "label": "keep-as-replace-native-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-as-replace-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-as-replace-native/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "keep-as-replace-native-O2-run",
+      "argv": [
+        "$RUNS/keep-as-replace-native/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n"
+    },
+    {
+      "label": "keep-as-replace-native-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-as-replace-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-as-replace-native/sanitized"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "keep-as-replace-native-sanitized-run",
+      "argv": [
+        "$RUNS/keep-as-replace-native/sanitized"
+      ],
+      "exit_code": 0,
+      "stdout": "1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 3 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 -1 0 3 0\n0 1 7 11 3 -1 0 3 0\n"
+    },
+    {
+      "label": "keep-as-replace-reference-query",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/keep-as-replace-reference/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"observe_open\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"outcome\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"observe_release\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"identity\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"refused\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"observe_primary\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"ScriptFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"ScriptPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "keep-as-replace-reference-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/keep-as-replace-reference/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "keep-as-replace-reference-run",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/keep-as-replace-reference/emitted.vive",
+        "surface_export"
+      ],
+      "exit_code": 0,
+      "stdout": "1 1 3 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused\n1 1 3 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused\n",
+      "stderr": "",
+      "stdin": "0 1 7 11 1 none\n0 1 7 11 3 none\n"
+    }
+  ],
+  "runs": [
+    {
+      "intended": "replace",
+      "authored": "keep",
+      "receiver": "native",
+      "mode": "O0",
+      "cases": [
+        "both-finalizers-refuse-last-wins",
+        "zero-primary-cleanup-refuses"
+      ],
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 2,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ],
+      "intended_observations": [
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ]
+    },
+    {
+      "intended": "replace",
+      "authored": "keep",
+      "receiver": "native",
+      "mode": "O2",
+      "cases": [
+        "both-finalizers-refuse-last-wins",
+        "zero-primary-cleanup-refuses"
+      ],
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 2,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ],
+      "intended_observations": [
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ]
+    },
+    {
+      "intended": "replace",
+      "authored": "keep",
+      "receiver": "native",
+      "mode": "sanitized",
+      "cases": [
+        "both-finalizers-refuse-last-wins",
+        "zero-primary-cleanup-refuses"
+      ],
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 2,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ],
+      "intended_observations": [
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ]
+    },
+    {
+      "intended": "replace",
+      "authored": "keep",
+      "receiver": "reference",
+      "mode": "scripted",
+      "cases": [
+        "both-finalizers-refuse-last-wins",
+        "zero-primary-cleanup-refuses"
+      ],
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 2,
+          "allocation_attempts": 2,
+          "held_bytes": 0,
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_attempts": 2,
+          "held_bytes": 0,
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ],
+      "intended_observations": [
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_attempts": 2,
+          "held_bytes": 0,
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_attempts": 2,
+          "held_bytes": 0,
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ]
+    },
+    {
+      "intended": "keep",
+      "authored": "replace",
+      "receiver": "native",
+      "mode": "O0",
+      "cases": [
+        "both-finalizers-refuse-last-wins",
+        "zero-primary-cleanup-refuses"
+      ],
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ],
+      "intended_observations": [
+        {
+          "kind": "err",
+          "payload": 2,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ]
+    },
+    {
+      "intended": "keep",
+      "authored": "replace",
+      "receiver": "native",
+      "mode": "O2",
+      "cases": [
+        "both-finalizers-refuse-last-wins",
+        "zero-primary-cleanup-refuses"
+      ],
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ],
+      "intended_observations": [
+        {
+          "kind": "err",
+          "payload": 2,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ]
+    },
+    {
+      "intended": "keep",
+      "authored": "replace",
+      "receiver": "native",
+      "mode": "sanitized",
+      "cases": [
+        "both-finalizers-refuse-last-wins",
+        "zero-primary-cleanup-refuses"
+      ],
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ],
+      "intended_observations": [
+        {
+          "kind": "err",
+          "payload": 2,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ]
+    },
+    {
+      "intended": "keep",
+      "authored": "replace",
+      "receiver": "reference",
+      "mode": "scripted",
+      "cases": [
+        "both-finalizers-refuse-last-wins",
+        "zero-primary-cleanup-refuses"
+      ],
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_attempts": 2,
+          "held_bytes": 0,
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 3,
+          "allocation_attempts": 2,
+          "held_bytes": 0,
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ],
+      "intended_observations": [
+        {
+          "kind": "err",
+          "payload": 2,
+          "allocation_attempts": 2,
+          "held_bytes": 0,
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:2",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        },
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_attempts": 2,
+          "held_bytes": 0,
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "primary:0",
+            "release:2:11:refused",
+            "release:1:7:refused"
+          ]
+        }
+      ]
+    }
+  ],
+  "native_observations": 12,
+  "reference_observations": 4
+}

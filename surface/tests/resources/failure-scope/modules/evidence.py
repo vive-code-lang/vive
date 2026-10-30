@@ -107,3 +107,40 @@ def validate(record):
         for mapping in row['mappings']:
             lines=row['source_files'][mapping['source']].splitlines()
             assert 0<mapping['line']<=len(lines) and 0<mapping['column']<=len(lines[mapping['line']-1])
+
+
+def validate_controls(record):
+    contract=json.loads((HERE/'cases.json').read_text())['admitted_mutation_controls']
+    assert record['status']=='passed' and record['source_dirty'] is False
+    for key in ('source_revision','core_tools_built_from'):assert re.fullmatch('[0-9a-f]{40}',record[key])
+    receipts=standalone.receipts(record)
+    assert all(c['exit_code']==0 and not c['stderr'] for c in receipts.values())
+    policies,_=scopes.corpus();seen=set();totals={'native':0,'reference':0}
+    for row in record['runs']:
+        intended,authored=row['intended'],row['authored']
+        assert {'intended':intended,'authored':authored} in contract['policies']
+        assert row['cases']==contract['cases']
+        cases={p:{c['id']:c for c in policies[p]} for p in (intended,authored)}
+        kind,mode=row['receiver'],row['mode'];assert kind in totals
+        def observed(policy):
+            return [cases[policy][name]['expected'] if kind=='native' else
+                    reference.expected_reference(cases[policy][name]) for name in row['cases']]
+        assert row['observations']==observed(authored)
+        assert row['intended_observations']==observed(intended)
+        assert all(a!=b for a,b in zip(row['observations'],row['intended_observations']))
+        prefix=intended+'-as-'+authored+'-'+kind
+        assert receipts[prefix+'-admit']['argv'][1]=='check'
+        if kind=='native':
+            assert mode in native.MODES
+            assert receipts[prefix+'-'+mode+'-build']['argv'][:2+len(native.MODES[mode])]==[
+                'clang-18','-std=c11',*native.MODES[mode]]
+            actual=[native.decode(line) for line in receipts[prefix+'-'+mode+'-run']['stdout'].splitlines()]
+        else:
+            assert mode=='scripted'
+            actual=[reference.decode_reference(line) for line in receipts[prefix+'-run']['stdout'].splitlines()]
+        assert actual==row['observations']
+        key=(intended,authored,kind,mode);assert key not in seen;seen.add(key)
+        totals[kind]+=len(actual)
+    assert seen=={(m['intended'],m['authored'],kind,mode) for m in contract['policies']
+        for kind,modes in [('native',native.MODES),('reference',['scripted'])] for mode in modes}
+    for kind in totals:assert totals[kind]==record[kind+'_observations']==contract['expected_'+kind+'_observations']

@@ -34,5 +34,18 @@ class ModuleScopeEvidence(unittest.TestCase):
             with self.subTest(mutation=mutation),self.assertRaises((AssertionError,IndexError)):
                 evidence.validate(data)
 
+    def test_admitted_wrong_policies_are_detected_by_independent_behavior(self):
+        data=json.loads((ROOT/'docs/research/results/module-failure-scopes/wrong-policies.json').read_text())
+        evidence.validate_controls(data)
+        for mutation in ('missing','same','hidden-error','weakened-sanitizer'):
+            changed=deepcopy(data)
+            if mutation=='missing':changed['runs'].pop()
+            elif mutation=='same':changed['runs'][0]['authored']=changed['runs'][0]['intended']
+            elif mutation=='hidden-error':changed['runs'][0]['intended_observations']=changed['runs'][0]['observations']
+            else:
+                row=next(c for c in changed['commands'] if c['label'].endswith('-sanitized-build'))
+                row['argv'].remove('-fno-sanitize-recover=all')
+            with self.subTest(mutation=mutation),self.assertRaises(AssertionError):evidence.validate_controls(changed)
+
 
 if __name__=='__main__':unittest.main()
