@@ -1,0 +1,24 @@
+import storage
+resource Lease handle:word
+private foreign trusted nounwind proc fd_open c terminal_open in request:word handle?:word code?:word ok handle err code
+private foreign trusted nounwind proc fd_close c terminal_close in handle:word code?:word ok code err code
+
+proc acquire in tag:word owner?:Lease data?:word ok tag owner err tag data
+  locals input:word descriptor:word
+  set input tag
+  call fd_open input descriptor data -> acquired refused
+acquired:
+  pack owner descriptor
+  return ok
+refused:
+  return err
+end
+
+proc close_it in owner:Lease data?:word ok data err data
+  locals descriptor:word
+  unpack owner descriptor
+  call fd_close descriptor data else refused
+  return ok
+refused:
+  return err
+end
