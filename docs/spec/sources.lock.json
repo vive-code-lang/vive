@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "cddd12e5153a226f1e844c3586784954c73dcfbc",
+  "reviewed_commit": "ca6bcb3332a262cea9065c899b49c2e40b8e6338",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1376,7 +1376,64 @@
     },
     {
       "path": "core/bench/utf8-mutate/PackedCopy.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word_equal.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word-equal-float.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word-equal-loan.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/WordEqual.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/literal.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/literal-wrong-owner.vive"
+    },
+    {
+      "path": "core/Vive/Values/Check/Flow.lean"
+    },
+    {
+      "path": "core/Vive/Values/Check/Operands.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/RecordValidation.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/RecordReplay.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/RecordValidation.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/TerminalWords.lean"
+    },
+    {
+      "path": "core/Vive/Values/RecordAddressBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/RecordValidationBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/RecordReplayBounds.lean"
+    },
+    {
+      "path": "core/bench/concurrency/joined-bytes/fill.vive"
+    },
+    {
+      "path": "core/bench/optimizer/byte-equality/cases.vive"
+    },
+    {
+      "path": "core/Vive/ControlFlow/LoopEntry.lean"
     }
   ],
-  "review_reason": "Reviewed quoted u8 table expansion, width and entry limits, and native FFmpeg format selection against both upstream releases."
+  "review_reason": "Reviewed the merged checked storage and quoted-u8 table parser. The Core and Surface records retain joined incoming byte loans, closed-call refusal, word-slice equality, record lowering, public table listings and quoted byte expansion. Existing independent compiler and adapter qualifications remain at their source revisions."
 }

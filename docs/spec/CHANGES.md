@@ -2,6 +2,10 @@
 
 ## 0.1-draft.70 - contract revision 73
 
+Typed storage now distinguishes a direct callee with no ordinary refusal from a call that can fail byte-window preflight. A scoped worker can borrow a compatible incoming byte view until the join. Whole mobile captures and Surface’s independent task syntax retain their existing rules. Vive records the original cursor and terminal observations used by borrowed Rust record scans and the operand bounds used for narrower stored minima.
+
+Core compares two initialized shared word slices without consuming either loan. The UTF-8 library uses this operation for aligned, complete words in literal prefix and suffix comparisons. Leading and trailing bytes remain bounded by the original string views. The Surface scalar connector is unchanged. [Core rule](../../core/spec/SPEC.md#shared-word-slice-equality) · [Checked word comparison](../../core/bench/utf8-mutate/word_equal.vive)
+
 A joined procedure may now take a literal or repeat a scalar actual when both worker calls preserve the corresponding formals. Thread-start refusal leaves the caller frame untouched. The worker mobility and disjoint-argument rules still apply.
 
 Core storage can now lend two disjoint mutable ranges of a buffer or a live child. The four endpoints are checked before either child is granted. The original parent and earlier edits survive both outcomes. The Surface reference records the lowering obligations; the scalar connector has no new spelling. The indexed row views use the same scoped loans for the full-row region and remainder. Width-typed vectors flatten by transferring their private contiguous backing. [Core rule](../../core/spec/SPEC.md#validity-and-references)
@@ -1397,6 +1401,12 @@ Interface review at `60c75510fa5b59c96da9db4201f73821d02bd9f0`: Review the owned
 
 Interface review at `afdf101e059afcedc7ff604d3640c41683e862cd`: Review the initialized word prefix, fallible capacity growth, and typed aligned or shifted copies of owned byte ranges.
 
+Interface review at `3f3cbb85da313c48d7b0f742b6201354c1f98afd`: Review the shared word-slice comparison, its unchanged loans and allocator frame, typed UTF-8 split and literal matching, and checked negative and native fixtures.
+
 Interface review at `1046e9e7845b4bb8222ce5a81076ceee05cf9578`: Review nativeC public literal and computed table listings, existing private-table visibility, unsigned widths and whole-output initializer refusal. Surface scalar-0 lowering and existing ABI remain compatible.
 
+Interface review at `2666e185ff73583bdf90098a5c7dfcc8c2cc2b3c`: Reviewed direct closed-callee custody, fault versus ordinary or preflight refusal, joined incoming byte reborrows, bounded stored minima, final-record observations and the preserved parser/operand interfaces. Surface retains its existing source grammar and connector scope.
+
 Interface review at `cddd12e5153a226f1e844c3586784954c73dcfbc`: Reviewed quoted u8 table expansion, width and entry limits, and native FFmpeg format selection against both upstream releases.
+
+Interface review at `ca6bcb3332a262cea9065c899b49c2e40b8e6338`: Reviewed the merged checked storage and quoted-u8 table parser. The Core and Surface records retain joined incoming byte loans, closed-call refusal, word-slice equality, record lowering, public table listings and quoted byte expansion. Existing independent compiler and adapter qualifications remain at their source revisions.
