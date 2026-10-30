@@ -21,17 +21,522 @@
  enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
 --- a/libavformat/rawenc.c
 +++ b/libavformat/rawenc.c
-@@ -29,4 +29,7 @@
+@@ -29,4 +29,15 @@
  #include "mux.h"
  
++#define RAW_SINGLE_DEFAULT (FF_OFMT_FLAG_MAX_ONE_OF_EACH | FF_OFMT_FLAG_ONLY_DEFAULT_CODECS)
 +#if CONFIG_LIBVIVE_RAWENC
 +#include "rawenc_vive.h"
++#include "vive_raw_fields.h"
++#define RAW_MUXER_FIELDS(name, audio, video, streams) VIVE_RAW_##name
 +#else
++#define RAW_MUXER_FIELDS(name, audio, video, streams) \
++    .p.audio_codec = (audio), .p.video_codec = (video), .p.subtitle_codec = AV_CODEC_ID_NONE, \
++    .p.flags = AVFMT_NOTIMESTAMPS, .flags_internal = (streams)
++#endif
++#if !CONFIG_LIBVIVE_RAWENC
  int ff_raw_write_packet(AVFormatContext *s, AVPacket *pkt)
  {
-@@ -34,4 +37,5 @@
+@@ -34,4 +45,5 @@
      return 0;
  }
 +#endif
  
  /* Note: Do not forget to add new entries to the Makefile as well. */
+@@ -43,11 +55,6 @@
+     .p.mime_type       = "audio/x-ac3",
+     .p.extensions      = "ac3",
+-    .p.audio_codec     = AV_CODEC_ID_AC3,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(ac3, AV_CODEC_ID_AC3, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -77,12 +84,7 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("CRI ADX"),
+     .p.extensions      = "adx",
+-    .p.audio_codec     = AV_CODEC_ID_ADPCM_ADX,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
++    RAW_MUXER_FIELDS(adx, AV_CODEC_ID_ADPCM_ADX, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
+     .write_packet      = ff_raw_write_packet,
+     .write_trailer     = adx_write_trailer,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
+ };
+ #endif
+@@ -93,11 +95,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw aptX (Audio Processing Technology for Bluetooth)"),
+     .p.extensions      = "aptx",
+-    .p.audio_codec     = AV_CODEC_ID_APTX,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(aptx, AV_CODEC_ID_APTX, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -108,11 +105,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw aptX HD (Audio Processing Technology for Bluetooth)"),
+     .p.extensions      = "aptxhd",
+-    .p.audio_codec     = AV_CODEC_ID_APTX_HD,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(aptx_hd, AV_CODEC_ID_APTX_HD, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -123,11 +115,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw AVS2-P2/IEEE1857.4 video"),
+     .p.extensions      = "avs,avs2",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_AVS2,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(avs2, AV_CODEC_ID_NONE, AV_CODEC_ID_AVS2, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -138,11 +125,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("AVS3-P2/IEEE1857.10"),
+     .p.extensions      = "avs3",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_AVS3,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(avs3, AV_CODEC_ID_NONE, AV_CODEC_ID_AVS3, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -154,11 +136,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw Chinese AVS (Audio Video Standard) video"),
+     .p.extensions      = "cavs",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_CAVS,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(cavsvideo, AV_CODEC_ID_NONE, AV_CODEC_ID_CAVS, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -168,11 +145,6 @@
+     .p.name            = "codec2raw",
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw codec2 muxer"),
+-    .p.audio_codec     = AV_CODEC_ID_CODEC2,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(codec2raw, AV_CODEC_ID_CODEC2, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -194,5 +166,5 @@
+     .init              = force_one_stream,
+     .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(data, AV_CODEC_ID_NONE, AV_CODEC_ID_NONE, 0),
+ };
+ #endif
+@@ -203,11 +175,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw DFPWM1a"),
+     .p.extensions      = "dfpwm",
+-    .p.audio_codec     = AV_CODEC_ID_DFPWM,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(dfpwm, AV_CODEC_ID_DFPWM, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -218,11 +185,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw Dirac"),
+     .p.extensions      = "drc,vc2",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_DIRAC,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(dirac, AV_CODEC_ID_NONE, AV_CODEC_ID_DIRAC, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -233,11 +195,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw DNxHD (SMPTE VC-3)"),
+     .p.extensions      = "dnxhd,dnxhr",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_DNXHD,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(dnxhd, AV_CODEC_ID_NONE, AV_CODEC_ID_DNXHD, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -249,11 +206,6 @@
+     .p.mime_type       = "audio/x-dca",
+     .p.extensions      = "dts",
+-    .p.audio_codec     = AV_CODEC_ID_DTS,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(dts, AV_CODEC_ID_DTS, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -265,11 +217,6 @@
+     .p.mime_type       = "audio/x-eac3",
+     .p.extensions      = "eac3,ec3",
+-    .p.audio_codec     = AV_CODEC_ID_EAC3,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(eac3, AV_CODEC_ID_EAC3, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -281,11 +228,6 @@
+     .p.mime_type       = "audio/G722",
+     .p.extensions      = "g722",
+-    .p.audio_codec     = AV_CODEC_ID_ADPCM_G722,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(g722, AV_CODEC_ID_ADPCM_G722, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -297,11 +239,6 @@
+     .p.mime_type       = "audio/g723",
+     .p.extensions      = "tco,rco",
+-    .p.audio_codec     = AV_CODEC_ID_G723_1,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(g723_1, AV_CODEC_ID_G723_1, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -311,11 +248,6 @@
+     .p.name            = "g726",
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw big-endian G.726 (\"left-justified\")"),
+-    .p.audio_codec     = AV_CODEC_ID_ADPCM_G726,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(g726, AV_CODEC_ID_ADPCM_G726, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -325,11 +257,6 @@
+     .p.name            = "g726le",
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw little-endian G.726 (\"right-justified\")"),
+-    .p.audio_codec     = AV_CODEC_ID_ADPCM_G726LE,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(g726le, AV_CODEC_ID_ADPCM_G726LE, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -341,11 +268,6 @@
+     .p.mime_type       = "audio/x-gsm",
+     .p.extensions      = "gsm",
+-    .p.audio_codec     = AV_CODEC_ID_GSM,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(gsm, AV_CODEC_ID_GSM, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -357,11 +279,6 @@
+     .p.mime_type       = "video/x-h261",
+     .p.extensions      = "h261",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_H261,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(h261, AV_CODEC_ID_NONE, AV_CODEC_ID_H261, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -373,11 +290,6 @@
+     .p.mime_type       = "video/x-h263",
+     .p.extensions      = "h263",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_H263,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(h263, AV_CODEC_ID_NONE, AV_CODEC_ID_H263, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -397,12 +309,7 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw H.264 video"),
+     .p.extensions      = "h264,264",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_H264,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
++    RAW_MUXER_FIELDS(h264, AV_CODEC_ID_NONE, AV_CODEC_ID_H264, RAW_SINGLE_DEFAULT),
+     .write_packet      = ff_raw_write_packet,
+     .check_bitstream   = h264_check_bitstream,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
+ };
+ #endif
+@@ -422,12 +329,7 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw H.266/VVC video"),
+     .p.extensions      = "vvc,h266,266",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_VVC,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
++    RAW_MUXER_FIELDS(vvc, AV_CODEC_ID_NONE, AV_CODEC_ID_VVC, RAW_SINGLE_DEFAULT),
+     .write_packet      = ff_raw_write_packet,
+     .check_bitstream   = vvc_check_bitstream,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
+ };
+ #endif
+@@ -447,12 +349,7 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw HEVC video"),
+     .p.extensions      = "hevc,h265,265",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_HEVC,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
++    RAW_MUXER_FIELDS(hevc, AV_CODEC_ID_NONE, AV_CODEC_ID_HEVC, RAW_SINGLE_DEFAULT),
+     .write_packet      = ff_raw_write_packet,
+     .check_bitstream   = hevc_check_bitstream,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
+ };
+ #endif
+@@ -463,11 +360,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw EVC video"),
+     .p.extensions      = "evc",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_EVC,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(evc, AV_CODEC_ID_NONE, AV_CODEC_ID_EVC, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -478,11 +370,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw MPEG-4 video"),
+     .p.extensions      = "m4v",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_MPEG4,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(m4v, AV_CODEC_ID_NONE, AV_CODEC_ID_MPEG4, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -494,11 +381,6 @@
+     .p.mime_type       = "video/x-mjpeg",
+     .p.extensions      = "mjpg,mjpeg",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_MJPEG,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(mjpeg, AV_CODEC_ID_NONE, AV_CODEC_ID_MJPEG, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -509,11 +391,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw MLP"),
+     .p.extensions      = "mlp",
+-    .p.audio_codec     = AV_CODEC_ID_MLP,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(mlp, AV_CODEC_ID_MLP, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -525,11 +402,6 @@
+     .p.mime_type       = "audio/mpeg",
+     .p.extensions      = "mp2,m2a,mpa",
+-    .p.audio_codec     = AV_CODEC_ID_MP2,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(mp2, AV_CODEC_ID_MP2, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -541,11 +413,6 @@
+     .p.mime_type       = "video/mpeg",
+     .p.extensions      = "mpg,mpeg,m1v",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_MPEG1VIDEO,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(mpeg1video, AV_CODEC_ID_NONE, AV_CODEC_ID_MPEG1VIDEO, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -556,11 +423,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw MPEG-2 video"),
+     .p.extensions      = "m2v",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_MPEG2VIDEO,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(mpeg2video, AV_CODEC_ID_NONE, AV_CODEC_ID_MPEG2VIDEO, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -577,12 +439,7 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("AV1 low overhead OBU"),
+     .p.extensions      = "obu",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_AV1,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
++    RAW_MUXER_FIELDS(obu, AV_CODEC_ID_NONE, AV_CODEC_ID_AV1, RAW_SINGLE_DEFAULT),
+     .write_packet      = ff_raw_write_packet,
+     .check_bitstream   = obu_check_bitstream,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
+ };
+ #endif
+@@ -593,9 +450,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw video"),
+     .p.extensions      = "yuv,rgb",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_RAWVIDEO,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(rawvideo, AV_CODEC_ID_NONE, AV_CODEC_ID_RAWVIDEO, 0),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -607,11 +461,6 @@
+     .p.mime_type       = "audio/x-sbc",
+     .p.extensions      = "sbc,msbc",
+-    .p.audio_codec     = AV_CODEC_ID_SBC,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(sbc, AV_CODEC_ID_SBC, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -622,11 +471,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw TrueHD"),
+     .p.extensions      = "thd",
+-    .p.audio_codec     = AV_CODEC_ID_TRUEHD,
+-    .p.video_codec     = AV_CODEC_ID_NONE,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    RAW_MUXER_FIELDS(truehd, AV_CODEC_ID_TRUEHD, AV_CODEC_ID_NONE, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
+@@ -637,11 +481,6 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw VC-1 video"),
+     .p.extensions      = "vc1",
+-    .p.audio_codec     = AV_CODEC_ID_NONE,
+-    .p.video_codec     = AV_CODEC_ID_VC1,
+-    .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH |
+-                         FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
+-};
+-#endif
++    RAW_MUXER_FIELDS(vc1, AV_CODEC_ID_NONE, AV_CODEC_ID_VC1, RAW_SINGLE_DEFAULT),
++    .write_packet      = ff_raw_write_packet,
++};
++#endif

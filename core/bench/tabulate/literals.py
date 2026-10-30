@@ -60,6 +60,7 @@ def check(bins):
         d = Path(temp)
         src, lib = d / "client.vive", d / "data.vive"
         lib.write_text("import storage\nprivate table hidden u8\n  7\nend\n")
+        assert not subprocess.check_output([bins / "nativeC", "tables", lib], text=True).strip()
         invalid(bins, src, "import storage\nimport data.vive\n" + wrapper("hidden"), 4, "is private")
         for width, spelling, packed in [
             (8, r'be"\0"', 0),
@@ -69,6 +70,8 @@ def check(bins):
         ]:
             high = (1 << width) - 1
             lib.write_text(f"import storage\ntable values u{width}\n  7 0x0  # a valid zero\n  0X{high:X} {spelling}\nend\n")
+            row = subprocess.check_output([bins / "nativeC", "tables", lib], text=True).split()
+            assert row == ["values", str(width), "7", "0", str(high), str(packed)]
             lookup, recover = f"lookup{width}", f"recover{width}"
             src.write_text("import storage\nimport data.vive\n" + wrapper("values", lookup) +
                            wrapper("values", recover, True))

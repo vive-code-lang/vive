@@ -10,9 +10,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 from avutil.rational.build import recipe
 from upstream.avclient import client_link
+from upstream.registration import write_table_initializers
 
 
-def library(out, core, cc, source=None):
+DEFAULT_CODEC_CONTROLS = {"default-codec": ("rawvideo", 13), "h261-default": ("h261", 3),
+                          "mjpeg-default": ("mjpeg", 7)}
+
+
+def library(out, core, cc, source=None, registration=None):
     out.mkdir(parents=True, exist_ok=True)
     for name in ("vive_rawenc.h", "rawenc_vive.h"):
         shutil.copyfile(HERE / name, out / name)
@@ -20,6 +25,9 @@ def library(out, core, cc, source=None):
     names = ("rawenc_packet", "rawenc_write_range")
     exports = [arg for name in names for arg in (name, "vive_" + name)]
     native = core / ".lake/build/bin/nativeC"
+    write_table_initializers(out / "vive_raw_fields.h", native, registration or HERE / "registration.vive",
+                             "VIVE_RAW_", 32, ("p.audio_codec", "p.video_codec", "p.subtitle_codec",
+                                               "p.flags", "flags_internal"))
     subprocess.run([native, "export-many", module, out, *exports,
                     "--trust-foreign-module", module], check=True,
                    env=os.environ | {"VIVE_STDLIB": str(core / "std")})
@@ -34,7 +42,7 @@ def library(out, core, cc, source=None):
     return archive
 
 
-def programs(stock, out, core, cc):
+def programs(stock, out, core, cc, registration=None):
     stock_cli = out / "stock/ffmpeg"
     stock_cli.parent.mkdir(parents=True, exist_ok=True)
     if not stock_cli.exists():
@@ -55,7 +63,7 @@ def programs(stock, out, core, cc):
 
     link(packet, out / "packets-stock")
     link(wrapper, out / "avs3-wrap")
-    lib = library(out / "link", core, cc)
+    lib = library(out / "link", core, cc, registration=registration)
     src = (stock / "src").resolve()
     overlay = out / "source"
     unit = Path("libavformat/rawenc.c")
@@ -93,7 +101,7 @@ def programs(stock, out, core, cc):
     if text.count(old) != 1:
         raise ValueError("could not locate the packet transfer in the checked writer")
     source.write_text(text.replace(old, new))
-    control = library(source.parent, core, cc, source)
+    control = library(source.parent, core, cc, source, registration)
     link(original, out / "ffmpeg-control", [format_lib, control])
     link(packet, out / "packets-control", [format_lib, control])
     subprocess.run([cc, "-std=c11", "-O2", "-I", out / "link", HERE / "range.c", lib,
@@ -107,8 +115,17 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--stock-build", type=Path)
     p.add_argument("--cc", default=os.environ.get("CC", "cc"))
+    p.add_argument("--control", choices=DEFAULT_CODEC_CONTROLS)
     args = p.parse_args()
+    registration = None
+    if args.control:
+        args.out.mkdir(parents=True, exist_ok=True)
+        registration = args.out / "registration.vive"
+        source = (HERE / "registration.vive").read_text()
+        name, codec = DEFAULT_CODEC_CONTROLS[args.control]
+        prefix = f"table {name} u32\n  0 "
+        registration.write_text(source.replace(f"{prefix}{codec} ", f"{prefix}33 "))
     if args.stock_build:
-        programs(args.stock_build.resolve(), args.out.resolve(), args.core.resolve(), args.cc)
+        programs(args.stock_build.resolve(), args.out.resolve(), args.core.resolve(), args.cc, registration)
     else:
-        library(args.out.resolve(), args.core.resolve(), args.cc)
+        library(args.out.resolve(), args.core.resolve(), args.cc, registration=registration)

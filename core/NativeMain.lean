@@ -2,6 +2,7 @@ import Vive.SourceFiles
 import Vive.Native
 import Vive.LowLevelRun
 import Vive.Values.CLI.LocalExports
+import Vive.Values.CLI.TableExports
 
 open Vive
 
@@ -51,6 +52,9 @@ def main : List String → IO UInt32
     let input ← Values.readInput path
     if input.usesStorage then return ← Values.CLI.native input.texts
     process path input.texts fun p => do Native.emit p (← LowLevel.checkExecutable p)
+  | ["tables", path] => do
+    let input ← Values.readInput path
+    Values.CLI.withCheckedProgram input.texts Values.CLI.tableRows
   | "reference" :: path :: flags => do
     let input ← Values.readInput path
     if input.usesStorage then return ← Values.CLI.front "run" input.texts flags
@@ -58,4 +62,4 @@ def main : List String → IO UInt32
   | "export" :: path :: proc :: symbol :: flags => do
     withExports path flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol)
   | "export-many" :: path :: out :: args => exportMany path out args
-  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]"; return 2
+  | _ => do IO.eprintln "usage: nativeC FILE | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]"; return 2

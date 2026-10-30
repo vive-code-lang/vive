@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# FFmpeg 8.1.1 raw muxer registrations. Each row supplies the audio, video
+# and subtitle AVCodecIDs, public format flags and internal stream flags.
+# 0x80 is AVFMT_NOTIMESTAMPS. 0x0c limits streams to one of each default codec.
+
+table ac3 u32
+  86019 0 0 0x80 0x0c
+end
+
+table adx u32
+  69641 0 0 0x80 0x0c
+end
+
+table aptx u32
+  86101 0 0 0x80 0x0c
+end
+
+table aptx_hd u32
+  86102 0 0 0x80 0x0c
+end
+
+table avs2 u32
+  0 192 0 0x80 0x0c
+end
+
+table avs3 u32
+  0 194 0 0x80 0x0c
+end
+
+table cavsvideo u32
+  0 87 0 0x80 0x0c
+end
+
+table codec2raw u32
+  86083 0 0 0x80 0x0c
+end
+
+table data u32
+  0 0 0 0x80 0x00
+end
+
+table dfpwm u32
+  86112 0 0 0x80 0x0c
+end
+
+table dirac u32
+  0 116 0 0x80 0x0c
+end
+
+table dnxhd u32
+  0 99 0 0x80 0x0c
+end
+
+table dts u32
+  86020 0 0 0x80 0x0c
+end
+
+table eac3 u32
+  86056 0 0 0x80 0x0c
+end
+
+table g722 u32
+  69660 0 0 0x80 0x0c
+end
+
+table g723_1 u32
+  86068 0 0 0x80 0x0c
+end
+
+table g726 u32
+  69643 0 0 0x80 0x0c
+end
+
+table g726le u32
+  69667 0 0 0x80 0x0c
+end
+
+table gsm u32
+  86034 0 0 0x80 0x0c
+end
+
+table h261 u32
+  0 3 0 0x80 0x0c
+end
+
+table h263 u32
+  0 4 0 0x80 0x0c
+end
+
+table h264 u32
+  0 27 0 0x80 0x0c
+end
+
+table vvc u32
+  0 196 0 0x80 0x0c
+end
+
+table hevc u32
+  0 173 0 0x80 0x0c
+end
+
+table evc u32
+  0 266 0 0x80 0x0c
+end
+
+table m4v u32
+  0 12 0 0x80 0x0c
+end
+
+table mjpeg u32
+  0 7 0 0x80 0x0c
+end
+
+table mlp u32
+  86045 0 0 0x80 0x0c
+end
+
+table mp2 u32
+  86016 0 0 0x80 0x0c
+end
+
+table mpeg1video u32
+  0 1 0 0x80 0x0c
+end
+
+table mpeg2video u32
+  0 2 0 0x80 0x0c
+end
+
+table obu u32
+  0 225 0 0x80 0x0c
+end
+
+table rawvideo u32
+  0 13 0 0x80 0x00
+end
+
+table sbc u32
+  86103 0 0 0x80 0x0c
+end
+
+table truehd u32
+  86060 0 0 0x80 0x0c
+end
+
+table vc1 u32
+  0 70 0 0x80 0x0c
+end

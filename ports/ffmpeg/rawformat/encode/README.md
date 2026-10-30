@@ -1,6 +1,8 @@
 # Elementary output muxers
 
-FFmpeg 8.1.1 registers 35 elementary output formats whose sole format callback is `ff_raw_write_packet`. The checked Vive writer borrows the packet, admits its byte range and passes that range to one synchronous `avio_write`. A zero-length packet still reaches AVIO. The callback returns zero after the write. AVIO records sink errors for the public write or trailer to report. FFmpeg owns the muxer descriptors, codec payloads, timestamps, packet references, interleaving and I/O buffering. [Checked writer](write.vive) · [FFmpeg adapter](rawenc_vive.h)
+FFmpeg 8.1.1 registers 35 elementary output formats whose sole format callback is `ff_raw_write_packet`. The checked Vive writer borrows the packet, admits its byte range and passes that range to one synchronous `avio_write`. A zero-length packet still reaches AVIO. The callback returns zero after the write. AVIO records sink errors for the public write or trailer to report. Vive supplies the default audio, video and subtitle codecs, public flags and stream-admission flags for all 36 descriptors in `rawenc.c`. Each named `u32` row is checked and materialized by one `nativeC tables` invocation at build time. FFmpeg owns the descriptor layout, codec payloads, timestamps, packet references, interleaving and I/O buffering. [Checked writer](write.vive) · [FFmpeg adapter](rawenc_vive.h)
+
+The `--control default-codec`, `--control h261-default` and `--control mjpeg-default` builds each change one format’s preferred encoder to FFV1. Supply their directories to `roles/grade.py` with `--default-codec-build`, `--h261-default-build` or `--mjpeg-default-build` to compare implicit encoding against explicit FFV1.
 
 ## Build
 
