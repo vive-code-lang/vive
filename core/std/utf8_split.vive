@@ -2,26 +2,26 @@ import utf8_search.vive
 
 # Hay is the unconsumed view. A fresh empty separator matches its edge;
 # later empty separators advance by one scalar. State 2 is fused.
-private record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width:word single:word reverse:word kind:word remaining:word state:word
+private record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width:word key:word reverse:word kind:word remaining:word state:word
 
 private proc open_split in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat val backward:word val policy:word val limit:word iter?:Utf8Split@text&pat ok = iter err =
-  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word single:word reverse:word kind:word remaining:word state:word
+  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word key:word reverse:word kind:word remaining:word state:word
   call utf8_str_len text view size ?
+  le limit 1 -> unsplit compile
+unsplit:
   call utf8_str_len pat needle width ?
-  eq width 1 -> octet other
-octet:
-  call utf8_str_byte pat needle 0 single ?
-  jump open
-other:
-  set single 0
-open:
+  set key 0
+  jump borrow
+compile:
+  call utf8_str_pattern_key pat needle width key ?
+borrow:
   call utf8_str_get text view 0 size hay ?
   call utf8_str_get pat needle 0 width pattern else held
   set reverse backward
   set kind policy
   set remaining limit
   set state 0
-  pack iter hay pattern width single reverse kind remaining state
+  pack iter hay pattern width key reverse kind remaining state
   return ok
 held:
   drop hay
@@ -66,8 +66,8 @@ proc utf8_str_split_inclusive in text:ref<Utf8String> view:Utf8Str@text pat:ref<
 end
 
 proc utf8_split_next in text:ref<Utf8String> pat:ref<Utf8String> iter:Utf8Split@text&pat item?:Utf8Str@text ok = item err =
-  locals hay:Utf8Str@text pattern:Utf8Str@pat width:word single:word reverse:word kind:word remaining:word state:word size:word at:word after:word edge:word
-  unpack iter hay pattern width single reverse kind remaining state
+  locals hay:Utf8Str@text pattern:Utf8Str@pat width:word key:word reverse:word kind:word remaining:word state:word size:word at:word after:word edge:word
+  unpack iter hay pattern width key reverse kind remaining state
 next:
   eq state 2 -> exhausted limit
 limit:
@@ -86,9 +86,18 @@ first:
 step:
   call utf8_str_step_boundary text hay edge reverse at -> matched tail
 nonempty:
-  eq width 1 -> octet literal
+  eq width 1 -> octet short
 octet:
-  call utf8_str_find_edge_byte text hay single reverse at -> matched tail
+  call utf8_str_take_ascii_segment text hay key reverse kind at item -> ascii tail
+ascii:
+  add after at 1
+  jump placed
+short:
+  lt width 3 -> literal bounded
+bounded:
+  le width 8 -> probe literal
+probe:
+  call utf8_str_short_edge text hay width key reverse at -> matched literal
 literal:
   eq reverse 0 -> forward backward
 forward:
@@ -98,6 +107,7 @@ backward:
 matched:
   add after at width
   call utf8_str_take_split text hay at after reverse kind item else exhausted
+placed:
   eq reverse 0 -> emit reverse_match
 reverse_match:
   eq kind 1 -> reverse_terminator emit
@@ -129,10 +139,10 @@ final:
   call utf8_str_get text hay 0 size item else exhausted
   set state 2
 ready:
-  pack iter hay pattern width single reverse kind remaining state
+  pack iter hay pattern width key reverse kind remaining state
   return ok
 exhausted:
   set state 2
-  pack iter hay pattern width single reverse kind remaining state
+  pack iter hay pattern width key reverse kind remaining state
   return err
 end

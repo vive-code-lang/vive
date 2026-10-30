@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "82dfc33202fe54e93eea9f3974e4189d3e99a98a",
+  "reviewed_commit": "0d0e76f897ebfd3aa420340aab78e0df49579da6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1507,6 +1507,9 @@
       "path": "core/Vive/Values/Optimize/BytePredicates.lean"
     },
     {
+      "path": "core/Vive/Values/ExclusiveSlices/Lines.lean"
+    },
+    {
       "path": "core/std/utf8_split.vive"
     },
     {
@@ -1526,7 +1529,10 @@
     },
     {
       "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ShortPattern.lean"
     }
   ],
-  "review_reason": "The borrowed byte scanner keeps an existing first-equality search on its source path when a miss advances, including when a hit tests the byte again. The opposite equality edge remains eligible. The published word-span review, 501 source records, 180 fixtures and original timing issuers carry through."
+  "review_reason": "Register the ASCII scalar and adjacent packed-word proofs for short literal split and match iterators."
 }

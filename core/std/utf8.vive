@@ -508,6 +508,18 @@ drop_tail:
   return err
 end
 
+# The logical prefix contains at most eight live bytes, left aligned.
+proc utf8_string_prefix_word in text:ref<Utf8String> val from:word value?:word ok = value err =
+  locals bytes:ref<ByteVector>
+  ref.field bytes text encoded
+  call byte_vector_prefix_word bytes from value else held
+  drop bytes
+  return ok
+held:
+  drop bytes
+  return err
+end
+
 # Byte comparison can start inside a scalar without making a string view.
 # The pattern library exposes only results tied to valid original views.
 proc utf8_string_equal_bytes in text:ref<Utf8String> val start:word pattern:ref<Utf8String> val from:word val count:word equal?:word ok = equal err =
