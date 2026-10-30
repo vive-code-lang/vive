@@ -102,3 +102,9 @@ After merging Core's disposal-demand optimization `f8cba68e`, the separate
 [reconciliation](../../../../docs/research/results/provider-bound-edits/disposal-reconciliation.json)
 rechecks 64 retained resource/peer exports and finds byte-identical C. It does
 not relabel their older runtime receipts or prove general backend equivalence.
+
+The later [independent physical-file holdout](../physical-files/README.md) adds
+72 scripted Reference observations and 216 native calls at `99db18f3`, including
+144 real opens and closes with checked contents. It uses the normal emitter and
+actual provider-bound edits. Keep that physical evidence separate from the pure
+record fixture above and from the peer's earlier terminal-optimization review.
