@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2f342e31daba3517105e5716a06c772a11ed2f4b",
+  "reviewed_commit": "7f1edb362f24fc654aa6bbd1a6e4de3dcc3df68d",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1187,7 +1187,25 @@
     },
     {
       "path": "core/bench/static-methods/ordering.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-mutable-child-view.vive"
+    },
+    {
+      "path": "core/bench/slice-bound-sort/rejected/live-view.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-live-sibling-view.vive"
+    },
+    {
+      "path": "core/bench/slice-bound-sort/rejected/escape-view.vive"
+    },
+    {
+      "path": "core/std/slice_child_order.vive"
+    },
+    {
+      "path": "core/Vive/Values/ScalarInputs/Preservation.lean"
     }
   ],
-  "review_reason": "Reviewed the private Ordering result, structural and word constructors, external module boundary and migration of the slice comparator on the issued Core compiler."
+  "review_reason": "Reviewed the scoped child read-view lowering, root-backed loan lifetime, callback boundary and unchanged Surface scalar profile on the joined compiler and library source."
 }
