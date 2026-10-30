@@ -1,0 +1,13 @@
+{
+  "schema_version":1,
+  "status":"Postimplementation literal holdout, authored before executing the lazy-local alias receiver",
+  "dimensions":{"reuse":[2,2]},
+  "cases":[
+    {"entry":"reuse","inputs":[0,0],"ok":true,"words":[0,0],"fault":false},
+    {"entry":"reuse","inputs":[5,1],"ok":true,"words":[1,5],"fault":false},
+    {"entry":"reuse","inputs":[0,1],"ok":true,"words":[1,0],"fault":false},
+    {"entry":"reuse","inputs":[7,0],"ok":true,"words":[0,7],"fault":false},
+    {"entry":"reuse","inputs":[8,0],"ok":false,"words":[],"fault":false},
+    {"entry":"reuse","inputs":[0,2],"ok":false,"words":[],"fault":false}
+  ]
+}

@@ -17,8 +17,8 @@ def main():
     p.add_argument('--artifacts',required=True,type=Path)
     p.add_argument('--lake',required=True,type=Path)
     p.add_argument('--core-tools-built-from',required=True)
-    p.add_argument('--emitter',choices=('baseline','temporary'),default='baseline')
-    p.add_argument('--suite',choices=('loops','consumed-ok','consumed-err','consumed-both','singletons'),default='loops')
+    p.add_argument('--emitter',choices=('baseline','temporary','lazy','terminal'),default='baseline')
+    p.add_argument('--suite',choices=('loops','consumed-ok','consumed-err','consumed-both','singletons','lazy-locals','result-alias'),default='loops')
     args=p.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     assert pin==subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
@@ -38,7 +38,15 @@ def main():
     try:
         source_program=HERE/'program.vive'
         case_file=HERE/'cases.json';provider=HERE/'provider.vive';count=25
-        if args.suite.startswith('consumed-'):
+        if args.suite=='result-alias':
+            source_program=HERE/'lazy-locals/alias.vive'
+            case_file=source_program.with_name('alias-cases.json');count=6
+            report['oracle_freeze']='2a430402'
+        elif args.suite=='lazy-locals':
+            source_program=HERE/'lazy-locals/program.vive'
+            case_file=source_program.with_name('cases.json');count=15
+            report['oracle_freeze']='436628b4'
+        elif args.suite.startswith('consumed-'):
             source_program=HERE.parent/'libraries/writeback/program.vive'
             case_file=source_program.with_name('cases.json');count=32
             provider=HERE.parent/'libraries/consumed-words'/(args.suite.removeprefix('consumed-')+'.vive')
@@ -50,7 +58,7 @@ def main():
             report['oracle_freeze']='retained-preimplementation-singleton-corpus'
         corpus=json.loads(case_file.read_text());assert len(corpus['cases'])==count
         report['oracle_path']=str(case_file.relative_to(ROOT))
-        if args.suite!='loops':
+        if args.suite not in ('loops','lazy-locals','result-alias'):
             corpus['cases']=[dict(entry=c['entry'],inputs=c['inputs'],ok=c['expected']['status']=='returned',
                 words=c['expected'].get('words',[]),fault=False) for c in corpus['cases']]
         if args.suite=='singletons':
@@ -68,7 +76,8 @@ def main():
                         '--calls',strategy,'--output',source,'--core-library',provider,'--core-query','compiled','--lake',lake])
                 else:
                     run(label+'-emit',[sys.executable,HERE/'emit.py',source_program,'--entry',entry,'--calls',strategy,
-                        '--output',source,'--provider',provider,'--interface',interface])
+                        '--output',source,'--provider',provider,'--interface',interface,
+                        *(['--lazy-locals'] if args.emitter=='lazy' else ['--omit-scratch-drops'] if args.emitter=='terminal' else [])])
                 run(label+'-admit',[tools/'vive','check',source])
                 inputs=[','.join(map(str,c['inputs'])) for c in selected]
                 rows=[json.loads(line) for line in run(label+'-reference',[lake,'env','lean','--run',HERE.parent/'results/Reference.lean',source,'surface_export',*inputs]).splitlines()]

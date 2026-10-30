@@ -10,12 +10,14 @@ MODES=('O0','O2','sanitized')
 
 def corpus(suite):
     if suite=='loops':path=HERE/'cases.json'
+    elif suite=='lazy-locals':path=HERE/'lazy-locals/cases.json'
+    elif suite=='result-alias':path=HERE/'lazy-locals/alias-cases.json'
     elif suite=='singletons':path=HERE.parent/'libraries/singletons/cases.json'
     else:
         assert suite in ('consumed-ok','consumed-err','consumed-both')
         path=HERE.parent/'libraries/writeback/cases.json'
     data=json.loads(path.read_text())
-    if suite!='loops':
+    if suite not in ('loops','lazy-locals','result-alias'):
         data['cases']=[dict(entry=c['entry'],inputs=c['inputs'],ok=c['expected']['status']=='returned',
             words=c['expected'].get('words',[]),fault=False) for c in data['cases']]
     if suite=='singletons':data['dimensions']={entry:(1,2) for entry in ('none','finish','success_only','repeat')}
@@ -33,9 +35,9 @@ def validate_scalar(data):
     assert data['status']=='passed' and data['working_changes']==[]
     assert re.fullmatch('[0-9a-f]{40}',data['source_revision'])
     assert data['source_revision']==data['core_tools_built_from']
-    freeze='e80a1b94' if suite=='loops' else 'retained-preimplementation-singleton-corpus' if suite=='singletons' else 'a1f42e43'
+    freeze='2a430402' if suite=='result-alias' else '436628b4' if suite=='lazy-locals' else 'e80a1b94' if suite=='loops' else 'retained-preimplementation-singleton-corpus' if suite=='singletons' else 'a1f42e43'
     assert data['oracle_freeze']==freeze
-    assert data['emitter'] in ('baseline','temporary')
+    assert data['emitter'] in ('baseline','temporary','lazy','terminal')
     assert data['reference_observations']==2*len(cases['cases'])
     assert data['native_observations']==6*len(cases['cases'])
     rows=receipts(data)
@@ -53,6 +55,8 @@ def validate_scalar(data):
                 assert argv[1]=='$VIVE_ROOT/surface/tests/temporary-words/emit.py'
                 value=json.loads(emitted['stdout'])
                 assert value['temporary_outputs'] and value['source_admission']=='normal'
+                assert bool(value.get('lazy_locals'))==(data['emitter']=='lazy')
+                assert bool(value.get('omit_scratch_drops'))==(data['emitter']=='terminal')
             assert argv[argv.index('--entry')+1]==entry and argv[argv.index('--calls')+1]==strategy
             assert rows[label+'-admit']['argv'][:2]==['$VIVE_ROOT/core/.lake/build/bin/vive','check']
             ref=rows[label+'-reference']
@@ -105,15 +109,15 @@ def validate_mutations(data):
                 if mode=='sanitized':assert '-fno-sanitize-recover=all' in rows[label+'-'+mode+'-build']['argv']
 
 
-def validate_owners(data):
+def validate_owners(data,*,lazy=False):
     import importlib.util
     spec=importlib.util.spec_from_file_location('temporary_spec_evidence',ROOT/'scripts/spec_evidence.py')
     helpers=importlib.util.module_from_spec(spec);spec.loader.exec_module(helpers)
-    assert data['format']=='temporary-word-owner-replays-v1'
+    assert data['format']==('lazy-scalar-owner-replays-v1' if lazy else 'temporary-word-owner-replays-v1')
     assert re.fullmatch('[0-9a-f]{40}',data['core_tools_built_from'])
     assert set(data['runs'])=={'retained','retained-guard','owner-loops'}
     for name,run in data['runs'].items():
-        assert run['experimental_emission']=='temporary-words-v1'
+        assert run['experimental_emission']==('lazy-scalar-v1' if lazy else 'temporary-words-v1')
         assert run['status']=='passed' and run['passed'] and run['generated_from_surface']
         assert re.fullmatch('[0-9a-f]{40}',run['git_base'])
         if name.startswith('retained'):
