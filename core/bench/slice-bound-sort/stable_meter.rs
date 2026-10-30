@@ -14,8 +14,8 @@ fn accepted<O, E, I>(call: Call<O, E, I>) -> O {
 fn main() {
     let mut args = std::env::args().skip(1);
     let arm = args.next().unwrap();
-    let fields: Vec<usize> = args.map(|s| s.parse().unwrap()).collect();
-    let [n, cut, shape, reverse] = fields[..] else { panic!("expected n, cut, shape, reverse") };
+    let [n, cut, shape, reverse] = std::array::from_fn(|_| args.next().unwrap().parse::<usize>().unwrap());
+    let cached = args.next().as_deref() == Some("cached");
     let input: Vec<_> = (0..n).map(|i| (value(i, n, shape as u64) << 32) | i as u64).collect();
     let cmp = |a: &u64, b: &u64| {
         let order = (a >> 32).cmp(&(b >> 32));
@@ -25,7 +25,11 @@ fn main() {
         let mut all = input.clone();
         let child = black_box(&mut all[cut..]);
         unsafe { select_start(); }
-        child.sort_by(cmp);
+        if cached {
+            child.sort_by_cached_key(|word| if reverse == 0 { word >> 32 } else { !(word >> 32) });
+        } else {
+            child.sort_by(cmp);
+        }
         black_box(child);
         unsafe { select_stop(); }
         all
@@ -34,7 +38,8 @@ fn main() {
         for &item in &input { accepted(words.push(item)); }
         let words = black_box(&mut words);
         unsafe { select_start(); }
-        let outcome = words.stable_child(cut as u64, 1, reverse as u64);
+        let outcome = if cached { words.cached_child(cut as u64, 1, reverse as u64) }
+                      else { words.stable_child(cut as u64, 1, reverse as u64) };
         black_box(accepted(outcome));
         unsafe { select_stop(); }
         let mut all: Vec<_> = (0..n).map(|_| accepted(words.pop()).0).collect();

@@ -58,3 +58,24 @@ The table counts Callgrind instructions during the generated owning call, in mil
 | Full-width shuffle | 208.13 | 41.61 | 23.22 |
 | Rising then falling | 39.09 | 5.88 | 2.97 |
 | All equal | 1.05 | 1.18 | 0.72 |
+
+## Cached key sorting
+
+`slice_sort_by_cached_key<P,T,K>` borrows each selected resident once to project its key. It skips projection for empty and singleton children. A sorted run needs no permutation and a strictly descending run can be reversed. For mixed keys, the stable permutation is computed from the cache and applied directly to the original child. Either a failed projection or a refused scratch allocation preserves the original order. [Checked API](../../std/slice_stable_by.vive) · [Stable key permutation](../../std/stable_sort.vive)
+
+`slice_sort_by_cached_key_with_settlement<P,T,K>` supports a projected key with a mandatory disposal duty. Both outcomes of the policy’s settlement method consume its key. Vive settles every acquired key before applying the permutation. If settlement declines, it still settles the remaining keys and returns the original residents in their original order. The implicit-disposal path rejects the same mandatory key during checking and native export. [Owning receiver](owners.vive) · [Rejected implicit disposal](cached-key-rejection.vive)
+
+At `6f3b6d8b`, both key paths matched Rust 1.88 in 3,080 original owning histories each. Those included 590 projection refusals, 680 invalid cuts and 125,320 original-owner observations. The native receiver recorded 38,760 projection calls and 38,170 separate key releases per cohort. It denied 414 actual allocations on each path. Each denial preserved the original order. Twenty-four denials targeted cache construction, 366 targeted an owning key and 24 targeted sort scratch. The ordinary path matched 24 Reference histories plus 10 denied histories. The explicit path matched 27 plus 10. [Native, Rust and Reference checks](check_cached_owners.py)
+
+The explicit path also refused settlement at selected positions in 270 further histories. It released all 11,970 acquired keys and accounted for all 15,030 original residents. In 180 histories other keys still needed settlement after the refusal. Those cases exercise Vive’s ordinary error semantics. The safe owning Rust client also matched all 780 tagged word histories on release and fatal-sanitizer providers. [Stock Rust key drops](owner_stock.rs) · [Safe client](host_client.rs)
+
+The following Callgrind counts cover the generated owning call on 65,536 tagged words, in millions. The first implementation sorted a cache of key/index records, rebuilt a permutation and then rearranged the originals. The current implementation applies the index permutation directly, without first reordering the key records. It also recognizes monotone keys. [Measurement](profile_select.py) · [Compared intervals](stable_meter.rs)
+
+| Input | First Vive | Current Vive | Rust 1.88 |
+| --- | ---: | ---: | ---: |
+| Presorted | 1.61 | 0.98 | 2.92 |
+| Reverse | 19.94 | 1.04 | 3.29 |
+| 97 keys | 30.54 | 22.46 | 20.73 |
+| Full-width shuffle | 30.68 | 22.55 | 20.68 |
+| Rising then falling | 23.92 | 18.07 | 24.84 |
+| All equal | 1.61 | 0.98 | 2.92 |

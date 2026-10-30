@@ -46,6 +46,16 @@ def candidate(case):
 
 
 class FailureScopeExperiment(unittest.TestCase):
+    def test_admission_runtime_suite_keeps_independent_policy_histories(self):
+        import importlib
+        runner = importlib.import_module('surface.tests.resources.failure-scope.check')
+        policies, forms = runner.admission_corpus()
+        self.assertEqual({key:len(rows) for key,rows in policies.items()}, {'replace':35,'keep':14})
+        admitted = {name:row['policy'] for name,row in forms.items() if row['admission']=='admit'}
+        self.assertEqual(admitted, {'contextual-policy-identifiers':'replace',
+                                  'scalar-shadow-replace':'replace','scalar-shadow-keep':'keep'})
+        self.assertEqual(runner.profile_contract('admission-neighbors')['reference'],217)
+
     def test_additional_admission_neighbors_preserve_profile_and_binding_identity(self):
         bases = {row['id']: row for row in json.loads((HERE/'source-neighbors.json').read_text())['cases']}
         for row in json.loads((HERE/'admission-cases.json').read_text())['cases']:

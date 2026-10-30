@@ -2,12 +2,7 @@
 # AMR storage format and raw-frame scoring from FFmpeg libavformat/amr.c.
 # Copyright (c) 2001 FFmpeg project.
 import ../../../core/std/ascii_prefix.vive
-
-# The valid NB modes occupy indices 0..8 and the valid WB modes 9..18.
-table packed_size u8
-  13 14 16 18 20 21 27 32 6
-  18 24 33 37 41 47 51 59 61 6
-end
+import frames.vive
 
 proc amr_probe in src:bytes score?:word ok = score err =
   locals matched:word
@@ -21,7 +16,7 @@ private proc raw_probe in src:bytes wide:word score?:word ok = score err =
   locals n:word pos:word at:word next:word toc:word flags:word mode:word limit:word base:word size:word current:word repeated:word room:word valid:word invalid:word scaled:word
   bytes.len n src
   add limit 9 wide
-  mul base 9 wide
+  shl base wide 4
   set pos 0
   set valid 0
   set invalid 0
@@ -34,7 +29,7 @@ frame:
   and mode mode 15
   lt mode limit else bad
   add size base mode
-  call packed_size size ?
+  call amr_frame_bytes size ?
   add next pos size
   add at pos 1
   # The first byte beyond the probe is zero in AVProbeData, and a valid TOC

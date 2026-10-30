@@ -45,7 +45,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "49c518b3e164d6d39df6b1287327f590ad218f78",
+  "reviewed_core_revision": "b69890b9c212fb784ec9e9aca221b25a079d8784",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Experimental ordinary opaque synchronous owners support explicit finalization and modeled Surface-trap cleanup. Core owning-host, richer typed storage, Rust-host views and traversal retain separate profiles; their Surface connectors remain pending. No general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
@@ -223,7 +223,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage",
-    "reviewed_core_revision": "49c518b3e164d6d39df6b1287327f590ad218f78",
+    "reviewed_core_revision": "b69890b9c212fb784ec9e9aca221b25a079d8784",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "failure-scope-qualified-costs-recorded-normal-admission-open",
-    "summary": "Both layer plans include the Bend findings. Matching draft.66 merged source/tools at 534f9b25 pass 945 native/315 Reference scope cases, legacy 279/93 controls, and all 72 GCC/Clang plus 36 Reference independent holdouts. All 24 scope and three legacy C artifacts are byte-identical; 689 Surface tests and paired spec checks pass. Complete costs and admission review are retained. Normal syntax and the whole-agent gate remain open.",
+    "status": "internal-scope-loader-integration-qualified",
+    "summary": "The additional bodies pass 651/217; original 945/315 repeats. Actual declaration-backed internal loader qualification at 74e942a6 passes eight source/API/context forms, 16 Core admissions, four source refusals and 15 consuming/retaining/restored finalizer snapshot commands. Normal syntax is still closed; next land bounded paired documentation and the normal switch against the latest public child-view edition.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -314,7 +314,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "dfebf86f5d324702ca8a5006b6cb354b432c756b",
+    "published_checkpoint": "d2f9d70fc40af69fa1251bff51778b3c6b34c7a2",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1033,7 +1033,31 @@
       "core_work": "Jeff team: obligations, phase costs, retention attribution, refusal-preserving optimization, bounded native disposal and optional runtime trials",
       "surface_work": "Shahzad team: complete independent failure-scope cases, isolated checked implementation, full-flow qualification and complete authoring costs"
     },
-    "previous_admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md"
+    "previous_admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
+    "admission_neighbors": {
+      "status": "finite-runtime-qualified-normal-admission-closed",
+      "cases": "surface/tests/resources/failure-scope/admission-cases.json",
+      "source_cases": 6,
+      "positive_forms": 3,
+      "required_native_observations": 651,
+      "required_reference_observations": 217,
+      "public_admission": false,
+      "source_and_tools": "0e946b28bb2e58166687d4264ef6054cdbc8d23a",
+      "evidence": "docs/research/results/failure-scope-admission-neighbors.json",
+      "native_observations": 651,
+      "reference_observations": 217
+    },
+    "scope_loader": {
+      "status": "internal-qualified-normal-closed",
+      "source_and_tools": "74e942a65bf64375e8c227a65ac4d3f398541c9c",
+      "evidence": "docs/research/results/failure-scope-loader.json",
+      "positive_source_forms": 8,
+      "core_admissions": 16,
+      "source_refusals": 4,
+      "provider_snapshot_commands": 15,
+      "source_span_reparse": false,
+      "public_admission": false
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

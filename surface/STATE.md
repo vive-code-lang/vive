@@ -34,10 +34,13 @@ cost inventory records about 2.09–2.18x comment-free main-client compression,
 while charging shared fixture source leaves ratios around 0.90. Whole-agent
 cost, compiler timing and general resource guarantees remain open.
 
-Next execute the positive admission-neighbor bodies, then coordinate the paired
-standalone loader/API/context admission with Core. Continue matched closed
-retrieval/edit measurements and the bounded numeric-fact pilot; never remove
-provider guards or change frozen expectations to improve a ratio.
+The three positive admission-neighbor bodies now pass 651 native/217 Reference
+observations at `0e946b28`, together with the original 945/315 replay on draft.68.
+The six new source checks remain separate from the historical closed-loader
+corpus. Next qualify an internal standalone loader/API/context path with imported
+marker rejection, staleness and unchanged unmarked behavior, then coordinate
+normal admission against the publisher's then-current paired specs. Continue the
+retrieval/edit and numeric-fact pilots without discarding provider guards.
 
 - [Qualified experiment and receipts](tests/resources/failure-scope/README.md)
 - [Complete cost inventory](tests/resources/failure-scope/COSTS.md)
