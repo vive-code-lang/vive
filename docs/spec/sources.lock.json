@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a9e2979b997ab55418113f52a8720765966dc0a4",
+  "reviewed_commit": "bff307525c9b20a4c7b091b840258ee69e7e0788",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1801,5 +1801,5 @@
       "path": "core/spec/examples/shared-heap-resident.vive"
     }
   ],
-  "review_reason": "Review checked original-byte storage and bounded octet search while retaining the published ordered iterator, host value and principal joined-reader records."
+  "review_reason": "Review the shared heap and line APIs, original byte and owner evidence, and measured traversal reports while retaining the published ordered and checked scalar records."
 }

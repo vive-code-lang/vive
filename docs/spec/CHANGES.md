@@ -1490,3 +1490,5 @@ Interface review at `a8c404ae46c116f86facdfef6f1d09a213e5d60d`: Joined inference
 Interface review at `8bf7acd7b3bc88f549f2ae08e4c827761fdbc412`: Review the measured shared ordered iterators while retaining the published bounded inference proof, C value interface and existing paired fixtures.
 
 Interface review at `a9e2979b997ab55418113f52a8720765966dc0a4`: Review checked original-byte storage and bounded octet search while retaining the published ordered iterator, host value and principal joined-reader records.
+
+Interface review at `bff307525c9b20a4c7b091b840258ee69e7e0788`: Review the shared heap and line APIs, original byte and owner evidence, and measured traversal reports while retaining the published ordered and checked scalar records.
