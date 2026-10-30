@@ -1494,3 +1494,5 @@ Interface review at `a9e2979b997ab55418113f52a8720765966dc0a4`: Review checked o
 Interface review at `98768269f20826be93140a4f859a365e8ddcdffd`: Verify that the enabled disposal checker admits an implicit disposer for recorded direct drops and retained caller unwind slots. The verification module shares the actual site and inference definitions while preserving the language, native entry and host contracts.
 
 Interface review at `d57fdeef2b1df77f3c2300e48aa556ff4d16ea4c`: Review the unchanged slot-write definitions and proofs in their IR-only module. Core admission, ownership, native interfaces and Surface contracts remain unchanged; the measured e9d1/3776 edit-loop results keep their original scope.
+
+Interface review at `c06dab8d7e936c5d078ffc2809f238d3ae334471`: Review original list clear and reuse, shared list and hash emptiness, and mandatory disposal refusal.
