@@ -27,10 +27,10 @@ private theorem member_length (member : value ∈ names) : value.length ≤ long
 /-- Follow the existing printed-name convention until the symbol is unused. The
     maximum length of the finite occupied set occurs only in the termination proof. -/
 def freshName (used : Std.HashSet String) (name : String) : String :=
-  if _occupied : name ∈ used then freshName used (name ++ "'") else name
+  if _occupied : used.contains name then freshName used (name ++ "'") else name
 termination_by longest used.toList + 1 - name.length
 decreasing_by
-  have bound := member_length (Std.HashSet.mem_toList.mpr _occupied)
+  have bound := member_length (Std.HashSet.mem_toList.mpr (Std.HashSet.mem_iff_contains.mpr _occupied))
   rw [String.length_append]
   have one : "'".length = 1 := rfl
   omega
@@ -43,7 +43,7 @@ theorem freshName_unused (used : Std.HashSet String) (name : String) :
     exact ih
   | case2 current free =>
     rw [freshName,dif_neg free]
-    exact free
+    exact fun present => free (Std.HashSet.mem_iff_contains.mp present)
 
 def nameInstances (p : Checked) (instances : List ProcInstance) : Names := Id.run do
   let mut used := p.procs.foldl (init := ({} : Std.HashSet String)) fun names proc => names.insert proc.decl.name
