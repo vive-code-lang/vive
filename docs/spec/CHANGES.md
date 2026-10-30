@@ -1520,3 +1520,5 @@ Interface review at `bc696ba9d69b2db92b7a757bf9f5e407fcfd7e15`: Review the buffe
 Interface review at `6c65765d717ed9c8aa23f551963a2cf174eb9edc`: Review the checked buffered delimiter mask and measured split traversal while retaining the full public line, heap and Surface records.
 
 Interface review at `a5015d37abcf50b755526dd22ab87adae4e128f8`: Review the combined checked Unicode and buffered delimiter paths with all public source and fixture records.
+
+Interface review at `e087d87e5a8432b0b8378ab936a630609ea32ee6`: Review buffered splits and Unicode text on public VC-013 revision 75 and preserve the two Rust source records.
