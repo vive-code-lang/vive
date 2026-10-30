@@ -1496,3 +1496,5 @@ Interface review at `98768269f20826be93140a4f859a365e8ddcdffd`: Verify that the 
 Interface review at `d57fdeef2b1df77f3c2300e48aa556ff4d16ea4c`: Review the unchanged slot-write definitions and proofs in their IR-only module. Core admission, ownership, native interfaces and Surface contracts remain unchanged; the measured e9d1/3776 edit-loop results keep their original scope.
 
 Interface review at `a9ab16a2b09e6fb0551cb97c5f45bd7f64fff714`: Verify octet loads and searches under scalar narrowing and cover every finite reference value in the release inventory after introducing u8. The two proof modules restore the aggregate verification target on the octet source.
+
+Interface review at `852b71c4ad6705c3c98b02cf20666170f4831596`: Review the EOF-anchored bounded MSB field reader and the generic cached-word Rice prefix scan. Field-width and position refusals, ownership and native/Surface ABI contracts are unchanged. Preserve the original Clang 18 normal-build, cross-target frame and registered-codec timing scopes.
