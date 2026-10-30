@@ -1,4 +1,4 @@
-import packed_bytes.vive
+import byte_vector.vive
 
 # Return the first non-ASCII byte or the end. The caller has already read an
 # ASCII lead. Checked word loads never cross the end of the byte view.
@@ -49,11 +49,40 @@ refused:
   return err
 end
 
+# The same leading byte and first-continuation restrictions apply to both
+# input representations, including overlong forms, surrogates and U+10FFFF.
+private proc utf8_multibyte in val lead:word width?:word low?:word high?:word ok = width low high err =
+  lt lead 194 -> bad allowed
+allowed:
+  le lead 244 else bad
+  set low 128
+  set high 191
+  lt lead 224 -> two more
+two:
+  set width 2
+  return ok
+more:
+  lt lead 240 -> three four
+three:
+  set width 3
+  select.eq low lead 224 160 low
+  select.eq high lead 237 159 high
+  return ok
+four:
+  set width 4
+  select.eq low lead 240 144 low
+  select.eq high lead 244 143 high
+  return ok
+bad:
+  return err
+end
+
+
 # A zero error length denotes an incomplete scalar at the end of the input.
 # An invalid lead consumes one byte. For a malformed continuation, error is
 # the length of the leading subsequence before it. Valid is the lead offset.
 proc utf8_validate in src:bytes valid?:word error?:word ok = valid err = valid error
-  locals n:word mask:word next:word byte:word width:word low:word high:word consumed:word pos:word
+  locals n:word next:word byte:word width:word low:word high:word consumed:word pos:word
   bytes.len n src
   set valid 0
 scan:
@@ -70,32 +99,7 @@ high:
   bytes.load byte src valid else truncated
 classify:
   set consumed 1
-  lt byte 194 -> malformed allowed
-allowed:
-  set low 128
-  set high 191
-  lt byte 224 -> two wider
-two:
-  add pos valid 1
-  lt pos n else truncated
-  bytes.load byte src pos else truncated
-  and mask byte 192
-  eq mask 128 else malformed
-  add valid pos 1
-  jump scan
-wider:
-  lt byte 240 -> three four_or_invalid
-three:
-  set width 3
-  select.eq low byte 224 160 low
-  select.eq high byte 237 159 high
-  jump second
-four_or_invalid:
-  le byte 244 else malformed
-  set width 4
-  select.eq low byte 240 144 low
-  select.eq high byte 244 143 high
-second:
+  call utf8_multibyte byte width low high else malformed
   add pos valid 1
 continuation:
   lt pos n else truncated
@@ -110,6 +114,9 @@ ordinary:
   set high 191
   jump continuation
 complete:
+  drop width
+  drop low
+  drop high
   set valid pos
   jump scan
 malformed:
@@ -122,15 +129,14 @@ done:
   return ok
 end
 
-# Packing is private. Every instance owns a copy of a validated byte sequence.
-private record Utf8String encoded:PackedBytes
+# Only validated byte vectors enter this private representation.
+private record Utf8String encoded:ByteVector
 
 proc utf8_string_from_bytes in src:bytes text?:Utf8String ok = text err =
-  locals size:word error:word zero:word packed:PackedBytes
+  locals size:word error:word encoded:ByteVector
   call utf8_validate src size error else invalid
-  set zero 0
-  call packed_from src zero size packed else refused
-  pack text packed
+  call byte_vector_from_bytes src encoded else refused
+  pack text encoded
   return ok
 invalid:
   drop error
@@ -139,9 +145,9 @@ refused:
 end
 
 proc utf8_string_len in text:ref<Utf8String> size?:word ok = size err =
-  locals encoded:ref<PackedBytes>
+  locals encoded:ref<ByteVector>
   ref.field encoded text encoded
-  call packed_len encoded size -> finish refused
+  call byte_vector_len encoded size -> finish refused
 finish:
   drop encoded
   return ok
@@ -158,15 +164,15 @@ proc utf8_string_is_empty in text:ref<Utf8String> result?:word ok = result err =
 end
 
 proc utf8_string_is_char_boundary in text:ref<Utf8String> index:word result?:word ok = result err =
-  locals encoded:ref<PackedBytes> size:word byte:word
+  locals encoded:ref<ByteVector> size:word byte:word
   ref.field encoded text encoded
-  call packed_len encoded size else refused
+  call byte_vector_len encoded size else refused
   lt index size -> inside at_end
 at_end:
   select.eq result index size 1 0
   jump done
 inside:
-  call packed_get encoded index byte else refused
+  call byte_vector_get encoded index byte else refused
   and byte byte 192
   select.eq result byte 128 0 1
 done:
@@ -178,9 +184,9 @@ refused:
 end
 
 proc utf8_string_write in text:ref<Utf8String> out:mutbytes offset:word ok = err =
-  locals encoded:ref<PackedBytes>
+  locals encoded:ref<ByteVector>
   ref.field encoded text encoded
-  call packed_write encoded out offset -> done refused
+  call byte_vector_write encoded out offset -> done refused
 done:
   drop encoded
   return ok
@@ -191,13 +197,123 @@ end
 
 # Read one byte without exposing the private packing or an unchecked pointer.
 proc utf8_string_byte in text:ref<Utf8String> index:word value?:word ok = value err =
-  locals encoded:ref<PackedBytes>
+  locals encoded:ref<ByteVector>
   ref.field encoded text encoded
-  call packed_get encoded index value -> done absent
+  call byte_vector_get encoded index value -> done absent
 done:
   drop encoded
   return ok
 absent:
   drop encoded
+  return err
+end
+
+private proc validate_byte_vector in vec:ref<ByteVector> valid?:word error?:word ok = valid err = valid error
+  locals size:word cursor:word byte:word width:word low:word high:word consumed:word pos:word
+  call byte_vector_len vec size else empty
+  set cursor 0
+scan:
+  call byte_vector_ascii_end vec cursor valid else empty
+  eq valid size -> done multibyte
+multibyte:
+  set consumed 1
+  call byte_vector_get vec valid byte else truncated
+  call utf8_multibyte byte width low high else malformed
+  drop byte
+  add pos valid 1
+continuation:
+  lt pos size else truncated
+  call byte_vector_get vec pos byte else truncated
+  le low byte else malformed
+  le byte high else malformed
+  drop byte
+  add pos pos 1
+  add consumed consumed 1
+  eq consumed width -> complete ordinary
+ordinary:
+  set low 128
+  set high 191
+  jump continuation
+complete:
+  drop width
+  drop low
+  drop high
+  set cursor pos
+  drop valid
+  jump scan
+malformed:
+  set error consumed
+  return err
+empty:
+  set valid 0
+truncated:
+  set error 0
+  return err
+done:
+  return ok
+end
+
+proc utf8_string_from_byte_vector in vec:ByteVector text?:Utf8String valid?:word error?:word ok text err vec valid error
+  locals source:ref<ByteVector>
+  ref.local source vec
+  call validate_byte_vector source valid error else invalid
+  drop valid
+  drop source
+  pack text vec
+  return ok
+invalid:
+  drop source
+  return err
+end
+
+proc utf8_string_into_bytes in text:Utf8String vec?:ByteVector ok vec err -
+  unpack text vec
+  return ok
+end
+
+proc utf8_string_capacity in text:ref<Utf8String> capacity?:word ok = capacity err =
+  locals encoded:ref<ByteVector>
+  ref.field encoded text encoded
+  call byte_vector_capacity encoded capacity -> done failed
+done:
+  drop encoded
+  return ok
+failed:
+  drop encoded
+  return err
+end
+
+private proc shorten_string in text:Utf8String val length:word ok = err =
+  locals encoded:ByteVector
+  unpack text encoded
+  call byte_vector_truncate encoded length -> done failed
+done:
+  pack text encoded
+  return ok
+failed:
+  pack text encoded
+  return err
+end
+
+proc utf8_string_clear in text:Utf8String ok = err =
+  call shorten_string text 0 ?
+  return ok
+end
+
+proc utf8_string_truncate in text:Utf8String val length:word ok = err =
+  locals view:ref<Utf8String> size:word boundary:word
+  ref.local view text
+  call utf8_string_len view size else failed
+  lt length size else unchanged
+  call utf8_string_is_char_boundary view length boundary else failed
+  eq boundary 1 else failed
+  drop view
+  call shorten_string text length ?
+  return ok
+unchanged:
+  drop view
+  return ok
+failed:
+  drop view
   return err
 end
