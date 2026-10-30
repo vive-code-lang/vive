@@ -1,4 +1,4 @@
-import Vive.ControlFlow
+import Vive.ControlFlow.LoopEntry
 
 namespace Vive.RustControl
 
@@ -22,11 +22,7 @@ private partial def region (code : Array String) (loops : Array Nat) (live : Arr
 /-- Emit a checked procedure with single-entry, nested loop intervals. -/
 def emit (successors : List (List Nat)) (code : List String)
     (live : Array Bool := Array.replicate code.length true) : Except String String := do
-  let mut loops := Array.replicate code.length 0
-  for (targets,pc) in successors.zipIdx do
-    unless live[pc]! do continue
-    for target in targets do
-      if target <= pc then loops := loops.set! target (max loops[target]! (pc+1))
+  let loops := ControlFlow.loopEnds successors.toArray live
   for (endA,a) in loops.toList.zipIdx do
     if endA > a then
       for (endB,b) in loops.toList.zipIdx do
@@ -51,5 +47,21 @@ def emitReordered (successors : Array (List Nat))
   let order := layout.order.toList
   let targets := order.map fun old => successors[old]!.map layout.position
   return (emit targets (order.map fun old => code[old]!)).toOption
+
+/-- Split a side entry only after both ordinary layouts failed. Render each
+    instruction with its original effects and an edge into the chosen layout. -/
+def emitSplit (edges : Array (List Nat)) (live : Array Bool)
+    (render : (Nat → Nat → String) → Except String (Array String)) : Except String (Option String) := do
+  let some plan := ControlFlow.LoopEntry.find? edges live | return none
+  let graph := plan.graph edges
+  let kept ← reachable graph.toList
+  let originals ← render fun pc dst =>
+    let atPC := plan.original pc
+    edge atPC (plan.target atPC dst)
+  let copies ← render fun pc dst => edge (pc-1) (plan.target (pc-1) dst)
+  let code := (List.range graph.size).map fun pc =>
+    let old := plan.source pc
+    if plan.copied pc then copies[old]! else originals[old]!
+  return (emit graph.toList code kept).toOption
 
 end Vive.RustControl

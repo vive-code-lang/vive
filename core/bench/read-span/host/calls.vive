@@ -113,3 +113,28 @@ done:
   set seen seed
   return ok
 end
+
+# Two side entries skip different parts of the first lap.
+proc side_entry in data:span pos:word limit:word mode:word refuse:word total?:word ok = total err =
+  locals field:word
+  set total 0
+  set field 5
+  eq mode 1 else choose
+  jump visit
+choose:
+  eq mode 2 else head
+  jump advance
+head:
+  lt pos limit else done
+  span.load field data pos else done
+visit:
+  call mark field refuse else declined
+  add total total field
+advance:
+  add pos pos 1
+  jump head
+declined:
+  add total total field
+done:
+  return ok
+end

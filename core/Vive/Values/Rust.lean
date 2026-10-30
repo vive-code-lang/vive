@@ -388,9 +388,13 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
       let states ← blocks windows scans fun _ dst => s!"pc = {dst}; continue;"
       let targets := states.map (·.targets)
       let live ← RustControl.reachable targets
-      let reordered ← RustControl.emitReordered targets.toArray fun edge => do
-        pure ((← blocks windows scans edge).map (·.code)).toArray
-      let body := match reordered with
+      let render (edge : Nat → Nat → String) : Result (Array String) := do
+        return ((← blocks windows scans edge).map (·.code)).toArray
+      let reordered ← RustControl.emitReordered targets.toArray render
+      let structured ← match reordered with
+        | some _ => pure reordered
+        | none => RustControl.emitSplit targets.toArray live render
+      let body := match structured with
         | some text => text
         | none =>
           let arms := states.zipIdx.filterMap fun (b,i) =>

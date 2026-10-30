@@ -11,7 +11,7 @@ with TemporaryDirectory() as tmp:
                "recover": CORE / "bench/optimizer/entry-spans/frames.vive",
                "partial_words": HERE / "calls.vive",
                "observe": CORE / "bench/optimizer/strip-loops/prefix.vive"}
-    for entry in ("gather", "mixed_fields", "redirected", "recovered_prefix", "before_short", "guarded_fields"):
+    for entry in ("gather", "mixed_fields", "redirected", "recovered_prefix", "before_short", "guarded_fields", "side_entry"):
         sources[entry] = HERE / "calls.vive"
     for entry, source in sources.items():
         with (run / f"{entry}.rs").open("w") as stream:
@@ -28,6 +28,7 @@ mod redirected;
 mod recovered_prefix;
 mod before_short;
 mod guarded_fields;
+mod side_entry;
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("short-loop") {
         println!("entered");
@@ -37,6 +38,12 @@ fn main() {
     assert_eq!(before_short::evaluate(&[], 0, 1), None);
     assert_eq!(before_short::evaluate(&[1], 0, 0), None);
     assert_eq!(before_short::evaluate(&[1, 2, 3], 0, 0), Some(3));
+    for (mode, complete, declined) in [(0,75,20),(1,77,22),(2,55,25)] {
+        assert_eq!(side_entry::evaluate(&[3,8,13],0,3,mode,0),Some(complete));
+        assert_eq!(side_entry::evaluate(&[3,8,13],0,3,mode,1),Some(declined));
+    }
+    assert_eq!(side_entry::evaluate(&[],0,2,1,0),Some(22));
+    assert_eq!(side_entry::evaluate(&[3,8],u64::MAX,2,2,0),Some(45));
     let fields: Vec<u8> = (0..14).collect();
     assert_eq!(guarded_fields::evaluate(&fields[..3], 1), Some(0x0102));
     assert_eq!(guarded_fields::evaluate(&fields[..3], 0), None);
