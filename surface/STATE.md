@@ -20,6 +20,31 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
+## Qualified command awaiting paired publication
+
+`./surface/vive edit inspect|apply` now routes to the canonical checked editor.
+Without a provider it retains the scalar revision; explicit `--core-library`,
+`--lake` and `--core-query` select the provider-bound profile. Defaults remain
+interpreted/full checked; no public source-only-recheck option. Core received
+source `90e210ad`, its exact authored history bundle and the editor paragraph.
+The new route is locally qualified, with publication awaiting Core's paired note.
+
+All 789 unit tests pass. The actual subprocess corpus now passes 14 cases,
+including semantic-error inspection/repair, old-scope revisions, provider changes,
+argument/source refusal and failed-refresh/envelope tool errors. Accepted edits
+through the real CLI pass 48 Reference/144 native pure observations and
+72 Reference/216 native physical observations with 144 real opens/closes.
+Records: `docs/research/results/provider-bound-edits/public-cli/`. Frozen
+expectations remain in `tests/editing/provider-snapshot/PUBLIC.md`; no runtime
+oracle changed. Source-only revisions cannot authorize the provider profile.
+
+Core's exact named-library patch is applied at `08b2ff6c`; combined fresh
+`declarations vive nativeC` build passes. Canonical graph release29a40011 and
+AV1 carrye169 are preserved. Core owns shared spec/lock files and the tooling note;
+preserve VC-012 and the later library VC-005 revision. Finish docs/readers, merge
+the paired note, publish and continue selected-context work. Do not restart the
+stopped paid authoring cohort.
+
 ## Active public-editor review
 
 The [compiled snapshot workflow](authoring/provider-edits/COMPILED.md#qualified-warm-result)

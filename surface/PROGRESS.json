@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "compiled-snapshots-qualified-public-editor-review-next",
-    "summary": "Compiled source-bound queries qualify at a7983413 with2ff9ccb2 tools:44 balanced samples, about2.40x faster complete warm workflows, identical artifacts/replies/context. Interpreted/full checked defaults retained. All777 units and53 focused transport tests passed; later byte-budget/evidence controls pass separately. Atlas registration fixed:375 pages/65826 links pass,16 focused Chromium layouts pass. Incoming Rust companion C refactor merged/rebuilt at7e4c1843;20 admissions/14 exact C exports match. Public provider edit CLI proposal frozen; shared spec slot requested from Core.",
+    "status": "provider-edit-cli-qualified-paired-note-pending",
+    "summary": "Actual Root provider-edit command implemented43f37d1b. All789 units pass;14 actual command controls include semantic repair; accepted CLI edits pass48 Reference/144 native pure and72 Reference/216 native physical observations with144 opens/closes. Source90e210ad and exact history bundle delivered to Core for paired tooling note; no new public route pushed before that note. Named-library fix applied08b2ff6c and combined build passes. Current upstream through e169 preserved.",
     "paths": [
       "surface/tools/provider_snapshot.py",
       "surface/tools/provider_snapshot.lean",
@@ -304,13 +304,17 @@
       "surface/tests/editing/provider-snapshot/",
       "docs/research/results/provider-bound-edits/",
       "surface/tools/provider_sources.lean",
-      "surface/authoring/provider-edits/"
+      "surface/authoring/provider-edits/",
+      "surface/tools/edit_command.py",
+      "surface/tests/test_edit_command.py",
+      "surface/tests/editing/provider-snapshot/public_command.py",
+      "surface/EDITING.md"
     ],
     "next": [
-      "Publish compiled qualification and reader/reconciliation checkpoint, then continue after publication.",
-      "Preserve canonical Core snapshot-mode and named-library build-graph fixes when handed off; initial duplicate Projection write failures remain recorded, with no stale fallback.",
-      "Implement the proposed explicit provider-bound edit command behind a local/unpublished route, with frozen subprocess and end-to-end controls; coordinate paired spec notes before public entry admission.",
-      "Add complete selected contract context separately using the existing checker and measure whole-task context/repair costs; whole-agent minimum gate remains open."
+      "Preserve Core paired tooling note and canonical original commits, review/generated-spec checks, and publish the qualified CLI with its retained evidence.",
+      "Update EDITING/STATE and rebuild/check the local atlas, including new command/cost pages; do not delete site during browser checks.",
+      "Then prototype complete selected context on the same checked provider snapshot, preserving omitted behavior and trust fields; measure actual whole-task context/repair costs before public selection.",
+      "Keep interpreted/full checked defaults, original scalar revision/status behavior, native-admission boundary and whole-agent minimum gate intact."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1397,6 +1401,24 @@
       "binary_delta_bytes": 34040,
       "public_resource_editor_admitted": false,
       "public_route_proposal": "surface/tests/editing/provider-snapshot/PUBLIC.md"
+    },
+    "public_editor": {
+      "implementation": "43f37d1b",
+      "qualified_source": "90e210ad69500b2789ce2c463e12b64059ca54f6",
+      "repair_corpus_source": "b442d683",
+      "records": "docs/research/results/provider-bound-edits/public-cli/",
+      "actual_command_cases": 14,
+      "unit_tests": 789,
+      "accepted_edits_via_actual_cli": true,
+      "pure_reference": 48,
+      "pure_native": 144,
+      "physical_reference": 72,
+      "physical_native": 216,
+      "physical_opens": 144,
+      "physical_closes": 144,
+      "core_tools": "08b2ff6c",
+      "paired_note": "Core integrating from qualified source and supplied paragraph; no local shared-spec edits",
+      "published": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
