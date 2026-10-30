@@ -139,6 +139,31 @@ private theorem bound_name {params : List String} {args : List Ty}
       · have miss : (n == p) = false := beq_eq_false_iff_ne.mpr eq
         exact List.mem_cons_of_mem _ (ih (by simpa [List.zip,List.lookup,miss] using bound))
 
+private theorem grounded_row {p : Checked} {proc : CheckedProc} {t : Ty} {outer : List Ty}
+    {known : Requirements}
+    (contributes : ∃ row, (proc.decl.name,row) ∈ known ∧
+      ∃ deps, t.dropParams p.records = some deps ∧ ∀ n ∈ deps, n ∈ proc.decl.params → n ∈ row) :
+    ∃ row, (proc.decl.name,row) ∈ known ∧
+      ((∀ n ∈ row, ∀ v, (proc.decl.params.zip outer).lookup n = some v → ¬ OwnsResource p.records v) →
+        ¬ OwnsResource p.records (t.subst (proc.decl.params.zip outer))) := by
+  obtain ⟨row,found,deps,admitted,contained⟩ := contributes
+  refine ⟨row,found,?_⟩
+  intro safe
+  apply specialized_disposer_excludes_resource admitted
+  intro n wanted v bound
+  exact safe n (contained n wanted (bound_name bound)) v bound
+
+/-- Grounding the inferred row also protects each selected local disposition. -/
+theorem checked_local_specialization {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}
+    {chosen : Analysis.Site} {faulty : CallRestrictions} {t : Ty}
+    (inferred : Analysis.summaries p faulty = .ok known) (declared : proc ∈ p.procs)
+    (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
+    (wanted : t ∈ Analysis.localTypes proc chosen) (outer : List Ty) :
+    ∃ row, (proc.decl.name,row) ∈ known ∧
+      ((∀ n ∈ row, ∀ v, (proc.decl.params.zip outer).lookup n = some v → ¬ OwnsResource p.records v) →
+        ¬ OwnsResource p.records (t.subst (proc.decl.params.zip outer))) :=
+  grounded_row (checked_local_argument inferred declared body selected wanted)
+
 /-- Grounding a caller's inferred row protects the actual type forwarded to a
     required callee parameter. These are the bindings used by instantiation. -/
 theorem checked_call_specialization {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}
@@ -150,13 +175,7 @@ theorem checked_call_specialization {p : Checked} {proc : CheckedProc} {sites : 
     (required : formal ∈ (known.lookup name).getD []) (outer : List Ty) :
     ∃ row, (proc.decl.name,row) ∈ known ∧
       ((∀ n ∈ row, ∀ v, (proc.decl.params.zip outer).lookup n = some v → ¬ OwnsResource p.records v) →
-        ¬ OwnsResource p.records (t.subst (proc.decl.params.zip outer))) := by
-  obtain ⟨row,found,deps,admitted,contained⟩ :=
-    checked_call_argument inferred declared body selected call resolved bound required
-  refine ⟨row,found,?_⟩
-  intro safe
-  apply specialized_disposer_excludes_resource admitted
-  intro n wanted v bound
-  exact safe n (contained n wanted (bound_name bound)) v bound
+        ¬ OwnsResource p.records (t.subst (proc.decl.params.zip outer))) :=
+  grounded_row (checked_call_argument inferred declared body selected call resolved bound required)
 
 end Vive.Values.Disposal

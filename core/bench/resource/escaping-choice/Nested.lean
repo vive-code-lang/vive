@@ -1,4 +1,4 @@
-import Vive.Values.Disposal.Specialization
+import Vive.Values.Disposal.CallHistory
 
 /-! Instantiate the generic field classifier on the recursive Core declarations
     used by the node client. The ticket path below visits Node<Ticket> twice. -/
@@ -93,3 +93,8 @@ end Vive.Values.Disposal.Concrete
 #print axioms Vive.Values.Disposal.checked_call_specialization
 #print axioms Vive.Values.Disposal.Concrete.recursive_parameter_required
 #print axioms Vive.Values.Disposal.Concrete.specialized_phantom_has_no_owned_resource
+
+#print axioms Vive.Values.Disposal.history_required_argument
+#print axioms Vive.Values.Disposal.history_drop_no_owned_resource
+#print axioms Vive.Values.Disposal.history_unwind_no_owned_resource
+#print axioms Vive.Values.Disposal.accepted_history_local_no_owned_resource

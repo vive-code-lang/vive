@@ -202,6 +202,29 @@ private theorem summary_obligation {p : Checked} {proc : CheckedProc} {sites : L
   have eq : (proc.decl.name,required) = out := Except.ok.inj returned
   exact ⟨required,eq.symm ▸ found,required_in_disposal ran selected wanted⟩
 
+/-- Local disposal obligations contribute their actual parameters to the inferred row. -/
+theorem checked_local_argument {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}
+    {chosen : Analysis.Site} {faulty : CallRestrictions} {t : Ty}
+    (inferred : Analysis.summaries p faulty = .ok known) (declared : proc ∈ p.procs)
+    (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
+    (wanted : t ∈ Analysis.localTypes proc chosen) :
+    ∃ row, (proc.decl.name,row) ∈ known ∧
+      ∃ deps, t.dropParams p.records = some deps ∧ ∀ n ∈ deps, n ∈ proc.decl.params → n ∈ row :=
+  summary_obligation inferred declared body selected (local_required wanted)
+
+/-- The local row includes the slot consumed at this exact drop instruction. -/
+theorem drop_in_local_types {proc : CheckedProc} {chosen : Analysis.Site} {slot : Nat}
+    (ins : Analysis.instruction chosen = .step (.drop slot) yes no) :
+    proc.decl.slots[slot]!.ty ∈ Analysis.localTypes proc chosen :=
+  local_types (.inl ⟨slot,yes,no,ins,rfl⟩)
+
+/-- An unwind row includes precisely this retained caller obligation. -/
+theorem retained_in_local_types {proc : CheckedProc} {chosen : Analysis.Site} {slot : Nat}
+    (transfer : Analysis.transferred chosen = some passed)
+    (unwind : slot ∈ proc.unwind[Analysis.pc chosen]!) (retained : slot ∉ passed) :
+    proc.decl.slots[slot]!.ty ∈ Analysis.localTypes proc chosen :=
+  local_types (.inr ⟨passed,slot,transfer,unwind,retained,rfl⟩)
+
 private theorem checked_obligation {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}
     {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {t : Ty}
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
@@ -211,8 +234,7 @@ private theorem checked_obligation {p : Checked} {instances : List ProcInstance}
     (obligation : Dropped proc chosen t ∨ Kept proc chosen t) :
     ∃ deps, t.dropParams p.records = some deps := by
   obtain ⟨known,computed⟩ := checked_summaries enabled accepted restrictions
-  obtain ⟨_,_,deps,permitted,_⟩ := summary_obligation computed declared body selected
-    (local_required (local_types obligation))
+  obtain ⟨_,_,deps,permitted,_⟩ := checked_local_argument computed declared body selected (local_types obligation)
   exact ⟨deps,permitted⟩
 
 /-- A callee's required formal makes its checked actual type disposable. Any open
