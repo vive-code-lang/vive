@@ -20,8 +20,10 @@ def check(core,out):
         for width,kind,back,rest,halt in product({0,1,2,3,n,n+1,MAX},range(4),range(2),range(2),(1,2,MAX)):
             if kind<2 and rest:continue
             cases.add((n,width,kind,back,rest,halt,MAX))
+        for width,kind,back,rest,halt in product({0,1,2,3,n,n+1},range(4,8),range(2),range(2),(1,2,MAX)):
+            cases.add((n,width,kind,back,rest,halt,MAX))
     for n in (0,5,9):
-        for denied,kind in product(range(n+3),range(4)):
+        for denied,kind in product(range(n+3),range(8)):
             cases.add((n,3,kind,1,1,2,denied))
     cases=sorted(cases);wire=''.join(' '.join(map(str,row))+'\n' for row in cases)
     stock,release,fatal=(run([out/name],wire).splitlines() for name in ('rust','release','fatal'))
@@ -39,7 +41,7 @@ def check(core,out):
                 assert record==dict(status='ok' if ok=='1' else 'err',result=int(value) if ok=='1' else None),(case,record)
                 print(*case,json.dumps(record),file=ref);references+=1
     report=dict(cases=len(cases),original_releases=originals,physical_setup_refusals=refused,reference=references,
-                checked=checked,source=run(['git','-C',HERE,'rev-parse','HEAD']).strip(),rust=run([os.environ['RUSTC'],'--version']).strip())
+                checked=checked,issuer=run(['git','-C',core,'rev-parse','HEAD']).strip(),source=run(['git','-C',HERE,'rev-parse','HEAD']).strip(),rust=run([os.environ['RUSTC'],'--version']).strip())
     (out/'qualification.json').write_text(json.dumps(report,indent=2)+'\n');print(report)
 
 if __name__=='__main__':

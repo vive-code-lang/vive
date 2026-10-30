@@ -6,6 +6,17 @@ impl Drop for Ticket {
     fn drop(&mut self) { self.releases.borrow_mut().push((self.ordinal,*self.tag)); }
 }
 
+fn edge<const N: usize>(words: &mut [Ticket], kind: u64, visit: &mut impl FnMut(&mut [Ticket]) -> bool) -> u64 {
+    let accepted = match kind {
+        4 => words.first_chunk_mut::<N>().is_some_and(|chunk| visit(chunk)),
+        5 => words.last_chunk_mut::<N>().is_some_and(|chunk| visit(chunk)),
+        6 => words.split_first_chunk_mut::<N>().is_some_and(|(first, rest)| visit(first) && visit(rest)),
+        7 => words.split_last_chunk_mut::<N>().is_some_and(|(rest, last)| visit(rest) && visit(last)),
+        _ => unreachable!(),
+    };
+    if accepted { 1 } else { 2 }
+}
+
 fn compare(n:usize, width:usize, kind:u64, back:bool, rest:bool, halt:u64, denied:u64)
     -> (bool,u64,u64,Vec<(u64,u64)>)
 {
@@ -32,7 +43,24 @@ fn compare(n:usize, width:usize, kind:u64, back:bool, rest:bool, halt:u64, denie
         };
         let select=|chunk:Option<&mut [Ticket]>,visitor:&mut dyn FnMut(&mut [Ticket])->bool|
             if chunk.is_some_and(visitor) {1} else {2};
-        let code=if width==0 {3} else {
+        let code=if kind >= 4 {
+            let start = usize::from(back && n != 0);
+            let end = n - usize::from(rest && n > start);
+            let child = &mut words[start..end];
+            match width {
+                0 => edge::<0>(child, kind, &mut visit),
+                1 => edge::<1>(child, kind, &mut visit),
+                2 => edge::<2>(child, kind, &mut visit),
+                3 => edge::<3>(child, kind, &mut visit),
+                5 => edge::<5>(child, kind, &mut visit),
+                6 => edge::<6>(child, kind, &mut visit),
+                9 => edge::<9>(child, kind, &mut visit),
+                10 => edge::<10>(child, kind, &mut visit),
+                16 => edge::<16>(child, kind, &mut visit),
+                17 => edge::<17>(child, kind, &mut visit),
+                _ => unreachable!(),
+            }
+        } else if width==0 {3} else {
             match kind {
                 0=>{
                     let mut it=words.chunks_mut(width);

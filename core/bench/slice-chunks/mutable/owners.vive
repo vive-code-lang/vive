@@ -23,6 +23,48 @@ refused:
 end
 bind visit_mut_chunk<ChunkSwap,Ticket> exchange_first
 
+private proc exchange_pair in first:mutslice<Ticket> second:mutslice<Ticket> state:ChunkSwap ok = err =
+  call exchange_first first state ?
+  call exchange_first second state ?
+  return ok
+end
+bind visit_mut_chunk_pair<ChunkSwap,Ticket> exchange_pair
+
+private proc owner_edges in child:mutslice<Ticket> suffix:mutslice<Ticket> state:ChunkSwap width:word kind:word code:word ok = err =
+  eq kind 4 -> first check_last
+first:
+  call slice_first_chunk_mut child width state -> admitted refused
+check_last:
+  eq kind 5 -> last check_pair
+last:
+  call slice_last_chunk_mut child width state -> admitted refused
+check_pair:
+  eq kind 6 -> first_pair last_pair
+first_pair:
+  call slice_split_first_chunk_mut child width state -> admitted refused
+last_pair:
+  call slice_split_last_chunk_mut child width state -> admitted refused
+admitted:
+  set code 1
+  return ok
+refused:
+  set code 2
+  return ok
+end
+
+private proc owner_edge_tail in prefix:mutslice<Ticket> tail:mutslice<Ticket> state:ChunkSwap width:word kind:word trim:word code:word ok = err =
+  locals size:word
+  slice.len size tail
+  eq trim 0 -> visit check_size
+check_size:
+  eq size 0 -> visit shorten
+shorten:
+  sub size size 1
+visit:
+  split.call owner_edges tail size state width kind code ?
+  return ok
+end
+
 private proc settle in data:buffer<Ticket> ok - err -
   locals item:Ticket box:owner
 next:
@@ -121,6 +163,14 @@ spare:
   pack state item entries trigger
   and reverse kind 1
   set code 0
+  lt kind 4 -> chunks edges
+edges:
+  le back n -> interior whole
+whole:
+  split.call owner_edge_tail data 0 state width kind rest code -> finish finish
+interior:
+  split.call owner_edge_tail data back state width kind rest code -> finish finish
+chunks:
   lt kind 2 -> short exact
 short:
   call owner_short data state width reverse back rest code -> finish finish
