@@ -31,6 +31,14 @@ review at `2247987d` and 64 unchanged emitted C products are recorded separately
 from this edition's `b69890b9` source-review pin. No new public interface or
 contract revision follows from that internal refactor.
 
+### Core methods borrowing mutable children
+
+A statically bound Core method can receive one or two lexically borrowed mutable children. The selected implementation uses the same child types and preserves both ordinary outcomes. A declaration query reports the authored formals and policy tuples. The Core library uses this rule to visit original mutable chunks from either end. Existing Surface code keeps its current spelling and lowering. [Core rule](../../core/spec/SPEC.md#static-procedure-bindings) · [Executable binding](../../core/spec/examples/storage-bound-child.vive)
+
+### Core occupied sparse rotation
+
+Core can rotate adjacent occupied runs on exclusive sparse storage. The deque library uses this operation to make its physical storage contiguous in place. The Surface grammar and its implemented lowering have no new operation in this revision. Existing programs need no migration. [Core operation](../../core/spec/SPEC.md#typed-records-and-storage) · [Deque qualification](../../core/bench/deque-contiguous/README.md)
+
 ## 0.1-draft.69 - contract revision 71
 
 Core storage can split a checked mutable child again with the existing `split.call` form. Both descendants stay within the parent. A cut outside the parent refuses before callback entry. A live shared view still prevents a mutable call on the same backing. Surface scalar-0 retains its current grammar. [Core rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Owning endpoint examples](../../core/bench/typed-slice-loans/lexical/end_exchanges.vive)
@@ -1346,3 +1354,11 @@ Interface review at `49c518b3e164d6d39df6b1287327f590ad218f78`: Reviewed the lit
 
 
 Interface review at `b69890b9c212fb784ec9e9aca221b25a079d8784`: Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions.
+
+Interface review at `38c57d72e9e4afde9b865bd674c8b888090641ab`: Reviewed typed resident-call placement and the scoped slice APIs on the public Surface integration at cf3098579. The source records the resolved handler and argument roles through generic specialization. Bounds, both ordinary exits and the separate fault path have the same language semantics. The Surface failure-scope and conversion evidence keep their original source.
+
+Interface review at `b5413455ade604132125d76b737c4f16a7c77bea`: Reviewed resident callback placement on public 5dcdcdfe. The checker resolves a private handler in its defining module after all generated workers enter the final scope. The generated call and its typed metadata select the same handler even when another module defines a private procedure with the same spelling. Both ordinary exits preserve the resident and its checked state. The companion Surface grammar and supported lowering are unchanged.
+
+Interface review at `ed3895abf1195c780b08ed4d3b5387dfb9c735dd`: Reviewed the final e7d54c45 resident callback, the dynamic same-spelling regression and the external owning Rust client on public 5dcdcdfe. The checked worker resolves the ordinary handler in its final defining-module scope. Child bounds, both ordinary exits, live owner settlement and fault unwinding retain their existing semantics. Surface grammar and lowering remain unchanged.
+
+Interface review at `198e36c6ae86d6083e4bd65b2d3548c3024758e7`: Review the joined resident edit, bound mutable-child targets and occupied sparse rotation on the published owner-header and word-update compiler.

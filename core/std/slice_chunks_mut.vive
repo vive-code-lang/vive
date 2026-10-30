@@ -1,0 +1,206 @@
+import storage
+
+# The policy receives just the yielded range. It retains its state on either exit.
+method visit_mut_chunk<P,T> in child:mutslice<T> state:P ok = err =
+
+private record ChunkBounds front:word stop:word width:word short:word left:word reverse:word
+resource SliceChunksMut<T> data:buffer<T> bounds:ChunkBounds
+resource SliceChunksExactMut<T> chunks:SliceChunksMut<T> remainder:word length:word
+
+private proc chunk_bounds in n:word width:word reverse:word exact:word bounds?:ChunkBounds remainder?:word length?:word ok = bounds remainder length err =
+  locals front:word stop:word count:word short:word extra:word size:word direction:word
+  divmod count short n width else zero
+  set size width
+  set direction reverse
+  set front 0
+  set stop n
+  eq exact 0 -> all fixed
+all:
+  select.eq extra short 0 0 1
+  add count count extra
+  set remainder n
+  set length 0
+  jump finish
+fixed:
+  set length short
+  sub remainder n short
+  select.eq front reverse 0 0 short
+  select.eq stop reverse 0 remainder n
+  select.eq remainder reverse 0 remainder 0
+  set short 0
+finish:
+  pack bounds front stop size short count direction
+  return ok
+zero:
+  return err
+end
+
+private proc chunks_mut_new<T> in data:buffer<T> width:word reverse:word iter?:SliceChunksMut<T> ok width reverse iter err =
+  locals n:word bounds:ChunkBounds start:word length:word
+  buffer.len n data
+  call chunk_bounds n width reverse 0 bounds start length ?
+  pack iter data bounds
+  return ok
+end
+
+private proc chunks_exact_mut_new<T> in data:buffer<T> width:word reverse:word iter?:SliceChunksExactMut<T> ok width reverse iter err =
+  locals n:word bounds:ChunkBounds chunks:SliceChunksMut<T> start:word length:word
+  buffer.len n data
+  call chunk_bounds n width reverse 1 bounds start length ?
+  pack chunks data bounds
+  pack iter chunks start length
+  return ok
+end
+
+proc slice_chunks_mut<T> in data:buffer<T> val width:word iter?:SliceChunksMut<T> ok width iter err =
+  call chunks_mut_new<T> data width 0 iter ?
+  return ok
+end
+
+proc slice_rchunks_mut<T> in data:buffer<T> val width:word iter?:SliceChunksMut<T> ok width iter err =
+  call chunks_mut_new<T> data width 1 iter ?
+  return ok
+end
+
+proc slice_chunks_exact_mut<T> in data:buffer<T> val width:word iter?:SliceChunksExactMut<T> ok width iter err =
+  call chunks_exact_mut_new<T> data width 0 iter ?
+  return ok
+end
+
+proc slice_rchunks_exact_mut<T> in data:buffer<T> val width:word iter?:SliceChunksExactMut<T> ok width iter err =
+  call chunks_exact_mut_new<T> data width 1 iter ?
+  return ok
+end
+
+private proc next_chunk in bounds:ChunkBounds back:word start?:word size?:word ok = start size err =
+  locals front:word stop:word width:word short:word count:word reverse:word span:word right:word
+  unpack bounds front stop width short count reverse
+  eq count 0 -> empty take
+take:
+  sub span stop front
+  select.lt size span width span width
+  eq back 0 -> locate short_side
+short_side:
+  select.eq size short 0 size short
+locate:
+  xor right reverse back
+  sub start stop size
+  select.eq start right 0 front start
+  eq right 0 -> left_end right_end
+left_end:
+  add front front size
+  jump advance
+right_end:
+  set stop start
+advance:
+  sub count count 1
+  select.eq short back 0 short 0
+  select.eq short count 0 0 short
+  pack bounds front stop width short count reverse
+  return ok
+empty:
+  pack bounds front stop width short count reverse
+  return err
+end
+
+private proc visit_prefix<P,T> in selected:mutslice<T> suffix:mutslice<T> state:P ok = err =
+  call visit_mut_chunk<P,T> selected state ?
+  return ok
+end
+
+private proc visit_tail<P,T> in prefix:mutslice<T> tail:mutslice<T> size:word state:P ok = err =
+  split.call visit_prefix<P,T> tail size state ?
+  return ok
+end
+
+private proc visit_next_chunk<P,T> in iter:SliceChunksMut<T> back:word state:P ok = err =
+  locals data:buffer<T> bounds:ChunkBounds start:word size:word
+  unpack iter data bounds
+  call next_chunk bounds back start size else refused
+  split.call visit_tail<P,T> data start size state else refused
+  pack iter data bounds
+  return ok
+refused:
+  pack iter data bounds
+  return err
+end
+
+proc slice_chunks_mut_next<P,T> in iter:SliceChunksMut<T> state:P ok = err =
+  call visit_next_chunk<P,T> iter 0 state ?
+  return ok
+end
+
+proc slice_chunks_mut_next_back<P,T> in iter:SliceChunksMut<T> state:P ok = err =
+  call visit_next_chunk<P,T> iter 1 state ?
+  return ok
+end
+
+proc slice_chunks_mut_len<T> in iter:ref<SliceChunksMut<T>> length?:word ok = length err =
+  locals bounds:ref<ChunkBounds> field:ref<word>
+  ref.field bounds iter bounds
+  ref.field field bounds left
+  ref.word length field
+  drop field
+  drop bounds
+  return ok
+end
+
+private proc visit_next_exact<P,T> in iter:SliceChunksExactMut<T> back:word state:P ok = err =
+  locals chunks:SliceChunksMut<T> start:word size:word
+  unpack iter chunks start size
+  call visit_next_chunk<P,T> chunks back state else refused
+  pack iter chunks start size
+  return ok
+refused:
+  pack iter chunks start size
+  return err
+end
+
+proc slice_chunks_exact_mut_next<P,T> in iter:SliceChunksExactMut<T> state:P ok = err =
+  call visit_next_exact<P,T> iter 0 state ?
+  return ok
+end
+
+proc slice_chunks_exact_mut_next_back<P,T> in iter:SliceChunksExactMut<T> state:P ok = err =
+  call visit_next_exact<P,T> iter 1 state ?
+  return ok
+end
+
+proc slice_chunks_exact_mut_len<T> in iter:ref<SliceChunksExactMut<T>> length?:word ok = length err =
+  locals chunks:ref<SliceChunksMut<T>>
+  ref.field chunks iter chunks
+  call slice_chunks_mut_len<T> chunks length else refused
+  drop chunks
+  return ok
+refused:
+  drop chunks
+  return err
+end
+
+proc slice_chunks_mut_close<T> in iter:SliceChunksMut<T> data?:buffer<T> ok data err iter
+  locals bounds:ChunkBounds
+  unpack iter data bounds
+  drop bounds
+  return ok
+end
+
+proc slice_chunks_exact_mut_close<T> in iter:SliceChunksExactMut<T> data?:buffer<T> ok data err iter
+  locals chunks:SliceChunksMut<T> start:word size:word
+  unpack iter chunks start size
+  call slice_chunks_mut_close<T> chunks data else refused
+  return ok
+refused:
+  pack iter chunks start size
+  return err
+end
+
+# Taking the remainder consumes the iterator even if its visitor refuses.
+# Both exits return the original storage, including edits already made.
+proc slice_chunks_exact_mut_remainder<P,T> in iter:SliceChunksExactMut<T> state:P data?:buffer<T> ok state data err state data
+  locals chunks:SliceChunksMut<T> bounds:ChunkBounds start:word size:word
+  unpack iter chunks start size
+  unpack chunks data bounds
+  drop bounds
+  split.call visit_tail<P,T> data start size state ?
+  return ok
+end

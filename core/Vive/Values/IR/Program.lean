@@ -1,4 +1,5 @@
 import Vive.Values.IR.Declarations
+import Vive.Values.IR.ResidentCall
 import Vive.BitCount
 
 /-! Resolved instructions and checked value procedures. -/
@@ -109,6 +110,7 @@ inductive Op where
   | stake (table : Nat) (index : Arg) (elem : Nat)
   | smove (source : Nat) (fromIndex : Arg) (target : Nat) (toIndex : Arg)
   | smoveWithin (table : Nat) (first stop dest : Arg)
+  | srotate (table : Nat) (first cut stop : Arg)
   | hash (dst key : Nat) | hashRef (dst key : Nat) | equal (a b : Nat) | compareKeys (dst a b : Nat)
   | call (name : String) (types : List Ty) (args : List Nat) (windows : List CallWindow := [])
   deriving Repr, Inhabited
@@ -121,7 +123,7 @@ def Op.mayFail : Op → Bool
   | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
   | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
-  | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .equal .. | .call .. => true
+  | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .srotate .. | .equal .. | .call .. => true
   | _ => false
 
 /-- A reflexive key comparison lowers directly to its success edge. The
@@ -153,6 +155,8 @@ structure Checked where
   procs : List CheckedProc
   byteData : Array (Array UInt8) := #[]
   methods : MethodTable := []
+  /-- Private resident workers issued by exclusive-slice lowering. -/
+  residentEdits : List (String × ResidentCall) := []
   deriving Repr, Inhabited
 
 /-- Find the first named declaration in source order. The concrete name projection
