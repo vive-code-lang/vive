@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.69 / contract 71.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `035a6eb2de633a6a071b53da3ed9d535c45a66c0`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.69 / contract 71.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `49c518b3e164d6d39df6b1287327f590ad218f78`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1649,6 +1649,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/ByteLiterals.lean](../Vive/Values/ByteLiterals.lean) |
 | [core/Vive/Values/Check/Effects.lean](../Vive/Values/Check/Effects.lean) |
 | [core/Vive/Values/Native/Instructions.lean](../Vive/Values/Native/Instructions.lean) |
+| [core/Vive/Values/Native/Operands.lean](../Vive/Values/Native/Operands.lean) |
 | [core/Vive/Values/Native/WorkerEmission.lean](../Vive/Values/Native/WorkerEmission.lean) |
 | [core/bench/byte-inputs/aliases.vive](../bench/byte-inputs/aliases.vive) |
 | [core/bench/byte-inputs/host.c](../bench/byte-inputs/host.c) |

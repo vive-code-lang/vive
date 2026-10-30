@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "035a6eb2de633a6a071b53da3ed9d535c45a66c0",
+  "reviewed_commit": "49c518b3e164d6d39df6b1287327f590ad218f78",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1012,6 +1012,9 @@
       "path": "core/Vive/Values/Native/Instructions.lean"
     },
     {
+      "path": "core/Vive/Values/Native/Operands.lean"
+    },
+    {
       "path": "core/Vive/Values/Native/WorkerEmission.lean"
     },
     {
@@ -1225,5 +1228,5 @@
       "path": "core/bench/typed-slice-loans/lexical/end_exchanges.vive"
     }
   ],
-  "review_reason": "Reviewed child-relative split lowering and its bounds proof alongside the published key-kind definitions. The existing root-backed view and the typed Surface boundary are preserved."
+  "review_reason": "Reviewed the literal move of procName, Emitter.place/arg and Instructions.label/go into Native.Operands and the three importer changes. Core and Surface syntax, admission, custody and ABI are unchanged. Runtime and timing remain original a2a/ca8 observations."
 }

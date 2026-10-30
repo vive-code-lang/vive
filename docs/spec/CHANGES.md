@@ -1306,3 +1306,5 @@ Interface review at `7f1edb362f24fc654aa6bbd1a6e4de3dcc3df68d`: Reviewed the sco
 Interface review at `0b390b71d89507b954f26fabd3c015162931a733`: Reviewed the literal relocation of eight key kinds, derived instances and both RefRelation cases into Keys.Kind. Core and Surface syntax, admission, custody and ABI are unchanged. Runtime validation and timing remain the original 16c0/0ecd observations.
 
 Interface review at `035a6eb2de633a6a071b53da3ed9d535c45a66c0`: Reviewed child-relative split lowering and its bounds proof alongside the published key-kind definitions. The existing root-backed view and the typed Surface boundary are preserved.
+
+Interface review at `49c518b3e164d6d39df6b1287327f590ad218f78`: Reviewed the literal move of procName, Emitter.place/arg and Instructions.label/go into Native.Operands and the three importer changes. Core and Surface syntax, admission, custody and ABI are unchanged. Runtime and timing remain original a2a/ca8 observations.
