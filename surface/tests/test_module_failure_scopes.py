@@ -95,6 +95,24 @@ extra(edit parent:HeldChoice,a:Arm,x:Value)->Result[Total,Code] {
         with self.assertRaises(Diagnostic) as caught: load(self.entry,library())
         self.assertEqual(caught.exception.code,'S_SCOPE')
 
+    def test_imported_marked_helper_cannot_hide_acquisition_from_live_caller(self):
+        text=self.entry.read_text().replace('close_choice()->Bool { return true; }','''
+domain Done=0..0;
+resource HeldChoice using close_choice;
+make_choice(arm:w.Arm,tag:w.Value,cleanup:w.Code)->Result[HeldChoice,w.Code];
+close_choice(take owner:HeldChoice)->Result[Done,w.Code];
+''')
+        self.entry.write_text(text+'''
+pub held(a:w.Arm,b:w.Arm,x:w.Value,y:w.Value,flow:w.Flow)->Result[w.Total,w.Code] {
+  match make_choice(a,x,3) {
+    Err(e)=>{return Err(e);}
+    Ok(owner)=>{result:=w.run(a,b,x,y,flow);done:=close_choice(owner);return result;}
+  }
+}
+''')
+        error=self.refusal('S_RESOURCE')
+        self.assertIn('acquiring another owner',error.message)
+
     def test_final_source_check_rejects_drift_and_equal_byte_retarget(self):
         for retarget in (False,True):
             fixtures.write(self.root); leaf=self.root/'worker.vive'
