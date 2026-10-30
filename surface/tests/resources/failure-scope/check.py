@@ -100,7 +100,10 @@ def main():
     p.add_argument('--source-suite', choices=('original','admission-neighbors'), default='original')
     p.add_argument('--normal', action='store_true', help='exercise ordinary CLI admission and emission')
     p.add_argument('--temporary-outputs', action='store_true', help='opt-in Python emitter; requires --normal source admission')
+    p.add_argument('--lazy-locals', action='store_true', help='separate scalar-local experiment; implies --temporary-outputs')
     args = p.parse_args()
+    if args.lazy_locals:
+        args.temporary_outputs = True
     if args.temporary_outputs and not args.normal:
         p.error('--temporary-outputs requires --normal')
     out = args.artifacts.resolve()
@@ -120,9 +123,10 @@ def main():
         source_files=[str(path.relative_to(ROOT)) for path in sorted(HERE.iterdir()) if path.is_file()],
         oracle_freezes=dict(original='5372a473', keep='cdf7bb2c', malformed='ca73fe1b'))
     if args.normal:
-        report['qualification_route'] = 'temporary-words-v1' if args.temporary_outputs else 'normal-cli-v1'
+        report['qualification_route'] = 'lazy-scalar-v1' if args.lazy_locals else 'temporary-words-v1' if args.temporary_outputs else 'normal-cli-v1'
     if args.temporary_outputs:
         report['experimental_emission'] = True
+        report['lazy_locals'] = args.lazy_locals
         report['scope'] = 'Experimental temporary-word emitter with normal source admission; unchanged independent resource histories; no default-emitter or deployment claim.'
     if args.source_suite != 'original':
         report['source_suite'] = args.source_suite
@@ -169,8 +173,10 @@ def main():
         if args.temporary_outputs:
             value = json.loads(run(label + '-emit', [sys.executable, HERE.parents[1] / 'temporary-words/emit.py',
                 client, '--entry', 'run', '--provider', provider, '--interface', interface,
-                '--calls', strategy, '--output', destination]))
+                '--calls', strategy, '--output', destination,
+                *(['--lazy-locals'] if args.lazy_locals else [])]))
             assert value['status'] == 'experimental-emission' and value['temporary_outputs']
+            assert value.get('lazy_locals', False) == args.lazy_locals
             assert destination.read_text()
             return
         if args.normal:
