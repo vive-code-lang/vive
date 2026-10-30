@@ -96,11 +96,13 @@ def check(issuer,out):
     stats["reference"]=int(answer.split()[0])
     assert stats["reference"]==len(references)
     errors={}
-    for stem in ("discard","foreign","outside","shared"):
+    expected_errors={"discard":"stay live on both exits","foreign":"ordinary checked resident procedure",
+                     "outside":"expected an exclusive slice parameter","shared":"has a live read span or reference"}
+    for stem,diagnostic in expected_errors.items():
         file=HERE/"rejected"/(stem+".vive")
         for tool,args in [("vive",["check",file]),("nativeC",["export",file,"wrong","vive_wrong"])]:
             p=subprocess.run([bins/tool,*args],text=True,capture_output=True)
-            assert p.returncode==1,(stem,tool,p.stderr)
+            assert p.returncode==1 and diagnostic in p.stderr,(stem,tool,p.stderr)
             errors[stem+"/"+tool]=p.stderr.strip()
             (out/(stem+"-"+tool+".stderr")).write_text(p.stderr)
     stats.update(rejections=errors,checker=checked,rust=version,source=run(["git","-C",HERE,"rev-parse","HEAD"]).strip(),
