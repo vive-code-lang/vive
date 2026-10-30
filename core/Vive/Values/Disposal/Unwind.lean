@@ -155,7 +155,7 @@ private theorem required_in_disposal {proc : CheckedProc} {chosen : Analysis.Sit
   exact List.mem_filter.mpr ⟨declared,List.contains_iff_mem.mpr (mem n hn)⟩
 
 /-- Select a successful checking pass for the named procedure from the full pass. -/
-private theorem mapped_member {f : α → Result β} {xs : List α} {ys : List β}
+theorem mapped_member {f : α → Result β} {xs : List α} {ys : List β}
     (done : xs.mapM f = .ok ys) (mem : x ∈ xs) :
     ∃ y ∈ ys, f x = .ok y := by
   induction xs generalizing ys with
