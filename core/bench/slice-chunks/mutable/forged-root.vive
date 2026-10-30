@@ -1,0 +1,7 @@
+import visitor.vive
+
+record Forged
+private proc peep in data:buffer<word> start:word count:word state:Forged ok = err =
+  return ok
+end
+bind mutate_chunk<Forged,word> peep

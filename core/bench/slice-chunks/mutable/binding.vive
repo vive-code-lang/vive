@@ -1,0 +1,51 @@
+import left.vive
+import right.vive
+
+private proc edit_right<P> in left:mutslice<word> right:mutslice<word> state:P ok = err =
+  call mutate_chunk<P,word> right state ?
+  return ok
+end
+
+proc binding_case in at:word result?:word ok = result err =
+  locals data:buffer<word> item:word state:ReplaceAt reverse:ReverseChunk index:word replacement:word calls:word
+  buffer.init data 3 ?
+  set item 11
+  buffer.put data item else bad
+  set item 22
+  buffer.put data item else bad
+  set item 33
+  buffer.put data item else bad
+  set index at
+  set replacement 77
+  set calls 0
+  pack state index replacement calls
+  split.call edit_right<ReplaceAt> data 1 state -> changed refused
+changed:
+  set result 5
+  jump restore
+refused:
+  set result 9
+restore:
+  unpack state index replacement calls
+  mul result result 100
+  add result result replacement
+  eq calls 1 else bad
+  set calls 0
+  pack reverse calls
+  split.call edit_right<ReverseChunk> data 1 reverse else bad
+  unpack reverse calls
+  eq calls 1 else bad
+fold:
+  buffer.take data item -> add_item done
+add_item:
+  mul result result 100
+  add result result item
+  drop item
+  jump fold
+done:
+  drop data
+  return ok
+bad:
+  drop data
+  return err
+end

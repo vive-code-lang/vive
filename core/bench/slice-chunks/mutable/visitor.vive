@@ -1,0 +1,4 @@
+import storage
+
+# A policy may edit one exclusive child and retain its scalar state on refusal.
+method mutate_chunk<P,T> in child:mutslice<T> state:P ok = err =

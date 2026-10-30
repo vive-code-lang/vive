@@ -38,7 +38,9 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
       bodies := d :: bodies
   let p : Program := { p with procs := bodies.reverse }
   let records ← Check.checkDeclarations p
-  let methods ← Methods.link p scope
+  let methods ← match authored with
+    | none => Methods.link p scope
+    | some source => source.linkMethods scope (← Methods.link p source.scope)
   let procs ← p.procs.mapM fun d => do
     if d.foreignSymbol.isSome || d.isMethod then
       return { decl := d, code := #[], unwind := #[] : CheckedProc }
@@ -59,7 +61,7 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
   checkDisposal checked instances
   Parallel.check checked instances
   checkTables checked
-  return finish (authored.getD scope) checked
+  return finish ((authored.map (·.scope)).getD scope) checked
 
 /-- Check source programs before native specialization. Primitive move/failure
     semantics and explicitly declared foreign ABI/exit/no-unwind summaries

@@ -142,7 +142,7 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
       throw s!"exclusive child '{c.name}' must stay in its parameter on both exits"
   let rewrite := fun spans => d.body.mapM fun l => (lowerLine scope ids n d spans l).mapError fun e => s!"{l.location}: {e}"
   if cs.isEmpty then return [{d with body := ← rewrite []}]
-  if d.foreignSymbol.isSome || d.isMethod then throw "an exclusive child requires a checked callee"
+  if d.foreignSymbol.isSome then throw "an exclusive child requires a checked callee"
   let some t := element? cs.head!.ty | throw "expected an exclusive child"
   let spans : List Child ← match cs with
     | [child] => pure [⟨child.name,n.first,n.count,t⟩]
@@ -164,7 +164,7 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
   let call := {loc d (["call",name,n.root,"0",n.cut,n.cut,n.right] ++ ordinary.map (·.name) ++ ["else",n.refusal]) with
     resolvedCall := some (d.params.map Ty.var)}
   let wrapper := {d with
-    name := name++"_split", isPrivate := true, args := splitHead++ordinary
+    name := name++"_split", isPrivate := true, isMethod := false, args := splitHead++ordinary
     locals := [{name := n.size, ty := .word},{name := n.right, ty := .word}]
     yes := outputs splitHead d.yes, no := outputs splitHead d.no
     labels := [(n.refusal,5)], valueInputs := [], tabulate := none, byteMap := none
@@ -183,9 +183,24 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
       loc d ["sub",n.right,n.count,n.cut],invoke,loc d ["return","ok"],loc d ["return","err"]]}
   return [worker,wrapper,reborrow]
 
-/-- Only freshly generated workers may link across their source modules.
-    The caller receives the ordinary source scope separately. -/
-def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope) := do
+/-- Policy bindings are checked against authored signatures. Only afterwards do
+    their targets acquire the final name of an ordinary procedure or child worker. -/
+structure Authored where
+  scope : ProcedureScope
+  targets : Std.HashMap String (String × String)
+
+def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
+    (methods : MethodTable) : Result MethodTable := do
+  let linked := fun name => do
+    let some (origin, spelling) := authored.targets[name]?
+      | throw s!"missing authored method target '{name}'"
+    return (← finalScope.resolve origin spelling).name
+  methods.mapM fun (name, targets) => do
+    let targets ← targets.mapM fun (types, target) => do return (types, ← linked target)
+    return (← linked name, targets)
+
+/-- Only freshly generated workers may link across their source modules. -/
+def lower (p : Program) : Result (Program × List Proc × Option Authored) := do
   unless p.procs.any (fun d => d.args.any (fun a => (element? a.ty).isSome)) do return (p,[],none)
   let scope ← ProcedureScope.bind p.procs
   let words := p.procs.flatMap fun d => [d.name] ++ d.slots.map (·.name) ++ d.labels.map Prod.fst ++ d.body.toList.flatMap (·.words)
@@ -199,6 +214,9 @@ def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope)
     if (children source).isEmpty then [] else group
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
   let operations := exchange n.exchange :: (if usesSwap then [swap n.swap] else [])
-  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some scope)
+  let targets : Std.HashMap String (String × String) :=
+    (p.procs.zip scope.procs).foldl (init := {}) fun names (source, linked) =>
+      names.insert linked.name (source.origin, (ids.lookup linked.name).getD source.name)
+  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some ⟨scope, targets⟩)
 
 end Vive.Values.ExclusiveSlices
