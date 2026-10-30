@@ -2,6 +2,7 @@ import ../../std/slice_edit.vive
 
 private foreign trusted nounwind proc mark c rotation_meter in active:word ok = err =
 private record Counter visits:word
+private record Layout
 
 private proc add_word in state:Counter item:word ok = err =
   locals i:word
@@ -25,30 +26,30 @@ private proc add_owner in state:Counter item:owner ok = err =
 end
 bind edit_mut_item<Counter,owner> add_owner
 
-method measured_make<T> in i:word item?:T ok i item err i
-method measured_read<T> in item:T value?:word ok value err item
+method measured_make<P,T> in policy:ref<P> i:word item?:T ok = item err =
+method measured_read<P,T> in policy:ref<P> item:T value?:word ok policy value err policy item
 
-private proc make_word in i:word item?:word ok i item err i
+private proc make_word in policy:ref<Layout> i:word item?:word ok = item err =
   set item i
   return ok
 end
-private proc make_owner in i:word item?:owner ok i item err i
+private proc make_owner in policy:ref<Layout> i:word item?:owner ok = item err =
   owner.from item i ?
   return ok
 end
-private proc read_word in item:word value?:word ok value err item
+private proc read_word in policy:ref<Layout> item:word value?:word ok policy value err policy item
   move item value
   return ok
 end
-private proc read_owner in item:owner value?:word ok value err item
+private proc read_owner in policy:ref<Layout> item:owner value?:word ok policy value err policy item
   owner.load value item 0 ?
   drop item
   return ok
 end
-bind measured_make<word> make_word
-bind measured_make<owner> make_owner
-bind measured_read<word> read_word
-bind measured_read<owner> read_owner
+bind measured_make<Layout,word> make_word
+bind measured_make<Layout,owner> make_owner
+bind measured_read<Layout,word> read_word
+bind measured_read<Layout,owner> read_owner
 
 private proc edits<T> in left:mutslice<T> right:mutslice<T> dir:word state:Counter ok = err =
   locals i:word n:word mask:word pos:word
@@ -78,13 +79,15 @@ done:
 end
 
 private proc measured<T> in n:word cut:word dir:word result?:word ok = result err =
-  locals vec:buffer<T> item:T state:Counter i:word gate:word h:word value:word
+  locals vec:buffer<T> item:T state:Counter layout:Layout policy:ref<Layout> i:word gate:word h:word value:word
   buffer.init vec n ?
+  pack layout
+  ref.local policy layout
   set i 0
 fill:
   lt i n else begin
   add i i 1
-  call measured_make<T> i item else failed
+  call measured_make<Layout,T> policy i item else failed
   buffer.put vec item else unplaced
   jump fill
 begin:
@@ -101,12 +104,14 @@ fold:
   set h 7
 pop:
   buffer.take vec item else empty
-  call measured_read<T> item value else unplaced
+  call measured_read<Layout,T> policy item value else unplaced
   mul h h 33
   add h h value
   drop value
   jump pop
 empty:
+  drop policy
+  drop layout
   drop vec
   move h result
   return ok
@@ -119,6 +124,8 @@ failed_state:
 unplaced:
   drop item
 failed:
+  drop policy
+  drop layout
   drop vec
   return err
 end
