@@ -46,7 +46,14 @@ proc word_equal in mode:word first:word n:word other:word m:word equal?:word ok 
   slice.open left a 0 size else release_a
   eq mode 0 -> shared independent
 shared:
-  call compare_parts left left first n other m equal -> shared_done held_left
+  slice.open right left 0 size else held_left
+  call compare_parts left right first n other m equal -> shared_right_done shared_right_failed
+shared_right_done:
+  drop right
+  jump shared_done
+shared_right_failed:
+  drop right
+  jump held_left
 independent:
   select.eq change mode 2 1 0
   call seed size change b else held_left
