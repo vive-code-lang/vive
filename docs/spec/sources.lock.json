@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a044141e27c6591a79a7ae0ff59e070e9c672bcc",
+  "reviewed_commit": "af48b7b15c560f1d05925131fbbed84ffa89bae6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1549,5 +1549,5 @@
       "path": "core/bench/concurrency/mobile-buffer/Axioms.lean"
     }
   ],
-  "review_reason": "Review the exact inferred scalar-element requirements for generic joined readers and the represented-call fixed-point theorem, retaining its explicit binding/final-demand hypotheses. Only required element bindings are constrained to word/f32/f64; mobility and scalar borrowing remain separate. Preserve all 513 predecessor sources, 183 fixtures, text splits, native call operands and ambient floating-library boundaries. VC-005/008 add only Core status text; the Surface provider remains pending. Owner post-quarantine compiler and 768 scalar/48 Ticket histories retain their original issuers."
+  "review_reason": "The joined reader proof follows a direct scalar demand through any finite path of recorded ordinary generic calls and classifies the concrete caller element. It retains the existing Core and Surface rules and has no runtime or ABI change."
 }
