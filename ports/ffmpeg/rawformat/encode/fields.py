@@ -12,6 +12,12 @@ def define(prefix, name, fields):
     return f'#define {prefix}{name} {values}\n'
 
 
+def text_fields(stem, *, title, name=None, extensions='NULL', mime='NULL'):
+    return {'p.name': name or c_string(stem.encode()),
+            'p.long_name': f'NULL_IF_CONFIG_SMALL({title})',
+            'p.extensions': extensions, 'p.mime_type': mime}
+
+
 def write_fields(output, native, source):
     numbers = {}
     text = defaultdict(dict)
@@ -25,10 +31,8 @@ def write_fields(output, native, source):
             raise ValueError(f'{source}: {name} is neither a u32 record nor a u8 string')
     definitions = []
     for name, fields in numbers.items():
-        labels = text[name]
-        strings = {'p.name': labels.get('name', c_string(name.encode())),
-                   'p.long_name': f"NULL_IF_CONFIG_SMALL({labels['title']})",
-                   'p.extensions': labels.get('extensions', 'NULL'),
-                   'p.mime_type': labels.get('mime', 'NULL')}
+        strings = text_fields(name, **text.pop(name))
         definitions.extend((define('VIVE_RAW_', name, fields), define('VIVE_RAW_TEXT_', name, strings)))
+    if text:
+        raise ValueError(f"{source}: text for undeclared muxers {', '.join(text)}")
     output.write_text(''.join(definitions))
