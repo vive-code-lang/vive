@@ -48,9 +48,11 @@ def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable �
   let methods ← match authored with
     | none => pure sourceMethods
     | some source => source.linkMethods scope sourceMethods
-  let procs ← p.procs.mapM fun d => do
+  -- Resolve each body once. Retain errors in declaration order while making
+  -- the actual exits of a later callee available to an earlier caller.
+  let resolved := p.procs.map fun d => show Result (CheckedProc × Proc) from do
     if d.foreignSymbol.isSome || d.isMethod then
-      return { decl := d, code := #[], unwind := #[] : CheckedProc }
+      return ({ decl := d, code := #[] }, d)
     let d ← ScalarInputs.expandLiterals d
     let sourceSize := d.body.size -- success cannot fall through into an appended refusal
     let d := Check.expandRefusals d
@@ -59,8 +61,17 @@ def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable �
     for h : pc in [:d.body.size] do
       let line := d.body[pc]
       code := code.push (← atSource line.location (resolveLine p bodyCalls methods body sourceSize pc line))
-    let unwind ← Check.flow p body code
-    pure { decl := d, code := code, unwind : CheckedProc }
+    return ({ decl := d, code }, body)
+  let mut withoutErr : Std.HashSet String := {}
+  for result in resolved do
+    if let .ok (proc, _) := result then
+      if !proc.code.isEmpty && !proc.code.any (fun ins => ins matches .ret false) then
+        withoutErr := withoutErr.insert proc.decl.name
+  let procs ← resolved.mapM fun result => do
+    let (proc, body) ← result
+    if proc.decl.foreignSymbol.isSome || proc.decl.isMethod then return proc
+    let unwind ← Check.flow p body proc.code withoutErr
+    return {proc with unwind}
   let checked := ByteLiterals.intern { records, procs, methods, residentEdits }
   let specialized := methods.any (·.2.hasDefault)
   unless specialized do ScalarInputs.checkCalls checked p.procs
