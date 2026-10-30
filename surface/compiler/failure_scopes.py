@@ -49,8 +49,8 @@ class _Parsed:
 
 
 class _Expand:
-    def __init__(self, parser):
-        self.names = {token.text for token in parser.tokens}
+    def __init__(self, tokens):
+        self.names = {token.text for token in tokens}
         self.next_name = 0
         self.count = 0
         self.marked = {}
@@ -155,7 +155,9 @@ class _Expand:
                         for child in node.children]
         if kind == 'match':
             value = [self.clean(arm) for arm in node.value]
-        return self.node(kind, token, value=value, children=children)
+        cleaned = self.node(kind, token, value=value, children=children)
+        cleaned.constructor = node.constructor
+        return cleaned
 
     def cleanup(self, live, carry, token):
         output = []
@@ -205,9 +207,15 @@ def probe(source, library=None, *, source_name=None):
     """Return a fully rechecked ordinary program; the caller enforces module admission."""
     parser = _Parser(source, source_name=source_name)
     module, domains, functions = parser.parse()
+    return check_parsed(source, library, _Parsed(parser, module, domains, functions), tokens=parser.tokens)
+
+
+def check_parsed(source, library, parsed, *, tokens):
+    """Expand already linked declarations, then repeat ordinary typing/custody."""
+    module, domains, functions = parsed.parse()
     if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
-        return Checked(source, library, parsed=_Parsed(parser, module, domains, functions))
-    expanded = _Expand(parser)
+        return Checked(source, library, parsed=parsed)
+    expanded = _Expand(tokens)
     skeletons = {}
     for name, fn in functions.items():
         markers = [n for n in walk(fn.body) if n.kind == 'failure_scope']
@@ -225,7 +233,6 @@ def probe(source, library=None, *, source_name=None):
         skeletons[name] = replace(fn, body=None, bindings=[], parameter_types=[])
         if fn.body is not None:
             fn.body = expanded.markers(fn.body)
-    parsed = _Parsed(parser, module, domains, functions)
     # This private value never escapes: complete ordinary validation follows.
     prepared = object.__new__(Checked)
     prepared._prepare(source, library, parsed=parsed)
@@ -234,7 +241,7 @@ def probe(source, library=None, *, source_name=None):
     expanded.count = 0
     rewritten = {name: replace(skeletons[name], body=expanded.statements(fn.body) if fn.body is not None else None)
                  for name, fn in prepared.functions.items()}
-    result = Checked(source, library, parsed=_Parsed(parser, module, domains, rewritten))
+    result = Checked(source, library, parsed=_Parsed(parsed, module, domains, rewritten))
     result.failure_scope_report = dict(experimental=True, public_admission=False,
         marked_owners=len(expanded.marked), failure_sites=len(expanded.failures),
         expanded_syntax_nodes=expanded.count, ordinary_custody_rechecked=True)

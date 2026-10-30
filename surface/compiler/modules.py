@@ -54,13 +54,14 @@ class Linked:
 
 class Graph:
     def __init__(self, entry, source=None, *, experimental_nested=False, experimental_lexical=False,
-                 experimental_failure_scopes=False):
+                 experimental_failure_scopes=False, experimental_module_failure_scopes=False):
         self.entry = Path(entry).resolve()
         self.root = self.entry.parent
         self.override = source
         self.experimental_nested = experimental_nested
         self.experimental_lexical = experimental_lexical
         self.experimental_failure_scopes = experimental_failure_scopes
+        self.experimental_module_failure_scopes = experimental_module_failure_scopes
         self.modules, self.names, self.files = {}, {}, {}
         self.active, self.total = set(), 0
 
@@ -144,17 +145,19 @@ class Graph:
                    if node.kind == 'failure_scope']
         if markers:
             module, marker = markers[0]
-            if (len(self.modules) != 1 or module is not entry or entry.parser.imports or
-                    not entry.parser.public.isdisjoint(entry.parser.resources)):
+            modular = len(self.modules) != 1 or module is not entry or bool(entry.parser.imports)
+            public_owner = any(not m.parser.public.isdisjoint(m.parser.resources) for m in self.modules.values())
+            if public_owner or (modular and not self.experimental_module_failure_scopes):
                 fail('S_SCOPE', 'failure scopes require standalone private resource bindings', marker.token)
-            if selects_provider(entry) or has_bodies(entry) or has_lexical(entry):
+            if any(selects_provider(m) or has_bodies(m) or has_lexical(m) for m in self.modules.values()):
                 fail('S_SCOPE', 'failure scopes cannot mix with private operation units', marker.token)
-            checked = probe(entry.text, library, source_name=entry.path.name)
-            checked.failure_scope_report.update(experimental=self.experimental_failure_scopes,
-                public_admission=not self.experimental_failure_scopes)
-            if not self.unchanged():
-                fail('S_STALE', 'source changed during checking', entry.parser.token)
-            return checked
+            if not modular:
+                checked = probe(entry.text, library, source_name=entry.path.name)
+                checked.failure_scope_report.update(experimental=self.experimental_failure_scopes,
+                    public_admission=not self.experimental_failure_scopes)
+                if not self.unchanged():
+                    fail('S_STALE', 'source changed during checking', entry.parser.token)
+                return checked
         for module in self.modules.values():
             if module is not entry and (selects_provider(module) or has_bodies(module) or has_lexical(module)):
                 fail('S_OPERATION', 'private Core operation units cannot be imported', module.parser.token)
@@ -421,7 +424,15 @@ class Graph:
             resolve(name)
         parsed = Linked(entry.name, domains, functions, sums, resources, sum_tokens)
         provider = ModuleLibrary(library, bindings, core_resources) if library is not None else None
-        checked = Checked(entry.text, parsed=parsed, library=provider)
+        from .failure_scopes import check_parsed, walk
+        if any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
+            if not self.experimental_module_failure_scopes:
+                fail('S_SCOPE', 'module failure scopes require their internal gate', entry.parser.token)
+            checked = check_parsed(entry.text, provider, parsed,
+                tokens=(token for module in self.modules.values() for token in module.parser.tokens))
+            checked.failure_scope_report['module_scope'] = True
+        else:
+            checked = Checked(entry.text, parsed=parsed, library=provider)
         checked.resource_core_names = {**core_resources, **checked.resource_core_names}
         checked.module_sources = self.sources()
         checked.function_sources = origins
@@ -450,8 +461,9 @@ class Graph:
 
 
 def load(path, library=None, *, source=None, experimental_nested=False, experimental_lexical=False,
-         experimental_failure_scopes=False):
+         experimental_failure_scopes=False, experimental_module_failure_scopes=False):
     graph = Graph(path, source, experimental_nested=experimental_nested, experimental_lexical=experimental_lexical,
-                  experimental_failure_scopes=experimental_failure_scopes)
+                  experimental_failure_scopes=experimental_failure_scopes,
+                  experimental_module_failure_scopes=experimental_module_failure_scopes)
     entry = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
     return graph.check(entry, library)
