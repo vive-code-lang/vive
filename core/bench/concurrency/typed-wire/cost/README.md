@@ -55,3 +55,20 @@ python3 "$dir/summarize.py" "$out/rows.jsonl" "$out/results.json"
 ```
 
 To reconstruct the published tables without running timings, pass `samples.tsv` to `summarize.py`. Its default is the final five-arm cohort. Use `--arms languages` and `--arms provider` select the two earlier cohorts. It also reports the nonparametric sign interval from the 49th and 72nd sorted paired observations for the final 120 blocks.
+
+## Standalone executable sizes
+
+Each implementation also has its own stripped x86-64 Linux executable. A common command-line driver parses a runtime word, runs one complete handoff, checks the result, and prints it. The timed five-arm executable contains every implementation. Its size would answer a different question.
+
+| Optimization and linking | Vive | C, same provider | Rust | C++ |
+| --- | ---: | ---: | ---: | ---: |
+| Speed, system libraries | 14,640 B | 14,640 B | 406,424 B | 31,344 B |
+| Speed, static | 847,384 B | 847,384 B | 1,324,712 B | 941,640 B |
+| Size, system libraries | 14,640 B | 14,640 B | 394,136 B | 27,264 B |
+| Size, static | 847,384 B | 847,384 B | 1,316,520 B | 941,640 B |
+
+The system-linked Vive and C executables depend directly on `libc.so.6`. The C++ executable also depends on `libstdc++.so.6` and `libgcc_s.so.1`. The Rust static library contributes its standard library to the executable and the ELF declares its remaining system dependencies. System-linked file sizes exclude those shared libraries. In the speed builds, the system-linked Vive and C `.text` sections occupy 2,317 and 2,381 bytes. Targeting size brings them to 1,946 and 1,836 bytes. ELF alignment leaves the two file sizes equal within each linking profile. [Text sections, file sizes and direct dependencies](sizes.tsv)
+
+These standalone builds used the public `500e12b4` source compiler. Speed uses Clang `-O3` and Rust optimization level 3. Size uses Clang `-Os` and Rust level `s`. Each link strips symbols and discards unused sections. Each of the 16 images returned 0, 17 and the maximum unsigned 64-bit word. A repeat from a different source and output directory produced 16 byte-identical images. The eight static images have no ELF interpreter or declared shared-library dependency. No shared object was opened in the separate traced handoff for any static image. GNU ld issued its standard glibc resolver and user-lookup warnings while linking the Rust static library. [Standalone driver](standalone.c) · [Build and run](size.py)
+
+From `core/`, run `python3 bench/concurrency/typed-wire/cost/size.py /tmp/vive-handoff-size`.
