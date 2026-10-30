@@ -198,13 +198,10 @@ private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
   Statement.text (String.intercalate "\n" lines ++ "\n") ++ go run.finish ++ " }\n}\n"
 
 /-- A select that returns the lesser or greater of its two unsigned operands. -/
-def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String := do
-  match cmp with
-  | .lt | .le => pure ()
-  | _ => none
-  if yes == x && no == y then return "vv_word_min"
-  guard (yes == y && no == x)
-  return "vv_word_max"
+def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String :=
+  if StoredWord.selectsMin cmp x y yes no then some "vv_word_min"
+  else if StoredWord.selectsMin cmp x y no yes then some "vv_word_max"
+  else none
 
 def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)

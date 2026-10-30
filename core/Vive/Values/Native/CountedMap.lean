@@ -74,8 +74,9 @@ private def orderedLane (program : Checked) (width : Nat) :
           if !LowWord.modular fn then return none
           movesOnly := false
         | .select cmp _ x y t v =>
-          if (Instructions.extremumSymbol? cmp x y t v).isNone ||
-              !fits bounds x || !fits bounds y then return none
+          let narrow := if StoredWord.selectsMin cmp x y t v then fits bounds x || fits bounds y
+            else StoredWord.selectsMin cmp x y v t && fits bounds x && fits bounds y
+          unless narrow do return none
           movesOnly := false
           ordered := true
         | .call name [] args [] =>
