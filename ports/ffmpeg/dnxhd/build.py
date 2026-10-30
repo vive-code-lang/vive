@@ -16,8 +16,9 @@ def library(out, core, native, cc, local_exports=True):
     adapter = out / 'dnxhd_adapter.h'
     shutil.copyfile(HERE / adapter.name, adapter)
     roots = ('dnxhd_hr_prefix', 'dnxhd_prefix', 'dnxhd_header_prefix', 'dnxhd_probe')
-    groups = [(HERE / 'header.vive', roots, ())]
-    values = ('dnxhd_header_prefix',)
+    groups = [(HERE / 'header.vive', roots, ()),
+              (HERE / 'parser.vive', ('dnxhd_frame_end',), ())]
+    values = ('dnxhd_header_prefix', 'dnxhd_frame_end')
     if local_exports:
         embed_exports(adapter, native, core / 'runtime', 'VIVE_DNXHD_LOCAL', header, groups, value_roots=values)
     return archive_exports(out, native, core / 'runtime', cc, header, 'libvive_dnxhd.a', groups, value_roots=values)

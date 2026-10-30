@@ -7,6 +7,7 @@
 #else
 #include "dnxhd_vive.h"
 #include "value-results/vive_dnxhd_header_prefix.h"
+#include "value-results/vive_dnxhd_frame_end.h"
 #endif
 
 static av_always_inline uint64_t ff_dnxhd_check_header_prefix_hr(uint64_t prefix)

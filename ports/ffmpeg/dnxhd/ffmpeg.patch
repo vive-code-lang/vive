@@ -74,3 +74,34 @@
  }
  
  FF_DEF_RAWVIDEO_DEMUXER(dnxhd, "raw DNxHD (SMPTE VC-3)", dnxhd_probe, NULL, AV_CODEC_ID_DNXHD)
+--- a/libavcodec/dnxhd_parser.c
++++ b/libavcodec/dnxhd_parser.c
+@@ -38,6 +38,20 @@
+ static int dnxhd_find_frame_end(DNXHDParserContext *dctx,
+                                 const uint8_t *buf, int buf_size)
+ {
++#if CONFIG_LIBVIVE_DNXHD
++    struct vive_dnxhd_frame_end_result step = vive_dnxhd_frame_end(
++        buf, buf_size, dctx->pc.state64, dctx->pc.frame_start_found,
++        (uint32_t)dctx->cur_byte, dctx->remaining, dctx->w, dctx->h);
++    if (!step.ok)
++        return END_NOT_FOUND;
++    dctx->pc.state64 = step.out_state;
++    dctx->pc.frame_start_found = step.out_started;
++    dctx->cur_byte = step.out_position;
++    dctx->remaining = step.out_remaining;
++    dctx->w = step.out_w;
++    dctx->h = step.out_h;
++    return (int)step.out_boundary;
++#else
+     ParseContext *pc = &dctx->pc;
+     uint64_t state = pc->state64;
+     int pic_found = pc->frame_start_found;
+@@ -113,6 +127,7 @@
+     pc->frame_start_found = pic_found;
+     pc->state64 = state;
+     return END_NOT_FOUND;
++#endif
+ }
+ 
+ static int dnxhd_parse(AVCodecParserContext *s,
