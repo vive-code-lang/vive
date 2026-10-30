@@ -4,8 +4,7 @@ The source-only experiment preserved behavior but saved only about 2% of whole
 edit-to-object time. The earlier compiled-interface study already demonstrated
 warm-query gains and substantial first-build/disk costs. Extend that existing
 opt-in to exact source-bound snapshots; do not claim its warm advantage as a new
-backend discovery. Core supplied its exact mode patch, applied with Mogball
-authorship at `2ff9ccb2`. The matched workflow is qualified below.
+backend discovery. This protocol is a proposal pending Core's interface handoff.
 
 ## Requested Core boundary
 
@@ -60,53 +59,3 @@ Any new empty-cache study needs an isolated ignored checkout, without deleting
 the active compiler cache. Warm gains alone cannot justify changing the default
 or hiding initial build time, memory, cache footprint or executable bytes. No
 whole-agent token, deployment-size or full-parity claim follows from this study.
-
-## Qualified warm result
-
-At `a7983413` with `2ff9ccb2` Core tools, the existing compiled opt-in completes
-the two workflows about **2.40× faster**. The
-[raw record](../../../docs/research/results/provider-bound-edits/compiled/compiled-matched.json)
-contains four preflights and all 44 measured samples. All Core, maps, C and
-object bytes match, as do actual public replies and disclosed context. Four
-checked snapshots, their refreshes, and the selected public export engine count
-in both arms. This extends the earlier compiled-query study to source-bound
-editing; it does not establish a language token-efficiency result.
-
-| Complete warm median | Interpreted | Compiled |
-| --- | ---: | ---: |
-| Ticket elapsed | 2,227.5 ms | 927.9 ms |
-| File elapsed | 2,228.8 ms | 930.1 ms |
-| Ticket child CPU | 1.750 s | 0.521 s |
-| File child CPU | 1.750 s | 0.520 s |
-| Ticket maximum reported stage RSS | 460,520 KiB | 143,320 KiB |
-| File maximum reported stage RSS | 460,460 KiB | 143,192 KiB |
-
-Paired compiled/interpreted elapsed ratios span 0.405–0.455 and 0.396–0.426.
-These are observed paired ranges, not confidence intervals. RSS is not
-simultaneous whole-tree memory. Disclosed totals are 774/780 tokens interpreted
-versus 774/778 compiled for Ticket, and 1,442/1,446 versus 1,442/1,444 for File
-(cl100k/o200k). The two-token o200k difference is the spelling of the explicit
-engine argument. Actual replies and source context are identical.
-
-The [local executable comparison](../../../docs/research/results/provider-bound-edits/compiled/binary-delta.json)
-records 30,603,472→30,637,512 bytes: **34,040 bytes added** to the existing
-developer tool, with no second executable. This is a plain local file-size
-comparison, not a complete compiler distribution or application deployment.
-Core's separate host reported its own delta; these local figures retain their
-actual bases. Earlier cold measurements remain historical, not a fresh
-empty-cache qualification of this source.
-
-The compiled route passes eight source-closure controls, nine transaction
-controls and six exact peer stale/inspection cases. Pure-owner execution passes
-48 Reference/144 native observations. Physical-file execution passes
-72 Reference/216 native observations and 144 real opens/closes, including fatal
-sanitizers. The original Python adapter, interpreted Core flags and compiled
-flags also produced equal decoded envelopes in the local preflight. Core's
-separate twelve-query byte-exact comparison remains peer-reported evidence.
-
-Keep interpreted/full-check defaults. The explicit internal
-`core_query='compiled'` option is qualified for these fixtures. Source changes
-initially triggered a duplicate Projection build/write failure; the locked
-targeted retry passed. Logs are retained privately and Core owns the build-graph
-review. No failed refresh falls back to stale metadata. Public resource-editor
-admission and complete selected-context/agent-task work remain separate gates.

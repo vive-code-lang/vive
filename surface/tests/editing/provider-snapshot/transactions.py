@@ -21,11 +21,11 @@ BODY = '{ return Seed(3); }'
 
 
 def child(arguments):
-    mode, source, provider, lake, expected, body, recheck, engine = arguments
+    mode, source, provider, lake, expected, body, recheck = arguments
     if mode == 'crash':
         edit.os.replace = lambda *_: os._exit(79)
     try:
-        result = resource_edit.apply(source, 'choose', expected, body, provider, lake=lake, recheck=recheck, core_query=engine)
+        result = resource_edit.apply(source, 'choose', expected, body, provider, lake=lake, recheck=recheck)
         print(json.dumps(result)); return 0
     except EditError as error:
         print(json.dumps(dict(code=error.code, message=str(error)))); return 2
@@ -38,7 +38,6 @@ def main():
     parser.add_argument('--artifacts', required=True, type=Path)
     parser.add_argument('--lake', required=True, type=Path)
     parser.add_argument('--recheck', choices=('checked', 'sources'), default='checked')
-    parser.add_argument('--core-query', choices=('interpreted', 'compiled'), default='interpreted')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute()
@@ -47,24 +46,24 @@ def main():
             shutil.copyfile(file, out/file.name)
     source, provider = out/'client.vive', out/'provider.vive'
     original = source.read_bytes()
-    captured = provider_snapshot.capture(provider, lake=lake, engine=args.core_query)
+    captured = provider_snapshot.capture(provider, lake=lake)
     library = CoreLibrary(provider, captured.interface)
     api = load(source, library).api()
-    inspect = lambda: resource_edit.inspect(source, 'choose', provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
+    inspect = lambda: resource_edit.inspect(source, 'choose', provider, lake=lake, recheck=args.recheck)
     before = inspect()
     assert before['validation'] == 'surface-check-passed'
     report = dict(format='provider-edit-transactions-v1', status='running',
         source_revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         source_dirty=bool(subprocess.check_output(['git', 'status', '--porcelain', '--',
             'core', 'surface/compiler', 'surface/tools', str(HERE)], cwd=ROOT, text=True).strip()),
-        contract_freeze='f0d92767', fixture_freeze='dfe4e0a2', recheck=args.recheck, core_query=args.core_query, cases=[])
+        contract_freeze='f0d92767', fixture_freeze='dfe4e0a2', recheck=args.recheck, cases=[])
 
     def save():
         temporary = out/'report.tmp'
         temporary.write_text(json.dumps(report, indent=2)+'\n'); temporary.replace(out/'report.json')
 
     def accepted():
-        return resource_edit.apply(source, 'choose', before['revision'], BODY, provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
+        return resource_edit.apply(source, 'choose', before['revision'], BODY, provider, lake=lake, recheck=args.recheck)
 
     def stale():
         try:
@@ -103,7 +102,7 @@ def main():
         linked = inspect()
         units.unlink(); units.symlink_to(second.name)
         try:
-            resource_edit.apply(source, 'choose', linked['revision'], BODY, provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
+            resource_edit.apply(source, 'choose', linked['revision'], BODY, provider, lake=lake, recheck=args.recheck)
         except EditError as error:
             assert error.code == 'E_STALE'
         else:
@@ -124,7 +123,7 @@ def main():
         passed('import-change-during-validation', temporary_removed=True)
 
         try:
-            resource_edit.apply(source, 'u.select', before['revision'], BODY, provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
+            resource_edit.apply(source, 'u.select', before['revision'], BODY, provider, lake=lake, recheck=args.recheck)
         except EditError as error:
             assert error.code == 'E_ENTRY'
         else:
@@ -134,7 +133,7 @@ def main():
 
         def command(mode, body):
             return [sys.executable, str(Path(__file__).resolve()), '--child', mode,
-                    str(source), str(provider), str(lake), before['revision'], body, args.recheck, args.core_query]
+                    str(source), str(provider), str(lake), before['revision'], body, args.recheck]
         bodies = [BODY, '{ return Seed(4); }']
         processes = [subprocess.Popen(command('apply', body), cwd=ROOT, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True) for body in bodies]

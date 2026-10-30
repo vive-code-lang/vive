@@ -1366,7 +1366,10 @@ A source edit therefore MUST NOT use an API fingerprint as its freshness token.
 The experimental [editor and context query](../EDITING.md) bind every loaded
 source file, including private bodies, to a complete graph revision. Only the
 entry file is atomically replaced; external writers can still race after the
-last check. Compiler versions and external libraries are not bound by that token.
+last check. The source-only revision leaves compiler versions and external libraries unbound.
+
+<a id="provider-bound-editor"></a>
+The experimental `./surface/vive edit inspect|apply` command accepts an explicit `--core-library FILE`, an optional `--lake PATH` and `--core-query interpreted|compiled`. With a provider, the freshness token binds the complete Surface source graph and Core’s ordered canonical provider paths and exact loaded texts, including private bodies and unused imports. Ordinary source-only edits retain their existing revision. `apply` replaces one root brace-delimited body after a complete Surface check and final source rechecks. It reports `core_admission: not-run`. Provider operations, native execution and foreign grants are outside this command. The cooperative lock and fsync cover the single-file replacement. External writers can still race after the final checks. Compiler identity, foreign implementations, tests and intent are outside the revision. Full checked queries use the interpreter by default. Compiled queries require explicit selection. Source and edit refusals exit 2. Refresh, I/O and envelope failures exit 3 without using stale results.
 
 **Migration and limits.** Import-free files keep their existing unqualified API
 names and single-file behavior. Adding the first import selects the stricter

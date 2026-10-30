@@ -10,35 +10,10 @@ from threading import Barrier
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from compiler.core_interface import query, _run_query
+from compiler.core_interface import query
 
 
 class CheckedQueryBoundary(unittest.TestCase):
-    def test_source_shapes_use_only_allowlisted_flags_and_refresh_the_selected_tool(self):
-        envelope = {'version': 1, 'entry': '/provider.vive', 'sources': []}
-        with tempfile.TemporaryDirectory() as directory:
-            source = Path(directory)/'provider.vive'; source.write_text('')
-            for engine in ('interpreted', 'compiled'):
-                for shape in ('snapshot', 'sources'):
-                    reply = subprocess.CompletedProcess([], 0, json.dumps(envelope), '')
-                    with self.subTest(engine=engine, shape=shape), \
-                         patch('compiler.core_interface.subprocess.run', side_effect=[reply, reply]) as run:
-                        self.assertEqual(_run_query(source, lake=sys.executable, engine=engine, projection=shape), envelope)
-                        refresh, execute = [c.args[0] for c in run.call_args_list]
-                        self.assertEqual(refresh[1:], ['build', 'declarations' if engine == 'compiled' else 'Vive.Values.Declarations'])
-                        self.assertEqual(execute[-2:], ['--'+shape, str(source)])
-                        self.assertEqual('--' in execute, engine == 'interpreted')
-
-    def test_invalid_source_shapes_refuse_before_any_process(self):
-        for options in (dict(projection='arbitrary'), dict(projection='snapshot', within=True),
-                        dict(projection='sources', script='custom.lean'),
-                        dict(engine='compiled', script='custom.lean')):
-            with self.subTest(options=options), tempfile.TemporaryDirectory() as directory:
-                source = Path(directory)/'provider.vive'; source.write_text('')
-                with patch('compiler.core_interface.subprocess.run') as run:
-                    with self.assertRaises(ValueError): _run_query(source, lake=sys.executable, **options)
-                    run.assert_not_called()
-
     def test_concurrent_queries_do_not_overlap_build_or_read(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

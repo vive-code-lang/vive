@@ -66,19 +66,15 @@ remain in their library. Supply the library to validate a resource module; an
 invalid module produces no successful partial context. Use ordinary `inspect`
 for a parseable scalar module that needs semantic repair.
 
-The query writes no source and runs no Core/native program. Its source revision
-has the same limited meaning as the editor's: compiler and external Core-library
-changes are not bound by it. The current editor cannot apply resource edits that
-need a Core library; that remains a separate extension. Neither paired language
-spec needs a semantic change for this read-only tool.
+The read-only context command uses the standalone editor’s Surface source
+revision. A change to the compiler or an external Core provider leaves that
+revision unchanged.
 
-An isolated [provider-bound edit experiment](tests/editing/provider-snapshot/README.md)
-now captures the actual Core source closure and checks resource edits through
-Reference/native execution. It is an internal API, not a new option on this CLI.
-Its source identity, costs and concurrency limits differ from the source-only
-editor described here; do not interchange their revisions. The qualified
-provider-aware command is described below; paired tooling-note publication is
-being coordinated before the new public entry is released.
+The provider-aware body editor includes the loaded Core source in its revision.
+Its single-file publication rule and exit codes are defined in the
+[provider editor specification](spec/SPEC.md#provider-bound-editor).
+The [provider snapshot study](tests/editing/provider-snapshot/README.md)
+records the underlying experiments.
 
 ## Explicit provider-bound command
 

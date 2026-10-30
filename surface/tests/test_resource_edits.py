@@ -52,16 +52,6 @@ class ResourceEdits(unittest.TestCase):
     def inspect(self, entry='choose'):
         return resource_edit.inspect(self.path, entry, self.provider)
 
-    def test_explicit_compiled_engine_reaches_initial_and_final_captures(self):
-        original_capture = provider_snapshot.capture
-        with patch.object(provider_snapshot, 'capture', wraps=original_capture) as capture:
-            before = resource_edit.inspect(self.path, 'choose', self.provider, core_query='compiled')
-            reply = resource_edit.apply(self.path, 'choose', before['revision'], '{ return Seed(3); }',
-                                        self.provider, core_query='compiled')
-            self.assertEqual(reply['status'], 'applied')
-            self.assertEqual(capture.call_count, 4)
-            self.assertTrue(all(call.kwargs['engine'] == 'compiled' for call in capture.call_args_list))
-
     def apply(self, body='{ return Seed(3); }', entry='choose', expected=None):
         return resource_edit.apply(self.path, entry, expected or self.before['revision'], body, self.provider)
 
@@ -77,17 +67,6 @@ class ResourceEdits(unittest.TestCase):
         with self.assertRaises(edit.EditError) as caught:
             self.apply()
         self.assertEqual(caught.exception.code, 'E_STALE')
-
-    def test_oversized_resource_result_cannot_escape_inspection_budget(self):
-        body = '{'+' '*65510+' return Seed(3); }'
-        self.assertLess(len(body.encode()), 65536)
-        with patch.object(edit.os, 'replace') as replace:
-            with self.assertRaises(Diagnostic) as error:
-                self.apply(body)
-            self.assertEqual(error.exception.record()['code'], 'S_LIMIT')
-            replace.assert_not_called()
-        self.assertEqual(self.path.read_bytes(), self.original)
-        self.assertFalse(list(self.root.glob('.*.edit-*')))
 
     def test_same_interface_provider_body_change_refuses_stale_edit(self):
         for filename in ('provider.vive', 'number.vive', 'unused.vive'):

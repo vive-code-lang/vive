@@ -30,18 +30,6 @@ class ProviderEditCostEvidence(unittest.TestCase):
             with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
                 validate(changed)
 
-    def test_compiled_workflow_preserves_engine_and_complete_accounting(self):
-        data = json.loads((ROOT/'docs/research/results/provider-bound-edits/compiled/compiled-matched.json').read_text())
-        validate(data)
-        for mutation in ('engine', 'missing_query', 'hidden_context'):
-            changed = deepcopy(data)
-            row = next(r for r in changed['samples'] if r['id'] == 'ticket-compiled')
-            if mutation == 'engine': row['editor_phases']['captures'][1]['engine'] = 'interpreted'
-            elif mutation == 'missing_query': row['editor_phases']['captures'].pop()
-            else: changed['payloads']['file-compiled']['parts']['foreign_test_adapter'] = []
-            with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
-                validate(changed)
-
     def test_missing_or_reordered_observations_refuse(self):
         for field in ('samples', 'preflight'):
             for mutation in ('missing', 'reordered'):
