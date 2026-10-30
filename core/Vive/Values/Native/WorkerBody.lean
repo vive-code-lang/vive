@@ -21,7 +21,6 @@ import Vive.Values.StoredWordPlan
 import Vive.Values.Optimize.CountedAccess
 import Vive.Values.SignedProductPlan
 import Vive.Values.StripLoop
-import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.ByteMoveRuns
 import Vive.Values.Optimize.RepeatedStores
