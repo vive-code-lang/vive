@@ -1,0 +1,109 @@
+"""Lossless receipt interning and independent finite-history completeness checks."""
+from copy import deepcopy
+import importlib
+import json
+import re
+
+from .check import HERE, ROOT, native, reference, scopes
+from . import fixtures
+
+standalone=importlib.import_module('surface.tests.resources.failure-scope.evidence')
+FIELDS=('source_files','api','report','mappings')
+
+
+def expand(data):
+    assert data['format']=='module-failure-scope-receipts-v1'
+    result=deepcopy(data);result.pop('format');pools=result.pop('surface_pool')
+    for row in result['surface']:
+        for field in FIELDS:
+            index=row.pop(field+'_receipt')
+            assert type(index) is int and 0<=index<len(pools[field])
+            row[field]=deepcopy(pools[field][index])
+    result['commands']=list(standalone.receipts(result).values())
+    for row in result['commands']:row.pop('stdout_receipt',None)
+    return result
+
+
+def archive(report):
+    validate(report)
+    data=deepcopy(report);data['format']='module-failure-scope-receipts-v1'
+    data['surface_pool']={field:[] for field in FIELDS}
+    for row in data['surface']:
+        for field in FIELDS:
+            value=row.pop(field);pool=data['surface_pool'][field]
+            if value not in pool:pool.append(value)
+            row[field+'_receipt']=pool.index(value)
+    seen={}
+    for row in data['commands']:
+        if row['label'].endswith('-declarations'):
+            text=row['stdout']
+            if text in seen:row['stdout_receipt']=seen[text];row.pop('stdout')
+            else:seen[text]=row['label']
+    assert expand(data)==report
+    return data
+
+
+def validate(record):
+    if 'format' in record:record=expand(record)
+    assert record['status']=='passed' and record['source_dirty'] is False
+    assert record['public_admission'] is False
+    assert record['qualification_route']=='internal-module-failure-scopes-v1'
+    assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
+    assert record['source_revision']==record['core_tools_built_from']
+    commands=standalone.receipts(record)
+    for name,row in commands.items():
+        assert 'outcome' not in row
+        if name.startswith('public-'):
+            assert row['exit_code']==2 and not row['stdout']
+            assert json.loads(row['stderr'])['diagnostic']['code']=='S_SCOPE'
+        else:assert row['exit_code']==0 and not row['stderr']
+    assert {n for n in commands if n.startswith('public-')}=={
+        'public-'+policy+'-'+command for policy in ('keep','replace') for command in ('check','api')}
+    policies,_=scopes.corpus();seen=set();totals={'native':0,'reference':0};surface=set()
+    for row in record['runs']:
+        policy,strategy=row['policy'],row['strategy']
+        assert strategy in ('inline','shared','core')
+        cases={c['id']:c for c in policies[policy]}
+        assert len(set(row['cases']))==len(row['cases'])
+        selected=[cases[name] for name in row['cases']]
+        subject=policy+'-'+strategy
+        if row['receiver']=='native':
+            variant,mode=row['provider'],row['mode'];assert mode in native.MODES
+            expected=[c['expected'] for c in selected]
+            label=subject+'-'+variant+'-'+mode
+            observed=[native.decode(line) for line in commands[label+'-run']['stdout'].splitlines()]
+            directory='$RUNS/native/'+subject+'-'+variant
+            assert commands[label+'-build']['argv'][:2+len(native.MODES[mode])]==[
+                'clang-18','-std=c11',*native.MODES[mode]]
+            assert commands[label+'-run']['argv']==[directory+'/'+mode]
+            assert all((scopes.BAD if c.get('provider_variant')==scopes.BAD else 'original')==variant for c in selected)
+            location='native/'+subject+'-'+variant
+        else:
+            assert row['receiver']=='reference';mode='reference';label=subject+'-'+row['environment']
+            expected=[reference.expected_reference(c) for c in selected]
+            observed=[reference.decode_reference(line) for line in commands[label+'-reference']['stdout'].splitlines()]
+            location='reference/'+subject+'-'+row['environment']
+        if strategy!='core':surface.add(('$RUNS/'+location+'/surface/entry.vive',policy,strategy))
+        assert row['observations']==observed==expected
+        for case in selected:
+            key=(row['receiver'],policy,strategy,mode,case['id']);assert key not in seen;seen.add(key)
+        totals[row['receiver']]+=len(selected)
+    wanted={(receiver,policy,strategy,mode,c['id']) for policy,cases in policies.items()
+        for strategy in ('inline','shared','core') for c in cases
+        for receiver,modes in [('native',native.MODES),('reference',['reference'])] for mode in modes}
+    assert seen==wanted
+    frozen=json.loads((HERE/'cases.json').read_text())
+    for kind in totals:assert totals[kind]==record[kind+'_observations']==frozen['expected_'+kind+'_observations']
+    actual={(r['path'],r['policy'],r['strategy']) for r in record['surface']}
+    assert len(record['surface'])==len(actual) and actual==surface
+    for row in record['surface']:
+        policy=row['policy'];assert row['strategy'] in ('inline','shared')
+        assert row['source_files']=={'entry.vive':fixtures.ENTRY,'worker.vive':fixtures.worker(policy),
+            'mirror.vive':fixtures.worker('keep' if policy=='replace' else 'replace','mirror')}
+        assert row['report']['module_scope'] and row['report']['ordinary_custody_rechecked']
+        assert row['report']['experimental'] and not row['report']['public_admission']
+        assert row['report']['marked_owners']==4
+        assert any(m.get('source')=='worker.vive' for m in row['mappings'])
+        for mapping in row['mappings']:
+            lines=row['source_files'][mapping['source']].splitlines()
+            assert 0<mapping['line']<=len(lines) and 0<mapping['column']<=len(lines[mapping['line']-1])
