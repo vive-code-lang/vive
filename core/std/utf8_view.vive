@@ -207,51 +207,26 @@ refused:
   return err
 end
 
-# Only this module can bind a packed value to the exact borrowed needle.
-# Long expressions keep their original range for ordinary two-way search.
-private record Utf8Literal anchored Utf8String first:word stop:word key:word
-
-proc utf8_str_compile_literal in text:ref<Utf8String> view:Utf8Str@text literal?:Utf8Literal@text ok = literal err =
-  locals width:word key:word first:word stop:word from:word limit:word
-  call utf8_str_len text view width ?
-  eq width 1 -> single short
+# Cache only data derived from the actual borrowed needle. The private
+# split and match cursors keep that value beside their exact pattern view.
+proc utf8_str_pattern_key in text:ref<Utf8String> view:Utf8Str@text width?:word key?:word ok = width key err =
+  locals size:word
+  call utf8_str_len text view size ?
+  eq size 1 -> single short
 single:
   call utf8_str_byte text view 0 key ?
-  jump build
+  jump ready
 short:
-  lt width 3 -> other bounded
+  lt size 3 -> other bounded
 bounded:
-  le width 8 -> packed other
+  le size 8 -> packed other
 packed:
-  call utf8_str_read_short_word text view 0 width key ?
-  jump build
+  call utf8_str_read_short_word text view 0 size key ?
+  jump ready
 other:
   set key 0
-build:
-  unpack view first stop
-  set from first
-  set limit stop
-  pack literal from limit key
-  pack view first stop
-  return ok
-end
-
-proc utf8_literal_key in text:ref<Utf8String> literal:Utf8Literal@text width?:word value?:word ok = width value err =
-  locals first:word stop:word key:word
-  unpack literal first stop key
-  sub width stop first
-  set value key
-  pack literal first stop key
-  return ok
-end
-
-proc utf8_literal_as_str in text:ref<Utf8String> literal:Utf8Literal@text view?:Utf8Str@text ok = view err =
-  locals first:word stop:word key:word from:word limit:word
-  unpack literal first stop key
-  set from first
-  set limit stop
-  pack view from limit
-  pack literal first stop key
+ready:
+  set width size
   return ok
 end
 

@@ -308,8 +308,9 @@ end
 
 # Test the two edge alignments of a short literal using one checked word.
 # Eight-byte literals occupy the whole word and test only the nearer edge.
-private proc short_edge in text:ref<Utf8String> view:Utf8Str@text val width:word val key:word val reverse:word index?:word ok = index err =
+proc utf8_str_short_edge in text:ref<Utf8String> view:Utf8Str@text val width:word val key:word val reverse:word index?:word ok = index err =
   locals size:word extra:word count:word start:word sample:word shift:word left:word right:word mask:word near:word other:word offset:word
+  lt 0 width else missing
   call utf8_str_len text view size ?
   le width size else missing
   select.lt extra width size 1 0
@@ -339,31 +340,6 @@ found:
   add index start offset
   return ok
 missing:
-  return err
-end
-
-proc utf8_literal_find in text:ref<Utf8String> hay:Utf8Str@text pat:ref<Utf8String> literal:Utf8Literal@pat val reverse:word index?:word ok = index err =
-  locals width:word key:word needle:Utf8Str@pat
-  call utf8_literal_key pat literal width key ?
-  eq width 1 -> single short
-single:
-  call utf8_str_find_edge_byte text hay key reverse index ?
-  return ok
-short:
-  lt width 3 -> general bounded
-bounded:
-  le width 8 -> packed general
-packed:
-  call short_edge text hay width key reverse index -> done general
-general:
-  call utf8_literal_as_str pat literal needle ?
-  call literal_search text hay pat needle reverse index -> held absent
-held:
-  drop needle
-done:
-  return ok
-absent:
-  drop needle
   return err
 end
 
