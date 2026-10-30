@@ -5,11 +5,13 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 56 |
+| Limited by input type, output type or failure behavior | 57 |
 | Composable from existing operations | 6 |
-| Missing | 19 |
+| Missing | 18 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
+
+An equal-length shared slice can replace an interval in an owned vector. Each step lends the source element and transfers the old destination element to the caller. A clone provider can reuse its existing allocation. A length mismatch returns the original vector before any replacement. Stopping after a completed replacement preserves the remaining destination. [Implementation](../slice_clone.vive) · [Rust ownership comparison](../../bench/clone-from-slice/check.py)
 
 A mutable child can lend its first, last or indexed resident to a checked visitor. Forward and reverse walks restore the current resident before stopping on a refusal. These four rows use a scoped visitor; Rust returns exclusive references or an iterator. [Mutable resident visits](../../bench/slice-edit/README.md)
 
