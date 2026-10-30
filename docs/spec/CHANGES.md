@@ -1506,3 +1506,5 @@ Interface review at `7727d2dd65f40c28479b36914f092218d06445ec`: Review the share
 Interface review at `cceffbcb2f3007041e852f33fbb501764c1a7aac`: Review cloned double-ended line cursors and heap iterators that retain their original owners. LF/CRLF clipping, exact remaining lengths, retained residents and owner-origin refusals use the existing storage contract. Preserve the original 58d98/600bb runtime and marked-cost evidence; Core native interfaces and the pending Surface connectors remain unchanged.
 
 Interface review at `c06dab8d7e936c5d078ffc2809f238d3ae334471`: Review original list clear and reuse, shared list and hash emptiness, and mandatory disposal refusal.
+
+Interface review at `a019ff0c5f6b31972bff684673b830bf8b37ea68`: Review list clearing and shared emptiness with the published line, heap and Surface records.

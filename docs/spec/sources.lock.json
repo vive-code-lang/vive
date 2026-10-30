@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "cceffbcb2f3007041e852f33fbb501764c1a7aac",
+  "reviewed_commit": "a019ff0c5f6b31972bff684673b830bf8b37ea68",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1855,5 +1855,5 @@
       "path": "core/bench/utf8-owned-bytes/meter.c"
     }
   ],
-  "review_reason": "Review cloned double-ended line cursors and heap iterators that retain their original owners. LF/CRLF clipping, exact remaining lengths, retained residents and owner-origin refusals use the existing storage contract. Preserve the original 58d98/600bb runtime and marked-cost evidence; Core native interfaces and the pending Surface connectors remain unchanged."
+  "review_reason": "Review list clearing and shared emptiness with the published line, heap and Surface records."
 }
