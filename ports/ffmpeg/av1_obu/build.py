@@ -19,10 +19,11 @@ def library(out, core, native, cc, cflags=(), local_exports=True):
               (HERE / 'filter.vive', filters, ()),
               (HERE / 'sequence.vive', ('av1_config_record', 'av1_config_prefix'), ()),
               (HERE / 'payload.vive', ('av1_sequence_payload',), ()),
+              (HERE / 'select.vive', ('av1_sequence_unit',), ()),
               (HERE / 'write.vive', ('av1_config_next', 'av1_config_header'), ())]
     options = dict(procedures={'av1_obu_header_value': 'av1_obu_header'},
                    value_roots=('av1_obu_header_value', 'av1_obu_payload_bits', *filters, 'av1_config_record', 'av1_sequence_payload',
-                                'av1_config_next', 'av1_config_header'))
+                                'av1_config_next', 'av1_config_header', 'av1_sequence_unit'))
     if local_exports:
         embed_exports(adapter, native, core / 'runtime', 'VIVE_AV1_OBU_LOCAL', header, groups, **options)
     return archive_exports(out, native, core / 'runtime', cc, header, 'libvive_av1_obu.a',
