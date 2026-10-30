@@ -98,6 +98,7 @@ def main():
     p.add_argument('--lake', type=Path, required=True)
     p.add_argument('--core-tools-built-from', required=True)
     p.add_argument('--source-suite', choices=('original','admission-neighbors'), default='original')
+    p.add_argument('--normal', action='store_true', help='exercise ordinary CLI admission and emission')
     args = p.parse_args()
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -112,9 +113,11 @@ def main():
     policies, forms = corpus() if args.source_suite == 'original' else admission_corpus()
     report = dict(status='running', source_revision=revision, core_tools_built_from=built,
         working_changes=[], commands=[], runs=[], source_checks=[], native_observations=0,
-        reference_observations=0, public_admission=False, scope=contract['scope'],
+        reference_observations=0, public_admission=args.normal, scope=('Normal CLI qualification against frozen policy histories; finite evidence only.' if args.normal else contract['scope']),
         source_files=[str(path.relative_to(ROOT)) for path in sorted(HERE.iterdir()) if path.is_file()],
         oracle_freezes=dict(original='5372a473', keep='cdf7bb2c', malformed='ca73fe1b'))
+    if args.normal:
+        report['qualification_route'] = 'normal-cli-v1'
     if args.source_suite != 'original':
         report['source_suite'] = args.source_suite
 
@@ -157,6 +160,12 @@ def main():
         return path
 
     def emit(label, client, provider, interface, destination, strategy):
+        if args.normal:
+            run(label + '-emit', [ROOT / 'surface/vive', 'emit-core-export', client,
+                '--entry', 'run', '--core-library', provider, '--core-query', 'compiled',
+                '--lake', lake, '--calls', strategy, '--output', destination])
+            assert destination.read_text()
+            return
         receipt = json.loads(run(label + '-emit', [sys.executable, HERE / 'emit.py', client,
             '--provider', provider, '--interface', interface, '--output', destination, '--calls', strategy]))
         assert receipt['status'] == 'checked-experimental'
@@ -191,16 +200,27 @@ def main():
         for name, form in forms.items():
             client = clients / (name + '.vive')
             client.write_text(form['source'])
-            refused = json.loads(run(name + '-normal-refusal', [ROOT / 'surface/vive', 'check', client,
-                '--core-library', provider, '--core-query', 'compiled', '--lake', lake],
-                expected_exit=2, diagnostic_stderr=True))
-            diagnostic = refused['diagnostic']
-            assert diagnostic['code'] == 'S_UNSUPPORTED'
-            assert diagnostic['message'] == 'statement is outside scalar-0'
+            if args.normal:
+                accepted = form['admission'] == 'admit'
+                value = run(name + '-normal-check', [ROOT / 'surface/vive', 'check', client,
+                    '--core-library', provider, '--core-query', 'compiled', '--lake', lake],
+                    expected_exit=0 if accepted else 2, diagnostic_stderr=not accepted)
+                normal = json.loads(value)
+                diagnostic = normal
+            else:
+                refused = json.loads(run(name + '-normal-refusal', [ROOT / 'surface/vive', 'check', client,
+                    '--core-library', provider, '--core-query', 'compiled', '--lake', lake],
+                    expected_exit=2, diagnostic_stderr=True))
+                diagnostic = refused['diagnostic']
+                assert diagnostic['code'] == 'S_UNSUPPORTED'
+                assert diagnostic['message'] == 'statement is outside scalar-0'
             probe = json.loads(run(name + '-isolated-check', [sys.executable, HERE / 'emit.py', client,
                 '--provider', provider, '--interface', interface],
                 expected_exit=0 if form['admission'] == 'admit' else 2))
             assert probe['status'] == ('checked-experimental' if form['admission'] == 'admit' else 'rejected')
+            if args.normal and form['admission'] != 'admit':
+                expected = 'S_IMPORT' if name == 'unresolved-import' else probe['diagnostic']['code']
+                assert normal['diagnostic']['code'] == expected
             if form.get('diagnostic'):
                 assert probe['diagnostic']['code'] == form['diagnostic']
             report['source_checks'].append(dict(id=name, normal=diagnostic, isolated=probe))
@@ -294,10 +314,10 @@ def main():
                 save()
         assert report['native_observations'] == contract['native']
         assert report['reference_observations'] == contract['reference']
-        report.update(status='passed', admitted_source_forms=contract['admitted'], normal_source_refusals=contract['normal'],
+        report.update(status='passed', admitted_source_forms=contract['admitted'], normal_source_refusals=contract['refused'] if args.normal else contract['normal'],
                       isolated_source_refusals=contract['refused'], retained_owner_source_refusals=1)
         save()
-        print(f"PASS: {contract['native']} native and {contract['reference']} scripted Reference observations; normal syntax remains closed")
+        print(f"PASS: {contract['native']} native and {contract['reference']} scripted Reference observations; route={'normal CLI' if args.normal else 'isolated / normal closed'}")
     except BaseException:
         report['status'] = 'failed'
         save()

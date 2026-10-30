@@ -23,6 +23,7 @@ def main():
     p.add_argument('--artifacts',type=Path,required=True)
     p.add_argument('--core-tools-built-from',required=True)
     p.add_argument('--lake',type=Path,required=True)
+    p.add_argument('--normal',action='store_true',help='qualify the ordinary check/API/context/export commands')
     args=p.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     assert pin==subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
@@ -30,7 +31,7 @@ def main():
         'surface/tools',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     lake=args.lake.absolute();tools=ROOT/'core/.lake/build/bin'
     report=dict(status='running',source_revision=pin,core_tools_built_from=pin,working_changes=[],
-                scope=SCOPE,public_admission=False,commands=[],positive=[],negative=[],snapshots=[])
+                scope=('Normal Surface CLI/API/context/provider qualification; finite evidence only.' if args.normal else SCOPE),public_admission=args.normal,commands=[],positive=[],negative=[],snapshots=[])
     def save(): (out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     def norm(text):return text.replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
     def run(label,argv,expected=0,stderr_json=False):
@@ -49,8 +50,24 @@ def main():
         text=run(label+'-declarations',[tools/'declarations',provider])
         interface=provider.with_suffix('.json');interface.write_text(text);return interface
     def helper(label,client,provider,interface,action='qualify',expected=0):
+        if args.normal and action not in ('qualify','boundaries'):
+            if action=='context':
+                argv=[sys.executable,ROOT/'surface/tools/context.py',client,'--entry','run',
+                      '--core-library',provider,'--lake',lake]
+                value=run(label,argv,expected,stderr_json=expected!=0)
+            else:
+                command='emit-core-export' if action in ('inline','shared') else action
+                argv=[ROOT/'surface/vive',command,client,'--core-library',provider,
+                      '--core-query','compiled','--lake',lake]
+                if action in ('api','inline','shared'):argv+=['--entry','run']
+                if action in ('inline','shared'):argv+=['--calls',action,'--output',client.parent/(action+'.vive')]
+                value=run(label,argv,expected,stderr_json=expected!=0)
+            if not value and action in ('inline','shared'):
+                assert (client.parent/(action+'.vive')).read_text()
+                return {'status':'emitted'}
+            return value if isinstance(value,dict) else json.loads(value)
         return json.loads(run(label,[sys.executable,HERE/'loader.py',client,'--provider',provider,
-                                    '--interface',interface,'--action',action],expected))
+            '--interface',interface,'--action',action]+(['--normal'] if args.normal else []),expected))
     def api(value):
         assert value['functions']==API_FUNCTION and value['domains']==API_DOMAINS
         assert 'resources' not in value
@@ -72,9 +89,18 @@ def main():
             for strategy in ('inline','shared'):
                 assert value['emitted'][strategy]['mappings']>0
                 run(name+'-'+strategy+'-admit',[tools/'vive','check',directory/(strategy+'.vive')])
-            closed=run(name+'-normal-closed',[ROOT/'surface/vive','check',client,
-                '--core-library',provider,'--core-query','compiled','--lake',lake],2,stderr_json=True)
-            assert closed['diagnostic']['code']=='S_UNSUPPORTED'
+            if args.normal:
+                for action in ('check','api','inline','shared'):
+                    public=helper(name+'-normal-'+action,client,provider,interface,action)
+                    if action=='api':api(public)
+                for mode in ('structured','source','auto'):
+                    public=json.loads(run(name+'-context-'+mode,[sys.executable,ROOT/'surface/tools/context.py',
+                        client,'--entry','run','--core-library',provider,'--lake',lake,'--format',mode]))
+                    assert public==value['contexts'][mode]
+            else:
+                closed=run(name+'-normal-closed',[ROOT/'surface/vive','check',client,
+                    '--core-library',provider,'--core-query','compiled','--lake',lake],2,stderr_json=True)
+                assert closed['diagnostic']['code']=='S_UNSUPPORTED'
             report['positive'].append(dict(id=name,receipt=name+'-loader'))
         template=(HERE/'client.vive.in').read_text()
         negatives=json.loads((HERE/'loader-cases.json').read_text())['negative']
@@ -97,7 +123,7 @@ def main():
         bounds=out/'boundaries';bounds.mkdir();client=bounds/'client.vive';client.write_text(template)
         value=helper('source-boundaries',client,provider,interface,'boundaries')
         assert value['stale']['code']=='S_STALE' and value['source_unchanged'];api(value['override_api'])
-        assert value['editor_refusal']=='S_UNSUPPORTED'
+        assert value['editor_refusal']==('E_STALE' if args.normal else 'S_UNSUPPORTED')
         report['boundaries']=value
         snapshot=out/'snapshot';snapshot.mkdir();client=snapshot/'client.vive';client.write_text(template)
         provider=snapshot/'provider.vive'

@@ -22,25 +22,18 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-The latest integrated Core is draft.66 / contract 68. Matching `534f9b25`
-source/tools pass 945 native and 315 scripted Reference scope observations,
-the legacy 279/93 control observations, and all 72 GCC/Clang plus 36 Reference
-independent holdouts. All 24 scope and three legacy emitted C artifacts remain
-byte-identical. All 689 Surface tests and paired static spec checks pass.
+The internal loader is qualified at `74e942a6`: eight source/API/context forms,
+16 Core admissions, four module refusals and 15 provider snapshot commands pass.
+The public switch is now authored with draft.70 / contract72. The Core reviewed
+source pin remains `b69890b9`, with its 409 entries unchanged. Next run the new
+`--normal` modes of the loader and runtime receivers at a clean source revision;
+old closed-loader records remain historical evidence only.
 
-The isolated `keep`/`replace` experiment and shared cleanup joins are qualified
-for those finite histories. Normal source admission remains closed. The complete
-cost inventory records about 2.09–2.18x comment-free main-client compression,
-while charging shared fixture source leaves ratios around 0.90. Whole-agent
-cost, compiler timing and general resource guarantees remain open.
-
-The three positive admission-neighbor bodies now pass 651 native/217 Reference
-observations at `0e946b28`, together with the original 945/315 replay on draft.68.
-The six new source checks remain separate from the historical closed-loader
-corpus. Next qualify an internal standalone loader/API/context path with imported
-marker rejection, staleness and unchanged unmarked behavior, then coordinate
-normal admission against the publisher's then-current paired specs. Continue the
-retrieval/edit and numeric-fact pilots without discarding provider guards.
+The original isolated matrix passes 945 native/315 Reference observations, and
+the three additional bodies pass 651/217 at `0e946b28`. Those observations do not
+by themselves qualify the new public CLI route. Main-client source compression
+is about 2.09–2.18x, while charging shared fixture source leaves ratios around
+0.90. Whole-agent cost, compiler timing and deployment improvements remain open.
 
 - [Qualified experiment and receipts](tests/resources/failure-scope/README.md)
 - [Complete cost inventory](tests/resources/failure-scope/COSTS.md)

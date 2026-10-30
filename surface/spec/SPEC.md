@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.69 / contract 71.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b69890b9c212fb784ec9e9aca221b25a079d8784`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 72.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b69890b9c212fb784ec9e9aca221b25a079d8784`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -38,7 +38,7 @@ The bounded Result extension admits `Result[A,B]` results when both payloads are
 
 The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to three scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while standalone entries with outcome inputs or results remain unsupported. Explicit public copyable inputs follow S-OUTCOME-006. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
 
-Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, with public resource interfaces separately admitted by S-MODULE-005; imported owner transitions remain excluded. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. S-LIBRARY-002
+Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, with public resource interfaces separately admitted by S-MODULE-005; imported owner transitions remain excluded. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. S-OWNER-012 adds bounded standalone failure bindings with explicit error precedence. S-LIBRARY-002
 adds explicit private word instances with finalizer-derived buffer or opaque
 nominal storage; general Surface generics remain unsupported. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 64 private-outcome discovery passes, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
 
@@ -76,7 +76,7 @@ The input contract bounds `n`; the comparison supplies `i`'s domain, and the ret
 
 `INT` is a decimal integer or `0x` hexadecimal integer; underscores may occur only between digits. A leading minus is a separate operator. `FLOAT` contains a decimal point with digits on both sides, or an exponent `e`/`E` with optional sign and digits. A dot followed by another dot starts a range rather than a float. `STRING` uses double quotes, valid Unicode scalars and escapes `\\`, `\"`, `\n`, `\r`, `\t`, `\0`, `\u{hex}`. Invalid escapes, surrogates and values above `0x10FFFF` are errors. There is no implicit Unicode normalization.
 
-Words quoted in the grammar are reserved except the contextual operation words `core`, `drop`, `exchange`, `both`, `ok` and `err`. They retain their identifier meaning outside the qualifier/action positions of S-OWNER-009 through S-OWNER-011; the literal Boolean words remain reserved. Library names and built-in type names are resolved names, not additional lexical keywords. Semicolons terminate simple statements and the indicated declarations. There is no automatic insertion, implicit line continuation rule or silent spelling correction. Braces delimit blocks.
+Words quoted in the grammar are reserved except the contextual operation words `core`, `drop`, `exchange`, `both`, `ok`, `err`, `keep` and `replace`. They retain their identifier meaning outside the qualifier/action positions of S-OWNER-009 through S-OWNER-012; the literal Boolean words remain reserved. Library names and built-in type names are resolved names, not additional lexical keywords. Semicolons terminate simple statements and the indicated declarations. There is no automatic insertion, implicit line continuation rule or silent spelling correction. Braces delimit blocks.
 
 The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `[ ]` for optional terms and `{ }` for repetition. Parentheses group grammar expressions. Uppercase lexical classes are defined above. This grammar is also maintained as [grammar.ebnf](grammar.ebnf).
 
@@ -128,8 +128,9 @@ constant = "const", IDENT, ":", type, "=", expression, ";" ;
 interface-decl = "interface", IDENT, [ parameters ], "{", { function }, "}" ;
 implementation = "impl", type, "for", type, "{", { function }, "}" ;
 block = "{", { statement }, "}" ;
-statement = binding | assignment | return | conditional | loop | iteration | match | scope
+statement = failure-binding | binding | assignment | return | conditional | loop | iteration | match | scope
           | "break", ";" | "continue", ";" | "unsafe", block | expression, ";" ;
+failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" ;
 binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
 assignment = place, "=", expression, ";" ;
 place = IDENT, { ".", IDENT | "[", expression, "]" } ;
@@ -429,9 +430,11 @@ Core's typed-storage profile separately accepts a final standalone `?` on a fall
 
 Each live non-copy obligation has one accountable owner. A move changes that owner without changing the resource's identity. A supported return must finalize through an admitted transition, transfer responsibility or return an owned retry/pending value. The checker MUST reject an abandoned obligation; losing a variable or reclaiming memory is not evidence that an external operation completed.
 
-`using name := acquire()?;` installs the library's admitted lexical cleanup policy immediately after successful acquisition. Ordinary owning bindings still have terminal duties; `using` selects automatic scope handling rather than weakening those duties. Moving or consuming the resource removes that scope's obsolete cleanup action. Acquisition failure creates no fictitious owner.
+**Candidate general scope policy.** `using name := acquire()?;` installs the library's admitted lexical cleanup policy immediately after successful acquisition. Ordinary owning bindings still have terminal duties; `using` selects automatic scope handling rather than weakening those duties. Moving or consuming the resource removes that scope's obsolete cleanup action. Acquisition failure creates no fictitious owner.
 
-Cleanup follows dependencies. Reverse acquisition order is the ordinary nested case, not the definition for arbitrary graphs. Fallible cleanup must fit the enclosing outcome/effect contract. The library states whether failure consumes local custody, returns a retry owner or returns a pending obligation, and how primary and cleanup errors combine. S0 imposes no universal cleanup-error wrapper.
+Cleanup follows dependencies. Reverse acquisition order is the ordinary nested case, not the definition for arbitrary graphs. Fallible cleanup must fit the enclosing outcome/effect contract. The library states whether failure consumes local custody, returns a retry owner or returns a pending obligation, and how primary and cleanup errors combine. S0 imposes no universal cleanup-error wrapper. The implemented bounded spelling
+below requires an explicit `keep` or `replace` policy and omits the acquisition
+`?`; the general spelling in this paragraph remains a candidate.
 
 
 <a id="s-owner-001"></a>
@@ -446,7 +449,8 @@ masks select a finalizer automatically.
 
 A private bodyless acquisition declaration returns `Result[Handle,Error]` and
 binds one vacant Core owner that is live only on success. Acquisition is allowed
-only as the direct scrutinee of an exhaustive match. `Ok(handle)` MUST bind its
+as the direct scrutinee of an exhaustive match, or through the separately checked
+failure binding in S-OWNER-012. `Ok(handle)` MUST bind its
 owner; discarding, storing, copying, propagating or returning that acquisition
 Result rejects. The error payload retains its ordinary scalar domain guard.
 An acquisition refusal creates no owner. An unused scalar success word from an
@@ -464,8 +468,8 @@ snapshots, and scalar Result payloads retain both-exit guards and explicit
 singleton reconstruction. The selected trap finalizer MUST take only this owner
 and consume it on both exits; retained-custody refusal is not total cleanup.
 
-Ordinary finalization and error combination remain explicit Surface calls and
-matches. All continuing branches MUST agree on owner custody; terminal branches
+Ordinary finalization and error combination use explicit Surface calls and
+matches unless a binding selects S-OWNER-012. All continuing branches MUST agree on owner custody; terminal branches
 may consume and return while another branch retains its own live path. A live
 owner cannot leave its acquisition arm, be assigned, be passed to an unrestricted
 Surface function, or survive an ordinary caller return or `?` propagation.
@@ -1014,6 +1018,57 @@ denial and type-correct wrong-value controls. It is not a general refinement pro
 or evidence of the whole-agent token-efficiency target.
 
 ## Access, dependencies and validity
+
+<a id="s-owner-012"></a>
+**S-OWNER-012 - Bounded failure bindings.** A standalone module with private
+synchronous resource declarations may bind an acquisition with:
+
+```vive
+using keep handle := acquire(args);
+```
+
+`replace` is the other admitted policy. The operand MUST be a direct acquisition
+call returning `Result[Owner,Error]`, without postfix `?`. The ordinary refusal
+MUST carry no owner. Successful acquisition binds the owner for the remaining
+lexical block; its refusal propagates the error after settling previously live
+marked owners. `keep` and `replace` remain ordinary identifiers elsewhere.
+
+A marked function MUST return a scalar `Result` and select one policy for all
+its markers. At most two owners may be live, under S-OWNER-006. It MUST have no
+incoming owner. Imports, public resource declarations, private operation units,
+pending duties and loops in a marked function are outside this profile. An
+unused marked body in a resolved imported module still rejects; reachability
+cannot bypass module admission.
+
+On a supported ordinary failure, remaining marked owners are finalized once in
+reverse acquisition order. A consuming call removes its owner on both ordinary
+exits before subsequent cleanup or payload checks. The selected finalizer MUST
+take that owner and leave it absent on both ordinary exits; retained-owner
+refusal rejects. Other owners keep their own custody obligations. The finalizer
+and enclosing error contracts MUST match exactly. Provider results are checked
+against their declared **Surface** payload domains before either policy may use
+or discard them; an invalid payload traps. A Core word alone does not establish
+that domain. `Err(0)` remains an ordinary error, distinct from success and trap.
+
+`keep` preserves the primary error through cleanup refusals. `replace` replaces
+it at each cleanup refusal; the last failing finalizer in that reverse order
+supplies the returned error. Successful cleanup leaves the current error intact.
+A literal `return Err(value);` and postfix propagation occupying a complete
+binding or assignment operand select these failure paths. A dynamic Result
+return with live owners, expression-nested propagation, mixed policies or an
+unmarked live owner that would need implicit settlement rejects. Success still
+requires explicit consumption or transfer; the marker is not success cleanup.
+
+Expansion produces ordinary calls, matches and returns, then repeats full type
+and custody checking. Both callable strategies still require Core admission and
+retain the existing scalar Result export ABI. Modeled traps retain S-OWNER-001's
+separate cleanup behavior; Core/native faults and asynchronous cancellation gain
+no new guarantee. No resource-aware editing command is introduced. Context
+retrieval retains authored bodies and source revisions; API fingerprints still
+describe contracts rather than bodies or provider contents.
+
+See the [normal admission contract](../tests/resources/failure-scope/normal-cases.json)
+and [qualification guide](../tests/resources/failure-scope/ADMISSION.md).
 
 <a id="vc-005"></a>
 ### VC-005 - Loans refer to actual backing

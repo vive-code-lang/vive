@@ -1,4 +1,4 @@
-"""The internal loader path retains source identity and grants no normal route."""
+"""Normal and research loader routes retain the same checked source semantics."""
 import json
 from pathlib import Path
 import tempfile
@@ -26,6 +26,8 @@ class FailureScopeLoader(unittest.TestCase):
         for name,case in {**base,**extra}.items():
             if case['admission']!='admit':continue
             with self.subTest(case=name),tempfile.TemporaryDirectory() as directory:
+                from scripts.spec_grammar import Grammar
+                Grammar((HERE.parents[2]/'spec/grammar.ebnf').read_text()).accepts(case['source'])
                 path=self.write(directory,case['source']);lib=library()
                 value=load(path,lib,experimental_failure_scopes=True)
                 direct=probe(path.read_text(),lib,source_name=path.name)
@@ -38,8 +40,11 @@ class FailureScopeLoader(unittest.TestCase):
                 self.assertFalse(value.failure_scope_report['public_admission'])
                 self.assertEqual(Emitter(value).program_export('run'),Emitter(direct).program_export('run'))
                 self.assertEqual(emit_shared(value,'run'),emit_shared(direct,'run'))
-                with self.assertRaises(Diagnostic) as caught:load(path,lib)
-                self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
+                normal=load(path,lib)
+                self.assertTrue(normal.failure_scope_report['public_admission'])
+                self.assertFalse(normal.failure_scope_report['experimental'])
+                self.assertEqual(normal.api('run'),value.api('run'))
+                self.assertEqual(emit_shared(normal,'run'),emit_shared(value,'run'))
 
     def test_context_keeps_authored_body_and_closes_provider_contracts(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -56,7 +61,8 @@ class FailureScopeLoader(unittest.TestCase):
             with patch('surface.tools.context.body_span',side_effect=AssertionError('unexpected reparse')):
                 again=context.inspect(path,'run',library=lib,experimental_failure_scopes=True)
                 self.assertEqual(again,result)
-            with self.assertRaises(Diagnostic):context.inspect(path,'run',library=lib)
+            normal=context.inspect(path,'run',library=lib)
+            self.assertEqual(normal,{**result,'experimental':False,'public_admission':True})
 
     def test_body_policy_changes_revision_without_falsely_changing_closed_api(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -84,14 +90,14 @@ class FailureScopeLoader(unittest.TestCase):
                     path.write_text(original.replace('resource HeldChoice','pub resource HeldChoice'))
                 else:
                     path.write_text(original+'\nfinish = core.fixture_choice();\n')
-                with self.assertRaises(Diagnostic) as caught:load(path,library(),experimental_failure_scopes=True)
+                with self.assertRaises(Diagnostic) as caught:load(path,library())
                 self.assertEqual(caught.exception.code,'S_SCOPE')
                 self.assertEqual(caught.exception.token.source,'worker.vive' if defect=='imported-marker-body' else path.name)
 
     def test_source_drift_refuses_and_override_is_only_prospective(self):
         with tempfile.TemporaryDirectory() as directory:
             path=self.write(directory);lib=library();source=path.read_text()
-            graph=Graph(path,experimental_failure_scopes=True)
+            graph=Graph(path)
             root=graph.read(graph.entry,Token('',1,1,path.name))
             changed=source.replace('using replace','using keep');path.write_text(changed)
             with self.assertRaises(Diagnostic) as caught:graph.check(root,lib)

@@ -168,7 +168,8 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     result = dict(profile=PROFILE, revision=source_revision(graph, root), validation='surface-check-passed',
                   **revision_scope(root), **describe(checked, entry, expand, dependencies))
     if hasattr(checked, 'failure_scope_report'):
-        result.update(experimental=True, public_admission=False)
+        result.update({key: checked.failure_scope_report[key]
+                       for key in ('experimental', 'public_admission')})
     if root.parser.imports:
         result['boundaries']['revision'] = 'complete module source graph; compiler and libraries unbound'
     if output_format == 'structured':
@@ -178,7 +179,8 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     source = {key: result[key] for key in ('profile', 'revision', 'validation', 'module', 'entry', 'boundaries')}
     source.update(format='source', files=graph.source_files(), **revision_scope(root))
     if hasattr(checked, 'failure_scope_report'):
-        source.update(experimental=True, public_admission=False)
+        source.update({key: checked.failure_scope_report[key]
+                       for key in ('experimental', 'public_admission')})
     if hasattr(checked, 'operation_unit_names'):
         # Every alias visible in a full-source reply needs its owning contract,
         # even when the selected structured reply would omit that declaration.

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.69 / contract 71.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b69890b9c212fb784ec9e9aca221b25a079d8784`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 72.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b69890b9c212fb784ec9e9aca221b25a079d8784`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -218,6 +218,17 @@ Every allocation identity in the modeled history has one live holder or a releas
 `release` and `cleanup` concern the System heap model. Transactions, channels, publication and external-resource models retain their own terminal policies. A generic call cannot drop an unrelated capability merely because it does not mention it.
 
 Typed storage can declare `opaque NAME`, a concrete nominal host value with no source fields or type parameters. It may move through the separately admitted owning-host path, but source text alone grants no Rust representation or destructor. A matching host grant supplies disposal authority for that exact declaring module and type. A disposable host value is distinct from an unsettled protocol resource; successful disposal does not prove a terminal protocol action occurred.
+
+Surface [S-OWNER-012](../../surface/spec/SPEC.md#s-owner-012) expands bounded
+failure bindings into ordinary checked calls. The selected finalizer takes the
+live owner and leaves that owner absent on both ordinary exits. If its refusal
+returns the owner, the binding is rejected. Other owners retain their separate
+custody obligations. A provider result outside its declared Surface payload
+domain traps before either policy can use or discard it; Core's word type alone
+does not establish that domain. Surface selects explicit primary-error
+preservation or replacement and keeps `Err(0)` distinct. The generated client
+still passes Core checking. This connector adds no Core instruction, implicit
+disposer, host authority or native correctness theorem.
 
 ## Calls, partitions and loans
 

@@ -21,24 +21,25 @@ def main():
     p.add_argument('--provider',required=True,type=Path)
     p.add_argument('--interface',required=True,type=Path)
     p.add_argument('--action',choices=('check','api','context','inline','shared','qualify','boundaries'),default='qualify')
+    p.add_argument('--normal',action='store_true')
     args=p.parse_args()
     try:
         path=args.source.resolve()
         library=CoreLibrary(args.provider,json.loads(args.interface.read_text()),path.parent)
-        checked=load(path,library,experimental_failure_scopes=True)
+        checked=load(path,library,experimental_failure_scopes=not args.normal)
         source=path.read_text()
         if args.action=='check':
             result=dict(status='experimental-loader-checked',report=checked.failure_scope_report)
         elif args.action=='api':
             result=checked.api('run')
         elif args.action=='context':
-            result=context.inspect(path,'run',library=library,experimental_failure_scopes=True)
+            result=context.inspect(path,'run',library=library,experimental_failure_scopes=not args.normal)
         elif args.action in ('inline','shared'):
             text,mapping=(Emitter(checked).program_export('run') if args.action=='inline' else emit_shared(checked,'run'))
             (path.parent/(args.action+'.vive')).write_text(text)
             result=dict(status='experimental-loader-emitted',mappings=mapping)
         elif args.action=='boundaries':
-            graph=Graph(path,experimental_failure_scopes=True)
+            graph=Graph(path,experimental_failure_scopes=not args.normal)
             root=graph.read(graph.entry,Token('',1,1,path.name))
             changed=source.replace('using replace','using keep')
             assert changed!=source
@@ -50,7 +51,7 @@ def main():
                     stale=error.record()
                 else:raise AssertionError('stale graph was accepted')
             finally:path.write_text(source)
-            prospective=load(path,library,source=changed,experimental_failure_scopes=True)
+            prospective=load(path,library,source=changed,experimental_failure_scopes=not args.normal)
             assert prospective.source==changed and path.read_text()==source
             try:edit.apply(path,'run','0'*40,'{ return Err(2); }')
             except (Diagnostic,edit.EditError) as error:
@@ -69,10 +70,10 @@ def main():
                 (path.parent/(strategy+'.vive')).write_text(output[0])
                 emitted[strategy]=dict(core_lines=len(output[0].splitlines()),mappings=len(output[1]))
             contexts={mode:context.inspect(path,'run',library=library,output_format=mode,
-                       experimental_failure_scopes=True) for mode in ('structured','source','auto')}
+                       experimental_failure_scopes=not args.normal) for mode in ('structured','source','auto')}
             assert contexts['source']['files']=={path.name:source}
             assert len({value['revision'] for value in contexts.values()})==1
-            assert all(value['experimental'] and not value['public_admission'] for value in contexts.values())
+            assert all(value['experimental']==(not args.normal) and value['public_admission']==args.normal for value in contexts.values())
             assert checked.api('run')==direct.api('run')
             result=dict(status='experimental-loader-qualified',api=checked.api('run'),contexts=contexts,
                         emitted=emitted,report=checked.failure_scope_report,source_unchanged=path.read_text()==source)

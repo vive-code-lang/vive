@@ -1,5 +1,21 @@
 # Specification changes
 
+## 0.1-draft.70 - contract revision 72
+
+Surface S-OWNER-012 admits standalone `using keep` and `using replace` bindings
+through ordinary check, API, context and callable emission. Ordinary failures
+settle at most two marked synchronous owners in reverse acquisition order, with
+explicit error precedence and full ordinary custody rechecking. Success remains
+explicit. Imported markers, pending duties, loops and retained-owner finalizer
+refusals remain excluded. Existing explicit programs need no migration; the
+policy-free candidate spelling remains unsupported by this development profile.
+
+The Core companion documents the existing occupancy and Surface-domain
+obligations. No Core source, instruction or ABI changes. The reviewed b69890b9
+source lock and all 409 entries remain unchanged, including nested child views,
+Native.Operands and cached-key notes. Historical experiment/internal-loader
+records retain their actual source pins; normal CLI qualification is separate.
+
 ## 0.1-draft.69 - contract revision 71
 
 Core storage can split a checked mutable child again with the existing `split.call` form. Both descendants stay within the parent. A cut outside the parent refuses before callback entry. A live shared view still prevents a mutable call on the same backing. Surface scalar-0 retains its current grammar. [Core rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Owning endpoint examples](../../core/bench/typed-slice-loans/lexical/end_exchanges.vive)
