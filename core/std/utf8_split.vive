@@ -71,14 +71,15 @@ proc utf8_split_next in text:ref<Utf8String> pat:ref<Utf8String> iter:Utf8Split@
 next:
   eq state 2 -> exhausted limit
 limit:
-  eq remaining 0 -> exhausted measure
-measure:
-  call utf8_str_len text hay size else exhausted
+  eq remaining 0 -> exhausted bounded
+bounded:
   eq remaining 1 -> tail search
 search:
   eq width 0 -> empty nonempty
 empty:
+  call utf8_str_len text hay size else exhausted
   select.eq edge reverse 0 0 size
+  drop size
   eq state 0 -> first step
 first:
   set at edge
@@ -88,13 +89,10 @@ step:
 nonempty:
   eq width 1 -> octet short
 octet:
-  call utf8_str_take_ascii_segment text hay key reverse kind at item -> ascii tail
-ascii:
-  add after at 1
-  jump placed
+  call utf8_str_take_ascii_segment text hay key reverse kind at item -> placed tail
 short:
-  lt width 3 -> literal bounded
-bounded:
+  lt width 3 -> literal short_word
+short_word:
   le width 8 -> probe literal
 probe:
   call utf8_str_short_edge text hay width key reverse at -> matched literal
@@ -114,7 +112,11 @@ reverse_match:
 reverse_terminator:
   eq state 0 -> first_back emit
 first_back:
-  eq after size -> skip emit
+  call utf8_str_len text item size else discard
+  eq size 0 -> skip emit
+discard:
+  drop item
+  jump exhausted
 skip:
   drop item
   drop at
@@ -126,6 +128,7 @@ emit:
   sub remaining remaining 1
   jump ready
 tail:
+  call utf8_str_len text hay size else exhausted
   eq size 0 -> empty_tail final
 empty_tail:
   eq reverse 0 -> forward_tail reverse_tail
