@@ -16,6 +16,27 @@ fn run<'a>(it: &mut impl DoubleEndedIterator<Item=&'a mut [u64]>, alternate:bool
     visits
 }
 
+fn endpoint<const N: usize>(words: &mut [u64], kind: u64) -> u64 {
+    match kind {
+        4 => words.first_chunk_mut::<N>().unwrap().reverse(),
+        5 => words.last_chunk_mut::<N>().unwrap().reverse(),
+        6 => {
+            let (first, rest) = words.split_first_chunk_mut::<N>().unwrap();
+            first.reverse();
+            rest.reverse();
+            return 2;
+        }
+        7 => {
+            let (rest, last) = words.split_last_chunk_mut::<N>().unwrap();
+            rest.reverse();
+            last.reverse();
+            return 2;
+        }
+        _ => unreachable!(),
+    }
+    1
+}
+
 fn main() {
     let args:Vec<_>=env::args().collect();
     let values:Vec<u64>=args[2..].iter().map(|v|v.parse().unwrap()).collect();
@@ -44,6 +65,12 @@ fn main() {
                 it.into_remainder().reverse();
                 count+1
             }
+            4..=7 => match width {
+                0 => endpoint::<0>(words, kind),
+                8 => endpoint::<8>(words, kind),
+                1024 => endpoint::<1024>(words, kind),
+                _ => unreachable!(),
+            },
             _=>unreachable!()
         };
         black_box(&*words);
