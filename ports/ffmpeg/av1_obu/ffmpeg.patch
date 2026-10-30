@@ -12,10 +12,11 @@
 +    libvive_av1_obu
      gmp
      libaribb24
-@@ -7359,4 +7361,5 @@
+@@ -7359,4 +7361,6 @@
  enabled libpulse          && require_pkg_config libpulse libpulse pulse/pulseaudio.h pa_context_new
  enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
-+enabled libvive_av1_obu && require libvive_av1_obu av1_obu_vive.h vive_av1_obu_header -lvive_av1_obu
++enabled libvive_av1_obu && { require libvive_av1_obu av1_obu_vive.h vive_av1_obu_header -lvive_av1_obu;
++                          avcodec_extralibs="$avcodec_extralibs libvive_av1_obu_extralibs"; }
  enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
  enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
 --- a/libavcodec/av1_parse.h
