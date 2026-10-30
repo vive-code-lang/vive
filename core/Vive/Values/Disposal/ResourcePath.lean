@@ -181,7 +181,7 @@ theorem checked_call_no_owned_resource {p : Checked} {proc : CheckedProc} {sites
     {chosen : Analysis.Site} {faulty : CallRestrictions} {name formal : String} {t : Ty}
     (inferred : Analysis.summaries p faulty = .ok known) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
-    (call : Analysis.instruction chosen = .step (.call name args actuals) yes no)
+    (call : Analysis.instruction chosen = .step (.call name args actuals windows) yes no)
     (resolved : Analysis.bindings chosen = some binds) (bound : (formal,t) ∈ binds)
     (required : formal ∈ (known.lookup name).getD []) :
     ¬ OwnsResource p.records t := by
