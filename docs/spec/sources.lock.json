@@ -1508,6 +1508,27 @@
     },
     {
       "path": "core/Vive/Values/ExclusiveSlices/Lines.lean"
+    },
+    {
+      "path": "core/std/utf8_split.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split_iter.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split_iter_case.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_split_iter.py"
+    },
+    {
+      "path": "core/spec/examples/utf8-split-outlives-pattern.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split-iter-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
     }
   ],
   "review_reason": "Reviewed the unchanged exclusive-slice line matcher and operand declarations in a separate module on current checked Rust byte scans. Worker construction, source order and generated program behavior retain original 840/6bf qualification. All 501 predecessor source rows, 20 contracts and 180 fixtures remain compatible; the new line module makes 502 sources. Surface behavior is unchanged."
