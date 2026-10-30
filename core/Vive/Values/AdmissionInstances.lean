@@ -10,7 +10,7 @@ namespace Vive.Values.AdmissionInstances
 
 private abbrev Names := List (ProcInstance × String)
 
-private def nameInstances (p : Checked) (instances : List ProcInstance) : Names := Id.run do
+def nameInstances (p : Checked) (instances : List ProcInstance) : Names := Id.run do
   let mut used := p.procs.foldl (init := ({} : Std.HashSet String)) fun names proc => names.insert proc.decl.name
   let mut named := []
   for inst in instances do
@@ -54,6 +54,25 @@ theorem default_call (row : methods.lookup callee = some implementations)
       .step (.call target [] args windows) yes no := by
   simp [MethodTable.select, calls, MethodTable.target?, row, miss, defaultBody, instanceName, Option.orElse, pure] <;> rfl
 
+/-- The exact slots, unwind masks and instructions checked for a named generic instance. -/
+def instantiate (methods : MethodTable) (named : Names) (proc : CheckedProc)
+    (inst : ProcInstance) (symbol : String) : CheckedProc :=
+  let d := proc.decl
+  let bindings := d.params.zip inst.types
+  let concrete := fun (slot : Slot) => {slot with ty := slot.ty.subst bindings}
+  let decl := {d with
+    name := symbol, params := [], keyParams := [], orderParams := []
+    args := d.args.map concrete, locals := d.locals.map concrete}
+  {proc with decl, code := proc.code.map (calls methods named bindings)}
+
+/-- Source and checked bodies stay in the same order when the additional views are issued. -/
+def view (methods : MethodTable) (named : Names) (bodies : List (CheckedProc × Proc))
+    (row : ProcInstance × String) : Result (CheckedProc × Proc) := do
+  let (inst,symbol) := row
+  let some (proc,source) := bodies.find? (fun pair => pair.1.decl.name == inst.name)
+    | throw s!"unknown procedure '{inst.name}'"
+  return (instantiate methods named proc inst symbol,source)
+
 /-- Only the three interprocedural safety checks consume these views. Slots,
     source locations, control flow and unwind masks come from the checked body.
     Execution and native lowering continue to use the original program. -/
@@ -61,20 +80,9 @@ def prepare (p : Checked) (instances : List ProcInstance) (sources : List Proc) 
     Result (Checked × List ProcInstance × List Proc) := do
   let named := nameInstances p instances
   if named.isEmpty then return (p, instances, sources)
-  let sourceBodies := p.procs.zip sources
-  let mut additional : List (CheckedProc × Proc) := []
-  for (inst, symbol) in named do
-    let some (proc, source) := sourceBodies.find? (fun pair => pair.1.decl.name == inst.name)
-      | throw s!"unknown procedure '{inst.name}'"
-    let d := proc.decl
-    let bindings := d.params.zip inst.types
-    let concrete := fun (slot : Slot) => {slot with ty := slot.ty.subst bindings}
-    let decl := {d with
-      name := symbol, params := [], keyParams := [], orderParams := []
-      args := d.args.map concrete, locals := d.locals.map concrete}
-    additional := ({proc with decl, code := proc.code.map (calls p.methods named bindings)}, source) :: additional
+  let additional ← named.mapM (view p.methods named (p.procs.zip sources))
   let original := p.procs.map fun proc => {proc with code := proc.code.map (calls p.methods named [])}
-  let (procs, origins) := additional.reverse.unzip
+  let (procs, origins) := additional.unzip
   let concrete := instances.map fun inst => (named.lookup inst).elim inst fun name => ⟨name, []⟩
   return ({p with procs := original ++ procs}, concrete, sources ++ origins)
 

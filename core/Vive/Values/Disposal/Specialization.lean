@@ -55,7 +55,7 @@ private theorem Inst.subst (left right : List (String × Ty))
   case cons _ _ h t => exact .cons h t
   all_goals simp only [Ty.subst]; exact .same
 
-private theorem subst_empty (t : Ty) : t.subst [] = t := by
+theorem subst_empty (t : Ty) : t.subst [] = t := by
   induction t using Ty.rec (motive_2 := fun xs => xs.map (·.subst []) = xs)
   all_goals simp_all [Ty.subst,List.lookup]
 

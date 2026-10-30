@@ -26,6 +26,8 @@ CASES = {
     ("effects", "worker_sum"): [((0, 35), 42), ((1, MAX_WORD), 6)],
     ("default_client", "word_score_entry"): [((0, 9), None), ((7, 9), 14), ((MAX_WORD, 0), MAX_WORD)],
     ("default_client", "stamp_score_entry"): [((0, 9), 9), ((7, 9), 9), ((0, MAX_WORD), MAX_WORD)],
+    ("nested-disposal", "boxed"): [((0,), 0), ((37,), 37), ((MAX_WORD,), MAX_WORD)],
+    ("nested-disposal", "phantom"): [((0,), 0), ((37,), 0), ((MAX_WORD,), 0)],
     ("duties", "ticket_id"): [((0,), 0), ((31,), 31), ((MAX_WORD,), MAX_WORD)],
     ("scalar", "scalar_word"): [((0,), None), ((63,), 100), ((MAX_WORD,), MAX_WORD ^ 91)],
     ("scalar", "scalar_other"): [((0,), 0), ((63,), 63), ((MAX_WORD,), MAX_WORD)],
@@ -116,6 +118,12 @@ def main():
                                     ("bind visit<Ticket> local_visit", "is not mobile")]:
             source.write_text(duties.replace(binding, ""))
             refused(tools, source, diagnostic)
+
+        nested = (HERE / "nested-disposal.vive").read_text()
+        source.write_text(nested.replace("bind finish<Box<Ticket>> close_box", ""))
+        refused(tools, source, "has no implicit disposer")
+        source.write_text(nested.replace("unpack item ticket\n  unpack ticket n", "drop item\n  set n 0"))
+        refused(tools, source, "has no implicit disposer")
 
         ordinary = (HERE / "default.vive").read_text()
         # A mutable word formal is legal, but only an implementation that keeps
