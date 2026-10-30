@@ -32,8 +32,11 @@ def check(issuer,out,*,prefix="cached_wide",unit="wide",entry="wide_rows"):
         result[name]=output(build/"client",build/"report").strip()
     assert result["release"]==result["fatal"]
     assert (out/"release/report.tsv").read_bytes()==(out/"fatal/report.tsv").read_bytes()
+    # A sealed compiler distribution may contain just the executable and runtime.
+    revision=subprocess.run(["git","-C",issuer,"rev-parse","HEAD"],text=True,capture_output=True)
     facts=dict(source=output("git","-C",HERE,"rev-parse","HEAD").strip(),
-               issuer=output("git","-C",issuer,"rev-parse","HEAD").strip(),rust=version,results=result)
+               issuer=revision.stdout.strip() or None,
+               compiler=str((issuer/".lake/build/bin/nativeC").resolve()),rust=version,results=result)
     (out/"qualification.json").write_text(json.dumps(facts,indent=2)+"\n")
     print(facts,flush=True)
 
