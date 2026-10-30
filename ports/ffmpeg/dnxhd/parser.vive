@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import header.vive
+
+# FFmpeg 8.1.1 libavcodec/dnxhddata.c. Classic profile sizes are in 4 KiB
+# blocks. DNxHR uses bytes per 255 macroblocks, rounded to a 4 KiB packet.
+table dnxhd_frame_blocks u16
+  224 0 148 224 0 0 224 148 224 148 0 0 0
+  0 0 112 112 74 46 0 0 448 0 52 102 204
+end
+
+table dnxhr_packet_scale u16
+  57344 28672 28672 18944 5888
+end
+
+private proc dnxhd_frame_size in cid:word width:word height:word size?:word ok = size err =
+  locals index:word w:word h:word value:word remainder:word
+  sub index cid 1235
+  call dnxhd_frame_blocks index -> classic hr
+classic:
+  lt 0 index ?
+  shl size index 12
+  return ok
+hr:
+  sub index cid 1270
+  call dnxhr_packet_scale index ?
+  add w width 15
+  shr w w 4
+  add h height 15
+  shr h h 4
+  mul value w h
+  mul value value index
+  divmod value remainder value 255 ?
+  add value value 2048
+  and value value 0xfffff000
+  # The FFmpeg API holds the rounded result in a signed 32-bit int.
+  lt value 0x80000000 -> floor minimum
+floor:
+  select.lt size value 8192 8192 value
+  return ok
+minimum:
+  set size 8192
+  return ok
+end
+
+# Continue the registered parser on one borrowed fragment. The rolling prefix
+# and the byte count survive input boundaries, including splits inside fields.
+proc dnxhd_frame_end in input:bytes rolling:word found:word cursor:word left:word width:word height:word state?:word started?:word position?:word remaining?:word w?:word h?:word boundary?:word ok = state started position remaining w h boundary err =
+  locals n:word i:word byte:word prefix:word cid:word frame?:word next:word tail:word
+  bytes.len n input
+  set i 0
+  sub next 0 100
+  eq found 0 -> scan resume
+scan:
+  lt i n -> scan_byte publish
+scan_byte:
+  bytes.load byte input i ?
+  shl rolling rolling 8
+  or rolling rolling byte
+  add i i 1
+  and prefix rolling 0xffffffffff00
+  call dnxhd_prefix prefix -> start scan
+start:
+  set found 1
+  set cursor 0
+  set left 0
+resume:
+  eq left 0 -> header skip
+header:
+  eq n 0 -> eof fields
+eof:
+  set next 0
+  jump publish
+fields:
+  lt i n -> field publish
+field:
+  bytes.load byte input i ?
+  shl rolling rolling 8
+  or rolling rolling byte
+  add cursor cursor 1
+  and cursor cursor 0xffffffff
+  eq cursor 24 -> read_height check_width
+read_height:
+  shr height rolling 32
+  and height height 0xffff
+  jump advance
+check_width:
+  eq cursor 26 -> read_width check_cid
+read_width:
+  shr width rolling 32
+  and width width 0xffff
+  jump advance
+check_cid:
+  eq cursor 42 -> read_cid advance
+read_cid:
+  shr cid rolling 32
+  call dnxhd_frame_size cid width height frame -> sized advance
+advance:
+  add i i 1
+  jump fields
+sized:
+  add left frame i
+  sub left left 47
+  le left n -> complete partial
+partial:
+  sub tail n i
+  add cursor cursor tail
+  and cursor cursor 0xffffffff
+  sub rolling 0 1
+  jump consume
+skip:
+  le left n -> complete consume
+consume:
+  sub left left n
+  jump publish
+complete:
+  set next left
+  sub rolling 0 1
+  set found 0
+  set cursor 0
+  set left 0
+publish:
+  set state rolling
+  set started found
+  set position cursor
+  set remaining left
+  set w width
+  set h height
+  set boundary next
+  return ok
+end
