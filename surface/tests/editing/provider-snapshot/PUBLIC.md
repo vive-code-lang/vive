@@ -79,8 +79,9 @@ Source diagnostics, edit refusals and invalid parsed argument combinations
 write `status: rejected` JSON to stderr and exit 2. A Core loaded-source refusal
 retains the `S_CORE_REJECTED` diagnostic/dependency path and also exits 2.
 Build, I/O, UTF-8, subprocess, malformed/unsupported envelope and old-tool failures
-write `status: tool-error` to stderr and exit 3. Nothing may write partial
-success facts or change the source after these failures. Ordinary argparse
+write `status: tool-error` to stderr and exit 3. A refusal or a failure before
+replacement leaves the source intact. A failed response can follow a successful
+replacement, so inspect the current source before retrying. Ordinary argparse
 usage errors retain argparse's exit 2.
 
 The new route uses this status contract for scalar and provider-bound edits.
