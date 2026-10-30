@@ -16,7 +16,7 @@ def profile(issuer, out, compiled):
     run(['git','-C',issuer,'diff','--quiet',compiled,'HEAD','--',
          'core/Vive','core/runtime','core/std/structural_keys.vive'])
     (out/'unit.c').write_text(run([issuer/'.lake/build/bin/nativeC','export',subject,
-                                   'collections','octet_collections']))
+                                   'collections','vive_octet_collections']))
     run([rust,'--edition=2021','--crate-type=staticlib','-C','opt-level=3',
          '-C','target-cpu=x86-64-v3',HERE/'collection_regions.rs','-o',out/'stock.a'])
     flags = ['-O3','-march=x86-64-v3','-std=c11','-I',issuer/'runtime','-I',out]

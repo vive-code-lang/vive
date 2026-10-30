@@ -6,7 +6,7 @@ use std::hash::BuildHasherDefault;
 use std::slice;
 
 #[no_mangle]
-pub unsafe extern "C" fn octet_collections(
+pub unsafe extern "C" fn vive_octet_collections(
     keys: *const u8, len: usize, queries: *const u8, count: usize,
     out: *mut u8, cap: usize, written: *mut u64,
 ) -> bool {

@@ -9,7 +9,7 @@
 #ifdef VIVE_OCTET_COLLECTION
 #include "unit.c"
 #else
-extern bool octet_collections(const uint8_t *, size_t, const uint8_t *, size_t,
+extern bool vive_octet_collections(const uint8_t *, size_t, const uint8_t *, size_t,
                               uint8_t *, size_t, uint64_t *);
 #endif
 
@@ -29,7 +29,7 @@ int main(int argc, char **argv) {
     memset(frame, 165, cap+2);
     uint64_t written = UINT64_MAX;
     CALLGRIND_START_INSTRUMENTATION;
-    bool ok = octet_collections(keys, n, queries, q, frame+1, cap, &written);
+    bool ok = vive_octet_collections(keys, n, queries, q, frame+1, cap, &written);
     CALLGRIND_STOP_INSTRUMENTATION;
     if (!ok || written > cap || frame[0] != 165) return 2;
     for (size_t i=written+1; i<cap+2; ++i) if (frame[i] != 165) return 3;
