@@ -25,8 +25,10 @@ def profile(core,out):
     run([rust,'--edition=2021','-C','opt-level=3','-C','target-cpu=x86-64-v3',HERE/'measure.rs',
          '-L',out,'-l','static=chunks','-o',exe])
     rows=[]
+    walks=[(1,0,0),(8,0,0),(8,0,1),(8,1,1),(127,2,0),(127,3,1),(1024,2,1)]
+    ends=[(8,kind,0) for kind in range(4,8)] + [(0,4,0),(0,7,0),(1024,4,0),(1024,6,0)]
     for n in (4096,65536):
-        for width,kind,alternate in [(1,0,0),(8,0,0),(8,0,1),(8,1,1),(127,2,0),(127,3,1),(1024,2,1)]:
+        for width,kind,alternate in walks+ends:
             case=(n,width,kind,alternate);row=dict(zip(('n','width','kind','alternate'),case,strict=True))
             digests=[]
             for arm in ('vive','rust'):
@@ -39,7 +41,7 @@ def profile(core,out):
             assert digests[0]==digests[1],(row,digests)
             row['digest']=digests[0];rows.append(row);print(row,flush=True)
     record=dict(source=run(['git','-C',HERE,'rev-parse','HEAD']).strip(),rust=run([rust,'--version']).strip(),
-                metric='Callgrind guest instructions for constructing, walking, reversing and closing mutable chunks',rows=rows)
+                metric='Callgrind guest instructions inside mutable chunk walks and endpoint visits, including child reversal',rows=rows)
     (out/'qualification.json').write_text(json.dumps(record,indent=2)+'\n')
 
 if __name__=='__main__':

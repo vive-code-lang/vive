@@ -5,11 +5,15 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 56 |
+| Limited by input type, output type or failure behavior | 70 |
 | Composable from existing operations | 6 |
-| Missing | 19 |
+| Missing | 5 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
+
+An equal-length shared slice can replace a vector interval or fill a checked mutable child in separate storage. Both interfaces preserve the completed prefix when the provider stops. The vector cursor transfers each old item for settlement. The mutable-child provider updates the original slot and can reuse its allocation. The compiler rejects source and destination loans from the same child. On this compiler it also rejects copying from one split child into its disjoint sibling. [Vector cursor](../slice_clone.vive) · [Checked provider](../slice_clone_by.vive) · [Rust ownership comparison](../../bench/clone-from-slice/README.md)
+
+The first and last mutable chunk operations borrow a width-checked part of an existing mutable child. Their split variants lend both parts at once, in source order. Zero width visits an empty chunk. An oversized width refuses before calling the visitor. Rust encodes the width in its array type. [Implementation](../slice_chunks_mut.vive) · [Owning comparisons and costs](../../bench/slice-chunks/mutable/README.md#first-and-last-chunks)
 
 A mutable child can lend its first, last or indexed resident to a checked visitor. Forward and reverse walks restore the current resident before stopping on a refusal. These four rows use a scoped visitor; Rust returns exclusive references or an iterator. [Mutable resident visits](../../bench/slice-edit/README.md)
 
@@ -25,7 +29,13 @@ A standalone shared slice can now create a double-ended iterator. Its elements a
 
 The four shared predicate splitters return borrowed chunks of the original slice. Unbounded cursors can advance from either end. Bounded cursors yield the final remainder without invoking the predicate. The caller evaluates the predicate on each borrowed probe and passes its answer back, so these four methods count as limited. [Predicate splitting](../../bench/slice-split/README.md)
 
+Mutable predicate splitters own both their input and their predicate. Each visit lends an original bounded piece and returns the visitor on either exit. The unbounded and inclusive cursors accept alternating ends, while bounded cursors skip the predicate on their last piece. A predicate refusal keeps the unread interval and any state already updated by the predicate. [Five mutable split methods and Rust comparisons](../../bench/slice-split/mutable/README.md)
+
 Inclusive splitting keeps a separator at the end of its chunk. Forward traversal tests the final element. Reverse traversal begins its search one element earlier because the last element already belongs to the chunk being returned. Empty input yields no chunk. The Rust and Vive receivers compare predicate calls, chunk bounds and addresses in the original backing. [Checked implementation](../slice_split_inclusive.vive) · [Rust receiver](../../bench/slice-split-inclusive/stock.rs)
+
+An owning mutable slice cursor can take a one-sided range or either endpoint and keep the complementary interval. An invalid request leaves the remainder available. A valid empty range is still visited. On close, the cursor returns the whole buffer and the bounds of the remaining slice. [One-sided range implementation](../slice_take_mut.vive) · [Rust and cost comparisons](../../bench/slice-split/mutable/README.md#one-sided-mutable-ranges)
+
+Mutable adjacent grouping passes each pair to the predicate in its original left-to-right order, including when advancing from the back. Its owning cursor can mix directions and lends one mutable group at a time. An already-borrowed child can visit its groups in either direction, leaving the rest of the parent untouched. A predicate refusal retains the unread range. A visitor refusal keeps its edits and consumes the group. [Checked grouping](../slice_chunk_by_mut.vive) · [Rust and cost comparisons](../../bench/slice-chunk-by/README.md#mutable-groups)
 
 Adjacent grouping asks the caller about two neighboring elements in their original order, even during reverse traversal. The caller may retain a completed group or an earlier element reference while asking for the next group. An empty slice is sorted. For a nonempty slice, `is_sorted_by` needs only the first forward group and succeeds when that group covers the whole input. The receiver compares each predicate call and result with Rust for stateful and stateless predicates. [Checked implementation](../slice_chunk_by.vive) · [Rust receiver](../../bench/slice-chunk-by/stock.rs) · [Held-reference client](../../bench/slice-chunk-by/held.vive.in)
 

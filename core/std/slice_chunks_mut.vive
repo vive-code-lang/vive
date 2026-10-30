@@ -113,11 +113,21 @@ private proc visit_tail<P,T> in prefix:mutslice<T> tail:mutslice<T> size:word st
   return ok
 end
 
+proc slice_visit_mut_range<P,T> in data:buffer<T> val start:word val size:word state:P ok = err =
+  split.call visit_tail<P,T> data start size state ?
+  return ok
+end
+
+proc slice_visit_mut_child_range<P,T> in child:mutslice<T> val start:word val size:word state:P ok = err =
+  split.call visit_tail<P,T> child start size state ?
+  return ok
+end
+
 private proc visit_next_chunk<P,T> in iter:SliceChunksMut<T> back:word state:P ok = err =
   locals data:buffer<T> bounds:ChunkBounds start:word size:word
   unpack iter data bounds
   call next_chunk bounds back start size else refused
-  split.call visit_tail<P,T> data start size state else refused
+  call slice_visit_mut_range<P,T> data start size state else refused
   pack iter data bounds
   return ok
 refused:
@@ -201,6 +211,48 @@ proc slice_chunks_exact_mut_remainder<P,T> in iter:SliceChunksExactMut<T> state:
   unpack iter chunks start size
   unpack chunks data bounds
   drop bounds
-  split.call visit_tail<P,T> data start size state ?
+  call slice_visit_mut_range<P,T> data start size state ?
+  return ok
+end
+
+# The pair is lent in source order. A visitor can update both children.
+method visit_mut_chunk_pair<P,T> in first:mutslice<T> second:mutslice<T> state:P ok = err =
+
+private proc visit_suffix<P,T> in prefix:mutslice<T> selected:mutslice<T> state:P ok = err =
+  call visit_mut_chunk<P,T> selected state ?
+  return ok
+end
+
+private proc last_chunk_start in val length:word val width:word start?:word ok = start err =
+  le width length else too_short
+  sub start length width
+  return ok
+too_short:
+  return err
+end
+
+proc slice_first_chunk_mut<P,T> in child:mutslice<T> val width:word state:P ok = err =
+  split.call visit_prefix<P,T> child width state ?
+  return ok
+end
+
+proc slice_last_chunk_mut<P,T> in child:mutslice<T> val width:word state:P ok = err =
+  locals length:word start:word
+  slice.len length child
+  call last_chunk_start length width start ?
+  split.call visit_suffix<P,T> child start state ?
+  return ok
+end
+
+proc slice_split_first_chunk_mut<P,T> in child:mutslice<T> val width:word state:P ok = err =
+  split.call visit_mut_chunk_pair<P,T> child width state ?
+  return ok
+end
+
+proc slice_split_last_chunk_mut<P,T> in child:mutslice<T> val width:word state:P ok = err =
+  locals length:word start:word
+  slice.len length child
+  call last_chunk_start length width start ?
+  split.call visit_mut_chunk_pair<P,T> child start state ?
   return ok
 end

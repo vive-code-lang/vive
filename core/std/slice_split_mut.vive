@@ -1,0 +1,167 @@
+import slice_chunks_mut.vive
+
+method split_mut_separator<P,T> in policy:P item:ref<T> yes?:word ok = yes err =
+
+private record MutableSplitEnds
+private record MutableSplitLimit
+private record MutableSplitBounds first:word end:word left:word reverse:word inclusive:word capped:word
+resource SliceSplitMut<P,T,D> data:buffer<T> policy:P bounds:MutableSplitBounds
+
+private proc split_mut_open<P,T,D> in data:buffer<T> policy:P limit:word reverse:word inclusive:word capped:word iter?:SliceSplitMut<P,T,D> ok limit reverse inclusive capped iter err =
+  locals first:word end:word left:word rev:word incl:word cap:word bounds:MutableSplitBounds
+  set first 0
+  buffer.len end data
+  set left limit
+  set rev reverse
+  set incl inclusive
+  set cap capped
+  pack bounds first end left rev incl cap
+  pack iter data policy bounds
+  return ok
+end
+
+proc slice_split_mut<P,T> in data:buffer<T> policy:P iter?:SliceSplitMut<P,T,MutableSplitEnds> ok iter err =
+  call split_mut_open<P,T,MutableSplitEnds> data policy 1 0 0 0 iter ?
+  return ok
+end
+
+proc slice_rsplit_mut<P,T> in data:buffer<T> policy:P iter?:SliceSplitMut<P,T,MutableSplitEnds> ok iter err =
+  call split_mut_open<P,T,MutableSplitEnds> data policy 1 1 0 0 iter ?
+  return ok
+end
+
+proc slice_split_inclusive_mut<P,T> in data:buffer<T> policy:P iter?:SliceSplitMut<P,T,MutableSplitEnds> ok iter err =
+  call split_mut_open<P,T,MutableSplitEnds> data policy 1 0 1 0 iter ?
+  return ok
+end
+
+proc slice_splitn_mut<P,T> in data:buffer<T> policy:P val limit:word iter?:SliceSplitMut<P,T,MutableSplitLimit> ok limit iter err =
+  call split_mut_open<P,T,MutableSplitLimit> data policy limit 0 0 1 iter ?
+  return ok
+end
+
+proc slice_rsplitn_mut<P,T> in data:buffer<T> policy:P val limit:word iter?:SliceSplitMut<P,T,MutableSplitLimit> ok limit iter err =
+  call split_mut_open<P,T,MutableSplitLimit> data policy limit 1 0 1 iter ?
+  return ok
+end
+
+# Reverse inclusive traversal skips the last element. It already belongs to the suffix.
+private proc split_mut_test<P,T> in view:slice<T> policy:P at:word yes?:word ok = yes err =
+  locals item:ref<T>
+  slice.get item view at ?
+  call split_mut_separator<P,T> policy item yes else held
+  drop item
+  return ok
+held:
+  drop item
+  return err
+end
+
+private proc split_mut_find<P,T> in view:slice<T> policy:P back:word inclusive:word index?:word found?:word ok = index found err =
+  locals pos:word end:word yes:word
+  slice.len end view
+  eq back 0 -> begin_front begin_back
+begin_front:
+  set pos 0
+front:
+  eq pos end -> whole test_front
+test_front:
+  call split_mut_test<P,T> view policy pos yes ?
+  eq yes 0 -> advance separated
+advance:
+  drop yes
+  add pos pos 1
+  jump front
+begin_back:
+  sub pos end inclusive
+backward:
+  eq pos 0 -> whole test_back
+test_back:
+  sub pos pos 1
+  call split_mut_test<P,T> view policy pos yes ?
+  eq yes 0 -> retreat separated
+retreat:
+  drop yes
+  jump backward
+separated:
+  set index pos
+  set found 1
+  return ok
+whole:
+  set index end
+  set found 0
+  return ok
+end
+
+private proc split_mut_take<P,T> in data:buffer<T> policy:P bounds:MutableSplitBounds other:word start?:word size?:word ok = start size err =
+  locals first:word end:word left:word rev:word incl:word capped:word back:word span:word last:word view:slice<T> rel:word found:word at:word after:word cut:word stop:word
+  unpack bounds first end left rev incl capped
+  eq left 0 -> refused alive
+alive:
+  sub span end first
+  eq incl 0 -> limit nonempty
+nonempty:
+  eq span 0 -> refused limit
+limit:
+  select.eq last left 1 capped 0
+  eq last 1 -> whole search
+search:
+  # The bounded iterator spends one attempt even if its predicate refuses.
+  sub left left capped
+  xor back rev other
+  slice.open view data first span else refused
+  call split_mut_find<P,T> view policy back incl rel found else held
+  drop view
+  eq found 0 -> whole separate
+separate:
+  add at first rel
+  add after at 1
+  select.eq cut incl 0 at after
+  select.eq start back 0 first after
+  select.eq stop back 0 cut end
+  sub size stop start
+  select.eq first back 0 after first
+  select.eq end back 0 end cut
+  jump done
+whole:
+  set start first
+  set size span
+  set left 0
+done:
+  pack bounds first end left rev incl capped
+  return ok
+held:
+  drop view
+refused:
+  pack bounds first end left rev incl capped
+  return err
+end
+
+private proc split_mut_visit<P,T,D,V> in iter:SliceSplitMut<P,T,D> other:word visitor:V ok = err =
+  locals data:buffer<T> policy:P bounds:MutableSplitBounds start:word size:word
+  unpack iter data policy bounds
+  call split_mut_take<P,T> data policy bounds other start size else refused
+  call slice_visit_mut_range<V,T> data start size visitor else refused
+  pack iter data policy bounds
+  return ok
+refused:
+  pack iter data policy bounds
+  return err
+end
+
+proc slice_split_mut_next<P,T,D,V> in iter:SliceSplitMut<P,T,D> visitor:V ok = err =
+  call split_mut_visit<P,T,D,V> iter 0 visitor ?
+  return ok
+end
+
+proc slice_split_mut_next_back<P,T,V> in iter:SliceSplitMut<P,T,MutableSplitEnds> visitor:V ok = err =
+  call split_mut_visit<P,T,MutableSplitEnds,V> iter 1 visitor ?
+  return ok
+end
+
+proc slice_split_mut_close<P,T,D> in iter:SliceSplitMut<P,T,D> data?:buffer<T> policy?:P ok data policy err iter
+  locals bounds:MutableSplitBounds
+  unpack iter data policy bounds
+  drop bounds
+  return ok
+end

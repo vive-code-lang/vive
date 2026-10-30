@@ -13,6 +13,33 @@ private proc reverse_words in child:mutslice<word> state:Counter ok = err =
 end
 bind visit_mut_chunk<Counter,word> reverse_words
 
+private proc reverse_pair in first:mutslice<word> second:mutslice<word> state:Counter ok = err =
+  call reverse_words first state ?
+  call reverse_words second state ?
+  return ok
+end
+bind visit_mut_chunk_pair<Counter,word> reverse_pair
+
+private proc measure_edge in prefix:mutslice<word> child:mutslice<word> width:word kind:word state:Counter ok = err =
+  eq kind 4 -> first check_last
+first:
+  call slice_first_chunk_mut child width state ?
+  return ok
+check_last:
+  eq kind 5 -> last check_pair
+last:
+  call slice_last_chunk_mut child width state ?
+  return ok
+check_pair:
+  eq kind 6 -> first_pair last_pair
+first_pair:
+  call slice_split_first_chunk_mut child width state ?
+  return ok
+last_pair:
+  call slice_split_last_chunk_mut child width state ?
+  return ok
+end
+
 private proc walk_variable in data:buffer<word> width:word reverse:word alternate:word state:Counter ok = err =
   locals iter:SliceChunksMut<word> back:word
   eq reverse 0 -> forward reversed
@@ -81,6 +108,10 @@ start:
   pack state visits
   and reverse kind 1
   call meter 1 else held
+  lt kind 4 -> chunks edge
+edge:
+  split.call measure_edge data 0 width kind state -> complete stopped
+chunks:
   lt kind 2 -> short exact
 short:
   call walk_variable data width reverse alternate state -> complete stopped

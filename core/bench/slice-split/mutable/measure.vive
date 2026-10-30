@@ -1,0 +1,245 @@
+import ../../../std/slice_split_mut.vive
+import borrowed_groups.vive
+import ../../../std/slice_take_mut.vive
+
+private foreign trusted nounwind proc meter c rotation_meter in active:word ok = err =
+private record Every mask:word probes:word
+private record Counter visits:word
+
+private proc match_word in policy:Every item:ref<word> yes?:word ok = yes err =
+  locals mask:word probes:word x:word
+  unpack policy mask probes
+  ref.word x item
+  and x x mask
+  select.eq yes x 0 1 0
+  add probes probes 1
+  pack policy mask probes
+  return ok
+end
+bind split_mut_separator<Every,word> match_word
+
+private proc adjacent_word in policy:Every left:ref<word> right:ref<word> yes?:word ok = yes err =
+  locals mask:word probes:word lhs:word rhs:word next:word bits:word keep:word
+  unpack policy mask probes
+  ref.word lhs left
+  ref.word rhs right
+  add next lhs 1
+  and bits lhs mask
+  select.eq keep bits 0 0 1
+  select.eq yes next rhs keep 0
+  add probes probes 1
+  pack policy mask probes
+  return ok
+end
+bind chunk_mut_together<Every,word> adjacent_word
+
+private proc reverse_part in child:mutslice<word> state:Counter ok = err =
+  locals visits:word
+  slice.reverse child ?
+  unpack state visits
+  add visits visits 1
+  pack state visits
+  return ok
+end
+bind visit_mut_chunk<Counter,word> reverse_part
+
+private proc edit_taken in state:Counter item:word ok = err =
+  locals visits:word
+  unpack state visits
+  add visits visits 1
+  add item item 1
+  pack state visits
+  return ok
+end
+bind edit_mut_item<Counter,word> edit_taken
+
+private proc walk_edges in data:buffer<word> state:Counter kind:word width:word limit:word ok = err =
+  locals cursor:SliceTakeMut<word> range:SliceOneSided step:word len:word take:word index:word side:word first:word end:word
+  call slice_take_mut data cursor ?
+  set step 0
+loop:
+  eq step limit -> close remaining
+remaining:
+  call slice_take_mut_len cursor len else refused
+  eq len 0 -> close choose
+choose:
+  select.lt take len width len width
+  eq kind 8 -> prefix test_inclusive
+test_inclusive:
+  eq kind 9 -> inclusive test_suffix
+test_suffix:
+  eq kind 10 -> suffix test_first
+test_first:
+  eq kind 11 -> front test_back
+test_back:
+  eq kind 12 -> back alternate
+alternate:
+  and side step 1
+  eq side 0 -> front back
+prefix:
+  call slice_range_to take range else refused
+  jump visit
+inclusive:
+  sub index take 1
+  call slice_range_to_inclusive index range else refused
+  jump visit
+suffix:
+  sub index len take
+  call slice_range_from index range else refused
+visit:
+  call slice_split_off_mut cursor range state else refused
+  jump advance
+front:
+  call slice_split_off_first_mut cursor state else refused
+  jump advance
+back:
+  call slice_split_off_last_mut cursor state else refused
+advance:
+  drop len
+  drop take
+  add step step 1
+  jump loop
+close:
+  call slice_take_mut_close cursor data first end else close
+  return ok
+refused:
+  call slice_take_mut_close cursor data first end else refused
+  return err
+end
+
+private proc walk_both in data:buffer<word> policy:Every state:Counter kind:word alternate:word ok = err =
+  locals iter:SliceSplitMut<Every,word,MutableSplitEnds> back:word
+  eq kind 0 -> forward other
+other:
+  eq kind 1 -> reverse inclusive
+forward:
+  call slice_split_mut data policy iter -> start refused
+reverse:
+  call slice_rsplit_mut data policy iter -> start refused
+inclusive:
+  call slice_split_inclusive_mut data policy iter -> start refused
+start:
+  set back 0
+loop:
+  eq back 0 -> next prev
+next:
+  call slice_split_mut_next iter state -> advanced close
+prev:
+  call slice_split_mut_next_back iter state -> advanced close
+advanced:
+  xor back back alternate
+  jump loop
+close:
+  call slice_split_mut_close iter data policy else close
+  return ok
+refused:
+  return err
+end
+
+private proc walk_groups in data:buffer<word> policy:Every state:Counter alternate:word ok = err =
+  locals iter:SliceChunkByMut<Every,word> back:word
+  call slice_chunk_by_mut data policy iter else refused
+  set back 0
+loop:
+  eq back 0 -> next prev
+next:
+  call slice_chunk_by_mut_next iter state -> advanced close
+prev:
+  call slice_chunk_by_mut_next_back iter state -> advanced close
+advanced:
+  xor back back alternate
+  jump loop
+close:
+  call slice_chunk_by_mut_close iter data policy else close
+  return ok
+refused:
+  return err
+end
+
+private proc walk_child in data:buffer<word> policy:Every state:Counter kind:word interior:word ok = err =
+  locals n:word edge:word end:word back:word
+  buffer.len n data
+  shr edge n 2
+  select.eq edge interior 0 0 edge
+  sub end n edge
+  sub back kind 6
+  call visit_group_window data policy state edge end back ?
+  return ok
+end
+
+private proc walk_bounded in data:buffer<word> policy:Every state:Counter kind:word limit:word ok = err =
+  locals iter:SliceSplitMut<Every,word,MutableSplitLimit>
+  eq kind 3 -> forward reverse
+forward:
+  call slice_splitn_mut data policy limit iter -> loop refused
+reverse:
+  call slice_rsplitn_mut data policy limit iter -> loop refused
+loop:
+  call slice_split_mut_next iter state -> loop close
+close:
+  call slice_split_mut_close iter data policy else close
+  return ok
+refused:
+  return err
+end
+
+proc split_words in n:word mask:word kind:word alternate:word limit:word result?:word ok = result err =
+  locals data:buffer<word> policy:Every state:Counter i:word word:word probes:word visits:word bits:word digest:word
+  buffer.init data n ?
+  set i 0
+fill:
+  lt i n else start
+  add word i 1
+  buffer.put data word else failed
+  add i i 1
+  jump fill
+start:
+  set probes 0
+  set bits mask
+  pack policy bits probes
+  set visits 0
+  pack state visits
+  call meter 1 else both
+  lt kind 8 -> split_or_group edges
+edges:
+  call walk_edges data state kind mask limit -> complete stopped
+split_or_group:
+  lt kind 6 -> cursor borrowed
+borrowed:
+  call walk_child data policy state kind alternate -> complete stopped
+cursor:
+  eq kind 5 -> groups split
+groups:
+  call walk_groups data policy state alternate -> complete stopped
+split:
+  lt kind 3 -> unlimited bounded
+unlimited:
+  call walk_both data policy state kind alternate -> complete stopped
+bounded:
+  call walk_bounded data policy state kind limit -> complete stopped
+stopped:
+  call meter 0 -> both both
+complete:
+  call meter 0 else both
+  unpack policy bits probes
+  unpack state visits
+  mul digest probes 33
+  add digest digest visits
+drain:
+  buffer.take data word -> fold done
+fold:
+  mul digest digest 33
+  add digest digest word
+  drop word
+  jump drain
+done:
+  set result digest
+  drop data
+  return ok
+both:
+  drop state
+  drop policy
+failed:
+  drop data
+  return err
+end

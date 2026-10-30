@@ -1,0 +1,88 @@
+import owned_deque.vive
+
+# The half-open logical interval belongs to this cursor until it closes.
+resource DequeIterMut<T> deq:Deque<T> first:word end:word
+resource DequeIterMutVisit<T> entry:DequeEntry<T> first:word end:word
+
+proc deque_range_mut<T> in deq:Deque<T> val start:word val stop:word iter?:DequeIterMut<T> ok iter err deq
+  locals n:word first:word end:word
+  le start stop else invalid
+  call deque_len<T> deq n ?
+  le stop n else invalid
+  set first start
+  set end stop
+  pack iter deq first end
+  return ok
+invalid:
+  return err
+end
+
+proc deque_iter_mut<T> in deq:Deque<T> iter?:DequeIterMut<T> ok iter err deq
+  locals first:word end:word
+  call deque_len<T> deq end ?
+  set first 0
+  pack iter deq first end
+  return ok
+end
+
+proc deque_iter_mut_len<T> in iter:ref<DequeIterMut<T>> n?:word ok = n err =
+  locals bound:ref<word> first:word end:word
+  ref.field bound iter first
+  ref.word first bound
+  drop bound
+  ref.field bound iter end
+  ref.word end bound
+  drop bound
+  sub n end first
+  return ok
+end
+
+# deque_open takes the resident out of its actual ring slot. The cursor
+# advances only after a successful open, and cannot be used while held.
+private proc deque_mut_step<T> in iter:DequeIterMut<T> val reverse:word held?:DequeIterMutVisit<T> item?:T ok held item err iter
+  locals deq:Deque<T> entry:DequeEntry<T> first:word end:word last:word pos:word
+  unpack iter deq first end
+  lt first end else exhausted
+  sub last end 1
+  select.eq pos reverse 0 first last
+  call deque_open<T> deq pos entry item else exhausted
+  eq reverse 0 -> forward backward
+forward:
+  add first first 1
+  jump ready
+backward:
+  set end last
+ready:
+  pack held entry first end
+  return ok
+exhausted:
+  pack iter deq first end
+  return err
+end
+
+proc deque_iter_mut_next<T> in iter:DequeIterMut<T> held?:DequeIterMutVisit<T> item?:T ok held item err iter
+  call deque_mut_step<T> iter 0 held item ?
+  return ok
+end
+
+proc deque_iter_mut_next_back<T> in iter:DequeIterMut<T> held?:DequeIterMutVisit<T> item?:T ok held item err iter
+  call deque_mut_step<T> iter 1 held item ?
+  return ok
+end
+
+proc deque_iter_mut_put<T> in held:DequeIterMutVisit<T> item:T iter?:DequeIterMut<T> ok iter err held item
+  locals entry:DequeEntry<T> deq:Deque<T> first:word end:word
+  unpack held entry first end
+  call deque_close<T> entry item deq else refused
+  pack iter deq first end
+  return ok
+refused:
+  pack held entry first end
+  return err
+end
+
+proc deque_iter_mut_close<T> in iter:DequeIterMut<T> deq?:Deque<T> ok deq err iter
+  locals first:word end:word
+  unpack iter deq first end
+  return ok
+end

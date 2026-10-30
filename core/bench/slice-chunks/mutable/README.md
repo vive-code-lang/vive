@@ -25,3 +25,11 @@ Callgrind counted x86-64 guest instructions while each program constructed a cur
 | Forward exact | 1,024 | Alternating | 60,673 | 50,619 |
 
 The same seven geometries were measured at 4,096 words. Width one costs about twice as many instructions as Rust. The gap narrows for the wide exact chunks. Replacing two nested splits with a single checked range in an experimental compiler gave identical instruction counts on all 14 geometries.
+
+## First and last chunks
+
+The four endpoint operations accept an existing mutable child and a runtime width. `slice_first_chunk_mut` and `slice_last_chunk_mut` lend one range. The split forms lend both children together in their original order. Width zero visits an empty chunk at the appropriate end. Oversized widths refuse before the visitor runs. A visitor that edits a resident before returning an error keeps that edit. Rust's corresponding methods return references to statically sized arrays. [Implementation](../../../std/slice_chunks_mut.vive)
+
+Source `9c7e250c` matched stock Rust 1.88 on 1,532 endpoint histories using original owning elements, including 76 physical setup refusals, 10,968 releases and 54 interpreted histories. The receiver visits whole and interior children, checks original release order, and can refuse after editing either half. The optimized and fatal sanitizer builds matched Rust on every history. [Vive receiver](owners.vive) · [Rust fixed-width receivers](owners.rs) · [Replay](check_owners.py)
+
+On `d7d9da7b` through compiler `8cb65a78`, reversing an eight-word prefix of 65,536 took 65 guest instructions in Vive and 37 in Rust. Reversing the suffix took 66 and 42. Visiting and reversing both split parts took 57,440 and 49,227 for the first split and 57,448 and 49,226 for the last. Construction and the final full-vector digest were outside the counted region. Rust specializes the width at compile time, while Vive receives a word. [Matched instruction driver](profile.py)

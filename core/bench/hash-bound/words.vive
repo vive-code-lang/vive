@@ -1,0 +1,210 @@
+import policies.vive
+
+# The algorithm is written once and knows nothing about the builder type.
+private proc map_history<P> in builder:P n:word cap:word reserve:word result?:word ok n cap reserve result err n cap reserve
+  locals map:PolicyMap<word,owner,P> view:ref<PolicyMap<word,owner,P>> query:ref<word> stored:ref<word> val:ref<owner> policy:ref<P> payload:owner old:owner i:word key:word resident:word tag:word duplicate:word h:word extra:word digest:word
+  eq reserve 0 -> lazy sized
+lazy:
+  call policy_map_with_hasher<word,owner,P> builder map else failed_init
+  jump start
+sized:
+  call policy_map_with_capacity_and_hasher<word,owner,P> cap builder map else failed_init
+start:
+  set i 0
+  set h 7
+fill:
+  lt i n else grow
+  mul key i 31
+  add key key 7
+  add tag i 100
+  owner.from payload tag else failed
+  call policy_map_try_insert<word,owner,P> map key payload duplicate else bad_offer
+  mul key i 31
+  add key key 7
+  add tag i 200
+  owner.from payload tag else failed
+  call policy_map_try_insert<word,owner,P> map key payload duplicate -> unexpected_duplicate retained
+retained:
+  eq duplicate 1 else wrongly_refused
+  drop duplicate
+  owner.load tag payload 0 else corrupt_offer
+  mul h h 33
+  add h h tag
+  drop payload
+  add i i 1
+  jump fill
+grow:
+  add extra n 37
+  call policy_map_reserve<word,owner,P> map extra else failed
+  set i 0
+scan:
+  lt i n else fingerprint
+  mul key i 31
+  add key key 7
+  ref.local query key
+  ref.local view map
+  call policy_map_get_key_value<word,owner,P> view query stored val else missing
+  ref.load tag val 0 else unread
+  mul h h 33
+  add h h tag
+  drop val
+  drop stored
+  drop view
+  call policy_map_take_entry<word,owner,P> map query resident old else not_removed
+  drop query
+  drop resident
+  owner.load tag old 0 else unread_old
+  mul h h 33
+  add h h tag
+  drop old
+  add i i 1
+  jump scan
+fingerprint:
+  set key 23
+  ref.local query key
+  ref.local view map
+  call policy_map_hasher<word,owner,P> view policy else no_builder
+  call policy_hash policy query digest else no_hash
+  drop policy
+  drop query
+  drop view
+  mul h h 33
+  add result h digest
+  drop map
+  return ok
+bad_offer:
+  drop payload
+failed:
+  drop map
+  return err
+failed_init:
+  drop builder
+  return err
+unexpected_duplicate:
+  fault
+wrongly_refused:
+  fault
+corrupt_offer:
+  fault
+missing:
+  fault
+unread:
+  fault
+not_removed:
+  fault
+unread_old:
+  fault
+no_builder:
+  fault
+no_hash:
+  fault
+end
+
+private proc set_history<P> in builder:P n:word cap:word reserve:word result?:word ok n cap reserve result err n cap reserve
+  locals set:PolicySet<word,P> view:ref<PolicySet<word,P>> query:ref<word> resident:ref<word> policy:ref<P> i:word key:word inserted:word value:word taken:word h:word extra:word digest:word
+  eq reserve 0 -> lazy sized
+lazy:
+  call policy_set_with_hasher<word,P> builder set else failed_init
+  jump start
+sized:
+  call policy_set_with_capacity_and_hasher<word,P> cap builder set else failed_init
+start:
+  set i 0
+  set h 7
+fill:
+  lt i n else grow
+  mul key i 31
+  add key key 7
+  call policy_set_insert<word,P> set key inserted else failed
+  eq inserted 1 else bad_new
+  drop inserted
+  mul key i 31
+  add key key 7
+  call policy_set_insert<word,P> set key inserted else failed
+  eq inserted 0 else bad_duplicate
+  drop inserted
+  add i i 1
+  jump fill
+grow:
+  add extra n 37
+  call policy_set_reserve<word,P> set extra else failed
+  set i 0
+scan:
+  lt i n else fingerprint
+  mul key i 31
+  add key key 7
+  ref.local query key
+  ref.local view set
+  call policy_set_get<word,P> view query resident else missing
+  ref.word value resident
+  drop resident
+  drop view
+  mul h h 33
+  add h h value
+  call policy_set_take<word,P> set query taken else not_removed
+  drop query
+  mul h h 33
+  add h h taken
+  drop taken
+  add i i 1
+  jump scan
+fingerprint:
+  set key 23
+  ref.local query key
+  ref.local view set
+  call policy_set_hasher<word,P> view policy else no_builder
+  call policy_hash policy query digest else no_hash
+  drop policy
+  drop query
+  drop view
+  mul h h 33
+  add result h digest
+  drop set
+  return ok
+failed:
+  drop set
+  return err
+failed_init:
+  drop builder
+  return err
+bad_new:
+  fault
+bad_duplicate:
+  fault
+missing:
+  fault
+not_removed:
+  fault
+no_builder:
+  fault
+no_hash:
+  fault
+end
+
+proc rotate_map in n:word seed:word cap:word reserve:word result?:word ok = result err =
+  locals builder:RotateBuilder
+  call rotate_builder seed builder ?
+  call map_history<RotateBuilder> builder n cap reserve result ?
+  return ok
+end
+
+proc rotate_set in n:word seed:word cap:word reserve:word result?:word ok = result err =
+  locals builder:RotateBuilder
+  call rotate_builder seed builder ?
+  call set_history<RotateBuilder> builder n cap reserve result ?
+  return ok
+end
+
+proc constant_map in n:word seed:word cap:word reserve:word result?:word ok = result err =
+  locals builder:ConstantBuilder
+  call constant_builder seed builder ?
+  call map_history<ConstantBuilder> builder n cap reserve result ?
+  return ok
+end
+
+proc constant_set in n:word seed:word cap:word reserve:word result?:word ok = result err =
+  locals builder:ConstantBuilder
+  call constant_builder seed builder ?
+  call set_history<ConstantBuilder> builder n cap reserve result ?
+  return ok
+end
