@@ -1,0 +1,16 @@
+import storage
+
+private proc read_octet in input:ref<u8> wanted:word ok = err =
+  locals byte:u8 value:word
+  ref.u8 byte input
+  u8.to_word value byte
+  eq value wanted ?
+  return ok
+end
+proc wrong in x:ref<u8> y:ref<u8> a:word b:word result?:word ok = result err =
+  parallel read_octet x a | read_octet y b -> both other other other other
+both: set result 1
+  return ok
+other: set result 0
+  return ok
+end

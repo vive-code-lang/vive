@@ -1,165 +1,271 @@
 import word_byte_search.vive
+import owned_vector.vive
 
-# Capacity is in bytes. The buffer owns only initialized words in its live
-# prefix. A shorter logical string may retain previously written words.
-private record ByteVector data:buffer<word> size:word capacity:word
+# The live buffer is the contiguous byte sequence. Public capacity retains
+# its byte count even when the allocation rounds up to a complete word.
+private record ByteVector data:buffer<u8> capacity:word
 
-private proc word_count in val bytes:word count?:word ok = count err =
-  locals tail:word extra:word
-  shr count bytes 3
-  and tail bytes 7
-  select.eq extra tail 0 0 1
-  add count count extra
-  return ok
-end
-
-proc byte_vector_with_capacity in val capacity:word vec?:ByteVector ok = vec err =
-  locals words:word data:buffer<word> size:word cap:word
-  le capacity 9223372036854775807 else refused
-  call word_count capacity words ?
-  buffer.init data words ?
-  set size 0
-  set cap capacity
-  pack vec data size cap
+private proc rounded_capacity in val requested:word bytes?:word ok = bytes err =
+  le requested 9223372036854775807 else refused
+  add bytes requested 7
+  and bytes bytes 0xfffffffffffffff8
   return ok
 refused:
   return err
 end
 
-proc byte_vector_from_bytes in src:bytes vec?:ByteVector ok = vec err =
-  locals data:buffer<word> size:word cap:word words:word full:word tail:word pos:word value:word byte:word shift:word
-  bytes.len size src
-  call word_count size words ?
-  buffer.init data words ?
-  and tail size 7
-  sub full size tail
-  set pos 0
-blocks:
-  lt pos full else remainder
-  bytes.read value src pos u64be else invalid
-  buffer.put data value else invalid
-  add pos pos 8
-  jump blocks
-remainder:
-  eq tail 0 -> done partial
-partial:
-  set value 0
-read:
-  bytes.load byte src pos else invalid
-  shl value value 8
-  or value value byte
-  add pos pos 1
-  lt pos size -> read pad
-pad:
-  sub shift 8 tail
-  shl shift shift 3
-  shl value value shift
-  buffer.put data value else invalid
-done:
-  set cap size
-  pack vec data size cap
+proc byte_vector_with_capacity in val capacity:word vec?:ByteVector ok = vec err =
+  locals data:buffer<u8> rounded:word cap:word
+  call rounded_capacity capacity rounded ?
+  buffer.init data rounded ?
+  set cap capacity
+  pack vec data cap
   return ok
-invalid:
+end
+
+proc byte_vector_from_bytes in src:bytes vec?:ByteVector ok = vec err =
+  locals data:buffer<u8> size:word physical:word i:word value:word byte:u8
+  bytes.len size src
+  call rounded_capacity size physical ?
+  buffer.init data physical ?
+  set i 0
+next:
+  lt i size else ready
+  bytes.load value src i else held
+  u8.from_word byte value else held
+  buffer.put data byte else held
+  drop value
+  add i i 1
+  jump next
+ready:
+  pack vec data size
+  return ok
+held:
   drop data
   return err
 end
 
 proc byte_vector_len in vec:ref<ByteVector> size?:word ok = size err =
-  locals field:ref<word>
-  ref.field field vec size
-  ref.word size field
-  drop field
+  locals data:ref<buffer<u8>>
+  ref.field data vec data
+  buffer.len size data
+  drop data
   return ok
 end
 
 proc byte_vector_capacity in vec:ref<ByteVector> capacity?:word ok = capacity err =
-  locals field:ref<word>
-  ref.field field vec capacity
-  ref.word capacity field
-  drop field
+  locals cap:ref<word>
+  ref.field cap vec capacity
+  ref.word capacity cap
+  drop cap
   return ok
 end
 
-private proc read_word in data:ref<buffer<word>> val slot:word value?:word ok = value err =
-  locals cell:ref<word>
-  buffer.borrow cell data slot ?
-  ref.word value cell
-  drop cell
+proc byte_vector_slice in vec:ref<ByteVector> val first:word val count:word part?:slice<u8>@vec ok = part err =
+  locals data:ref<buffer<u8>>
+  ref.field data vec data
+  slice.open part data first count -> done refused
+done:
+  drop data
+  return ok
+refused:
+  drop data
+  return err
+end
+
+private proc octet_at in part:slice<u8> val index:word value?:word ok = value err =
+  slice.read value part index u8 ?
   return ok
 end
 
 proc byte_vector_get in vec:ref<ByteVector> index:word byte?:word ok = byte err =
-  locals data:ref<buffer<word>> size:word i:word shift:word value:word
-  call byte_vector_len vec size else absent
-  lt index size else absent
+  locals data:ref<buffer<u8>> cell:ref<u8> value:u8
   ref.field data vec data
-  shr i index 3
-  call read_word data i value else release
+  buffer.borrow cell data index else held
+  ref.u8 value cell
+  drop cell
   drop data
-  and shift index 7
-  sub shift 7 shift
-  shl shift shift 3
-  shr byte value shift
-  and byte byte 255
+  u8.to_word byte value
   return ok
-release:
+held:
   drop data
-absent:
   return err
 end
 
-# Read at most eight logical bytes, left-aligned. The checked projection
-# carries this byte range even when the backing retains a longer live prefix.
+# The numeric result is big-endian and left-aligned. A short suffix is
+# padded with zero bits without reading past the end of its borrowed slice.
 proc byte_vector_prefix_word in vec:ref<ByteVector> index:word window?:word ok = window err =
-  locals limit:word data:ref<buffer<word>> words:slice<word> part:WordByteWindow@words live:word room:word width:word
-  call byte_vector_len vec limit ?
-  lt index limit else refused
-  sub room limit index
-  select.lt width room 8 room 8
-  ref.field data vec data
-  buffer.len live data
-  slice.open words data 0 live else held_data
-  call word_byte_window words limit index width part else held_words
-  call word_byte_window_prefix words part 0 width window -> done held_part
-done:
+  locals part:slice<u8> size:word width:word i:word byte:word shift:word value:word
+  call byte_vector_len vec size ?
+  lt index size else refused
+  sub width size index
+  select.lt width width 8 width 8
+  call byte_vector_slice vec index width part ?
+  eq width 8 -> full partial
+full:
+  slice.read window part 0 u64be else held
   drop part
-  drop words
-  drop data
   return ok
-held_part:
+partial:
+  set value 0
+  set i 0
+  set shift 56
+next:
+  lt i width else ready
+  call octet_at part i byte else held
+  shl byte byte shift
+  or value value byte
+  drop byte
+  sub shift shift 8
+  add i i 1
+  jump next
+ready:
   drop part
-held_words:
-  drop words
-held_data:
-  drop data
+  set window value
+  return ok
+held:
+  drop part
 refused:
   return err
 end
 
-proc byte_vector_find_octets in vec:ref<ByteVector> val first:word val count:word val wanted:word val second:word val width:word val reverse:word at?:word ok = at err =
-  locals logical:word live:word data:ref<buffer<word>> words:slice<word> view:WordByteWindow@words
-  call byte_vector_len vec logical ?
-  ref.field data vec data
-  buffer.len live data
-  slice.open words data 0 live else held_data
-  call word_byte_window words logical first count view else held_words
-  eq width 1 -> single other
-single:
-  call word_byte_window_find words view wanted reverse at -> done held_view
-other:
-  eq width 2 else held_view
-  call word_byte_window_find_pair words view wanted second reverse at -> done held_view
-done:
-  drop view
-  drop words
-  drop data
+private proc octet_position in part:slice<u8> needle:u8 val reverse:word at?:word ok = at err =
+  eq reverse 0 -> forward backward
+forward:
+  slice.find_byte at part needle ?
   return ok
-held_view:
-  drop view
-held_words:
-  drop words
-held_data:
-  drop data
+backward:
+  slice.rfind_byte at part needle ?
+  return ok
+end
+
+# Two overlapping reads describe the same eight candidate starts.
+private proc octet_pair_mask in part:slice<u8> val pos:word val left:word val right:word mask?:word ok = mask err =
+  locals x:word y:word a:word b:word next:word
+  slice.read x part pos u64be ?
+  add next pos 1
+  slice.read y part next u64be ?
+  call word_byte_equal_lanes x left a ?
+  call word_byte_equal_lanes y right b ?
+  and mask a b
+  return ok
+end
+
+# A candidate must contain both octets. Search for the leading one in the
+# traversal direction, then skip starts preceding the first possible partner.
+private proc octet_pair_position in part:slice<u8> val first:word val second:word val reverse:word at?:word ok = at err =
+  locals size:word starts:word pos:word expected:word value:word lead:word other:word needle:u8 anchor:word rank:word used:word remaining:word left:word right:word mask:word lane:word
+  slice.len size part
+  sub starts size 1
+  sub pos starts 1
+  select.eq pos reverse 0 0 pos
+  shl expected first 8
+  or expected expected second
+  slice.read value part pos u16be ?
+  eq value expected -> found probe
+probe:
+  drop value
+  select.eq lead reverse 0 first second
+  select.eq other reverse 0 second first
+  u8.from_word needle lead ?
+  call octet_position part needle reverse anchor ?
+  drop needle
+  sub rank starts anchor
+  select.eq rank reverse 0 anchor rank
+  lt rank starts else absent
+  sub pos anchor 1
+  select.eq pos reverse 0 anchor pos
+  slice.read value part pos u16be ?
+  eq value expected -> found skip
+skip:
+  drop value
+  add used rank 1
+  eq lead other -> masks partner
+partner:
+  drop anchor
+  u8.from_word needle other ?
+  call octet_position part needle reverse anchor ?
+  sub rank starts anchor
+  select.eq rank reverse 0 anchor rank
+  le rank used -> masks bound
+bound:
+  sub rank rank 1
+  select.lt used used rank rank used
+masks:
+  mul left first 0x0101010101010101
+  mul right second 0x0101010101010101
+scan:
+  sub remaining starts used
+  lt remaining 8 -> tail full
+full:
+  sub pos remaining 8
+  select.eq pos reverse 0 used pos
+  call octet_pair_mask part pos left right mask ?
+  eq mask 0 -> advance group_hit
+advance:
+  drop mask
+  add used used 8
+  jump scan
+group_hit:
+  call word_byte_matching_lane mask reverse lane ?
+  add at pos lane
+  return ok
+tail:
+  eq remaining 0 -> absent next
+next:
+  sub pos remaining 1
+  select.eq pos reverse 0 used pos
+  slice.read value part pos u16be ?
+  eq value expected -> found step
+step:
+  drop value
+  add used used 1
+  jump scan
+found:
+  set at pos
+  return ok
+absent:
+  return err
+end
+
+proc byte_vector_find_octets in vec:ref<ByteVector> val first:word val count:word val wanted:word val second:word val width:word val reverse:word at?:word ok = at err =
+  locals part:slice<u8> needle:u8 pos:word value:word
+  le wanted 255 else refused
+  eq width 1 -> range pair
+pair:
+  eq width 2 else refused
+  le second 255 else refused
+range:
+  le width count else refused
+  call byte_vector_slice vec first count part ?
+  eq width 1 -> single two
+single:
+  sub pos count 1
+  select.eq pos reverse 0 0 pos
+  slice.read value part pos u8 else held
+  eq value wanted -> edge next
+next:
+  eq count 1 -> held neighbor
+neighbor:
+  drop value
+  sub pos count 2
+  select.eq pos reverse 0 1 pos
+  slice.read value part pos u8 else held
+  eq value wanted -> edge distant
+edge:
+  set at pos
+  jump found
+distant:
+  u8.from_word needle wanted else held
+  call octet_position part needle reverse at -> found held
+two:
+  call octet_pair_position part wanted second reverse at else held
+found:
+  drop part
+  return ok
+held:
+  drop part
+refused:
   return err
 end
 
@@ -168,124 +274,100 @@ proc byte_vector_find_byte in vec:ref<ByteVector> val first:word val count:word 
   return ok
 end
 
-# Skip four complete ASCII words at a time within the logical prefix.
 proc byte_vector_ascii_end in vec:ref<ByteVector> start:word next?:word ok = next err =
-  locals limit:word data:ref<buffer<word>> at:word slot:word skip:word shift:word value:word room:word step:word lane:word lanes:word other:word
-  call byte_vector_len vec limit ?
-  le start limit else refused
-  ref.field data vec data
-  set at start
+  locals size:word count:word i:word remaining:word value:word high:word lane:word part:slice<u8>
+  call byte_vector_len vec size ?
+  le start size else refused
+  sub count size start
+  call byte_vector_slice vec start count part ?
+  set i 0
 scan:
-  lt at limit else done
-  shr slot at 3
-  and skip at 7
-  sub room limit at
-  eq skip 0 -> aligned single
-aligned:
-  le 32 room else single
-  call read_word data slot value else invalid
-  add lane slot 1
-  call read_word data lane lanes else invalid
-  add lane lane 1
-  call read_word data lane other else invalid
-  or lanes lanes other
-  drop other
-  add lane lane 1
-  call read_word data lane other else invalid
-  or lanes lanes other
-  drop other
-  or lanes lanes value
-  and lanes lanes 0x8080808080808080
-  eq lanes 0 -> wide narrow
-wide:
-  drop lanes
+  sub remaining count i
+  lt remaining 8 -> tail full
+full:
+  slice.read value part i u64be else held
+  and high value 0x8080808080808080
   drop value
-  add at at 32
-  jump scan
-narrow:
-  drop lanes
-  jump inspect
-single:
-  call read_word data slot value else invalid
-inspect:
-  shl shift skip 3
-  shl value value shift
-  and value value 0x8080808080808080
-  eq value 0 -> advance hit
+  eq high 0 -> advance boundary
 advance:
-  drop value
-  sub step 8 skip
-  select.lt step room step room step
-  add at at step
+  add i i 8
   jump scan
-hit:
-  clz step value
-  shr step step 3
-  select.lt step room step room step
-  add at at step
-done:
-  drop data
-  set next at
+boundary:
+  clz lane high
+  shr lane lane 3
+  add i i lane
+  jump found
+tail:
+  eq remaining 0 -> found scalar
+scalar:
+  slice.read value part i u8 else held
+  lt value 128 else found
+  drop value
+  add i i 1
+  jump scan
+found:
+  drop part
+  add next start i
   return ok
-invalid:
-  drop data
+held:
+  drop part
 refused:
   return err
 end
 
 proc byte_vector_write in vec:ref<ByteVector> out:mutbytes offset:word ok = err =
-  locals data:ref<buffer<word>> size:word cap:word room:word full:word i:word pos:word tail:word value:word byte:word
+  locals size:word cap:word room:word part:slice<u8> i:word pos:word byte:word remaining:word
   call byte_vector_len vec size ?
   bytes.len cap out
   le offset cap else refused
   sub room cap offset
   le size room else refused
-  ref.field data vec data
-  shr full size 3
+  call byte_vector_slice vec 0 size part ?
   set i 0
-  set pos offset
-blocks:
-  lt i full else remainder
-  call read_word data i value else invalid
-  bytes.write out pos u64be value else invalid
-  drop value
-  add pos pos 8
+copy:
+  sub remaining size i
+  lt remaining 8 -> tail full
+full:
+  slice.read byte part i u64be else held
+  add pos offset i
+  bytes.write out pos u64be byte else held
+  drop byte
+  add i i 8
+  jump copy
+tail:
+  eq remaining 0 -> ready scalar
+scalar:
+  slice.read byte part i u8 else held
+  add pos offset i
+  bytes.store out pos byte else held
+  drop byte
   add i i 1
-  jump blocks
-remainder:
-  and tail size 7
-  eq tail 0 -> done partial
-partial:
-  call read_word data i value else invalid
-last:
-  shr byte value 56
-  bytes.store out pos byte else invalid
-  shl value value 8
-  add pos pos 1
-  sub tail tail 1
-  eq tail 0 -> done last
-done:
-  drop data
+  jump copy
+ready:
+  drop part
   return ok
-invalid:
-  drop data
+held:
+  drop part
 refused:
   return err
 end
 
 proc byte_vector_truncate in vec:ByteVector length:word ok = err =
-  locals data:buffer<word> size:word cap:word
-  unpack vec data size cap
-  select.lt size length size length size
-  pack vec data size cap
+  locals data:buffer<u8> cap:word
+  unpack vec data cap
+  call vector_truncate<u8> data length -> done refused
+done:
+  pack vec data cap
   return ok
+refused:
+  pack vec data cap
+  return err
 end
 
-# Word capacity follows the chosen byte capacity, even when two logical
-# capacities fit in the same physical word.
 private proc reserve_bytes in vec:ByteVector val additional:word val exact:word ok = err =
-  locals data:buffer<word> size:word cap:word next:word words:word room:word needed:word
-  unpack vec data size cap
+  locals data:buffer<u8> size:word cap:word room:word needed:word next:word rounded:word
+  unpack vec data cap
+  buffer.len size data
   sub room 9223372036854775807 size
   le additional room else restore
   add needed size additional
@@ -299,16 +381,15 @@ geometric:
   add next cap cap
   select.lt next next needed needed next
   select.lt next next 8 8 next
-  le next 9223372036854775807 else restore
 grow:
-  call word_count next words else restore
-  buffer.reserve data words else restore
+  call rounded_capacity next rounded else restore
+  buffer.reserve data rounded else restore
   set cap next
 done:
-  pack vec data size cap
+  pack vec data cap
   return ok
 restore:
-  pack vec data size cap
+  pack vec data cap
   return err
 end
 
@@ -322,74 +403,28 @@ proc byte_vector_reserve_exact in vec:ByteVector val additional:word ok = err =
   return ok
 end
 
-# Appends visit consecutive slots. Each word is either already initialized
-# (possibly before a truncate) or is the first slot after the live prefix.
-private proc store_word in data:buffer<word> val slot:word val value:word ok = err =
-  locals live:word item:word
-  buffer.len live data
-  set item value
-  lt slot live -> replace append
-replace:
-  buffer.exchange data slot item ?
-  return ok
-append:
-  buffer.put data item ?
-  return ok
-end
-
-# The fragment begins at the logical end. Only earlier bytes of the same
-# word are retained. Masking leaves the bytes after the fragment zero.
-private proc append_fragment in data:buffer<word> val pos:word val wire:word val count:word ok = err =
-  locals slot:word offset:word shift:word value:word cell:ref<word> old:word
-  shr slot pos 3
-  and offset pos 7
-  sub shift 8 count
-  shl shift shift 3
-  shr value wire shift
-  shl value value shift
-  eq offset 0 -> store keep
-keep:
-  buffer.borrow cell data slot ?
-  ref.word old cell
-  drop cell
-  shl shift offset 3
-  shr value value shift
-  sub shift 64 shift
-  shr old old shift
-  shl old old shift
-  or value value old
-  buffer.exchange data slot value ?
-  return ok
-store:
-  call store_word data slot value ?
-  return ok
-end
-
 proc byte_vector_append_word in vec:ByteVector val wire:word val count:word ok = err =
-  locals data:buffer<word> size:word cap:word offset:word step:word tail:word pos:word shift:word rest:word
+  locals data:buffer<u8> cap:word remaining:word value:word raw:word byte:u8
   le count 8 else refused
   eq count 0 -> unchanged reserve
 reserve:
   call byte_vector_reserve vec count ?
-  unpack vec data size cap
-  and offset size 7
-  sub step 8 offset
-  select.lt step count step count step
-  call append_fragment data size wire step else restore
-  eq step count -> done cross
-cross:
-  shl shift step 3
-  shl tail wire shift
-  add pos size step
-  sub rest count step
-  call append_fragment data pos tail rest else restore
-done:
-  add size size count
-  pack vec data size cap
+  unpack vec data cap
+  set remaining count
+  set value wire
+next:
+  shr raw value 56
+  u8.from_word byte raw else restore
+  buffer.put data byte else restore
+  shl value value 8
+  sub remaining remaining 1
+  eq remaining 0 -> ready next
+ready:
+  pack vec data cap
 unchanged:
   return ok
 restore:
-  pack vec data size cap
+  pack vec data cap
 refused:
   return err
 end
@@ -404,317 +439,61 @@ refused:
   return err
 end
 
-# A truncate can leave initialized words after the public end. Overwrite
-# that portion first, then initialize the remaining spare slots in one copy.
-private proc copy_aligned in data:buffer<word> src:ref<buffer<word>> val to:word val from:word val words:word ok = err =
-  locals live:word used:word stop:word at:word rest:word view:slice<word>
-  buffer.len live data
-  sub used live to
-  select.lt used used words used words
-  eq used 0 -> remainder replace
-replace:
-  slice.open view src from used ?
-  add stop to used
-  buffer.copy_from_slice data to stop view else held
-  drop view
-remainder:
-  eq used words -> done append
-append:
-  add at from used
-  sub rest words used
-  slice.open view src at rest ?
-  buffer.extend_from_slice data view else held
-  drop view
-done:
-  return ok
-held:
-  drop view
-  return err
-end
-
-# Preserve the previous source word between steps. Each new word finishes
-# the preceding eight-byte window.
-private proc next_shifted in src:slice<word> val index:word val shift:word val right:word carry:word item?:word ok = item err =
-  locals cell:ref<word> next:word part:word
-  slice.get cell src index ?
-  ref.word next cell
-  drop cell
-  shl item carry shift
-  shr part next right
-  or item item part
-  set carry next
-  return ok
-end
-
-private proc copy_shifted in data:buffer<word> src:ref<buffer<word>> val to:word val from:word val words:word val offset:word ok = err =
-  locals shift:word right:word live:word existing:word count:word view:slice<word> carry:word index:word write:word item:word
-  buffer.len live data
-  sub existing live to
-  select.lt existing existing words existing words
-  add count words 1
-  slice.open view src from count ?
-  call read_word src from carry else held
-  shl shift offset 3
-  sub right 64 shift
-  set index 0
-  set write to
-replace:
-  lt index existing else append
-  add index index 1
-  call next_shifted view index shift right carry item else held
-  buffer.exchange data write item else held
-  drop item
-  add write write 1
-  jump replace
-append:
-  lt index words else done
-  add index index 1
-  call next_shifted view index shift right carry item else held
-  buffer.put data item else held
-  jump append
-done:
-  drop view
-  return ok
-held:
-  drop view
-  return err
-end
-
 proc byte_vector_extend_range in vec:ByteVector source:ref<ByteVector> val start:word val count:word ok = err =
-  locals length:word room:word data:buffer<word> size:word cap:word src:ref<buffer<word>> from:word to:word left:word offset:word step:word wire:word words:word read_slot:word write_slot:word
-  call byte_vector_len source length ?
-  le start length else invalid
-  sub room length start
-  le count room else invalid
-  eq count 0 -> unchanged reserve
-reserve:
-  call byte_vector_reserve vec count ?
-  unpack vec data size cap
-  set from start
-  set to size
-  set left count
-  and offset to 7
-  eq offset 0 -> middle prefix
-prefix:
-  sub step 8 offset
-  select.lt step left step left step
-  call byte_vector_prefix_word source from wire else restore
-  call append_fragment data to wire step else restore
-  drop wire
-  add from from step
-  add to to step
-  sub left left step
-middle:
-  shr words left 3
-  eq words 0 -> tail borrow
-borrow:
-  ref.field src source data
-  shr read_slot from 3
-  shr write_slot to 3
-  and offset from 7
-  eq offset 0 -> aligned shifted
-aligned:
-  call copy_aligned data src write_slot read_slot words -> release held
-shifted:
-  call copy_shifted data src write_slot read_slot words offset -> release held
-release:
-  drop src
-  shl step words 3
-  add from from step
-  add to to step
-  sub left left step
-tail:
-  eq left 0 -> done suffix
-suffix:
-  call byte_vector_prefix_word source from wire else restore
-  call append_fragment data to wire left else restore
-done:
-  add size size count
-  pack vec data size cap
-unchanged:
+  locals data:buffer<u8> cap:word part:slice<u8>
+  call byte_vector_slice source start count part ?
+  call byte_vector_reserve vec count else held
+  unpack vec data cap
+  buffer.extend_from_slice data part -> ready restore
+ready:
+  pack vec data cap
+  drop part
   return ok
-held:
-  drop src
 restore:
-  pack vec data size cap
-invalid:
-  return err
-end
-
-# Compare the leading one to eight bytes and ignore all later bytes.
-private proc equal_fragment in left:ref<ByteVector> val start:word right:ref<ByteVector> val from:word val count:word equal?:word ok = equal err =
-  locals x:word y:word bits:word shift:word
-  call byte_vector_prefix_word left start x ?
-  call byte_vector_prefix_word right from y ?
-  xor bits x y
-  sub shift 8 count
-  shl shift shift 3
-  shr bits bits shift
-  select.eq equal bits 0 1 0
-  return ok
-end
-
-private proc slice_word in view:slice<word> val i:word value?:word ok = value err =
-  locals cell:ref<word>
-  slice.get cell view i ?
-  ref.word value cell
-  drop cell
-  return ok
-end
-
-# The following view starts one word later. The same lane index reads both
-# adjacent words, including the final initialized word of a partial group.
-private proc shifted_group in left:slice<word> right:slice<word> val count:word val shift:word val inverse:word equal?:word ok = equal err =
-  locals following:slice<word> i:word bits:word actual:word high:word low:word term:word part:word
-  slice.open following right 1 count ?
-  set i 0
-  set bits 0
-next_lane:
-  lt i count else done
-  call slice_word left i actual else held
-  call slice_word right i high else held
-  call slice_word following i low else held
-  shl term high shift
-  shr part low inverse
-  or term term part
-  xor term term actual
-  or bits bits term
-  drop actual
-  drop high
-  drop low
-  add i i 1
-  jump next_lane
-done:
-  select.eq equal bits 0 1 0
-  drop following
-  return ok
+  pack vec data cap
 held:
-  drop following
+  drop part
   return err
 end
 
-# Full groups have the same two checked extents on every iteration. The
-# final group opens just the initialized words that the remaining bytes need.
-private proc equal_shifted in left:slice<word> right:slice<word> val words:word val offset:word equal?:word ok = equal err =
-  locals a:slice<word> b:slice<word> i:word remaining:word extra:word shift:word inverse:word same:word
-  shl shift offset 3
-  sub inverse 64 shift
+proc byte_vector_equal_range in left:ref<ByteVector> val start:word right:ref<ByteVector> val from:word val count:word equal?:word ok = equal err =
+  locals a:slice<u8> b:slice<u8> i:word x:word y:word remaining:word
+  call byte_vector_slice left start count a ?
+  call byte_vector_slice right from count b else held_left
   set i 0
-group:
-  sub remaining words i
-  lt remaining 64 -> tail full
+next:
+  sub remaining count i
+  lt remaining 8 -> tail full
 full:
-  slice.open a left i 64 ?
-  slice.open b right i 65 else held_a
-  call shifted_group a b 64 shift inverse same else held_both
-  drop b
-  drop a
-  eq same 0 -> different advance
-advance:
-  drop same
-  add i i 64
-  jump group
+  slice.read x a i u64be else held
+  slice.read y b i u64be else held
+  eq x y else different
+  drop x
+  drop y
+  add i i 8
+  jump next
 tail:
-  eq remaining 0 -> finished last
-last:
-  add extra remaining 1
-  slice.open a left i remaining ?
-  slice.open b right i extra else held_a
-  call shifted_group a b remaining shift inverse equal -> last_done held_both
-last_done:
-  drop b
-  drop a
-  return ok
-finished:
-  set equal 1
-  return ok
+  eq remaining 0 -> same scalar
+scalar:
+  slice.read x a i u8 else held
+  slice.read y b i u8 else held
+  eq x y else different
+  drop x
+  drop y
+  add i i 1
+  jump next
 different:
   set equal 0
-  return ok
-held_both:
-  drop b
-held_a:
-  drop a
-  return err
-end
-
-private proc equal_middle in left:ref<ByteVector> val start:word right:ref<ByteVector> val from:word val words:word equal?:word ok = equal err =
-  locals a:ref<buffer<word>> b:ref<buffer<word>> lhs:slice<word> rhs:slice<word> i:word j:word offset:word n:word
-  ref.field a left data
-  ref.field b right data
-  shr i start 3
-  shr j from 3
-  and offset from 7
-  select.eq n offset 0 0 1
-  add n n words
-  slice.open lhs a i words else bad
-  slice.open rhs b j n else held_left
-  eq offset 0 -> aligned shifted
-aligned:
-  slice.eq_words equal lhs rhs
-  jump done
-shifted:
-  call equal_shifted lhs rhs words offset equal -> done held_both
-done:
-  drop rhs
-  drop lhs
-  drop b
-  drop a
-  return ok
-held_both:
-  drop rhs
-held_left:
-  drop lhs
-bad:
-  drop b
-  drop a
-  return err
-end
-
-# Check both extents, compare the leading fragment, then borrow the complete
-# word intervals once. Only the final partial word needs another masked read.
-proc byte_vector_equal_range in left:ref<ByteVector> val start:word right:ref<ByteVector> val from:word val count:word equal?:word ok = equal err =
-  locals n:word m:word room:word first:word i:word j:word remaining:word words:word compared:word match:word
-  call byte_vector_len left n ?
-  call byte_vector_len right m ?
-  le start n else invalid
-  sub room n start
-  le count room else invalid
-  le from m else invalid
-  sub room m from
-  le count room else invalid
-  eq count 0 -> same prefix
-prefix:
-  and first start 7
-  sub first 8 first
-  select.lt first count first count first
-  call equal_fragment left start right from first match ?
-  eq match 1 else different
-  drop match
-  add i start first
-  add j from first
-  sub remaining count first
-  shr words remaining 3
-  eq words 0 -> tail middle
-middle:
-  call equal_middle left i right j words match ?
-  eq match 1 else different
-  drop match
-  shl compared words 3
-  add i i compared
-  add j j compared
-  sub remaining remaining compared
-tail:
-  eq remaining 0 -> same last
-last:
-  call equal_fragment left i right j remaining equal ?
-  return ok
+  jump ready
 same:
   set equal 1
+ready:
+  drop b
+  drop a
   return ok
-different:
-  set equal 0
-  return ok
-invalid:
+held:
+  drop b
+held_left:
+  drop a
   return err
 end

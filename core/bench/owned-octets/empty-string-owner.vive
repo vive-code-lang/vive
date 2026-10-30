@@ -1,0 +1,25 @@
+import ../../std/utf8_view.vive
+
+proc wrong in input:bytes ok = err =
+  locals string:Utf8String text:ref<Utf8String> whole:Utf8Str@text empty:Utf8Str@text part:slice<u8>
+  call utf8_string_from_bytes input string ?
+  ref.local text string
+  call utf8_as_str text whole else held
+  call utf8_str_get text whole 0 0 empty else held_whole
+  drop whole
+  call utf8_str_as_bytes text empty part else held_empty
+  drop empty
+  drop text
+  drop string
+  drop part
+  return ok
+held_empty:
+  drop empty
+  jump held
+held_whole:
+  drop whole
+held:
+  drop text
+  drop string
+  return err
+end

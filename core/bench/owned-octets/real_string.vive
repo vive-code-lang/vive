@@ -1,0 +1,67 @@
+import ../../std/utf8_view.vive
+import view_fixture.vive
+
+proc project in input:bytes val lo:word val hi:word out:mutbytes written?:word ok = written err =
+  locals string:Utf8String text:ref<Utf8String> whole:Utf8Str@text view:Utf8Str@text part:slice<u8> size:word
+  call utf8_string_from_bytes input string ?
+  ref.local text string
+  call utf8_string_len text size else held
+  eq lo 0 -> starts_at_zero ranged
+starts_at_zero:
+  eq hi size -> entire ranged
+entire:
+  call utf8_string_as_bytes text part else held
+  jump copy
+ranged:
+  call utf8_as_str text whole else held
+  call utf8_str_get text whole lo hi view else held_whole
+  drop whole
+  call utf8_str_as_bytes text view part else held_view
+  drop view
+copy:
+  call octet_view_write part out written else held_part
+  drop part
+  drop text
+  drop string
+  return ok
+held_part:
+  drop part
+  jump held
+held_view:
+  drop view
+  jump held
+held_whole:
+  drop whole
+held:
+  drop text
+  drop string
+  return err
+end
+
+proc project_raw in input:bytes val lo:word val hi:word out:mutbytes written?:word ok = written err =
+  locals vec:ByteVector root:ref<ByteVector> part:slice<u8> count:word
+  le lo hi else refused
+  call byte_vector_from_bytes input vec ?
+  ref.local root vec
+  sub count hi lo
+  call byte_vector_slice root lo count part else held
+  call octet_view_write part out written else held_part
+  drop part
+  drop root
+  drop vec
+  return ok
+held_part:
+  drop part
+held:
+  drop root
+  drop vec
+refused:
+  return err
+end
+
+proc convert in val value:word result?:word ok = result err =
+  locals byte:u8
+  u8.from_word byte value ?
+  u8.to_word result byte
+  return ok
+end
