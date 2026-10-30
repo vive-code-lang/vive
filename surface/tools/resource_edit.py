@@ -32,11 +32,14 @@ def boundary(provider):
             publication='single-file replace; noncooperating writers may race final checks'))
 
 
-def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='interpreted'):
+def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='interpreted',
+            include_context=False):
     if recheck not in ('checked', 'sources'):
         raise ValueError('provider recheck must be checked or sources')
     if core_query not in ('interpreted', 'compiled'):
         raise ValueError('Core declaration engine must be interpreted or compiled')
+    if type(include_context) is not bool:
+        raise ValueError('selected inspection context must be explicitly true or false')
     path = Path(path)
     data, _ = edit.read_source(path)
     graph, root = edit.source_graph(path, data)
@@ -45,10 +48,18 @@ def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='
     result = dict(entry=entry, revision=bound_revision(graph, root, captured),
                   body=root.text[start:end], **boundary(captured))
     try:
-        graph.check(root, CoreLibrary(captured.entry, captured.interface))
+        checked = graph.check(root, CoreLibrary(captured.entry, captured.interface))
         result['validation'] = 'surface-check-passed'
+        if include_context:
+            from surface.tools.context import describe
+            selected = describe(checked, entry)
+            selected['boundaries']['revision'] = (
+                'enclosing combined source revision; compiler, foreign implementations, tests and intent unbound')
+            result.update(context_status='checked-signatures', context=selected)
     except Diagnostic as error:
         result.update(validation='surface-check-failed', diagnostic=error.record())
+        if include_context:
+            result['context_status'] = 'unavailable-surface-check-failed'
     captured.require_current(lake=lake, mode=recheck, engine=core_query)
     if not graph.unchanged():
         raise edit.EditError('E_STALE', 'Surface source changed during inspection')
