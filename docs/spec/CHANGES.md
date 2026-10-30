@@ -1436,3 +1436,5 @@ Interface review at `3b3d87e4199e8e8f022f1cb5cc186303d55ff2db`: Add checked borr
 Interface review at `78aaf6bc5906269daeb9a4aded1d2e7b959d4228`: Review the seven borrowed split iterators, exact remaining slices, the Rust 1.88 corpus and segment costs on the published 8406416a match-iterator source.
 
 Interface review at `6efd9ef6e846d5383c60a1569cf987d69cdcf69f`: Integrate the seven checked borrowed literal split iterators on public d198 while preserving the VC-005 and VC-008 incoming word-span and byte-view rules, all existing fixtures and the new Rust receiver.
+
+Interface review at `457a9bf0dd0327a9c06229b1f9d1c1bd2ba1238f`: Review seven borrowed split iterators on the published declaration phase, preserving its 500 sources, the word-span rules, earlier fixtures and all independent review documents.

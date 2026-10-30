@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e98478b699b1514e399963b67f9c411de7d44f24",
+  "reviewed_commit": "457a9bf0dd0327a9c06229b1f9d1c1bd2ba1238f",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1525,5 +1525,5 @@
       "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
     }
   ],
-  "review_reason": "Reviewed the separate Check.Declarations module and unchanged instruction resolver on current joined word spans and literal match iterators. Declaration and slot checks keep their bodies and public names; Surface contracts and all 180 fixtures remain compatible. Original 503/8b0a qualification is retained."
+  "review_reason": "Review seven borrowed split iterators on the published declaration phase, preserving its 500 sources, the word-span rules, earlier fixtures and all independent review documents."
 }
