@@ -53,3 +53,8 @@ release:
   drop root
   return err
 end
+
+proc main in result?:word ok result err -
+  call pair_case 1 result ?
+  return ok
+end

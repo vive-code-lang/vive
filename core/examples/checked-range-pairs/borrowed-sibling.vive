@@ -47,3 +47,8 @@ held:
   drop data
   return err
 end
+
+proc main in result?:word ok result err -
+  call sibling_ranges result ?
+  return ok
+end

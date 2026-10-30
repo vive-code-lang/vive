@@ -5,11 +5,13 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 56 |
+| Limited by input type, output type or failure behavior | 57 |
 | Composable from existing operations | 6 |
-| Missing | 19 |
+| Missing | 18 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
+
+Two mutable range requests can now lend both selected regions of one buffer or existing child to a single checked callback. Source order is preserved even when the second request comes earlier in memory. A refusal leaves earlier visitor edits in place. The first library overloads accept exactly two ranges or indices. [Implementation](../slice_disjoint_mut.vive) · [Rust ownership histories and costs](../../bench/slice-disjoint/README.md)
 
 A mutable child can lend its first, last or indexed resident to a checked visitor. Forward and reverse walks restore the current resident before stopping on a refusal. These four rows use a scoped visitor; Rust returns exclusive references or an iterator. [Mutable resident visits](../../bench/slice-edit/README.md)
 
