@@ -118,7 +118,7 @@ done:
 end
 
 private proc literal_search in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val reverse:word result?:word ok = result err =
-  locals size:word n:word last:word tail:word pos:word cut:word shift:word saved:word memory:word bits:word bit:word i:word at:word a:word b:word step:word equal:word
+  locals size:word n:word last:word tail:word pos:word cut:word shift:word saved:word memory:word bits:word bit:word i:word at:word a:word b:word step:word equal:word start:word stop:word trial:Utf8Str@text
   call utf8_str_len text view size ?
   call utf8_str_len pattern needle n ?
   le n size else absent
@@ -141,15 +141,42 @@ first_edge:
 last_edge:
   call utf8_str_ends_with text view pattern needle equal ?
 edge_result:
-  eq equal 1 -> at_edge factor
+  eq equal 1 -> at_edge first_byte
 at_edge:
   select.eq result reverse 0 0 last
   return ok
+first_byte:
+  drop equal
+  call search_byte pattern needle n reverse 0 a ?
+  call utf8_str_find_byte text view a reverse at ?
+  drop a
+  sub pos size 1
+  sub pos pos at
+  select.eq pos reverse 0 at pos
+  le pos last else absent
+  eq pos 0 -> next_candidate try_first
+try_first:
+  sub start last pos
+  select.eq start reverse 0 pos start
+  add stop start n
+  call utf8_str_get text view start stop trial -> check_trial next_candidate
+check_trial:
+  call utf8_str_starts_with text trial pattern needle equal else held_trial
+  drop trial
+  eq equal 1 -> found_trial next_candidate
+found_trial:
+  set result start
+  return ok
+held_trial:
+  drop trial
+  return err
+next_candidate:
+  add pos pos 1
+  le pos last else absent
 factor:
   call search_factor pattern needle n reverse cut shift saved ?
   call search_byte_set pattern needle n bits ?
   sub tail n 1
-  set pos 0
   set memory 0
 candidate:
   le pos last else absent
