@@ -2,6 +2,7 @@ use std::{io::{self,BufRead},panic::{catch_unwind,AssertUnwindSafe}};
 struct Resident{rank:u64,id:u64,owner:Box<[u64;2]>}
 fn main(){
     std::panic::set_hook(Box::new(|_|{}));
+    let stable = std::env::args().nth(1).as_deref() == Some("stable");
     for line in io::stdin().lock().lines(){
         let xs:Vec<u64>=line.unwrap().split_whitespace().map(|v|v.parse().unwrap()).collect();
         let (n,cut,half,shape,rev,block)=(xs[0],xs[1],xs[2],xs[3],xs[4],xs[5]);
@@ -20,6 +21,8 @@ fn main(){
             catch_unwind(AssertUnwindSafe(|| {
                 if let Some(&rank) = xs.get(6) {
                     child.select_nth_unstable_by(rank as usize, compare);
+                } else if stable {
+                    child.sort_by(compare);
                 } else {
                     child.sort_unstable_by(compare);
                 }

@@ -1,4 +1,5 @@
 import ../../std/slice_unstable_by.vive
+import ../../std/slice_stable_by.vive
 import ../../std/owned_vector.vive
 
 resource SortResident rank:word id:word payload:owner
@@ -43,8 +44,13 @@ invalid:
 end
 bind compare_by<ResidentOrder,SortResident> resident_order
 
-private proc visit_child in child:mutslice<SortResident> policy:ref<ResidentOrder> select_rank:word rank:word ok = err =
-  eq select_rank 0 -> sort select
+private proc visit_child in child:mutslice<SortResident> policy:ref<ResidentOrder> operation:word rank:word ok = err =
+  eq operation 0 -> sort choose
+choose:
+  eq operation 1 -> select stable
+stable:
+  call slice_sort_by<ResidentOrder,SortResident> child policy ?
+  return ok
 sort:
   call slice_sort_unstable_by<ResidentOrder,SortResident> child policy ?
   return ok
@@ -53,13 +59,13 @@ select:
   return ok
 end
 
-private proc selected_half in left:mutslice<SortResident> right:mutslice<SortResident> policy:ref<ResidentOrder> which:word select_rank:word rank:word ok = err =
+private proc selected_half in left:mutslice<SortResident> right:mutslice<SortResident> policy:ref<ResidentOrder> which:word operation:word rank:word ok = err =
   eq which 0 -> first second
 first:
-  call visit_child left policy select_rank rank ?
+  call visit_child left policy operation rank ?
   return ok
 second:
-  call visit_child right policy select_rank rank ?
+  call visit_child right policy operation rank ?
   return ok
 end
 
@@ -108,7 +114,7 @@ empty:
   return ok
 end
 
-private proc resident_history in n:word cut:word which:word shape:word reverse:word forbidden:word select_rank:word rank:word result?:word ok = result err =
+private proc resident_history in n:word cut:word which:word shape:word reverse:word forbidden:word operation:word rank:word result?:word ok = result err =
   locals vec:Vector<SortResident> item:SortResident order:ResidentOrder policy:ref<ResidentOrder> i:word rev:word block:word h:word result_payload:owner
   call vector_init<SortResident> vec n ?
   set i 0
@@ -125,7 +131,7 @@ ready:
   ref.local policy order
   call phase 1 -> sort sort
 sort:
-  split.call selected_half vec cut policy which select_rank rank -> sorted refused
+  split.call selected_half vec cut policy which operation rank -> sorted refused
 sorted:
   set h 8
   jump output
@@ -157,5 +163,10 @@ end
 
 proc select_residents in n:word cut:word which:word shape:word reverse:word forbidden:word rank:word result?:word ok = result err =
   call resident_history n cut which shape reverse forbidden 1 rank result ?
+  return ok
+end
+
+proc stable_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
+  call resident_history n cut which shape reverse forbidden 2 0 result ?
   return ok
 end
