@@ -1,0 +1,17 @@
+profile	link	arm	file_bytes	text_bytes	DT_NEEDED
+speed	system	vive	14640	2317	libc.so.6
+speed	static	vive	847384	627427	-
+speed	system	hand	14640	2381	libc.so.6
+speed	static	hand	847384	627491	-
+speed	system	rust	406424	291984	libgcc_s.so.1,libc.so.6,ld-linux-x86-64.so.2
+speed	static	rust	1324712	1023043	-
+speed	system	cpp	31344	9099	libstdc++.so.6,libgcc_s.so.1,libc.so.6
+speed	static	cpp	941640	701219	-
+size	system	vive	14640	1946	libc.so.6
+size	static	vive	847384	627043	-
+size	system	hand	14640	1836	libc.so.6
+size	static	hand	847384	626915	-
+size	system	rust	394136	281946	libgcc_s.so.1,libc.so.6,ld-linux-x86-64.so.2
+size	static	rust	1316520	1012995	-
+size	system	cpp	27264	6510	libstdc++.so.6,libgcc_s.so.1,libc.so.6
+size	static	cpp	941640	700131	-

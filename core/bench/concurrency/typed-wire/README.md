@@ -66,3 +66,5 @@ The replay starts the real specialized receiver at each of its two take sites, a
 ```sh
 lake env lean --run bench/concurrency/typed-wire/DelegationDrain.lean bench/concurrency/typed-wire/delegate_receiver.vive
 ```
+
+The complete handoff also has an end-to-end comparison against handwritten C using the same queue provider, Rust synchronous channels and C++ promises. The single-CPU case exposes a provider cost that standalone code sizes and two-core medians miss. [Full-call timings, controls and samples](cost/README.md)
