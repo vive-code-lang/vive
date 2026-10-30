@@ -1,0 +1,10 @@
+import ../../../std/deque_mut_slices.vive
+
+proc wrong in pair:DequeMutSlices<word> ok = err =
+  locals a:DequeMutSliceVisit<word> b:DequeMutSliceVisit<word> x:word y:word
+  call deque_mut_first_open<word> pair 0 a x ?
+  call deque_mut_second_open<word> pair 0 b y ?
+  call deque_mut_slices_put<word> b y pair ?
+  call deque_mut_slices_put<word> a x pair ?
+  return ok
+end
