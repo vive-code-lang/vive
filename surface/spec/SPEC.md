@@ -1160,6 +1160,8 @@ A Core provider can replace an initialized word, f32 or f64 buffer interval from
 
 A Core provider may compare two shared word slices, including overlapping views. Both remain tied to their original owners. This operation uses Core typed storage. The Surface scalar connector has no spelling for passing these views. [Core word-slice equality](../../core/spec/SPEC.md#shared-word-slice-equality)
 
+Core binary heap iterators retain the original heap independently of their positions. A provider exposing a yielded item must retain that same heap after the iterator closes. [Core heap item](../../core/spec/examples/shared-heap-resident.vive)
+
 Core ASCII whitespace iterators and trims return views tied to the original string. A Surface provider that exposes either operation must carry that owner through every returned substring. [Checked Core traversal](../../core/spec/examples/utf8-ascii-whitespace.vive)
 
 Core literal match iterators retain both ordered inputs, while each yielded string view retains only its haystack. A Surface provider for this operation must preserve the two iterator loans and the separate result lifetime. [Core result lifetime](../../core/spec/examples/utf8-match-outlives-pattern.vive)

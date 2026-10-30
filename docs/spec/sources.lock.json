@@ -1610,6 +1610,24 @@
     },
     {
       "path": "core/bench/host-results/host.c"
+    },
+    {
+      "path": "core/bench/heap-storage/iterator.rs"
+    },
+    {
+      "path": "core/bench/heap-storage/check_iterator.py"
+    },
+    {
+      "path": "core/bench/heap-storage/iterator-owner.vive"
+    },
+    {
+      "path": "core/bench/heap-storage/profile_iterator.py"
+    },
+    {
+      "path": "core/bench/heap-storage/iterator_cost.c"
+    },
+    {
+      "path": "core/spec/examples/shared-heap-resident.vive"
     }
   ],
   "review_reason": "Review opt-in C11 checked-word result transport, generated-header regeneration and preserved view/exit rules; Surface scalar and Result pointer conventions remain unchanged."

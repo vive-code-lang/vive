@@ -53,3 +53,11 @@ The timing used source `261612e0`, Clang 18.1.3 with libstdc++ 14, and Rust 1.88
 | Clear, refill and pop | 1.538 / 1.562 | 1.145 / 1.182 | 1.517 / 1.349 | 1.118 / 1.093 |
 
 Each pair gives driver-first and kernel-first link order. Keys increase during construction, so a new maximum rises to the root on every push. The other four modes, absolute times and interquartile bounds are in the complete tables. [Vive / Rust](results/261612e0-vive-rust.tsv) · [Vive / C++](results/261612e0-vive-cpp.tsv)
+
+## Shared heap iterators
+
+`heap_iter` yields references in the backing vector’s current order. A clone shares the original heap and has an independent position. Each iterator reports its exact remaining length after moving from either end. A returned item stays usable after both positions close. [Retained heap resident](../../spec/examples/shared-heap-resident.vive)
+
+On source `08bf8fe4` and compiler `50c0fc9e`, 2,100 ordinary Rust comparisons and 1,230 denied allocation histories ran with the same two-word owning payloads. Both native builds matched, including every selected value, remaining count and released payload. All 62 sampled Reference runs agreed. No allocation occurred during opening, iteration or cloning. Rust also checked each yielded pointer against its own heap slice. The checker, Reference and native export rejected using an iterator with another heap.
+
+The eight marked lifecycles include heap construction, insertion, shared iteration, cloning, the selected result and destruction. The largest mixed case used 123,315 guest instructions in Vive and 121,360 in Rust for 255 owning payloads. With an empty heap the counts were 760 and 226. These costs include allocation and disposal. [Rust control](iterator.rs) · [Measurement](profile_iterator.py)
