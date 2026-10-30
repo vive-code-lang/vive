@@ -1388,3 +1388,5 @@ Interface review at `1cff383bc8b7d8cc19916f2abd042bc24ffc1bc3`: Review read-only
 Interface review at `02c9bbff099218465eba33e4a18f10c866c3615a`: Review the owning byte vector and UTF-8 transfer, bounds, active view exclusion, and packed validation proof under the existing private-record and ordinary-refusal rules.
 
 Interface review at `1b637e2f63f6e59be1c5e43d26fc6157d3259330`: Review scalar construction, fallible string capacity and the checked packed copy used for typed scalar and borrowed text append.
+
+Interface review at `60c75510fa5b59c96da9db4201f73821d02bd9f0`: Review the owned UTF-8 vector and checked scalar or substring append on the preserved joined-worker compiler and both ordinary worker outcomes.

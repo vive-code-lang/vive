@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1cff383bc8b7d8cc19916f2abd042bc24ffc1bc3`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `60c75510fa5b59c96da9db4201f73821d02bd9f0`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1793,4 +1793,10 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/slice-disjoint/Bounds.lean](../bench/slice-disjoint/Bounds.lean) |
 | [core/std/slice_chunk_rows.vive](../std/slice_chunk_rows.vive) |
 | [core/std/fixed_rows.vive](../std/fixed_rows.vive) |
+| [core/std/byte_vector.vive](../std/byte_vector.vive) |
+| [core/std/utf8.vive](../std/utf8.vive) |
+| [core/std/utf8_view.vive](../std/utf8_view.vive) |
+| [core/bench/utf8-owned-bytes/PackedUtf8.lean](../bench/utf8-owned-bytes/PackedUtf8.lean) |
+| [core/std/utf8_scalar.vive](../std/utf8_scalar.vive) |
+| [core/bench/utf8-mutate/PackedCopy.lean](../bench/utf8-mutate/PackedCopy.lean) |
 <!-- sources:end -->
