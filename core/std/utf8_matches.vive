@@ -2,17 +2,24 @@ import utf8_search.vive
 
 # The iterator retains the two exact input loans. Each yielded view belongs
 # only to the haystack and can outlive the iterator and its pattern.
-private record Utf8Matches paired hay pattern hay:Utf8Str pattern:Utf8Str size:word width:word pos:word direction:word
+private record Utf8Matches paired hay pattern hay:Utf8Str pattern:Utf8Str size:word width:word single:word pos:word direction:word
 
 private proc open_matches in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat val reverse:word iter?:Utf8Matches@text&pat ok = iter err =
-  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word pos:word direction:word
+  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word single:word pos:word direction:word
   call utf8_str_len text view size ?
   call utf8_str_len pat needle width ?
+  eq width 1 -> octet other
+octet:
+  call utf8_str_byte pat needle 0 single ?
+  jump open
+other:
+  set single 0
+open:
   call utf8_str_get text view 0 size hay ?
   call utf8_str_get pat needle 0 width pattern else held
   select.eq pos reverse 0 0 size
   set direction reverse
-  pack iter hay pattern size width pos direction
+  pack iter hay pattern size width single pos direction
   return ok
 held:
   drop hay
@@ -42,12 +49,25 @@ end
 # Nonempty matches advance past the whole match. Empty matches visit every
 # scalar boundary once, including the final boundary of an empty string.
 proc utf8_match_indices_next in text:ref<Utf8String> pat:ref<Utf8String> iter:Utf8Matches@text&pat index?:word item?:Utf8Str@text ok = index item err =
-  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word pos:word direction:word base:word relative:word start:word stop:word boundary:word
-  unpack iter hay pattern size width pos direction
+  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word single:word pos:word direction:word base:word relative:word start:word stop:word boundary:word available:word value:word
+  unpack iter hay pattern size width single pos direction
   eq direction 2 -> exhausted active
 active:
   eq width 0 -> empty window
 window:
+  eq width 1 -> byte_edge literal
+byte_edge:
+  call utf8_str_len text hay available else exhausted
+  eq available 0 -> exhausted edge
+edge:
+  sub relative available 1
+  select.eq relative direction 0 0 relative
+  call utf8_str_byte text hay relative value else exhausted
+  eq value single -> matched seek
+seek:
+  drop relative
+  call utf8_str_find_byte text hay single direction relative -> matched exhausted
+literal:
   eq direction 0 -> forward backward
 forward:
   call utf8_str_find text hay pat pattern relative -> matched exhausted
@@ -89,11 +109,11 @@ emit:
   call utf8_str_get text hay start stop item else exhausted
 ready:
   set index start
-  pack iter hay pattern size width pos direction
+  pack iter hay pattern size width single pos direction
   return ok
 exhausted:
   set direction 2
-  pack iter hay pattern size width pos direction
+  pack iter hay pattern size width single pos direction
   return err
 end
 
