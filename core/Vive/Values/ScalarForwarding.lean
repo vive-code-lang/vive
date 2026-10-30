@@ -1,5 +1,6 @@
 import Vive.Values.WordInputs
 import Vive.Values.ScalarInputs.Plan
+import Vive.Values.ScalarInputs.Preservation
 import Vive.Values.RangeHistory
 import Vive.Values.SlotUseReference
 
