@@ -1,5 +1,6 @@
 import ../../std/utf8.vive
 import ../../std/owned_vector.vive
+import view_fixture.vive
 
 # A UTF-8 owner with actual octet storage. Only validation creates this type.
 private record OctetText data:buffer<u8>
@@ -102,27 +103,6 @@ restore:
   return err
 end
 
-private proc copy_out in part:slice<u8> out:mutbytes written?:word ok = written err =
-  locals n:word capacity:word i:word cell:ref<u8> byte:u8 value:word
-  slice.len n part
-  bytes.len capacity out
-  le n capacity else refused
-  set i 0
-next:
-  lt i n else ready
-  slice.get cell part i else refused
-  ref.u8 byte cell
-  drop cell
-  u8.to_word value byte
-  bytes.store out i value else refused
-  add i i 1
-  jump next
-ready:
-  set written i
-  return ok
-refused:
-  return err
-end
 
 proc project in input:bytes val lo:word val hi:word out:mutbytes written?:word ok = written err =
   locals owner:OctetText text:ref<OctetText> view:OctetStr@text part:slice<u8>
@@ -131,7 +111,7 @@ proc project in input:bytes val lo:word val hi:word out:mutbytes written?:word o
   call octet_text_range text lo hi view else held_root
   call octet_str_as_bytes text view part else held_view
   drop view
-  call copy_out part out written else held_part
+  call octet_view_write part out written else held_part
   drop part
   drop text
   drop owner
@@ -153,7 +133,7 @@ proc project_raw in input:bytes val lo:word val hi:word out:mutbytes written?:wo
   call copy_octets input 0 data ?
   sub count hi lo
   slice.open part data lo count else held
-  call copy_out part out written else held_part
+  call octet_view_write part out written else held_part
   drop part
   drop data
   return ok
@@ -212,7 +192,7 @@ proc octet_text_write in text:ref<OctetText> out:mutbytes ok = err =
   ref.field data text data
   buffer.len n data
   slice.open part data 0 n else held
-  call copy_out part out written else held_part
+  call octet_view_write part out written else held_part
   drop part
   drop data
   return ok

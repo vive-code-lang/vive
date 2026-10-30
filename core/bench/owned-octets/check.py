@@ -33,8 +33,8 @@ def cases():
     rows.update((2,v,0,0,0,b'') for v in [*range(258),2**32,MAX])
     return sorted(rows)
 
-def grade(issuer,out):
-    out.mkdir(); src=HERE/'text.vive'; bins=issuer/'.lake/build/bin'
+def grade(issuer,out,real_string=False):
+    out.mkdir(); src=HERE/('real_string.vive' if real_string else 'text.vive'); bins=issuer/'.lake/build/bin'
     checked=run([bins/'vive','check',src]).strip()
     version=run([os.environ['RUSTC'],'--version']).strip()
     assert version.startswith('rustc 1.88.0 ')
@@ -52,7 +52,7 @@ def grade(issuer,out):
     for label,flags in [('release',['-O3']),('observed',['-O3','-DOBSERVE_SLICES']),
                         ('fatal',['-O2','-DOBSERVE_SLICES','-fsanitize=address,undefined','-fno-sanitize-recover=all'])]:
         exe=out/label
-        run([os.environ['CC'],*flags,'-std=c11','-I',issuer/'runtime','-I',HERE,'-include',HERE/'observer.h',
+        run([os.environ['CC'],*flags,*(['-DOCTET_STRING_CAPACITY'] if real_string else []),'-std=c11','-I',issuer/'runtime','-I',HERE,'-include',HERE/'observer.h',
              *c_files,HERE/'caller.c','-o',exe])
         got=run([exe],tape).splitlines()
         assert len(got)==len(gold)
@@ -75,7 +75,7 @@ def grade(issuer,out):
     reference=run(['lean','--run',HERE/'Reference.lean',src,out/'reference.tsv']).strip()
     assert reference==f'{sampled} complete octet frames'
     denied={}
-    for name,needle in [('empty-owner.vive','live'),('word-is-not-u8.vive','u8')]:
+    for name,needle in [(('empty-string-owner.vive' if real_string else 'empty-owner.vive'),'live'),('word-is-not-u8.vive','u8')]:
         target=HERE/name;denied[name]={}
         for route,argv in [('check',[bins/'vive','check',target]),('reference',[bins/'nativeC','reference',target,'wrong']),
                            ('export',[bins/'nativeC','export',target,'wrong','vive_forbidden_octet'])]:
@@ -89,4 +89,4 @@ def grade(issuer,out):
            observed_releases=sum(x[3] for x in stats),nonpalindromic_octets='0123456789abcdef',refusals=denied)
     (out/'qualification.json').write_text(json.dumps(q,indent=2)+'\n');print(json.dumps(q))
 
-if __name__=='__main__': grade(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve())
+if __name__=='__main__': grade(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve(),'--real-string' in sys.argv[3:])

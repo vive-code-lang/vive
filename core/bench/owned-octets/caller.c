@@ -15,7 +15,12 @@ static size_t length, attempts, opened, empty, released, denied;
 
 void *octet_alloc(void *old, size_t size) {
     ++attempts;
-    if (old || size != length) abort();
+#ifdef OCTET_STRING_CAPACITY
+    size_t capacity = (length + 7) & ~(size_t)7;
+#else
+    size_t capacity = length;
+#endif
+    if (old || size != capacity) abort();
     if (denied) return NULL;
     owned = realloc(old, size);
     return owned;
