@@ -1,0 +1,112 @@
+import slice_chunk_by.vive
+import slice_chunks_mut.vive
+
+method chunk_mut_together<P,T> in policy:P left:ref<T> right:ref<T> together?:word ok = together err =
+
+private record MutableGroupBounds first:word end:word
+resource SliceChunkByMut<P,T> data:buffer<T> policy:P bounds:MutableGroupBounds
+
+proc slice_chunk_by_mut<P,T> in data:buffer<T> policy:P iter?:SliceChunkByMut<P,T> ok iter err =
+  locals first:word end:word bounds:MutableGroupBounds
+  set first 0
+  buffer.len end data
+  pack bounds first end
+  pack iter data policy bounds
+  return ok
+end
+
+proc slice_chunk_by_mut_size_hint<P,T> in iter:SliceChunkByMut<P,T> low?:word high?:word ok = low high err =
+  locals data:buffer<T> policy:P bounds:MutableGroupBounds first:word end:word
+  unpack iter data policy bounds
+  unpack bounds first end
+  sub high end first
+  select.eq low high 0 0 1
+  pack bounds first end
+  pack iter data policy bounds
+  return ok
+end
+
+private proc chunk_mut_length<P,T> in view:slice<T> policy:P back:word size?:word ok = size err =
+  locals groups:ChunkGroups<T>@view scan:GroupScan<T>@view probe:GroupProbe<T>@view part:slice<T> left:ref<T> right:ref<T> together:word
+  call slice_chunk_by<T> view groups ?
+  eq back 0 -> front rear
+front:
+  call slice_chunk_by_next<T> view groups scan else empty
+  jump test
+rear:
+  call slice_chunk_by_next_back<T> view groups scan else empty
+test:
+  call slice_chunk_by_probe<T> view scan probe left right else finish
+  call chunk_mut_together<P,T> policy left right together else refused
+  drop left
+  drop right
+  call slice_chunk_by_answer<T> view probe together scan else held_probe
+  drop together
+  jump test
+finish:
+  call slice_chunk_by_finish<T> view scan groups part else held_scan
+  slice.len size part
+  drop part
+  drop groups
+  return ok
+refused:
+  drop left
+  drop right
+held_probe:
+  drop probe
+  return err
+held_scan:
+  drop scan
+  return err
+empty:
+  drop groups
+  return err
+end
+
+private proc chunk_mut_visit<P,T,V> in iter:SliceChunkByMut<P,T> back:word visitor:V ok = err =
+  locals data:buffer<T> policy:P bounds:MutableGroupBounds first:word end:word span:word view:slice<T> size:word start:word
+  unpack iter data policy bounds
+  unpack bounds first end
+  sub span end first
+  eq span 0 -> refused search
+search:
+  slice.open view data first span else refused
+  call chunk_mut_length<P,T> view policy back size else held
+  drop view
+  eq back 0 -> front rear
+front:
+  set start first
+  add first first size
+  jump visit
+rear:
+  sub end end size
+  set start end
+visit:
+  call slice_visit_mut_range<V,T> data start size visitor else refused
+  pack bounds first end
+  pack iter data policy bounds
+  return ok
+held:
+  drop view
+refused:
+  pack bounds first end
+  pack iter data policy bounds
+  return err
+end
+
+proc slice_chunk_by_mut_next<P,T,V> in iter:SliceChunkByMut<P,T> visitor:V ok = err =
+  call chunk_mut_visit<P,T,V> iter 0 visitor ?
+  return ok
+end
+
+proc slice_chunk_by_mut_next_back<P,T,V> in iter:SliceChunkByMut<P,T> visitor:V ok = err =
+  call chunk_mut_visit<P,T,V> iter 1 visitor ?
+  return ok
+end
+
+proc slice_chunk_by_mut_close<P,T> in iter:SliceChunkByMut<P,T> data?:buffer<T> policy?:P ok data policy err iter
+  locals bounds:MutableGroupBounds
+  unpack iter data policy bounds
+  drop bounds
+  return ok
+end

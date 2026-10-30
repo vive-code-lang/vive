@@ -14,6 +14,12 @@ MAX = 2**64 - 1
 
 
 def histories():
+    for n, mask, pattern, stateful in product((0, 1, 2, 3, 6, 11), (0, 0x55, 0x81, 0xff), (0, MAX, 0b10101), (0, 1)):
+        for pf, vf in ((MAX, MAX), (1, MAX), (2, 1), (4, MAX), (MAX, 1), (MAX, 3)):
+            yield n, mask, 5, MAX, pattern, n + 3, pf, vf, stateful, MAX
+        yield n, mask, 5, MAX, pattern, 1, MAX, MAX, stateful, MAX
+    for n, steps, deny in product((0, 4), (0, 4), range(4)):
+        yield n, 0x55, 5, MAX, 5, steps, MAX, MAX, 1, deny
     for n in range(6):
         for mask, stateful in product(range(1 << n), (0, 1)):
             for kind in range(3):

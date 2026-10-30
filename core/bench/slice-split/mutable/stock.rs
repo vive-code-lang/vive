@@ -62,6 +62,23 @@ fn run(args: &[u64]) -> (u64, u64, usize, Vec<u64>) {
         2 => double!(words.split_inclusive_mut(pred)),
         3 => bounded!(words.splitn_mut(limit as usize, pred)),
         4 => bounded!(words.rsplitn_mut(limit as usize, pred)),
+        5 => {
+            let mut iter = words.chunk_by_mut(|left, right| {
+                probes.push((left << 32) | right);
+                let calls = probes.len() as u64;
+                if calls == pred_fail { panic!("predicate refused"); }
+                let shift = (left * 3 + right + if stateful == 0 { 0 } else { calls }) & 7;
+                (mask >> shift) & 1 != 0
+            });
+            for (step, event) in frame[3..3+steps].iter_mut().enumerate() {
+                let (low, high) = iter.size_hint();
+                let visited = catch_unwind(AssertUnwindSafe(|| {
+                    let part = if (pattern >> step) & 1 == 0 { iter.next() } else { iter.next_back() };
+                    part.is_some_and(&mut edit)
+                })).unwrap_or(false);
+                *event = ((low as u64) << 32) | ((high.unwrap() as u64) << 1) | u64::from(visited);
+            }
+        }
         _ => unreachable!(),
     }
     frame[0] = probes.len() as u64;
