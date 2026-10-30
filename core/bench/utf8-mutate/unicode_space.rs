@@ -48,4 +48,38 @@ fn history(args: [u64; 4], raw: &[u8]) -> (usize, Option<Vec<u8>>) {
     })
 }
 
-fn main() { text_cases::run(history); }
+fn domain() {
+    use std::io::Write;
+    let classes: Vec<_>=(0..=0x110000)
+        .map(|code| char::from_u32(code).map_or(0,|c| 1+u8::from(c.is_whitespace())))
+        .collect();
+    std::io::stdout().write_all(&classes).unwrap();
+}
+
+fn spans() {
+    use std::io::{self,BufRead};
+    for row in io::stdin().lock().lines() {
+        let row=row.unwrap();
+        let mut fields=row.split_whitespace();
+        let method=fields.next().unwrap().parse::<u64>().unwrap();
+        let lo=fields.next().unwrap().parse::<usize>().unwrap();
+        let hi=fields.next().unwrap().parse::<usize>().unwrap();
+        let hex=fields.next().unwrap();
+        let raw:Vec<u8>=if hex=="-" {vec![]} else {
+            (0..hex.len()).step_by(2).map(|i|u8::from_str_radix(&hex[i..i+2],16).unwrap()).collect()
+        };
+        let Ok(text)=std::str::from_utf8(&raw) else {println!("-");continue};
+        let Some(view)=text.get(lo..hi) else {println!("-");continue};
+        let part=trimmed(view,method);
+        println!("{} {}",part.as_ptr() as usize-text.as_ptr() as usize,part.len());
+    }
+}
+
+fn main() {
+    match std::env::args().nth(1).as_deref() {
+        Some("domain")=>domain(),
+        Some("spans")=>spans(),
+        None=>text_cases::run(history),
+        _=>unreachable!(),
+    }
+}

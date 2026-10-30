@@ -1,0 +1,42 @@
+import ../../std/utf8_view.vive
+
+# Both words remain borrowed from the string after the two cursors close.
+proc main in result?:word ok result err -
+  locals body:Utf8String root:ref<Utf8String> view:Utf8Str@root original:Utf8Whitespace@root copy:Utf8Whitespace@root tail:Utf8Str@root head:Utf8Str@root a:word b:word
+  call utf8_string_from_bytes " α beta　" body ?
+  ref.local root body
+  call utf8_as_str root view else held_root
+  call utf8_str_split_whitespace root view original else held_view
+  drop view
+  call utf8_whitespace_clone root original copy else held_original
+  call utf8_whitespace_next_back root original tail else held_copy
+  call utf8_whitespace_next root copy head else held_tail
+  drop copy
+  drop original
+  call utf8_str_len root tail a else held_items
+  call utf8_str_len root head b else held_items
+  drop tail
+  drop head
+  mul result a 10
+  add result result b
+  drop root
+  drop body
+  return ok
+held_items:
+  drop head
+  drop tail
+  jump held_root
+held_tail:
+  drop tail
+held_copy:
+  drop copy
+held_original:
+  drop original
+  jump held_root
+held_view:
+  drop view
+held_root:
+  drop root
+  drop body
+  return err
+end
