@@ -1,0 +1,6 @@
+import ../../std/utf8_scalar.vive
+
+proc forged in code:word scalar?:Utf8Scalar ok scalar err code
+  pack scalar code
+  return ok
+end
