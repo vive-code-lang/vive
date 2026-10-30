@@ -1,0 +1,3840 @@
+{
+  "status": "passed",
+  "source_revision": "4b1b6cd50b72a5d9ad61b3096c77127d6a41bdd8",
+  "core_tools_built_from": "11bdac21b8a6ffd50438cacf419f456265acde77",
+  "holdout_commit": "1d750856",
+  "commands": [
+    {
+      "label": "declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"acquire\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Lease\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"shift\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Lease\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"input\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"mode\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Held\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"held\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_it\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Lease\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_held\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Held\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"Lease\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"Held\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n"
+    },
+    {
+      "label": "retained-14-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/retained-14.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/retained-14-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-inline-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-14-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "retained-14-inline-normal-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/retained-14-inline-normal/emitted.vive",
+        "surface_export",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[11,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,2],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,3],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,4],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[249,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[250,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[99,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,5],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-inline-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-14-inline-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 39680
+    },
+    {
+      "label": "retained-14-inline-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-inline-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-inline-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-inline-normal-O0-run",
+      "argv": [
+        "$RUNS/retained-14-inline-normal/O0",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-inline-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-inline-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-inline-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-inline-normal-O2-run",
+      "argv": [
+        "$RUNS/retained-14-inline-normal/O2",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-inline-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-inline-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-inline-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-inline-normal-sanitized-run",
+      "argv": [
+        "$RUNS/retained-14-inline-normal/sanitized",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-inline-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-14-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "retained-14-inline-temporary-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/retained-14-inline-temporary/emitted.vive",
+        "surface_export",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[11,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,2],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,3],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,4],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[249,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[250,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[99,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,5],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-inline-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-14-inline-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 36507
+    },
+    {
+      "label": "retained-14-inline-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-inline-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-inline-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-inline-temporary-O0-run",
+      "argv": [
+        "$RUNS/retained-14-inline-temporary/O0",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-inline-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-inline-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-inline-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-inline-temporary-O2-run",
+      "argv": [
+        "$RUNS/retained-14-inline-temporary/O2",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-inline-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-inline-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-inline-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-inline-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/retained-14-inline-temporary/sanitized",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-inline-lazy-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-14-inline-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "retained-14-inline-lazy-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/retained-14-inline-lazy/emitted.vive",
+        "surface_export",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[11,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,2],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,3],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,4],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[249,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[250,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[99,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,5],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-inline-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-14-inline-lazy/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 28702
+    },
+    {
+      "label": "retained-14-inline-lazy-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-inline-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-inline-lazy/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-inline-lazy-O0-run",
+      "argv": [
+        "$RUNS/retained-14-inline-lazy/O0",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-inline-lazy-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-inline-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-inline-lazy/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-inline-lazy-O2-run",
+      "argv": [
+        "$RUNS/retained-14-inline-lazy/O2",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-inline-lazy-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-inline-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-inline-lazy/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-inline-lazy-sanitized-run",
+      "argv": [
+        "$RUNS/retained-14-inline-lazy/sanitized",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/retained-14.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/retained-14-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-shared-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-14-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "retained-14-shared-normal-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/retained-14-shared-normal/emitted.vive",
+        "surface_export",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[11,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,2],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,3],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,4],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[249,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[250,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[99,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,5],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-shared-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-14-shared-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 39680
+    },
+    {
+      "label": "retained-14-shared-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-shared-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-shared-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-shared-normal-O0-run",
+      "argv": [
+        "$RUNS/retained-14-shared-normal/O0",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-shared-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-shared-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-shared-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-shared-normal-O2-run",
+      "argv": [
+        "$RUNS/retained-14-shared-normal/O2",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-shared-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-shared-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-shared-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-shared-normal-sanitized-run",
+      "argv": [
+        "$RUNS/retained-14-shared-normal/sanitized",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-shared-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-14-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "retained-14-shared-temporary-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/retained-14-shared-temporary/emitted.vive",
+        "surface_export",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[11,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,2],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,3],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,4],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[249,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[250,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[99,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,5],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-shared-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-14-shared-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 36507
+    },
+    {
+      "label": "retained-14-shared-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-shared-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-shared-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-shared-temporary-O0-run",
+      "argv": [
+        "$RUNS/retained-14-shared-temporary/O0",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-shared-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-shared-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-shared-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-shared-temporary-O2-run",
+      "argv": [
+        "$RUNS/retained-14-shared-temporary/O2",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-shared-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-shared-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-shared-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-shared-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/retained-14-shared-temporary/sanitized",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-shared-lazy-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-14-shared-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "retained-14-shared-lazy-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/retained-14-shared-lazy/emitted.vive",
+        "surface_export",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[11,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,2],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,3],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,4],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[249,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[250,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[99,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,5],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-shared-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-14-shared-lazy/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 28702
+    },
+    {
+      "label": "retained-14-shared-lazy-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-shared-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-shared-lazy/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-shared-lazy-O0-run",
+      "argv": [
+        "$RUNS/retained-14-shared-lazy/O0",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-shared-lazy-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-shared-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-shared-lazy/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-shared-lazy-O2-run",
+      "argv": [
+        "$RUNS/retained-14-shared-lazy/O2",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-14-shared-lazy-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-14-shared-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-14-shared-lazy/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-14-shared-lazy-sanitized-run",
+      "argv": [
+        "$RUNS/retained-14-shared-lazy/sanitized",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/retained-15.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/retained-15-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-inline-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-15-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "retained-15-inline-normal-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/retained-15-inline-normal/emitted.vive",
+        "surface_export",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[11,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,2],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,3],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,4],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[249,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[250,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[99,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,5],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-inline-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-15-inline-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 42589
+    },
+    {
+      "label": "retained-15-inline-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-inline-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-inline-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-inline-normal-O0-run",
+      "argv": [
+        "$RUNS/retained-15-inline-normal/O0",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-inline-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-inline-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-inline-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-inline-normal-O2-run",
+      "argv": [
+        "$RUNS/retained-15-inline-normal/O2",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-inline-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-inline-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-inline-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-inline-normal-sanitized-run",
+      "argv": [
+        "$RUNS/retained-15-inline-normal/sanitized",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-inline-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-15-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "retained-15-inline-temporary-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/retained-15-inline-temporary/emitted.vive",
+        "surface_export",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[11,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,2],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,3],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,4],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[249,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[250,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[99,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,5],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-inline-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-15-inline-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 39080
+    },
+    {
+      "label": "retained-15-inline-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-inline-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-inline-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-inline-temporary-O0-run",
+      "argv": [
+        "$RUNS/retained-15-inline-temporary/O0",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-inline-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-inline-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-inline-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-inline-temporary-O2-run",
+      "argv": [
+        "$RUNS/retained-15-inline-temporary/O2",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-inline-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-inline-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-inline-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-inline-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/retained-15-inline-temporary/sanitized",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-inline-lazy-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-15-inline-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "retained-15-inline-lazy-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/retained-15-inline-lazy/emitted.vive",
+        "surface_export",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[11,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,2],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,3],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,4],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[249,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[250,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[99,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,5],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-inline-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-15-inline-lazy/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 30584
+    },
+    {
+      "label": "retained-15-inline-lazy-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-inline-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-inline-lazy/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-inline-lazy-O0-run",
+      "argv": [
+        "$RUNS/retained-15-inline-lazy/O0",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-inline-lazy-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-inline-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-inline-lazy/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-inline-lazy-O2-run",
+      "argv": [
+        "$RUNS/retained-15-inline-lazy/O2",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-inline-lazy-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-inline-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-inline-lazy/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-inline-lazy-sanitized-run",
+      "argv": [
+        "$RUNS/retained-15-inline-lazy/sanitized",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/retained-15.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/retained-15-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-shared-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-15-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "retained-15-shared-normal-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/retained-15-shared-normal/emitted.vive",
+        "surface_export",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[11,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,2],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,3],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,4],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[249,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[250,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[99,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,5],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-shared-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-15-shared-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 42589
+    },
+    {
+      "label": "retained-15-shared-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-shared-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-shared-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-shared-normal-O0-run",
+      "argv": [
+        "$RUNS/retained-15-shared-normal/O0",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-shared-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-shared-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-shared-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-shared-normal-O2-run",
+      "argv": [
+        "$RUNS/retained-15-shared-normal/O2",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-shared-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-shared-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-shared-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-shared-normal-sanitized-run",
+      "argv": [
+        "$RUNS/retained-15-shared-normal/sanitized",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-shared-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-15-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "retained-15-shared-temporary-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/retained-15-shared-temporary/emitted.vive",
+        "surface_export",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[11,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,2],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,3],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,4],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[249,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[250,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[99,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,5],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-shared-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-15-shared-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 39080
+    },
+    {
+      "label": "retained-15-shared-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-shared-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-shared-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-shared-temporary-O0-run",
+      "argv": [
+        "$RUNS/retained-15-shared-temporary/O0",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-shared-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-shared-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-shared-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-shared-temporary-O2-run",
+      "argv": [
+        "$RUNS/retained-15-shared-temporary/O2",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-shared-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-shared-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-shared-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-shared-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/retained-15-shared-temporary/sanitized",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-shared-lazy-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-15-shared-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "retained-15-shared-lazy-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/retained-15-shared-lazy/emitted.vive",
+        "surface_export",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[11,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[11,2],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,3],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,4],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[249,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[250,1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[99,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[11,5],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-shared-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-15-shared-lazy/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 30584
+    },
+    {
+      "label": "retained-15-shared-lazy-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-shared-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-shared-lazy/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-shared-lazy-O0-run",
+      "argv": [
+        "$RUNS/retained-15-shared-lazy/O0",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-shared-lazy-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-shared-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-shared-lazy/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-shared-lazy-O2-run",
+      "argv": [
+        "$RUNS/retained-15-shared-lazy/O2",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-15-shared-lazy-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/retained-15-shared-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/ordinary/host.c",
+        "-o",
+        "$RUNS/retained-15-shared-lazy/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "retained-15-shared-lazy-sanitized-run",
+      "argv": [
+        "$RUNS/retained-15-shared-lazy/sanitized",
+        "11,0",
+        "11,1",
+        "11,2",
+        "11,3",
+        "11,4",
+        "249,1",
+        "250,1",
+        "99,0",
+        "11,5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[11,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,2],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[11,3],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,4],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[249,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[250,1],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[99,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[11,5],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "retained-16-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/retained-16.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/retained-16-inline-normal/emitted.vive"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIMIT\", \"message\": \"generated slot budget exceeded\", \"line\": 1, \"column\": 1}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "retained-16-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/retained-16.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/retained-16-shared-normal/emitted.vive"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIMIT\", \"message\": \"generated slot budget exceeded\", \"line\": 1, \"column\": 1}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "client-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/client-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-inline-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/client-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "client-inline-normal-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean",
+        "$RUNS/client-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22 0 A11,A22,S22,T22,C22,C11\n1 1 0 0 A11,A22,S22,C22,C11\n1 1 4 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A99,A22,S22,C22,C99\n0 111 222 0 A11,A99,S99,T99,C99,C11\n0 111 222 0 A11,A99,S99,C99,C11\n0 111 222 0 A99,A22,S22,T22,C22,C99\n1 1 0 0 A11,A249,C11\n0 111 222 0 A11,A250,C11\n1 1 0 0 A249\n0 111 222 0 A250\n0 111 222 0 \n0 111 222 0 A11,A11,S11,C11,C11\n0 111 222 0 A11,A99,S99,C99,C11\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-inline-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/client-inline-normal/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8707
+    },
+    {
+      "label": "client-inline-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-inline-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-inline-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-inline-normal-O0-run",
+      "argv": [
+        "$RUNS/client-inline-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-inline-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-inline-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-inline-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-inline-normal-O2-run",
+      "argv": [
+        "$RUNS/client-inline-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-inline-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-inline-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-inline-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-inline-normal-sanitized-run",
+      "argv": [
+        "$RUNS/client-inline-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-inline-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/client-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "client-inline-temporary-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean",
+        "$RUNS/client-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22 0 A11,A22,S22,T22,C22,C11\n1 1 0 0 A11,A22,S22,C22,C11\n1 1 4 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A99,A22,S22,C22,C99\n0 111 222 0 A11,A99,S99,T99,C99,C11\n0 111 222 0 A11,A99,S99,C99,C11\n0 111 222 0 A99,A22,S22,T22,C22,C99\n1 1 0 0 A11,A249,C11\n0 111 222 0 A11,A250,C11\n1 1 0 0 A249\n0 111 222 0 A250\n0 111 222 0 \n0 111 222 0 A11,A11,S11,C11,C11\n0 111 222 0 A11,A99,S99,C99,C11\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-inline-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/client-inline-temporary/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8294
+    },
+    {
+      "label": "client-inline-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-inline-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-inline-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-inline-temporary-O0-run",
+      "argv": [
+        "$RUNS/client-inline-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-inline-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-inline-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-inline-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-inline-temporary-O2-run",
+      "argv": [
+        "$RUNS/client-inline-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-inline-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-inline-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-inline-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-inline-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/client-inline-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-inline-lazy-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/client-inline-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "client-inline-lazy-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean",
+        "$RUNS/client-inline-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22 0 A11,A22,S22,T22,C22,C11\n1 1 0 0 A11,A22,S22,C22,C11\n1 1 4 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A99,A22,S22,C22,C99\n0 111 222 0 A11,A99,S99,T99,C99,C11\n0 111 222 0 A11,A99,S99,C99,C11\n0 111 222 0 A99,A22,S22,T22,C22,C99\n1 1 0 0 A11,A249,C11\n0 111 222 0 A11,A250,C11\n1 1 0 0 A249\n0 111 222 0 A250\n0 111 222 0 \n0 111 222 0 A11,A11,S11,C11,C11\n0 111 222 0 A11,A99,S99,C99,C11\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-inline-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/client-inline-lazy/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6929
+    },
+    {
+      "label": "client-inline-lazy-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-inline-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-inline-lazy/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-inline-lazy-O0-run",
+      "argv": [
+        "$RUNS/client-inline-lazy/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-inline-lazy-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-inline-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-inline-lazy/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-inline-lazy-O2-run",
+      "argv": [
+        "$RUNS/client-inline-lazy/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-inline-lazy-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-inline-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-inline-lazy/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-inline-lazy-sanitized-run",
+      "argv": [
+        "$RUNS/client-inline-lazy/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/client-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-shared-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/client-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "client-shared-normal-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean",
+        "$RUNS/client-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22 0 A11,A22,S22,T22,C22,C11\n1 1 0 0 A11,A22,S22,C22,C11\n1 1 4 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A99,A22,S22,C22,C99\n0 111 222 0 A11,A99,S99,T99,C99,C11\n0 111 222 0 A11,A99,S99,C99,C11\n0 111 222 0 A99,A22,S22,T22,C22,C99\n1 1 0 0 A11,A249,C11\n0 111 222 0 A11,A250,C11\n1 1 0 0 A249\n0 111 222 0 A250\n0 111 222 0 \n0 111 222 0 A11,A11,S11,C11,C11\n0 111 222 0 A11,A99,S99,C99,C11\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-shared-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/client-shared-normal/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8707
+    },
+    {
+      "label": "client-shared-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-shared-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-shared-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-shared-normal-O0-run",
+      "argv": [
+        "$RUNS/client-shared-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-shared-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-shared-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-shared-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-shared-normal-O2-run",
+      "argv": [
+        "$RUNS/client-shared-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-shared-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-shared-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-shared-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-shared-normal-sanitized-run",
+      "argv": [
+        "$RUNS/client-shared-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-shared-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/client-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "client-shared-temporary-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean",
+        "$RUNS/client-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22 0 A11,A22,S22,T22,C22,C11\n1 1 0 0 A11,A22,S22,C22,C11\n1 1 4 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A99,A22,S22,C22,C99\n0 111 222 0 A11,A99,S99,T99,C99,C11\n0 111 222 0 A11,A99,S99,C99,C11\n0 111 222 0 A99,A22,S22,T22,C22,C99\n1 1 0 0 A11,A249,C11\n0 111 222 0 A11,A250,C11\n1 1 0 0 A249\n0 111 222 0 A250\n0 111 222 0 \n0 111 222 0 A11,A11,S11,C11,C11\n0 111 222 0 A11,A99,S99,C99,C11\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-shared-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/client-shared-temporary/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8294
+    },
+    {
+      "label": "client-shared-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-shared-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-shared-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-shared-temporary-O0-run",
+      "argv": [
+        "$RUNS/client-shared-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-shared-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-shared-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-shared-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-shared-temporary-O2-run",
+      "argv": [
+        "$RUNS/client-shared-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-shared-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-shared-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-shared-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-shared-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/client-shared-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-shared-lazy-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/client-shared-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "client-shared-lazy-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean",
+        "$RUNS/client-shared-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22 0 A11,A22,S22,T22,C22,C11\n1 1 0 0 A11,A22,S22,C22,C11\n1 1 4 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A99,A22,S22,C22,C99\n0 111 222 0 A11,A99,S99,T99,C99,C11\n0 111 222 0 A11,A99,S99,C99,C11\n0 111 222 0 A99,A22,S22,T22,C22,C99\n1 1 0 0 A11,A249,C11\n0 111 222 0 A11,A250,C11\n1 1 0 0 A249\n0 111 222 0 A250\n0 111 222 0 \n0 111 222 0 A11,A11,S11,C11,C11\n0 111 222 0 A11,A99,S99,C99,C11\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-shared-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/client-shared-lazy/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6929
+    },
+    {
+      "label": "client-shared-lazy-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-shared-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-shared-lazy/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-shared-lazy-O0-run",
+      "argv": [
+        "$RUNS/client-shared-lazy/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-shared-lazy-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-shared-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-shared-lazy/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-shared-lazy-O2-run",
+      "argv": [
+        "$RUNS/client-shared-lazy/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "client-shared-lazy-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/client-shared-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/client-shared-lazy/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "client-shared-lazy-sanitized-run",
+      "argv": [
+        "$RUNS/client-shared-lazy/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 0\n1 1 4\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 0\n0 111 222\n1 1 0\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/discarded.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/discarded-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-inline-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/discarded-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "discarded-inline-normal-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean",
+        "$RUNS/discarded-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22 0 A11,A22,S22,T22,C22,C11\n1 1 3 0 A11,A22,S22,C22,C11\n1 1 3 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A99,A22,S22,C22,C99\n0 111 222 0 A11,A99,S99,T99,C99,C11\n0 111 222 0 A11,A99,S99,C99,C11\n0 111 222 0 A99,A22,S22,T22,C22,C99\n1 1 3 0 A11,A249,C11\n0 111 222 0 A11,A250,C11\n1 1 3 0 A249\n0 111 222 0 A250\n0 111 222 0 \n0 111 222 0 A11,A11,S11,C11,C11\n0 111 222 0 A11,A99,S99,C99,C11\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-inline-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/discarded-inline-normal/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8408
+    },
+    {
+      "label": "discarded-inline-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-inline-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-inline-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-inline-normal-O0-run",
+      "argv": [
+        "$RUNS/discarded-inline-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-inline-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-inline-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-inline-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-inline-normal-O2-run",
+      "argv": [
+        "$RUNS/discarded-inline-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-inline-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-inline-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-inline-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-inline-normal-sanitized-run",
+      "argv": [
+        "$RUNS/discarded-inline-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-inline-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/discarded-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "discarded-inline-temporary-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean",
+        "$RUNS/discarded-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22 0 A11,A22,S22,T22,C22,C11\n1 1 3 0 A11,A22,S22,C22,C11\n1 1 3 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A99,A22,S22,C22,C99\n0 111 222 0 A11,A99,S99,T99,C99,C11\n0 111 222 0 A11,A99,S99,C99,C11\n0 111 222 0 A99,A22,S22,T22,C22,C99\n1 1 3 0 A11,A249,C11\n0 111 222 0 A11,A250,C11\n1 1 3 0 A249\n0 111 222 0 A250\n0 111 222 0 \n0 111 222 0 A11,A11,S11,C11,C11\n0 111 222 0 A11,A99,S99,C99,C11\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-inline-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/discarded-inline-temporary/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8238
+    },
+    {
+      "label": "discarded-inline-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-inline-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-inline-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-inline-temporary-O0-run",
+      "argv": [
+        "$RUNS/discarded-inline-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-inline-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-inline-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-inline-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-inline-temporary-O2-run",
+      "argv": [
+        "$RUNS/discarded-inline-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-inline-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-inline-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-inline-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-inline-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/discarded-inline-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-inline-lazy-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/discarded-inline-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "discarded-inline-lazy-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean",
+        "$RUNS/discarded-inline-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22 0 A11,A22,S22,T22,C22,C11\n1 1 3 0 A11,A22,S22,C22,C11\n1 1 3 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A99,A22,S22,C22,C99\n0 111 222 0 A11,A99,S99,T99,C99,C11\n0 111 222 0 A11,A99,S99,C99,C11\n0 111 222 0 A99,A22,S22,T22,C22,C99\n1 1 3 0 A11,A249,C11\n0 111 222 0 A11,A250,C11\n1 1 3 0 A249\n0 111 222 0 A250\n0 111 222 0 \n0 111 222 0 A11,A11,S11,C11,C11\n0 111 222 0 A11,A99,S99,C99,C11\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-inline-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/discarded-inline-lazy/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6981
+    },
+    {
+      "label": "discarded-inline-lazy-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-inline-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-inline-lazy/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-inline-lazy-O0-run",
+      "argv": [
+        "$RUNS/discarded-inline-lazy/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-inline-lazy-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-inline-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-inline-lazy/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-inline-lazy-O2-run",
+      "argv": [
+        "$RUNS/discarded-inline-lazy/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-inline-lazy-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-inline-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-inline-lazy/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-inline-lazy-sanitized-run",
+      "argv": [
+        "$RUNS/discarded-inline-lazy/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/discarded.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/discarded-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-shared-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/discarded-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "discarded-shared-normal-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean",
+        "$RUNS/discarded-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22 0 A11,A22,S22,T22,C22,C11\n1 1 3 0 A11,A22,S22,C22,C11\n1 1 3 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A99,A22,S22,C22,C99\n0 111 222 0 A11,A99,S99,T99,C99,C11\n0 111 222 0 A11,A99,S99,C99,C11\n0 111 222 0 A99,A22,S22,T22,C22,C99\n1 1 3 0 A11,A249,C11\n0 111 222 0 A11,A250,C11\n1 1 3 0 A249\n0 111 222 0 A250\n0 111 222 0 \n0 111 222 0 A11,A11,S11,C11,C11\n0 111 222 0 A11,A99,S99,C99,C11\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-shared-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/discarded-shared-normal/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8408
+    },
+    {
+      "label": "discarded-shared-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-shared-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-shared-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-shared-normal-O0-run",
+      "argv": [
+        "$RUNS/discarded-shared-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-shared-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-shared-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-shared-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-shared-normal-O2-run",
+      "argv": [
+        "$RUNS/discarded-shared-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-shared-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-shared-normal/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-shared-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-shared-normal-sanitized-run",
+      "argv": [
+        "$RUNS/discarded-shared-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-shared-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/discarded-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "discarded-shared-temporary-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean",
+        "$RUNS/discarded-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22 0 A11,A22,S22,T22,C22,C11\n1 1 3 0 A11,A22,S22,C22,C11\n1 1 3 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A99,A22,S22,C22,C99\n0 111 222 0 A11,A99,S99,T99,C99,C11\n0 111 222 0 A11,A99,S99,C99,C11\n0 111 222 0 A99,A22,S22,T22,C22,C99\n1 1 3 0 A11,A249,C11\n0 111 222 0 A11,A250,C11\n1 1 3 0 A249\n0 111 222 0 A250\n0 111 222 0 \n0 111 222 0 A11,A11,S11,C11,C11\n0 111 222 0 A11,A99,S99,C99,C11\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-shared-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/discarded-shared-temporary/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8238
+    },
+    {
+      "label": "discarded-shared-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-shared-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-shared-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-shared-temporary-O0-run",
+      "argv": [
+        "$RUNS/discarded-shared-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-shared-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-shared-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-shared-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-shared-temporary-O2-run",
+      "argv": [
+        "$RUNS/discarded-shared-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-shared-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-shared-temporary/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-shared-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-shared-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/discarded-shared-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-shared-lazy-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/discarded-shared-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "label": "discarded-shared-lazy-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean",
+        "$RUNS/discarded-shared-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22 0 A11,A22,S22,T22,C22,C11\n1 1 3 0 A11,A22,S22,C22,C11\n1 1 3 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A11,A22,S22,C22,C11\n0 111 222 0 A99,A22,S22,C22,C99\n0 111 222 0 A11,A99,S99,T99,C99,C11\n0 111 222 0 A11,A99,S99,C99,C11\n0 111 222 0 A99,A22,S22,T22,C22,C99\n1 1 3 0 A11,A249,C11\n0 111 222 0 A11,A250,C11\n1 1 3 0 A249\n0 111 222 0 A250\n0 111 222 0 \n0 111 222 0 A11,A11,S11,C11,C11\n0 111 222 0 A11,A99,S99,C99,C11\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-shared-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/discarded-shared-lazy/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6981
+    },
+    {
+      "label": "discarded-shared-lazy-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-shared-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-shared-lazy/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-shared-lazy-O0-run",
+      "argv": [
+        "$RUNS/discarded-shared-lazy/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-shared-lazy-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-shared-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-shared-lazy/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-shared-lazy-O2-run",
+      "argv": [
+        "$RUNS/discarded-shared-lazy/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    },
+    {
+      "label": "discarded-shared-lazy-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/discarded-shared-lazy/generated.c",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/host.c",
+        "-o",
+        "$RUNS/discarded-shared-lazy/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "discarded-shared-lazy-sanitized-run",
+      "argv": [
+        "$RUNS/discarded-shared-lazy/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 22\n1 1 3\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n1 1 3\n0 111 222\n1 1 3\n0 111 222\n0 111 222\n0 111 222\n0 111 222\n",
+      "stdin": "11 22 0\n11 22 1\n11 22 2\n11 22 3\n11 22 4\n99 22 4\n11 99 0\n11 99 1\n99 22 0\n11 249 1\n11 250 1\n249 22 1\n250 22 0\n11 22 5\n11 11 3\n11 99 3\n"
+    }
+  ],
+  "emissions": [
+    {
+      "case": "retained-14",
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 226
+    },
+    {
+      "case": "retained-14",
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 226
+    },
+    {
+      "case": "retained-14",
+      "strategy": "inline",
+      "mode": "lazy",
+      "admitted": true,
+      "locals": 226
+    },
+    {
+      "case": "retained-14",
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 226
+    },
+    {
+      "case": "retained-14",
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 226
+    },
+    {
+      "case": "retained-14",
+      "strategy": "shared",
+      "mode": "lazy",
+      "admitted": true,
+      "locals": 226
+    },
+    {
+      "case": "retained-15",
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 242
+    },
+    {
+      "case": "retained-15",
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 242
+    },
+    {
+      "case": "retained-15",
+      "strategy": "inline",
+      "mode": "lazy",
+      "admitted": true,
+      "locals": 242
+    },
+    {
+      "case": "retained-15",
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 242
+    },
+    {
+      "case": "retained-15",
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 242
+    },
+    {
+      "case": "retained-15",
+      "strategy": "shared",
+      "mode": "lazy",
+      "admitted": true,
+      "locals": 242
+    },
+    {
+      "case": "retained-16",
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIMIT",
+        "message": "generated slot budget exceeded",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "case": "retained-16",
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIMIT",
+        "message": "generated slot budget exceeded",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "case": "retained-16",
+      "strategy": "inline",
+      "mode": "lazy",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIMIT",
+        "message": "generated slot budget exceeded",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "case": "retained-16",
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIMIT",
+        "message": "generated slot budget exceeded",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "case": "retained-16",
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIMIT",
+        "message": "generated slot budget exceeded",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "case": "retained-16",
+      "strategy": "shared",
+      "mode": "lazy",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIMIT",
+        "message": "generated slot budget exceeded",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "case": "client",
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 34
+    },
+    {
+      "case": "client",
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 34
+    },
+    {
+      "case": "client",
+      "strategy": "inline",
+      "mode": "lazy",
+      "admitted": true,
+      "locals": 34
+    },
+    {
+      "case": "client",
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 34
+    },
+    {
+      "case": "client",
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 34
+    },
+    {
+      "case": "client",
+      "strategy": "shared",
+      "mode": "lazy",
+      "admitted": true,
+      "locals": 34
+    },
+    {
+      "case": "discarded",
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 31
+    },
+    {
+      "case": "discarded",
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 31
+    },
+    {
+      "case": "discarded",
+      "strategy": "inline",
+      "mode": "lazy",
+      "admitted": true,
+      "locals": 31
+    },
+    {
+      "case": "discarded",
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 31
+    },
+    {
+      "case": "discarded",
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 31
+    },
+    {
+      "case": "discarded",
+      "strategy": "shared",
+      "mode": "lazy",
+      "admitted": true,
+      "locals": 31
+    }
+  ],
+  "reference_observations": 300,
+  "native_observations": 900
+}

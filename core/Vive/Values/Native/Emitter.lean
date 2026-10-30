@@ -9,7 +9,7 @@ import Vive.Values.ConservedBounds
 import Vive.Values.CursorBounds
 import Vive.Values.Optimize.Compaction.Vacancy
 import Vive.Values.Optimize.BoundedCopy
-import Vive.Values.Optimize.StructuredLoop
+import Vive.Values.Optimize.StructuredLoop.Plan
 import Vive.Std.WordBlocks
 import Vive.Values.Native.RecordFields.Transfer
 import Vive.Values.Native.Inputs

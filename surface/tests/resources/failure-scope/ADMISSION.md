@@ -1,5 +1,20 @@
 # Bounded failure scopes: admission review
 
+Normal standalone admission is implemented in paired draft.70 / contract72,
+under [S-OWNER-012](../../../spec/SPEC.md#s-owner-012). The new public route is
+qualified separately with `loader_check.py --normal` and `check.py --normal`
+(for both `--source-suite original` and `--source-suite admission-neighbors`).
+The [normal source contract](normal-cases.json) is frozen independently.
+At matching `2d304fab` source/tools the normal tools pass 108 commands, original
+runtime histories pass 945 native/315 Reference observations, and the extra
+neighbors pass 651/217. [Tools](../../../../docs/spec/results/failure-scopes/tools.json),
+[original](../../../../docs/spec/results/failure-scopes/original.json) and
+[neighbors](../../../../docs/spec/results/failure-scopes/neighbors.json) retain the
+actual receipts. `evidence.validate_normal` and `loader_evidence.validate_normal`
+check completeness and independent expectations without relabeling older reports. The
+proposal and pre-admission records below retain their historical scope.
+
+
 **Review proposal; normal admission is still closed.** This document does not
 change either paired spec. Core currently owns the shared spec/HTML/manifest
 paths. The isolated implementation and full-flow receipts are in [README.md](README.md).
@@ -78,12 +93,17 @@ fields agree with their literal expectations. This does not establish arbitrary
 provider equivalence, native fault recovery, general resource protocols or
 whole-agent savings. The shared-join follow-up must repeat that exact matrix.
 
-The separate [six source neighbors](admission-cases.json) now pass unit checks:
-ordinary identifiers named `keep`/`replace`, scalar shadowing under both policies,
-third-owner refusal, unresolved-import refusal and a pure loop before acquisition.
-They have not been added to the native/Reference matrix. Before normal admission,
-execute the positive bodies and test marker-bearing imported-body refusal and
-unchanged unmarked behavior through the intended loader.
+The separate [six source neighbors](admission-cases.json) now pass actual source
+checks, and all three positive bodies pass 651 native/217 scripted Reference
+observations at matching `0e946b28` tools through both lowerings and independent
+manual controls. This covers policy identifiers and scalar shadowing under both
+policies, with the unchanged literal histories and malformed provider errors.
+The original 945/315 receiver also repeats unchanged on that pin. The new
+[evidence format](../../../../docs/research/results/failure-scope-admission-neighbors.json)
+remains separate from the original closed-loader evidence.
+
+Before normal admission, test marker-bearing imported-body refusal and unchanged
+unmarked behavior through the intended loader.
 Run normal `check`, API/context and both callable lowerings against the intended
 profile, including stale edits and exact foreign grants. Do not promote an
 experimental result label into admission or silently alter the original closed
@@ -112,3 +132,7 @@ the original independent full stdout. These finite local executions are not a
 public-admission approval. The shared-join candidate has its separate matching
 `a3b9f571` local matrix. Complete costs, normal API/context admission, affected
 paired documentation and broader resource guarantees remain separate gates.
+
+## Internal loader qualification
+
+The internal candidate at `74e942a6` passes eight actual declaration-backed source/API/context forms, 16 Core admissions, four source refusals and 15 same-path finalizer snapshot commands. The snapshot consumes on success and refusal, then returns the owner on refusal, then restores the original body; all check/API/context/export paths reject the retaining state at `close_choice`. Imported markers refuse at their authored source. Accepted function-body spans serve every context format without a second parse. Stale graphs refuse, prospective overrides leave disk unchanged, and the resource editor remains closed. [Receipts](../../../../docs/research/results/failure-scope-loader.json). Normal admission still needs the coordinated paired change.

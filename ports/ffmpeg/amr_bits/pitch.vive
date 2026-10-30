@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AMR-WB adaptive codebook lag from FFmpeg libavcodec/amrwbdec.c.
+# Copyright (c) 2010 Marcelo Galvao Povoa.
+import ../../../core/std/signed_arithmetic.vive
+
+# Express lag in quarter samples. The quarter-resolution codebook rounds
+# a half sample down; the half-resolution one rounds it up.
+# The fractional result has a bias of two for the unsigned word ABI.
+proc amrwb_pitch in mode:word subframe:word index:word base:word lag?:word fraction_plus_two?:word next_base?:word ok = lag fraction_plus_two next_base err =
+  locals quarters:word rounding:word delta:word
+  eq subframe 0 -> absolute later
+later:
+  eq subframe 2 -> third relative
+third:
+  eq mode 0 -> relative absolute
+absolute:
+  le mode 1 -> low high
+low:
+  lt index 116 -> low_half low_whole
+low_half:
+  add quarters index 68
+  jump half
+low_whole:
+  sub quarters index 24
+  jump whole
+high:
+  lt index 376 -> high_quarter high_later
+high_quarter:
+  add quarters index 136
+  set rounding 1
+  jump window
+high_later:
+  lt index 440 -> high_half high_whole
+high_half:
+  sub quarters index 120
+  jump half
+high_whole:
+  sub quarters index 280
+whole:
+  shl quarters quarters 2
+  set rounding 0
+  jump window
+half:
+  shl quarters quarters 1
+  set rounding 2
+window:
+  shr delta quarters 2
+  sub delta delta 8
+  call i64_clamp delta 34 216 next_base ?
+  jump finish
+relative:
+  set next_base base
+  shl quarters base 2
+  le mode 1 -> relative_half relative_quarter
+relative_half:
+  shl delta index 1
+  add quarters quarters delta
+  set rounding 2
+  jump finish
+relative_quarter:
+  add quarters quarters index
+  set rounding 1
+finish:
+  add lag quarters rounding
+  shr lag lag 2
+  shl delta lag 2
+  add fraction_plus_two quarters 2
+  sub fraction_plus_two fraction_plus_two delta
+  return ok
+end

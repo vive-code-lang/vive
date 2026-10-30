@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "status": "Frozen standalone loader/API/context obligations before integration",
+  "positive": [
+    "All eight previously qualified standalone source forms retain closed scalar APIs and both emitted strategies",
+    "Full-source context echoes authored markers, while structured context closes the finalizer and both error domains",
+    "Complete-source revision changes when a keep policy becomes replace even if the public signature is unchanged",
+    "Prospective source overrides validate without changing the file on disk",
+    "Unmarked sources retain identical API, context and emission when the internal profile is enabled"
+  ],
+  "negative": [
+    {"id":"imported-marker-body","code":"S_SCOPE","source":"worker.vive"},
+    {"id":"root-marker-with-import","code":"S_SCOPE","source":"client.vive"},
+    {"id":"public-resource-marker","code":"S_SCOPE","source":"client.vive"},
+    {"id":"mixed-private-operation","code":"S_SCOPE","source":"client.vive"},
+    {"id":"stale-checked-source","code":"S_STALE","source":"client.vive"}
+  ],
+  "normal_admission": "Remains closed during internal profile qualification; metadata cannot turn the profile on",
+  "limits": "No resource-aware editor is added. No imported marker, pending duty, loop, new owning host ABI or general async cleanup is implied. Preserve original source/runtime oracles."
+}

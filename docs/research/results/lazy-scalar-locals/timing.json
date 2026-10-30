@@ -1,0 +1,2282 @@
+{
+  "status": "passed",
+  "source_revision": "66a790c4e05ba355ad37ce88e33311d9b89d63e3",
+  "core_tools_built_from": "9fba9211c5543414fc453be49459d75c580d7b1f",
+  "rounds": 21,
+  "cpu": 0,
+  "ordering_seed": 2301,
+  "scope": "Warm process-inclusive wall/child-CPU timings of two retained fixtures. One pinned CPU; no frequency control, cold-build, whole-project or throughput claim.",
+  "arms": {
+    "before": {
+      "source_revision": "ceb812f2f6eacc41721d0e1a69d0571bf23818ad",
+      "qualification_route": "temporary-words-v1"
+    },
+    "after": {
+      "source_revision": "9fba9211c5543414fc453be49459d75c580d7b1f",
+      "qualification_route": "lazy-scalar-v1"
+    }
+  },
+  "commands": [
+    {
+      "id": "before-replacement-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BEFORE/native/explicit-replacement-inline-original/emitted.vive"
+      ],
+      "core_bytes": 8464,
+      "c_bytes": 26412,
+      "fixture_elf_bytes": 21680
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BEFORE/native/explicit-replacement-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$BEFORE/native-providers/original/provider.vive"
+      ],
+      "core_bytes": 8464,
+      "c_bytes": 26412,
+      "fixture_elf_bytes": 21680
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-c",
+        "$BEFORE/native/explicit-replacement-inline-original/generated.c",
+        "-o",
+        "$RUNS/before-replacement.o"
+      ],
+      "core_bytes": 8464,
+      "c_bytes": 26412,
+      "fixture_elf_bytes": 21680
+    },
+    {
+      "id": "before-preservation-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BEFORE/native/explicit-preservation-inline-original/emitted.vive"
+      ],
+      "core_bytes": 8299,
+      "c_bytes": 26012,
+      "fixture_elf_bytes": 21680
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BEFORE/native/explicit-preservation-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$BEFORE/native-providers/original/provider.vive"
+      ],
+      "core_bytes": 8299,
+      "c_bytes": 26012,
+      "fixture_elf_bytes": 21680
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-c",
+        "$BEFORE/native/explicit-preservation-inline-original/generated.c",
+        "-o",
+        "$RUNS/before-preservation.o"
+      ],
+      "core_bytes": 8299,
+      "c_bytes": 26012,
+      "fixture_elf_bytes": 21680
+    },
+    {
+      "id": "after-replacement-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$AFTER/native/explicit-replacement-inline-original/emitted.vive"
+      ],
+      "core_bytes": 6331,
+      "c_bytes": 21881,
+      "fixture_elf_bytes": 21680
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$AFTER/native/explicit-replacement-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$AFTER/native-providers/original/provider.vive"
+      ],
+      "core_bytes": 6331,
+      "c_bytes": 21881,
+      "fixture_elf_bytes": 21680
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-c",
+        "$AFTER/native/explicit-replacement-inline-original/generated.c",
+        "-o",
+        "$RUNS/after-replacement.o"
+      ],
+      "core_bytes": 6331,
+      "c_bytes": 21881,
+      "fixture_elf_bytes": 21680
+    },
+    {
+      "id": "after-preservation-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$AFTER/native/explicit-preservation-inline-original/emitted.vive"
+      ],
+      "core_bytes": 6166,
+      "c_bytes": 21481,
+      "fixture_elf_bytes": 21680
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$AFTER/native/explicit-preservation-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$AFTER/native-providers/original/provider.vive"
+      ],
+      "core_bytes": 6166,
+      "c_bytes": 21481,
+      "fixture_elf_bytes": 21680
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-c",
+        "$AFTER/native/explicit-preservation-inline-original/generated.c",
+        "-o",
+        "$RUNS/after-preservation.o"
+      ],
+      "core_bytes": 6166,
+      "c_bytes": 21481,
+      "fixture_elf_bytes": 21680
+    }
+  ],
+  "runs": [
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 0,
+      "elapsed_ns": 100393619,
+      "child_cpu_seconds": 0.09979300000000013,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 0,
+      "elapsed_ns": 12282504,
+      "child_cpu_seconds": 0.010671999999999904,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 0,
+      "elapsed_ns": 18402390,
+      "child_cpu_seconds": 0.01675899999999997,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 0,
+      "elapsed_ns": 8573523,
+      "child_cpu_seconds": 0.0070590000000000375,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 0,
+      "elapsed_ns": 7599978,
+      "child_cpu_seconds": 0.006078000000000028,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 0,
+      "elapsed_ns": 115136007,
+      "child_cpu_seconds": 0.11444299999999996,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 0,
+      "elapsed_ns": 94286570,
+      "child_cpu_seconds": 0.09373200000000004,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 0,
+      "elapsed_ns": 118582729,
+      "child_cpu_seconds": 0.118008,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 0,
+      "elapsed_ns": 12651679,
+      "child_cpu_seconds": 0.011981999999999937,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 0,
+      "elapsed_ns": 13127776,
+      "child_cpu_seconds": 0.011740000000000084,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 0,
+      "elapsed_ns": 9224428,
+      "child_cpu_seconds": 0.007534999999999847,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 0,
+      "elapsed_ns": 12640132,
+      "child_cpu_seconds": 0.011082000000000036,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 1,
+      "elapsed_ns": 10101454,
+      "child_cpu_seconds": 0.008288000000000073,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 1,
+      "elapsed_ns": 119959036,
+      "child_cpu_seconds": 0.11925199999999991,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 1,
+      "elapsed_ns": 30024440,
+      "child_cpu_seconds": 0.029194000000000164,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 1,
+      "elapsed_ns": 12798955,
+      "child_cpu_seconds": 0.01186799999999999,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 1,
+      "elapsed_ns": 111391753,
+      "child_cpu_seconds": 0.1106459999999998,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 1,
+      "elapsed_ns": 11138517,
+      "child_cpu_seconds": 0.010626000000000246,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 1,
+      "elapsed_ns": 9052692,
+      "child_cpu_seconds": 0.008474999999999788,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 1,
+      "elapsed_ns": 129961022,
+      "child_cpu_seconds": 0.12904700000000013,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 1,
+      "elapsed_ns": 118838214,
+      "child_cpu_seconds": 0.11775599999999997,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 1,
+      "elapsed_ns": 12556289,
+      "child_cpu_seconds": 0.011966000000000143,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 1,
+      "elapsed_ns": 7478213,
+      "child_cpu_seconds": 0.007017999999999969,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 1,
+      "elapsed_ns": 8155256,
+      "child_cpu_seconds": 0.006620999999999766,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 2,
+      "elapsed_ns": 8464200,
+      "child_cpu_seconds": 0.006902000000000186,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 2,
+      "elapsed_ns": 19077702,
+      "child_cpu_seconds": 0.016828999999999983,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 2,
+      "elapsed_ns": 14709779,
+      "child_cpu_seconds": 0.008782999999999985,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 2,
+      "elapsed_ns": 102833490,
+      "child_cpu_seconds": 0.09763100000000002,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 2,
+      "elapsed_ns": 110958120,
+      "child_cpu_seconds": 0.10965999999999987,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 2,
+      "elapsed_ns": 28515474,
+      "child_cpu_seconds": 0.026628000000000096,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 2,
+      "elapsed_ns": 104508414,
+      "child_cpu_seconds": 0.10376500000000011,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 2,
+      "elapsed_ns": 20320186,
+      "child_cpu_seconds": 0.01811499999999988,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 2,
+      "elapsed_ns": 12743645,
+      "child_cpu_seconds": 0.01205199999999973,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 2,
+      "elapsed_ns": 126313320,
+      "child_cpu_seconds": 0.12539100000000047,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 2,
+      "elapsed_ns": 13579556,
+      "child_cpu_seconds": 0.011650999999999634,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 2,
+      "elapsed_ns": 13316146,
+      "child_cpu_seconds": 0.011613000000000095,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 3,
+      "elapsed_ns": 111919558,
+      "child_cpu_seconds": 0.11132600000000004,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 3,
+      "elapsed_ns": 8196266,
+      "child_cpu_seconds": 0.007642999999999844,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 3,
+      "elapsed_ns": 7499976,
+      "child_cpu_seconds": 0.0068429999999999325,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 3,
+      "elapsed_ns": 111945621,
+      "child_cpu_seconds": 0.11130500000000021,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 3,
+      "elapsed_ns": 11893236,
+      "child_cpu_seconds": 0.011353000000000169,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 3,
+      "elapsed_ns": 11973878,
+      "child_cpu_seconds": 0.011432999999999804,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 3,
+      "elapsed_ns": 17583138,
+      "child_cpu_seconds": 0.015564000000000355,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 3,
+      "elapsed_ns": 12927130,
+      "child_cpu_seconds": 0.010857999999999812,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 3,
+      "elapsed_ns": 14163374,
+      "child_cpu_seconds": 0.012335999999999903,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 3,
+      "elapsed_ns": 12785100,
+      "child_cpu_seconds": 0.01113900000000001,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 3,
+      "elapsed_ns": 101916095,
+      "child_cpu_seconds": 0.10116600000000009,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 3,
+      "elapsed_ns": 122530115,
+      "child_cpu_seconds": 0.12190600000000007,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 4,
+      "elapsed_ns": 105824631,
+      "child_cpu_seconds": 0.10524299999999975,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 4,
+      "elapsed_ns": 11450610,
+      "child_cpu_seconds": 0.010854000000000141,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 4,
+      "elapsed_ns": 11105577,
+      "child_cpu_seconds": 0.010552999999999813,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 4,
+      "elapsed_ns": 9029772,
+      "child_cpu_seconds": 0.007384000000000057,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 4,
+      "elapsed_ns": 22264076,
+      "child_cpu_seconds": 0.01941000000000015,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 4,
+      "elapsed_ns": 120810404,
+      "child_cpu_seconds": 0.11990000000000034,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 4,
+      "elapsed_ns": 13103477,
+      "child_cpu_seconds": 0.01230299999999973,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 4,
+      "elapsed_ns": 118515752,
+      "child_cpu_seconds": 0.11789499999999942,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 4,
+      "elapsed_ns": 118094512,
+      "child_cpu_seconds": 0.11742500000000078,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 4,
+      "elapsed_ns": 7792324,
+      "child_cpu_seconds": 0.007291999999999632,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 4,
+      "elapsed_ns": 12313452,
+      "child_cpu_seconds": 0.011665999999999954,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 4,
+      "elapsed_ns": 17111204,
+      "child_cpu_seconds": 0.015372000000000163,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 5,
+      "elapsed_ns": 118082844,
+      "child_cpu_seconds": 0.11739500000000014,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 5,
+      "elapsed_ns": 20334552,
+      "child_cpu_seconds": 0.018354999999999677,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 5,
+      "elapsed_ns": 117334109,
+      "child_cpu_seconds": 0.11658100000000005,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 5,
+      "elapsed_ns": 10200298,
+      "child_cpu_seconds": 0.008305000000000007,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 5,
+      "elapsed_ns": 9364286,
+      "child_cpu_seconds": 0.007646999999999515,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 5,
+      "elapsed_ns": 30175154,
+      "child_cpu_seconds": 0.028126000000000317,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 5,
+      "elapsed_ns": 10820670,
+      "child_cpu_seconds": 0.009110000000000174,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 5,
+      "elapsed_ns": 116195962,
+      "child_cpu_seconds": 0.11552799999999985,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 5,
+      "elapsed_ns": 22633884,
+      "child_cpu_seconds": 0.021790999999999894,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 5,
+      "elapsed_ns": 129938747,
+      "child_cpu_seconds": 0.12923100000000032,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 5,
+      "elapsed_ns": 14145806,
+      "child_cpu_seconds": 0.012977000000000238,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 5,
+      "elapsed_ns": 23782371,
+      "child_cpu_seconds": 0.02307199999999998,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 6,
+      "elapsed_ns": 12471362,
+      "child_cpu_seconds": 0.011861999999999817,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 6,
+      "elapsed_ns": 7618918,
+      "child_cpu_seconds": 0.00711499999999976,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 6,
+      "elapsed_ns": 134194369,
+      "child_cpu_seconds": 0.13237400000000044,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 6,
+      "elapsed_ns": 16479624,
+      "child_cpu_seconds": 0.010330999999999868,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 6,
+      "elapsed_ns": 127695992,
+      "child_cpu_seconds": 0.1267170000000002,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 6,
+      "elapsed_ns": 14647976,
+      "child_cpu_seconds": 0.01391399999999976,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 6,
+      "elapsed_ns": 15796959,
+      "child_cpu_seconds": 0.015057999999999794,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 6,
+      "elapsed_ns": 134856536,
+      "child_cpu_seconds": 0.13401700000000005,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 6,
+      "elapsed_ns": 11275791,
+      "child_cpu_seconds": 0.009597999999999551,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 6,
+      "elapsed_ns": 16115393,
+      "child_cpu_seconds": 0.01393900000000059,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 6,
+      "elapsed_ns": 139814548,
+      "child_cpu_seconds": 0.13898399999999977,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 6,
+      "elapsed_ns": 10177646,
+      "child_cpu_seconds": 0.00837100000000035,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 7,
+      "elapsed_ns": 18138282,
+      "child_cpu_seconds": 0.015702000000000105,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 7,
+      "elapsed_ns": 14376127,
+      "child_cpu_seconds": 0.013620999999999661,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 7,
+      "elapsed_ns": 9781403,
+      "child_cpu_seconds": 0.008078000000000252,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 7,
+      "elapsed_ns": 131766969,
+      "child_cpu_seconds": 0.130757,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 7,
+      "elapsed_ns": 33003214,
+      "child_cpu_seconds": 0.030995999999999135,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 7,
+      "elapsed_ns": 8708646,
+      "child_cpu_seconds": 0.008192000000000199,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 7,
+      "elapsed_ns": 159586174,
+      "child_cpu_seconds": 0.15890700000000013,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 7,
+      "elapsed_ns": 12480626,
+      "child_cpu_seconds": 0.010311000000000625,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 7,
+      "elapsed_ns": 10501502,
+      "child_cpu_seconds": 0.009623999999999633,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 7,
+      "elapsed_ns": 166074744,
+      "child_cpu_seconds": 0.16525299999999987,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 7,
+      "elapsed_ns": 151111887,
+      "child_cpu_seconds": 0.15042200000000072,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 7,
+      "elapsed_ns": 21721654,
+      "child_cpu_seconds": 0.021059999999999413,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 8,
+      "elapsed_ns": 119899190,
+      "child_cpu_seconds": 0.11926499999999951,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 8,
+      "elapsed_ns": 106255725,
+      "child_cpu_seconds": 0.10559400000000085,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 8,
+      "elapsed_ns": 118832578,
+      "child_cpu_seconds": 0.11808199999999935,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 8,
+      "elapsed_ns": 9252058,
+      "child_cpu_seconds": 0.007577000000000389,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 8,
+      "elapsed_ns": 20323163,
+      "child_cpu_seconds": 0.018175000000000274,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 8,
+      "elapsed_ns": 10617991,
+      "child_cpu_seconds": 0.008878999999999415,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 8,
+      "elapsed_ns": 9452923,
+      "child_cpu_seconds": 0.00837400000000077,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 8,
+      "elapsed_ns": 114547234,
+      "child_cpu_seconds": 0.11230799999999963,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 8,
+      "elapsed_ns": 21054263,
+      "child_cpu_seconds": 0.018454999999999444,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 8,
+      "elapsed_ns": 11301509,
+      "child_cpu_seconds": 0.010732000000000852,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 8,
+      "elapsed_ns": 12288437,
+      "child_cpu_seconds": 0.010622999999999827,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 8,
+      "elapsed_ns": 10448857,
+      "child_cpu_seconds": 0.008008999999999489,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 9,
+      "elapsed_ns": 19064387,
+      "child_cpu_seconds": 0.01299199999999967,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 9,
+      "elapsed_ns": 110370121,
+      "child_cpu_seconds": 0.10966600000000071,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 9,
+      "elapsed_ns": 9462375,
+      "child_cpu_seconds": 0.007845999999999798,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 9,
+      "elapsed_ns": 8123256,
+      "child_cpu_seconds": 0.006607999999999947,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 9,
+      "elapsed_ns": 8451781,
+      "child_cpu_seconds": 0.00682200000000055,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 9,
+      "elapsed_ns": 22358740,
+      "child_cpu_seconds": 0.021752000000000216,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 9,
+      "elapsed_ns": 8986025,
+      "child_cpu_seconds": 0.007321000000000133,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 9,
+      "elapsed_ns": 12280483,
+      "child_cpu_seconds": 0.010769999999999058,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 9,
+      "elapsed_ns": 115004089,
+      "child_cpu_seconds": 0.1142669999999999,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 9,
+      "elapsed_ns": 113901537,
+      "child_cpu_seconds": 0.11328400000000016,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 9,
+      "elapsed_ns": 12940720,
+      "child_cpu_seconds": 0.01236899999999963,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 9,
+      "elapsed_ns": 116505568,
+      "child_cpu_seconds": 0.11588000000000065,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 10,
+      "elapsed_ns": 110764635,
+      "child_cpu_seconds": 0.10850699999999946,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 10,
+      "elapsed_ns": 16527902,
+      "child_cpu_seconds": 0.014796000000000475,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 10,
+      "elapsed_ns": 15037023,
+      "child_cpu_seconds": 0.013157999999999781,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 10,
+      "elapsed_ns": 127836402,
+      "child_cpu_seconds": 0.1262129999999999,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 10,
+      "elapsed_ns": 17144327,
+      "child_cpu_seconds": 0.014915999999999485,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 10,
+      "elapsed_ns": 129750709,
+      "child_cpu_seconds": 0.12908000000000097,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 10,
+      "elapsed_ns": 11142973,
+      "child_cpu_seconds": 0.009379000000000026,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 10,
+      "elapsed_ns": 114837804,
+      "child_cpu_seconds": 0.11418799999999951,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 10,
+      "elapsed_ns": 9755305,
+      "child_cpu_seconds": 0.00928700000000049,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 10,
+      "elapsed_ns": 8769832,
+      "child_cpu_seconds": 0.00725899999999946,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 10,
+      "elapsed_ns": 23538548,
+      "child_cpu_seconds": 0.022858000000000267,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 10,
+      "elapsed_ns": 12121335,
+      "child_cpu_seconds": 0.011498999999999704,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 11,
+      "elapsed_ns": 28204608,
+      "child_cpu_seconds": 0.027480000000000615,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 11,
+      "elapsed_ns": 117900786,
+      "child_cpu_seconds": 0.11708199999999991,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 11,
+      "elapsed_ns": 110064222,
+      "child_cpu_seconds": 0.1094520000000001,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 11,
+      "elapsed_ns": 21878996,
+      "child_cpu_seconds": 0.019972999999999352,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 11,
+      "elapsed_ns": 13261098,
+      "child_cpu_seconds": 0.012347000000000108,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 11,
+      "elapsed_ns": 14998371,
+      "child_cpu_seconds": 0.010293000000000774,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 11,
+      "elapsed_ns": 11653601,
+      "child_cpu_seconds": 0.009830000000000005,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 11,
+      "elapsed_ns": 7640710,
+      "child_cpu_seconds": 0.007144999999999513,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 11,
+      "elapsed_ns": 117449967,
+      "child_cpu_seconds": 0.11545999999999967,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 11,
+      "elapsed_ns": 9869504,
+      "child_cpu_seconds": 0.008179000000000158,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 11,
+      "elapsed_ns": 23938180,
+      "child_cpu_seconds": 0.022980999999999696,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 11,
+      "elapsed_ns": 109493651,
+      "child_cpu_seconds": 0.10846599999999995,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 12,
+      "elapsed_ns": 110795799,
+      "child_cpu_seconds": 0.10884599999999978,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 12,
+      "elapsed_ns": 11242094,
+      "child_cpu_seconds": 0.009297000000000999,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 12,
+      "elapsed_ns": 21543577,
+      "child_cpu_seconds": 0.020163999999999405,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 12,
+      "elapsed_ns": 11292839,
+      "child_cpu_seconds": 0.010719000000000811,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 12,
+      "elapsed_ns": 19942788,
+      "child_cpu_seconds": 0.019196999999999242,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 12,
+      "elapsed_ns": 9791672,
+      "child_cpu_seconds": 0.008132999999999946,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 12,
+      "elapsed_ns": 112227186,
+      "child_cpu_seconds": 0.11129299999999986,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 12,
+      "elapsed_ns": 11689458,
+      "child_cpu_seconds": 0.011086999999999847,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 12,
+      "elapsed_ns": 7140706,
+      "child_cpu_seconds": 0.006702000000000652,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 12,
+      "elapsed_ns": 128435480,
+      "child_cpu_seconds": 0.12526800000000016,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 12,
+      "elapsed_ns": 100659635,
+      "child_cpu_seconds": 0.09998599999999946,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 12,
+      "elapsed_ns": 16956177,
+      "child_cpu_seconds": 0.015050999999999704,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 13,
+      "elapsed_ns": 12891701,
+      "child_cpu_seconds": 0.01222800000000035,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 13,
+      "elapsed_ns": 19992966,
+      "child_cpu_seconds": 0.01937700000000042,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 13,
+      "elapsed_ns": 11978187,
+      "child_cpu_seconds": 0.010628000000000526,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 13,
+      "elapsed_ns": 113362775,
+      "child_cpu_seconds": 0.11160099999999851,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 13,
+      "elapsed_ns": 103969082,
+      "child_cpu_seconds": 0.10338300000000089,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 13,
+      "elapsed_ns": 112420398,
+      "child_cpu_seconds": 0.11181000000000019,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 13,
+      "elapsed_ns": 8255855,
+      "child_cpu_seconds": 0.0067139999999987765,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 13,
+      "elapsed_ns": 110121682,
+      "child_cpu_seconds": 0.10953900000000161,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 13,
+      "elapsed_ns": 9221244,
+      "child_cpu_seconds": 0.007446999999999093,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 13,
+      "elapsed_ns": 6634036,
+      "child_cpu_seconds": 0.006235000000000213,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 13,
+      "elapsed_ns": 20451485,
+      "child_cpu_seconds": 0.01807299999999934,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 13,
+      "elapsed_ns": 9089204,
+      "child_cpu_seconds": 0.007404000000001076,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 14,
+      "elapsed_ns": 12948518,
+      "child_cpu_seconds": 0.01220799999999933,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 14,
+      "elapsed_ns": 110721607,
+      "child_cpu_seconds": 0.1101030000000005,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 14,
+      "elapsed_ns": 8054267,
+      "child_cpu_seconds": 0.007602999999999582,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 14,
+      "elapsed_ns": 113381451,
+      "child_cpu_seconds": 0.11288000000000054,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 14,
+      "elapsed_ns": 11647250,
+      "child_cpu_seconds": 0.011033999999998656,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 14,
+      "elapsed_ns": 9129324,
+      "child_cpu_seconds": 0.00758800000000015,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 14,
+      "elapsed_ns": 16599350,
+      "child_cpu_seconds": 0.0156710000000011,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 14,
+      "elapsed_ns": 107097817,
+      "child_cpu_seconds": 0.1064399999999992,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 14,
+      "elapsed_ns": 28532640,
+      "child_cpu_seconds": 0.02784300000000073,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 14,
+      "elapsed_ns": 8735699,
+      "child_cpu_seconds": 0.0070579999999988985,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 14,
+      "elapsed_ns": 13193209,
+      "child_cpu_seconds": 0.011233000000000715,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 14,
+      "elapsed_ns": 109512664,
+      "child_cpu_seconds": 0.1087410000000002,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 15,
+      "elapsed_ns": 20628177,
+      "child_cpu_seconds": 0.019859999999999545,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 15,
+      "elapsed_ns": 12049503,
+      "child_cpu_seconds": 0.011411999999999978,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 15,
+      "elapsed_ns": 7565321,
+      "child_cpu_seconds": 0.007138000000001199,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 15,
+      "elapsed_ns": 8847792,
+      "child_cpu_seconds": 0.007341999999999516,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 15,
+      "elapsed_ns": 113255370,
+      "child_cpu_seconds": 0.11227000000000054,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 15,
+      "elapsed_ns": 124920920,
+      "child_cpu_seconds": 0.12430399999999864,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 15,
+      "elapsed_ns": 14252326,
+      "child_cpu_seconds": 0.012444000000000344,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 15,
+      "elapsed_ns": 126241812,
+      "child_cpu_seconds": 0.12519299999999944,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 15,
+      "elapsed_ns": 12270150,
+      "child_cpu_seconds": 0.010104000000000113,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 15,
+      "elapsed_ns": 8698355,
+      "child_cpu_seconds": 0.007093000000001126,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 15,
+      "elapsed_ns": 120786714,
+      "child_cpu_seconds": 0.12000399999999978,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 15,
+      "elapsed_ns": 23079753,
+      "child_cpu_seconds": 0.020794000000000423,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 16,
+      "elapsed_ns": 12400091,
+      "child_cpu_seconds": 0.011832999999999316,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 16,
+      "elapsed_ns": 8056079,
+      "child_cpu_seconds": 0.0075179999999992475,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 16,
+      "elapsed_ns": 8321969,
+      "child_cpu_seconds": 0.0067950000000003286,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 16,
+      "elapsed_ns": 114509555,
+      "child_cpu_seconds": 0.11372099999999996,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 16,
+      "elapsed_ns": 106138477,
+      "child_cpu_seconds": 0.10545400000000171,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 16,
+      "elapsed_ns": 29823656,
+      "child_cpu_seconds": 0.027130999999998906,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 16,
+      "elapsed_ns": 115046695,
+      "child_cpu_seconds": 0.11439999999999806,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 16,
+      "elapsed_ns": 9445258,
+      "child_cpu_seconds": 0.007882000000002165,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 16,
+      "elapsed_ns": 126591864,
+      "child_cpu_seconds": 0.1260319999999986,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 16,
+      "elapsed_ns": 8354832,
+      "child_cpu_seconds": 0.007875000000000298,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 16,
+      "elapsed_ns": 13718350,
+      "child_cpu_seconds": 0.013092000000002102,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 16,
+      "elapsed_ns": 12340995,
+      "child_cpu_seconds": 0.011790999999998775,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 17,
+      "elapsed_ns": 9249498,
+      "child_cpu_seconds": 0.0076979999999995385,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 17,
+      "elapsed_ns": 112806088,
+      "child_cpu_seconds": 0.11215800000000087,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 17,
+      "elapsed_ns": 11776425,
+      "child_cpu_seconds": 0.010574999999999335,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 17,
+      "elapsed_ns": 8518108,
+      "child_cpu_seconds": 0.006855999999999085,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 17,
+      "elapsed_ns": 23604831,
+      "child_cpu_seconds": 0.022883000000001985,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 17,
+      "elapsed_ns": 13265515,
+      "child_cpu_seconds": 0.011549999999999727,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 17,
+      "elapsed_ns": 106795248,
+      "child_cpu_seconds": 0.10619299999999754,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 17,
+      "elapsed_ns": 116754104,
+      "child_cpu_seconds": 0.11538800000000116,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 17,
+      "elapsed_ns": 18326733,
+      "child_cpu_seconds": 0.01654300000000042,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 17,
+      "elapsed_ns": 11291318,
+      "child_cpu_seconds": 0.010749999999999815,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 17,
+      "elapsed_ns": 9660480,
+      "child_cpu_seconds": 0.008050000000000779,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 17,
+      "elapsed_ns": 111384939,
+      "child_cpu_seconds": 0.11063899999999904,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 18,
+      "elapsed_ns": 21803067,
+      "child_cpu_seconds": 0.019971999999999213,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 18,
+      "elapsed_ns": 15286238,
+      "child_cpu_seconds": 0.013391000000000375,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 18,
+      "elapsed_ns": 128411613,
+      "child_cpu_seconds": 0.12775600000000153,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 18,
+      "elapsed_ns": 117372358,
+      "child_cpu_seconds": 0.11678099999999958,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 18,
+      "elapsed_ns": 15287835,
+      "child_cpu_seconds": 0.01222399999999979,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 18,
+      "elapsed_ns": 16509197,
+      "child_cpu_seconds": 0.014685000000000059,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 18,
+      "elapsed_ns": 9112715,
+      "child_cpu_seconds": 0.007507999999999626,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 18,
+      "elapsed_ns": 12529414,
+      "child_cpu_seconds": 0.011081000000000785,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 18,
+      "elapsed_ns": 123618607,
+      "child_cpu_seconds": 0.12260899999999886,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 18,
+      "elapsed_ns": 116515856,
+      "child_cpu_seconds": 0.11501800000000095,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 18,
+      "elapsed_ns": 15954097,
+      "child_cpu_seconds": 0.010499999999998622,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 18,
+      "elapsed_ns": 9577967,
+      "child_cpu_seconds": 0.008899000000001323,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 19,
+      "elapsed_ns": 8766740,
+      "child_cpu_seconds": 0.007199999999999207,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 19,
+      "elapsed_ns": 7255668,
+      "child_cpu_seconds": 0.006800000000001916,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 19,
+      "elapsed_ns": 114257743,
+      "child_cpu_seconds": 0.1135559999999991,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 19,
+      "elapsed_ns": 12432492,
+      "child_cpu_seconds": 0.0108119999999996,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 19,
+      "elapsed_ns": 19452930,
+      "child_cpu_seconds": 0.018631000000000952,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 19,
+      "elapsed_ns": 8219466,
+      "child_cpu_seconds": 0.007725999999998123,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 19,
+      "elapsed_ns": 110917465,
+      "child_cpu_seconds": 0.11027999999999949,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 19,
+      "elapsed_ns": 11653235,
+      "child_cpu_seconds": 0.011095000000000965,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 19,
+      "elapsed_ns": 113824784,
+      "child_cpu_seconds": 0.11326400000000092,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 19,
+      "elapsed_ns": 11536269,
+      "child_cpu_seconds": 0.010295999999998529,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 19,
+      "elapsed_ns": 113224519,
+      "child_cpu_seconds": 0.11221000000000103,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 19,
+      "elapsed_ns": 16995634,
+      "child_cpu_seconds": 0.014333999999999847,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-replacement-clang-O2",
+      "round": 20,
+      "elapsed_ns": 122822701,
+      "child_cpu_seconds": 0.12219400000000036,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "before-replacement-clang-O2",
+      "round": 20,
+      "elapsed_ns": 150888807,
+      "child_cpu_seconds": 0.15017899999999962,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-core-to-c",
+      "round": 20,
+      "elapsed_ns": 19161691,
+      "child_cpu_seconds": 0.014294999999998836,
+      "exit_code": 0,
+      "stdout_bytes": 21881
+    },
+    {
+      "id": "before-preservation-core-check",
+      "round": 20,
+      "elapsed_ns": 7896971,
+      "child_cpu_seconds": 0.0073110000000014,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-replacement-core-check",
+      "round": 20,
+      "elapsed_ns": 12757775,
+      "child_cpu_seconds": 0.011801000000000172,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-to-c",
+      "round": 20,
+      "elapsed_ns": 15471572,
+      "child_cpu_seconds": 0.013522000000000034,
+      "exit_code": 0,
+      "stdout_bytes": 21481
+    },
+    {
+      "id": "before-replacement-core-to-c",
+      "round": 20,
+      "elapsed_ns": 13472504,
+      "child_cpu_seconds": 0.01159999999999961,
+      "exit_code": 0,
+      "stdout_bytes": 26412
+    },
+    {
+      "id": "after-preservation-clang-O2",
+      "round": 20,
+      "elapsed_ns": 132359964,
+      "child_cpu_seconds": 0.1315760000000008,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    },
+    {
+      "id": "after-replacement-core-check",
+      "round": 20,
+      "elapsed_ns": 21802419,
+      "child_cpu_seconds": 0.019646999999999082,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "after-preservation-core-check",
+      "round": 20,
+      "elapsed_ns": 8586283,
+      "child_cpu_seconds": 0.008075000000001609,
+      "exit_code": 0,
+      "stdout_bytes": 28
+    },
+    {
+      "id": "before-preservation-core-to-c",
+      "round": 20,
+      "elapsed_ns": 14213449,
+      "child_cpu_seconds": 0.012606999999999147,
+      "exit_code": 0,
+      "stdout_bytes": 26012
+    },
+    {
+      "id": "before-preservation-clang-O2",
+      "round": 20,
+      "elapsed_ns": 136253566,
+      "child_cpu_seconds": 0.13553599999999832,
+      "exit_code": 0,
+      "stdout_bytes": 0
+    }
+  ],
+  "clang": "clang version 18.1.8",
+  "summary": {
+    "before-replacement-core-check": {
+      "median_ns": 9089204,
+      "min_ns": 7140706,
+      "max_ns": 22264076
+    },
+    "before-replacement-core-to-c": {
+      "median_ns": 12529414,
+      "min_ns": 11105577,
+      "max_ns": 28532640
+    },
+    "before-replacement-clang-O2": {
+      "median_ns": 116505568,
+      "min_ns": 100393619,
+      "max_ns": 166074744
+    },
+    "before-preservation-core-check": {
+      "median_ns": 9462375,
+      "min_ns": 7896971,
+      "max_ns": 16956177
+    },
+    "before-preservation-core-to-c": {
+      "median_ns": 14213449,
+      "min_ns": 11138517,
+      "max_ns": 29823656
+    },
+    "before-preservation-clang-O2": {
+      "median_ns": 119899190,
+      "min_ns": 94286570,
+      "max_ns": 136253566
+    },
+    "after-replacement-core-check": {
+      "median_ns": 9791672,
+      "min_ns": 6634036,
+      "max_ns": 23604831
+    },
+    "after-replacement-core-to-c": {
+      "median_ns": 15286238,
+      "min_ns": 11647250,
+      "max_ns": 30175154
+    },
+    "after-replacement-clang-O2": {
+      "median_ns": 113224519,
+      "min_ns": 105824631,
+      "max_ns": 151111887
+    },
+    "after-preservation-core-check": {
+      "median_ns": 9221244,
+      "min_ns": 7499976,
+      "max_ns": 20334552
+    },
+    "after-preservation-core-to-c": {
+      "median_ns": 15037023,
+      "min_ns": 11301509,
+      "max_ns": 33003214
+    },
+    "after-preservation-clang-O2": {
+      "median_ns": 115136007,
+      "min_ns": 100659635,
+      "max_ns": 159586174
+    }
+  }
+}

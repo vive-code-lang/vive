@@ -20,29 +20,151 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
+## Active terminal-drop qualification
+
+The normal emitter is still unchanged. `7423dca6` retains the actual-Core word
+primitive and parent-aware return-prefix proof, checked with `propext` and
+`Quot.sound`. `33c16de9` adds a terminal-only replay of the independent peer
+holdouts: 100 Reference/300 native observations pass on rebuilt matching tools.
+The larger resource matrices at that source also pass 532 Reference/1,596
+native observations. Retained reports are in
+`docs/research/results/terminal-scalar-drops/`; all 732 unit tests pass.
+
+The exact public/opaque observer sources are frozen at `06cafc43`; receiver
+`c8cd2cee` passes eight observations in `.local/terminal-proof/observer-replay.json`.
+Public results and nested caller frames agree; leaf opaque frames and minimum
+interpreter fuel intentionally differ. Do not normalize those away. Proof scope,
+negative controls and runtime qualification are separate evidence. The matched C is 2,268 bytes shorter per fixture; O2 text and ELF sizes
+remain unchanged. See `tests/temporary-words/terminal-drops/README.md`.
+Next publish the finite evidence for independent review and continue broader
+authoring/language work; the normal emitter remains unchanged.
+
+## Current optimization checkpoint
+
+The ignored-output slot-budget repair at `11bdac21` is independently reviewed
+on public `d2feda4b`. The normal CLI emitter remains unchanged. Frozen controls
+preserve 31/32/36 acquisitions (218/225/253 locals), rejecting 37, and 14/15
+retained transitions (226/242 locals), rejecting 16. Domain guards and the
+256-slot budget remain intact. The initial consumed-input acquisition harness
+expectation was wrong; that provider remains an `S_LIBRARY` refusal.
+
+Local receipts in `docs/research/results/output-slot-budget/` retain exact pins:
+266 scalar Reference/798 native, 532 failure-scope Reference/1,596 native,
+100 retained-owner Reference/300 native and 300 peer-holdout Reference/900 native
+observations. The latter includes normal/output-only/lazy treatments, not just
+optimized runs. The standalone acquisition matrix adds 60/180 per combination.
+Seven slot-budget evidence tests reject lost cases, altered budgets, missing
+cleanup, modified sentinels and weakened sanitizers. Two timing-evidence tests
+check full stage coverage and summaries. All 728 Surface unit tests pass.
+
+Jeff independently checked both limits, named/wildcard histories and unchanged
+normal artifacts, then closed his opt-in review. His first-use/guard mutation
+results remain peer-reported evidence. Actual-Core copy/drop lemmas are in
+`tests/temporary-words/PROOF.md`; their `propext`/`Quot.sound` footprint and slot
+assumptions do not prove Python lowering or native refinement.
+
+A warm public-command/object-pipeline comparison at `1f86e7db` passes output
+identity and 132 measured samples. It extends the earlier
+`authoring/declaration-query/README.md` study to scalar/owner clients and native
+object stages; it is not a new discovery of compiled-query benefits. Retain the
+prior cold-build/disk cost evidence and existing interpreted default. Failed
+initial harness attempts collected no qualifying timing samples. The raw
+record is retained at `docs/research/results/provider-query-object-timing.json`.
+
+Next publish the remaining receipts/checkpoint, then resume the parked terminal
+word-drop screen with the repaired wildcard path. Historical terminal timing and
+behavior data remain private in `.local/temporary-words/terminal-*`; don't
+silently relabel them after the repair. Lazy locals remain a separate unselected
+experiment with mixed Core timing. Continue broader closed-interface authoring
+work rather than treating tiny fixture wins as the whole-agent goal.
+
+Core `57119319` is merged and tools rebuilt at `2457b5b4`: 64 repaired
+resource/peer sources still pass admission and emit byte-identical C. The paired
+static check and word-custody lemmas pass; earlier runtime pins are unchanged.
+The terminal-drop relation must exclude complete returned frames and equal
+finite interpreter fuel. Core review identified `runOpaqueObserved` as a real
+callable full-frame observer. Retain its distinction and a fuel-exhaustion
+counterexample when the peer supplies the tiny control; only declared-output,
+memory/event projections after completed runs are intended to agree.
+
 ## Current continuation
 
-The latest integrated Core is draft.66 / contract 68. Matching `534f9b25`
-source/tools pass 945 native and 315 scripted Reference scope observations,
-the legacy 279/93 control observations, and all 72 GCC/Clang plus 36 Reference
-independent holdouts. All 24 scope and three legacy emitted C artifacts remain
-byte-identical. All 689 Surface tests and paired static spec checks pass.
+Normal standalone failure bindings are implemented in draft.70 / contract72.
+Matching `2d304fab` source/tools pass 108 public command checks, the original
+945 native/315 Reference observations and the additional 651/217 observations.
+Both inline and shared emission use the ordinary CLI. Provider consuming →
+retaining → restored snapshots, authored contexts, stale source and imported
+marker refusals are checked. Core conformance and 16 reader theme/viewport cases
+pass. The Core review pin remains `b69890b9` with all 409 entries unchanged.
 
-The isolated `keep`/`replace` experiment and shared cleanup joins are qualified
-for those finite histories. Normal source admission remains closed. The complete
-cost inventory records about 2.09–2.18x comment-free main-client compression,
-while charging shared fixture source leaves ratios around 0.90. Whole-agent
-cost, compiler timing and general resource guarantees remain open.
+[Normal receipts](../docs/spec/results/failure-scopes/tools.json),
+[original histories](../docs/spec/results/failure-scopes/original.json) and
+[additional histories](../docs/spec/results/failure-scopes/neighbors.json) retain
+the actual source revision. Historical isolated/internal records remain distinct.
+Core independently reviewed the normal switch and paired wording at `dd3e62ea`,
+then repeated its pure-provider receiver after the containment change. Those are
+peer-reported checks; the local receipts retain their actual source revisions.
 
-Next execute the positive admission-neighbor bodies, then coordinate the paired
-standalone loader/API/context admission with Core. Continue matched closed
-retrieval/edit measurements and the bounded numeric-fact pilot; never remove
-provider guards or change frozen expectations to improve a ratio.
+Main-client source compression is about 2.09–2.18x; charging shared fixture source
+leaves ratios around 0.90. Whole-agent cost, compiler timing and complete
+deployment improvements remain open. General resource and async scope handling
+remain outside this bounded synchronous connector.
 
 - [Qualified experiment and receipts](tests/resources/failure-scope/README.md)
 - [Complete cost inventory](tests/resources/failure-scope/COSTS.md)
 - [Admission review](tests/resources/failure-scope/ADMISSION.md)
 - [Independent holdouts](tests/resources/failure-scope/peer-holdouts/README.md)
+
+The next conversion pilot is also qualified at `11389f23`: 58 Reference/174
+native scalar observations and both complete resource matrices pass. Static
+interval containment removes only redundant conversion guards after evaluation.
+Across 18 scalar exports, Core output falls 4.2% and C output 4.7%; O2 text is
+unchanged. The resource fixtures retain their 160-byte text gap. Evidence is in
+`docs/research/results/conversion-guards/`; the minimum whole-agent gate remains
+open. Continue the independent review and matched retrieval/edit work.
+
+## Active temporary-output qualification
+
+The opt-in lowering at `876e0878` is qualified against 266 scalar Reference/798
+native observations, 532 resource Reference/1,596 native observations and 100
+retained-owner Reference/300 native observations. Both strategies also detect
+missing payload copies/guards; missing loop drops and input restoration fail
+Core admission. Core permits unused scalar locals at return, so an early guard
+before dropping such a local is an equivalent boundary control, not a promised
+refusal. All 715 Surface unit tests pass.
+
+Resource fixture O2 text falls 48 bytes for replacement and 32 for preservation;
+ELF files stay 21,680 bytes, and the four scalar fixtures have unchanged O2 text.
+The handwritten Core controls remain 112/128 text bytes smaller. The normal
+emitter stays unchanged pending independent review and public-path qualification.
+Read [the experiment guide](tests/temporary-words/README.md) and its retained
+receipts before continuing; do not treat these fixture results as a deployment
+win. Paired D70/C72 and the b69890b9/409-source review remain compatible.
+
+Continue after publication: request review of this exact candidate, inspect the
+remaining native instructions, and proceed with matched behavior/size experiments
+or closed-interface retrieval/edit tasks while that review runs. Core source is
+owned by Jeff. No new user confirmation is required for this authorized work.
+
+## Lazy scalar follow-up
+
+The output-only checkpoint is published at `5dcdcdfe`, and Jeff routed its
+independent review to Core/TD; execution there is awaiting available CPU. The
+normal emitter remains unchanged. Do not wait idle for that optional review.
+
+The separate lazy-local candidate `8ff9869e` passes 308 scalar Reference/924
+native, 532 resource Reference/1,596 native and 100 owner Reference/300 native
+observations. Its alias mutation demonstrates why shared helper outputs must be
+initialized **after** argument snapshots. Core rejects missing first definitions.
+[Guide and receipts](tests/temporary-words/lazy-locals/README.md) retain the actual
+revisions, both strategies and three native profiles.
+
+Generated text and O0 code shrink; O2 code/files do not improve further. Warm
+21-round Core-to-C timings increased in both resource fixtures, while Clang
+object times decreased slightly. This is mixed finite evidence, not an overall
+compiler-speed win. Keep lazy locals experimental. Next screen terminal scalar
+drop removal while preserving initialized entry facts, then continue the broader
+Surface plan. No normal syntax/ABI change or new Core review lock is implied.
 
 ## Checkpoint lineage
 

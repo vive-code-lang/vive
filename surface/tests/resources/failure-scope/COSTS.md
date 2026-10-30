@@ -74,9 +74,9 @@ deployments or useful-execution timing results.
 
 Keep the original behavioral controls. The Core reviewer's additional invalid
 outer-finalizer and consumed-take [holdouts](peer-holdouts/README.md) now also
-pass locally with their independent source and exact provider variants. Next
-qualify normal standalone source/API/context admission through the paired spec
-process.
+pass locally with their independent source and exact provider variants. Normal standalone source/API/context admission is now qualified in paired
+draft.70 / contract72; its separate public receipts live under
+`docs/spec/results/failure-scopes/`.
 
 For the remaining native code difference, investigate a small interval-fact
 translation pilot: preserve each foreign/output domain guard, then reuse checked
@@ -87,3 +87,12 @@ trap/cleanup controls before such a change; measure the affected compiler phases
 and native sections. This is a proposed next experiment, not an implemented
 guard-elision pass or a performance claim. Broader fresh task families and the
 whole-agent minimum remain required under [TOKENS.md](../../../TOKENS.md).
+
+
+The first containment pilot is now qualified; see
+`surface/tests/conversions/README.md` for the rule and receipts.
+Fully evaluating the operand before omitting a provably redundant conversion
+guard preserves both resource matrices. It reduces these clients' generated C
+by 168 bytes per entry; O2 text remains unchanged. Continue investigating the
+remaining native difference with equivalent contracts and independent behavior,
+without calling smaller intermediate output a deployment improvement.

@@ -1,4 +1,4 @@
-"""Proposed failure scopes stay outside the ordinary source loader."""
+"""Failure-scope admission requires a checked provider; historical oracles remain fixed."""
 import json
 from pathlib import Path
 import tempfile
@@ -30,22 +30,13 @@ class FailureScopeGate(unittest.TestCase):
             self.assertEqual(case['experimental'], 'admit')
             self.assertTrue(any('return Err(e);' in new for _,new in case['edits']))
 
-    def test_all_frozen_candidates_remain_closed_in_normal_loader(self):
-        source = (HERE / 'client.vive.in').read_text()
-        corpus = json.loads((HERE / 'source-neighbors.json').read_text())
-        for case in corpus['cases']:
-            candidate = source
-            for old, new in case['edits']:
-                self.assertIn(old, candidate)
-                candidate = candidate.replace(old, new)
-            with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as temporary:
-                path = Path(temporary) / 'candidate.vive'
-                path.write_text(candidate)
-                with self.assertRaises(Diagnostic) as caught:
-                    load(path)
-                self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-                self.assertEqual(caught.exception.message, 'statement is outside scalar-0')
-                self.assertEqual(caught.exception.token.text, 'using')
+    def test_marker_cannot_admit_without_checked_provider(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'candidate.vive'
+            path.write_text((HERE / 'client.vive.in').read_text())
+            with self.assertRaises(Diagnostic) as caught:
+                load(path)
+            self.assertEqual(caught.exception.code, 'S_LIBRARY')
 
     def test_keep_expectations_name_real_histories_and_preserve_zero_error(self):
         baseline = json.loads((HERE.parent / 'stored-choice/lossless/cases.json').read_text())

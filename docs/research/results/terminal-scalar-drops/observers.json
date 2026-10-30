@@ -1,0 +1,43 @@
+{
+  "status": "passed",
+  "source_revision": "c8cd2ceeeea8e135238586f5fe043b2fc2a594df",
+  "core_tools_built_from": "33c16de9bc9e6cf59baefa7cc3d403d719dc80b7",
+  "oracle_freeze": "06cafc43",
+  "observations": 8,
+  "commands": [
+    {
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$CASES/with-drops.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 2 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$CASES/without-drops.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 2 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$CASES/Observe.lean",
+        "$CASES/with-drops.vive",
+        "$CASES/without-drops.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "$CASES/with-drops.vive\nleaf flag=0 ok=true outputs=[(out, 9)] alloc=0 held=0 release=#[] byteRegions=0 opaque=[0, 9, _] opaqueRelease=#[] fuel=(some 5)\nleaf flag=1 ok=false outputs=[] alloc=0 held=0 release=#[] byteRegions=0 opaque=[1, _, _] opaqueRelease=#[] fuel=(some 4)\ncaller flag=0 ok=true outputs=[(out, 9)] alloc=0 held=0 release=#[] byteRegions=0 opaque=[0, 9] opaqueRelease=#[] fuel=(some 7)\ncaller flag=1 ok=false outputs=[] alloc=0 held=0 release=#[] byteRegions=0 opaque=[1, _] opaqueRelease=#[] fuel=(some 6)\n$CASES/without-drops.vive\nleaf flag=0 ok=true outputs=[(out, 9)] alloc=0 held=0 release=#[] byteRegions=0 opaque=[0, 9, 73] opaqueRelease=#[] fuel=(some 4)\nleaf flag=1 ok=false outputs=[] alloc=0 held=0 release=#[] byteRegions=0 opaque=[1, _, 73] opaqueRelease=#[] fuel=(some 3)\ncaller flag=0 ok=true outputs=[(out, 9)] alloc=0 held=0 release=#[] byteRegions=0 opaque=[0, 9] opaqueRelease=#[] fuel=(some 6)\ncaller flag=1 ok=false outputs=[] alloc=0 held=0 release=#[] byteRegions=0 opaque=[1, _] opaqueRelease=#[] fuel=(some 5)\n",
+      "stderr": ""
+    }
+  ]
+}

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "checked-failure-scope-qualification",
+  "phase": "normal-failure-scope-admission",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -45,7 +45,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "0b390b71d89507b954f26fabd3c015162931a733",
+  "reviewed_core_revision": "b69890b9c212fb784ec9e9aca221b25a079d8784",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Experimental ordinary opaque synchronous owners support explicit finalization and modeled Surface-trap cleanup. Core owning-host, richer typed storage, Rust-host views and traversal retain separate profiles; their Surface connectors remain pending. No general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
@@ -215,15 +215,15 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.68",
-    "contract_revision": 70,
+    "edition": "0.1-draft.70",
+    "contract_revision": 72,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage",
-    "reviewed_core_revision": "0b390b71d89507b954f26fabd3c015162931a733",
+    "reviewed_core_revision": "b69890b9c212fb784ec9e9aca221b25a079d8784",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "failure-scope-qualified-costs-recorded-normal-admission-open",
-    "summary": "Both layer plans include the Bend findings. Matching draft.66 merged source/tools at 534f9b25 pass 945 native/315 Reference scope cases, legacy 279/93 controls, and all 72 GCC/Clang plus 36 Reference independent holdouts. All 24 scope and three legacy C artifacts are byte-identical; 689 Surface tests and paired spec checks pass. Complete costs and admission review are retained. Normal syntax and the whole-agent gate remain open.",
+    "status": "terminal-experiment-qualified-awaiting-review",
+    "summary": "Repaired terminal-drop experiment passes532 Reference/1596 native resource observations,100/300 peer holdouts and8 raw-frame/fuel boundary observations. Actual-Core prefix/parent proof is checked. Generated Core/C is shorter; O2 text and ELF sizes unchanged. Normal emitter stays unchanged; request independent projected-boundary review and continue broader authoring/language work.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -304,17 +304,18 @@
       "surface/PROGRESS.json",
       "docs/research/stored-resource-outcomes.md",
       "surface/compiler/failure_scopes.py",
-      "surface/tests/resources/failure-scope"
+      "surface/tests/resources/failure-scope",
+      "surface/compiler/shared.py",
+      "surface/tests/temporary-words"
     ],
     "next": [
-      "Execute positive admission-neighbor bodies and qualify normal standalone loader/API/context behavior against the paired contracts",
-      "Coordinate paired spec/grammar/manifest updates and normal standalone loader/API/context qualification with Core; normal using remains closed until then",
-      "Extend fresh independent resource cases and translation obligations without weakening existing guards or custody",
-      "Measure matched closed-interface retrieval/edit tasks and investigate a bounded numeric-fact translation rule with independent overflow/provider/resource controls"
+      "Publish terminal evidence and request independent review of its projected-observation scope",
+      "Keep normal emission unchanged; resume broader closed-interface authoring/language work",
+      "Do not promote shorter intermediate text or warm fixture timings into deployment or whole-agent claims"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "dfebf86f5d324702ca8a5006b6cb354b432c756b",
+    "published_checkpoint": "b1d2f872882fa002db1540cf9e30e8f9aa87e7ea",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1033,7 +1034,244 @@
       "core_work": "Jeff team: obligations, phase costs, retention attribution, refusal-preserving optimization, bounded native disposal and optional runtime trials",
       "surface_work": "Shahzad team: complete independent failure-scope cases, isolated checked implementation, full-flow qualification and complete authoring costs"
     },
-    "previous_admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md"
+    "previous_admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
+    "admission_neighbors": {
+      "status": "finite-runtime-qualified-normal-admission-closed",
+      "cases": "surface/tests/resources/failure-scope/admission-cases.json",
+      "source_cases": 6,
+      "positive_forms": 3,
+      "required_native_observations": 651,
+      "required_reference_observations": 217,
+      "public_admission": false,
+      "source_and_tools": "0e946b28bb2e58166687d4264ef6054cdbc8d23a",
+      "evidence": "docs/research/results/failure-scope-admission-neighbors.json",
+      "native_observations": 651,
+      "reference_observations": 217
+    },
+    "scope_loader": {
+      "status": "internal-qualified-normal-closed",
+      "source_and_tools": "74e942a65bf64375e8c227a65ac4d3f398541c9c",
+      "evidence": "docs/research/results/failure-scope-loader.json",
+      "positive_source_forms": 8,
+      "core_admissions": 16,
+      "source_refusals": 4,
+      "provider_snapshot_commands": 15,
+      "source_span_reparse": false,
+      "public_admission": false
+    },
+    "normal_failure_scope": {
+      "source_and_tools": "2d304fab8a7915f3b093618b7868e34a757e9795",
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
+    },
+    "conversion_guard_pilot": {
+      "status": "qualified-static-containment",
+      "oracle_freeze": "e1bb6ae1",
+      "baseline_source": "29b461a9",
+      "baseline_reference": 58,
+      "baseline_native": 174,
+      "guide": "surface/tests/conversions/README.md",
+      "next": "Investigate remaining native gap with matched contracts and continue independent retrieval/edit tasks; no whole-agent or deployment win",
+      "source_and_tools": "11389f23",
+      "reference_observations": 58,
+      "native_observations": 174,
+      "resource_original": "945 native /315 Reference",
+      "resource_neighbors": "651 native /217 Reference",
+      "core_bytes_before": 8616,
+      "core_bytes_after": 8254,
+      "c_bytes_before": 17956,
+      "c_bytes_after": 17114,
+      "optimized_text": "unchanged",
+      "evidence": "docs/research/results/conversion-guards"
+    },
+    "native_followup": {
+      "status": "inspection-only",
+      "source_and_tools": "11389f23",
+      "observation": "O2 replace entry symbol: Surface828 bytes versus manual660; whole fixture text gap160 includes layout effects. Surface entry retains four zero stores absent from the manual entry, plus different control flow. Causality and removable bytes are unproved.",
+      "next": "Study ordinary scalar temporary lifetimes and joining cleanup paths; freeze branch/loop/call-fault/provider-output controls before changing slot initialization. Do not remove resource/domain guards or edit Core without coordination."
+    },
+    "normal_scope_peer_review": {
+      "status": "Core peer reports passed",
+      "revision": "dd3e62ea",
+      "scope": "108 normal tool commands, both945/315 and651/217 matrices, four contextual owner names, fifteen retaining and thirty consuming provider controls, unused-import restoration and independent28 Reference/56 native observations; paired wording accepted. Peer report, not a new local run."
+    },
+    "temporary_words": {
+      "status": "independent-review-found-slot-budget-regression",
+      "contract": "surface/tests/temporary-words/CONTRACT.md",
+      "oracle_freeze": "e80a1b94",
+      "baseline_source": "8fa988b9",
+      "baseline_reference": 50,
+      "baseline_native": 150,
+      "default_admission": "unchanged",
+      "review": "Optional Opus consultation hit its session limit; no review obtained",
+      "next": "Keep normal emitter unchanged; coordinate the no-extra-slot repair and require unchanged31/32/36-site admission plus37-site refusal, ignored-output guards, consumed-input restoration and older-owner cleanup",
+      "implementation": "876e0878",
+      "guide": "surface/tests/temporary-words/README.md",
+      "evidence": "docs/research/results/temporary-words",
+      "scalar_reference": 266,
+      "scalar_native": 798,
+      "resource_reference": 532,
+      "resource_native": 1596,
+      "owner_reference": 100,
+      "owner_native": 300,
+      "mutations": "Both strategies: two Core refusals, two admitted wrong-code detections, one equivalent guard-order boundary control",
+      "unit_tests": 715,
+      "measurement": "Resource O2 text replace 4553\u21924505, keep 4569\u21924537; both ELF files remain 21680 B. Four scalar O2 text/file sizes unchanged. Remaining text gaps 112/128 B versus manual Core.",
+      "postmerge": "Tools rebuilt at4bbdcf56 after Core structured-loop extraction:40 resource Core rechecks and identical C exports; fresh50 Reference/150 native scalar loop observations pass. Historical results retain their actual revisions."
+    },
+    "lazy_scalar_locals": {
+      "status": "qualified-not-selected-mixed-performance",
+      "implementation": "8ff9869e",
+      "contract": "surface/tests/temporary-words/lazy-locals/CONTRACT.md",
+      "freeze": "436628b4",
+      "additional_alias_holdout": "2a430402",
+      "initial_reference": 168,
+      "initial_native": 504,
+      "default_emitter": "unchanged",
+      "next": "Keep lazy locals opt-in; screen removal of terminal scalar drops while retaining initialized entry states. Preserve independent output-only review scope and current contract.",
+      "guide": "surface/tests/temporary-words/lazy-locals/README.md",
+      "evidence": "docs/research/results/lazy-scalar-locals",
+      "scalar_reference": 308,
+      "scalar_native": 924,
+      "resource_reference": 532,
+      "resource_native": 1596,
+      "owner_reference": 100,
+      "owner_native": 300,
+      "mutation_result": "Core rejects two missing-definition controls; premature result zero remains admitted but loses tag/payload in three cases and is detected by Reference/all native profiles",
+      "measurement": "Eight helper exports: Core 7789\u21925947 B and C 16905\u219213121 B; O0 text 80\u2013192 B smaller, O2 text and ELF unchanged. Resource C loses 4531 B but O2 is unchanged. Warm 21-round compilation results are mixed; no overall speed claim.",
+      "unit_tests": 719
+    },
+    "slot_budget_regression": {
+      "reported_revision": "5dcdcdfe",
+      "freeze": "9997d2ba",
+      "receiver": "surface/tests/temporary-words/slot-budget/check.py",
+      "local_reproduction": "d49f9eaa:normal32-site225locals checks and exports C; temporary S_LIMIT",
+      "peer_repair_owner": "Jeff/Vive Core; request proposed diff before editing frontend.py",
+      "normal_switch": "unselected",
+      "next": "Retain pre-repair receipts, review proposed fix, run fixed budget/behavior controls and full affected resource/owner receivers"
+    },
+    "terminal_drop_screen": {
+      "status": "parked-for-slot-budget-repair",
+      "source": "d49f9eaa",
+      "contract": "surface/tests/temporary-words/terminal-drops/CONTRACT.md",
+      "behavior": "80 Reference/240 native helper-loop and532 Reference/1596 native resource observations pass; not full qualification",
+      "timing": "Warm21-round replacement Core-to-C13.009\u219211.512ms and preservation14.048\u219212.578ms; optimized text/files unchanged. Local receipts not yet archived.",
+      "next": "Resume review/qualification only after repairing the earlier output-only slot regression"
+    },
+    "output_slot_budget_repair": {
+      "implementation": "11bdac21",
+      "oracle_freeze": "9997d2ba",
+      "pre_repair_source": "ea6d26e3",
+      "core_tools_built_from": "d49f9eaa",
+      "pre_repair_observations": {
+        "reference": 40,
+        "native": 120
+      },
+      "repaired_each": {
+        "reference": 60,
+        "native": 180
+      },
+      "modes": [
+        "temporary",
+        "temporary+lazy"
+      ],
+      "boundaries": {
+        "31": 218,
+        "32": 225,
+        "36": 253,
+        "37": "S_LIMIT"
+      },
+      "consumed_acquisition_input": "S_LIBRARY unchanged",
+      "normal_cli_changed": false,
+      "independent_review": "Core independently replayed public d2feda4b and closed the opt-in output-lifetime/owner review; peer reports are separate from local receipts",
+      "full_scalar": {
+        "source_and_tools": "11bdac21",
+        "reference": 266,
+        "native": 798
+      },
+      "failure_scope_resources": {
+        "source_and_tools": "11bdac21",
+        "reference": 532,
+        "native": 1596
+      },
+      "receipts": "docs/research/results/output-slot-budget/",
+      "word_custody_proof": "surface/tests/temporary-words/PROOF.md",
+      "unit_tests_before_replay": 719,
+      "evidence_tests": 7,
+      "paired_static_check": "D70/C72;20 contracts,42 features,24 resource profiles,409 reviewed sources",
+      "retained_owners": {
+        "source": "d2feda4b",
+        "reference": 100,
+        "native": 300
+      },
+      "independent_peer_holdouts": {
+        "source": "4b1b6cd5",
+        "reference": 300,
+        "native": 900,
+        "modes": [
+          "normal",
+          "temporary",
+          "lazy"
+        ],
+        "local_receipts": "docs/research/results/output-slot-budget/peer.json"
+      },
+      "full_unit_tests": 728
+    },
+    "provider_query_object_timing": {
+      "source": "1f86e7db",
+      "core_tools_built_from": "11bdac21",
+      "samples": 132,
+      "preflight": 12,
+      "report": "docs/research/results/provider-query-object-timing.json",
+      "compiled_pipeline_speed_factors": [
+        1.98,
+        1.96
+      ],
+      "default_unchanged": true,
+      "prior_cold_evidence": "surface/authoring/declaration-query/README.md"
+    },
+    "terminal_drop_scope": {
+      "status": "finite-qualification-complete-independent-candidate-review-pending",
+      "preserved": "completed typed-export/caller formal projection, memory and resource events",
+      "non_equivalences": [
+        "Machine.exec full returned frame",
+        "runOpaqueObserved complete slots",
+        "equal finite interpreter fuel"
+      ],
+      "peer_review": "Parent-aware return proof and exact observer controls received, checked and replayed locally; larger terminal candidate not yet independently reviewed",
+      "proof": "surface/tests/temporary-words/terminal-drops/PROOF.md",
+      "proof_commit": "7423dca6",
+      "peer_holdouts": {
+        "source": "33c16de9",
+        "reference": 100,
+        "native": 300,
+        "normal_default_changed": false
+      },
+      "observer_boundary": {
+        "source": "c8cd2cee",
+        "freeze": "06cafc43",
+        "cases": 8,
+        "source_dir": "surface/tests/temporary-words/terminal-drops/observers"
+      },
+      "resources": {
+        "source_and_tools": "33c16de9",
+        "reference": 532,
+        "native": 1596
+      },
+      "report_dir": "docs/research/results/terminal-scalar-drops",
+      "guide": "surface/tests/temporary-words/terminal-drops/README.md",
+      "unit_tests": 732,
+      "o2_fixture_size_changed": false
+    },
+    "worker_site_reconciliation": {
+      "source_and_tools": "2457b5b4",
+      "incoming_core": "57119319",
+      "core_admissions": 64,
+      "byte_identical_c_exports": 64,
+      "report": "docs/research/results/output-slot-budget/worker-site-reconciliation.json"
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

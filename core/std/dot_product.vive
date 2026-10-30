@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Dot two complete signed-16 spans. Return the full word sum,
+# including for overlapping read-only spans. Zero selects little endian.
+proc dot_i16 in a:bytes b:bytes big:word sum?:word ok = sum err =
+  locals n:word size:word at:word last:word x:word y:word product:word total:word
+  bytes.len n a
+  bytes.len size b
+  eq size n ?
+  and last n 1
+  eq last 0 ?
+  le big 1 ?
+  set total 0
+  set at 0
+  lt n 2 -> done bounds
+bounds: sub last n 2
+loop: le at last -> tap done
+tap: eq big 0 -> little network
+little: bytes.read x a at u16le ?
+  bytes.read y b at u16le ?
+  jump accumulate
+network: bytes.read x a at u16be ?
+  bytes.read y b at u16be ?
+accumulate: sext x x 16
+  sext y y 16
+  mul product x y
+  add total total product
+  add at at 2
+  jump loop
+done: set sum total
+  return ok
+end

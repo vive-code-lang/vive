@@ -1,4 +1,4 @@
-"""Isolated failure-scope experiment; the normal loader never calls this module.
+"""Bounded failure-scope expansion, admitted through the module loader.
 
 Markers first become ordinary acquisition matches. A private typed phase and
 the existing custody walk identify failure edges by actual Binding identity.
@@ -202,7 +202,7 @@ class _Expand:
 
 
 def probe(source, library=None, *, source_name=None):
-    """Return only a fully rechecked ordinary program; grant no normal syntax."""
+    """Return a fully rechecked ordinary program; the caller enforces module admission."""
     parser = _Parser(source, source_name=source_name)
     module, domains, functions = parser.parse()
     if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):

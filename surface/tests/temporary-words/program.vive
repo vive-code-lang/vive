@@ -1,0 +1,31 @@
+module temporary_word_controls;
+domain N=0..7;
+domain Flag=0..2;
+domain W=0..31;
+domain Count=0..3;
+rewrite(n:N, flag:Flag)->Result[W,W];
+pair(left:N, right:N)->Result[W,W];
+branch(n:N)->Result[W,W];
+
+pub repeat(n:N, steps:Count, flag:Flag)->Result[W,W] {
+  i:Count := 0;
+  total:W := 0;
+  while i < steps {
+    value := rewrite(n,flag)?;
+    total = total + value;
+    i = i + 1;
+  }
+  return Ok(total);
+}
+pub choose(n:N, flag:Flag, select:Bool)->Result[W,W] {
+  answer:Result[W,W] := Ok(0);
+  if select { answer = rewrite(n,flag); }
+  else { answer = pair(n,n); }
+  return answer;
+}
+pub interleaved(n:N, flag:Flag)->Result[W,W] {
+  first := pair(n,n)?;
+  second := rewrite(n,flag)?;
+  return Ok(first+second);
+}
+pub faulted(n:N)->Result[W,W] { return branch(n); }

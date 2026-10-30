@@ -53,12 +53,14 @@ class Linked:
 
 
 class Graph:
-    def __init__(self, entry, source=None, *, experimental_nested=False, experimental_lexical=False):
+    def __init__(self, entry, source=None, *, experimental_nested=False, experimental_lexical=False,
+                 experimental_failure_scopes=False):
         self.entry = Path(entry).resolve()
         self.root = self.entry.parent
         self.override = source
         self.experimental_nested = experimental_nested
         self.experimental_lexical = experimental_lexical
+        self.experimental_failure_scopes = experimental_failure_scopes
         self.modules, self.names, self.files = {}, {}, {}
         self.active, self.total = set(), 0
 
@@ -90,7 +92,8 @@ class Graph:
         self.total += len(text.encode('utf-8'))
         if len(data) > 65536 or self.total > MAX_BYTES:
             fail('S_LIMIT', 'module source budget exceeded', token)
-        parser = Parser(text, allow_imports=True, source_name=logical.relative_to(self.root).as_posix(),
+        from .failure_scopes import _Parser as parser_type
+        parser = parser_type(text, allow_imports=True, source_name=logical.relative_to(self.root).as_posix(),
                         experimental_nested=self.experimental_nested, experimental_lexical=self.experimental_lexical)
         name, domains, functions = parser.parse()
         if expected is not None and name != expected:
@@ -135,6 +138,23 @@ class Graph:
         from .operation_forwarding import OperationForwardings, selects_provider
         from .operation_body_units import OperationBodies, has_bodies
         from .operation_lexical_units import LexicalBodies, has_lexical
+        from .failure_scopes import probe, walk
+        markers = [(module, node) for module in self.modules.values()
+                   for fn in module.functions.values() for node in walk(fn.body)
+                   if node.kind == 'failure_scope']
+        if markers:
+            module, marker = markers[0]
+            if (len(self.modules) != 1 or module is not entry or entry.parser.imports or
+                    not entry.parser.public.isdisjoint(entry.parser.resources)):
+                fail('S_SCOPE', 'failure scopes require standalone private resource bindings', marker.token)
+            if selects_provider(entry) or has_bodies(entry) or has_lexical(entry):
+                fail('S_SCOPE', 'failure scopes cannot mix with private operation units', marker.token)
+            checked = probe(entry.text, library, source_name=entry.path.name)
+            checked.failure_scope_report.update(experimental=self.experimental_failure_scopes,
+                public_admission=not self.experimental_failure_scopes)
+            if not self.unchanged():
+                fail('S_STALE', 'source changed during checking', entry.parser.token)
+            return checked
         for module in self.modules.values():
             if module is not entry and (selects_provider(module) or has_bodies(module) or has_lexical(module)):
                 fail('S_OPERATION', 'private Core operation units cannot be imported', module.parser.token)
@@ -429,7 +449,9 @@ class Graph:
         return checked
 
 
-def load(path, library=None, *, source=None, experimental_nested=False, experimental_lexical=False):
-    graph = Graph(path, source, experimental_nested=experimental_nested, experimental_lexical=experimental_lexical)
+def load(path, library=None, *, source=None, experimental_nested=False, experimental_lexical=False,
+         experimental_failure_scopes=False):
+    graph = Graph(path, source, experimental_nested=experimental_nested, experimental_lexical=experimental_lexical,
+                  experimental_failure_scopes=experimental_failure_scopes)
     entry = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
     return graph.check(entry, library)

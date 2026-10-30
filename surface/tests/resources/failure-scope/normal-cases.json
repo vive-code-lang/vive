@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "status": "Frozen normal-admission obligations before the public loader switch",
+  "positive_source_forms": 8,
+  "behavior": "Use the unchanged original and admission-neighbor policy histories, physical native observations and scripted Reference expectations through ordinary Surface CLI emission, for both inline and shared calls",
+  "source_contract": [
+    "Explicit keep preserves the primary error, including Err(0)",
+    "Explicit replace selects the last failing finalizer in reverse acquisition order",
+    "Finalizers consume their selected owner on both ordinary exits; retained-owner refusal rejects",
+    "Surface payload domains are checked before a returned cleanup error is used or discarded",
+    "A consumed owner is never finalized again, including after a malformed returned payload",
+    "Success requires explicit settlement; incoming owners, imported marker bodies, loops, pending duties and mixed private operation units remain excluded"
+  ],
+  "normal_tools": ["check", "api", "context structured", "context source", "context auto", "emit-core-export inline", "emit-core-export shared"],
+  "snapshot_contract": "Changing a selected provider from consuming refusal to retained refusal must reject in check/API/context/emission. Restoring it restores acceptance. Source edits change the context revision even when the closed scalar API is identical.",
+  "import_contract": "Reject a marked body in a resolved unused private dependency; accept the ordinary explicit counterpart before and after the marker snapshot",
+  "historical_evidence": "Closed-loader and internal-loader reports retain their original revisions and expectations; they do not establish this normal route",
+  "limits": "No resource-aware editor, owning host ABI, asynchronous cleanup, production guarantee or whole-agent token claim"
+}

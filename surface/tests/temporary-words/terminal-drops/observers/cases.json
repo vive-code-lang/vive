@@ -1,0 +1,14 @@
+{
+  "scope": "Later independent boundary control over actual public and privileged Reference observers; no native or equal-fuel equivalence claim",
+  "derivation": "The leaf writes scratch=73, then success writes out=9; its optional drop clears only scratch. Ordinary refusal leaves out absent. The caller restores only flag/out. Count set/branch/return instructions: leaf success/refusal needs 5/4 steps with drops and 4/3 without; the caller adds call and return.",
+  "cases": [
+    {"source":"with-drops.vive","entry":"leaf","flag":0,"ok":true,"outputs":"[(out, 9)]","opaque":"[0, 9, _]","fuel":5},
+    {"source":"with-drops.vive","entry":"leaf","flag":1,"ok":false,"outputs":"[]","opaque":"[1, _, _]","fuel":4},
+    {"source":"with-drops.vive","entry":"caller","flag":0,"ok":true,"outputs":"[(out, 9)]","opaque":"[0, 9]","fuel":7},
+    {"source":"with-drops.vive","entry":"caller","flag":1,"ok":false,"outputs":"[]","opaque":"[1, _]","fuel":6},
+    {"source":"without-drops.vive","entry":"leaf","flag":0,"ok":true,"outputs":"[(out, 9)]","opaque":"[0, 9, 73]","fuel":4},
+    {"source":"without-drops.vive","entry":"leaf","flag":1,"ok":false,"outputs":"[]","opaque":"[1, _, 73]","fuel":3},
+    {"source":"without-drops.vive","entry":"caller","flag":0,"ok":true,"outputs":"[(out, 9)]","opaque":"[0, 9]","fuel":6},
+    {"source":"without-drops.vive","entry":"caller","flag":1,"ok":false,"outputs":"[]","opaque":"[1, _]","fuel":5}
+  ]
+}
