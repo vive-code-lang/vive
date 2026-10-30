@@ -573,9 +573,11 @@ def WorkerBody.render (p : Checked) (emitters : List Emitter) (inlineRoot : Opti
     (tableWords : TableWords) (prepared : LinearByteFold.PreparedKernels) : Result (List String) := do
   let wordMaps := CountedMap.plan p
   let emitters := if wordMaps.isEmpty then emitters else emitters.map fun e =>
+    let selection := wordMaps.find? (·.name == e.proc.decl.name)
     { e with
-      countedWordMap := wordMaps.any (fun row => row.1 == e.proc.decl.name)
-      narrowWordExtrema := wordMaps.any (fun row => row.2 == some e.proc.decl.name) }
+      countedWordMap := selection.isSome
+      guardWordMapCapture := selection.any (·.guardCapture)
+      narrowWordExtrema := wordMaps.any (·.orderedHelper == some e.proc.decl.name) }
   let signatures := workerPrototypes p emitters inlineRoot
   let declarations := signatures.flatMap fun (e, prototype) =>
     [prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else []) ++

@@ -34,22 +34,22 @@ private def callAt? (proc : CheckedProc) (pc : Nat) : Option Call := do
   let .ret false ← proc.code[oversized]? | none
   return ⟨pc,op,sample,argument,success,refusal,oversized⟩
 
-/-- A straight-line modular calculation has no wide comparisons or per-element
-    effects. Its final word must fit the store for every incoming value. -/
-private def fitsLane (mapper : CheckedProc) (output : ByteLayout) : Bool := Id.run do
-  let mut bounds := StoredWord.entry mapper
+/-- A successful return from this mapper executes these operations in order. -/
+private def modularOps? (mapper : CheckedProc) : Option (List Op) := Id.run do
+  if mapper.decl.foreignSymbol.isSome then return none
+  let mut ops := []
   for pc in [:mapper.code.size] do
     match mapper.code[pc]! with
-    | .ret ok => return ok && StoredWord.argBound bounds (.reg 0) ≤ output.maxValue.toNat
+    | .ret ok => return if ok then some ops.reverse else none
     | .step op next _ =>
-      if next != pc + 1 then return false
+      if next != pc + 1 then return none
       match op with
       | .set .. => pure ()
-      | .bin fn .. => if !LowWord.modular fn then return false
-      | _ => return false
-      bounds := StoredWord.transfer bounds op true
-    | _ => return false
-  return false
+      | .bin fn .. => if !LowWord.modular fn then return none
+      | _ => return none
+      ops := op :: ops
+    | _ => return none
+  return none
 
 /-- Compare only width-bounded values in an ordered mapper. A scalar tail call
     forwards bounds into its helper without changing the real call or its ABI. -/
@@ -95,16 +95,26 @@ private def orderedLane (program : Checked) (width : Nat) :
       | _ => return none
     return none
 
-/-- Record each accepted map once. Only its proved comparison body needs the
-    narrow C operation; every other worker retains ordinary scalar selection. -/
-def plan (program : Checked) : List (String × Option String) := program.procs.filterMap fun row => do
+structure Selection where
+  name : String
+  orderedHelper : Option String := none
+  guardCapture : Bool := false
+
+/-- A map that fits only under a bound on its capture tests that bound once.
+    Larger captures take the original checked loop, including its first refusal. -/
+def plan (program : Checked) : List Selection := program.procs.filterMap fun row => do
   let spec ← row.decl.byteMap
   guard (!spec.reverseInput && spec.capture == some .word)
   let mapper ← program.findProc? spec.mapper
-  if fitsLane mapper spec.output then return (row.decl.name, none)
   let initial := (StoredWord.entry mapper).setIfInBounds 0 (StoredWord.encode spec.input.maxValue.toNat)
+  let limit := spec.output.maxValue.toNat
+  if let some ops := modularOps? mapper then
+    if StoredWord.resultBound initial ops ≤ limit then return { name := row.decl.name }
+    let guarded := initial.setIfInBounds 1 (StoredWord.encode limit)
+    guard (StoredWord.resultBound guarded ops ≤ limit)
+    return { name := row.decl.name, guardCapture := true }
   let helper ← orderedLane program (min spec.output.maxValue.toNat 65535) program.procs.length mapper initial
-  return (row.decl.name, some helper)
+  return { name := row.decl.name, orderedHelper := some helper }
 
 open Instructions
 
@@ -133,16 +143,21 @@ def render? (p : Checked) (e : Emitter) (plans : List (List Nat))
   let length := e.place b.length
   let iw := spec.input.bytes
   let ow := spec.output.bytes
+  let capture := e.place (b.dest+1)
+  let limit := s!"UINT64_C({spec.output.maxValue.toNat})"
   let tests := [s!"{read} == 0", s!"{written} == 0", s!"{length} == {src}.len",
-    s!"{length} % {iw} == 0", s!"{length} / {iw} <= {dst}.len / {ow}"]
+    s!"{length} % {iw} == 0", s!"{length} / {iw} <= {dst}.len / {ow}"] ++
+    (if e.guardWordMapCapture then [s!"{capture} <= {limit}"] else [])
   let sample := e.place call.sample
   let store := label head ++ "_map_store"
   let header := ["if (" ++ String.intercalate " && " tests ++ ") {",
     s!"  const size_t elements = (size_t){length} / {iw};",
     "  for (size_t i = 0; i < elements; ++i) {", "    {"] ++
     readElement spec.input (s!"{src}.data + i * {iw}") ++
-    [s!"    {sample} = value;", "    }", s!"    {e.place call.argument} = {e.place (b.dest+1)};"]
-  let checked : Statement := match oversizedElement spec.output with
+    [s!"    {sample} = value;", "    }", s!"    {e.place call.argument} = {capture};"]
+  -- The capture guard establishes the second input bound used by resultBound.
+  -- The mapper still runs before every store, and its refusal still leaves the loop.
+  let checked : Statement := if e.guardWordMapCapture then "" else match oversizedElement spec.output with
     | none => ""
     | some test => "if (" ++ test ++ ") " ++ go call.oversized ++ "\n"
   let tail := writeElement spec.output (s!"{dst}.data + i * {ow}") ++

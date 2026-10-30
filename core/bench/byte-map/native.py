@@ -66,6 +66,17 @@ end
 map lookup_output u8 u8 lookup with bytes
 map lookup_inplace inplace u8 lookup with bytes
 map lookup_words inplace u16be lookup with bytes
+private proc toggle in sample:word bias:word ok = err =
+  xor sample sample bias
+  return ok
+end
+private proc cancel in sample:word bias:word ok = err =
+  xor sample sample bias
+  xor sample sample bias
+  return ok
+end
+map toggle32 u32le u32be toggle with word
+map cancel32 u32le u32be cancel with word
 """
 
 
@@ -161,6 +172,8 @@ def main():
         rows.extend(f"{name} {csv(src)} {csv(dst)} {status} {context}"
                     for name, _, src, dst, context, status in inplace)
         rows += ["captured_output 1,2 0,6,0,7 4 5", "inplace_unary 0,1,0,2 0,2,0,3 4"]
+        rows += ["toggle32 1,0,0,0 128,0,0,1 4 2147483648", "toggle32 - - 0 4294967296",
+                 "toggle32 1,0,0,0 231,231,231,231 err 4294967296", "cancel32 1,0,0,0 0,0,0,1 4 4294967296"]
         rows += ["lookup_output 2,0 14,10 2 10,12,14", "lookup_output 1,3 12,231 err 10,12,14",
                  "lookup_inplace 2,0 14,10 2 10,12,14", "lookup_inplace 1,3 12,3 err 10,12,14",
                  "lookup_words 0,2,0,1 0,14,0,12 4 10,12,14", "lookup_words 0,1,0,3 0,12,0,3 err 10,12,14",
@@ -171,7 +184,7 @@ def main():
                        cwd=CORE, check=True)
         units = []
         for name in ("exercise", "partial_table", "exercise_inplace", "captured_output", "inplace_unary",
-                     "map_u24be_u24le", "lookup_output", "lookup_inplace", "lookup_words"):
+                     "map_u24be_u24le", "lookup_output", "lookup_inplace", "lookup_words", "toggle32", "cancel32"):
             unit = temp / f"{name}.c"
             with unit.open("w") as stream:
                 subprocess.run([args.bin_dir / "nativeC", "export", source, name, "vive_" + name],
