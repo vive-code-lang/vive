@@ -1506,3 +1506,5 @@ Interface review at `7727d2dd65f40c28479b36914f092218d06445ec`: Review the share
 Interface review at `cceffbcb2f3007041e852f33fbb501764c1a7aac`: Review cloned double-ended line cursors and heap iterators that retain their original owners. LF/CRLF clipping, exact remaining lengths, retained residents and owner-origin refusals use the existing storage contract. Preserve the original 58d98/600bb runtime and marked-cost evidence; Core native interfaces and the pending Surface connectors remain unchanged.
 
 Interface review at `06bbbe12a45612af14ef9ee16517a8dbfbc38386`: Review Unicode whitespace splitting, both-ended trimming, original owner bounds, scalar and range comparisons, and measured text coverage.
+
+Interface review at `4f7f835dbf4a0ae35bd6e93123349206a6769d3b`: Review Unicode whitespace splitting and trim ranges on the published line and heap sources, including all scalar and original range comparisons.
