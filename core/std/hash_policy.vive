@@ -84,19 +84,41 @@ refused:
   return err
 end
 
+# Reverse each old chain before consuming it. Prepending into the new
+# directory then preserves relative lookup order through reserve.
 private proc policy_rehash<K,V> in cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word next_cap:word ok = err =
-  locals fresh:slots<PolicyCell<K,V>> nextmeta:owner cap:word dirs:word newmask:word i:word out:word link:word prev:word head:word hash:word at:word key:PolicyCell<K,V> node:ref<PolicyCell<K,V>> tag:ref<word>
+  locals fresh:slots<PolicyCell<K,V>> nextmeta:owner old_dirs:word bucket:word reverse:word next:word cap:word dirs:word newmask:word i:word out:word link:word prev:word head:word hash:word at:word key:PolicyCell<K,V> node:ref<PolicyCell<K,V>> tag:ref<word>
   slots.capacity cap cells
   eq next_cap cap -> done allocate
 allocate:
   call policy_storage<K,V> fresh nextmeta next_cap newmask else refused
   add dirs newmask 1
-  set i 0
+  add old_dirs mask 1
   set out 0
-scan:
-  lt i top -> one install
+  set bucket 0
+  eq top 0 -> install next_bucket
+next_bucket:
+  lt bucket old_dirs -> reverse_chain install
+reverse_chain:
+  owner.load link meta bucket else broken
+  set reverse 0
+reverse_link:
+  eq link 0 -> consume flip
+flip:
+  sub i link 1
+  add at old_dirs i
+  owner.load next meta at else broken
+  owner.store meta at reverse else broken
+  set reverse link
+  set link next
+  jump reverse_link
+consume:
+  eq reverse 0 -> advance one
 one:
-  slots.take cells i key else advance
+  sub i reverse 1
+  add at old_dirs i
+  owner.load reverse meta at else broken
+  slots.take cells i key else broken
   ref.local node key
   ref.field tag node hash
   ref.word hash tag
@@ -110,9 +132,10 @@ one:
   add at dirs out
   owner.store nextmeta at prev else broken
   add out out 1
+  jump consume
 advance:
-  add i i 1
-  jump scan
+  add bucket bucket 1
+  jump next_bucket
 install:
   slots.release_empty cells else broken
   drop meta
