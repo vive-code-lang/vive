@@ -81,6 +81,7 @@ inductive Op where
   | byteStore (view : Nat) (index value : Arg) (layout : ByteLayout)
   | openSpan (dst source : Nat) (start count : Arg)
   | openSlice (dst source : Nat) (start count : Arg)
+  | equalWordSlices (dst left right : Nat)
   | borrowLocal (dst source : Nat)
   | borrowCell (dst store : Nat) (index : Arg)
   | borrowField (dst source field : Nat)

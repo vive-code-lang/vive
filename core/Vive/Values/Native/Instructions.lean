@@ -340,6 +340,8 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
       | .compact _ | .ref (.compact _) => pure ("vv_compact_slice_open(&" ++ r dst ++ ", &" ++ store)
       | _ => pure ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ store ++ ".len")
     return cond (source ++ ", " ++ a start ++ ", " ++ a count ++ ", sizeof(" ++ elem ++ "))") yes no
+  | .equalWordSlices dst left right =>
+    return success (s!"{r dst} = vv_word_slices_equal(&{r left}, &{r right});")
   | .borrowLocal dst src => return success (r dst ++ " = &" ++ r src ++ ";")
   | .borrowField dst src f => return success (r dst ++ " = &" ++ r src ++ "->f" ++ toString f ++ ";")
   | .readRef dst src => return success (r dst ++ " = *" ++ r src ++ ";")

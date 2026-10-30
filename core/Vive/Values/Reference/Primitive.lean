@@ -63,6 +63,12 @@ private def readScalarSlice (slots : Slots) (i : Nat) : Result (Subarray Value) 
   let .slice values lo hi ← liveAt slots i | throw "reference: expected a scalar slice"
   return values.toSubarray lo hi
 
+private def wordSliceValues (slots : Slots) (i : Nat) : Result (Array UInt64) := do
+  let view ← readScalarSlice slots i
+  view.toArray.mapM fun
+    | .word value => pure value
+    | _ => throw "reference: expected a word in the slice"
+
 private def readCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
   let .compact cap state ← liveAt slots i | throw "reference: expected compaction cursor"
   return (cap, state)
@@ -324,6 +330,10 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let (_, c) ← readCompact slots cursor
     let some last := c.kept.back? | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (some (.reference last)), mem⟩
+  | .equalWordSlices dst a b => do
+    let left ← wordSliceValues slots a
+    let right ← wordSliceValues slots b
+    return ⟨true, slots.set! dst (some (.word (if left == right then 1 else 0))), mem⟩
   | .borrowCell dst store index => do
     let i := (← readArg slots index).toNat
     let value ← match ← liveAt slots store with

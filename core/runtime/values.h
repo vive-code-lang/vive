@@ -247,6 +247,12 @@ static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
     return true;
 }
 
+/* Both views contain initialized uint64_t elements and may overlap. */
+static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *right) {
+    return left->len == right->len &&
+        (!left->len || memcmp(left->data, right->data, left->len * sizeof(uint64_t)) == 0);
+}
+
 typedef struct vv_buffer {
     void *data;
     size_t len, cap;
