@@ -1331,3 +1331,9 @@ Interface review at `49c518b3e164d6d39df6b1287327f590ad218f78`: Reviewed the lit
 
 
 Interface review at `b69890b9c212fb784ec9e9aca221b25a079d8784`: Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions.
+
+Interface review at `38c57d72e9e4afde9b865bd674c8b888090641ab`: Reviewed typed resident-call placement and the scoped slice APIs on the public Surface integration at cf3098579. The source records the resolved handler and argument roles through generic specialization. Bounds, both ordinary exits and the separate fault path have the same language semantics. The Surface failure-scope and conversion evidence keep their original source.
+
+Interface review at `b5413455ade604132125d76b737c4f16a7c77bea`: Reviewed resident callback placement on public 5dcdcdfe. The checker resolves a private handler in its defining module after all generated workers enter the final scope. The generated call and its typed metadata select the same handler even when another module defines a private procedure with the same spelling. Both ordinary exits preserve the resident and its checked state. The companion Surface grammar and supported lowering are unchanged.
+
+Interface review at `ed3895abf1195c780b08ed4d3b5387dfb9c735dd`: Reviewed the final e7d54c45 resident callback, the dynamic same-spelling regression and the external owning Rust client on public 5dcdcdfe. The checked worker resolves the ordinary handler in its final defining-module scope. Child bounds, both ordinary exits, live owner settlement and fault unwinding retain their existing semantics. Surface grammar and lowering remain unchanged.

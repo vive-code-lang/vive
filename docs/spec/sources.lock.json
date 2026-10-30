@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b69890b9c212fb784ec9e9aca221b25a079d8784",
+  "reviewed_commit": "ed3895abf1195c780b08ed4d3b5387dfb9c735dd",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1229,7 +1229,46 @@
     },
     {
       "path": "core/bench/typed-slice-loans/lexical/end_exchanges.vive"
+    },
+    {
+      "path": "core/Vive/Values/Native/WorkerBody.lean"
+    },
+    {
+      "path": "core/std/slice_edit.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-resident-edit.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/rejected/discard.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/rejected/outside.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/rejected/shared.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/rejected/foreign.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/Fault.lean"
+    },
+    {
+      "path": "core/bench/slice-edit/exception.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/exception_host.c"
+    },
+    {
+      "path": "core/bench/slice-edit/owners.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/check.py"
+    },
+    {
+      "path": "core/Vive/Values/IR/ResidentCall.lean"
     }
   ],
-  "review_reason": "Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions."
+  "review_reason": "Reviewed the final e7d54c45 resident callback, the dynamic same-spelling regression and the external owning Rust client on public 5dcdcdfe. The checked worker resolves the ordinary handler in its final defining-module scope. Child bounds, both ordinary exits, live owner settlement and fault unwinding retain their existing semantics. Surface grammar and lowering remain unchanged."
 }

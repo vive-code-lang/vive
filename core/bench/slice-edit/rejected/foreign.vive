@@ -1,0 +1,6 @@
+import storage
+private foreign trusted nounwind proc foreign_edit c foreign_edit in item:word ok = err =
+proc wrong in child:mutslice<word> ok = err =
+  edit.call foreign_edit child 0 ?
+  return ok
+end
