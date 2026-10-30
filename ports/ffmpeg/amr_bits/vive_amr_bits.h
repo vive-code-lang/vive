@@ -10,6 +10,8 @@ bool vive_amr_unpack(const uint8_t *, size_t, const uint8_t *, size_t,
                      uint8_t *, size_t, uint64_t, uint64_t);
 bool vive_amrnb_pitch(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool vive_amrnb_sparse_low(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_acelp_five_tracks(const uint8_t *, size_t, const uint8_t *, size_t,
+                            uint64_t, uint64_t, uint8_t *, size_t, uint8_t *, size_t);
 bool vive_amrwb_pitch(uint64_t, uint64_t, uint64_t, uint64_t,
                       uint64_t *, uint64_t *, uint64_t *);
 #endif

@@ -37,6 +37,14 @@ static inline int ff_vive_amrnb_sparse_low(unsigned mode, unsigned subframe,
     return count;
 }
 
+static inline void ff_vive_amrnb_five_tracks(const uint16_t *indices, const uint8_t *gray,
+                                            int *x, float *y)
+{
+    vive_acelp_five_tracks((const uint8_t *)indices, 10 * sizeof(*indices), gray, 8,
+                          3, HAVE_BIGENDIAN, (uint8_t *)x, 10 * sizeof(*x),
+                          (uint8_t *)y, 10 * sizeof(*y));
+}
+
 static inline void ff_vive_amrwb_pitch(int *lag, int *fraction, uint8_t *base,
                                        unsigned mode, unsigned subframe, unsigned index)
 {
