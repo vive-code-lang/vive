@@ -1,0 +1,186 @@
+import view_fixture.vive
+
+private proc read_words in text:ref<Utf8String> iter:Utf8Whitespace@text out:mutbytes val directions:word val rank:word val limit:word count:word tag:word n:word ok = err =
+  locals bit:word item:Utf8Str@text size:word
+next:
+  lt count limit else done
+  and bit count 7
+  shr bit directions bit
+  and bit bit 1
+  eq bit 0 -> front back
+front:
+  call utf8_whitespace_next text iter item -> found done
+back:
+  call utf8_whitespace_next_back text iter item -> found done
+found:
+  eq rank count -> selected advance
+selected:
+  call edge_emit_view text item out size else held
+  set n size
+  drop size
+  set tag 0
+advance:
+  drop item
+  add count count 1
+  jump next
+held:
+  drop item
+  return err
+done:
+  return ok
+end
+
+private proc sample_words in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val fork:word val directions:word val rank:word count?:word tag?:word n?:word ok = count tag n err =
+  locals iter:Utf8Whitespace@text copy:Utf8Whitespace@text other:word
+  call utf8_str_split_whitespace text view iter ?
+  set count 0
+  set tag 1
+  set n 0
+  call read_words text iter out directions rank fork count tag n else held
+  call utf8_whitespace_clone text iter copy else held
+  call read_words text iter out directions rank 0xffffffffffffffff count tag n else held_copy
+  drop iter
+  xor other directions 255
+  call read_words text copy out other rank 0xffffffffffffffff count tag n else copy_only
+  drop copy
+  return ok
+held_copy:
+  drop copy
+held:
+  drop iter
+  jump failed
+copy_only:
+  drop copy
+failed:
+  drop count
+  drop tag
+  drop n
+  return err
+end
+
+private proc choose_trim in text:ref<Utf8String> view:Utf8Str@text val method:word part?:Utf8Str@text ok = part err =
+  eq method 1 -> left other
+left:
+  call utf8_str_trim_start text view part ?
+  return ok
+other:
+  eq method 2 -> right both_or_alias
+right:
+  call utf8_str_trim_end text view part ?
+  return ok
+both_or_alias:
+  eq method 3 -> both alias
+both:
+  call utf8_str_trim text view part ?
+  return ok
+alias:
+  eq method 4 -> legacy_left legacy_right
+legacy_left:
+  call utf8_str_trim_left text view part ?
+  return ok
+legacy_right:
+  call utf8_str_trim_right text view part ?
+  return ok
+end
+
+private proc measure_whitespace in text:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
+  locals view:Utf8Str@text part:Utf8Str@text lo:word hi:word method:word directions:word fork:word rank:word count:word tag:word n:word
+  and lo packed 65535
+  shr hi packed 16
+  and hi hi 65535
+  call edge_subview text lo hi view ?
+  shr method mode 2
+  and method method 7
+  shr directions mode 5
+  and directions directions 255
+  shr fork mode 13
+  and fork fork 3
+  shr rank mode 15
+  eq method 0 -> words trim
+words:
+  call sample_words text view out fork directions rank count tag n else held
+  jump record
+trim:
+  call choose_trim text view method part else held
+  set count 1
+  eq rank 0 -> selected missed
+selected:
+  call edge_emit_view text part out n else held_part
+  set tag 0
+  jump trimmed
+missed:
+  set n 0
+  set tag 1
+trimmed:
+  drop part
+record:
+  drop view
+  bytes.write out 0 u64le tag ?
+  bytes.write out 8 u64le method ?
+  bytes.write out 16 u64le directions ?
+  bytes.write out 24 u64le count ?
+  bytes.write out 32 u64le fork ?
+  bytes.write out 40 u64le n ?
+  bytes.write out 48 u64le mode ?
+  bytes.write out 56 u64le packed ?
+  set result tag
+  return ok
+held_part:
+  drop part
+held:
+  drop view
+  return err
+end
+
+proc string_history in raw:bytes out:mutbytes split:word packed:word mode:word result?:word ok = result err =
+  locals size:word string:Utf8String text:ref<Utf8String>
+  bytes.len size raw
+  le split size else invalid
+  call utf8_string_from_bytes raw[0,split] string ?
+  ref.local text string
+  call measure_whitespace text out packed mode result -> done failed
+done:
+  drop text
+  drop string
+  return ok
+failed:
+  drop text
+  drop string
+invalid:
+  return err
+end
+
+proc trim_span in raw:bytes val lo:word val hi:word val method:word n?:word ok = n err =
+  locals string:Utf8String text:ref<Utf8String> view:Utf8Str@text part:Utf8Str@text bytes:slice<u8>
+  call utf8_string_from_bytes raw string ?
+  ref.local text string
+  call edge_subview text lo hi view else held
+  call choose_trim text view method part else held_view
+  call utf8_str_as_bytes text part bytes else held_part
+  slice.len n bytes
+  drop bytes
+  drop part
+  drop view
+  drop text
+  drop string
+  return ok
+held_part:
+  drop part
+held_view:
+  drop view
+held:
+  drop text
+  drop string
+  return err
+end
+
+proc white_scalar in val code:word yes?:word ok = yes err =
+  locals scalar:Utf8Scalar
+  call utf8_scalar_from_word code scalar ?
+  call utf8_scalar_is_whitespace scalar yes else held
+  drop scalar
+  return ok
+held:
+  drop scalar
+  return err
+end

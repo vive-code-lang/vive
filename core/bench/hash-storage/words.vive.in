@@ -12,6 +12,20 @@ missing:
   return err
 end
 
+private proc fold_empty in table:@TABLE@ h:word ok = err =
+  locals root:ref<@TABLE@> empty:word
+  ref.local root table
+  call @EMPTY@ root empty -> observed missing
+observed:
+  drop root
+  mul h h 33
+  add h h empty
+  return ok
+missing:
+  drop root
+  return err
+end
+
 private proc put_range in table:@TABLE@ count:word ok = err =
   locals i:word key:word value:word added:word
   set i 0
@@ -58,6 +72,7 @@ proc word_trace in reserve:word count:word holes:word refill:word result?:word o
   add h h valid
   call put_range table count else discard
   call remove_range table count holes else discard
+  call fold_empty table h else discard
   call @LEN@ table len else discard
   mul h h 33
   add h h len
@@ -69,11 +84,13 @@ proc word_trace in reserve:word count:word holes:word refill:word result?:word o
   select.lt valid after before 0 1
   mul h h 33
   add h h valid
+  call fold_empty table h else discard
   call @LEN@ table len else discard
   mul h h 33
   add h h len
   drop len
   call put_range table refill else discard
+  call fold_empty table h else discard
   call @LEN@ table len else discard
   mul h h 33
   add h h len

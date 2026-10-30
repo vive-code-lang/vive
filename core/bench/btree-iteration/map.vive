@@ -1,23 +1,4 @@
-import ../../std/btree.vive
-
-private proc build in keys:bytes tree?:BTreeMap<word,word> ok = tree err =
-  locals capacity:word i:word key:word value:word
-  bytes.len capacity keys
-  call btree_init<word,word> tree capacity ?
-  set i 0
-fill:
-  lt i capacity else ready
-  bytes.load key keys i else failed
-  xor value key 90
-  call btree_try_insert<word,word> tree key value else failed
-  add i i 1
-  jump fill
-ready:
-  return ok
-failed:
-  drop tree
-  return err
-end
+import word_map.vive
 
 private proc take in root:ref<BTreeMap<word,word>> iter:BTreeIter<word,word>@root val op:word frame?:word ok = frame err =
   locals reverse:word item:ref<KeyValue<word,word>> key:word value:word present:word n:word cell:ref<word>
@@ -55,7 +36,7 @@ end
 # after the read. A refused clone continues the suffix on the original.
 proc map_trace in keys:bytes plan:bytes val fork:word out:mutbytes written?:word ok = written err =
   locals tree:BTreeMap<word,word> root:ref<BTreeMap<word,word>> original:BTreeIter<word,word>@root copy:BTreeIter<word,word>@root i:word count:word op:word target:word frame:word offset:word
-  call build keys tree ?
+  call build_word_tree keys tree ?
   ref.local root tree
   call btree_iter<word,word> root original else held_tree
   bytes.len count plan

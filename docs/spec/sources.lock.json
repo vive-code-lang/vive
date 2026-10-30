@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6c9fedd890a4bd4d760cf23f06c0409a90db02d9",
+  "reviewed_commit": "54408fcf21d5a2da7fc6a7efb5124b5107301a77",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1823,7 +1823,100 @@
     },
     {
       "path": "core/bench/declarations/check.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_space.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_space.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_unicode_space.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_unicode_domain.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_domain.c"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode-space-wrong-owner.vive"
+    },
+    {
+      "path": "core/spec/examples/unicode-whitespace.vive"
+    },
+    {
+      "path": "core/bench/linked-list/clear.vive"
+    },
+    {
+      "path": "core/bench/linked-list/clear.rs"
+    },
+    {
+      "path": "core/bench/linked-list/clear-mandatory.vive"
+    },
+    {
+      "path": "core/bench/linked-list/check_clear.py"
+    },
+    {
+      "path": "core/bench/linked-list/clear_cost.vive"
+    },
+    {
+      "path": "core/bench/linked-list/clear_cost.rs"
+    },
+    {
+      "path": "core/bench/linked-list/profile_clear.py"
+    },
+    {
+      "path": "core/bench/linked-list/payload.vive"
+    },
+    {
+      "path": "core/bench/hash-storage/words.vive.in"
+    },
+    {
+      "path": "core/bench/hash-storage/client.py"
+    },
+    {
+      "path": "core/bench/hash-storage/stock.rs"
+    },
+    {
+      "path": "core/bench/hash-storage/check.py"
+    },
+    {
+      "path": "core/bench/hash-storage/audit.c"
+    },
+    {
+      "path": "core/bench/owned-vector/owner_trace.h"
+    },
+    {
+      "path": "core/bench/utf8-owned-bytes/meter.c"
+    },
+    {
+      "path": "core/bench/btree-iteration/word_map.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/projection.vive.in"
+    },
+    {
+      "path": "core/bench/btree-iteration/projected-key.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/projected-wrong-kind.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/projected-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/wrong-owner-pack.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/wrong-owner-unpack.vive"
+    },
+    {
+      "path": "core/spec/examples/same-owner-adapter.vive"
+    },
+    {
+      "path": "core/spec/examples/projected-owned-value.vive"
     }
   ],
-  "review_reason": "Review the shared Lake DeclarationAPI dependency for compiled and interpreted declaration queries; one module job graph, unchanged query behavior and nativeC configuration. No language, ownership or ABI admission change."
+  "review_reason": "Review text iterators, collection clearing and positions on the same immutable owner while retaining the canonical provider editor, Surface evidence and native package graph."
 }

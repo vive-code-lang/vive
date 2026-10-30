@@ -36,16 +36,20 @@ private def borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Na
     throw s!"reference result '{slot.name}' must derive from '{String.intercalate "|" (name :: slot.otherOrigins)}'"
   return .fromOrigins root others
 
-/-- A nested position transfers only through a live local ref.field of the
-    wrapper's immutable root. Recreating that projection needs no runtime data. -/
+/-- A nested position retains the wrapper's exact view or its declared field
+    projection. Both associations are checked before native code is emitted. -/
 private def nestedPosition? (p : Program) (d : Proc) (s : Live) (wrapper root : Nat)
     (fields : List Nat) : Result (Option (Nat × Nat)) := do
   let [inner] := fields | return none
   let some childName := (slotAt d inner).loanFrom | return none
   let .named name _ := (slotAt d wrapper).ty | throw "expected scoped wrapper"
-  let some (index, _) := (← findRecord p name).rootProjection? p.records | throw "expected scoped projection"
+  let r ← findRecord p name
   let child ← slotIndex d childName
-  ScopedRecords.checkField s[child]! root index
+  if r.hasSameRootMember p.records then
+    ScopedRecords.checkSource (.borrowed child) root
+  else
+    let some (index, _) := r.rootProjection? p.records | throw "expected scoped projection"
+    ScopedRecords.checkField s[child]! root index
   return some (inner, child)
 
 /-- Packing and unpacking route each nested position through its own declared

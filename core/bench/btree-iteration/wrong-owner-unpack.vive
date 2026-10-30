@@ -1,0 +1,10 @@
+import storage
+
+record Root n:word
+private record Position anchored Root index:word
+private record Adapter anchored Root inner:Position
+
+proc bad in a:ref<Root> b:ref<Root> original:Adapter@a out?:Position@b ok a b out err a b original
+  unpack original out
+  return ok
+end

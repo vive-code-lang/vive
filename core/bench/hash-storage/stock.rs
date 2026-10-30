@@ -11,13 +11,16 @@ macro_rules! trace {
         if $holes != 0 {
             for i in (0..$n).step_by(if $holes==1 {2} else {1}) { table.remove(&i); }
         }
+        h=fold(h,u64::from(table.is_empty()));
         h=fold(h,table.len() as u64);
         let before=table.capacity();
         table.clear();
         table.clear();
         h=fold(h,u64::from(table.capacity()>=before));
+        h=fold(h,u64::from(table.is_empty()));
         h=fold(h,table.len() as u64);
         for i in 0..$refill { ($put)(&mut table,i); }
+        h=fold(h,u64::from(table.is_empty()));
         h=fold(h,table.len() as u64);
         for i in 0..=$n.max($refill) { h=fold(h,u64::from(($has)(&table,&i))); }
         h

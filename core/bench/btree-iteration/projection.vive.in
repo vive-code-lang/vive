@@ -1,0 +1,99 @@
+import @WORD_MAP@
+
+private proc take in root:ref<BTreeMap<word,word>> iter:BTreeProjection<word,word,@MARKER@>@root val op:word frame?:word ok = frame err =
+  locals reverse:word item:ref<word> value:word present:word n:word
+  and reverse op 1
+  eq reverse 0 -> front back
+front:
+  call btree_@GROUP@_next<word,word> root iter item -> found empty
+back:
+  call btree_@GROUP@_next_back<word,word> root iter item -> found empty
+found:
+  ref.word value item
+  drop item
+  shl value value @SHIFT@
+  set present 0x8000000000000000
+  jump ready
+empty:
+  set value 0
+  set present 0
+ready:
+  call btree_projection_len<word,word,@MARKER@> root iter n ?
+  or frame present value
+  or frame frame n
+  return ok
+end
+
+# Every command writes the selected item, its presence and the exact length
+# after the read. A refused clone continues the suffix on the original.
+proc @ENTRY@ in keys:bytes plan:bytes val fork:word out:mutbytes written?:word ok = written err =
+  locals tree:BTreeMap<word,word> root:ref<BTreeMap<word,word>> original:BTreeProjection<word,word,@MARKER@>@root copy:BTreeProjection<word,word,@MARKER@>@root i:word count:word op:word target:word frame:word offset:word
+  call build_word_tree keys tree ?
+  ref.local root tree
+  call btree_@GROUP@<word,word> root original else held_tree
+  bytes.len count plan
+  set i 0
+prefix:
+  lt i fork else clone
+  bytes.load op plan i else held
+  call take root original op frame else held
+  drop op
+  shl offset i 3
+  add offset offset 8
+  bytes.write out offset u64le frame else held
+  drop frame
+  add i i 1
+  jump prefix
+clone:
+  call btree_projection_try_clone<word,word,@MARKER@> root original copy -> both single
+both:
+  bytes.write out 0 u64le 1 else held_copy
+next:
+  lt i count else done_copy
+  bytes.load op plan i else held_copy
+  and target op 2
+  eq target 0 -> from_original from_copy
+from_original:
+  call take root original op frame else held_copy
+  jump write
+from_copy:
+  call take root copy op frame else held_copy
+write:
+  drop op
+  shl offset i 3
+  add offset offset 8
+  bytes.write out offset u64le frame else held_copy
+  drop frame
+  add i i 1
+  jump next
+single:
+  bytes.write out 0 u64le 0 else held
+recover:
+  lt i count else done
+  bytes.load op plan i else held
+  call take root original op frame else held
+  drop op
+  shl offset i 3
+  add offset offset 8
+  bytes.write out offset u64le frame else held
+  drop frame
+  add i i 1
+  jump recover
+done_copy:
+  drop copy
+done:
+  add written count 1
+  shl written written 3
+  drop original
+  drop root
+  drop tree
+  return ok
+held_copy:
+  drop copy
+held:
+  drop original
+held_tree:
+  drop root
+  drop tree
+  return err
+end

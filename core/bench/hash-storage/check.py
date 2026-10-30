@@ -31,7 +31,8 @@ def allocation_count(kind,r,n,refill):
 def digest(n,holes,refill):
     remaining=n if holes==0 else n//2 if holes==1 else 0
     h=7
-    for v in [1,remaining,1,0,refill,*(int(i<refill) for i in range(max(n,refill)+1))]:
+    for v in [1,remaining==0,remaining,1,1,0,refill==0,refill,
+              *(int(i<refill) for i in range(max(n,refill)+1))]:
         h=(h*33+v)&M
     return h
 
