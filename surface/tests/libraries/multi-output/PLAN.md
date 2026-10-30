@@ -51,7 +51,14 @@ preserve every command, source, mapping, declared interface and observation.
 `evidence.py` reconstructs exact repeated fields and checks the complete matrix;
 corruption tests reject missing runs, forged admission, changed literals,
 altered source, missing sanitizers, added foreign authority and wrong outputs.
-Admitted semantic mutations and borrowed byte/window integration remain next.
+Four admitted semantic mutations at `a73a9e57` with the same `8341a339` tools
+are detected in **24 Reference / 72 native observations**: swapped fields,
+refusal tagged as success, an omitted guard on an ignored third field, and stale
+first-call outputs published on second-call refusal. Every mutation runs through
+both call strategies and all three storage forms. Its exact changed Core and
+[process receipts](../../../../docs/research/results/structured-word-calls/admitted-mutations.json)
+are retained, with separate corruption checks. Borrowed byte/window integration
+and execution coverage of the other arity pairs remain next.
 
 Paired C78 review: S-LIBRARY-001 still excludes structured library prototypes in
 normal loading; no normal grammar, transport or host authority changed. Core's

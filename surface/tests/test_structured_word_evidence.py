@@ -61,6 +61,38 @@ class StructuredWordEvidence(unittest.TestCase):
             with self.subTest(defect=defect), self.assertRaises((AssertionError,KeyError)):
                 evidence.validate(data)
 
+    def test_admitted_semantic_mutants_fail_the_original_oracle(self):
+        data = json.loads(REPORT.with_name('admitted-mutations.json').read_text())
+        evidence.validate_mutations(data)
+        raw = evidence.expand(data)
+        self.assertEqual(evidence.expand(evidence.archive(raw)), raw)
+        self.assertEqual(len(raw['programs']), 24)
+        self.assertEqual(len(raw['runs']), 96)
+
+    def test_mutation_evidence_cannot_claim_detection_without_the_wrong_execution(self):
+        raw = evidence.expand(json.loads(REPORT.with_name('admitted-mutations.json').read_text()))
+        for defect in ('missing','admission','detected','oracle','trap','mutation','sanitizer','public'):
+            data=deepcopy(raw)
+            commands={c['label']:c for c in data['commands']}
+            if defect=='missing':
+                data['runs'].pop()
+            elif defect=='admission':
+                next(c for c in data['commands'] if c['label'].endswith('-check'))['exit_code']=1
+            elif defect=='detected':
+                data['runs'][0]['detected']=False
+            elif defect=='oracle':
+                data['runs'][0]['intended']['words'][1]=999
+            elif defect=='trap':
+                data['runs'][0]['observed']=dict(inputs=[8,1],ok=False,words=[],fault=None)
+            elif defect=='mutation':
+                data['programs'][0]['mutated_core']=data['programs'][0]['ordinary_core']
+            elif defect=='sanitizer':
+                next(c for c in data['commands'] if c['label'].endswith('-sanitized-build'))['argv'].remove('-fno-sanitize-recover=all')
+            else:
+                data['public_admission']=True
+            with self.subTest(defect=defect), self.assertRaises((AssertionError,KeyError)):
+                evidence.validate_mutations(data)
+
 
 if __name__ == '__main__':
     unittest.main()

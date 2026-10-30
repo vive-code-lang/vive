@@ -22,17 +22,21 @@ def expand(data):
     for row in result['commands']:
         if 'stdout_receipt' in row:
             row['stdout'] = fetch('stdout', row.pop('stdout_receipt'))
-    for row in result['surface']:
+    for row in result.get('surface', []):
         for key in ('source', 'api', 'mappings'):
+            row[key] = fetch(key, row.pop(key + '_receipt'))
+    for row in result.get('programs', []):
+        for key in ('source', 'ordinary_core', 'mutated_core', 'mappings'):
             row[key] = fetch(key, row.pop(key + '_receipt'))
     return result
 
 
 def archive(data):
-    validate(data)
+    (validate_mutations if data['route'] == 'admitted-structured-word-mutations-v1' else validate)(data)
     result = deepcopy(data)
     result['format'] = 'structured-word-receipts-v1'
-    pools = result['receipt_pools'] = {name: [] for name in ('stdout', 'source', 'api', 'mappings')}
+    pools = result['receipt_pools'] = {name: [] for name in
+        ('stdout', 'source', 'api', 'mappings', 'ordinary_core', 'mutated_core')}
     def intern(name, value):
         if value not in pools[name]:
             pools[name].append(value)
@@ -40,8 +44,11 @@ def archive(data):
     for row in result['commands']:
         if 'stdout' in row:
             row['stdout_receipt'] = intern('stdout', row.pop('stdout'))
-    for row in result['surface']:
+    for row in result.get('surface', []):
         for key in ('source', 'api', 'mappings'):
+            row[key + '_receipt'] = intern(key, row.pop(key))
+    for row in result.get('programs', []):
+        for key in ('source', 'ordinary_core', 'mutated_core', 'mappings'):
             row[key + '_receipt'] = intern(key, row.pop(key))
     assert expand(result) == data
     return result
@@ -141,3 +148,69 @@ def validate(data):
     assert set(runs) == wanted_runs and set(commands) == wanted_commands
     assert set(captured) == {'-'.join(s) for s in subjects if s[1] != 'core'}
     assert data['reference_observations'] == 160 and data['native_observations'] == 480
+
+
+def validate_mutations(data):
+    from .mutations import MUTANTS, mutate
+    data = expand(data)
+    assert data['status'] == 'passed' and data['source_dirty'] is False
+    assert data['route'] == 'admitted-structured-word-mutations-v1'
+    assert data['public_admission'] is False and data['oracle_freeze'] == '58534d0b'
+    for key in ('source_revision', 'core_tools_built_from'):
+        assert re.fullmatch('[0-9a-f]{40}', data[key])
+    literals = json.loads((HERE/'cases.json').read_text())['cases']
+    expected_wrong = {
+        'swap-second-and-third-fields': [1,8,10,9],
+        'map-Core-refusal-to-source-Ok': [1,0,0,0],
+        'skip-ignored-third-field-guard': [0,9],
+        'reuse-first-call-outputs-on-refusal': [1,8,9,10],
+    }
+    commands = {row['label']:row for row in data['commands']}
+    assert len(commands) == len(data['commands'])
+    for row in commands.values():
+        assert row['exit_code'] == 0 and not row['stderr'] and 'outcome' not in row
+    assert commands['declarations']['argv'] == [
+        '$VIVE_ROOT/core/.lake/build/bin/declarations',PREFIX+'provider.vive']
+    programs = {row['subject']:row for row in data['programs']}
+    assert len(programs) == len(data['programs'])
+    runs = {(row['subject'],row['receiver'],row.get('mode','reference')):row for row in data['runs']}
+    assert len(runs) == len(data['runs'])
+    wanted_programs,wanted_runs,wanted_commands = set(),set(),{'declarations'}
+    for storage in ('ordinary','temporary','lazy'):
+        for strategy in ('inline','shared'):
+            for kind,(entry,inputs) in MUTANTS.items():
+                label=storage+'-'+strategy+'-'+kind
+                wanted_programs.add(label)
+                program=programs[label]
+                assert (program['storage'],program['strategy'],program['entry'],program['mutation']) == (storage,strategy,entry,kind)
+                assert program['source'] == (HERE/'program.vive').read_text() and program['mappings']
+                assert program['mutated_core'] == mutate(program['ordinary_core'],kind)
+                path='$RUNS/'+label+'/program.vive'
+                assert commands[label+'-check']['argv'] == ['$VIVE_ROOT/core/.lake/build/bin/vive','check',path]
+                assert commands[label+'-reference']['argv'] == ['$LAKE','env','lean','--run',
+                    '$VIVE_ROOT/surface/tests/results/Reference.lean',path,'surface_export',','.join(map(str,inputs))]
+                assert commands[label+'-export']['argv'] == [
+                    '$VIVE_ROOT/core/.lake/build/bin/nativeC','export',path,'surface_export','vive_outcome']
+                assert commands[label+'-export']['stdout_bytes'] > 0
+                wanted_commands.update(label+suffix for suffix in ('-check','-reference','-export'))
+                case=next(c for c in literals if c['entry']==entry and c['inputs']==inputs)
+                wrong=dict(inputs=inputs,ok=True,words=expected_wrong[kind],fault=None)
+                for receiver,modes in (('reference',['reference']),('native',MODES)):
+                    for mode in modes:
+                        key=(label,receiver,mode);wanted_runs.add(key)
+                        row=runs[key]
+                        assert row['case'] == case and row['intended'] == expected(case)
+                        assert row['detected'] is True and row['observed'] == wrong != row['intended']
+                        command=label+'-reference'
+                        if receiver=='native':
+                            command=label+'-'+mode
+                            wanted_commands.update((command,command+'-build'))
+                            binary='$RUNS/'+label+'/'+mode
+                            assert commands[command]['argv'] == [binary,*map(str,inputs)]
+                            width=2 if entry=='ignore' else 4
+                            assert commands[command+'-build']['argv'] == ['clang-18','-std=c11',*MODES[mode],
+                                '-DINPUTS='+str(len(inputs)),'-DOUTPUTS='+str(width),'-I','$VIVE_ROOT/core/runtime',
+                                '$RUNS/'+label+'/generated.c',PREFIX+'observer.c','-o',binary]
+                        assert json.loads(commands[command]['stdout']) == row['observed']
+    assert set(programs)==wanted_programs and set(runs)==wanted_runs and set(commands)==wanted_commands
+    assert data['reference_observations']==24 and data['native_observations']==72

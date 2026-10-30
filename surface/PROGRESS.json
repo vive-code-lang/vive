@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "structured-word-runtime-qualified",
-    "summary": "Internal structured-word runtime qualified at ac184c72/tools8341a339:160 Reference/480 native observations across all storage/call forms and independent Core controls. Complete receipts retained; admitted mutations next. Original AV1 tape/callers/media received privately but not replayed. Normal prototype and byte-view admission unchanged.",
+    "status": "structured-word-runtime-and-mutations-qualified",
+    "summary": "Internal word-only connector:160 Reference/480 native ordinary observations and24/72 admitted mutations; all storage/call forms, complete independent receipts. Normal prototypes and byte views remain closed. Original AV1 header and packet corpus received privately, awaiting local replay.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -306,7 +306,7 @@
       "docs/research/borrowed-byte-calls.md"
     ],
     "next": [
-      "Run admitted field-order/refusal/ignored-guard/stale-output mutations against the frozen oracle.",
+      "Freeze the byte-view lifetime and independent header/window controls, then build the bounded internal AV1 receiver.",
       "Agree a read-only byte/window contract, then replay the original AV1 header/packet receivers.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -3132,13 +3132,13 @@
     "source_profile": "No new multiword/byte-view binding or packet-loop admission yet"
   },
   "structured_word_calls": {
-    "status": "internal-runtime-qualified-mutations-pending",
+    "status": "internal-runtime-and-mutations-qualified",
     "flag": "CoreLibrary(experimental_word_outcomes=True)",
     "freeze": "58534d0b",
     "plan": "surface/tests/libraries/multi-output/PLAN.md",
     "histories": 25,
     "focused_groups": 7,
-    "full_units": 840,
+    "full_units": 846,
     "normal_gate": "unchanged-rejected",
     "limits": "Only the three-success/zero-refusal shape is runtime qualified; other arities have plan tests only. Normal prototypes and borrowed byte gate remain closed. No native proof or token/deployment result.",
     "qualification": "docs/research/results/structured-word-calls/qualification.json",
@@ -3146,6 +3146,10 @@
     "core_tools": "8341a339",
     "reference_observations": 160,
     "native_observations": 480,
-    "evidence_groups": 3
+    "evidence_groups": 5,
+    "mutation_source": "a73a9e57",
+    "mutations": "docs/research/results/structured-word-calls/admitted-mutations.json",
+    "mutation_reference": 24,
+    "mutation_native": 72
   }
 }

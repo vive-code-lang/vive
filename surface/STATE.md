@@ -34,8 +34,10 @@ The internal word-only multi-output prototype is implemented behind
 focused groups and 840 total units pass. Actual source `ac184c72` with Core tools
 `8341a339` passes 160 Reference / 480 native observations, including the independent
 manual Core control, both call strategies and all three storage forms. Complete
-receipts and three corruption/round-trip test groups are retained. Admitted
-semantic mutations are next, before
+receipts are retained. All four admitted semantic mutations at `a73a9e57` are
+detected in 24 Reference / 72 native observations, including missing ignored-field
+guards and stale outputs after refusal. Five evidence/corruption groups pass.
+Continue with
 the byte-view/window contract and actual packet loop. Normal named-outcome Core prototypes remain rejected, and borrowed byte arguments
 remain unimplemented.
 The exact portable 4,381-header tape, packet-loop caller, 18 media inputs and two
