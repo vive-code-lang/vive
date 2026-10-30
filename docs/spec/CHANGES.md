@@ -8,6 +8,8 @@ Core storage can now lend two disjoint mutable ranges of a buffer or a live chil
 
 The library also validates an owning byte vector in place. Success transfers the allocation to a string. Malformed UTF-8 returns that vector together with the valid prefix and error length. Truncate, pop and clear keep the same capacity; a live view prevents the owner from being edited. These procedures use the existing private-record, synchronous-borrow and ordinary-refusal rules. [Library source](../../core/std/utf8.vive) · [Ownership and byte-validation evidence](../../core/bench/utf8-owned-bytes/README.md) The same private string now appends a type-checked Unicode scalar or a view borrowed from an independent string. The destination secures capacity before publishing the appended bytes. [Scalar and copied-window checks](../../core/bench/utf8-mutate/README.md)
 
+An owning byte vector reserves word storage without initializing spare slots. The buffer tracks which words are live. A truncate can retain initialized words for reuse. A subsequent append overwrites that suffix before extending into spare capacity. Checked ranges and bit-vector proofs cover the two portions.
+
 ## 0.1-draft.70 - contract revision 72
 
 The standard library uses existing Core resource, storage, method and call rules for mutable deque and slice visitors, clone into a borrowed range, policy-based hashing and vector splicing. Chunk endpoint widths are runtime words. Splice takes a finite replacement vector. A clone visitor can read a checked sibling or a separate owner while it edits the destination. A read of an overlapping child or of the whole backing still prevents that edit. These procedures use the recorded Core/Surface interface.
