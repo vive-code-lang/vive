@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ec25cfa72c76d78bf5d9f5e8517e93a2b370c6c6",
+  "reviewed_commit": "537ac0a984a8488d86e85f1d23cf4baa402b0dfe",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1949,7 +1949,22 @@
     },
     {
       "path": "core/Vive/Values/StridePhaseBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/AdmissionInstances.lean"
+    },
+    {
+      "path": "core/Vive/Values/Disposal/Admission.lean"
+    },
+    {
+      "path": "core/Vive/Values/Disposal/SourceAdmission.lean"
+    },
+    {
+      "path": "core/bench/static-methods/check.py"
+    },
+    {
+      "path": "core/bench/static-methods/nested-disposal.vive"
     }
   ],
-  "review_reason": "Review the Rust-only separated-cursor selection, scalar fallbacks and exact cursor/count/endpoint exits, with kernel-proved mask and finite-word lemmas. Public admission, custody, ABI and C78 remain unchanged; Surface stays compatible and generated Rust/host refinement remains a separate trust boundary."
+  "review_reason": "Connect actual source acceptance to the prepared disposal/parallel safety image and selected local resource exclusions, retaining explicit method/declaration/slot/type/scan premises. Register the nested-resource receiver. C78 and Surface admission remain compatible; CallHistory composition and native/foreign cleanup remain separate."
 }
