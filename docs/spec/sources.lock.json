@@ -1580,6 +1580,30 @@
     },
     {
       "path": "core/bench/byte-map/native.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ascii_region.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ascii_regions.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ascii_words.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ascii_words.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_ascii_words.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/profile_ascii.py"
+    },
+    {
+      "path": "core/spec/examples/utf8-ascii-whitespace.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ascii-words-wrong-owner.vive"
     }
   ],
   "review_reason": "Review proof-only scalar demand paths at a successful fixed point, preserving declared represented-path hypotheses and separate fuel/elaboration/native limits; no executable or Surface admission change."

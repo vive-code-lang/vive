@@ -129,3 +129,9 @@ On `cb180d953` with the normal `bb4a5909` issuer, all 75 split and 18 match trac
 These are guest instruction counts for the marked traversal. The longest rise across the 75 split cases was 15 instructions. The Rust receiver matched 52,620 ordinary and 7,513 allocation-denial split histories, with 391 full Reference frames. The match receiver matched 18,292 ordinary and 2,871 denial histories, with 139 Reference frames. [Split receiver](check_split_iter.py) · [Match receiver](check_matches.py)
 
 The normal compiler built at public `6f7c5f4a` reproduced all 93 marked rows on `cad4421b4`. Every arm returned the same complete frame and instruction count as its earlier run. It also repeated all 60,133 split histories, 21,163 match histories, and the checked split-item lifetime case.
+
+## ASCII words and trimming
+
+The Rust 1.88 corpus compares each selected range and its bytes after forward, reverse and alternating reads. The cursor caches an aligned eight-byte whitespace mask separately at each end. The search clips its results to the original subrange, including positions inside an already cached word. The lane lemma in `WordWindow.lean` derives five-byte membership from the existing equality-mask proof.
+
+On source `89848ed18` and normal issuer `a445d76ae`, the 64 KiB all-space forward case used 622,781 guest instructions, down from 1,441,829 in the scalar implementation. Rust used 1,638,445. The 8 KiB dense case used 522,407, versus 434,235 scalar and 225,350 Rust. Unicode forward traversal used 238,526, versus 282,779 scalar and 114,646 Rust. These counts cover the marked traversal or trimming operation. The program verifies the full output separately. [Vive fixture](ascii_region.vive) · [Rust control](ascii_regions.rs) · [Lane proof](WordWindow.lean)
