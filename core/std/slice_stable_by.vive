@@ -739,28 +739,9 @@ ready:
   return ok
 end
 
+bind cached_order_plan<word> cached_word_plan
+
 proc slice_sort_by_cached_word_key<P,T> in child:mutslice<T> policy:ref<P> ok = err =
-  locals data:slice<T> n:word complete:word pending:KeyValue<word,CacheUnit> keys:Vector<KeyValue<word,CacheUnit>> plan:CachedPlan
-  slice.len n child
-  le n 1 -> done open
-open:
-  slice.view data child ?
-  buffer.init keys n else close_view
-  call cache_project_all<P,T,word> data policy keys n complete pending else unplaced
-  drop data
-  eq complete 1 else release_keys
-  call cached_word_plan keys plan else release_keys
-  drop keys
-  call apply_cached_plan<T> child plan ?
-done:
+  call slice_sort_by_cached_key<P,T,word> child policy ?
   return ok
-unplaced:
-  drop pending
-  drop keys
-close_view:
-  drop data
-  return err
-release_keys:
-  drop keys
-  return err
 end
