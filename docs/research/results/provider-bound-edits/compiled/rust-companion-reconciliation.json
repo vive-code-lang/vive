@@ -1,0 +1,112 @@
+{
+  "status": "passed",
+  "source_and_tools": "7e4c1843c79046ae8c013a2ef65227fe785211d1",
+  "original_qualification": "2ff9ccb29a08845bc88cd768e491eed3b8800f2d",
+  "admissions": 20,
+  "identical_c_exports": 14,
+  "rows": [
+    {
+      "source": "compiled-pure/original-inline.vive",
+      "c_bytes": 4097,
+      "identical": true
+    },
+    {
+      "source": "compiled-pure/original-shared.vive",
+      "c_bytes": 4334,
+      "identical": true
+    },
+    {
+      "source": "compiled-pure/helper-inline.vive",
+      "c_bytes": 4213,
+      "identical": true
+    },
+    {
+      "source": "compiled-pure/helper-shared.vive",
+      "c_bytes": 4448,
+      "identical": true
+    },
+    {
+      "source": "compiled-pure/resource-inline.vive",
+      "c_bytes": 6488,
+      "identical": true
+    },
+    {
+      "source": "compiled-pure/resource-shared.vive",
+      "c_bytes": 6698,
+      "identical": true
+    },
+    {
+      "source": "compiled-physical/native/original-inline.vive",
+      "c_bytes": 7771,
+      "identical": true
+    },
+    {
+      "source": "compiled-physical/native/original-shared.vive",
+      "c_bytes": 7969,
+      "identical": true
+    },
+    {
+      "source": "compiled-physical/native/helper-inline.vive",
+      "c_bytes": 7771,
+      "identical": true
+    },
+    {
+      "source": "compiled-physical/native/helper-shared.vive",
+      "c_bytes": 7969,
+      "identical": true
+    },
+    {
+      "source": "compiled-physical/native/resource-inline.vive",
+      "c_bytes": 9479,
+      "identical": true
+    },
+    {
+      "source": "compiled-physical/native/resource-shared.vive",
+      "c_bytes": 9649,
+      "identical": true
+    },
+    {
+      "source": "compiled-matched/ticket/emitted.vive",
+      "c_bytes": 4449,
+      "identical": true
+    },
+    {
+      "source": "compiled-matched/file/emitted.vive",
+      "c_bytes": 7968,
+      "identical": true
+    },
+    {
+      "source": "compiled-physical/scripted/original-inline.vive",
+      "admitted": true,
+      "c_exported": false
+    },
+    {
+      "source": "compiled-physical/scripted/original-shared.vive",
+      "admitted": true,
+      "c_exported": false
+    },
+    {
+      "source": "compiled-physical/scripted/helper-inline.vive",
+      "admitted": true,
+      "c_exported": false
+    },
+    {
+      "source": "compiled-physical/scripted/helper-shared.vive",
+      "admitted": true,
+      "c_exported": false
+    },
+    {
+      "source": "compiled-physical/scripted/resource-inline.vive",
+      "admitted": true,
+      "c_exported": false
+    },
+    {
+      "source": "compiled-physical/scripted/resource-shared.vive",
+      "admitted": true,
+      "c_exported": false
+    }
+  ],
+  "native_reexecuted": false,
+  "scope": "Review/rebuild after optional Rust companion host refactor. Exact prior C exports retained; historical runtime pins unchanged.",
+  "receiver_note": "Initial private receiver glob also selected Surface client.vive; corrected to the frozen Core stage/strategy list before retaining this report."
+}

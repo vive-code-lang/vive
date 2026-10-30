@@ -1,0 +1,16 @@
+{
+  "before": {
+    "source_and_tools": "f6d33b76dc40e813a66fa8d11d2948b9dbd874ba",
+    "path": "$VIVE_ROOT/core/.lake/build/bin/declarations",
+    "bytes": 30603472,
+    "size": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n25604734\t  57360\t 222529\t25884623\t18af7cf\t$VIVE_ROOT/core/.lake/build/bin/declarations\n",
+    "scope": "Existing native declaration tool before proposed snapshot flags. Plain executable bytes; no complete dependency, compressed package or application deployment claim."
+  },
+  "after": {
+    "source_and_tools": "2ff9ccb29a08845bc88cd768e491eed3b8800f2d",
+    "bytes": 30637512,
+    "size": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n25636142\t  57360\t 222593\t25916095\t18b72bf\t$VIVE_ROOT/core/.lake/build/bin/declarations\n"
+  },
+  "delta_bytes": 34040,
+  "scope": "Existing developer executable only; no complete dependency or application deployment claim."
+}

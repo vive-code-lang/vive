@@ -114,3 +114,8 @@ binary or a Python import resolver. This remains a coordinated proposal. Keep
 the earlier first-build/disk tradeoffs visible, and compare on one matching
 source/tool base before selecting it. The optional Opus consultation timed out
 without a result and supplies no review evidence.
+
+The [next compiled snapshot experiment](COMPILED.md#qualified-warm-result) is
+now qualified: about 2.40× lower warm workflow time with matched artifacts and
+explicit first-build/disk limits. It extends the existing compiled query option;
+the interpreted and full checked defaults remain.

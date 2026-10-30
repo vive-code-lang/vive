@@ -77,7 +77,7 @@ class ProviderSnapshots(unittest.TestCase):
             with self.assertRaises(EditError) as caught:
                 before.require_current(lake='pinned-lake')
             self.assertEqual(caught.exception.code, 'E_STALE')
-            capture.assert_called_once_with(self.path, lake='pinned-lake')
+            capture.assert_called_once_with(self.path, lake='pinned-lake', engine='interpreted')
 
     def test_refresh_failure_never_runs_snapshot_script(self):
         failed = subprocess.CompletedProcess([], 1, '', 'fresh build failed')
@@ -95,7 +95,7 @@ class ProviderSnapshots(unittest.TestCase):
             snapshot.decode(self.path, envelope)
         with patch.object(snapshot, 'capture_sources', return_value=closure) as read:
             self.assertIs(self.decode().require_current(mode='sources', lake='pinned'), closure)
-            read.assert_called_once_with(self.path, lake='pinned')
+            read.assert_called_once_with(self.path, lake='pinned', engine='interpreted')
 
     def test_source_only_recheck_rejects_retargeted_closure(self):
         before = self.decode()
@@ -141,6 +141,32 @@ class ProviderSnapshots(unittest.TestCase):
                     with self.assertRaises(EditError) as error:
                         before.require_current(mode=mode)
                     self.assertEqual(error.exception.code, 'E_STALE')
+
+    def test_compiled_shapes_decode_the_same_complete_envelopes(self):
+        for function, shape in ((snapshot.capture, 'snapshot'), (snapshot.capture_sources, 'sources')):
+            with self.subTest(shape=shape), patch.object(snapshot, '_run_query', return_value=self.envelope) as run:
+                result = function(self.path, lake='pinned', engine='compiled')
+                self.assertEqual(result.revision, self.decode().revision)
+                run.assert_called_once_with(self.path.absolute(), lake='pinned', engine='compiled', projection=shape)
+                self.assertEqual(hasattr(result, 'interface'), shape == 'snapshot')
+
+    def test_compiled_missing_or_old_envelopes_never_fall_back(self):
+        replies = [{}, {'procedures': [], 'nominals': []}, {**self.envelope, 'version': 0}]
+        for reply in replies:
+            with self.subTest(reply=reply), patch.object(snapshot, '_run_query', return_value=reply) as run:
+                with self.assertRaises(ValueError): snapshot.capture(self.path, engine='compiled')
+                self.assertEqual(run.call_count, 1)
+        for function in (snapshot.capture, snapshot.capture_sources):
+            with patch.object(snapshot, '_run_query') as run:
+                with self.assertRaises(ValueError): function(self.path, engine='fallback')
+                run.assert_not_called()
+
+    def test_compiled_engine_survives_source_only_final_recheck(self):
+        before = self.decode()
+        only = snapshot.decode_sources(self.path, self.envelope)
+        with patch.object(snapshot, 'capture_sources', return_value=only) as read:
+            self.assertIs(before.require_current(mode='sources', engine='compiled', lake='pinned'), only)
+            read.assert_called_once_with(self.path, lake='pinned', engine='compiled')
 
 
 if __name__ == '__main__':

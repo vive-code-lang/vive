@@ -21,12 +21,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lake', required=True, type=Path)
     parser.add_argument('--artifacts', required=True, type=Path)
+    parser.add_argument('--core-query', choices=('interpreted', 'compiled'), default='interpreted')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     for file in (HERE/'fixtures').glob('*.vive'): shutil.copyfile(file, out/file.name)
     provider, source = out/'provider.vive', out/'client.vive'
     lake = args.lake.absolute()
-    report = dict(format='source-only-provider-recheck-v1', status='running',
+    report = dict(format='source-only-provider-recheck-v1', status='running', core_query=args.core_query,
         source_revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         source_dirty=bool(subprocess.check_output(['git', 'status', '--porcelain', '--',
             'core', 'surface/tools', 'surface/compiler', str(HERE)], cwd=ROOT, text=True).strip()), cases=[])
@@ -36,26 +37,26 @@ def main():
     def passed(name, **facts):
         report['cases'].append(dict(id=name, status='pass', **facts)); save()
     def stale(before):
-        try: before.require_current(mode='sources', lake=lake)
+        try: before.require_current(mode='sources', lake=lake, engine=args.core_query)
         except EditError as error: assert error.code == 'E_STALE'
         else: raise AssertionError('changed source closure accepted')
 
     save()
     try:
-        before = snapshot.capture(provider, lake=lake)
-        only = snapshot.capture_sources(provider, lake=lake)
+        before = snapshot.capture(provider, lake=lake, engine=args.core_query)
+        only = snapshot.capture_sources(provider, lake=lake, engine=args.core_query)
         assert not hasattr(only, 'interface')
         assert vars(only) == {k:v for k,v in vars(before).items() if k != 'interface'}
-        assert before.require_current(mode='sources', lake=lake) == only
+        assert before.require_current(mode='sources', lake=lake, engine=args.core_query) == only
         passed('equal-checked-source-identity', files=len(only.sources), interface_authority=False)
 
-        inspections = [resource_edit.inspect(source, 'choose', provider, lake=lake, recheck=m)
+        inspections = [resource_edit.inspect(source, 'choose', provider, lake=lake, recheck=m, core_query=args.core_query)
                        for m in ('checked', 'sources')]
         assert inspections[0] == inspections[1]
         original = source.read_bytes(); replies = []
         for mode in ('checked', 'sources'):
             replies.append(resource_edit.apply(source, 'choose', inspections[0]['revision'],
-                '{ return Seed(3); }', provider, lake=lake, recheck=mode))
+                '{ return Seed(3); }', provider, lake=lake, recheck=mode, core_query=args.core_query))
             assert source.read_bytes() == original.replace(b'{ return seed; }', b'{ return Seed(3); }')
             source.write_bytes(original)
         assert replies[0] == replies[1]
@@ -69,10 +70,10 @@ def main():
 
         leaf = out/'number.vive'; saved = leaf.read_bytes()
         leaf.write_bytes(saved.replace(b'set value 7', b'drop missing'))
-        invalid = snapshot.capture_sources(provider, lake=lake)
+        invalid = snapshot.capture_sources(provider, lake=lake, engine=args.core_query)
         assert not hasattr(invalid, 'interface') and invalid.revision != before.revision
         stale(before)
-        try: snapshot.capture(provider, lake=lake)
+        try: snapshot.capture(provider, lake=lake, engine=args.core_query)
         except CoreSourceRejected: pass
         else: raise AssertionError('invalid program gained checked authority')
         leaf.write_bytes(saved)
@@ -81,7 +82,7 @@ def main():
         left, right = out/'left.vive', out/'right.vive'
         left.write_bytes(saved); right.write_bytes(saved)
         leaf.unlink(); leaf.symlink_to(left.name)
-        linked = snapshot.capture(provider, lake=lake)
+        linked = snapshot.capture(provider, lake=lake, engine=args.core_query)
         leaf.unlink(); leaf.symlink_to(right.name)
         linked.check_bytes(); stale(linked)
         leaf.unlink(); leaf.write_bytes(saved)
@@ -93,19 +94,19 @@ def main():
             leaf.write_bytes(saved+b'\n# post-read change\n')
             return result
         with patch.object(snapshot, '_run_query', changed_after_read):
-            try: snapshot.capture_sources(provider, lake=lake)
+            try: snapshot.capture_sources(provider, lake=lake, engine=args.core_query)
             except EditError as error: assert error.code == 'E_STALE'
             else: raise AssertionError('post-read mutation accepted')
         leaf.write_bytes(saved)
         passed('post-loader-source-mutation', stale_rejected=True)
 
         leaf.write_bytes(saved.replace(b'\n', b'\r\n'))
-        checked, only = snapshot.capture(provider, lake=lake), snapshot.capture_sources(provider, lake=lake)
+        checked, only = snapshot.capture(provider, lake=lake, engine=args.core_query), snapshot.capture_sources(provider, lake=lake, engine=args.core_query)
         assert checked.revision == only.revision != before.revision
         assert dict(only.sources)[str(leaf)] == leaf.read_bytes().decode()
         passed('crlf-exact-bytes', checked_and_loader_identity_equal=True)
         leaf.unlink()
-        try: snapshot.capture_sources(provider, lake=lake)
+        try: snapshot.capture_sources(provider, lake=lake, engine=args.core_query)
         except RuntimeError: pass
         else: raise AssertionError('missing source accepted')
         leaf.write_bytes(saved)

@@ -14,8 +14,11 @@ def validate(data):
     for key in ('source_revision', 'core_tools_built_from'):
         assert re.fullmatch('[0-9a-f]{40}', data[key])
     compare = data.get('compare_rechecks', False)
-    keys = [f'{name}-{mode}' for name in ('ticket', 'file') for mode in ('checked', 'sources')] \
-        if compare else ['ticket', 'file']
+    engines = data.get('compare_engines', False)
+    assert not (compare and engines)
+    variants = ('interpreted', 'compiled') if engines else ('checked', 'sources')
+    keys = [f'{name}-{mode}' for name in ('ticket', 'file') for mode in variants] \
+        if compare or engines else ['ticket', 'file']
     assert list(data['commands']) == keys
     assert set(data['payloads']) == set(data['summary']) == set(data['output_sizes']) == set(keys)
     assert [r['id'] for r in data['preflight']] == keys
@@ -38,9 +41,12 @@ def validate(data):
             assert all(c['wall_ns'] > 0 and c['cpu_seconds'] > 0 for c in captures)
             assert phases['editor_wall_ns'] == phases['other_editor_wall_ns']+sum(c['wall_ns'] for c in captures)
             assert phases['other_editor_wall_ns'] > 0
-            if compare:
-                mode = key.rsplit('-', 1)[1]
+            if compare or engines:
+                mode = 'checked' if engines else key.rsplit('-', 1)[1]
                 assert [c['kind'] for c in captures] == ['checked', mode, 'checked', mode]
+                if engines:
+                    engine = key.rsplit('-', 1)[1]
+                    assert all(c['engine'] == engine for c in captures)
         summary = {k:statistics.median(r[k] for r in rows) for k in
                    ('elapsed_ns', 'child_cpu_seconds', 'max_stage_rss_kib')}
         summary['stage_medians_ns'] = {s:statistics.median(
@@ -65,11 +71,12 @@ def validate(data):
             counts['total_disclosed'] = counts['exchange_subtotal']+counts['source_subtotal']
             assert counts == payload['counts'][codec]
         assert payload['bytes'] == {k:sum(len(s.encode()) for s in strings) for k,strings in payload['parts'].items()}
-    if compare:
-        assert data['recheck_public_replies_and_context_equal'] is True
+    if compare or engines:
+        marker = 'query_engine' if engines else 'recheck'
+        assert data[marker+'_public_replies_and_context_equal'] is True
         for name in ('ticket', 'file'):
-            sides = [data['payloads'][name+'-'+m]['parts'] for m in ('checked', 'sources')]
-            assert data['output_sizes'][name+'-checked'] == data['output_sizes'][name+'-sources']
+            sides = [data['payloads'][name+'-'+m]['parts'] for m in variants]
+            assert data['output_sizes'][name+'-'+variants[0]] == data['output_sizes'][name+'-'+variants[1]]
             for field in ('replies', 'surface_source', 'provider_source', 'foreign_test_adapter'):
                 assert sides[0][field] == sides[1][field]
 
