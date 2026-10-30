@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a9e2979b997ab55418113f52a8720765966dc0a4",
+  "reviewed_commit": "98768269f20826be93140a4f859a365e8ddcdffd",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1766,7 +1766,10 @@
     },
     {
       "path": "core/spec/examples/utf8-octet-search.vive"
+    },
+    {
+      "path": "core/Vive/Values/Disposal/Unwind.lean"
     }
   ],
-  "review_reason": "Review checked original-byte storage and bounded octet search while retaining the published ordered iterator, host value and principal joined-reader records."
+  "review_reason": "Verify that the enabled disposal checker admits an implicit disposer for recorded direct drops and retained caller unwind slots. The verification module shares the actual site and inference definitions while preserving the language, native entry and host contracts."
 }
