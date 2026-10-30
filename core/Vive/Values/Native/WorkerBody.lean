@@ -528,10 +528,9 @@ private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFol
 private def Emitter.residentBody? (e : Emitter) (p : Checked) (prototype : String) :
     Result (Option String) := do
   unless p.residentEdits.contains e.proc.decl.name && !e.faulty.contains e.proc.decl.name do return none
-  let some (target, args) := e.proc.code.findSome? fun
+  let some (target, args) := e.proc.code.findSome? (fun
     | .step (.call name _ args []) _ _ => some (name, args)
-    | _ => none
-    | return none
+    | _ => none) | return none
   let _ :: extra := args | return none
   let .buf elem ← e.typeAt 0 | return none
   let root := e.place 0
