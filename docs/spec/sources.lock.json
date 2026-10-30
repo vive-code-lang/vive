@@ -1367,6 +1367,12 @@
     },
     {
       "path": "core/bench/utf8-owned-bytes/PackedUtf8.lean"
+    },
+    {
+      "path": "core/std/utf8_scalar.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/PackedCopy.lean"
     }
   ],
   "review_reason": "Review the owning byte vector and UTF-8 transfer, bounds, active view exclusion, and packed validation proof under the existing private-record and ordinary-refusal rules."
