@@ -37,7 +37,7 @@ def validate_scalar(data):
     assert data['source_revision']==data['core_tools_built_from']
     freeze='2a430402' if suite=='result-alias' else '436628b4' if suite=='lazy-locals' else 'e80a1b94' if suite=='loops' else 'retained-preimplementation-singleton-corpus' if suite=='singletons' else 'a1f42e43'
     assert data['oracle_freeze']==freeze
-    assert data['emitter'] in ('baseline','temporary','lazy')
+    assert data['emitter'] in ('baseline','temporary','lazy','terminal')
     assert data['reference_observations']==2*len(cases['cases'])
     assert data['native_observations']==6*len(cases['cases'])
     rows=receipts(data)
@@ -56,6 +56,7 @@ def validate_scalar(data):
                 value=json.loads(emitted['stdout'])
                 assert value['temporary_outputs'] and value['source_admission']=='normal'
                 assert bool(value.get('lazy_locals'))==(data['emitter']=='lazy')
+                assert bool(value.get('omit_scratch_drops'))==(data['emitter']=='terminal')
             assert argv[argv.index('--entry')+1]==entry and argv[argv.index('--calls')+1]==strategy
             assert rows[label+'-admit']['argv'][:2]==['$VIVE_ROOT/core/.lake/build/bin/vive','check']
             ref=rows[label+'-reference']
