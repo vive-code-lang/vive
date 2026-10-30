@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.69 - contract revision 71
+
+Core storage can split a checked mutable child again with the existing `split.call` form. Both descendants stay within the parent. A cut outside the parent refuses before callback entry. A live shared view still prevents a mutable call on the same backing. Surface scalar-0 retains its current grammar. [Core rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Owning endpoint examples](../../core/bench/typed-slice-loans/lexical/end_exchanges.vive)
+
 ## 0.1-draft.68 - contract revision 70
 
 A Core storage callback can lend one mutable child’s initialized range to an ordinary shared-slice helper with `slice.view dst child`. The loan belongs to the backing buffer. End the view and its derived references before writing to either child. Existing callers keep their source and ABI. The Surface scalar connector keeps its current grammar. [Core storage rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Positive example](../../core/spec/examples/storage-mutable-child-view.vive)

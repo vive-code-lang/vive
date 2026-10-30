@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7f1edb362f24fc654aa6bbd1a6e4de3dcc3df68d",
+  "reviewed_commit": "35f1470c6bdc9390c2fb90eb21cd022860fb2392",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1205,7 +1205,22 @@
     },
     {
       "path": "core/Vive/Values/ScalarInputs/Preservation.lean"
+    },
+    {
+      "path": "core/spec/examples/storage-nested-split.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-nested-live-view.vive"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/nested_alias.vive"
+    },
+    {
+      "path": "core/std/slice_rotate.vive"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/end_exchanges.vive"
     }
   ],
-  "review_reason": "Reviewed the scoped child read-view lowering, root-backed loan lifetime, callback boundary and unchanged Surface scalar profile on the joined compiler and library source."
+  "review_reason": "Reviewed child-relative split lowering, bounded word arithmetic, premature mutable reborrow and repeated-child rejection, and the checked endpoint exchange of original owning residents."
 }
