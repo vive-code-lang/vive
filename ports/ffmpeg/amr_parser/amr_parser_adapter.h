@@ -7,10 +7,11 @@
 #include <vive_amr_parser.h>
 #endif
 
+enum { AMR_NEXT = 0, AMR_DURATION = 8, AMR_BIT_RATE = 16, AMR_STATE_SIZE = 56 };
+
 typedef struct AMRParseContext {
     ParseContext pc;
-    uint64_t cumulated_size, block_count;
-    uint64_t current_channel, carry;
+    uint8_t state[AMR_STATE_SIZE];
 } AMRParseContext;
 
 static int amr_parse(AVCodecParserContext *s1, AVCodecContext *avctx,
@@ -20,7 +21,7 @@ static int amr_parse(AVCodecParserContext *s1, AVCodecContext *avctx,
     AMRParseContext *s = s1->priv_data;
     const int complete = s1->flags & PARSER_FLAG_COMPLETE_FRAMES;
     const int wide = avctx->codec_id == AV_CODEC_ID_AMR_WB;
-    uint64_t next, duration, rate;
+    int next;
 
     *poutbuf_size = 0;
     *poutbuf = NULL;
@@ -28,20 +29,17 @@ static int amr_parse(AVCodecParserContext *s1, AVCodecContext *avctx,
         av_channel_layout_uninit(&avctx->ch_layout);
         avctx->ch_layout = (AVChannelLayout)AV_CHANNEL_LAYOUT_MONO;
     }
-    if (!vive_amr_frame_plan(buf, buf_size, wide, avctx->ch_layout.nb_channels,
-                             s->current_channel, s->carry, complete, (int64_t)END_NOT_FOUND,
-                             &next, &s->current_channel, &s->carry, &duration))
+    if (!vive_amr_packet(buf, buf_size, wide, avctx->ch_layout.nb_channels, complete,
+                         (int64_t)END_NOT_FOUND, avctx->bit_rate, s->state, sizeof(s->state)))
         return buf_size;
+    next = (int)AV_RL64(s->state + AMR_NEXT);
     if (!complete) {
-        if ((int)next != END_NOT_FOUND &&
-            vive_amr_running_rate(next, s->cumulated_size, s->block_count,
-                                  &s->cumulated_size, &s->block_count, &rate))
-            avctx->bit_rate = rate;
-        if (ff_combine_frame(&s->pc, (int)next, &buf, &buf_size) < 0)
+        avctx->bit_rate = AV_RL64(s->state + AMR_BIT_RATE);
+        if (ff_combine_frame(&s->pc, next, &buf, &buf_size) < 0)
             return buf_size;
     }
-    s1->duration = duration;
+    s1->duration = AV_RL64(s->state + AMR_DURATION);
     *poutbuf = buf;
     *poutbuf_size = buf_size;
-    return (int)next;
+    return next;
 }

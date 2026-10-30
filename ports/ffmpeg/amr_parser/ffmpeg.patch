@@ -15,7 +15,7 @@
 @@ -7379,4 +7381,6 @@
  enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
  enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
-+enabled libvive_amr_parser && { require libvive_amr_parser vive_amr_parser.h vive_amr_frame_plan -lvive_amr_parser;
++enabled libvive_amr_parser && { require libvive_amr_parser vive_amr_parser.h vive_amr_packet -lvive_amr_parser;
 +    avcodec_extralibs="$avcodec_extralibs libvive_amr_parser_extralibs"; }
  enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
  enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&

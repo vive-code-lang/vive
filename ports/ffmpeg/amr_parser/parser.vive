@@ -5,7 +5,7 @@ import ../amr/frames.vive
 
 # Carry is zero before a new channel. Otherwise it is one plus the number
 # of bytes still needed, including the zero-byte carry at an exact boundary.
-proc amr_frame_plan in src:bytes wide:word channels:word start:word saved:word complete:word missing:word next?:word channel?:word carry?:word duration?:word ok = next channel carry duration err =
+private proc amr_frame_plan in src:bytes wide:word channels:word start:word saved:word complete:word missing:word next?:word channel?:word carry?:word duration?:word ok = next channel carry duration err =
   locals n:word at:word width:word toc:word mode:word base:word quotient:word cursor:word remaining:word offset:word
   bytes.len n src
   set cursor start
@@ -63,7 +63,7 @@ done:
   return ok
 end
 
-proc amr_running_rate in size:word total:word count:word sum?:word blocks?:word rate?:word ok = sum blocks rate err =
+private proc amr_running_rate in size:word total:word count:word sum?:word blocks?:word rate?:word ok = sum blocks rate err =
   locals room:word bytes:word frames:word average:word remainder:word
   sub room 0xffffffffffffffff size
   lt total room else full
@@ -75,5 +75,35 @@ proc amr_running_rate in size:word total:word count:word sum?:word blocks?:word 
   set blocks frames
   return ok
 full:
+  return err
+end
+
+# The first three little-endian words return the offset, duration and bitrate.
+# The remaining four belong to Vive: channel, carry, accumulated bytes, frames.
+proc amr_packet in src:bytes wide:word channels:word complete:word missing:word rate:word state:mutbytes ok = err =
+  locals capacity:word cursor:word saved:word next:word channel:word carry:word duration:word total:word count:word sum:word blocks:word updated:word
+  bytes.len capacity state
+  le 56 capacity else short
+  bytes.read cursor state 24 u64le ?
+  bytes.read saved state 32 u64le ?
+  call amr_frame_plan src wide channels cursor saved complete missing next channel carry duration ?
+  eq complete 0 else write
+  eq next missing -> write update
+update:
+  bytes.read total state 40 u64le ?
+  bytes.read count state 48 u64le ?
+  call amr_running_rate next total count sum blocks updated -> changed write
+changed:
+  set rate updated
+  bytes.write state 40 u64le sum ?
+  bytes.write state 48 u64le blocks ?
+write:
+  bytes.write state 0 u64le next ?
+  bytes.write state 8 u64le duration ?
+  bytes.write state 16 u64le rate ?
+  bytes.write state 24 u64le channel ?
+  bytes.write state 32 u64le carry ?
+  return ok
+short:
   return err
 end

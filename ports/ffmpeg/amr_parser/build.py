@@ -8,7 +8,7 @@ sys.path.insert(0, str(HERE.parent))
 from amr.build import FLAGS
 from bsf import annexb_build
 
-ENTRIES = ('amr_frame_plan', 'amr_running_rate')
+ENTRIES = ('amr_packet',)
 GROUPS = {'parser.vive': ENTRIES}
 
 
