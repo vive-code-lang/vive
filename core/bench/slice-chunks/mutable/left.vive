@@ -1,4 +1,4 @@
-import visitor.vive
+import ../../../std/slice_chunks_mut.vive
 
 record ReplaceAt index:word replacement:word calls:word
 
@@ -13,4 +13,4 @@ refused:
   pack state index replacement calls
   return err
 end
-bind mutate_chunk<ReplaceAt,word> apply
+bind visit_mut_chunk<ReplaceAt,word> apply

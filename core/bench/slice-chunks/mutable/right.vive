@@ -1,4 +1,4 @@
-import visitor.vive
+import ../../../std/slice_chunks_mut.vive
 
 record ReverseChunk calls:word
 
@@ -10,4 +10,4 @@ private proc apply in part:mutslice<word> state:ReverseChunk ok = err =
   slice.reverse part ?
   return ok
 end
-bind mutate_chunk<ReverseChunk,word> apply
+bind visit_mut_chunk<ReverseChunk,word> apply

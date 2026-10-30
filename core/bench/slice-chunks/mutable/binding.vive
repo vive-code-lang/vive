@@ -2,7 +2,7 @@ import left.vive
 import right.vive
 
 private proc edit_right<P> in left:mutslice<word> right:mutslice<word> state:P ok = err =
-  call mutate_chunk<P,word> right state ?
+  call visit_mut_chunk<P,word> right state ?
   return ok
 end
 

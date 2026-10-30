@@ -1,7 +1,7 @@
-import visitor.vive
+import ../../../std/slice_chunks_mut.vive
 
 record Forged
 private proc peep in data:buffer<word> start:word count:word state:Forged ok = err =
   return ok
 end
-bind mutate_chunk<Forged,word> peep
+bind visit_mut_chunk<Forged,word> peep
