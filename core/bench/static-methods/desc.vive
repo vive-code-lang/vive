@@ -1,7 +1,7 @@
 import scan.vive
 
 private record Descending pivot:word reject:word
-private proc rank in policy:ref<Descending> previous:ref<word> item:ref<word> order?:word ok = order err =
+private proc rank in policy:ref<Descending> previous:ref<word> item:ref<word> order?:Ordering ok = order err =
   locals a:word b:word pivot:word reject:word
   ref.word a previous
   ref.word b item
@@ -11,17 +11,7 @@ ready:
   set pivot policy.pivot
   xor a a pivot
   xor b b pivot
-  eq a b -> equal otherwise
-otherwise:
-  lt a b -> smaller greater
-smaller:
-  set order 2
-  return ok
-greater:
-  set order 0
-  return ok
-equal:
-  set order 1
+  call order_words b a order ?
   return ok
 refused:
   return err

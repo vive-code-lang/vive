@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0473353f693749db00d5016f54981a09fd0615f9",
+  "reviewed_commit": "2f342e31daba3517105e5716a06c772a11ed2f4b",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1181,7 +1181,13 @@
     },
     {
       "path": "core/bench/static-methods/table.vive"
+    },
+    {
+      "path": "core/std/ordering.vive"
+    },
+    {
+      "path": "core/bench/static-methods/ordering.vive"
     }
   ],
-  "review_reason": "Reviewed concrete method selection, the retained-formal proof, nominal ownership of bindings, private declarations, returned loans, worker effects and the generic slice consumer."
+  "review_reason": "Reviewed the private Ordering result, structural and word constructors, external module boundary and migration of the slice comparator on the issued Core compiler."
 }

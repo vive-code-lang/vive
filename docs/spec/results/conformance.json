@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.66",
-  "contract_revision": 68,
+  "edition": "0.1-draft.67",
+  "contract_revision": 69,
   "passed": true,
-  "git_base": "7eb94ce887582ac04535b7cb9b6700b4bd74a476",
-  "reviewed_core_revision": "0473353f693749db00d5016f54981a09fd0615f9",
+  "git_base": "db3d1716808ec5556dbc3e2e7b2067b80fbb7f15",
+  "reviewed_core_revision": "2f342e31daba3517105e5716a06c772a11ed2f4b",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -151,7 +151,8 @@
     "core/spec/examples/recursive-stored-record.vive",
     "core/spec/examples/recursive-expanding-record.vive",
     "core/spec/examples/static-order-policy.vive",
-    "core/spec/examples/static-missing-policy.vive"
+    "core/spec/examples/static-missing-policy.vive",
+    "core/spec/examples/ordering-private.vive"
   ],
   "fixtures": [
     {
@@ -1026,6 +1027,12 @@
     },
     {
       "id": "static-missing-policy",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "ordering-private",
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"

@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.67 - contract revision 69
+
+The optional Core slice comparator now returns the library-owned `Ordering` type. An external module can construct less, equal or greater through the library. Migrate a `compare_by` implementation by changing its output from `word` to `Ordering` and replacing `set order 0`, `1` or `2` with the corresponding constructor. `order_words` and `order_refs` compare two words or borrowed ordered values directly. The binding still uses ordinary type inference, and a refused comparator still leaves the result vacant. A Surface provider may keep Ordering inside its implementation. [Core rule](../../core/spec/SPEC.md#static-procedure-bindings) · [Ordering](../../core/std/ordering.vive)
+
 ## 0.1-draft.66 - contract revision 68
 
 Core adds compile-time procedure binding for nominal policy types. A typed-storage library can express one algorithm that calls different checked, privately implemented procedures. The language checks types, custody, both exits and returned loans, then emits a direct call for each concrete instantiation. The optional `methodBindings` member of the declaration query lists the available tuples. The slice library uses this for fallible comparison of borrowed values. Existing programs and Surface provider interfaces need no migration. [Core rules](../../core/spec/SPEC.md#static-procedure-bindings) · [Slice example](../../core/std/slice_order_by.vive)
@@ -1286,3 +1290,5 @@ Interface review at `9da3b95117291c8ffb73cc11ca5e2218d8f47dbb`: Reviewed VC-007 
 Interface review at `d9cffebdd188b865b1db621ca1100e8023288f41`: Reviewed the finite ownership graph, bounded-stack native disposal, original host addresses and the checked iterative program on the corrected source.
 
 Interface review at `0473353f693749db00d5016f54981a09fd0615f9`: Reviewed concrete method selection, the retained-formal proof, nominal ownership of bindings, private declarations, returned loans, worker effects and the generic slice consumer.
+
+Interface review at `2f342e31daba3517105e5716a06c772a11ed2f4b`: Reviewed the private Ordering result, structural and word constructors, external module boundary and migration of the slice comparator on the issued Core compiler.

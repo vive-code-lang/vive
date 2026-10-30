@@ -1,0 +1,6 @@
+import ../../std/ordering.vive
+
+proc from_word in tag:word result?:Ordering ok result err tag
+  pack result tag
+  return ok
+end
