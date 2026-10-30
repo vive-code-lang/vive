@@ -6,8 +6,10 @@ import os
 from pathlib import Path
 import random
 import resource
+import signal
 import statistics
 import subprocess
+import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,6 +19,29 @@ FIXTURES = {
     'owners': dict(source='surface/tests/temporary-words/slot-budget/peer/two-owner/discarded.vive',
                    entry='run', provider='surface/tests/temporary-words/slot-budget/peer/provider.vive'),
 }
+
+
+def measured_process(command):
+    """Capture exact child usage with wait4; no cumulative RSS or extra wrapper."""
+    command = list(map(str, command))
+    with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
+        pid = os.posix_spawnp(command[0], command, os.environ, setpgroup=0, file_actions=[
+            (os.POSIX_SPAWN_DUP2, output.fileno(), 1),
+            (os.POSIX_SPAWN_DUP2, errors.fileno(), 2)])
+        def timeout(_signum, _frame):
+            raise subprocess.TimeoutExpired(command, 600)
+        previous = signal.signal(signal.SIGALRM, timeout); signal.alarm(600)
+        try:
+            _, status, usage = os.wait4(pid, 0)
+        except BaseException:
+            try: os.killpg(pid, signal.SIGKILL)
+            except ProcessLookupError: pass
+            os.waitpid(pid, 0)
+            raise
+        finally:
+            signal.alarm(0); signal.signal(signal.SIGALRM, previous)
+        output.seek(0); errors.seek(0)
+        return os.waitstatus_to_exitcode(status), output.read().decode(), errors.read().decode(), usage
 
 
 def main():
@@ -65,16 +90,13 @@ def main():
         usage_before = resource.getrusage(resource.RUSAGE_CHILDREN)
         started = time.perf_counter_ns(); stages = []; stdout = ''
         for index, (command, destination) in enumerate(commands):
-            usage = out / 'usage.txt'
             before = time.perf_counter_ns()
-            p = subprocess.run(['/usr/bin/time', '-f', '%M', '-o', str(usage), '--', *map(str, command)],
-                               cwd=ROOT, text=True, capture_output=True, timeout=600)
+            code, stdout, stderr, usage = measured_process(command)
             elapsed = time.perf_counter_ns() - before
-            assert p.returncode == 0 and not p.stderr, (key, index, p.returncode, p.stderr)
-            if destination is not None: destination.write_text(p.stdout)
-            stages.append(dict(stage=index, elapsed_ns=elapsed, peak_rss_kib=int(usage.read_text()),
-                               stdout_bytes=len(p.stdout.encode()), exit_code=p.returncode))
-            stdout = p.stdout
+            assert code == 0 and not stderr, (key, index, code, stderr)
+            if destination is not None: destination.write_text(stdout)
+            stages.append(dict(stage=index, elapsed_ns=elapsed, peak_rss_kib=usage.ru_maxrss,
+                               stdout_bytes=len(stdout.encode()), exit_code=code))
         elapsed = time.perf_counter_ns() - started
         usage_after = resource.getrusage(resource.RUSAGE_CHILDREN)
         row = dict(id=key, round=round_index, elapsed_ns=elapsed,
@@ -86,8 +108,7 @@ def main():
 
     try:
         report['tools'] = {name:subprocess.check_output(cmd, cwd=ROOT, text=True).strip() for name, cmd in {
-            'lake':[str(lake), '--version'], 'clang':['clang-18', '--version'],
-            'time':['/usr/bin/time', '--version']}.items()}
+            'lake':[str(lake), '--version'], 'clang':['clang-18', '--version']}.items()}
         queries = {}
         for key, commands in jobs:
             output = execute(key, commands, -1)

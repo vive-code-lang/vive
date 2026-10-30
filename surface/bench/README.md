@@ -21,7 +21,7 @@ Measure three treatments for both clients:
 
 Use warm dependencies, fresh processes, one allowed CPU, balanced randomized
 orders and repeated trials. Retain individual wall/child-CPU observations and
-GNU time's reported peak RSS for each command. The pipeline's maximum reported
+Linux `wait4`'s reported peak RSS for each command. The pipeline's maximum reported
 stage RSS is not simultaneous whole-tree memory. Include refresh costs instead
 of timing only an already-running query executable. Keep tool versions, source
 revision, commands, sizes, ordering seed and all samples. Do not run unrelated
@@ -33,6 +33,11 @@ compiled queries may cost substantially more on first build. A faster warm resul
 can justify investigating an engine choice when a compiled tool already exists;
 it cannot justify silently using stale tools, removing refreshes or claiming a
 cold-build win. Preserve an explicit interpreted path and useful build failures.
+
+The first harness attempt required GNU time, which was absent on this host. It
+failed before collecting samples. The runner now captures each spawned command's
+resource usage directly through `wait4`, without an extra timing process or a
+cumulative-child RSS reading. This is a Linux development benchmark.
 
 Run after the pinned Core dependencies are available:
 
