@@ -44,7 +44,7 @@ end Ty
 
 /-- Substitute parameter names simultaneously; a caller's arguments are already
     in its own scope. Do not substitute into an inserted argument again. -/
-partial def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
+def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
   | .var n => (bindings.lookup n).getD t
   | .named n args => .named n (args.map (fun a => a.subst bindings))
   | .buf e => .buf (e.subst bindings)
@@ -151,13 +151,14 @@ inductive ParamStep where
 
 /-- An active nominal specialization has already contributed its fields on this
     path. A regular recursive edge therefore adds no duplicate obligations. -/
-partial def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) (active : List Ty := []) : Option (List String) := do
+def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) (active : List Ty := []) : Option (List String) := do
   match ← step t with
   | .done params => return params
   | .element e => e.collectParams step active
   | .fields fields =>
     if active.contains t then return []
     return (← fields.mapM fun f => f.ty.collectParams step (t :: active)).flatten.eraseDups
+partial_fixpoint
 
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/
