@@ -800,3 +800,16 @@ proc utf8_ascii_words_next_back in text:ref<Utf8String> iter:Utf8AsciiWords@text
   call ascii_words_step text iter 1 item ?
   return ok
 end
+
+proc utf8_str_as_bytes in text:ref<Utf8String> view:Utf8Str@text part?:slice<u8>@text ok = part err =
+  locals first:word stop:word count:word
+  unpack view first stop
+  sub count stop first
+  call utf8_string_bytes_range text first count part -> ready refused
+ready:
+  pack view first stop
+  return ok
+refused:
+  pack view first stop
+  return err
+end

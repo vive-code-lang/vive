@@ -307,6 +307,12 @@ Closing a paired position releases its owned fields and their disposal duties. A
 
 An ASCII whitespace cursor skips 0x09, 0x0a, 0x0c, 0x0d and 0x20 in both directions. Its items and the three ASCII trim operations return validated subranges of the original string. Vertical tab and non-ASCII whitespace stay in those ranges. [Checked traversal](examples/utf8-ascii-whitespace.vive)
 
+The checked `u8` scalar stores an octet. `u8.from_word` accepts 0 through 255 and takes its refusal edge for larger words. `u8.to_word` preserves the value. `buffer<u8>` stores one byte per live element; a shared `slice<u8>` retains the same owner, including when empty. Structural keys compare octets in unsigned order and widen them into the existing word hash. Joined incoming reference and slice readers remain limited to word, binary32 and binary64. [Octet cell](examples/owned-octet-cell.vive) · [Owning views and collection evidence](../bench/owned-octets/README.md)
+
+A shared octet slice supports `slice.read` with the eleven byte layouts, plus `slice.find_byte` and `slice.rfind_byte` with an octet needle. Results are relative to the selected slice. Reads beyond its end and searches with no match take the refusal edge without changing the destination. [Checked field and search example](examples/utf8-octet-search.vive)
+
+An owning UTF-8 string stores a contiguous sequence of initialized octets. Its byte view is a shared slice into that same allocation. A valid string subrange returns the corresponding byte subrange, and an empty slice still retains the string. Growth and mutation require the exclusive owner. [Checked string slice](examples/utf8-owned-octets.vive)
+
 A literal match iterator retains its two exact shared string views in a paired record. Each result belongs to the haystack alone and may be used after the iterator and the pattern are released. Forward and reverse iteration independently choose disjoint matches and report offsets relative to the original haystack view. An empty literal visits every Unicode scalar boundary once. Once exhausted, the iterator stays exhausted while it retains its two input loans. [Runnable result lifetime](examples/utf8-match-outlives-pattern.vive)
 
 A literal split cursor retains the same two ordered roots. Each result borrows only the haystack. A bounded cursor may return its entire remaining view as its final item. Even a zero-limit cursor retains the pattern until the cursor is dropped. [Executable remainder example](examples/utf8-split-outlives-pattern.vive)

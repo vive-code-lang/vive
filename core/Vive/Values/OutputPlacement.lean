@@ -85,7 +85,7 @@ private def creates (i : Nat) : Op → Bool
 private def disposalObserves (d : Proc) (i : Nat) : Bool :=
   match d.slots[i]? with
   | some s => match s.ty with
-    | .word | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => false
+    | .word | .octet | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => false
     | _ => true
   | none => true
 

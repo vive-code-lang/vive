@@ -186,13 +186,27 @@ private def relateRefs (library : Program) (records : List Record) (relation : R
       (blocks ++ [("done", [["return", "ok"]])])
   | _ => throw s!"not a structural key type: {ty.spelling}"
 
+/-- Octet recipes widen their operands before reusing the checked word
+    operations. Hash initialization and finalization remain shared. -/
+private def octetRecipe : Kind → Option String
+  | .fold => some "fold_u8" | .foldRef => some "fold_ref_u8"
+  | .equal => some "equal_u8" | .compare => some "compare_u8"
+  | .equalRef => some "equal_ref_u8" | .compareRef => some "compare_ref_u8"
+  | _ => none
+
 private def generateFrom (library : Thunk (Result Program)) (records : List Record) (requests : List (Kind × Ty)) (name : Kind → Ty → String)
     (helperName : String → String) : Result (List Proc) := do
   if requests.isEmpty then return []
   let library ← library.get
   let pipeline := template library "structural_hash_pipeline"
-  let derived ← requests.mapM fun (kind,t) => do
-    match kind with
+  let entries ← requests.mapM fun (kind,t) => do
+    if t == .octet then
+      if let some recipe := octetRecipe kind then
+        let src ← template library recipe
+        let atom := specialize src kind t "" name
+        let bound ← bindCalls atom fun callee operands => pure (helperName callee :: operands)
+        return (bound, callees src)
+    let proc ← match kind with
     | .hash | .hashRef =>
       let origin ← match t with | .named .. => pure (← record records t).1 | _ => pure ""
       hash (← pipeline) helperName origin t (kind == .hashRef) name
@@ -202,9 +216,11 @@ private def generateFrom (library : Thunk (Result Program)) (records : List Reco
     | .compare => compareKeys library records t name
     | .equalRef => relateRefs library records .equal t name
     | .compareRef => relateRefs library records .compare t name
+    return (proc, [])
+  let (derived, dependencies) := entries.unzip
   let hashing := requests.any fun (kind,_) => kind == .hash || kind == .hashRef
   let roots ← if hashing then pure ((callees (← pipeline)).filter (· != "fold_word")) else pure []
-  let helpers ← roots.foldlM (includeHelper library) []
+  let helpers ← (roots ++ dependencies.flatten).foldlM (includeHelper library) []
   let linked ← helpers.mapM fun p => do
     let bound ← bindCalls p fun callee operands => pure (helperName callee :: operands)
     return {bound with name := helperName p.name, isPrivate := false}

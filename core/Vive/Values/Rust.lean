@@ -73,9 +73,13 @@ private def opCode (op : Op) (yes no : String) (shared : Option String := none) 
   | .load dst view index =>
     let load := s!"v{view}.get({arg index} as usize)"
     return "if let Some(&value) = " ++ load ++ " { " ++ next s!"v{dst} = value;" ++ " } " ++ no
-  | .byteLoad dst view index layout =>
+  | .byteLoad dst view index layout | .octetLoad dst view index layout =>
     let load := s!"v{view}.get({arg index} as usize..).and_then(|s| s.first_chunk::<{layout.bytes}>())"
     return "if let Some(b) = " ++ load ++ " { " ++ next s!"v{dst} = {decoded layout};" ++ " } " ++ no
+  | .octetFind dst view needle reverse =>
+    let position := if reverse then "rposition" else "position"
+    let search := s!"v{view}.iter().{position}(|&b| b == v{needle})"
+    return "if let Some(i) = " ++ search ++ " { " ++ next s!"v{dst} = i as u64;" ++ " } " ++ no
   | .divmod q rem a b =>
     let x := arg a; let y := arg b
     let refuse := if op.canTakeFailure then "if " ++ y ++ " == 0 { " ++ no ++ " } " else ""

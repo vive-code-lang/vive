@@ -1,0 +1,18 @@
+import storage
+
+private proc read_octet in input:slice<u8> wanted:word ok = err =
+  locals cell:ref<u8> byte:u8 value:word
+  slice.get cell input 0 ?
+  ref.u8 byte cell
+  drop cell
+  u8.to_word value byte
+  eq value wanted ?
+  return ok
+end
+proc wrong in x:slice<u8> y:slice<u8> a:word b:word result?:word ok = result err =
+  parallel read_octet x a | read_octet y b -> both other other other other
+both: set result 1
+  return ok
+other: set result 0
+  return ok
+end

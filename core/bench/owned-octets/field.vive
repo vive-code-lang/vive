@@ -1,0 +1,70 @@
+import ../../std/byte_vector.vive
+
+proc field in input:bytes val start:word val skip:word val count:word val index:word val layout:word result?:word ok = result err =
+  locals vec:ByteVector root:ref<ByteVector> suffix:slice<u8> part:slice<u8> size:word available:word
+  call byte_vector_from_bytes input vec ?
+  ref.local root vec
+  call byte_vector_len root size else held
+  le start size else held
+  sub available size start
+  call byte_vector_slice root start available suffix else held
+  slice.open part suffix skip count else held_suffix
+  eq layout 0 -> read_u8 layout_1
+layout_1:
+  eq layout 1 -> read_u16le layout_2
+layout_2:
+  eq layout 2 -> read_u16be layout_3
+layout_3:
+  eq layout 3 -> read_u24le layout_4
+layout_4:
+  eq layout 4 -> read_u24be layout_5
+layout_5:
+  eq layout 5 -> read_u32le layout_6
+layout_6:
+  eq layout 6 -> read_u32be layout_7
+layout_7:
+  eq layout 7 -> read_u48le layout_8
+layout_8:
+  eq layout 8 -> read_u48be layout_9
+layout_9:
+  eq layout 9 -> read_u64le layout_10
+layout_10:
+  eq layout 10 -> read_u64be held_part
+
+read_u8:
+  slice.read result part index u8 -> done held_part
+read_u16le:
+  slice.read result part index u16le -> done held_part
+read_u16be:
+  slice.read result part index u16be -> done held_part
+read_u24le:
+  slice.read result part index u24le -> done held_part
+read_u24be:
+  slice.read result part index u24be -> done held_part
+read_u32le:
+  slice.read result part index u32le -> done held_part
+read_u32be:
+  slice.read result part index u32be -> done held_part
+read_u48le:
+  slice.read result part index u48le -> done held_part
+read_u48be:
+  slice.read result part index u48be -> done held_part
+read_u64le:
+  slice.read result part index u64le -> done held_part
+read_u64be:
+  slice.read result part index u64be -> done held_part
+done:
+  drop part
+  drop suffix
+  drop root
+  drop vec
+  return ok
+held_part:
+  drop part
+held_suffix:
+  drop suffix
+held:
+  drop root
+  drop vec
+  return err
+end

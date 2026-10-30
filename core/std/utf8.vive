@@ -536,3 +536,24 @@ invalid:
   drop left
   return err
 end
+
+# The typed slice keeps the original string allocation borrowed, including
+# when the requested range is empty.
+proc utf8_string_bytes_range in text:ref<Utf8String> val first:word val count:word part?:slice<u8>@text ok = part err =
+  locals vec:ref<ByteVector>
+  ref.field vec text encoded
+  call byte_vector_slice vec first count part -> done held
+done:
+  drop vec
+  return ok
+held:
+  drop vec
+  return err
+end
+
+proc utf8_string_as_bytes in text:ref<Utf8String> part?:slice<u8>@text ok = part err =
+  locals size:word
+  call utf8_string_len text size ?
+  call utf8_string_bytes_range text 0 size part ?
+  return ok
+end

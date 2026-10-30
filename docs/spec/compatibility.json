@@ -534,7 +534,7 @@
       "id": "VC-019",
       "title": "Checking is bounded and reproducible",
       "surface_status": "scalar-0-subset",
-      "core_status": "bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler\u2019s own declaration checks in parallel remains a scalability goal.",
+      "core_status": "bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler’s own declaration checks in parallel remains a scalability goal.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -3054,6 +3054,132 @@
       "kind": "negative",
       "check": "check",
       "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "owned-octet-cell",
+      "path": "core/spec/examples/owned-octet-cell.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 255,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-empty-owner",
+      "path": "core/bench/owned-octets/empty-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "live read span or reference",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-distinct-from-word",
+      "path": "core/bench/owned-octets/word-is-not-u8.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected u8, found word",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-joined-cell",
+      "path": "core/bench/owned-octets/joined-ref.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "is not mobile",
+      "contracts": [
+        "VC-005",
+        "VC-008"
+      ]
+    },
+    {
+      "id": "octet-joined-slice",
+      "path": "core/bench/owned-octets/joined-slice.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "is not mobile",
+      "contracts": [
+        "VC-005",
+        "VC-008"
+      ]
+    },
+    {
+      "id": "utf8-owned-octets",
+      "path": "core/spec/examples/utf8-owned-octets.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 50089,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-empty-octet-slice",
+      "path": "core/bench/owned-octets/empty-string-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "live read span or reference",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-octet-field-and-search",
+      "path": "core/spec/examples/utf8-octet-search.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 30843,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-search-typed-needle",
+      "path": "core/bench/owned-octets/word-needle.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected u8",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-search-typed-view",
+      "path": "core/bench/owned-octets/non-octet-search.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected slice<u8>",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-field-typed-view",
+      "path": "core/bench/owned-octets/word-slice-field.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected slice<u8>",
       "contracts": [
         "VC-005"
       ]

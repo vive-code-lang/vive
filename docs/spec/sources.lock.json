@@ -1604,6 +1604,123 @@
     },
     {
       "path": "core/bench/utf8-mutate/ascii-words-wrong-owner.vive"
+    },
+    {
+      "path": "core/Vive/Values/FiniteWorker/Captures.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/Collections.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/README.md"
+    },
+    {
+      "path": "core/bench/owned-octets/Reference.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/caller.c"
+    },
+    {
+      "path": "core/bench/owned-octets/check.py"
+    },
+    {
+      "path": "core/bench/owned-octets/check_collections.py"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_history.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_region.c"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_regions.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.c"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/empty-owner.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/measure.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/observer.h"
+    },
+    {
+      "path": "core/bench/owned-octets/oracle.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/profile_append.py"
+    },
+    {
+      "path": "core/bench/owned-octets/profile_collections.py"
+    },
+    {
+      "path": "core/bench/owned-octets/text.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/word-is-not-u8.vive"
+    },
+    {
+      "path": "core/spec/examples/owned-octet-cell.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/joined-ref.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/joined-slice.vive"
+    },
+    {
+      "path": "core/spec/examples/utf8-owned-octets.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/real_string.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/empty-string-owner.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/view_fixture.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/FieldReference.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/check_fields.py"
+    },
+    {
+      "path": "core/bench/owned-octets/field.c"
+    },
+    {
+      "path": "core/bench/owned-octets/field.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/fields.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/word-slice-field.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/seek.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/seek.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/non-octet-search.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/word-needle.vive"
+    },
+    {
+      "path": "core/spec/examples/utf8-octet-search.vive"
     }
   ],
   "review_reason": "Review four Rust ASCII whitespace methods, mixed cursor directions, exact original string ownership and the lane proof."
