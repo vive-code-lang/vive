@@ -84,11 +84,17 @@ descending:
   sub rank n i
   jump pack_item
 other:
-  eq shape 2 -> scattered tied
+  eq shape 2 -> scattered other_shape
 scattered:
   mul raw i 11939
   add raw raw 17
   divmod quotient rank raw 23 else invalid
+  jump pack_item
+other_shape:
+  eq shape 3 -> tied mountain
+mountain:
+  sub raw n i
+  select.lt rank i raw i raw
   jump pack_item
 tied:
   set rank 1

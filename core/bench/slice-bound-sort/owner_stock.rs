@@ -7,7 +7,7 @@ fn main(){
         let xs:Vec<u64>=line.unwrap().split_whitespace().map(|v|v.parse().unwrap()).collect();
         let (n,cut,half,shape,rev,block)=(xs[0],xs[1],xs[2],xs[3],xs[4],xs[5]);
         let mut all:Vec<Resident>=(0..n).map(|i|{
-            let id=i+1;let rank=match shape{0=>i,1=>n-i,2=>(i*11939+17)%23,_=>1};
+            let id=i+1;let rank=match shape{0=>i,1=>n-i,2=>(i*11939+17)%23,3=>1,_=>i.min(n-i)};
             Resident{rank,id,owner:Box::new([id,id^90])}
         }).collect();
         let originals:Vec<_>=all.iter().map(|x|x.owner.as_ptr()).collect();

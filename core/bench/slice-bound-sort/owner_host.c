@@ -50,6 +50,9 @@ int main(int argc, char **argv) {
 #endif
         assert(phase==2 && !count && parked==n && n_events==n);
         printf("%" PRIu64 " %u",h,attempts-begin);
+#ifdef STABLE
+        if (deny_scratch >= 0) printf(" %u", begin + (unsigned)deny_scratch);
+#endif
         for(unsigned i=0;i<n_events;++i) {
             assert(original[events[i].head]==events[i].attempt);
             printf(" %u:%" PRIu64,events[i].attempt,events[i].head);
