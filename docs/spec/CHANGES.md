@@ -16,6 +16,21 @@ source lock and all 409 entries remain unchanged, including nested child views,
 Native.Operands and cached-key notes. Historical experiment/internal-loader
 records retain their actual source pins; normal CLI qualification is separate.
 
+### Internal tooling and disposal review
+
+The [provider-bound edit experiment](../../surface/tests/editing/provider-snapshot/README.md)
+uses existing Core loading/declaration checks and Surface custody rules. It
+changes neither grammar, resource meaning, callable ABI nor normal editor
+admission; both paired references and the compatibility manifest remain valid.
+Its atomic writer publishes one source file, not a multi-file transaction or a
+claim of provider behavior preservation.
+
+Core's `f8cba68e` disposal-demand preparation preserves the existing fixed-point
+requirements, source-order diagnostics and disposal contract. The integration
+review at `2247987d` and 64 unchanged emitted C products are recorded separately
+from this edition's `b69890b9` source-review pin. No new public interface or
+contract revision follows from that internal refactor.
+
 ### Core methods borrowing mutable children
 
 A statically bound Core method can receive one or two lexically borrowed mutable children. The selected implementation uses the same child types and preserves both ordinary outcomes. A declaration query reports the authored formals and policy tuples. The Core library uses this rule to visit original mutable chunks from either end. Existing Surface code keeps its current spelling and lowering. [Core rule](../../core/spec/SPEC.md#static-procedure-bindings) · [Executable binding](../../core/spec/examples/storage-bound-child.vive)

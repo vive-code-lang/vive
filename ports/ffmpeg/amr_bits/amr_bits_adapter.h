@@ -12,6 +12,15 @@ static inline bool ff_vive_amr_unpack(void *frame, size_t frame_bytes, const uin
                            table.bytes, frame, frame_bytes, sizeof(R_TABLE_TYPE), HAVE_BIGENDIAN);
 }
 
+static inline void ff_vive_amrnb_pitch(int *lag, int *fraction, unsigned mode,
+                                       unsigned subframe, unsigned index, unsigned previous)
+{
+    uint64_t integer, fraction_plus_two;
+    vive_amrnb_pitch(mode, subframe, index, previous, &integer, &fraction_plus_two);
+    *lag = (int)integer;
+    *fraction = (int)fraction_plus_two - 2;
+}
+
 static inline void ff_vive_amrwb_pitch(int *lag, int *fraction, uint8_t *base,
                                        unsigned mode, unsigned subframe, unsigned index)
 {

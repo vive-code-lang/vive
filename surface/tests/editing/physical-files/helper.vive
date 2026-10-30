@@ -1,0 +1,27 @@
+module scalar_helper_cleanup;
+domain Value = 0..255;
+domain Mode = 0..3;
+domain Code = 0..4;
+domain Done = 0..0;
+domain Tiny = 0..0;
+resource Lease using close_it;
+acquire(tag:Value) -> Result[Lease,Code];
+close_it(take owner:Lease) -> Result[Done,Code];
+
+choose(value:Value,mode:Mode) -> Result[Value,Code] {
+  scratch := Value(value);
+  if mode == 1 { return Err(0); }
+  if mode == 2 { checked := Tiny(scratch); return Ok(Value(checked)); }
+  if mode == 3 { return Err(4); }
+  return Ok(scratch);
+}
+pub run(outer:Value,inner:Value,mode:Mode) -> Result[Value,Code] {
+  match acquire(outer) {
+    Err(error) => { return Err(error); }
+    Ok(owner) => {
+      work := choose(inner,mode);
+      finalizer := close_it(owner);
+      return work;
+    }
+  }
+}
