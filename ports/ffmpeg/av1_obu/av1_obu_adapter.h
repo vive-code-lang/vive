@@ -12,6 +12,7 @@
 #include "value-results/vive_av1_obu_filter_plan.h"
 #include "value-results/vive_av1_config_record.h"
 #include "value-results/vive_av1_sequence_payload.h"
+#include "value-results/vive_av1_sequence_unit.h"
 #include "value-results/vive_av1_config_next.h"
 #include "value-results/vive_av1_config_header.h"
 #endif

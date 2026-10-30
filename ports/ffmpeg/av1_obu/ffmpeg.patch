@@ -153,14 +153,34 @@
 +#endif
  
          size -= 4;
-@@ -386,5 +454,5 @@
+@@ -373,4 +441,14 @@
+     }
+ 
++#if CONFIG_LIBVIVE_AV1_OBU
++    if (size > 0) {
++        struct vive_av1_sequence_unit_result unit = vive_av1_sequence_unit(buf, size);
++        if (!unit.ok)
++            return AVERROR_INVALIDDATA;
++        if (unit.out_payload_bytes)
++            return parse_sequence_header(seq, buf + unit.out_payload_at,
++                                         unit.out_payload_bytes, size - unit.out_payload_at);
++    }
++#else
+     while (size > 0) {
+         int64_t obu_size;
+@@ -386,5 +464,5 @@
                  return AVERROR_INVALIDDATA;
  
 -            return parse_sequence_header(seq, buf + start_pos, obu_size);
 +            return parse_sequence_header(seq, buf + start_pos, obu_size, size - start_pos);
          default:
              break;
-@@ -397,35 +465,42 @@
+@@ -394,38 +472,47 @@
+     }
+ 
++#endif
++
+     return is_av1c ? 0 : AVERROR_INVALIDDATA;
  }
  
 -int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
@@ -222,20 +242,20 @@
 +#else
      while (size > 0) {
          int64_t obu_size;
-@@ -445,5 +520,5 @@
+@@ -445,5 +532,5 @@
                  goto fail;
              }
 -            ret = parse_sequence_header(&seq_params, buf + start_pos, obu_size);
 +            ret = parse_sequence_header(&seq_params, buf + start_pos, obu_size, size - start_pos);
              if (ret < 0)
                  goto fail;
-@@ -465,4 +540,5 @@
+@@ -465,4 +552,5 @@
          buf  += len;
      }
 +#endif
  
      if (!nb_seq) {
-@@ -471,4 +547,11 @@
+@@ -471,4 +559,11 @@
      }
  
 +#if CONFIG_LIBVIVE_AV1_OBU
@@ -247,13 +267,13 @@
 +#else
      init_put_bits(&pbc, header, sizeof(header));
  
-@@ -486,4 +569,5 @@
+@@ -486,4 +581,5 @@
      put_bits(&pbc, 8, 0); // padding
      flush_put_bits(&pbc);
 +#endif
  
      avio_write(pb, header, sizeof(header));
-@@ -501,2 +585,30 @@
+@@ -501,2 +597,30 @@
      return ret;
  }
 +
