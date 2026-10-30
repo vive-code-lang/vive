@@ -68,3 +68,19 @@ public admission. Existing Core calls/control flow should suffice; an apparent
 need to erase a duty is a rejected design, not a backend shortcut. Measure
 complete client/provider/context costs against equally capable Core controls;
 passing these finite histories does not establish the minimum 2x token gate.
+
+## Explicit controls qualified before expansion
+
+Committed receiver `506bcb17`, with Core tools built at `941e81a7`, passes all
+**80 Reference / 240 native observations**. These are the two explicit policies,
+both emitters, twenty literal histories and native O0/O2/fatal sanitizers.
+Both future marked-loop sources still refuse through the actual normal command.
+Six admitted opposite-policy comparisons preserve identical events and custody
+while distinguishing error zero from cleanup error nine.
+
+The [complete process receipts](../../../../../docs/research/results/module-failure-loops/explicit-controls.json)
+retain the actual CLI emission, Core admissions, compiler flags and raw output.
+Missing histories, changed events/results, erased admission/emission and weakened
+sanitizers fail their independent evidence checks. Reference models read positions;
+the native observer separately checks physical file identity and settlement.
+This qualifies the controls, not the proposed failure-scope loop implementation.
