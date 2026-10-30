@@ -2,6 +2,7 @@ use std::{env,hint::black_box};
 
 unsafe extern "C" {
     fn text_meter(on:u64,sample:u64)->bool;
+    #[cfg_attr(text_cpp, link_name="cpp_edges")]
     fn vive_edges(h:*const u8,n:usize,p:*const u8,m:usize,out:*mut u8,room:usize,
                   first:u64,stop:u64,from:u64,last:u64,op:u64,sample:*mut u64)->bool;
 }
