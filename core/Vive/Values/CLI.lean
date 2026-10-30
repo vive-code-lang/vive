@@ -12,18 +12,24 @@ private def standalone (p : Checked) : Result String := do
 
 def native (sources : SourceTexts) : IO UInt32 := withCheckedProgram sources standalone
 
-def trustedModulePaths : List String → IO (List String)
-  | [] => pure []
+/-- Resolve the foreign grants and result conventions requested for this source group. -/
+def exportOptions (symbols : List String) : List String → IO (List String × List String)
+  | [] => pure ([], [])
   | "--trust-foreign-module" :: path :: rest => do
     let canonical ← IO.FS.realPath path
-    return canonical.toString :: (← trustedModulePaths rest)
-  | _ => throw <| IO.userError "expected --trust-foreign-module FILE after the export symbol"
+    let (trusted, values) ← exportOptions symbols rest
+    return (canonical.toString :: trusted, values)
+  | "--value-root" :: symbol :: rest => do
+    unless symbols.contains symbol do throw <| IO.userError s!"unknown value export symbol '{symbol}'"
+    let (trusted, values) ← exportOptions symbols rest
+    return (trusted, symbol :: values)
+  | _ => throw <| IO.userError "expected --trust-foreign-module FILE or --value-root C_SYMBOL after the export entries"
 
 /-- Share source checking across exports. Specialization and foreign admission
     still run separately for each requested entry. -/
-def exporter (sources : SourceTexts) (flags : List String) (shareTables := false) : IO (String → String → Result String) := do
-  let modules ← trustedModulePaths flags
-  let emit ← IO.ofExcept <| parseForCheck sources >>= fun p => prepareSourceExports p modules shareTables
-  return fun proc symbol => (emit proc symbol .external).map (·.code)
+def exporter (sources : SourceTexts) (symbols flags : List String) : IO (String → String → Result RenderedExport) := do
+  let (modules, valueRoots) ← exportOptions symbols flags
+  let emit ← IO.ofExcept <| parseForCheck sources >>= fun p => prepareSourceExports p modules (symbols.length > 1) valueRoots
+  return fun proc symbol => emit proc symbol .external
 
 end Vive.Values.CLI

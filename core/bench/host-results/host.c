@@ -2,6 +2,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "vive_frame_value.h"
+#include "vive_three_value.h"
+#include "vive_named_value.h"
 
 bool vive_frame_shape(const uint8_t *, size_t, uint8_t *, size_t,
                       uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
@@ -47,4 +50,21 @@ int main(void) {
     assert(!vive_three(17, NULL, words + 1, words + 2));
     assert(words[0] == 7 && words[1] == 8 && words[2] == 9);
     assert(vive_one(41, &pcm) && pcm == 42);
+
+    struct vive_three_value_result triple = vive_three_value(7);
+    assert(triple.ok && triple.out_a == 7 && triple.out_b == 8 && triple.out_c == 9);
+    struct vive_named_value_result named = vive_named_value();
+    assert(named.ok && named.out_switch == 3 && named.out1 == 5 && named.out_field_name == 7);
+    struct vive_frame_value_result frame = vive_frame_value(src, 1, dst, 1, 2, 48000, 16, 512);
+    assert(frame.ok && frame.out_pcm == UINT64_C(0x100000001) && frame.out_consumed == UINT64_C(0x200000202));
+    for (uint64_t rate = 0; rate < 2; ++rate) {
+        dst[0] = 9;
+        frame = vive_frame_value(src, 1, dst, 1, 2, rate, 16, 512);
+        assert(!frame.ok && !frame.out_pcm && !frame.out_consumed && dst[0] == 2);
+    }
+    src[0] = 7;
+    frame = vive_frame_value(src, 1, src, 1, 2, 48000, 16, 512);
+    assert(!frame.ok && !frame.out_pcm && !frame.out_consumed && src[0] == 7);
+    frame = vive_frame_value(NULL, 0, NULL, 0, 2, 48000, 16, 512);
+    assert(frame.ok && frame.out_pcm == UINT64_C(0x100000001));
 }

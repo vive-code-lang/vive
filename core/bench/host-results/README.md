@@ -31,6 +31,21 @@ refusal or a fault returns false and preserves every result pointer's contents,
 even if the procedure declared one of those words live on its error exit.
 Earlier writes to mutable byte views remain visible.
 
+To return the words as a C value, add `--value-root C_SYMBOL` after the
+procedure/symbol pairs in the same source group. The designated symbol takes
+only the live inputs. For example, `nativeC export-many results.vive out three
+vive_three --value-root vive_three` emits `out/vive_three.c` and a C11 header
+`out/vive_three.h`. An embedded `export-local` includes the same type in its
+generated code. Other symbols in the group retain their pointer signatures.
+
+The type `struct vive_three_result` contains `bool ok` followed by one
+`uint64_t` per vacant formal in declaration order. The members are `out_a`,
+`out_b` and `out_c` for `three`. A name containing a hyphen uses `outN`, where
+`N` is its zero-based position among the results. On success the fields hold
+the checked words. Refusal, fault or invalid input ranges return `ok == false`
+with all result words zero. Incoming view permissions and writes performed
+before failure have the same behavior as the pointer form.
+
 In the reference interpreter, `runHostObserved` exposes the results as
 `RunReport.outputs`, a list of name/value pairs. The list is empty after
 refusal or fault. The one-word CLI and `RunReport.word` retain their scalar

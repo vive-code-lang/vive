@@ -26,9 +26,14 @@ def main():
             with unit.open("w") as stream:
                 subprocess.run([native, "export", fixture, name, "vive_" + name], stdout=stream, check=True)
             units.append(unit)
+        subprocess.run([native, "export-many", fixture, temp, "frame_shape", "vive_frame_value",
+                        "three", "vive_three_value", "named", "vive_named_value",
+                        "--value-root", "vive_frame_value", "--value-root", "vive_three_value",
+                        "--value-root", "vive_named_value"], check=True)
+        units.extend(temp / (root + ".c") for root in ("vive_frame_value", "vive_three_value", "vive_named_value"))
         flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if args.sanitize else []
         host = temp / "host"
-        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", *flags, "-I", CORE / "runtime",
+        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", *flags, "-I", CORE / "runtime", "-I", temp,
                         *units, HERE / "host.c", "-o", host], check=True)
         subprocess.run([host], check=True)
         missing = subprocess.run([native, "export", fixture, "missing", "vive_missing"], text=True, capture_output=True)

@@ -108,6 +108,7 @@ structure RenderedExport where
   code : String
   providers : List (String × List Foreign.Param)
   fpEnvironment : Bool
+  header : Option String := none
 
 /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
 def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
@@ -118,7 +119,7 @@ inductive ExportPlacement where
 
 private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : ExportPlacement) (tables : PreparedTables := .empty)
-    (prepared : LinearByteFold.PreparedKernels := fun _ => none) : Result RenderedExport := do
+    (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false) : Result RenderedExport := do
   checkForeignOrigins p trustedModules
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
@@ -135,19 +136,18 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let inputsByName := Native.inputPlan p
   let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign
   let wrapper ← Native.HostABI.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
-    (faulty.contains proc) fixedReads fpEnvironment (inputsByName[proc]?.getD []) concurrent
+    (faulty.contains proc) fixedReads fpEnvironment (inputsByName[proc]?.getD []) concurrent embedded byValue
   let types ← layout.emit p
   let sections ← Native.renderWorkers p layout names faulty fpEnvironment workers inputsByName inlineRoot
     true (tables.words p) prepared
   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
-  let wrapper := (if embedded then "static inline " else "") ++ wrapper
   let code := String.intercalate "\n\n"
     (header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
-     sections ++ [wrapper]) ++ "\n"
-  return { symbol, code, providers, fpEnvironment }
+     sections ++ [wrapper.code]) ++ "\n"
+  return { symbol, code, providers, fpEnvironment, header := wrapper.header }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their
     wrapper internal linkage and qualify all file-scope private identifiers. -/
@@ -156,13 +156,13 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   renderSpecialized (← lowerKeys p proc) proc symbol trustedModules placement
 
 /-- Check a source once and retain that origin for its subsequent exports. -/
-def prepareSourceExports (p : Program) (trusted : List String) (shareTables := false) :
+def prepareSourceExports (p : Program) (trusted : List String) (shareTables := false) (valueRoots : List String := []) :
     Result (String → String → ExportPlacement → Result RenderedExport) := do
   let (lower, tables) ← withSourceLowering p (multipleEntries := shareTables) fun source lower =>
     (lower, if shareTables then PreparedTables.ofSource source lower else .empty)
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
   return fun proc symbol placement => do
-    renderSpecialized (← lower proc) proc symbol trusted placement tables prepared.find?
+    renderSpecialized (← lower proc) proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol)
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
   return (← renderExport p proc symbol trustedModules .external).code

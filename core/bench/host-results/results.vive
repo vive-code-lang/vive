@@ -34,6 +34,13 @@ proc one in value:word out?:word ok = out err =
   return ok
 end
 
+proc named in switch?:word field-name?:word field_name?:word ok = field-name field_name switch err =
+  set switch 3
+  set field-name 5
+  set field_name 7
+  return ok
+end
+
 proc copy_pair in src:bytes dst:mutbytes ok = err =
   locals value:word
   bytes.load value src 0 ?
