@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef TREE_INSTRUCTIONS
+#include <valgrind/callgrind.h>
+#endif
 
 static size_t live, attempts;
 static int denied;
@@ -36,7 +39,12 @@ void tree_free(void *p) {
 
 typedef bool trace_fn(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t,
                       uint8_t *, size_t, uint64_t *);
+#ifdef TREE_STOCK
+extern bool rust_tree_trace(int, const uint8_t *, size_t, const uint8_t *, size_t,
+                            uint64_t, uint8_t *, size_t, uint64_t *);
+#else
 extern trace_fn vive_map_trace, vive_set_trace;
+#endif
 
 static size_t decode(const char *hex, uint8_t *bytes) {
     size_t n = hex[0] == '-' ? 0 : strlen(hex)/2;
@@ -58,7 +66,18 @@ int main(void) {
         memset(output,0xa5,capacity+2);
         uint64_t written = UINT64_MAX;
         attempts = 0;
+#ifdef TREE_INSTRUCTIONS
+        CALLGRIND_START_INSTRUMENTATION;
+        CALLGRIND_ZERO_STATS;
+#endif
+#ifdef TREE_STOCK
+        bool ok = rust_tree_trace(mode,keys,size,plan,n,fork,output+1,capacity,&written);
+#else
         bool ok = (mode ? vive_set_trace : vive_map_trace)(keys,size,plan,n,fork,output+1,capacity,&written);
+#endif
+#ifdef TREE_INSTRUCTIONS
+        CALLGRIND_STOP_INSTRUMENTATION;
+#endif
         assert(!live && output[0] == 0xa5 && output[capacity+1] == 0xa5);
         printf("%u %" PRIu64 " %zu ",ok,written,attempts);
         for (size_t i=0; i<capacity; ++i) printf("%02x",output[i+1]);
