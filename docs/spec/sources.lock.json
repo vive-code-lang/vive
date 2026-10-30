@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "02c9bbff099218465eba33e4a18f10c866c3615a",
+  "reviewed_commit": "1b637e2f63f6e59be1c5e43d26fc6157d3259330",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1375,5 +1375,5 @@
       "path": "core/bench/utf8-mutate/PackedCopy.lean"
     }
   ],
-  "review_reason": "Review the owning byte vector and UTF-8 transfer, bounds, active view exclusion, and packed validation proof under the existing private-record and ordinary-refusal rules."
+  "review_reason": "Review scalar construction, fallible string capacity and the checked packed copy used for typed scalar and borrowed text append."
 }

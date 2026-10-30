@@ -1383,3 +1383,5 @@ Interface review at `b975ca3210583eb4bd374e3d5321185e549ca709`: Review the integ
 Interface review at `b13473051925ad5d81d90db2159247f0a9ddfebd`: Review checked two-range loans with the integrated sibling and arithmetic compiler, the indexed-row API, and the transfer of a typed row vector backing.
 
 Interface review at `02c9bbff099218465eba33e4a18f10c866c3615a`: Review the owning byte vector and UTF-8 transfer, bounds, active view exclusion, and packed validation proof under the existing private-record and ordinary-refusal rules.
+
+Interface review at `1b637e2f63f6e59be1c5e43d26fc6157d3259330`: Review scalar construction, fallible string capacity and the checked packed copy used for typed scalar and borrowed text append.
