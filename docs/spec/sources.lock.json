@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8f579a5bfa87684662c201562ae4bb2b1ae81c71",
+  "reviewed_commit": "3f39c43b55a4be2f6a0e37c6f6000c3c3badd0e2",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1820,7 +1820,10 @@
     },
     {
       "path": "core/bench/resource/escaping-choice/Nested.lean"
+    },
+    {
+      "path": "core/bench/declarations/check.py"
     }
   ],
-  "review_reason": "Prove that selected drop and fault-unwind slots have no finite owned path to a declared resource. Check actual type substitution on recursive and phantom resource arguments."
+  "review_reason": "Define the compiled and interpreted provider snapshot and source-only modes. Use one Core loader pass for the returned texts and checked public interface."
 }
