@@ -44,7 +44,7 @@ end Ty
 
 /-- Substitute parameter names simultaneously; a caller's arguments are already
     in its own scope. Do not substitute into an inserted argument again. -/
-partial def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
+def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
   | .var n => (bindings.lookup n).getD t
   | .named n args => .named n (args.map (fun a => a.subst bindings))
   | .buf e => .buf (e.subst bindings)
