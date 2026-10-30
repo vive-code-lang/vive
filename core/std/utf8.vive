@@ -538,3 +538,10 @@ held:
   drop vec
   return err
 end
+
+proc utf8_string_as_bytes in text:ref<Utf8String> part?:slice<u8>@text ok = part err =
+  locals size:word
+  call utf8_string_len text size ?
+  call utf8_string_bytes_range text 0 size part ?
+  return ok
+end

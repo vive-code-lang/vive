@@ -2,14 +2,23 @@ import ../../std/utf8_view.vive
 import view_fixture.vive
 
 proc project in input:bytes val lo:word val hi:word out:mutbytes written?:word ok = written err =
-  locals string:Utf8String text:ref<Utf8String> whole:Utf8Str@text view:Utf8Str@text part:slice<u8>
+  locals string:Utf8String text:ref<Utf8String> whole:Utf8Str@text view:Utf8Str@text part:slice<u8> size:word
   call utf8_string_from_bytes input string ?
   ref.local text string
+  call utf8_string_len text size else held
+  eq lo 0 -> starts_at_zero ranged
+starts_at_zero:
+  eq hi size -> entire ranged
+entire:
+  call utf8_string_as_bytes text part else held
+  jump copy
+ranged:
   call utf8_as_str text whole else held
   call utf8_str_get text whole lo hi view else held_whole
   drop whole
   call utf8_str_as_bytes text view part else held_view
   drop view
+copy:
   call octet_view_write part out written else held_part
   drop part
   drop text
