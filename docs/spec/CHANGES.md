@@ -1516,3 +1516,5 @@ Interface review at `8f579a5bfa87684662c201562ae4bb2b1ae81c71`: Prove that selec
 Interface review at `3f39c43b55a4be2f6a0e37c6f6000c3c3badd0e2`: Define the compiled and interpreted provider snapshot and source-only modes. Use one Core loader pass for the returned texts and checked public interface.
 
 Interface review at `5ff05323ecc02d2b2d42a734b806dca6381a90a6`: Review shared checked-source and name-independent literal-table preparation for Rust export-many; preserve root diagnostics, output order and write-after-all-roots behavior. No language, ownership or ABI admission change.
+
+Interface review at `6c9fedd890a4bd4d760cf23f06c0409a90db02d9`: Review the shared Lake DeclarationAPI dependency for compiled and interpreted declaration queries; one module job graph, unchanged query behavior and nativeC configuration. No language, ownership or ABI admission change.
