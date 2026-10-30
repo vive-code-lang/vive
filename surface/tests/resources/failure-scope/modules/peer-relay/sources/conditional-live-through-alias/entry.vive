@@ -1,0 +1,16 @@
+module entry; import relay as r;
+import worker as w;
+import mirror as m;
+pub run(a:w.Arm,b:w.Arm,x:w.Value,y:w.Value,flow:w.Flow)->Result[w.Total,w.Code] {
+  return w.run(a,b,x,y,flow);
+}
+pub mirrored(a:m.Arm,b:m.Arm,x:m.Value,y:m.Value,flow:m.Flow)->Result[m.Total,m.Code] {
+  return m.run(a,b,x,y,flow);
+}
+domain Done=0..0;
+resource HeldChoice using close_choice;
+make_choice(arm:w.Arm,tag:w.Value,cleanup:w.Code)->Result[HeldChoice,w.Code];
+close_choice(take owner:HeldChoice)->Result[Done,w.Code];
+
+decoy(value:w.Code)->w.Code { __vive_scope_0 := value; return __vive_scope_0; }
+pub held(a:w.Arm,b:w.Arm,x:w.Value,y:w.Value,flow:w.Flow)->Result[w.Total,w.Code] { match make_choice(a,x,3) { Err(e)=>{return Err(e);} Ok(owner)=>{if x == 0 { done:=close_choice(owner); return w.run(a,b,x,y,flow); } else { result:=r.via(a,b,x,y,flow);done:=close_choice(owner); return result; }} } }

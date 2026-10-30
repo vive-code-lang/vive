@@ -1,0 +1,4 @@
+module relay; import worker as base;
+pub via(a:base.Arm,b:base.Arm,x:base.Value,y:base.Value,flow:base.Flow)->Result[base.Total,base.Code] {
+  return base.run(a,b,x,y,flow);
+}

@@ -1,0 +1,78 @@
+[
+  {
+    "case": "live-through-alias",
+    "mode": "ordinary",
+    "diagnostic": "S_SCOPE",
+    "message": "failure scopes require standalone private resource bindings",
+    "source": "worker.vive",
+    "line": 15
+  },
+  {
+    "case": "live-through-alias",
+    "mode": "standalone",
+    "diagnostic": "S_SCOPE",
+    "message": "failure scopes require standalone private resource bindings",
+    "source": "worker.vive",
+    "line": 15
+  },
+  {
+    "case": "live-through-alias",
+    "mode": "module",
+    "diagnostic": "S_RESOURCE",
+    "message": "a helper acquiring another owner requires a nested-owner profile",
+    "source": "entry.vive",
+    "line": 16
+  },
+  {
+    "case": "close-before-alias",
+    "mode": "ordinary",
+    "diagnostic": "S_SCOPE",
+    "message": "failure scopes require standalone private resource bindings",
+    "source": "worker.vive",
+    "line": 15
+  },
+  {
+    "case": "close-before-alias",
+    "mode": "standalone",
+    "diagnostic": "S_SCOPE",
+    "message": "failure scopes require standalone private resource bindings",
+    "source": "worker.vive",
+    "line": 15
+  },
+  {
+    "case": "close-before-alias",
+    "mode": "module",
+    "admission": "accepted",
+    "core": "checked 22 typed procedures",
+    "marked": 4,
+    "map": [
+      "entry.vive",
+      "relay.vive",
+      "worker.vive"
+    ]
+  },
+  {
+    "case": "conditional-live-through-alias",
+    "mode": "ordinary",
+    "diagnostic": "S_SCOPE",
+    "message": "failure scopes require standalone private resource bindings",
+    "source": "worker.vive",
+    "line": 15
+  },
+  {
+    "case": "conditional-live-through-alias",
+    "mode": "standalone",
+    "diagnostic": "S_SCOPE",
+    "message": "failure scopes require standalone private resource bindings",
+    "source": "worker.vive",
+    "line": 15
+  },
+  {
+    "case": "conditional-live-through-alias",
+    "mode": "module",
+    "diagnostic": "S_RESOURCE",
+    "message": "a helper acquiring another owner requires a nested-owner profile",
+    "source": "entry.vive",
+    "line": 16
+  }
+]
