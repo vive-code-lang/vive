@@ -10,7 +10,7 @@ from bsf import annexb_build
 UNPACK = ('amr_unpack',)
 NB_MODULES = {'narrowband_pitch.vive': ('amrnb_pitch',),
               'narrowband_pulses.vive': ('amrnb_sparse_low',),
-              'acelp_pulses.vive': ('acelp_five_tracks',)}
+              'acelp_pulses.vive': ('acelp_five_tracks', 'amrnb_eight_pulses')}
 NB_ROOTS = UNPACK + tuple(chain.from_iterable(NB_MODULES.values()))
 WB_PITCH = ('amrwb_pitch',)
 FLAGS = ['--enable-demuxer=amr,amrnb,amrwb', '--enable-parser=amr',

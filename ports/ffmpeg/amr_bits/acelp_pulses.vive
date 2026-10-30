@@ -1,10 +1,30 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Five-track algebraic pulses from FFmpeg acelp_vectors.c.
-# Copyright (c) 2008 Vladimir Voroshilov.
+# FFmpeg amrnbdec.c and acelp_vectors.c. Copyright (c) 2006-2007 Robert Swain,
+# 2008 Vladimir Voroshilov, 2009 Colin McQuillan.
 import ../../../core/std/byte_io.vive
 
+# The other pulse flips the base sign when it precedes the base position.
+private proc acelp_write_pair in x:mutbytes y:mutbytes big:word base_at:word other_at:word base:word other:word negative:word ok = err =
+  locals base_y:word other_y:word
+  eq negative 0 -> plus minus
+plus: set base_y 0x3f800000
+  jump polarity
+minus: set base_y 0xbf800000
+polarity:
+  set other_y base_y
+  lt other base -> flip store
+flip: xor other_y other_y 0x80000000
+store:
+  call write_u32_order x other_at big other ?
+  call write_u32_order y other_at big other_y ?
+  call write_u32_order x base_at big base ?
+  call write_u32_order y base_at big base_y ?
+  return ok
+end
+
 private proc acelp_track in indices:bytes gray:bytes x:mutbytes y:mutbytes big:word track:word field_mask:word sign_bit:word ok = err =
-  locals at:word even:word odd:word e:word o:word negative:word even_y:word odd_y:word
+  locals at:word base_at:word even:word odd:word e:word o:word negative:word
   shl at track 2
   call read_u16_order indices at big even ?
   add at at 2
@@ -16,21 +36,9 @@ private proc acelp_track in indices:bytes gray:bytes x:mutbytes y:mutbytes big:w
   bytes.load o gray o ?
   add o o track
   and negative odd sign_bit
-  eq negative 0 -> plus minus
-plus: set odd_y 0x3f800000
-  jump polarity
-minus: set odd_y 0xbf800000
-polarity:
-  set even_y odd_y
-  lt e o -> flip store
-flip: xor even_y even_y 0x80000000
-store:
   shl at track 3
-  call write_u32_order x at big e ?
-  call write_u32_order y at big even_y ?
-  add at at 4
-  call write_u32_order x at big o ?
-  call write_u32_order y at big odd_y ?
+  add base_at at 4
+  call acelp_write_pair x y big base_at at o e negative ?
   return ok
 end
 
@@ -47,4 +55,89 @@ next:
   add track track 1
   lt track 5 -> next done
 done: return ok
+end
+
+# The low bits select parity. The upper seven encode three base-five digits;
+# FFmpeg's reserved entries 125..127 contain zero digits.
+private proc amrnb_pulse_triplet in code:word low?:word middle?:word high?:word ok = low middle high err =
+  locals digits:word high_digit:word rest:word bit:word
+  shr digits code 3
+  lt digits 125 -> split reserved
+reserved: set digits 0
+split:
+  divmod high_digit rest digits 25 ?
+  divmod middle low rest 5 ?
+  shl low low 1
+  and bit code 1
+  add low low bit
+  shl middle middle 1
+  shr bit code 1
+  and bit bit 1
+  add middle middle bit
+  shl high high_digit 1
+  shr bit code 2
+  and bit bit 1
+  add high high bit
+  return ok
+end
+
+private proc amrnb_last_pair in code:word low?:word high?:word ok = low high err =
+  locals bin:word bit:word
+  shr bin code 2
+  mul bin bin 25
+  add bin bin 12
+  shr bin bin 5
+  divmod high low bin 5 ?
+  and bit high 1
+  eq bit 0 -> parity reverse
+reverse: sub low 4 low
+parity:
+  shl low low 1
+  and bit code 1
+  add low low bit
+  shl high high 1
+  shr bit code 1
+  and bit bit 1
+  add high high bit
+  return ok
+end
+
+private proc amrnb_eight_track in indices:bytes x:mutbytes y:mutbytes big:word track:word base:word other:word ok = err =
+  locals at:word other_at:word negative:word
+  shl at track 1
+  call read_u16_order indices at big negative ?
+  shl base base 2
+  add base base track
+  shl other other 2
+  add other other track
+  shl at track 2
+  add other_at at 16
+  call acelp_write_pair x y big at other_at base other negative ?
+  return ok
+end
+
+# Two triplets and a final pair occupy different tracks in the 40-sample
+# subframe. The first four input words carry the base signs.
+proc amrnb_eight_pulses in indices:bytes big:word x:mutbytes y:mutbytes ok = err =
+  locals at:word code:word track:word p0:word p1:word p2:word p3:word p4:word p5:word p6:word p7:word
+  set at 8
+  call read_u16_order indices at big code ?
+  call amrnb_pulse_triplet code p0 p4 p1 ?
+  drop code
+  add at at 2
+  call read_u16_order indices at big code ?
+  call amrnb_pulse_triplet code p2 p6 p5 ?
+  drop code
+  add at at 2
+  call read_u16_order indices at big code ?
+  call amrnb_last_pair code p3 p7 ?
+  set track 0
+  call amrnb_eight_track indices x y big track p0 p4 ?
+  set track 1
+  call amrnb_eight_track indices x y big track p1 p5 ?
+  set track 2
+  call amrnb_eight_track indices x y big track p2 p6 ?
+  set track 3
+  call amrnb_eight_track indices x y big track p3 p7 ?
+  return ok
 end
