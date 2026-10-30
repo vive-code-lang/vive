@@ -18,7 +18,7 @@ proc amr_probe in src:bytes score?:word ok = score err =
 end
 
 private proc raw_probe in src:bytes wide:word score?:word ok = score err =
-  locals n:word pos:word at:word next:word toc:word flags:word mode:word limit:word base:word size:word current:word valid:word invalid:word scaled:word
+  locals n:word pos:word at:word next:word toc:word flags:word mode:word limit:word base:word size:word current:word repeated:word room:word valid:word invalid:word scaled:word
   bytes.len n src
   add limit 9 wide
   mul base 9 wide
@@ -37,14 +37,25 @@ frame:
   call packed_size size ?
   add next pos size
   add at pos 1
-payload:
-  lt at next else advance
   # The first byte beyond the probe is zero in AVProbeData, and a valid TOC
   # always has bit 2 set. A missing payload byte therefore differs from it.
   bytes.load current src at else count
   eq current toc else count
   add at at 1
-  jump payload
+  mul repeated toc 0x0101010101010101
+words:
+  sub room next at
+  le 8 room else tail
+  bytes.read current src at u64le else count
+  eq current repeated else count
+  add at at 8
+  jump words
+tail:
+  lt at next else advance
+  bytes.load current src at else count
+  eq current toc else count
+  add at at 1
+  jump tail
 count:
   add valid valid 1
 advance:
