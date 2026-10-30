@@ -52,7 +52,7 @@ end
 
 # Reserve for n residents. Remove alternating members, refill every hole,
 # and then take every survivor. The directory never exceeds n distinct keys.
-private proc churn<P> in n:word rounds:word builder:P result?:word ok n rounds result err n rounds
+private proc churn<P> in n:word rounds:word val grow:word builder:P result?:word ok n rounds result err n rounds
   locals map:PolicyMap<word,word,P> base:word step:word round:word i:word key:word h:word cap:word view:ref<PolicyMap<word,word,P>>
   call policy_map_with_hasher<word,word,P> builder map else failed_builder
   call policy_map_reserve<word,word,P> map n else failed
@@ -78,11 +78,22 @@ fill:
 remove_start:
   set i 0
 remove:
-  lt i n else refill_start
+  lt i n else after_remove
   add key base i
   call take_word<P> map key h else bad_wave
   add i i 2
   jump remove
+after_remove:
+  eq grow 0 -> refill_start first_wave
+first_wave:
+  eq round 0 -> reserve_holes refill_start
+reserve_holes:
+  drop cap
+  ref.local view map
+  call policy_map_capacity<word,word,P> view cap else bad_view
+  drop view
+  add cap cap 1
+  call policy_map_reserve<word,word,P> map cap -> refill_start refill_start
 refill_start:
   set i 0
 refill:
@@ -130,19 +141,27 @@ end
 proc rotate_churn in n:word rounds:word seed:word result?:word ok = result err =
   locals builder:RotateBuilder
   call rotate_builder seed builder ?
-  call churn<RotateBuilder> n rounds builder result ?
+  call churn<RotateBuilder> n rounds 0 builder result ?
   return ok
 end
 proc constant_churn in n:word rounds:word seed:word result?:word ok = result err =
   locals builder:ConstantBuilder
   call constant_builder seed builder ?
-  call churn<ConstantBuilder> n rounds builder result ?
+  call churn<ConstantBuilder> n rounds 0 builder result ?
   return ok
 end
 proc band_churn in n:word rounds:word seed:word result?:word ok = result err =
   locals builder:BandBuilder mask:word
   set mask 3
   pack builder mask
-  call churn<BandBuilder> n rounds builder result ?
+  call churn<BandBuilder> n rounds 0 builder result ?
+  return ok
+end
+
+proc band_growth in n:word rounds:word seed:word result?:word ok = result err =
+  locals builder:BandBuilder mask:word
+  set mask 3
+  pack builder mask
+  call churn<BandBuilder> n rounds 1 builder result ?
   return ok
 end
