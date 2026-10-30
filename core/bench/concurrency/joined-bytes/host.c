@@ -11,6 +11,7 @@ bool vive_joined_tail(const uint8_t *, size_t, const uint8_t *, size_t,
                       const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool vive_read_word_pair(const uint64_t *, size_t, const uint64_t *, size_t, uint64_t, uint64_t, uint64_t *);
 bool vive_read_and_paint(const uint64_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
+bool vive_joined_vector(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 int __real_pthread_create(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *);
 
 static unsigned starts;
@@ -51,4 +52,12 @@ int main(void) {
     assert(vive_read_and_paint(words, 1, data, 1, 17, 53) && data[0] == 53 && starts == 13);
     assert(!vive_read_and_paint(words, 1, (uint8_t *)words + 7, 1, 17, 77));
     assert(words[0] == 17 && starts == 13);
+
+    assert(vive_joined_vector(17, 33, 0, 17, 17, &code) && code == 3);
+    assert(vive_joined_vector(17, 33, 1, 17, 17, &code) && code == 1);
+    assert(vive_joined_vector(17, 33, 1, 33, 33, &code) && code == 2);
+    assert(vive_joined_vector(17, 33, 0, 33, 33, &code) && code == 0 && starts == 17);
+    assert(!vive_joined_vector(17, 33, 2, 17, 17, &code) && starts == 17);
+    deny = true;
+    assert(vive_joined_vector(17, 33, 0, 17, 17, &code) && code == 255 && starts == 18);
 }
