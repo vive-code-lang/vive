@@ -17,6 +17,19 @@ class ProviderEditCostEvidence(unittest.TestCase):
     def test_retained_complete_record_recomputes(self):
         validate(self.record)
 
+    def test_matched_modes_recompute_and_reject_missing_work(self):
+        matched = json.loads((ROOT/'docs/research/results/provider-bound-edits/rechecks/recheck-matched.json').read_text())
+        validate(matched)
+        for mutation in ('query', 'sample', 'reply_equality'):
+            changed = deepcopy(matched)
+            if mutation == 'query':
+                row = next(r for r in changed['samples'] if r['id'] == 'ticket-sources')
+                row['editor_phases']['captures'][1]['kind'] = 'checked'
+            elif mutation == 'sample': changed['samples'].pop()
+            else: changed['recheck_public_replies_and_context_equal'] = False
+            with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
+                validate(changed)
+
     def test_missing_or_reordered_observations_refuse(self):
         for field in ('samples', 'preflight'):
             for mutation in ('missing', 'reordered'):

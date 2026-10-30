@@ -10,4 +10,7 @@ transport or collection connector is admitted by retrieving the interface.
 Run `./surface/vive core-api FILE --lake PATH` with this provider after Core's
 fresh query dependencies build. The matched compiled engine uses
 `--core-query compiled`. A stale olean is never a substitute for a successful
-refresh. Actual query qualification remains pending the upstream repair.
+refresh. The actual interpreted/compiled query comparison now passes at
+`f6d33b76`, after Mogball's projection repair; both Surface word bindings reject.
+The retained receipt is
+[`octet-projection.json`](../../../../docs/research/results/provider-bound-edits/rechecks/octet-projection.json).

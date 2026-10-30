@@ -474,6 +474,8 @@ prove foreign completion, physical resource release or native renderer
 correctness. Keep those independent histories and real adapter tests.
 
 The fresh local `declarations` build at `3df39c64` exposed a missing `Ty.octet`
-case in the projection encoder. That is a tool failure and blocks new checked
-metadata until repaired; it must not be translated into a source rejection,
-hidden behind cached declarations or treated as new Surface octet support.
+case in the projection encoder. Mogball's exact repair is applied at `f6d33b76`.
+Both query engines now preserve `u8` and nested `slice<u8>` metadata, while
+Surface word binding rejects both. The pre-repair tool failure preserved prior
+Core/map artifacts. A tool failure must not become a source rejection, a stale
+metadata fallback or an implicit grant of Surface octet support.
