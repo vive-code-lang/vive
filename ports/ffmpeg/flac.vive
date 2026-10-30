@@ -64,8 +64,10 @@ done:
   return ok
 end
 
-private proc flac_write_plane in dst:mutbytes samples:owner count:word at:word stride:word bps:word target:word ok = err =
-  locals i:word sample:word shift:word mask:word
+private proc flac_write_plane in dst:mutbytes samples:owner count:word bps:word target:word ok = err =
+  locals i:word at:word stride:word sample:word shift:word mask:word
+  set at 0
+  shr stride target 3
   sub shift target bps
   shl mask 1 target
   sub mask mask 1
@@ -84,6 +86,40 @@ wide:
   call write_le32 dst at sample ?
 advance:
   drop sample
+  add at at stride
+  add i i 1
+  jump next
+done:
+  return ok
+end
+
+# Write both channels together after decorrelation and frame validation.
+private proc flac_write_stereo in dst:mutbytes a:owner b:owner count:word bps:word target:word ok = err =
+  locals i:word at:word stride:word shift:word mask:word left:word right:word pair:word
+  shr stride target 2
+  sub shift target bps
+  shl mask 1 target
+  sub mask mask 1
+  set i 0
+  set at 0
+next:
+  eq i count -> done emit
+emit:
+  owner.load left a i ?
+  owner.load right b i ?
+  shl left left shift
+  and left left mask
+  shl right right shift
+  and right right mask
+  shl right right target
+  or pair right left
+  eq target 16 -> narrow wide
+narrow:
+  bytes.write dst at u32le pair ?
+  jump advance
+wide:
+  bytes.write dst at u64le pair ?
+advance:
   add at at stride
   add i i 1
   jump next
@@ -111,7 +147,7 @@ done:
 end
 
 private proc flac_surround in src:bytes dst:mutbytes pos:word block:word channels:word bps:word target:word consumed?:word ok = consumed err =
-  locals channel:word total:word at:word step:word used:word plane:owner packed:owner
+  locals channel:word total:word used:word plane:owner packed:owner
   mul total block channels
   owner.new plane block ?
   owner.new packed total else drop_plane
@@ -123,9 +159,7 @@ next:
   lt channel channels -> next footer
 footer:
   call flac_end src pos used else drop_packed
-  set at 0
-  shr step target 3
-  call flac_write_plane dst packed total at step bps target else drop_packed
+  call flac_write_plane dst packed total bps target else drop_packed
   drop packed
   drop plane
   set consumed used
@@ -142,7 +176,7 @@ end
 # leaves the destination and both host result words untouched.
 proc flac_frame in src:bytes dst:mutbytes channels:word rate:word bps:word maxBlock:word pcmBytes?:word consumedBytes?:word ok = pcmBytes consumedBytes err =
   locals start:word block:word assignment:word strategy:word number:word first:word pos:word
-  locals widthA:word widthB:word capacity:word pcm:word consumed:word at:word stride:word sampleBytes:word target:word a:owner b:owner
+  locals widthA:word widthB:word capacity:word pcm:word consumed:word stride:word sampleBytes:word target:word a:owner b:owner
   le 4 bps ?
   le bps 32 ?
   le 1 channels ?
@@ -186,18 +220,14 @@ allocate:
   eq channels 1 -> mono stereo
 mono:
   call flac_end src pos consumed else drop_a
-  set at 0
-  call flac_write_plane dst a block at stride bps target else drop_a
+  call flac_write_plane dst a block bps target else drop_a
   jump finish
 stereo:
   owner.new b block else drop_a
   call flac_subframe src pos block widthB b else drop_b
   call flac_end src pos consumed else drop_b
   call flac_stereo a b block assignment bps else drop_b
-  set at 0
-  call flac_write_plane dst a block at stride bps target else drop_b
-  set at sampleBytes
-  call flac_write_plane dst b block at stride bps target else drop_b
+  call flac_write_stereo dst a b block bps target else drop_b
   drop b
 finish:
   drop a
