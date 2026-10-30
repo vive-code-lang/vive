@@ -106,16 +106,8 @@ done:
   return ok
 end
 
-# Stable in-place merge sort. A comparison may refuse between completed
-# rotations; every original owner remains in its child on either exit.
-proc slice_sort_by<P,T> in child:mutslice<T> policy:ref<P> ok = err =
-  locals data:slice<T> n:word sorted:word width:word first:word middle:word end:word room:word take:word
-  slice.len n child
-  slice.view data child ?
-  call slice_is_sorted_by<P,T> policy data sorted else failed_view
-  drop data
-  eq sorted 1 -> done initial
-initial:
+private proc stable_in_place<P,T> in child:mutslice<T> policy:ref<P> val n:word ok = err =
+  locals width:word first:word middle:word end:word room:word take:word
   set width 1
 pass:
   set first 0
@@ -138,7 +130,176 @@ twice:
   jump pass
 done:
   return ok
-failed_view:
+end
+
+# Ascending accepts equals. Reversing a strictly descending run is stable.
+private proc stable_direction<P,T> in data:slice<T> policy:ref<P> val n:word direction?:word ok = direction err =
+  locals i:word previous:word order:word dir:word
+  le n 1 -> ascending first
+first:
+  call slice_view_order_code_at<P,T> data policy 0 1 order ?
+  select.eq dir order 2 1 0
+  drop order
+  set i 2
+scan:
+  lt i n else done
+  sub previous i 1
+  call slice_view_order_code_at<P,T> data policy previous i order ?
+  eq dir 1 -> descending increasing
+descending:
+  eq order 2 -> step mixed
+increasing:
+  eq order 2 -> mixed step
+step:
+  drop order
+  add i i 1
+  jump scan
+ascending:
+  set direction 0
+  return ok
+done:
+  set direction dir
+  return ok
+mixed:
+  set direction 2
+  return ok
+end
+
+# Merge original positions through one shared view; equal keys take the
+# left input first. No element moves while comparison can still refuse.
+private proc stable_merge_indices<P,T> in data:slice<T> policy:ref<P> src:owner dst:owner val first:word val middle:word val end:word ok = err =
+  locals i:word j:word out:word left:word right:word order:word
+  set i first
+  set j middle
+  set out first
+next:
+  lt i middle -> has_left right_tail
+has_left:
+  lt j end -> compare left_tail
+compare:
+  owner.load left src i ?
+  owner.load right src j ?
+  call slice_view_order_code_at<P,T> data policy left right order ?
+  eq order 2 -> write_right write_left
+left_tail:
+  owner.load left src i ?
+write_left:
+  owner.store dst out left ?
+  add out out 1
+  add i i 1
+  jump next
+right_tail:
+  lt j end else done
+  owner.load right src j ?
+write_right:
+  owner.store dst out right ?
+  add out out 1
+  add j j 1
+  jump next
+done:
+  return ok
+end
+
+private proc stable_index_plan<P,T> in data:slice<T> policy:ref<P> p:owner q:owner val n:word ok = err =
+  locals i:word width:word first:word middle:word end:word room:word temp:owner
+  set i 0
+indices:
+  lt i n else begin
+  owner.store p i i ?
+  add i i 1
+  jump indices
+begin:
+  set width 1
+pass:
+  set first 0
+pair:
+  lt first n else rotate
+  sub room n first
+  select.lt middle width room width room
+  add middle first middle
+  sub room n middle
+  select.lt end width room width room
+  add end middle end
+  call stable_merge_indices<P,T> data policy p q first middle end ?
+  set first end
+  jump pair
+rotate:
+  move p temp
+  move q p
+  move temp q
+  sub room n width
+  le room width -> done twice
+twice:
+  add width width width
+  jump pass
+done:
+  return ok
+end
+
+# The plan maps destination to source. A cycle of k owners takes k-1 swaps.
+private proc stable_apply<T> in child:mutslice<T> p:owner val n:word ok = err =
+  locals first:word at:word source:word
+  set first 0
+next:
+  lt first n else done
+  set at first
+cycle:
+  owner.load source p at ?
+  eq source first -> close exchange
+exchange:
+  slice.swap child at source ?
+  owner.store p at at ?
+  set at source
+  jump cycle
+close:
+  owner.store p at at ?
+  add first first 1
+  jump next
+done:
+  return ok
+end
+
+# Stable sort with a no-allocation fallback. Original residents remain in
+# their child even when scratch or the comparison refuses.
+proc slice_sort_by<P,T> in child:mutslice<T> policy:ref<P> ok = err =
+  locals data:slice<T> n:word direction:word p:owner q:owner
+  slice.len n child
+  slice.view data child ?
+  call stable_direction<P,T> data policy n direction else bad_view
+  eq direction 0 -> ordered check_reverse
+check_reverse:
+  eq direction 1 -> reverse choose
+reverse:
   drop data
+  slice.reverse child ?
+  return ok
+choose:
+  le n 16 -> fallback allocate
+allocate:
+  owner.new p n else fallback
+  owner.new q n else release_p
+  call stable_index_plan<P,T> data policy p q n else bad_plan
+  drop q
+  drop data
+  call stable_apply<T> child p n else bad_apply
+  drop p
+  return ok
+release_p:
+  drop p
+fallback:
+  drop data
+  call stable_in_place<P,T> child policy n ?
+  return ok
+ordered:
+  drop data
+  return ok
+bad_plan:
+  drop p
+  drop q
+bad_view:
+  drop data
+  return err
+bad_apply:
+  drop p
   return err
 end
