@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8bf7acd7b3bc88f549f2ae08e4c827761fdbc412",
+  "reviewed_commit": "a9e2979b997ab55418113f52a8720765966dc0a4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1768,5 +1768,5 @@
       "path": "core/spec/examples/utf8-octet-search.vive"
     }
   ],
-  "review_reason": "Review the measured shared ordered iterators while retaining the published bounded inference proof, C value interface and existing paired fixtures."
+  "review_reason": "Review checked original-byte storage and bounded octet search while retaining the published ordered iterator, host value and principal joined-reader records."
 }
