@@ -47,6 +47,14 @@ remain outside this bounded synchronous connector.
 - [Admission review](tests/resources/failure-scope/ADMISSION.md)
 - [Independent holdouts](tests/resources/failure-scope/peer-holdouts/README.md)
 
+The next conversion pilot is also qualified at `11389f23`: 58 Reference/174
+native scalar observations and both complete resource matrices pass. Static
+interval containment removes only redundant conversion guards after evaluation.
+Across 18 scalar exports, Core output falls 4.2% and C output 4.7%; O2 text is
+unchanged. The resource fixtures retain their 160-byte text gap. Evidence is in
+`docs/research/results/conversion-guards/`; the minimum whole-agent gate remains
+open. Continue the independent review and matched retrieval/edit work.
+
 ## Checkpoint lineage
 
 Published Surface checkpoint: `cdf7bb2c`. The existing opaque-owner Surface control

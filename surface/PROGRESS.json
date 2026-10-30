@@ -308,7 +308,7 @@
     ],
     "next": [
       "Receive independent Core review of the ordinary switch and paired wording; preserve current bounded scope",
-      "Continue matched closed-interface retrieval/edit tasks and a bounded numeric-fact translation pilot",
+      "Continue matched closed-interface retrieval/edit tasks; containment pilot passes but O2 native text is unchanged",
       "Extend independent resource histories before widening imported, pending or asynchronous cleanup"
     ],
     "owner": "Shahzad/Codex",
@@ -1065,13 +1065,24 @@
       "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     "conversion_guard_pilot": {
-      "status": "implementation-awaits-clean-source-runtime-qualification",
+      "status": "qualified-static-containment",
       "oracle_freeze": "e1bb6ae1",
       "baseline_source": "29b461a9",
       "baseline_reference": 58,
       "baseline_native": 174,
       "guide": "surface/tests/conversions/README.md",
-      "next": "Repeat scalar receiver and both normal resource matrices, compare emitted/native sizes, preserve all provider and arithmetic guards"
+      "next": "Investigate remaining native gap with matched contracts and continue independent retrieval/edit tasks; no whole-agent or deployment win",
+      "source_and_tools": "11389f23",
+      "reference_observations": 58,
+      "native_observations": 174,
+      "resource_original": "945 native /315 Reference",
+      "resource_neighbors": "651 native /217 Reference",
+      "core_bytes_before": 8616,
+      "core_bytes_after": 8254,
+      "c_bytes_before": 17956,
+      "c_bytes_after": 17114,
+      "optimized_text": "unchanged",
+      "evidence": "docs/research/results/conversion-guards"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

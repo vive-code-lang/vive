@@ -51,3 +51,13 @@ ELF file lengths do not improve. These sums compare the same independent exports
 they are not the size of one linked program. Sanitizer instrumentation/debug
 metadata is not a product footprint. No compile-time or runtime-speed improvement
 is established by the per-command elapsed times.
+
+Both unchanged resource matrices also pass at `11389f23`: 945 native/315
+Reference observations for the original forms and 651/217 for the neighbors.
+The [resource receipts](../../../docs/research/results/conversion-guards/resources.json)
+and [neighbor receipts](../../../docs/research/results/conversion-guards/neighbors.json)
+retain malformed provider values, error precedence and actual cleanup events.
+For the inline/shared main resource clients, generated C shrinks by 168 bytes
+per entry. O2 text remains 4,553 bytes for replace and 4,569 for keep, still
+160 bytes above their corresponding manual controls. The pilot does not close
+that difference or establish a full deployment win.
