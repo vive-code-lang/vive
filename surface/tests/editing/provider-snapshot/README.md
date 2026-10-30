@@ -1,0 +1,54 @@
+# Checked provider snapshots
+
+This internal experiment is the prerequisite for provider-bound resource edits.
+It captures Core's checked declaration projection and exact loaded source texts
+in one invocation of the existing Core loader/checker. No provider operation is
+executed, no Core API is changed, and the normal editor is unchanged.
+
+[`provider_snapshot.lean`](../../../tools/provider_snapshot.lean) calls
+`readInput`, then `Declarations.ofSource` on those same texts. The Python adapter
+reuses the normal Lake refresh and advisory query lock. It retains all declaration
+fields, checks the captured UTF-8 bytes against disk, and identifies the complete
+ordered source manifest with Git's ordinary blob identity. Private bodies and
+unused loaded imports count. Canonical paths count too; this local identity is
+not a portable package identity or a semantic equivalence test.
+
+`require_current` repeats the actual Core load/check. Merely re-reading the old
+canonical files misses an imported symlink retarget while its old target still
+exists. Core owns import resolution; no second import parser is introduced here.
+The experimental snapshot budget is 128 files and 4 MiB of UTF-8 text. These are
+tool limits, not new Core language limits. Build, I/O and malformed-reply failures
+cannot fall back to old facts; explicit Core source refusal retains its existing
+`S_CORE_REJECTED` category.
+
+Read the [frozen contract](CONTRACT.md) for concurrent-writer, compiler-version,
+foreign-code and behavior limits. This is not an atomic filesystem snapshot.
+Exact changes and restorations between observations can escape detection, and
+uncooperative writers can race a final check. A checked interface never certifies
+unchanged provider behavior. The paired specifications remain draft.70/contract72:
+neither grammar, custody, ABI nor public editor admission changes in this slice.
+
+The seven unit tests cover malformed/duplicate records, bounds, exact CRLF bytes,
+entry and dependency retargeting, stale files and failed dependency refresh.
+The existing query transport tests preserve interpreted/compiled behavior and
+serialization. Run them with:
+
+```sh
+.venv/bin/python -m unittest surface.tests.test_provider_snapshot \
+  surface.tests.test_core_interface surface.tests.test_core_rejections
+```
+
+The separate receiver exercises PS01–PS08 through actual Core tools, including
+an identical-interface body mutation whose independently expected result changes
+from 7 to 8. PS09–PS10 are transport/refusal unit controls. Use a new artifact
+directory and the actual Core executable build revision:
+
+```sh
+.venv/bin/python surface/tests/editing/provider-snapshot/check.py \
+  --lake /path/to/pinned/lake --core-tools-built-from REVISION \
+  --artifacts /tmp/vive-provider-snapshot --report /tmp/vive-provider-snapshot.json
+```
+
+The receiver records dirty source honestly. It is source-closure qualification,
+not native execution of a resource edit, proof of behavior preservation, a
+performance measurement or an agent-token result.

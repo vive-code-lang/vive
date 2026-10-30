@@ -1,0 +1,90 @@
+"""Untrusted transport and stale-file boundaries of provider snapshots."""
+from copy import deepcopy
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from surface.compiler import core_interface
+from surface.tools import provider_snapshot as snapshot
+from surface.tools.edit import EditError
+
+
+class ProviderSnapshots(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / 'provider.vive'
+        self.path.write_text('exact source\r\n')
+        self.envelope = dict(version=1, entry=str(self.path),
+            sources=[[str(self.path), 'exact source\r\n']],
+            interface={'procedures': [], 'nominals': [], 'future': {'facts': [3, 1]}})
+
+    def decode(self, value=None):
+        return snapshot.decode(self.path, self.envelope if value is None else value)
+
+    def test_exact_bytes_unknown_interface_facts_and_stable_identity(self):
+        value = self.decode()
+        self.assertEqual(value.interface, self.envelope['interface'])
+        self.assertEqual(value.sources, ((str(self.path), 'exact source\r\n'),))
+        self.assertEqual(value.revision, self.decode().revision)
+
+    def test_malformed_partial_duplicate_and_wrong_entry_envelopes_refuse(self):
+        changes = [dict(version=True), dict(version=2), dict(sources=[]),
+            dict(sources=[self.envelope['sources'][0]] * 2),
+            dict(sources=[['relative.vive', 'source']]), dict(sources=[['one']]),
+            dict(sources=[[str(self.path), None]]), dict(entry='relative.vive'),
+            dict(entry=str(self.path.parent/'another.vive')), dict(interface={})]
+        for change in changes:
+            with self.subTest(change=change), self.assertRaises((ValueError, RuntimeError)):
+                self.decode({**deepcopy(self.envelope), **change})
+
+    def test_bounded_profile_rejects_source_count_and_bytes(self):
+        for key in ('MAX_FILES', 'MAX_BYTES'):
+            with patch.object(snapshot, key, 0), self.assertRaises(ValueError):
+                self.decode()
+
+    def test_changed_missing_or_normalized_source_cannot_validate(self):
+        for text in ('exact source\n', 'changed', None):
+            with self.subTest(text=text):
+                if text is None:
+                    self.path.unlink()
+                else:
+                    self.path.write_text(text)
+                with self.assertRaises(EditError) as caught:
+                    self.decode()
+                self.assertEqual(caught.exception.code, 'E_STALE')
+
+    def test_retargeted_entry_with_identical_bytes_refuses(self):
+        alias = self.path.parent/'alias.vive'; alias.symlink_to(self.path)
+        value = snapshot.decode(alias, self.envelope)
+        other = self.path.parent/'other.vive'; other.write_bytes(self.path.read_bytes())
+        alias.unlink(); alias.symlink_to(other)
+        with self.assertRaises(EditError):
+            value.check_bytes()
+
+    def test_current_check_recaptures_closure_not_only_old_file_bytes(self):
+        before = self.decode()
+        other = self.path.parent/'unused.vive'; other.write_text('private dependency')
+        envelope = deepcopy(self.envelope)
+        envelope['sources'].append([str(other), other.read_text()])
+        after = self.decode(envelope)
+        before.check_bytes()  # Old paths still exist with equal bytes.
+        with patch.object(snapshot, 'capture', return_value=after) as capture:
+            with self.assertRaises(EditError) as caught:
+                before.require_current(lake='pinned-lake')
+            self.assertEqual(caught.exception.code, 'E_STALE')
+            capture.assert_called_once_with(self.path, lake='pinned-lake')
+
+    def test_refresh_failure_never_runs_snapshot_script(self):
+        failed = subprocess.CompletedProcess([], 1, '', 'fresh build failed')
+        with patch.object(core_interface.subprocess, 'run', return_value=failed) as run:
+            with self.assertRaisesRegex(RuntimeError, 'dependency build failed'):
+                snapshot.capture(self.path, lake=sys.executable)
+            self.assertEqual(run.call_count, 1)
+
+
+if __name__ == '__main__':
+    unittest.main()
