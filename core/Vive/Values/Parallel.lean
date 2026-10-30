@@ -693,6 +693,124 @@ theorem checked_budget {p : Checked} {excluded : CallRestrictions} {nodes : List
   · intro next success
     exact direct_grows success
 
+private theorem collect_weaker {xs ys : List (String × Ty)} (h : xs.Sublist ys)
+    (valid : collectParams params kind ys = .ok b) :
+    ∃ a, collectParams params kind xs = .ok a ∧ a.Sublist b := by
+  induction h generalizing b with
+  | slnil =>
+    have e : [] = b := by simpa [collectParams] using valid
+    exact ⟨[],rfl,e ▸ .slnil⟩
+  | cons site _ ih =>
+    obtain ⟨label,t⟩ := site
+    obtain ⟨head,tail,_,rest,rfl⟩ := collect_cons valid
+    obtain ⟨a,ok,ordered⟩ := ih rest
+    exact ⟨a,ok,ordered.trans (List.sublist_append_right _ _)⟩
+  | cons₂ site _ ih =>
+    obtain ⟨label,t⟩ := site
+    obtain ⟨head,tail,headOk,rest,rfl⟩ := collect_cons valid
+    obtain ⟨a,ok,ordered⟩ := ih rest
+    exact ⟨head ++ a,by simp [collectParams,needs,headOk,ok,Bind.bind,Except.bind,pure,Except.pure],
+      List.Sublist.append (.refl head) ordered⟩
+
+private theorem call_weaker (ordered : Growing lower upper) (valid : callNeeds rs upper c = .ok high) :
+    ∃ low, callNeeds rs lower c = .ok low ∧ Included low high := by
+  have named := lookup_grows ordered c.name
+  obtain ⟨m,mobile,hm⟩ := collect_weaker (sites_grow named.1 _) (call_results valid).1
+  obtain ⟨s,scalar,hs⟩ := collect_weaker (sites_grow named.2 _) (call_results valid).2
+  exact ⟨⟨m,s⟩,by simp [callNeeds,collectMobile,collectScalar,mobile,scalar,Bind.bind,Except.bind,pure,Except.pure],hm,hs⟩
+
+private theorem propagate_weaker (ordered : Growing lower upper) (initial : Included a b)
+    (valid : propagate rs upper b calls = .ok high) :
+    ∃ low, propagate rs lower a calls = .ok low ∧ Included low high := by
+  induction calls generalizing a b with
+  | nil =>
+    have e : b = high := by simpa [propagate] using valid
+    exact ⟨a,rfl,e ▸ initial⟩
+  | cons c rest ih =>
+    cases h : callNeeds rs upper c with
+    | error msg => simp [propagate,h,Bind.bind,Except.bind] at valid
+    | ok d =>
+      obtain ⟨v,ok,sub⟩ := call_weaker ordered h
+      obtain ⟨low,tail,within⟩ := ih (a := ⟨a.mobile ++ v.mobile, a.scalar ++ v.scalar⟩)
+        ⟨initial.1.append sub.1,initial.2.append sub.2⟩
+        (by simpa [propagate,h,Bind.bind,Except.bind] using valid)
+      exact ⟨low,by simpa [propagate,ok,Bind.bind,Except.bind] using tail,within⟩
+
+private theorem step_weaker {nodes : List DemandNode} (ordered : Growing lower upper)
+    (valid : nodes.mapM (forward rs upper) = .ok high) :
+    ∃ low, nodes.mapM (forward rs lower) = .ok low ∧ Growing low high := by
+  induction nodes generalizing high with
+  | nil =>
+    have e : [] = high := Except.ok.inj valid
+    exact ⟨[],rfl,e ▸ .nil⟩
+  | cons n ns ih =>
+    obtain ⟨v,vs,one,tail,rfl⟩ := mapped_cons valid
+    obtain ⟨d,hd,rfl⟩ := forwarded_value one
+    obtain ⟨z,hz,less⟩ := propagate_weaker ordered ⟨.refl _,.refl _⟩ hd
+    obtain ⟨zs,hs,rest⟩ := ih tail
+    have first : forward rs lower n = .ok (n.proc.name,z.parameters n.proc.params) := by
+      simp [forward,hz,Bind.bind,Except.bind,pure,Except.pure]
+    exact ⟨_ :: zs,by simp [List.mapM_cons,first,hs,Bind.bind,Except.bind,pure,Except.pure],
+      .cons (projected_grows less _) rest⟩
+
+private theorem passes_under {nodes : List DemandNode} {rs : List Record} {current upper later : Requirements}
+    (valid : nodes.mapM (forward rs upper) = .ok upper) (under : Growing current upper)
+    (path : Passes (fun known => nodes.mapM (forward rs known)) current later) : Growing later upper := by
+  induction path with
+  | here => exact under
+  | next pass _ _ ih =>
+    obtain ⟨next,ok,ordered⟩ := step_weaker under valid
+    have same := Except.ok.inj (ok.symm.trans pass)
+    exact ih (same ▸ ordered)
+
+private theorem close_under {nodes : List DemandNode} {rs : List Record} {current upper final : Requirements}
+    (valid : nodes.mapM (forward rs upper) = .ok upper) (under : Growing current upper)
+    (done : Disposal.close (fun known => nodes.mapM (forward rs known)) fuel current = .ok final) :
+    Growing final upper := by
+  induction fuel generalizing current with
+  | zero => simp [Disposal.close] at done
+  | succ fuel ih =>
+    obtain ⟨next,pass,ordered⟩ := step_weaker under valid
+    by_cases eq : next = current
+    · have same : current = final := by simpa [Disposal.close,pass,eq] using done
+      exact same ▸ under
+    · exact ih ordered (by simpa [Disposal.close,pass,eq] using done)
+
+/-- If any table satisfies the actual checking pass, inference returns a fixed point.
+    For each procedure name, every inferred mobile or scalar parameter occurs in every solution. -/
+theorem principal_requirements {p : Checked} {excluded : CallRestrictions} {nodes : List DemandNode}
+    (constructed : p.procs.mapM (node p excluded) = .ok nodes)
+    (satisfying : nodes.mapM (forward p.records upper) = .ok upper) :
+    let seed := nodes.map fun n => (n.proc.name,n.direct.parameters n.proc.params)
+    let size := p.procs.foldl (fun count q => count + 2 * q.decl.params.length) 1
+    let step := fun known => nodes.mapM (forward p.records known)
+    ∃ final, Disposal.close step size seed = .ok final ∧ step final = .ok final ∧
+      ∀ other, step other = .ok other → ∀ name,
+        ((final.lookup name).getD {}).mobile.Sublist ((other.lookup name).getD {}).mobile ∧
+        ((final.lookup name).getD {}).scalar.Sublist ((other.lookup name).getD {}).scalar := by
+  dsimp only
+  rcases checked_budget constructed with ⟨final,done,fixed⟩ | ⟨failed,msg,path,refused,_⟩
+  · refine ⟨final,done,fixed,fun other accepted name => ?_⟩
+    exact lookup_grows (close_under accepted (direct_grows accepted) done) name
+  · have under := passes_under satisfying (direct_grows satisfying) path
+    obtain ⟨_,ok,_⟩ := step_weaker under satisfying
+    cases refused.symm.trans ok
+
+/-- A recorded graph passes inference precisely when its two requirement equations have a solution. -/
+theorem admits_iff_solution {p : Checked} {excluded : CallRestrictions} {nodes : List DemandNode}
+    (constructed : p.procs.mapM (node p excluded) = .ok nodes) :
+    let seed := nodes.map fun n => (n.proc.name,n.direct.parameters n.proc.params)
+    let size := p.procs.foldl (fun count q => count + 2 * q.decl.params.length) 1
+    let step := fun known => nodes.mapM (forward p.records known)
+    (∃ final, Disposal.close step size seed = .ok final) ↔ (∃ assignment, step assignment = .ok assignment) := by
+  dsimp only
+  constructor
+  · rintro ⟨final,accepted⟩
+    exact ⟨final,Disposal.close_fixed accepted⟩
+  · rintro ⟨assignment,satisfies⟩
+    obtain ⟨final,accepted,_,_⟩ := principal_requirements constructed satisfies
+    exact ⟨final,accepted⟩
+
 end Budget
 
 end Vive.Values.Parallel
