@@ -25,6 +25,7 @@ def footprint (i : Nat) : Op → Option Bool
   | .store d a b | .byteStore d a b _ => some (d == i || argUses i a || argUses i b)
   | .load d s a | .byteLoad d s a _ | .borrowCell d s a => some (d == i || s == i || argUses i a)
   | .openSpan d s a b | .openSlice d s a b => some (d == i || s == i || argUses i a || argUses i b)
+  | .equalWordSlices d a b => some (d == i || a == i || b == i)
   | .exchange s a e => some (s == i || e == i || argUses i a)
   | .swap s a b => some (s == i || argUses i a || argUses i b)
   | .copyWithin s a b c | .smoveWithin s a b c | .srotate s a b c => some (s == i || argUses i a || argUses i b || argUses i c)

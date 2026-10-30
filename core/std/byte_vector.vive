@@ -518,3 +518,143 @@ restore:
 invalid:
   return err
 end
+
+# Compare the leading one to eight bytes and ignore all later bytes.
+private proc equal_fragment in left:ref<ByteVector> val start:word right:ref<ByteVector> val from:word val count:word equal?:word ok = equal err =
+  locals x:word y:word bits:word shift:word
+  call byte_vector_prefix_word left start x ?
+  call byte_vector_prefix_word right from y ?
+  xor bits x y
+  sub shift 8 count
+  shl shift shift 3
+  shr bits bits shift
+  select.eq equal bits 0 1 0
+  return ok
+end
+
+private proc slice_word in view:slice<word> val i:word value?:word ok = value err =
+  locals cell:ref<word>
+  slice.get cell view i ?
+  ref.word value cell
+  drop cell
+  return ok
+end
+
+# Stop at the first unequal group. Within each group the independent
+# comparisons contribute to one difference word.
+private proc equal_shifted in left:slice<word> right:slice<word> val words:word val offset:word equal?:word ok = equal err =
+  locals i:word stop:word bits:word x:word y:word term:word carry:word shift:word inverse:word part:word read:word
+  shl shift offset 3
+  sub inverse 64 shift
+  call slice_word right 0 carry ?
+  set i 0
+group:
+  eq i words -> same begin
+begin:
+  add stop i 16
+  select.lt stop stop words stop words
+  set bits 0
+compare:
+  call slice_word left i x ?
+  add read i 1
+  call slice_word right read y ?
+  shl term carry shift
+  shr part y inverse
+  or term term part
+  xor term term x
+  set carry y
+  or bits bits term
+  drop x
+  drop y
+  add i i 1
+  lt i stop -> compare inspect
+inspect:
+  eq bits 0 -> group different
+same:
+  set equal 1
+  return ok
+different:
+  set equal 0
+  return ok
+end
+
+private proc equal_middle in left:ref<ByteVector> val start:word right:ref<ByteVector> val from:word val words:word equal?:word ok = equal err =
+  locals a:ref<buffer<word>> b:ref<buffer<word>> lhs:slice<word> rhs:slice<word> i:word j:word offset:word n:word
+  ref.field a left data
+  ref.field b right data
+  shr i start 3
+  shr j from 3
+  and offset from 7
+  select.eq n offset 0 0 1
+  add n n words
+  slice.open lhs a i words else bad
+  slice.open rhs b j n else held_left
+  eq offset 0 -> aligned shifted
+aligned:
+  slice.eq_words equal lhs rhs
+  jump done
+shifted:
+  call equal_shifted lhs rhs words offset equal -> done held_both
+done:
+  drop rhs
+  drop lhs
+  drop b
+  drop a
+  return ok
+held_both:
+  drop rhs
+held_left:
+  drop lhs
+bad:
+  drop b
+  drop a
+  return err
+end
+
+# Check both extents, compare the leading fragment, then borrow the complete
+# word intervals once. Only the final partial word needs another masked read.
+proc byte_vector_equal_range in left:ref<ByteVector> val start:word right:ref<ByteVector> val from:word val count:word equal?:word ok = equal err =
+  locals n:word m:word room:word first:word i:word j:word remaining:word words:word compared:word match:word
+  call byte_vector_len left n ?
+  call byte_vector_len right m ?
+  le start n else invalid
+  sub room n start
+  le count room else invalid
+  le from m else invalid
+  sub room m from
+  le count room else invalid
+  eq count 0 -> same prefix
+prefix:
+  and first start 7
+  sub first 8 first
+  select.lt first count first count first
+  call equal_fragment left start right from first match ?
+  eq match 1 else different
+  drop match
+  add i start first
+  add j from first
+  sub remaining count first
+  shr words remaining 3
+  eq words 0 -> tail middle
+middle:
+  call equal_middle left i right j words match ?
+  eq match 1 else different
+  drop match
+  shl compared words 3
+  add i i compared
+  add j j compared
+  sub remaining remaining compared
+tail:
+  eq remaining 0 -> same last
+last:
+  call equal_fragment left i right j remaining equal ?
+  return ok
+same:
+  set equal 1
+  return ok
+different:
+  set equal 0
+  return ok
+invalid:
+  return err
+end

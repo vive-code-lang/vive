@@ -27,6 +27,41 @@ proc utf8_str_is_empty in text:ref<Utf8String> view:Utf8Str@text empty?:word ok 
   return ok
 end
 
+# Both views retain their own source and positions. Suffix matching computes
+# its start only after checking that the pattern fits.
+private proc literal_edge in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val suffix:word equal?:word ok = equal err =
+  locals first:word stop:word start:word limit:word length:word from:word count:word
+  unpack view first stop
+  set start first
+  set limit stop
+  sub length stop first
+  pack view first stop
+  unpack needle first stop
+  set from first
+  sub count stop first
+  pack needle first stop
+  le count length else longer
+  eq suffix 0 -> compare end_aligned
+end_aligned:
+  sub start limit count
+compare:
+  call utf8_string_equal_bytes text start pattern from count equal ?
+  return ok
+longer:
+  set equal 0
+  return ok
+end
+
+proc utf8_str_starts_with in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern equal?:word ok = equal err =
+  call literal_edge text view pattern needle 0 equal ?
+  return ok
+end
+
+proc utf8_str_ends_with in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern equal?:word ok = equal err =
+  call literal_edge text view pattern needle 1 equal ?
+  return ok
+end
+
 proc utf8_str_is_char_boundary in text:ref<Utf8String> view:Utf8Str@text index:word result?:word ok = result err =
   locals first:word stop:word size:word absolute:word
   unpack view first stop
@@ -84,6 +119,37 @@ build:
 refused:
   pack view first stop
   return err
+end
+
+private proc strip_literal_edge in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val suffix:word part?:Utf8Str@text ok = part err =
+  locals equal:word n:word count:word first:word stop:word
+  call literal_edge text view pattern needle suffix equal ?
+  eq equal 1 else absent
+  call utf8_str_len text view n ?
+  call utf8_str_len pattern needle count ?
+  eq suffix 0 -> prefix end_aligned
+prefix:
+  set first count
+  set stop n
+  jump lend
+end_aligned:
+  set first 0
+  sub stop n count
+lend:
+  call utf8_str_get text view first stop part ?
+  return ok
+absent:
+  return err
+end
+
+proc utf8_str_strip_prefix in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern part?:Utf8Str@text ok = part err =
+  call strip_literal_edge text view pattern needle 0 part ?
+  return ok
+end
+
+proc utf8_str_strip_suffix in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern part?:Utf8Str@text ok = part err =
+  call strip_literal_edge text view pattern needle 1 part ?
+  return ok
 end
 
 proc utf8_str_split_at_checked in text:ref<Utf8String> view:Utf8Str@text mid:word left?:Utf8Str@text right?:Utf8Str@text ok = left right err =

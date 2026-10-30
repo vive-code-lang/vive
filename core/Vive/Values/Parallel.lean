@@ -142,6 +142,9 @@ private def node (p : Checked) (excluded : CallRestrictions) (q : CheckedProc) :
       (checkWorker p excluded arm).mapError fun message => s!"{location}: {message}"
       for i in arm.slots do
         let some a := q.decl.slots[i]? | throw "parallel slot outside caller frame"
+        -- An incoming byte loan stays in this frame until both workers join.
+        -- Borrowed views cannot be stored or used as generic type arguments.
+        if i < q.decl.args.length && a.live && a.ty.isByteView then continue
         direct := direct ++ (← needs p.records s!"{location}: parallel slot '{a.name}' of type" a.ty)
   let mut calls := []
   for (ins,pc) in ← q.reachable do

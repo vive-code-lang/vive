@@ -148,14 +148,28 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
     exact Nat.le_trans (Range.set_word_le _ _) (bin_bound valid left right)
   case select fn d a b yes no =>
     obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
-    obtain ⟨x,_,more⟩ := bind_ok raw
-    obtain ⟨y,_,more⟩ := bind_ok more
+    obtain ⟨x,left,more⟩ := bind_ok raw
+    obtain ⟨y,right,more⟩ := bind_ok more
     obtain ⟨v,read,done⟩ := bind_ok more
     cases done
     apply Nat.le_trans (Range.set_word_le _ _)
-    split at read
-    · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_left ..)
-    · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_right ..)
+    by_cases h : selectsMin fn a b yes no = true
+    · rw [if_pos h]
+      obtain ⟨cmp,rfl,rfl⟩ : (fn = .lt ∨ fn = .le) ∧ yes = a ∧ no = b := by
+        cases fn <;> simp [selectsMin] at h ⊢ <;> exact h
+      have picked : v = if fn.eval x y then x else y := by
+        cases test : fn.eval x y <;> simp [test,left,right] at read ⊢ <;> exact read.symm
+      have smallest : (if fn.eval x y then x else y).toNat = min x.toNat y.toNat := by
+        rcases cmp with rfl | rfl <;> simp only [Cmp.eval, decide_eq_true_eq,
+          UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le] <;> split <;> omega
+      rw [picked,smallest]
+      have leftBound := arg_bound valid left
+      have rightBound := arg_bound valid right
+      omega
+    · rw [if_neg h]
+      split at read
+      · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_left ..)
+      · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_right ..)
   case byteLoad d src idx layout =>
     obtain ⟨v,_,next⟩ := bind_ok raw
     obtain ⟨off,_,done⟩ := bind_ok next

@@ -60,12 +60,12 @@ end
 # The low bits select parity. The upper seven encode three base-five digits;
 # FFmpeg's reserved entries 125..127 contain zero digits.
 private proc amrnb_pulse_triplet in code:word low?:word middle?:word high?:word ok = low middle high err =
-  locals digits:word high_digit:word rest:word bit:word
+  locals digits:word rest:word bit:word
   shr digits code 3
   lt digits 125 -> split reserved
 reserved: set digits 0
 split:
-  divmod high_digit rest digits 25 ?
+  divmod high rest digits 25 ?
   divmod middle low rest 5 ?
   shl low low 1
   and bit code 1
@@ -74,7 +74,7 @@ split:
   shr bit code 1
   and bit bit 1
   add middle middle bit
-  shl high high_digit 1
+  shl high high 1
   shr bit code 2
   and bit bit 1
   add high high bit

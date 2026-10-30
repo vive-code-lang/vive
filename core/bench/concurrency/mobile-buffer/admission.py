@@ -59,10 +59,10 @@ def main():
                  '  locals f:Affine k:word\n  set k n\n  pack f k\n  unpack f k\n  return ok\nend\n'
                  'proc start in n:word ok = err =\n  parallel worker n | noop -> done done done done done\ndone:\n  return ok\nend\n')
     check('local-affine-use', types + transport + local_use)
-    spawn = ('private proc noop in - ok - err -\n  return ok\nend\n'
+    spawn = ('private proc view in data:bytes ok = err =\n  return ok\nend\n'
              'private proc hold<T> in x:T ok = err =\n  return ok\nend\n'
-             'private proc launch<T> in x:T ok = err =\n  parallel hold<T> x | noop -> done done done done done\ndone:\n  return ok\nend\n'
-             'proc root in x:ELT ok = err =\n  call launch<ELT> x ?\n  return ok\nend\n')
+             'private proc launch<T> in x:T data:bytes ok = err =\n  parallel hold<T> x | view data -> done done done done done\ndone:\n  return ok\nend\n'
+             'proc root in x:ELT data:bytes ok = err =\n  call launch<ELT> x data ?\n  return ok\nend\n')
     check('generic-mobile-capture', types + spawn.replace('ELT', 'Box<Mobile>'))
     check('generic-affine-capture', types + spawn.replace('ELT', 'Box<Affine>'), "'launch' requires mobile type argument")
     check('nongeneric-transfer', types + 'private foreign trusted transfer nounwind proc get c give in d?:buffer<Mobile> ok d err -\n')
