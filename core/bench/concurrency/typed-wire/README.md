@@ -56,3 +56,13 @@ Run from `core/` with the pinned Lean toolchain and the built `vive` and `native
 python3 bench/concurrency/typed-wire/delegation_orders.py /tmp/vive-delegation-orders-gcc --cc gcc
 python3 bench/concurrency/typed-wire/delegation_orders.py /tmp/vive-delegation-orders-clang --cc clang-18
 ```
+
+### Batches in the compiled worker
+
+The source worker checker can infer both sends and both sender closes. It leaves the receiver inconclusive because it explores repeated successful takes from the same batch. The reference machine has a stronger fact. Taking from a nonempty owning buffer transfers the last item and shortens its live prefix by one. A take from an empty buffer selects the refusal edge and preserves storage. These facts hold for arbitrary payloads, capacity, memory and allocation policy. In the singleton case, the machine transfers the original item to the distinct vacant slot and leaves the buffer empty. [Primitive semantics](../../../Vive/Values/Reference/Primitive.lean) · [Machine steps](../../../Vive/Values/Reference/Machine.lean)
+
+The replay starts the real specialized receiver at each of its two take sites, after the external queue has delivered its batch. It checks 18 word drains, including empty batches with spare capacity, and nine single-receiver batches. The word loop finishes with the XOR of its inputs. The grant loop exposes the original record, then exits and releases the empty batch when it resumes after the data handle is consumed. These runs cover the local machine instructions between external calls. The provider observations above cover the queue transitions. [Replay](DelegationDrain.lean)
+
+```sh
+lake env lean --run bench/concurrency/typed-wire/DelegationDrain.lean bench/concurrency/typed-wire/delegate_receiver.vive
+```
