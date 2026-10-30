@@ -1,0 +1,22 @@
+import Vive.Values.Reference.Operations
+
+namespace Vive.Std.MutablePredicateSplit
+
+/-- The emitted and unread intervals partition the old interval, except for the
+    separator when splitting exclusively. A reverse inclusive scan never tests
+    the old last element, so its suffix is nonempty when it finds a separator. -/
+theorem split_ranges (lo at_ hi : Nat) (back inclusive : Bool)
+    (left : lo ≤ at_) (right : at_ < hi)
+    (skipLast : back = true → inclusive = true → at_ + 1 < hi) :
+    let cut := if inclusive then at_ + 1 else at_
+    let emitted := if back then (at_ + 1, hi) else (lo, cut)
+    let unread := if back then (lo, cut) else (at_ + 1, hi)
+    lo ≤ emitted.1 ∧ emitted.1 ≤ emitted.2 ∧ emitted.2 ≤ hi ∧
+    lo ≤ unread.1 ∧ unread.1 ≤ unread.2 ∧ unread.2 ≤ hi ∧
+    (if back then unread.2 ≤ emitted.1 else emitted.2 ≤ unread.1) ∧
+    (emitted.2 - emitted.1) + (unread.2 - unread.1) +
+      (if inclusive then 0 else 1) = hi - lo ∧
+    unread.2 - unread.1 < hi - lo := by
+  cases back <;> cases inclusive <;> simp_all <;> omega
+
+end Vive.Std.MutablePredicateSplit
