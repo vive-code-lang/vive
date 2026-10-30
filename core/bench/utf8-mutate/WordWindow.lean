@@ -28,6 +28,17 @@ theorem window_equal_lane (word : BitVec 64) (wanted : BitVec 8) (k : Nat) (in_r
   have cases : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 := by omega
   rcases cases with h|h|h|h|h|h|h|h <;> subst k <;> unfold equalLanes <;> bv_decide
 
+/-- Intersecting the masks of neighboring reads keeps exactly the starts
+    whose two bytes both match. -/
+theorem window_equal_pair_lane (left right : BitVec 64) (a b : BitVec 8) (k : Nat) (in_range : k < 8) :
+    ((equalLanes left a) &&& (equalLanes right b)).extractLsb' (8*k+7) 1 = 1 ↔
+      left.extractLsb' (8*k) 8 = a ∧ right.extractLsb' (8*k) 8 = b := by
+  rw [← window_equal_lane left a k in_range, ← window_equal_lane right b k in_range]
+  generalize equalLanes left a = x
+  generalize equalLanes right b = y
+  have cases : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 := by omega
+  rcases cases with h|h|h|h|h|h|h|h <;> subst k <;> bv_decide
+
 def main (args : List String) : IO Unit := do
   let [source, tape, entry] := args | throw (IO.userError "expected window source, tape and entry")
   let program ← IO.ofExcept (check (← readProgram source))
