@@ -1,4 +1,5 @@
 import Vive.Values.Native.CallOperands
+import Vive.Values.CallEffects
 import Vive.Values.Parallel.Site
 import Vive.Values.Native.Operands
 import Vive.Values.Native.Target
