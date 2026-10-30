@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 78.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d88d0b627ae774c027820a776d4458cad42682f2`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 78.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `576fd48f647525a36d3a245b2d239da65b371da3`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -665,6 +665,17 @@ providers and native execution have separate evidence.
 [Ordinary source acceptance](../Vive/Values/Disposal/SourceAdmission.lean) ·
 [Method selection and checked slots](../Vive/Values/Disposal/Admission.lean) ·
 [Nested-resource caller](../bench/static-methods/nested-disposal.vive)
+
+For each enumerated default method with type arguments, preparation issues a
+fresh name even when two distinct types have the same printed spelling. Every
+issued name is distinct from the original procedures and from the other issued
+names. Rewriting a call uses the first row for its type tuple. Looking up that
+name in the prepared program returns the specialized body with the caller’s
+argument types substituted into its slots. At a disposal site selected by the
+ordinary checker, the corresponding slot cannot silently drop an owned resource.
+This result starts with a tuple that the checker enumerated.
+[Name allocation and lookup proof](../Vive/Values/Disposal/Issued.lean) ·
+[Name collision exercise](../bench/static-methods/Aliases.lean)
 
 Words, owned word arrays by contents, and ordinary records recursively composed of admitted key types satisfy the built-in key contract. Resources, opaque host values, borrowed views/references and buffers/sparse storage do not. `value.cmp` returns 0, 1 or 2 for less, equal or greater: unsigned words, lexicographic owned word sequences and records in declaration order. Equality, hashing and ordering observe contents even for key-admitted private ordinary records. Privacy controls representation access, not confidentiality against these key operations. The deterministic hash is not a keyed hostile-input hashing guarantee; there is no user-defined equality/comparator hook.
 
@@ -2077,4 +2088,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/Disposal/SourceAdmission.lean](../Vive/Values/Disposal/SourceAdmission.lean) |
 | [core/bench/static-methods/check.py](../bench/static-methods/check.py) |
 | [core/bench/static-methods/nested-disposal.vive](../bench/static-methods/nested-disposal.vive) |
+| [core/Vive/Values/Disposal/Issued.lean](../Vive/Values/Disposal/Issued.lean) |
+| [core/bench/static-methods/Aliases.lean](../bench/static-methods/Aliases.lean) |
 <!-- sources:end -->

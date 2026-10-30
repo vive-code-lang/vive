@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d88d0b627ae774c027820a776d4458cad42682f2",
+  "reviewed_commit": "576fd48f647525a36d3a245b2d239da65b371da3",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1946,7 +1946,13 @@
     },
     {
       "path": "core/bench/static-methods/nested-disposal.vive"
+    },
+    {
+      "path": "core/Vive/Values/Disposal/Issued.lean"
+    },
+    {
+      "path": "core/bench/static-methods/Aliases.lean"
     }
   ],
-  "review_reason": "The ordinary checker produces the disposal and parallel admission graph. Concrete method targets preserve the checked slots and fault obligations. Register the nested resource caller."
+  "review_reason": "Method-name allocation preserves original procedures and resolves each enumerated default to its specialized body, including colliding type spellings and repeated tuples."
 }

@@ -1569,3 +1569,5 @@ Interface review at `575a47b22ca935dcd3fe61fa55f94dc5f8bb9323`: Review the check
 Interface review at `70e77192c5908ecabad4104f9b44b9437f1d183e`: Connect the production generic-call disposal fixed point to concrete specialization. Only actually owned parameters can introduce a resource into the instantiated argument.
 
 Interface review at `d88d0b627ae774c027820a776d4458cad42682f2`: The ordinary checker produces the disposal and parallel admission graph. Concrete method targets preserve the checked slots and fault obligations. Register the nested resource caller.
+
+Interface review at `576fd48f647525a36d3a245b2d239da65b371da3`: Method-name allocation preserves original procedures and resolves each enumerated default to its specialized body, including colliding type spellings and repeated tuples.
