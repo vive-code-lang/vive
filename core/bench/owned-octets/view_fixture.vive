@@ -1,0 +1,23 @@
+import storage
+
+proc octet_view_write in part:slice<u8> out:mutbytes written?:word ok = written err =
+  locals n:word capacity:word i:word cell:ref<u8> byte:u8 value:word
+  slice.len n part
+  bytes.len capacity out
+  le n capacity else refused
+  set i 0
+next:
+  lt i n else ready
+  slice.get cell part i else refused
+  ref.u8 byte cell
+  drop cell
+  u8.to_word value byte
+  bytes.store out i value else refused
+  add i i 1
+  jump next
+ready:
+  set written i
+  return ok
+refused:
+  return err
+end

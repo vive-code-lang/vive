@@ -55,7 +55,7 @@ def site (q : CheckedProc) (pc : Nat) : Result Site := do
     field blocks transit; marker-only phantom arguments carry no runtime value to move. -/
 def mobileParams (rs : List Record) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
-    | .word | .fp _ | .owner => some (.done [])
+    | .word | .octet | .fp _ | .owner => some (.done [])
     | .var name => some (.done [name])
     | .buf t | .slots t => some (.element t)
     | .named name args => do
@@ -107,6 +107,18 @@ def scalarParams : Ty → Option (List String)
 theorem resolved_scalar_forms (accepted : scalarParams t = some []) :
     t = .word ∨ ∃ precision, t = .fp precision := by
   cases t <;> simp_all [scalarParams, Ty.isScalar]
+
+/-- These are exactly the closed element types admitted for joined shared readers. -/
+theorem closed_scalar_forms (t : Ty) : scalarParams t = some [] ↔
+    t = .word ∨ t = .fp .binary32 ∨ t = .fp .binary64 := by
+  constructor
+  · intro accepted
+    rcases resolved_scalar_forms accepted with h | ⟨p, h⟩
+    · exact Or.inl h
+    · cases p with
+      | binary32 => exact Or.inr (Or.inl h)
+      | binary64 => exact Or.inr (Or.inr h)
+  · rintro (rfl | rfl | rfl) <;> rfl
 
 /-- An accepted nonvariable element has exactly the scalar representation used at a join. -/
 theorem concrete_scalar (accepted : scalarParams t = some params) (concrete : ∀ n, t ≠ .var n) :
