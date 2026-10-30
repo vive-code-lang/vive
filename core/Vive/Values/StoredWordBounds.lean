@@ -148,14 +148,28 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
     exact Nat.le_trans (Range.set_word_le _ _) (bin_bound valid left right)
   case select fn d a b yes no =>
     obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
-    obtain ⟨x,_,more⟩ := bind_ok raw
-    obtain ⟨y,_,more⟩ := bind_ok more
+    obtain ⟨x,left,more⟩ := bind_ok raw
+    obtain ⟨y,right,more⟩ := bind_ok more
     obtain ⟨v,read,done⟩ := bind_ok more
     cases done
     apply Nat.le_trans (Range.set_word_le _ _)
-    split at read
-    · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_left ..)
-    · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_right ..)
+    by_cases h : selectsMin fn a b yes no = true
+    · rw [if_pos h]
+      obtain ⟨cmp,rfl,rfl⟩ : (fn = .lt ∨ fn = .le) ∧ yes = a ∧ no = b := by
+        cases fn <;> simp [selectsMin] at h ⊢ <;> exact h
+      have picked : v = if fn.eval x y then x else y := by
+        cases test : fn.eval x y <;> simp [test,left,right] at read ⊢ <;> exact read.symm
+      have smallest : (if fn.eval x y then x else y).toNat = min x.toNat y.toNat := by
+        rcases cmp with rfl | rfl <;> simp only [Cmp.eval, decide_eq_true_eq,
+          UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le] <;> split <;> omega
+      rw [picked,smallest]
+      have leftBound := arg_bound valid left
+      have rightBound := arg_bound valid right
+      omega
+    · rw [if_neg h]
+      split at read
+      · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_left ..)
+      · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_right ..)
   case byteLoad d src idx layout =>
     obtain ⟨v,_,next⟩ := bind_ok raw
     obtain ⟨off,_,done⟩ := bind_ok next
@@ -264,6 +278,55 @@ private theorem edge_sound (valid : Valid facts s) (step : Range.RawStep proc po
     refine ⟨arrival pc (if ok then yes else no) (transfer facts (.call name types args windows) ok),?_,
       arrival_valid (call_valid valid (Range.call_other _ returned _))⟩
     cases ok <;> simp [edges,atPC]
+
+/-- The actual successful Reference operations of a straight-line worker. -/
+inductive SuccessfulOps (policy : RunPolicy) : List Op → Slots → Slots → Prop where
+  | done : SuccessfulOps policy [] s s
+  | step (raw : runOp policy s m op = .ok out) (ok : out.ok = true)
+      (rest : SuccessfulOps policy ops out.slots t) : SuccessfulOps policy (op :: ops) s t
+
+private theorem fold_valid (run : SuccessfulOps policy ops s t) (valid : Valid facts s) :
+    Valid (ops.foldl (fun bounds op => transfer bounds op true) facts) t := by
+  induction run generalizing facts with
+  | done => exact valid
+  | step raw ok _ ih =>
+    apply ih
+    simpa only [ok] using transfer_sound valid
+      (fun _ _ => learned_sound valid raw) (fun i => (Range.run_permits ⟨i,i,i⟩ raw).2.2.1)
+
+/-- Any bounds established by a caller also bound slot zero on a successful return. -/
+theorem resultBound_sound (run : SuccessfulOps policy ops s t)
+    (atEntry : ∀ i code, facts[i]? = some code → Range.word s i ≤ decode code) :
+    Range.word t 0 ≤ resultBound facts ops := by
+  let out := ops.foldl (fun bounds op => transfer bounds op true) facts
+  have valid : Valid out t := fold_valid run atEntry
+  change Range.word t 0 ≤ argBound out (.reg 0)
+  cases h : out[0]? with
+  | none => simpa [argBound,h,decode] using (full _ : Range.word t 0 ≤ wordMax)
+  | some code => simpa [argBound,h] using valid 0 code h
+
+private theorem with_bound (valid : Valid facts s) (known : Range.word s slot ≤ cap) :
+    Valid (facts.setIfInBounds slot (encode cap)) s := by
+  intro i code hit
+  by_cases same : i = slot
+  · subst i
+    rw [Array.getElem?_setIfInBounds_self] at hit
+    split at hit
+    · cases hit; exact encode_bound known (full _)
+    · contradiction
+  · rw [Array.getElem?_setIfInBounds_ne (Ne.symm same)] at hit
+    exact valid _ _ hit
+
+/-- The decoded sample and the one capture guard suffice for the store in the counted loop. -/
+theorem guarded_result_fits (mapper : CheckedProc) (run : SuccessfulOps policy ops s t)
+    (sample : Range.word s 0 ≤ inputMax) (capture : Range.word s 1 ≤ outputMax)
+    (fits : resultBound (((entry mapper).setIfInBounds 0 (encode inputMax)).setIfInBounds 1
+      (encode outputMax)) ops ≤ outputMax) : Range.word t 0 ≤ outputMax := by
+  have initial : Valid (entry mapper) s := by
+    intro i code hit
+    simp [entry,Array.getElem?_replicate] at hit
+    rw [← hit.2]; exact full _
+  exact Nat.le_trans (resultBound_sound run (with_bound (with_bound initial sample) capture)) fits
 
 private theorem join_valid (right : Valid r s) : Valid (join l r) s := by
   intro i w found

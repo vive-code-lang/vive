@@ -1,0 +1,6 @@
+import storage
+
+proc float_words in a:slice<f32> b:slice<f32> same?:word ok = same err =
+  slice.eq_words same a b
+  return ok
+end

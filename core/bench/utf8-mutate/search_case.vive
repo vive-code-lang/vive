@@ -1,0 +1,64 @@
+import view_fixture.vive
+import ../../std/utf8_search.vive
+
+proc measure_search in text:ref<Utf8String> pattern:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
+  locals first:word stop:word view:Utf8Str@text needle:Utf8Str@pattern left:Utf8Str@text right:Utf8Str@text f:word r:word has:word side:word tag:word n:word m:word used:word room:word
+  and first packed 65535
+  shr stop packed 16
+  and stop stop 65535
+  call edge_subview text first stop view ?
+  shr first packed 32
+  and first first 65535
+  shr stop packed 48
+  call edge_subview pattern first stop needle else held_view
+  call utf8_str_find text view pattern needle f -> reverse no_forward
+no_forward:
+  set f 18446744073709551615
+reverse:
+  call utf8_str_rfind text view pattern needle r -> contains no_reverse
+no_reverse:
+  set r 18446744073709551615
+contains:
+  call utf8_str_contains text view pattern needle has else held_both
+  and side mode 1
+  eq side 0 -> front back
+front:
+  call utf8_str_split_once text view pattern needle left right -> matched absent
+back:
+  call utf8_str_rsplit_once text view pattern needle left right -> matched absent
+matched:
+  call edge_emit_view text left out n else held_parts
+  bytes.len room out
+  sub room room n
+  call edge_emit_view text right out[n,room] m else held_parts
+  add used n m
+  drop left
+  drop right
+  set tag 0
+  jump emit
+absent:
+  set n 0
+  set used 0
+  set tag 1
+emit:
+  bytes.write out 0 u64le tag else held_both
+  bytes.write out 8 u64le f else held_both
+  bytes.write out 16 u64le r else held_both
+  bytes.write out 24 u64le has else held_both
+  bytes.write out 32 u64le n else held_both
+  bytes.write out 40 u64le used else held_both
+  bytes.write out 48 u64le mode else held_both
+  bytes.write out 56 u64le packed else held_both
+  set result tag
+  drop needle
+  drop view
+  return ok
+held_parts:
+  drop left
+  drop right
+held_both:
+  drop needle
+held_view:
+  drop view
+  return err
+end

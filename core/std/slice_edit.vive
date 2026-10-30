@@ -1,0 +1,59 @@
+import storage
+
+# Each call receives the resident that already occupies the selected slot.
+# It returns that slot's value and the visitor state on either ordinary exit.
+method edit_mut_item<P,T> in state:P item:T ok = err =
+
+private proc edit_resident<P,T> in item:T state:P ok = err =
+  call edit_mut_item state item ?
+  return ok
+end
+
+proc slice_get_mut<P,T> in child:mutslice<T> val index:word state:P ok = err =
+  edit.call edit_resident<P,T> child index state ?
+  return ok
+end
+
+proc slice_first_mut<P,T> in child:mutslice<T> state:P ok = err =
+  call slice_get_mut<P,T> child 0 state ?
+  return ok
+end
+
+proc slice_last_mut<P,T> in child:mutslice<T> state:P ok = err =
+  locals n:word last:word
+  slice.len n child
+  eq n 0 -> empty nonempty
+nonempty:
+  sub last n 1
+  call slice_get_mut<P,T> child last state ?
+  return ok
+empty:
+  return err
+end
+
+# Stop at the first refusal. The failing resident has already been restored.
+proc slice_iter_mut<P,T> in child:mutslice<T> state:P ok = err =
+  locals n:word i:word
+  slice.len n child
+  set i 0
+next:
+  lt i n else done
+  edit.call edit_resident<P,T> child i state ?
+  add i i 1
+  jump next
+done:
+  return ok
+end
+
+proc slice_iter_mut_rev<P,T> in child:mutslice<T> state:P ok = err =
+  locals i:word
+  slice.len i child
+next:
+  eq i 0 -> done edit
+edit:
+  sub i i 1
+  edit.call edit_resident<P,T> child i state ?
+  jump next
+done:
+  return ok
+end

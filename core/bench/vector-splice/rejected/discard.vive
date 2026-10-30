@@ -1,0 +1,6 @@
+import ../../../std/vector_splice.vive
+
+proc discard in splice:VectorSplice<word> ok - err -
+  drop splice
+  return ok
+end

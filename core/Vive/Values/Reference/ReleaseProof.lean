@@ -116,15 +116,15 @@ theorem inventory_exists (v : Value) : ∃ t, Holds v t := by
   suffices cover : ∀ x (m : Memory), ∃ t, Holds x t from cover v {}
   intro x m
   induction x, m using release.induct <;> apply from_children
-  all_goals try (solve | simp [children])
-  case case9 m fields ih => exact fun x h => ih {} x h
-  case case10 m cap elems ih => exact fun x h => ih {} x (by simpa [children] using h)
-  case case11 m cap cursor ih => exact fun x h => ih {} x h
-  case case12 m count cells ih =>
-    intro x h
-    obtain ⟨slot, hs, eq⟩ := List.mem_filterMap.mp h
-    change slot = some x at eq
-    exact ih {} (some x) (by simpa [eq] using hs) x rfl
+  all_goals first
+    | solve | simp [children]
+    | rename_i ih
+      exact fun x h => ih {} x (by simpa [children] using h)
+    | rename_i ih
+      intro x h
+      obtain ⟨slot, hs, eq⟩ := List.mem_filterMap.mp h
+      change slot = some x at eq
+      exact ih {} (some x) (by simpa [eq] using hs) x rfl
 
 /-- Order of live slots actually visited when unwinding these frames. -/
 def unwindValues (frames : List Machine.Frame) :=

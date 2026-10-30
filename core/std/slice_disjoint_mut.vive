@@ -1,0 +1,28 @@
+import storage
+
+method visit_disjoint_mut<P,T> in first:mutslice<T> second:mutslice<T> state:P ok = err =
+
+proc slice_get_disjoint_mut<P,T> in child:mutslice<T> val a:word val b:word val c:word val d:word state:P ok = err =
+  ranges.call visit_disjoint_mut<P,T> child a b c d state ?
+  return ok
+end
+
+proc slice_get_disjoint_inclusive_mut<P,T> in child:mutslice<T> val a:word val b:word val c:word val d:word state:P ok = err =
+  locals n:word end_a:word end_c:word
+  slice.len n child
+  le a b else invalid
+  le c d else invalid
+  lt b n else invalid
+  lt d n else invalid
+  add end_a b 1
+  add end_c d 1
+  call slice_get_disjoint_mut<P,T> child a end_a c end_c state ?
+  return ok
+invalid:
+  return err
+end
+
+proc slice_get_disjoint_indices_mut<P,T> in child:mutslice<T> val a:word val b:word state:P ok = err =
+  call slice_get_disjoint_inclusive_mut<P,T> child a a b b state ?
+  return ok
+end

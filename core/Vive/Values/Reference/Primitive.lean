@@ -27,6 +27,7 @@ structure ByteView where
 
 inductive Value where
   | word (n : UInt64)
+  | octet (n : UInt8)
   /-- Model-only identity: no production arena and no interpretation of T bytes. -/
   | opaque (typeIdentity : String) (token : Nat)
   | fp (p : IEEE.Precision) (bits : IEEE.Raw p)
@@ -62,6 +63,12 @@ private def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) :
 private def readScalarSlice (slots : Slots) (i : Nat) : Result (Subarray Value) := do
   let .slice values lo hi ← liveAt slots i | throw "reference: expected a scalar slice"
   return values.toSubarray lo hi
+
+private def wordSliceValues (slots : Slots) (i : Nat) : Result (Array UInt64) := do
+  let view ← readScalarSlice slots i
+  view.toArray.mapM fun
+    | .word value => pure value
+    | _ => throw "reference: expected a word in the slice"
 
 private def readCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
   let .compact cap state ← liveAt slots i | throw "reference: expected compaction cursor"
@@ -147,7 +154,7 @@ private theorem compactMemberSize (cap : Nat) (c : Compaction Value) (h : x ∈ 
 /-- Release stored fields in reverse declaration or index order. Views borrow their contents. -/
 def release (v : Value) (mem : Memory) : Memory :=
   match v with
-  | .word _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
+  | .word _ | .octet _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
   | .opaque identity token => { mem with hostReleased := mem.hostReleased.push (identity, token) }
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
   | .record fields => fields.foldr (fun v m => release v m) mem
@@ -198,6 +205,15 @@ private def readFloat (slots : Slots) (p : IEEE.Precision) (i : Nat) : Result (I
   throw s!"reference: expected {p.spelling} at slot {i}"
 
 def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
+  | .octetOfWord a => do
+    let w ← readArg slots a
+    return if w.toNat < 256 then some (.octet w.toUInt8) else none
+  | .wordOfOctet i => do
+    let .octet b ← liveAt slots i | throw "reference: expected u8"
+    return some (.word b.toUInt64)
+  | .readOctet i => do
+    let .reference (.octet b) ← liveAt slots i | throw "reference: expected a borrowed u8"
+    return some (.octet b)
   | .fromBits p a => do
     let n ← readArg slots a
     if n.toNat < 2^p.width then return some (.fp p (BitVec.ofNat p.width n.toNat))
@@ -210,6 +226,27 @@ def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
   | .binary p op i j => do return some (.fp p (op.apply p (← readFloat slots p i) (← readFloat slots p j)))
   | .fma p i j k => do
     return some (.fp p (IEEE.fma p (← readFloat slots p i) (← readFloat slots p j) (← readFloat slots p k)))
+
+private def matchesOctet (cells : Array Value) (atByte : Nat) (needle : UInt8) : Bool :=
+  match cells[atByte]? with
+  | some (.octet b) => b == needle
+  | _ => false
+
+def octetSearchIndex (cells : Array Value) (first stop : Nat) (needle : UInt8) (reverse : Bool) :
+    Option Nat :=
+  let forward := List.range (stop - first)
+  (if reverse then forward.reverse else forward).find? (fun i => matchesOctet cells (first+i) needle)
+
+/-- Every result is inside the borrowed interval and selects the requested value. -/
+theorem octetSearch_hit (hit : octetSearchIndex cells first stop needle reverse = some i) :
+    i < stop - first ∧ cells[first+i]? = some (.octet needle) := by
+  unfold octetSearchIndex at hit
+  have member := List.mem_of_find?_eq_some hit
+  have matched := List.find?_some hit
+  constructor
+  · cases reverse <;> simpa using member
+  · simp only [matchesOctet] at matched
+    split at matched <;> simp_all
 
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
   | .scalar dst op => do
@@ -271,6 +308,20 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let i := (← readArg slots index).toNat
     if i + layout.bytes > view.length then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.word (view.wordAt mem i layout))), mem⟩
+  | .octetLoad dst source index layout => do
+    let .slice cells first stop ← liveAt slots source | throw "reference: expected an octet slice"
+    let i := (← readArg slots index).toNat
+    if i + layout.bytes > stop - first then return ⟨false, slots, mem⟩
+    let mut word : UInt64 := 0
+    for lane in [:layout.bytes] do
+      let some (.octet octet) := cells[first + i + lane]? | throw "reference: expected an initialized octet"
+      word := word ||| (octet.toUInt64 <<< (layout.shiftAt lane).toUInt64)
+    return ⟨true, slots.set! dst (.some (.word word)), mem⟩
+  | .octetFind dst source j reverse => do
+    let .slice cells first stop ← liveAt slots source | throw "reference: expected an octet slice"
+    let .octet needle ← liveAt slots j | throw "reference: expected u8"
+    let some i := octetSearchIndex cells first stop needle reverse | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.word i.toUInt64)), mem⟩
   | .byteStore target index value layout => do
     let view ← readByteView slots target
     let i := (← readArg slots index).toNat
@@ -324,6 +375,10 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let (_, c) ← readCompact slots cursor
     let some last := c.kept.back? | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (some (.reference last)), mem⟩
+  | .equalWordSlices dst a b => do
+    let left ← wordSliceValues slots a
+    let right ← wordSliceValues slots b
+    return ⟨true, slots.set! dst (some (.word (if left == right then 1 else 0))), mem⟩
   | .borrowCell dst store index => do
     let i := (← readArg slots index).toNat
     let value ← match ← liveAt slots store with
@@ -457,6 +512,12 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let some v := cells[i]?.join | return ⟨false, slots, mem⟩
     let table := Value.indexed (n-1) (cells.set! i none)
     return ⟨true, (slots.set! arr table).set! elem v, mem⟩
+  | .srotate table first cut stop => do
+    let (count, cells) ← readIndexed slots table
+    let first ← readArg slots first; let cut ← readArg slots cut; let stop ← readArg slots stop
+    let some rotated := IndexedBuffer.rotateOccupied cells first.toNat cut.toNat stop.toNat
+      | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! table (some (.indexed count rotated)), mem⟩
   | .smoveWithin table first stop dest => do
     let (count, cells) ← readIndexed slots table
     let first ← readArg slots first; let stop ← readArg slots stop; let dest ← readArg slots dest
@@ -610,6 +671,23 @@ theorem literalByteRefusal (policy : RunPolicy) (slots : Slots) (mem : Memory)
   · simp [runOp, source, index, bind, Except.bind, pure, Except.pure, past]
   · intro arg value read
     simp [runOp, source, index, read, bind, Except.bind, pure, Except.pure, past]
+
+/-- A refused octet field read keeps both the owner and destination state. -/
+theorem octetLoad_refuses_past_slice (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (dst src first stop : Nat) (cells : Array Value) (offset : UInt64) (layout : ByteLayout)
+    (live : liveAt slots src = .ok (.slice cells first stop))
+    (past : offset.toNat + layout.bytes > stop - first) :
+    runOp policy slots mem (.octetLoad dst src (.lit offset) layout) = .ok ⟨false, slots, mem⟩ := by
+  simp [runOp, live, readArg, past, bind, Except.bind, pure, Except.pure]
+
+/-- An absent octet leaves the destination, borrowed source and memory untouched. -/
+theorem octetFind_absent (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (dst src j first stop : Nat) (cells : Array Value) (needle : UInt8) (reverse : Bool)
+    (view : liveAt slots src = .ok (.slice cells first stop))
+    (value : liveAt slots j = .ok (.octet needle))
+    (absent : octetSearchIndex cells first stop needle reverse = none) :
+    runOp policy slots mem (.octetFind dst src j reverse) = .ok ⟨false, slots, mem⟩ := by
+  simp [runOp, view, value, absent, bind, Except.bind, pure, Except.pure]
 
 end Reference
 

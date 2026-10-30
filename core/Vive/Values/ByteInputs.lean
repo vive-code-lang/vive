@@ -1,4 +1,4 @@
-import Vive.Values.RangeFacts
+import Vive.Values.WrittenSlots
 import Vive.Values.FormalPlan
 
 namespace Vive.Values.ByteInputs

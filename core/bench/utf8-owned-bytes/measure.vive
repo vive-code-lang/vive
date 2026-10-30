@@ -1,0 +1,91 @@
+import ../../std/utf8_view.vive
+
+private foreign trusted nounwind proc meter c text_meter in active:word sample:word ok = err =
+
+# Construct the byte owner before timing and emit every remaining byte after.
+proc measure_text in src:bytes dst:mutbytes action:word cut:word result?:word ok = result err =
+  locals vec:ByteVector text:Utf8String held:ref<Utf8String> bytes:ref<ByteVector> valid:word error:word code:word scalar:Utf8Scalar size:word flag:word
+  call byte_vector_from_bytes src vec ?
+  eq action 0 -> validation already_valid
+validation:
+  call meter 1 0 else discard
+  call utf8_string_from_byte_vector vec text valid error -> validated invalid
+validated:
+  ref.local held text
+  call utf8_string_len held size else held_err
+  drop held
+  shl code size 3
+  call meter 0 code else text_err
+  jump recover_text
+invalid:
+  shl code valid 3
+  add code code error
+  add code code 1
+  call meter 0 code else discard
+  jump finish
+already_valid:
+  call utf8_string_from_byte_vector vec text valid error else discard
+  call meter 1 0 else text_err
+  eq action 1 -> transfer edit
+transfer:
+  call utf8_string_into_bytes text vec else failed
+  ref.local bytes vec
+  call byte_vector_len bytes code else bytes_err
+  drop bytes
+  call meter 0 code else discard
+  jump finish
+edit:
+  eq action 2 -> truncate pop_or_clear
+truncate:
+  call utf8_string_truncate text cut -> fit refused
+fit:
+  set flag 0
+  jump length
+refused:
+  set flag 1
+  jump length
+pop_or_clear:
+  eq action 3 -> pop clear
+pop:
+  call utf8_string_pop text scalar else empty
+  call utf8_scalar_value scalar code else scalar_err
+  drop scalar
+  jump edit_stop
+empty:
+  set code 18446744073709551615
+  jump edit_stop
+clear:
+  call utf8_string_clear text else text_err
+  set flag 0
+length:
+  ref.local held text
+  call utf8_string_len held size else held_err
+  drop held
+  shl code size 1
+  add code code flag
+edit_stop:
+  call meter 0 code else text_err
+recover_text:
+  call utf8_string_into_bytes text vec else failed
+finish:
+  ref.local bytes vec
+  call byte_vector_write bytes dst 0 else bytes_err
+  drop bytes
+  drop vec
+  set result code
+  return ok
+bytes_err:
+  drop bytes
+discard:
+  drop vec
+  return err
+scalar_err:
+  drop scalar
+  jump text_err
+held_err:
+  drop held
+text_err:
+  drop text
+failed:
+  return err
+end

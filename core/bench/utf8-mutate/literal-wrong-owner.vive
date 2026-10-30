@@ -1,0 +1,13 @@
+import ../../std/utf8_view.vive
+
+proc wrong_owner in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern n?:word ok = n err =
+  locals rest:Utf8Str@text
+  call utf8_str_strip_prefix text view pattern needle rest ?
+  call utf8_str_len pattern rest n -> found absent
+found:
+  drop rest
+  return ok
+absent:
+  drop rest
+  return err
+end

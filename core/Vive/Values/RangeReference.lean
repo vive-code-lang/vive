@@ -201,7 +201,7 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
   case countZeros side d a =>
     obtain ⟨v,_,done⟩ := bind_ok raw
     cases done; cases known; exact set_other d _
-  case bin fn d a b =>
+  case bin fn d a b | equalWordSlices d a b =>
     obtain ⟨v,_,next⟩ := bind_ok raw
     obtain ⟨w,_,done⟩ := bind_ok next
     cases done; cases known; exact set_other d _
@@ -294,6 +294,15 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     obtain ⟨b, _, next⟩ := bind_ok next
     obtain ⟨c, _, done⟩ := bind_ok next
     cases found : IndexedBuffer.moveWithin cells a.toNat b.toNat c.toNat <;>
+      simp [found, pure, Except.pure] at done <;> subst out <;> cases known
+    · exact fun _ _ => rfl
+    · exact set_other d _
+  case srotate d first cut stop =>
+    obtain ⟨⟨_, cells⟩, _, next⟩ := bind_ok raw
+    obtain ⟨a, _, next⟩ := bind_ok next
+    obtain ⟨b, _, next⟩ := bind_ok next
+    obtain ⟨c, _, done⟩ := bind_ok next
+    cases found : IndexedBuffer.rotateOccupied cells a.toNat b.toNat c.toNat <;>
       simp [found, pure, Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _

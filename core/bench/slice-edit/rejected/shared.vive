@@ -1,0 +1,15 @@
+import storage
+private proc add in item:word ok = err =
+  add item item 1
+  return ok
+end
+proc wrong in child:mutslice<word> ok = err =
+  locals live:slice<word>
+  slice.view live child ?
+  edit.call add child 0 else close
+  drop live
+  return ok
+close:
+  drop live
+  return err
+end

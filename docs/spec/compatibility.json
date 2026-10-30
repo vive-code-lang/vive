@@ -3,8 +3,8 @@
   "edition": "0.1-draft.70",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 72,
-  "core_reviewed_commit": "b69890b9c212fb784ec9e9aca221b25a079d8784",
+  "contract_revision": 74,
+  "core_reviewed_commit": "852b71c4ad6705c3c98b02cf20666170f4831596",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -44,7 +44,7 @@
       "id": "VC-003",
       "title": "Every outcome has a contract",
       "surface_status": "scalar-and-copyable-outcome-subset",
-      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal.",
+      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths.",
       "connector_status": "copyable-outcome-word-boundary",
       "profiles": [
         "system",
@@ -129,7 +129,7 @@
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "private-incoming-view-duty-and-operation-continuations",
-      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Dispatch requires disjoint lists of whole mobile slots and excludes borrowed captures. A mutable byte parent can share a call with its own literal zero-count window in either argument order. The offset still has to fit the parent. An immutable byte descriptor can anchor a private position. Its exact bare root must cross every call where the position enters or leaves. The rule applies to both roots of a pair. An ordinary typed-storage call can borrow the exact bytes of a quoted argument synchronously. A mutable formal rejects the literal. A private synchronous noescape foreign provider may borrow shared or exclusive byte views. The caller keeps each descriptor on both exits. A writable range must be disjoint from all other active ranges. A private position can retain two ordered immutable typed slice descriptor slots. Each remains live on both ordinary exits. A private position can bind one exact mutable byte descriptor. Calls transfer its exclusive position before changing the bytes. A mutable child may swap two indices inside that child. An active destination loan excludes a disjoint scalar slice copy. Reversing an initialized interval or an exclusive child preserves every resident and requires exclusive access. A shared view of a scoped mutable child borrows its root buffer until the view and derived references end. A nested split checks its cut against the selected parent and lends two disjoint descendants of the original backing.",
+      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Typed-storage joins use distinct slots for custody transfers and borrowed views. Workers may borrow incoming word spans, compatible byte views, and shared references or slices of word, f32, or f64 until both arms join. Direct local captures and typed views of resources remain excluded. A generic joined reader infers the scalar element requirement and passes it to its callers. A mutable byte parent can share a call with its own literal zero-count window in either argument order. The offset still has to fit the parent. An immutable byte descriptor can anchor a private position. Its exact bare root must cross every call where the position enters or leaves. The rule applies to both roots of a pair. An ordinary typed-storage call can borrow the exact bytes of a quoted argument synchronously. A mutable formal rejects the literal. A private synchronous noescape foreign provider may borrow shared or exclusive byte views. The caller keeps each descriptor on both exits. A writable range must be disjoint from all other active ranges. A private position can retain two ordered immutable typed slice descriptor slots. Each remains live on both ordinary exits. A private position can bind one exact mutable byte descriptor. Calls transfer its exclusive position before changing the bytes. A mutable child may swap two indices inside that child. An active destination loan excludes a disjoint scalar slice copy. Reversing an initialized interval or an exclusive child preserves every resident and requires exclusive access. A shared view of a scoped mutable child borrows its root buffer until the view and derived references end. A nested split checks its cut against the selected parent and lends two disjoint descendants of the original backing. Scoped resident edits check child-relative indices and restore the current element and state on each ordinary exit. A statically bound method may borrow one mutable child or two distinct children. Each keeps its relative bounds and returns to the caller on either ordinary exit. Rotating two adjacent occupied runs requires exclusive sparse storage and checks both bounds and occupancy before any write. Two runtime-selected disjoint ranges lend their exact windows of one buffer or live child in request order.",
       "connector_status": "private-typed-unit-only",
       "profiles": [
         "system",
@@ -202,7 +202,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry. Typed storage admits unary same-precision binary32 and binary64 square root with existing arithmetic NaN observations. An ordinary generic call can infer its whole type list from consistent declared slot types, including vacant outputs. An owning buffer may contract to a capacity bounded below by its initialized prefix, including when the elements themselves own storage. Generic concurrent transports accept a common mobile element type. Successive protocol phases can choose different element layouts. An exclusive word, f32 or f64 buffer can copy an overlapping range from its original contents. Invalid extents preserve all residents. A private record may anchor its fields to an immutable bytes descriptor and retain that dependency on either ordinary exit. An exclusive sparse backing can move an occupied run, including overlapping ranges, into vacant newly covered cells without duplicating or releasing a resident. An exclusive word, f32 or f64 buffer can append original elements into its reserved tail without allocating. Invalid bounds or insufficient capacity preserve the buffer. An exclusive word, f32 or f64 buffer can replace an initialized interval from a disjoint shared slice of the same length. A mutable child can exchange two residents without duplicating their duties. A visible word field may supply a scalar snapshot before an ordinary call transfers its inputs. Direct field arguments require a read-only formal on both ordinary exits. In a scalar read, a local record and a byte layout with the same name make the qualified extent ambiguous. A checked buffer reversal validates the complete interval before moving its elements. A record may own descendants through fixed-size storage and generic wrappers when the reachable specializations are finite. A transferred child retains its own duties. Native disposal traverses recursive stores without allocation or stack growth proportional to the live depth. A nominal policy can bind a generic method to one checked concrete procedure per type tuple. Calls infer ordinary type arguments and specialize directly. The slice comparator returns a private nominal Ordering with three library constructors. Scoped mutable children can lend their exact range to ordinary shared-slice helpers. A nested callback restores its parent on both ordinary exits and preserves completed edits and outstanding disposal duties. Ordinary cached-key slice sorting requires only K:ord, projects at most once per resident and finishes disposal or explicit settlement of every acquired key before moving residents. Projection, scratch-allocation and settlement refusal preserve the original child order.",
+      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry. Typed storage admits unary same-precision binary32 and binary64 square root with existing arithmetic NaN observations. An ordinary generic call can infer its whole type list from consistent declared slot types, including vacant outputs. An owning buffer may contract to a capacity bounded below by its initialized prefix, including when the elements themselves own storage. Generic concurrent transports accept a common mobile element type. Successive protocol phases can choose different element layouts. An exclusive word, f32 or f64 buffer can copy an overlapping range from its original contents. Invalid extents preserve all residents. A private record may anchor its fields to an immutable bytes descriptor and retain that dependency on either ordinary exit. An exclusive sparse backing can move an occupied run, including overlapping ranges, into vacant newly covered cells without duplicating or releasing a resident. An exclusive word, f32 or f64 buffer can append original elements into its reserved tail without allocating. Invalid bounds or insufficient capacity preserve the buffer. An exclusive word, f32 or f64 buffer can replace an initialized interval from a disjoint shared slice of the same length. A mutable child can exchange two residents without duplicating their duties. A visible word field may supply a scalar snapshot before an ordinary call transfers its inputs. Direct field arguments require a read-only formal on both ordinary exits. In a scalar read, a local record and a byte layout with the same name make the qualified extent ambiguous. A checked buffer reversal validates the complete interval before moving its elements. A record may own descendants through fixed-size storage and generic wrappers when the reachable specializations are finite. A transferred child retains its own duties. Native disposal traverses recursive stores without allocation or stack growth proportional to the live depth. A nominal policy can bind a generic method to one checked concrete procedure per type tuple. Calls infer ordinary type arguments and specialize directly. The slice comparator returns a private nominal Ordering with three library constructors. Scoped mutable children can lend their exact range to ordinary shared-slice helpers. A nested callback restores its parent on both ordinary exits and preserves completed edits and outstanding disposal duties. Ordinary cached-key slice sorting requires only K:ord, projects at most once per resident and finishes disposal or explicit settlement of every acquired key before moving residents. Projection, scratch-allocation and settlement refusal preserve the original child order. A bound child procedure must match the authored child types and both exit dispositions. Declaration queries retain the authored formals and concrete policy tuples. Occupied-run rotation preserves the original residents and changes only their order. A shared view of one checked split child may stay live across a bounded edit, reversal or nested split of its sibling. The checker rejects overlapping and whole-backing mutations. The checked pair restores its parent on both outcomes and preserves earlier visitor edits.",
       "connector_status": "pending",
       "profiles": [
         "storage",
@@ -224,7 +224,7 @@
       "id": "VC-008",
       "title": "Scopes own child work",
       "surface_status": "specified-candidate",
-      "core_status": "System binary fork/join and typed storage dispatch of two checked procedures with disjoint whole mobile captures, four ordinary continuation states and an unchanged launch-refusal state. General observation collections remain open. A synchronous noescape provider cannot be reached from a parallel worker.",
+      "core_status": "System binary fork/join and typed storage dispatch of two checked procedures with distinct slots for whole mobile transfers and borrowed views. Certified scalar inputs may use repeated words or literals. Workers may borrow compatible incoming word spans, byte views, and shared references or slices of word, f32, or f64 until the join. Overlapping reads are allowed and writable byte ranges must be disjoint from other accesses. Ordinary and recursive calls propagate scalar-element and custody-transfer requirements separately. Four ordinary outcome combinations and an unchanged launch-refusal state are checked. General observation collections remain open. A synchronous noescape provider cannot be reached from a parallel worker.",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -387,7 +387,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may use an acyclic graph of checked helpers, and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer.",
+      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may use an acyclic graph of checked helpers, and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",
@@ -480,7 +480,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, proved call-site workers, word tables and byte maps with synchronous read-only captures; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries; checked record movement preserves slots outside its footprint; guarded directional byte scans retain scalar propagation/refusal fallback and final byte/cursor/count results, with local memory proofs separate from native refinement; local join-retention and universal origin-coverage proofs retain slot-table premises and do not establish full checker/native refinement; origin unions add no runtime tag or host ABI; paired dependency identity and separate bounded closed-jobs/FIFO model evidence retain their assumptions and native trust boundaries, including six-byte field maps; complete checked equality spans can use Rust slice equality, with scalar execution for partial bounds and separate native trust. Borrowed Rust helpers restore parent byte views and observable word arguments on both ordinary returns. Reordered control-flow edges preserve their destinations, with compiled behavior checked separately. Whole-buffer staging selection is proved against the declared exit, with separate physical pthread/pipe provider evidence. Integer floor, midpoint and decoded-grid lemmas cover the square-root reference, with native libm agreement tested separately",
+      "core_status": "native analyses, proved call-site workers, word tables with quoted u8 byte sequences and byte maps with synchronous read-only captures; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries; checked record movement preserves slots outside its footprint; guarded directional byte scans retain scalar propagation/refusal fallback and final byte/cursor/count results, with local memory proofs separate from native refinement; local join-retention and universal origin-coverage proofs retain slot-table premises and do not establish full checker/native refinement; origin unions add no runtime tag or host ABI; paired dependency identity and separate bounded closed-jobs/FIFO model evidence retain their assumptions and native trust boundaries, including six-byte field maps; complete checked equality spans can use Rust slice equality, with scalar execution for partial bounds and separate native trust. Borrowed Rust helpers restore parent byte views and observable word arguments on both ordinary returns. Reordered control-flow edges preserve their destinations, with compiled behavior checked separately. Whole-buffer staging selection is proved against the declared exit, with separate physical pthread/pipe provider evidence. Integer floor, midpoint and decoded-grid lemmas cover the square-root reference, with native libm agreement tested separately",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -719,7 +719,7 @@
       "id": "storage",
       "entry": "Vive.Values / import storage",
       "status": "implemented",
-      "excludes": "historical System capabilities, general escaping or worker-borrowed captures and opaque worker captures. Joined scopes are outside owning-host nativeOwn admission."
+      "excludes": "historical System capabilities, escaping borrows, worker borrows beyond admitted incoming byte views, opaque worker captures and joined scopes in owning-host nativeOwn admission."
     },
     {
       "id": "rust-host",
@@ -753,6 +753,85 @@
     }
   ],
   "fixtures": [
+    {
+      "id": "packed-word-byte-window",
+      "path": "core/spec/examples/packed-word-window.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 116,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "packed-word-window-wrong-view",
+      "path": "core/bench/utf8-mutate/window-wrong-view.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "packed-word-window-live-root",
+      "path": "core/bench/utf8-mutate/window-live-root.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "'words' has a live read span or reference",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "string-search-result-wrong-owner",
+      "path": "core/bench/utf8-mutate/search-wrong-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "shared-word-slice-equality",
+      "path": "core/bench/utf8-mutate/word_equal.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 10,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "shared-word-slice-equality-float",
+      "path": "core/bench/utf8-mutate/word-equal-float.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected slice<word>, found slice<f32>",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "shared-word-slice-equality-owner",
+      "path": "core/bench/utf8-mutate/word-equal-loan.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "'data' has a live read span or reference",
+      "contracts": [
+        "VC-005"
+      ]
+    },
     {
       "id": "sum",
       "path": "core/spec/examples/sum.vive",
@@ -2526,9 +2605,8 @@
       "id": "mutable-child-view-sibling",
       "path": "core/spec/examples/storage-live-sibling-view.vive",
       "profile": "storage",
-      "kind": "negative",
+      "kind": "positive",
       "check": "check",
-      "diagnostic": "has a live read span or reference",
       "contracts": [
         "VC-005",
         "VC-007"
@@ -2563,9 +2641,8 @@
       "id": "nested-child-split-live-view",
       "path": "core/spec/examples/storage-nested-live-view.vive",
       "profile": "storage",
-      "kind": "negative",
+      "kind": "positive",
       "check": "check",
-      "diagnostic": "has a live read span or reference",
       "contracts": [
         "VC-005",
         "VC-007"
@@ -2582,6 +2659,67 @@
         "VC-005",
         "VC-007"
       ]
+    },
+    {
+      "id": "resident-edit-exits",
+      "path": "core/spec/examples/storage-resident-edit.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "run": true,
+      "expected_result": 2211205
+    },
+    {
+      "id": "resident-edit-discard",
+      "path": "core/bench/slice-edit/rejected/discard.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "diagnostic": "stay live on both exits"
+    },
+    {
+      "id": "resident-edit-outside",
+      "path": "core/bench/slice-edit/rejected/outside.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "diagnostic": "expected an exclusive slice parameter"
+    },
+    {
+      "id": "resident-edit-shared",
+      "path": "core/bench/slice-edit/rejected/shared.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "diagnostic": "has a live read span or reference"
+    },
+    {
+      "id": "resident-edit-foreign",
+      "path": "core/bench/slice-edit/rejected/foreign.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "diagnostic": "ordinary checked resident procedure"
     },
     {
       "id": "shared-child-swap",
@@ -2692,6 +2830,382 @@
         "VC-007"
       ],
       "diagnostic": "record 'Ordering' is private to its module"
+    },
+    {
+      "id": "mutable-bound-child",
+      "path": "core/spec/examples/storage-bound-child.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "run": true,
+      "expected_result": 1499996622
+    },
+    {
+      "id": "mutable-chunk-resident-edit",
+      "path": "core/spec/examples/storage-chunk-resident-edit.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "run": true,
+      "expected_result": 14288674424
+    },
+    {
+      "id": "mutable-bound-root",
+      "path": "core/bench/slice-chunks/mutable/forged-root.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "diagnostic": "does not match the types"
+    },
+    {
+      "id": "mutable-bound-repeated-child",
+      "path": "core/bench/slice-chunks/mutable/repeated-child.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "diagnostic": "cannot lend the same exclusive child"
+    },
+    {
+      "id": "storage-sparse-rotate",
+      "path": "core/spec/examples/storage-sparse-rotate.vive",
+      "profile": "storage",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 111307
+    },
+    {
+      "id": "sparse-rotate-held-reference",
+      "path": "core/bench/deque-contiguous/borrowed.vive",
+      "profile": "storage",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "has a live read span or reference"
+    },
+    {
+      "id": "gapped-pair",
+      "path": "core/examples/checked-range-pairs/words.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "run": true,
+      "expected_result": 145321
+    },
+    {
+      "id": "gapped-pair-sibling",
+      "path": "core/examples/checked-range-pairs/borrowed-sibling.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "run": true,
+      "expected_result": 34121
+    },
+    {
+      "id": "gapped-pair-overlap",
+      "path": "core/examples/checked-range-pairs/overlapping-view.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "diagnostic": "live read span or reference"
+    },
+    {
+      "id": "gapped-pair-escape",
+      "path": "core/examples/checked-range-pairs/escaping-child.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "diagnostic": "must stay in its parameter on both exits"
+    },
+    {
+      "id": "utf8-match-outlives-pattern",
+      "path": "core/spec/examples/utf8-match-outlives-pattern.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 102,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-match-wrong-owner",
+      "path": "core/bench/utf8-mutate/matches-wrong-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-match-reversed-roots",
+      "path": "core/bench/utf8-mutate/matches-reversed-roots.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "different ordered pair of views",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-match-live-pattern",
+      "path": "core/bench/utf8-mutate/matches-live-pattern.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "live read span or reference",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-split-outlives-pattern",
+      "path": "core/spec/examples/utf8-split-outlives-pattern.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 128,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-split-wrong-owner",
+      "path": "core/bench/utf8-mutate/split-iter-wrong-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-split-zero-limit-pattern",
+      "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "live",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-ascii-words",
+      "path": "core/spec/examples/utf8-ascii-whitespace.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 36,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-ascii-word-owner",
+      "path": "core/bench/utf8-mutate/ascii-words-wrong-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "ordered-bounded-clone",
+      "path": "core/spec/examples/ordered-iterator-clone.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 45,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "ordered-iterator-root",
+      "path": "core/bench/btree-iteration/incompatible-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "owned-octet-cell",
+      "path": "core/spec/examples/owned-octet-cell.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 255,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-empty-owner",
+      "path": "core/bench/owned-octets/empty-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "live read span or reference",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-distinct-from-word",
+      "path": "core/bench/owned-octets/word-is-not-u8.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected u8, found word",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-joined-cell",
+      "path": "core/bench/owned-octets/joined-ref.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "is not mobile",
+      "contracts": [
+        "VC-005",
+        "VC-008"
+      ]
+    },
+    {
+      "id": "octet-joined-slice",
+      "path": "core/bench/owned-octets/joined-slice.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "is not mobile",
+      "contracts": [
+        "VC-005",
+        "VC-008"
+      ]
+    },
+    {
+      "id": "utf8-owned-octets",
+      "path": "core/spec/examples/utf8-owned-octets.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 50089,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-empty-octet-slice",
+      "path": "core/bench/owned-octets/empty-string-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "live read span or reference",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-octet-field-and-search",
+      "path": "core/spec/examples/utf8-octet-search.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 30843,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-search-typed-needle",
+      "path": "core/bench/owned-octets/word-needle.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected u8",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-search-typed-view",
+      "path": "core/bench/owned-octets/non-octet-search.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected slice<u8>",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-field-typed-view",
+      "path": "core/bench/owned-octets/word-slice-field.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected slice<u8>",
+      "contracts": [
+        "VC-005"
+      ]
     }
   ],
   "surface_development_profile": {

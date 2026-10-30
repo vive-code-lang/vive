@@ -1,6 +1,28 @@
 # Specification changes
 
+## 0.1-draft.70 - contract revision 73
+
+The library can lend a logical byte window from an initialized shared word slice. Nested windows retain their original source and permit reads only inside their own extent. Borrowed UTF-8 strings use these rules for literal searches in either direction and for split results anchored to the haystack. The Core and Surface grammars are unchanged. [Library rule](../../core/spec/SPEC.md#packed-word-byte-windows) · [Search and projection checks](../../core/bench/utf8-mutate/README.md)
+
+Typed storage now distinguishes a direct callee with no ordinary refusal from a call that can fail byte-window preflight. A scoped worker can borrow a compatible incoming byte view until the join. Whole mobile captures and Surface’s independent task syntax retain their existing rules. Vive records the original cursor and terminal observations used by borrowed Rust record scans and the operand bounds used for narrower stored minima.
+
+Core compares two initialized shared word slices without consuming either loan. The UTF-8 library uses this operation for aligned, complete words in literal prefix and suffix comparisons. Leading and trailing bytes remain bounded by the original string views. The Surface scalar connector is unchanged. [Core rule](../../core/spec/SPEC.md#shared-word-slice-equality) · [Checked word comparison](../../core/bench/utf8-mutate/word_equal.vive)
+
+A joined procedure may now take a literal or repeat a scalar actual when both worker calls preserve the corresponding formals. Thread-start refusal leaves the caller frame untouched. The worker mobility and disjoint-argument rules still apply.
+
+Core storage can now lend two disjoint mutable ranges of a buffer or a live child. The four endpoints are checked before either child is granted. The original parent and earlier edits survive both outcomes. The Surface reference records the lowering obligations; the scalar connector has no new spelling. The indexed row views use the same scoped loans for the full-row region and remainder. Width-typed vectors flatten by transferring their private contiguous backing. [Core rule](../../core/spec/SPEC.md#validity-and-references)
+
+The library also validates an owning byte vector in place. Success transfers the allocation to a string. Malformed UTF-8 returns that vector together with the valid prefix and error length. Truncate, pop and clear keep the same capacity; a live view prevents the owner from being edited. These procedures use the existing private-record, synchronous-borrow and ordinary-refusal rules. [Library source](../../core/std/utf8.vive) · [Ownership and byte-validation evidence](../../core/bench/utf8-owned-bytes/README.md) The same private string now appends a type-checked Unicode scalar or a view borrowed from an independent string. The destination secures capacity before publishing the appended bytes. [Scalar and copied-window checks](../../core/bench/utf8-mutate/README.md)
+
+An owning byte vector reserves word storage without initializing spare slots. The buffer tracks which words are live. A truncate can retain initialized words for reuse. A subsequent append overwrites that suffix before extending into spare capacity. Checked ranges and bit-vector proofs cover the two portions.
+
+The native table listing command uses Core's existing visibility, width and initializer-refusal rules to provide build-time values for static C or Rust initializers. Surface scalar-0 keeps its existing lowering and contract.
+
 ## 0.1-draft.70 - contract revision 72
+
+The standard library uses existing Core resource, storage, method and call rules for mutable deque and slice visitors, clone into a borrowed range, policy-based hashing and vector splicing. Chunk endpoint widths are runtime words. Splice takes a finite replacement vector. A clone visitor can read a checked sibling or a separate owner while it edits the destination. A read of an overlapping child or of the whole backing still prevents that edit. These procedures use the recorded Core/Surface interface.
+
+Core VC-007 accepts an explicit division refusal edge with a known nonzero literal when an already populated result would make a real refusal ill-typed. Dynamic and zero divisors retain their usual failure behavior. Surface uses its existing syntax and scalar boundary. Counting modular word maps changes native loop rendering only.
 
 Surface S-OWNER-012 admits standalone `using keep` and `using replace` bindings
 through ordinary check, API, context and callable emission. Ordinary failures
@@ -30,6 +52,14 @@ requirements, source-order diagnostics and disposal contract. The integration
 review at `2247987d` and 64 unchanged emitted C products are recorded separately
 from this edition's `b69890b9` source-review pin. No new public interface or
 contract revision follows from that internal refactor.
+
+### Core methods borrowing mutable children
+
+A statically bound Core method can receive one or two lexically borrowed mutable children. The selected implementation uses the same child types and preserves both ordinary outcomes. A declaration query reports the authored formals and policy tuples. The Core library uses this rule to visit original mutable chunks from either end. Existing Surface code keeps its current spelling and lowering. [Core rule](../../core/spec/SPEC.md#static-procedure-bindings) · [Executable binding](../../core/spec/examples/storage-bound-child.vive)
+
+### Core occupied sparse rotation
+
+Core can rotate adjacent occupied runs on exclusive sparse storage. The deque library uses this operation to make its physical storage contiguous in place. The Surface grammar and its implemented lowering have no new operation in this revision. Existing programs need no migration. [Core operation](../../core/spec/SPEC.md#typed-records-and-storage) · [Deque qualification](../../core/bench/deque-contiguous/README.md)
 
 ## 0.1-draft.69 - contract revision 71
 
@@ -1346,3 +1376,125 @@ Interface review at `49c518b3e164d6d39df6b1287327f590ad218f78`: Reviewed the lit
 
 
 Interface review at `b69890b9c212fb784ec9e9aca221b25a079d8784`: Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions.
+
+Interface review at `38c57d72e9e4afde9b865bd674c8b888090641ab`: Reviewed typed resident-call placement and the scoped slice APIs on the public Surface integration at cf3098579. The source records the resolved handler and argument roles through generic specialization. Bounds, both ordinary exits and the separate fault path have the same language semantics. The Surface failure-scope and conversion evidence keep their original source.
+
+Interface review at `b5413455ade604132125d76b737c4f16a7c77bea`: Reviewed resident callback placement on public 5dcdcdfe. The checker resolves a private handler in its defining module after all generated workers enter the final scope. The generated call and its typed metadata select the same handler even when another module defines a private procedure with the same spelling. Both ordinary exits preserve the resident and its checked state. The companion Surface grammar and supported lowering are unchanged.
+
+Interface review at `ed3895abf1195c780b08ed4d3b5387dfb9c735dd`: Reviewed the final e7d54c45 resident callback, the dynamic same-spelling regression and the external owning Rust client on public 5dcdcdfe. The checked worker resolves the ordinary handler in its final defining-module scope. Child bounds, both ordinary exits, live owner settlement and fault unwinding retain their existing semantics. Surface grammar and lowering remain unchanged.
+
+Interface review at `198e36c6ae86d6083e4bd65b2d3548c3024758e7`: Review the joined resident edit, bound mutable-child targets and occupied sparse rotation on the published owner-header and word-update compiler.
+
+
+Interface review at `c9b09ee00c275b90c4168db21409efa1f9c732eb`: Review positive literal divisor successors, Rust refusal labels and the bounded forward word-map renderer against the unchanged Surface interface.
+
+Interface review at `8c23a4997415b62211aed0913bbb2ad9fd9a47e2`: Reviewed the checked sibling origins, whole-owner and same-child exclusions, specialization and exterior-cell proof at the recorded source. VC-007 now admits a read of one split child across bounded work on the other. The two formerly refused examples are positive. The companion Surface language uses its existing custody rules and has no new surface form or connector.
+
+Interface review at `b975ca3210583eb4bd374e3d5321185e549ca709`: Review the integrated library's mutable deque, slice, splice and policy methods with checked sibling reads, the reachable nonzero literal division successor and the native modular map renderer. The reviewed Core operations implement these library APIs on the existing custody and Surface interface.
+
+Interface review at `b13473051925ad5d81d90db2159247f0a9ddfebd`: Review checked two-range loans with the integrated sibling and arithmetic compiler, the indexed-row API, and the transfer of a typed row vector backing.
+
+Interface review at `1cff383bc8b7d8cc19916f2abd042bc24ffc1bc3`: Review read-only scalar forwarding through joined dispatch on the typed-range source. The primitive preserves every caller slot on admission and launch refusal; worker calls determine their own writes. VC-007 scalar certification and VC-008 worker mobility use their existing rules.
+Interface review at `02c9bbff099218465eba33e4a18f10c866c3615a`: Review the owning byte vector and UTF-8 transfer, bounds, active view exclusion, and packed validation proof under the existing private-record and ordinary-refusal rules.
+
+Interface review at `1b637e2f63f6e59be1c5e43d26fc6157d3259330`: Review scalar construction, fallible string capacity and the checked packed copy used for typed scalar and borrowed text append.
+
+Interface review at `60c75510fa5b59c96da9db4201f73821d02bd9f0`: Review the owned UTF-8 vector and checked scalar or substring append on the preserved joined-worker compiler and both ordinary worker outcomes.
+
+Interface review at `afdf101e059afcedc7ff604d3640c41683e862cd`: Review the initialized word prefix, fallible capacity growth, and typed aligned or shifted copies of owned byte ranges.
+
+Interface review at `3f3cbb85da313c48d7b0f742b6201354c1f98afd`: Review the shared word-slice comparison, its unchanged loans and allocator frame, typed UTF-8 split and literal matching, and checked negative and native fixtures.
+
+Interface review at `1046e9e7845b4bb8222ce5a81076ceee05cf9578`: Review nativeC public literal and computed table listings, existing private-table visibility, unsigned widths and whole-output initializer refusal. Surface scalar-0 lowering and existing ABI remain compatible.
+
+Interface review at `2666e185ff73583bdf90098a5c7dfcc8c2cc2b3c`: Reviewed direct closed-callee custody, fault versus ordinary or preflight refusal, joined incoming byte reborrows, bounded stored minima, final-record observations and the preserved parser/operand interfaces. Surface retains its existing source grammar and connector scope.
+
+Interface review at `00080fe0656f652f347be2c4a211a4fa802b4aa7`: Review nested typed packed-word byte windows, complete-word origin and byte bounds, scalar mask and reverse search, literal substring methods and their checked fixtures.
+
+Interface review at `cddd12e5153a226f1e844c3586784954c73dcfbc`: Reviewed quoted u8 table expansion, width and entry limits, and native FFmpeg format selection against both upstream releases.
+
+Interface review at `ca6bcb3332a262cea9065c899b49c2e40b8e6338`: Reviewed the merged checked storage and quoted-u8 table parser. The Core and Surface records retain joined incoming byte loans, closed-call refusal, word-slice equality, record lowering, public table listings and quoted byte expansion. Existing independent compiler and adapter qualifications remain at their source revisions.
+
+Interface review at `1d6f8ec380f377d62ae7027fb1f7ef8f805ec242`: Reviewed logical byte windows anchored to initialized word slices, their narrow and nested bounds, literal string search and owning splits together with the existing quoted u8 table, closed-call and joined-byte rules. The original compiler, library and native evidence remain pinned at their respective sources.
+
+Interface review at `edb56259b1359e4718ef54014b678c5aa67f927f`: The native export diagnostic at 16505b5 names the input file and explains the storage import and flag alternatives. Instantiation at 9e184e5 imports only the program IR. The reviewed source preserves the typed export admission, published word and byte interfaces, and library behavior. The 491 reviewed files and the Surface scalar profile still apply.
+
+Interface review at `9ec87d7dd8e99e93768309dd0179b0dc7e55f71e`: The proof of window_equal_lane now derives byte independence from carry-free word addition. Lean 4.19 checks the original statement with propext, Classical.choice and Quot.sound. The byte mask, source program, runner, and Surface lowering are unchanged.
+
+Interface review at `b59974c6392592d3868943af4e39ca088f76ae72`: Review adjacent byte searches, overlapping immutable word spans, matched instruction counts and kernel-checked library proofs.
+
+Interface review at `de6ce486fac7b5d4e381658841be66b3995733eb`: Review borrowed forward and reverse literal matches, ordered cursor loans, haystack-only results and the four Rust iterator entries.
+
+Interface review at `e1e4539a9d41f0eee3c0e2a328601c177f545ba6`: Review four borrowed match iterators and their ownership fixtures on the authenticated c6afea87 pair-search source.
+
+Interface review at `223a8bbe594a22df42f7c6bd83dcdfceb3baf008`: VC-005 and VC-008 agree on joined borrows of incoming read-only word spans and compatible byte views. The worker rule, nested backing proof, 499-path library register and 180 fixtures retain their source qualifications. The Surface scalar profile keeps the same interface.
+
+Interface review at `e98478b699b1514e399963b67f9c411de7d44f24`: Reviewed the separate Check.Declarations module and unchanged instruction resolver on current joined word spans and literal match iterators. Declaration and slot checks keep their bodies and public names; Surface contracts and all 180 fixtures remain compatible. Original 503/8b0a qualification is retained.
+
+Interface review at `c9fb9722e8169464269868aa55b605b10098267b`: The borrowed Rust backend groups checked immutable byte scans and preserves short reads and distinct mismatch exits. The public integration reserves plain equality searches and keeps the current library, application sources, Core and Surface contracts. The two original studies retain their measured issuers and adverse short-input rows.
+
+Interface review at `82dfc33202fe54e93eea9f3974e4189d3e99a98a`: The borrowed byte scanner keeps an existing first-equality search on its source path when a miss advances, including when a hit tests the byte again. The opposite equality edge remains eligible. The published word-span review, 501 source records, 180 fixtures and original timing issuers carry through.
+
+Interface review at `1d68298dc94935fe03d89de6dacb3adde2bc3190`: Reviewed the unchanged exclusive-slice line matcher and operand declarations in a separate module on current checked Rust byte scans. Worker construction, source order and generated program behavior retain original 840/6bf qualification. All 501 predecessor source rows, 20 contracts and 180 fixtures remain compatible; the new line module makes 502 sources. Surface behavior is unchanged.
+
+Interface review at `93c20acf51ac139f4174f48d9741b564d8279810`: VC-005 and VC-008 cover joined shared references and slices of word, f32 and f64. The normal Vector example borrows a slice and one of its cells. The checker proof excludes reserving a retained buffer, replacing an element, or copying into the buffer from a read-only slice. The Surface connector and raw host interface keep their existing scope.
+
+Interface review at `d6ecebdbc477372247f53c6bb70cbf62faeb5497`: Reviewed the typed ambient binary32 library and private word-ABI runtime leaves, including signed conversion and unit-scale bounds, sticky flags and host-controlled traps. Core arithmetic admission and exported host types are unchanged. Surface scalar lowering remains unchanged; all 503 predecessor sources, existing contract fields and 180 fixtures remain compatible. The runtime header and library append two reviewed entries.
+
+Interface review at `3b3d87e4199e8e8f022f1cb5cc186303d55ff2db`: Add checked borrowed literal splits, their bounded remainder and exact haystack-only results. Retain the existing pattern, input, storage and Surface provider boundaries.
+
+Interface review at `78aaf6bc5906269daeb9a4aded1d2e7b959d4228`: Review the seven borrowed split iterators, exact remaining slices, the Rust 1.88 corpus and segment costs on the published 8406416a match-iterator source.
+
+Interface review at `6efd9ef6e846d5383c60a1569cf987d69cdcf69f`: Integrate the seven checked borrowed literal split iterators on public d198 while preserving the VC-005 and VC-008 incoming word-span and byte-view rules, all existing fixtures and the new Rust receiver.
+
+Interface review at `457a9bf0dd0327a9c06229b1f9d1c1bd2ba1238f`: Review seven borrowed split iterators on the published declaration phase, preserving its 500 sources, the word-span rules, earlier fixtures and all independent review documents.
+
+Interface review at `d8009a0a90c2dab926a754fd26eb6d442472f312`: Preserve the public checked byte-scan planner and all seven checked literal split entries.
+
+Interface review at `942f91fd0584dc645354d8a25c9cd680e0d032eb`: Preserve both published compiler entries and all seven checked split methods in the paired register.
+
+Interface review at `8c999a5e77c6a1d126e6155bc04aa2d67769d667`: Preserve public scalar sharing, the Vector fixture, byte-scan planner, line matcher and seven checked split entries.
+
+Interface review at `1da326074477f6ef9740ba5e04acd2c948ff4582`: Reviewed the seven literal UTF-8 split iterators, exact two-input loans, haystack-only remainders and three exercised conformance fixtures on current scalar-view and ambient-f32 source. Preserve every one of the 505 predecessor source rows, all 20 contract objects, existing 180 fixtures and both compiler/native trust boundaries. The seven source entries and three fixtures give 512 sources and 183 fixtures; Surface provider lowering remains pending. Original normal6f7 execution and instruction records retain their issuer.
+
+Interface review at `60afcc69e83c9885f64617d9da52322a0b643c38`: Review the exact native call-operand extraction on current main. Ordinary and joined argument spelling retain source order, fixed-window guards and scalar restrict temporaries. This is an internal renderer refactor; both language interfaces, all 20 contract objects and all 183 fixtures remain literal, including scalar inputs, borrowed text and ambient floating operations.
+
+Interface review at `c401bea0c111f1619caf56f5b4fc2d315f061627`: VC-005 and VC-008 cover the inferred scalar-element requirement through ordinary and recursive Core calls. Closed elements are word, f32 and f64. The checker keeps custody transfer independent. The tested generic Vector reader and the fixed-point proof retain their original issuer and the Surface connector retains its existing scope.
+
+Interface review at `a044141e27c6591a79a7ae0ff59e070e9c672bcc`: Review the exact inferred scalar-element requirements for generic joined readers and the represented-call fixed-point theorem, retaining its explicit binding/final-demand hypotheses. Only required element bindings are constrained to word/f32/f64; mobility and scalar borrowing remain separate. Preserve all 513 predecessor sources, 183 fixtures, text splits, native call operands and ambient floating-library boundaries. VC-005/008 add only Core status text; the Surface provider remains pending. Owner post-quarantine compiler and 768 scalar/48 Ticket histories retain their original issuers.
+
+Interface review at `0d0e76f897ebfd3aa420340aab78e0df49579da6`: Register the ASCII scalar and adjacent packed-word proofs for short literal split and match iterators.
+
+Interface review at `91314057492829e793e6d24b388aebe4b56b3728`: Preserve all 512 published sources and all 183 fixtures; add the short literal scalar and word-window proof.
+
+Interface review at `d18eba8db8d3bd4ebbc8c3600b91824d820b7f77`: Review cached literal traversal, checked ASCII boundaries and the adjacent packed-word lemmas. Preserve all 515 prior source rows, 183 fixtures and all 20 contract objects, including inferred generic scalar requirements, incoming loans and ambient floating operations. Add only ShortPattern.lean; Rust text coverage remains 51/117. Original bb4a/6f7 histories and a445/0d0e 93 marked operation/scalar-result frames retain their issuers; construction, complete-byte verification and destruction remain outside the instruction marker. No Surface provider or compiler/runtime/host ABI change.
+
+Interface review at `3f4c2f62f0758ecffe95f832f6a868492ccea986`: Review the unchanged-language native identity-map prefix for opposite-endian 16/32/64-bit words. Preserve the actual final scalar word, cursors, continuation, disjoint-range admission and fallback. The mirrored-lane theorem concerns the modeled bytes; native C/compiler remain trusted. All 516 prior sources, 183 fixtures and 20 contract objects remain literal. Register four existing changed matcher/proof/control sources. Original d171 and separately registered public PCM cohorts retain their own instruction counts and ABI; the initial incompatible caller and later cache-incident trial are not qualifications. Surface, host ABI, runtime and port source remain unchanged.
+
+Interface review at `b8d5f5ddda7eaf8cdee28b7c1027b3c813cfd755`: Review the exact Rust result-retention/ordinary scalar-forwarding module split. Preserve the established ScalarInputs.Preservation import and retainsFormal_slot theorem, default specialization guard, existing lookup order and runtime policy. Register three changed source modules after all 520 predecessor rows; all 20 contract objects and 183 fixtures remain literal. Both Surface/Core language interfaces and host ABI are unchanged. Original b2d6/9dac edit-to-Clang observations, ordinary525/527 facets, Rust cases and compiler instruction/image tradeoffs retain their issuers; no result from the failed two-site historical reversal is claimed.
+
+- 2026-10-30: Review captured modular word-map bounds before native counted loops. Keep the real mapper before each store, wide-capture fallback, empty result, and original signed/endian paths. The guarded-word lemma covers its modeled operations; no new language admission, host ABI or Surface connector. Original restored-control/7ac PCM observations remain separate from this preserving public composition.
+
+Interface review at `fe361843c24e49f1be0ec68382dcb1259055db25`: Review captured modular word bounds before counted native loops; preserve exact fallback/call order and original-study attribution, with unchanged Surface and host ABI.
+
+Interface review at `af48b7b15c560f1d05925131fbbed84ffa89bae6`: The joined reader proof follows a direct scalar demand through any finite path of recorded ordinary generic calls and classifies the concrete caller element. It retains the existing Core and Surface rules and has no runtime or ABI change.
+
+Interface review at `d7b0b3545a6e8bf0d5d6afc4327c8aef9b09052a`: Review proof-only scalar demand paths at a successful fixed point, preserving declared represented-path hypotheses and separate fuel/elaboration/native limits; no executable or Surface admission change.
+
+Interface review at `fb6fc864d72a3e762b003f9893b1bf7cf29c4f2f`: Review four Rust ASCII whitespace methods, mixed cursor directions, exact original string ownership and the lane proof.
+
+Interface review at `f3b1fa3fc3f37e79067e19f8033fe8eb27791802`: Review opt-in C11 checked-word result transport, generated-header regeneration and preserved view/exit rules; Surface scalar and Result pointer conventions remain unchanged.
+
+Interface review at `a8c404ae46c116f86facdfef6f1d09a213e5d60d`: Joined inference accepts precisely when the recorded calls have a satisfying assignment of mobility and sharing requirements. Lean proves that the returned requirements are least and the actual iteration bound suffices. Core and Surface interfaces stay the same.
+
+Interface review at `8bf7acd7b3bc88f549f2ae08e4c827761fdbc412`: Review the measured shared ordered iterators while retaining the published bounded inference proof, C value interface and existing paired fixtures.
+
+Interface review at `a9e2979b997ab55418113f52a8720765966dc0a4`: Review checked original-byte storage and bounded octet search while retaining the published ordered iterator, host value and principal joined-reader records.
+
+Interface review at `98768269f20826be93140a4f859a365e8ddcdffd`: Verify that the enabled disposal checker admits an implicit disposer for recorded direct drops and retained caller unwind slots. The verification module shares the actual site and inference definitions while preserving the language, native entry and host contracts.
+
+Interface review at `d57fdeef2b1df77f3c2300e48aa556ff4d16ea4c`: Review the unchanged slot-write definitions and proofs in their IR-only module. Core admission, ownership, native interfaces and Surface contracts remain unchanged; the measured e9d1/3776 edit-loop results keep their original scope.
+
+Interface review at `a9ab16a2b09e6fb0551cb97c5f45bd7f64fff714`: Verify octet loads and searches under scalar narrowing and cover every finite reference value in the release inventory after introducing u8. The two proof modules restore the aggregate verification target on the octet source.
+
+Interface review at `852b71c4ad6705c3c98b02cf20666170f4831596`: Review the EOF-anchored bounded MSB field reader and the generic cached-word Rice prefix scan. Field-width and position refusals, ownership and native/Surface ABI contracts are unchanged. Preserve the original Clang 18 normal-build, cross-target frame and registered-codec timing scopes.

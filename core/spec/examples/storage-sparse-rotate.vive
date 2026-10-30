@@ -1,0 +1,29 @@
+import storage
+
+# Rotate [7, 11, 13] to [11, 13, 7]. Extending the range through slot 3
+# must refuse without changing any of the three values.
+proc main in result?:word ok result err -
+  locals cells:slots<word> item:word tens:word units:word
+  slots.init cells 4 ?
+  set item 7
+  slots.put cells 0 item else failed
+  set item 11
+  slots.put cells 1 item else failed
+  set item 13
+  slots.put cells 2 item else failed
+  slots.rotate cells 0 1 3 else failed
+  slots.rotate cells 0 2 4 -> failed observe
+observe:
+  slots.take cells 0 item else failed
+  slots.take cells 1 tens else failed
+  slots.take cells 2 units else failed
+  slots.release_empty cells else failed
+  mul result item 10000
+  mul tens tens 100
+  add result result tens
+  add result result units
+  return ok
+failed:
+  drop cells
+  return err
+end

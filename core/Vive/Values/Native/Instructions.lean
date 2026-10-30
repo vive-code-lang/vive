@@ -1,4 +1,4 @@
-import Vive.Values.Check.CallAccess
+import Vive.Values.Native.CallOperands
 import Vive.Values.Parallel
 import Vive.Values.Native.Operands
 import Vive.Values.Native.Target
@@ -19,19 +19,11 @@ namespace Native
 
 open Target (clangX86Speed)
 
-def lookupProc (p : Checked) (name : String) : Result CheckedProc := do
-  let some proc := p.procs.find? (·.decl.name == name) | throw ("unknown value procedure: " ++ name)
-  return proc
-
 def Emitter.byteFits (e : Emitter) (pc view : Nat) (index : Arg) (width : Nat) :=
   match index with
   | .lit i => e.fixedBytes.admits pc view (i.toNat+width)
   | .reg i => e.fixedBytes.admitsIndex pc view i width || e.remaining.admits pc view index width ||
       e.fixedGroups.any (·.admits pc view i width)
-
-def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
-  let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
-  return s.ty
 
 /-- A C string has static storage duration. Three octal digits per byte
     keep arbitrary data independent of source encoding and adjacent digits. -/
@@ -121,6 +113,9 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
     "vv_ieee_bits" ++ toString p.width ++ "(" ++ value ++ ")"
   let cast := fun (p : IEEE.Precision) value => (if p == .binary32 then "(float)" else "(double)") ++ value
   match op with
+  | .octetOfWord a => return "(uint8_t)(" ++ e.arg a ++ ")"
+  | .wordOfOctet i => return "(uint64_t)" ++ e.place i
+  | .readOctet i => return "*" ++ e.place i
   | .fromBits _ a => return e.arg a
   | .ofWord p a => return bits p (cast p (e.arg a))
   | .bits _ i => return r i
@@ -139,17 +134,14 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
 private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
   procName e.layout.namePrefix e.names e.proc.decl.name ++ "_joined_" ++ toString pc
 
-private def Emitter.joinActuals (e : Emitter) (arm : Parallel.Arm) : List String :=
-  let values := e.inputsByName[arm.name]?.getD []
-  arm.slots.zipIdx.map fun (i, j) =>
-    if values.contains j then e.place i else "&(" ++ e.place i ++ ")"
-
-def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := do
+def Emitter.joinTrampoline (e : Emitter) (p : Checked) (s : Parallel.Site) : Result String := do
   let name := e.joinName s.gate
+  let callee ← lookupProc p s.left.name
   let values := e.inputsByName[s.left.name]?.getD []
-  let fields ← s.left.slots.zipIdx.mapM fun (i,j) => do
+  let fields := callee.decl.args.zipIdx.map fun (formal,j) =>
     let field := if values.contains j then " s" else " *s"
-    return "  " ++ e.layout.ctype (← e.typeAt i) ++ field ++ toString j ++ ";"
+    let qual := if !values.contains j && formal.ty.isBorrowed && formal.live then "const " else ""
+    "  " ++ qual ++ e.layout.ctype formal.ty ++ field ++ toString j ++ ";"
   let args := s.left.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
   let invoke := procName e.layout.namePrefix e.names s.left.name ++ "(" ++ String.intercalate ", " args ++ ")"
   return String.intercalate "\n" (["typedef struct {"] ++ fields ++ ["  bool ok;", "} " ++ name ++ "_frame;",
@@ -157,12 +149,12 @@ def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := 
     "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();",
     "  frame->ok = " ++ invoke ++ ";", "  return NULL;", "}"])
 
-def Emitter.joined (e : Emitter) (s : Parallel.Site) : Statement :=
+def Emitter.joined (e : Emitter) (p : Checked) (s : Parallel.Site) : Result Statement := do
   let name := e.joinName s.gate
-  let fields := String.intercalate ", " (e.joinActuals s.left ++ ["false"])
+  let fields := String.intercalate ", " ((← e.joinActuals p s.left) ++ ["false"])
   let right := procName e.layout.namePrefix e.names s.right.name ++ "(" ++
-    String.intercalate ", " (e.joinActuals s.right) ++ ")"
-  Statement.join "\n" ["{", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };", "  pthread_t thread;",
+    String.intercalate ", " (← e.joinActuals p s.right) ++ ")"
+  return Statement.join "\n" ["{", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };", "  pthread_t thread;",
     "  if (pthread_create(&thread, NULL, " ++ name ++ ", &frame)) " ++ go s.unstarted,
     "  bool right_ok = " ++ right ++ ";", "  if (pthread_join(thread, NULL)) abort();",
     "  if (frame.ok) { " ++ cond "right_ok" s.both s.leftOnly ++ " }",
@@ -197,6 +189,12 @@ private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
     "} else " ++ s!"{r run.result} = (value >> shift) & {mask};"]
   Statement.text (String.intercalate "\n" lines ++ "\n") ++ go run.finish ++ " }\n}\n"
 
+/-- A select that returns the lesser or greater of its two unsigned operands. -/
+def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String :=
+  if StoredWord.selectsMin cmp x y yes no then some "vv_word_min"
+  else if StoredWord.selectsMin cmp x y no yes then some "vv_word_max"
+  else none
+
 def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
     (precheckedByte : Bool := false) : Result Statement := do
@@ -207,6 +205,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
   match op with
   | .scalar i instr =>
     let assign := r i ++ " = " ++ scalarExpression e instr ++ ";"
+    if let .octetOfWord x := instr then return guarded (a x ++ " <= UINT8_MAX") assign
     if let .fromBits .binary32 x := instr then return guarded (a x ++ " <= UINT32_MAX") assign
     return success assign
   | .set i x =>
@@ -246,7 +245,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     if writes.isEmpty then return guarded (a y ++ " != 0") ""
     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
       guarded "d != 0" (String.intercalate " " writes) ++ " }"
-  | .joinStart => return e.joined (← Parallel.site e.proc pc)
+  | .joinStart => e.joined p (← Parallel.site e.proc pc)
   | .cmp f x y =>
     let test := a x ++ cmpExpr f ++ a y
     if let some choice := LiteralBranches.find? e.proc yes no then
@@ -255,8 +254,12 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
         return r choice.onTrue.dst ++ " = " ++ a (.lit choice.onFalse.value) ++
           " ^ ((UINT64_C(0) - (uint64_t)(" ++ test ++ ")) & " ++ a (.lit mask) ++ "); " ++ go choice.onTrue.finish
     return cond test yes no
-  | .select f dst x y t v => return success (r dst ++ " = vv_select(" ++ a x ++ cmpExpr f ++ a y ++
-      ", " ++ a t ++ ", " ++ a v ++ ");")
+  | .select f dst x y t v =>
+    let symbol := if e.narrowWordExtrema then Instructions.extremumSymbol? f x y t v else none
+    let value := match symbol with
+      | some symbol => symbol ++ "(" ++ a x ++ ", " ++ a y ++ ")"
+      | none => "vv_select(" ++ a x ++ cmpExpr f ++ a y ++ ", " ++ a t ++ ", " ++ a v ++ ")"
+    return success (r dst ++ " = " ++ value ++ ";")
   | .lookup index t =>
     let i := r index
     return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++
@@ -288,12 +291,19 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
       | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
       | _ => precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
-  | .byteLoad dst i idx layout =>
+  | .octetFind dst src needle reverse =>
+    let view := r src
+    let direction := if reverse then "true" else "false"
+    return "{ size_t at = vv_octet_find(&" ++ view ++ ", " ++ r needle ++ ", " ++ direction ++ "); " ++
+      guarded ("at != " ++ view ++ ".len") (r dst ++ " = at;") ++ " }"
+  | .byteLoad dst i idx layout | .octetLoad dst i idx layout =>
     let src := r i
+    let octets := match op with | .octetLoad .. => true | _ => false
+    let address := if octets then "((const uint8_t *)" ++ src ++ ".data + offset)" else src ++ ".data + offset"
     let some short := shortByteRange src layout idx | return go no
-    let guard := if precheckedByte || e.byteFits pc i idx layout.bytes then [] else ["  if (" ++ short ++ ") " ++ go no]
+    let guard := if !octets && (precheckedByte || e.byteFits pc i idx layout.bytes) then [] else ["  if (" ++ short ++ ") " ++ go no]
     return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";"] : List Statement) ++ guard ++
-      (readElement layout (src ++ ".data + offset")).map Statement.text ++ ["  " ++ success (r dst ++ " = value;"), "}"]
+      (readElement layout address).map Statement.text ++ ["  " ++ success (r dst ++ " = value;"), "}"]
   | .byteStore i idx val .u8 =>
     let inside := precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
     let valueFits := e.storedWords.admits pc val .u8
@@ -321,6 +331,8 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
       | .compact _ | .ref (.compact _) => pure ("vv_compact_slice_open(&" ++ r dst ++ ", &" ++ store)
       | _ => pure ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ store ++ ".len")
     return cond (source ++ ", " ++ a start ++ ", " ++ a count ++ ", sizeof(" ++ elem ++ "))") yes no
+  | .equalWordSlices dst left right =>
+    return success (s!"{r dst} = vv_word_slices_equal(&{r left}, &{r right});")
   | .borrowLocal dst src => return success (r dst ++ " = &" ++ r src ++ ";")
   | .borrowField dst src f => return success (r dst ++ " = &" ++ r src ++ "->f" ++ toString f ++ ";")
   | .readRef dst src => return success (r dst ++ " = *" ++ r src ++ ";")
@@ -450,6 +462,9 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
     return guarded ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ")")
       (e.layout.transfer (← elemType e i) (r elem) cell ++ " vv_slots_vacate(&" ++ r i ++ ", " ++ a idx ++ ");")
+  | .srotate table first cut stop => do
+    let elem := e.layout.ctype (← elemType e table)
+    return cond (s!"vv_slots_rotate(&{r table}, {a first}, {a cut}, {a stop}, sizeof({elem}))") yes no
   | .smoveWithin table first stop dest => do
     let elem := e.layout.ctype (← elemType e table)
     return cond (s!"vv_slots_move_within(&{r table}, {a first}, {a stop}, {a dest}, sizeof({elem}))") yes no
@@ -462,31 +477,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args windows =>
     let callee ← lookupProc p name
-    let valueInputs := e.inputsByName[name]?.getD []
-    let mut actuals : Array String := #[]
-    let mut guards : Array String := #[]
-    for ((i, formal), pos) in (args.zip callee.decl.args).zipIdx do
-      let parent := r i
-      let address := if valueInputs.contains pos then "" else "&"
-      if let some w := windows.find? (·.position == pos) then
-        let start := a w.start
-        let count := a w.count
-        if w.needsBounds args windows then
-          let test := match w.start, w.count with
-            | .lit 0, _ => s!"{count} > {parent}.len"
-            | .reg _, .lit _ => s!"{parent}.len < {count} || {start} > {parent}.len - {count}"
-            | _, _ => s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
-          guards := guards.push test
-        -- Empty windows keep the parent's pointer, including null or an extent
-        -- ending at UINTPTR_MAX. Only nonempty ranges form an interior address.
-        let data := s!"({count} ? {parent}.data + (size_t){start} : {parent}.data)"
-        actuals := actuals.push (address ++ "(" ++ e.layout.ctype formal.ty ++ "){ " ++ data ++ ", (size_t)" ++ count ++ " }")
-      else if (← e.typeAt i).reborrowsAs formal.ty then
-        actuals := actuals.push (address ++ "(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }")
-      else if formal.ty.isScalar && !valueInputs.contains pos && args.count i > 1 then
-        -- Each read-only scalar actual gets a distinct C object at a restrict boundary.
-        actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ parent ++ " }")
-      else actuals := actuals.push (address ++ parent)
+    let (actuals, guards) ← e.callActuals name callee.decl.args args windows
     let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
     let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
     let arguments := "(" ++ String.intercalate ", " actuals.toList ++ ")"

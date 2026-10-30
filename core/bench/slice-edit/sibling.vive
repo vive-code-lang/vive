@@ -1,0 +1,73 @@
+import storage
+
+private proc assign in item:word sample:ref<word> halt:word ok = err =
+  ref.word item sample
+  eq halt 1 -> refused done
+done:
+  return ok
+refused:
+  return err
+end
+
+private proc copy_one in dst:mutslice<word> src:slice<word> index:word halt:word ok = err =
+  locals sample:ref<word>
+  slice.get sample src index ?
+  edit.call assign dst index sample halt -> done refused
+done:
+  drop sample
+  return ok
+refused:
+  drop sample
+  return err
+end
+
+private proc copy_sibling in left:mutslice<word> right:mutslice<word> dir:word index:word halt:word ok = err =
+  locals view:slice<word>
+  eq dir 0 -> from_left from_right
+from_left:
+  slice.view view left ?
+  call copy_one right view index halt -> done refused
+from_right:
+  slice.view view right ?
+  call copy_one left view index halt -> done refused
+done:
+  drop view
+  return ok
+refused:
+  drop view
+  return err
+end
+
+proc sibling_case in cut:word dir:word index:word halt:word out?:word ok = out err =
+  locals data:buffer<word> w:word image:word
+  buffer.init data 4 ?
+  set w 9
+  buffer.put data w else bad
+  set w 11
+  buffer.put data w else bad
+  set w 3
+  buffer.put data w else bad
+  set w 4
+  buffer.put data w else bad
+  split.call copy_sibling data cut dir index halt -> yes no
+yes:
+  set image 1
+  jump read
+no:
+  set image 0
+read:
+  buffer.take data w -> record finish
+record:
+  mul image image 100
+  add image image w
+  drop w
+  jump read
+finish:
+  drop data
+  move image out
+  return ok
+bad:
+  drop w
+  drop data
+  return err
+end

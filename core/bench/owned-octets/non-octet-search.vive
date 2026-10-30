@@ -1,0 +1,6 @@
+import storage
+
+proc wrong in part:slice<word> needle:u8 pos?:word ok = pos err =
+  slice.rfind_byte pos part needle ?
+  return ok
+end

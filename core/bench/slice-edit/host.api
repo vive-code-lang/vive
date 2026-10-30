@@ -1,0 +1,5 @@
+type Words words_create data
+method Words create words_create -
+method Words push words_push data
+method Words edit_child words_edit_child data
+method Words pop words_pop data

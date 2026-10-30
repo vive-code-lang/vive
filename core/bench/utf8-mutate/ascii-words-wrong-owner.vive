@@ -1,0 +1,13 @@
+import ../../std/utf8_view.vive
+
+proc wrong in text:ref<Utf8String> other:ref<Utf8String> iter:Utf8AsciiWords@text n?:word ok = n err =
+  locals item:Utf8Str@text
+  call utf8_ascii_words_next text iter item ?
+  call utf8_str_len other item n -> done held
+done:
+  drop item
+  return ok
+held:
+  drop item
+  return err
+end

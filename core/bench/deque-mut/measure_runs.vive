@@ -1,0 +1,79 @@
+import ../../std/deque_mut_slices.vive
+
+private foreign trusted nounwind proc mark c deque_mark in active:word ok = err =
+
+proc walk_runs in n:word wrapped:word stride:word reverse:word result?:word ok = result err =
+  locals deq:Deque<word> pair:DequeMutSlices<word> held:DequeMutSliceVisit<word> view:ref<DequeMutSlices<word>> item:word i:word odd:word gate:word h:word first:word second:word side:word turn:word width:word
+  call deque_init<word> deq n ?
+  set i 0
+fill:
+  lt i n else begin
+  add i i 1
+  set item i
+  eq wrapped 0 -> back choose
+choose:
+  and odd i 1
+  eq odd 0 -> front back
+front:
+  call deque_push_front<word> deq item -> fill failed
+back:
+  call deque_push_back<word> deq item -> fill failed
+begin:
+  set gate 1
+  call mark gate -> open open
+open:
+  call deque_as_mut_slices<word> deq pair else marked_failure
+  ref.local view pair
+  call deque_mut_slices_lengths<word> view first second else failed_view
+  drop view
+  set turn 0
+run:
+  lt turn 2 else close
+  xor side turn reverse
+  select.eq width side 0 first second
+  set i 0
+visit:
+  lt i width else next_run
+  eq side 0 -> left right
+left:
+  call deque_mut_first_open<word> pair i held item -> edit failed_pair
+right:
+  call deque_mut_second_open<word> pair i held item else failed_pair
+edit:
+  add item item i
+  add item item 1
+put:
+  call deque_mut_slices_put<word> held item pair -> advance put
+advance:
+  add i i stride
+  jump visit
+next_run:
+  add turn turn 1
+  jump run
+close:
+  call deque_mut_slices_close<word> pair deq else failed_pair
+  set gate 0
+  call mark gate -> fold fold
+fold:
+  set h 7
+drain:
+  call deque_pop_front<word> deq item else empty
+  mul h h 33
+  add h h item
+  drop item
+  jump drain
+empty:
+  drop deq
+  move h result
+  return ok
+failed_view:
+  drop view
+failed_pair:
+  call deque_mut_slices_close<word> pair deq else failed_pair
+marked_failure:
+  set gate 0
+  call mark gate -> failed failed
+failed:
+  drop deq
+  return err
+end

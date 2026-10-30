@@ -1,0 +1,30 @@
+import storage
+
+# The caller updates the original resident from one borrowed source element.
+method clone_resident_from<P,T> in policy:P source:ref<T> resident:T ok = err =
+
+private proc assign_clone<P,T> in resident:T policy:P source:ref<T> ok = err =
+  call clone_resident_from<P,T> policy source resident ?
+  return ok
+end
+
+proc slice_clone_from_by<P,T> in child:mutslice<T> source:slice<T> policy:P ok = err =
+  locals n:word m:word i:word seed:ref<T>
+  slice.len n source
+  slice.len m child
+  eq n m else invalid
+  set i 0
+loop:
+  lt i n else done
+  slice.get seed source i ?
+  edit.call assign_clone<P,T> child i policy seed else held
+  drop seed
+  add i i 1
+  jump loop
+done:
+  return ok
+held:
+  drop seed
+invalid:
+  return err
+end

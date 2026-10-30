@@ -3,12 +3,14 @@ import Vive.Values.CLayout.Types
 import Vive.Values.Native.Emitter
 import Vive.Values.Parallel
 import Vive.Values.Native.Instructions
+import Vive.Values.Native.RecordValidation
 import Vive.Values.Native.LinearByteFold
 import Vive.Values.Native.WorkerPrototype
 import Vive.Values.Native.Target
 import Vive.Values.Native.Statement
 import Vive.Values.Native.ForeignWorker
 import Vive.Values.PackedLane
+import Vive.Values.Native.CountedMap
 import Vive.Values.BytePrefix
 import Vive.Values.Check.CallAccess
 import Vive.Values.WindowBounds
@@ -201,28 +203,26 @@ private def Emitter.overlapGuard (e : Emitter) (src dst : Nat) (read written : S
   if e.separateArgs src dst then [] else
     [s!"!vv_byte_ranges_overlap({e.place src}.data, {read}, {e.place dst}.data, {written})"]
 
-/-- Leave the final pair to the checked CFG so the private scalar temporaries,
-    both cursors and the result assignment reach their real continuation. -/
-private def Emitter.swapPairPrefix (e : Emitter) (b : IdentityMap.Body) (scalar : Statement) : Statement :=
+/-- Leave the final word to the checked CFG so its private temporaries and both
+    cursors reach their original continuation. -/
+private def Emitter.swapWordPrefix (e : Emitter) (spec : MapSpec) (b : IdentityMap.Body)
+    (scalar : Statement) : Statement :=
   let src := e.place b.source
   let dst := e.place b.dest
   let read := e.place b.read
   let written := e.place b.written
   let length := e.place b.length
-  let tests := [s!"{read} == 0", s!"{written} == 0", s!"{length} > 2", s!"{length} % 2 == 0",
+  let width := spec.input.bytes
+  let tests := [s!"{read} == 0", s!"{written} == 0", s!"{length} > {width}", s!"{length} % {width} == 0",
     s!"{length} == {src}.len", s!"{length} <= {dst}.len"] ++ e.overlapGuard b.source b.dest length length
-  let steps := [s!"const size_t stop = (size_t){length} - 2;",
+  let steps := [s!"const size_t stop = (size_t){length} - {width};",
     s!"const uint8_t *restrict from = {src}.data;", s!"uint8_t *restrict to = {dst}.data;",
-    "for (size_t pos = 0; pos < stop; pos += 2) {",
-    "  uint16_t word;", "  (memcpy)(&word, from + pos, sizeof word);",
-    "  word = (uint16_t)((word << 8) | (word >> 8));",
-    "  (memcpy)(to + pos, &word, sizeof word);", "}",
-    s!"{read} = stop;", s!"{written} = stop;"]
+    s!"for (size_t pos = 0; pos < stop; pos += {width}) " ++ "{"] ++
+    readElement spec.input "from + pos" ++ writeElement spec.output "to + pos" ++
+    ["}", s!"{read} = stop;", s!"{written} = stop;"]
   Statement.text ("if (" ++ String.intercalate " && " tests ++ ") {\n" ++
     String.intercalate "\n" steps ++ "\n} ") ++ scalar
 
-/-- The selector is constant across the map, but can change between calls. The
-    original final element restores all private temporaries before the continuation. -/
 private def Emitter.packedPrefix (e : Emitter) (b : IdentityMap.Body) (layout : ByteLayout)
     (scalar : Statement) : Statement :=
   let src := e.place b.source
@@ -365,9 +365,16 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       entry ++ ["  " ++ test ++ go fields.failure]
   let identity := IdentityMap.analyze p e.proc
   let packed := PackedLane.analyze p e.proc
+  let captured := if identity.isSome || packed.isSome then none else
+    CountedMap.render? p e plans window ranges hot
   let byteRuns := code.filterMap fun (ins,pc) => match ins with
     | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. => BytePredicateRun.find? e.proc pc
     | _ => none
+  let recordWords := e.recordWords
+  -- The joined site's reserved PCs are calls. A record lap only reads bytes,
+  -- assigns words and jumps, so it never consumes a worker call or dispatch.
+  let records := if e.recordFields.isEmpty then
+    RecordValidation.plans e.proc (fun _ => recordWords) else {}
   let cycles := CounterCycles.analyze e.proc
   let counted := (CountedAccess.select e.proc e.storedWords).filter fun loop =>
     loop.fields.any fun field =>
@@ -409,7 +416,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       | some map => Id.run do
         let b := map.body
         if map.head != i then return stmt
-        if map.action == .swapPair then return e.swapPairPrefix b stmt
+        if map.action == .swapWord then return e.swapWordPrefix map.spec b stmt
         let src := e.place b.source
         let dst := e.place b.dest
         let index := e.place b.read
@@ -465,6 +472,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       | .jump _ =>
         (structured.find? (fun l => l.finish-1 == i)).elim text fun l => loopBack l text
       | _ => text
+    let text := captured.elim text fun (head, fast) =>
+      if head == i then Statement.whenTarget countedSpeed fast ++ "\n" ++ text else text
     let text := (counted.find? (fun l => l.finish-1 == i)).elim text fun l =>
       .target countedSpeed (text.retarget (label l.head) (countedScalar l.head)) text
     let text := (counted.find? (·.head == i)).elim text fun l =>
@@ -473,6 +482,11 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       if row.head == i then e.finiteLoop row text
       else if row.back == i then text.retarget (label row.head) (label row.head ++ "_scalar")
       else text) else text
+    let text := match ins with
+      | .jump dst => if (records[dst]?).any (·.back == i) then text.retarget (label dst) (recordScalar dst) else text
+      | _ => text
+    let text := (records[i]?).elim text fun plan =>
+      Statement.text (e.recordGate recordWords plan) ++ .mark (recordScalar i) ++ " " ++ text
     body := body.push (Statement.mark (label i) ++ " " ++ text)
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
@@ -522,11 +536,33 @@ private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFol
     bodies := bodies ++ [← e.emitBody p read code folds sites plans window plan true (e.prototype "_full")]
   return String.intercalate "\n\n" bodies
 
+-- A checked resident procedure returns the selected item on both ordinary
+-- exits. Lend its initialized C slot directly. A fault may instead discharge
+-- the other parked owners, so faulting workers retain the cursor/unwind body.
+private def Emitter.residentBody? (e : Emitter) (p : Checked) (prototype : String) :
+    Result (Option String) := do
+  let some edit := p.residentEdits.lookup e.proc.decl.name | return none
+  if e.faulty.contains e.proc.decl.name then return none
+  let .buf elem ← e.typeAt edit.root | return none
+  let root := e.place edit.root
+  let first := e.place edit.first
+  let count := e.place edit.count
+  let index := e.place edit.index
+  let cell := e.layout.typedCell elem root (first ++ " + " ++ index)
+  let values := e.inputsByName[edit.target]?.getD []
+  let actual := fun pos value => (if values.contains pos then "" else "&") ++ value
+  let arguments := actual 0 cell :: edit.stateArgs.zipIdx.map (fun (i,j) => actual (j+1) (e.place i))
+  let symbol := procName e.layout.namePrefix e.names edit.target
+  return some (prototype ++ " {\n  if (" ++ first ++ " > " ++ root ++ ".len || " ++ count ++
+    " > " ++ root ++ ".len - " ++ first ++ " || " ++ index ++ " >= " ++ count ++
+    ") return false;\n  return " ++ symbol ++ "(" ++ String.intercalate ", " arguments ++ ");\n}")
+
 private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
     (prepared : LinearByteFold.PreparedKernels) (prototype : String) (sites : List Parallel.Site) :
     Result (String × Option FoldSymbols) := do
   if let some symbol := e.proc.decl.foreignSymbol then
     return (e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol,none)
+  if let some body ← e.residentBody? p prototype then return (body,none)
   let e := {e with discardedDivResults := SlotUse.discardedDivResults e.proc}
   let code ← e.proc.reachable
   let folds := LinearByteFold.plans p read prepared e.proc code
@@ -535,6 +571,13 @@ private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.Read
 
 def WorkerBody.render (p : Checked) (emitters : List Emitter) (inlineRoot : Option String)
     (tableWords : TableWords) (prepared : LinearByteFold.PreparedKernels) : Result (List String) := do
+  let wordMaps := CountedMap.plan p
+  let emitters := if wordMaps.isEmpty then emitters else emitters.map fun e =>
+    let selection := wordMaps.find? (·.name == e.proc.decl.name)
+    { e with
+      countedWordMap := selection.isSome
+      guardWordMapCapture := selection.any (·.guardCapture)
+      narrowWordExtrema := wordMaps.any (·.orderedHelper == some e.proc.decl.name) }
   let signatures := workerPrototypes p emitters inlineRoot
   let declarations := signatures.flatMap fun (e, prototype) =>
     [prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else []) ++
@@ -544,7 +587,7 @@ def WorkerBody.render (p : Checked) (emitters : List Emitter) (inlineRoot : Opti
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
     let (body,products) ← e.emit p read prepared prototype sites
     if sites.isEmpty then return (body,products)
-    let helpers ← sites.mapM e.joinTrampoline
+    let helpers ← sites.mapM (e.joinTrampoline p)
     return (String.intercalate "\n\n" (helpers ++ [body]),products)
   let helpers := (emitters.find? (fun e => !e.boundedCopies.isEmpty)).toList.map fun e => boundedCopyHelper e.copySymbol
   let headers := if emitters.any (·.finiteRow.isSome) then

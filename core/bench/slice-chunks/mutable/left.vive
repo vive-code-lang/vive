@@ -1,0 +1,16 @@
+import ../../../std/slice_chunks_mut.vive
+
+record ReplaceAt index:word replacement:word calls:word
+
+private proc apply in part:mutslice<word> state:ReplaceAt ok = err =
+  locals index:word replacement:word calls:word
+  unpack state index replacement calls
+  add calls calls 1
+  slice.exchange part index replacement else refused
+  pack state index replacement calls
+  return ok
+refused:
+  pack state index replacement calls
+  return err
+end
+bind visit_mut_chunk<ReplaceAt,word> apply

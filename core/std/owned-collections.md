@@ -4,7 +4,7 @@ Import a collection relative to your source file. Its representation is private,
 
 | Library | Public operations | Ownership on success |
 | --- | --- | --- |
-| [Deque<T>](owned_deque.vive) | `deque_init`, `deque_push_front/back`, `deque_pop_front/back`, `deque_rotate_left/right`, `deque_reserve`, `deque_reserve_exact`, `deque_append`, `deque_split_off`, `deque_len`, `deque_len_ref`, `deque_get/front/back`, `deque_open/close`, `deque_drop`, `deque_release_empty` | Push moves the item in; pop moves the resident item out. Indexed open/close permits reading or editing a resident item. |
+| [Deque<T>](owned_deque.vive) | `deque_init`, `deque_push_front/back`, `deque_pop_front/back`, `deque_rotate_left/right`, `deque_reserve`, `deque_reserve_exact`, `deque_make_contiguous`, `deque_append`, `deque_split_off`, `deque_len`, `deque_len_ref`, `deque_get/front/back`, `deque_open/close`, `deque_drop`, `deque_release_empty` | Push moves the item in; pop moves the resident item out. Indexed open/close permits reading or editing a resident item. |
 | [HashMap<K,V>](owned_hash_map.vive) | `map_init`, `map_put`, `map_insert`, `map_contains`, `map_get`, `map_get_key_value`, `map_get_bytes`, `map_get_key_value_bytes`, `map_open/close`, `map_entry`, `map_occupied_key/remove`, `map_vacant_key/insert/close`, `map_scan_next`, `map_into_iter/next/len/release_empty`, `map_release_empty`, `map_take_entry`, `map_remove`, `map_len`, `map_drop` | Put replaces the value of an equal key and keeps the original key. Insert keeps the original pair on a duplicate, drops the incoming pair, and returns an inserted flag. |
 | [HashSet<K>](owned_hash_set.vive) | `set_init`, `set_insert`, `set_replace`, `set_replace_result`, `set_contains`, `set_get`, `set_get_bytes`, `set_take`, `set_erase`, `set_len`, `set_drop` | Duplicate insert drops the incoming key and returns zero. Take returns the original stored key; erase drops it. |
 
@@ -23,9 +23,21 @@ lake exe vive run examples/owned-collections.vive
 
 `deque_truncate` disposes of the suffix from front to back. A length at or beyond the current length leaves the deque unchanged. `deque_clear` empties it, resets its head and keeps its capacity for refill. Both calls require a disposable element type. [Suffix tests and measurements](../bench/deque-truncate/README.md)
 
+`deque_make_contiguous` preserves the logical sequence, capacity and original owners. After conversion its first physical run contains every resident. The second is empty. [Conversion and costs](../bench/deque-contiguous/README.md)
+
 `deque_runs` opens two shared ranges in logical order. Each stores a physical start and length tied to the originating deque. `deque_run_get` checks the run-relative index and returns a reference to the resident element. On a sorted ring, `deque_lower_bound` and `deque_upper_bound` give the two partition indices. `deque_binary_search` returns the first equal index and a found flag, or the insertion index on a miss. The search compares borrowed values by their declared order. [Sorted ring search](../bench/deque-search/README.md)
 
 **Borrowed lookup.** `map_get_key_value` returns references to the stored key and value. `map_get` returns the value alone, and `set_get` returns the stored key. All three take a shared reference to the collection and another to a query of the same key type. The result borrows the collection, so the caller can free an independent equal query before using the resident data. The checker keeps the collection immutable while the result is live. [Borrowed lookup examples](../bench/borrowed-hash/collections.vive)
+
+**Choosing a hash procedure.** Import `hash_policy.vive` for both `PolicyMap<K,V,P>` and `PolicySet<K,P>`. Each collection owns a builder of type `P`. In the module that declares the builder, bind `policy_hash<P,K>` to an ordinary procedure. In the word-key example, `rotating` borrows the installed `RotateBuilder` and the key, and returns a word digest on success. Equal keys must give the same digest under that builder. [Builder implementations](../bench/hash-bound/policies.vive)
+
+```vive
+bind policy_hash<RotateBuilder,word> rotating
+```
+
+The map operations `policy_map_try_insert`, `policy_map_get_key_value` and `policy_map_take_entry` require this binding and a `K:key`. So do `policy_set_insert`, `policy_set_get` and `policy_set_take`. Construction, reserve, reading map or set capacity and borrowing the builder work without a binding. A refused constructor returns the original builder and leaves the collection output vacant.
+
+On refusal, `policy_map_try_insert` returns the map and the original offered key and value. Its `duplicate` output is 1 for an existing key and 0 for a hash or insertion refusal. A duplicate `policy_set_insert` drops the offered key and succeeds with `inserted = 0`. On refusal the caller retains the set and the key. Successful lookup results borrow the collection, so the caller can release an independently owned query before reading the resident key or value. [Checked map and set callers](../bench/hash-bound/words.vive)
 
 **Iterating a map.** Start a shared scan with a zero word position. Pass the same shared map and position to `map_scan_next` for each pair. Keys and values borrow the map directly, so several pairs and independent scan positions can coexist. After mutating the map, start a new scan. For consuming iteration, `map_into_iter` transfers the bucket bank to an iterator and `map_into_next` yields the original key and value. `map_into_len` reports exactly how many pairs remain. `map_into_release_empty` closes an exhausted iterator and preserves a nonempty one on refusal. [Iteration and custody checks](../bench/map-iteration/README.md)
 

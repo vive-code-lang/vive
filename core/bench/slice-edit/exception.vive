@@ -1,0 +1,45 @@
+import storage
+
+# The handler's fault drops its item. The parked cursor still owns every
+# other resident, including the prefix outside this mutable child.
+private proc may_fault in item:owner ok = err =
+  locals tag:word
+  owner.load tag item 0 ?
+  eq tag 3 -> crash done
+crash:
+  fault
+done:
+  return ok
+end
+
+private proc choose in left:mutslice<owner> right:mutslice<owner> index:word ok = err =
+  edit.call may_fault right index ?
+  return ok
+end
+
+proc fault_case in index:word result?:word ok = result err =
+  locals vec:buffer<owner> item:owner i:word cut:word
+  buffer.init vec 4 ?
+  set i 0
+fill:
+  lt i 4 else edit
+  add i i 1
+  owner.from item i else bad_vec
+  buffer.put vec item else bad_item
+  jump fill
+edit:
+  set cut 1
+  split.call choose vec cut index else ordinary_refusal
+  drop vec
+  set result 1
+  return ok
+ordinary_refusal:
+  drop vec
+  set result 0
+  return ok
+bad_item:
+  drop item
+bad_vec:
+  drop vec
+  return err
+end

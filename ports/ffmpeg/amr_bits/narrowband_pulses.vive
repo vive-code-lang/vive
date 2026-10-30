@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Low-rate AMR algebraic codebook from FFmpeg amrnbdec.c and amrnbdata.h.
+# Copyright (c) 2006-2007 Robert Swain, 2009 Colin McQuillan.
+import storage
+
+table amrnb_track u8
+  0 2 0 3 0 2 0 3 1 3 2 4 1 4 1 4
+end
+
+table amrnb_gray u8
+  0 5 15 10 25 30 20 35
+end
+
+private proc amrnb_track_pulse in bits:word track:word pos?:word ok = pos err =
+  and pos bits 7
+  mul pos pos 5
+  add pos pos track
+  return ok
+end
+
+# Each pulse lies in a 40-sample subframe. The result carries its count in
+# three bits, four positive-sign bits, then four six-bit pulse positions.
+proc amrnb_sparse_low in mode:word subframe:word index:word signs:word packed?:word ok = packed err =
+  locals a:word b:word c:word d:word track:word tmp:word count:word
+  le mode 1 -> two_tracks after_tracks
+after_tracks:
+  eq mode 2 -> two_pulses more
+more:
+  eq mode 3 -> three_pulses four_pulses
+two_tracks:
+  shr track index 3
+  and track track 8
+  shl tmp subframe 1
+  add track track tmp
+  set tmp track
+  call amrnb_track tmp ?
+  call amrnb_track_pulse index tmp a ?
+  add track track 1
+  call amrnb_track track ?
+  shr tmp index 3
+  call amrnb_track_pulse tmp track b ?
+  jump pair
+two_pulses:
+  and track index 1
+  shl track track 1
+  add track track 1
+  shr tmp index 1
+  call amrnb_track_pulse tmp track a ?
+  shr track index 4
+  and track track 3
+  eq track 3 -> last_track second
+last_track:
+  set track 4
+second:
+  shr tmp index 6
+  call amrnb_track_pulse tmp track b ?
+  eq a b -> coincident pair
+coincident:
+  set count 1
+  jump two_done
+pair:
+  set count 2
+two_done:
+  set c 0
+  set d 0
+  jump pack
+three_pulses:
+  set track 0
+  call amrnb_track_pulse index track a ?
+  shr track index 2
+  and track track 2
+  add track track 1
+  shr tmp index 4
+  call amrnb_track_pulse tmp track b ?
+  shr track index 6
+  and track track 2
+  add track track 2
+  shr tmp index 8
+  call amrnb_track_pulse tmp track c ?
+  set d 0
+  set count 3
+  jump pack
+four_pulses:
+  and a index 7
+  call amrnb_gray a ?
+  shr b index 3
+  and b b 7
+  call amrnb_gray b ?
+  add b b 1
+  shr c index 6
+  and c c 7
+  call amrnb_gray c ?
+  add c c 2
+  shr d index 10
+  and d d 7
+  call amrnb_gray d ?
+  shr track index 9
+  and track track 1
+  add d d track
+  add d d 3
+  set count 4
+pack:
+  shl packed d 6
+  or packed packed c
+  shl packed packed 6
+  or packed packed b
+  shl packed packed 6
+  or packed packed a
+  shl packed packed 4
+  and signs signs 15
+  or packed packed signs
+  shl packed packed 3
+  or packed packed count
+  return ok
+end

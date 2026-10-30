@@ -1,0 +1,16 @@
+import ../../std/utf8_view.vive
+
+proc still_borrowed in text:Utf8String ok text err text
+  locals source:ref<Utf8String> view:Utf8Str@source
+  ref.local source text
+  call utf8_as_str source view else release
+  call utf8_string_clear text else viewed
+  drop view
+  drop source
+  return ok
+viewed:
+  drop view
+release:
+  drop source
+  return err
+end

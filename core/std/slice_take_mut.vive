@@ -1,0 +1,153 @@
+import slice_chunks_mut.vive
+import slice_edit.vive
+
+private record SliceTakeBounds first:word end:word
+resource SliceTakeMut<T> data:buffer<T> bounds:SliceTakeBounds
+private record SliceOneSided at:word kind:word
+
+private proc one_sided in val at:word val kind:word range?:SliceOneSided ok = range err =
+  locals index:word tag:word
+  set index at
+  set tag kind
+  pack range index tag
+  return ok
+end
+
+proc slice_range_to in val at:word range?:SliceOneSided ok = range err =
+  call one_sided at 0 range ?
+  return ok
+end
+
+proc slice_range_to_inclusive in val at:word range?:SliceOneSided ok = range err =
+  call one_sided at 1 range ?
+  return ok
+end
+
+proc slice_range_from in val at:word range?:SliceOneSided ok = range err =
+  call one_sided at 2 range ?
+  return ok
+end
+
+proc slice_take_mut_range<T> in data:buffer<T> val first:word val end:word cursor?:SliceTakeMut<T> ok first end cursor err =
+  locals n:word lo:word hi:word bounds:SliceTakeBounds
+  buffer.len n data
+  lt end first -> invalid upper
+upper:
+  lt n end -> invalid ready
+ready:
+  set lo first
+  set hi end
+  pack bounds lo hi
+  pack cursor data bounds
+  return ok
+invalid:
+  return err
+end
+
+proc slice_take_mut<T> in data:buffer<T> cursor?:SliceTakeMut<T> ok cursor err =
+  locals n:word
+  buffer.len n data
+  call slice_take_mut_range<T> data 0 n cursor ?
+  return ok
+end
+
+proc slice_take_mut_len<T> in cursor:SliceTakeMut<T> len?:word ok = len err =
+  locals data:buffer<T> bounds:SliceTakeBounds first:word end:word
+  unpack cursor data bounds
+  unpack bounds first end
+  sub len end first
+  pack bounds first end
+  pack cursor data bounds
+  return ok
+end
+
+private proc take_bounds in bounds:SliceTakeBounds range:SliceOneSided start?:word size?:word ok bounds start size err bounds
+  locals first:word end:word at:word kind:word span:word cut:word
+  unpack bounds first end
+  unpack range at kind
+  sub span end first
+  eq kind 1 -> through exclusive
+through:
+  lt at span else invalid
+  add at at 1
+  jump split
+exclusive:
+  lt span at -> invalid split
+split:
+  add cut first at
+  eq kind 2 -> suffix prefix
+prefix:
+  set start first
+  set size at
+  set first cut
+  jump ready
+suffix:
+  set start cut
+  sub size end cut
+  set end cut
+ready:
+  pack bounds first end
+  return ok
+invalid:
+  pack bounds first end
+  return err
+end
+
+proc slice_split_off_mut<P,T> in cursor:SliceTakeMut<T> range:SliceOneSided visitor:P ok cursor visitor err cursor visitor
+  locals data:buffer<T> bounds:SliceTakeBounds start:word size:word
+  unpack cursor data bounds
+  call take_bounds bounds range start size else refused
+  call slice_visit_mut_range<P,T> data start size visitor else refused
+  pack cursor data bounds
+  return ok
+refused:
+  pack cursor data bounds
+  return err
+end
+
+private proc edit_edge<P,T> in prefix:mutslice<T> tail:mutslice<T> state:P ok = err =
+  call slice_first_mut<P,T> tail state ?
+  return ok
+end
+
+private proc take_edge<P,T> in cursor:SliceTakeMut<T> state:P back:word ok = err =
+  locals data:buffer<T> bounds:SliceTakeBounds first:word end:word index:word
+  unpack cursor data bounds
+  unpack bounds first end
+  eq first end -> refused choose
+choose:
+  eq back 0 -> front rear
+front:
+  set index first
+  add first first 1
+  jump edit
+rear:
+  sub end end 1
+  set index end
+edit:
+  split.call edit_edge<P,T> data index state else refused
+  pack bounds first end
+  pack cursor data bounds
+  return ok
+refused:
+  pack bounds first end
+  pack cursor data bounds
+  return err
+end
+
+proc slice_split_off_first_mut<P,T> in cursor:SliceTakeMut<T> state:P ok = err =
+  call take_edge<P,T> cursor state 0 ?
+  return ok
+end
+
+proc slice_split_off_last_mut<P,T> in cursor:SliceTakeMut<T> state:P ok = err =
+  call take_edge<P,T> cursor state 1 ?
+  return ok
+end
+
+proc slice_take_mut_close<T> in cursor:SliceTakeMut<T> data?:buffer<T> first?:word end?:word ok data first end err cursor
+  locals bounds:SliceTakeBounds
+  unpack cursor data bounds
+  unpack bounds first end
+  return ok
+end

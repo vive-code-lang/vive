@@ -85,10 +85,11 @@ int main(int argc, char **argv)
     int header = avformat_write_header(out, NULL);
     fprintf(stderr, "header %d %s %d/%d %d/%d\n", header, avcodec_get_name(expected),
             source->time_base.num, source->time_base.den, st->time_base.num, st->time_base.den);
-    if (!strcmp(mode, "wrong")) {
-        avformat_close_input(&in); free_output(out); return header < 0 ? 0 : 9;
+    if (header < 0) {
+        avformat_close_input(&in);
+        free_output(out);
+        return !strcmp(mode, "wrong") ? 0 : 10;
     }
-    if (header < 0) return 10;
     Held *slots = av_calloc(limit + 1, sizeof(*slots));
     AVPacket *p = av_packet_alloc();
     int used = 0, pis = 0, last = 0;

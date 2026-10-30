@@ -1,0 +1,51 @@
+record ClonePolicy halt:word mode:word edge:word visits:word
+
+private proc assign_clone_item in policy:ClonePolicy seed:ref<FillItem> old:FillItem ok = err =
+  locals halt:word mode:word edge:word visits:word
+  unpack policy halt mode edge visits
+  set edge 17
+  eq visits halt -> refused assign
+assign:
+  call assign_item old seed mode else refused
+  add visits visits 1
+  pack policy halt mode edge visits
+  return ok
+refused:
+  pack policy halt mode edge visits
+  return err
+end
+bind clone_resident_from<ClonePolicy,FillItem> assign_clone_item
+
+private proc clone_child in child:mutslice<FillItem> suffix:mutslice<FillItem> source:slice<FillItem> policy:ClonePolicy ok = err =
+  call slice_clone_from_by child source policy ?
+  return ok
+end
+
+private proc clone_tail in prefix:mutslice<FillItem> tail:mutslice<FillItem> size:word source:slice<FillItem> policy:ClonePolicy ok = err =
+  split.call clone_child tail size source policy ?
+  return ok
+end
+
+private proc assign_range in source:slice<FillItem> dest:Vector<FillItem> first:word stop:word halt:word mode:word edge:word visits:word ok = err =
+  locals n:word size:word policy:ClonePolicy
+  buffer.len n dest
+  lt stop first -> mismatch upper
+upper:
+  lt n stop -> mismatch valid
+valid:
+  sub size stop first
+  set edge 13
+  pack policy halt mode edge visits
+  split.call clone_tail dest first size source policy -> complete refused
+complete:
+  unpack policy halt mode edge visits
+  set edge 11
+  jump done
+refused:
+  unpack policy halt mode edge visits
+  jump done
+mismatch:
+  set edge 13
+done:
+  return ok
+end

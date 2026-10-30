@@ -1,0 +1,96 @@
+import ../../std/utf8_view.vive
+
+private proc checkpoint in val phase:word ok = err =
+  return ok
+end
+
+private proc write_result in vec:ref<ByteVector> out:mutbytes tag:word valid:word error:word scalar:word before:word growth:word ok = err =
+  locals size:word cap:word
+  call byte_vector_len vec size ?
+  call byte_vector_capacity vec cap ?
+  bytes.write out 0 u64le tag ?
+  bytes.write out 8 u64le valid ?
+  bytes.write out 16 u64le error ?
+  bytes.write out 24 u64le scalar ?
+  bytes.write out 32 u64le before ?
+  bytes.write out 40 u64le size ?
+  bytes.write out 48 u64le cap ?
+  bytes.write out 56 u64le growth ?
+  call byte_vector_write vec out 64 ?
+  return ok
+end
+
+# With prepare=1, the byte vector grows first and removes an invalid byte.
+# Validation must stop at the live length even when storage retains it.
+proc string_history in src:bytes out:mutbytes prepare:word mode:word cut:word result?:word ok = result err =
+  locals vec:ByteVector text:Utf8String hold:ref<ByteVector> valid:word error:word scalar:word ch:Utf8Scalar before:word growth:word tag:word size:word
+  call byte_vector_from_bytes src vec ?
+  set growth 0
+  eq prepare 0 -> convert append
+append:
+  bytes.len size src
+  call byte_vector_push vec 255 else growth_failed
+  call byte_vector_truncate vec size else discard
+  jump convert
+growth_failed:
+  set growth 1
+convert:
+  ref.local hold vec
+  call byte_vector_capacity hold before else held
+  drop hold
+  call checkpoint 1 else discard
+  call utf8_string_from_byte_vector vec text valid error -> accepted invalid
+invalid:
+  call checkpoint 2 else discard
+  set tag 3
+  set scalar 18446744073709551615
+  jump report
+accepted:
+  call checkpoint 2 else discard_text
+  set valid 0
+  set error 0
+  set scalar 18446744073709551615
+  set tag 0
+  eq mode 1 -> truncate other
+other:
+  eq mode 2 -> pop maybe_clear
+maybe_clear:
+  eq mode 3 -> clear recover
+truncate:
+  call utf8_string_truncate text cut -> recover refused
+refused:
+  set tag 1
+  jump recover
+pop:
+  call utf8_string_pop text ch else empty
+  drop scalar
+  call utf8_scalar_value ch scalar else scalar_failed
+  drop ch
+  jump recover
+empty:
+  set tag 2
+  jump recover
+clear:
+  call utf8_string_clear text else discard_text
+recover:
+  call utf8_string_into_bytes text vec else failed
+report:
+  call checkpoint 3 else discard
+  ref.local hold vec
+  call write_result hold out tag valid error scalar before growth else held
+  drop hold
+  drop vec
+  set result tag
+  return ok
+held:
+  drop hold
+discard:
+  drop vec
+  return err
+scalar_failed:
+  drop ch
+discard_text:
+  drop text
+failed:
+  return err
+end

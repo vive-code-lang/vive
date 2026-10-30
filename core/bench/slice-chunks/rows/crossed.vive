@@ -1,0 +1,8 @@
+import ../../../std/slice_chunk_rows.vive
+
+proc crossed in data:slice<word> other:slice<word> rows:SliceChunkRows<word>@data ok = err =
+  locals row:slice<word>
+  call slice_chunk_row other rows 0 row ?
+  drop row
+  return ok
+end

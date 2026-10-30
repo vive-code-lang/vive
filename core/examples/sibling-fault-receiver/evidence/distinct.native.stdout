@@ -1,0 +1,24 @@
+begin mode=0
+free id=4 bytes=8 first=11 trace=171,9,1,201
+free id=3 bytes=8 first=9 trace=171,9,1,201
+free id=2 bytes=32 first=0 trace=171,9,1,201
+free id=5 bytes=8 first=9 trace=171,9,1,201
+free id=6 bytes=8 first=11 trace=171,9,1,201
+free id=1 bytes=64 first=0 trace=171,9,1,201
+end mode=0 ok=1 answer=911 trace=171,9,1,201 allocations=6 releases=6
+begin mode=1
+free id=4 bytes=8 first=11 trace=171,9,2,202
+free id=3 bytes=8 first=9 trace=171,9,2,202
+free id=2 bytes=32 first=0 trace=171,9,2,202
+free id=6 bytes=8 first=4 trace=171,9,2,202
+free id=5 bytes=8 first=9 trace=171,9,2,202
+free id=1 bytes=64 first=0 trace=171,9,2,202
+end mode=1 ok=0 answer=1234567 trace=171,9,2,202 allocations=6 releases=6
+begin mode=2
+free id=5 bytes=8 first=9 trace=171,0,0,0
+free id=6 bytes=8 first=4 trace=171,0,0,0
+free id=1 bytes=64 first=0 trace=171,0,0,0
+free id=4 bytes=8 first=11 trace=171,0,0,0
+free id=3 bytes=8 first=9 trace=171,0,0,0
+free id=2 bytes=32 first=0 trace=171,0,0,0
+end mode=2 ok=0 answer=1234567 trace=171,0,0,0 allocations=6 releases=6

@@ -1,0 +1,13 @@
+import ../../../std/slice_chunks_mut.vive
+
+proc wrong in data:buffer<word> width:word ok = err =
+  locals iter:SliceChunksMut<word> n:word
+  call slice_chunks_mut<word> data width iter else refused
+  buffer.len n data
+  call slice_chunks_mut_close<word> iter data else retry
+  return ok
+retry:
+  call slice_chunks_mut_close<word> iter data else retry
+refused:
+  return err
+end

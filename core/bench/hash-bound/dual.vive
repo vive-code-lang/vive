@@ -1,0 +1,146 @@
+import policies.vive
+
+private proc insert_word<P> in map:PolicyMap<word,word,P> key:word value:word ok map err map key value
+  locals duplicate:word
+  call policy_map_try_insert<word,word,P> map key value duplicate ?
+  return ok
+end
+
+private proc read_word<P> in map:ref<PolicyMap<word,word,P>> query:ref<word> value?:ref<word>@map ok = value err =
+  locals key:ref<word>
+  call policy_map_get_key_value<word,word,P> map query key value ?
+  drop key
+  return ok
+end
+
+private proc take_word<P> in map:PolicyMap<word,word,P> key:word value?:word ok map key value err map key
+  locals query:ref<word> resident:word
+  ref.local query key
+  call policy_map_take_entry<word,word,P> map query resident value else absent
+  drop query
+  drop key
+  move resident key
+  return ok
+absent:
+  drop query
+  return err
+end
+
+private proc rotate_new in seed:word cap:word map?:PolicyMap<word,word,RotateBuilder> ok = map err =
+  locals builder:RotateBuilder
+  call rotate_builder seed builder ?
+  call policy_map_with_capacity_and_hasher<word,word,RotateBuilder> cap builder map else refused
+  return ok
+refused:
+  drop builder
+  return err
+end
+
+private proc constant_new in seed:word cap:word map?:PolicyMap<word,word,ConstantBuilder> ok = map err =
+  locals builder:ConstantBuilder
+  call constant_builder seed builder ?
+  call policy_map_with_capacity_and_hasher<word,word,ConstantBuilder> cap builder map else refused
+  return ok
+refused:
+  drop builder
+  return err
+end
+
+proc simultaneous_history in n:word a_seed:word b_seed:word cap:word result?:word ok = result err =
+  locals a:PolicyMap<word,word,RotateBuilder> b:PolicyMap<word,word,ConstantBuilder> av:ref<PolicyMap<word,word,RotateBuilder>> bv:ref<PolicyMap<word,word,ConstantBuilder>> ab:ref<RotateBuilder> bb:ref<ConstantBuilder> q:ref<word> value:ref<word> i:word k:word tag:word h:word x:word y:word extra:word
+  call rotate_new a_seed cap a ?
+  call constant_new b_seed cap b else failed_a
+  set i 0
+  set h 7
+fill:
+  lt i n else reserve_maps
+  mul k i 31
+  add k k 7
+  add tag i 11
+  call insert_word<RotateBuilder> a k tag else failed_b
+  mul k i 31
+  add k k 7
+  add tag i 71
+  call insert_word<ConstantBuilder> b k tag else failed_b
+  add i i 1
+  jump fill
+reserve_maps:
+  add extra n 37
+  call policy_map_reserve<word,word,RotateBuilder> a extra else failed_b
+  call policy_map_reserve<word,word,ConstantBuilder> b extra else failed_b
+  set i 0
+scan:
+  lt i n else fingerprint
+  mul k i 31
+  add k k 7
+  ref.local q k
+  ref.local av a
+  ref.local bv b
+  call read_word<RotateBuilder> av q value else missing_a
+  ref.word x value
+  drop value
+  call read_word<ConstantBuilder> bv q value else missing_b
+  ref.word y value
+  drop value
+  drop q
+  drop av
+  drop bv
+  mul h h 33
+  add h h x
+  mul h h 33
+  add h h y
+  drop x
+  drop y
+  call take_word<RotateBuilder> a k x else removal_a
+  call take_word<ConstantBuilder> b k y else removal_b
+  mul h h 33
+  add h h x
+  mul h h 33
+  add h h y
+  drop x
+  drop y
+  add i i 1
+  jump scan
+fingerprint:
+  set k 23
+  ref.local q k
+  ref.local av a
+  ref.local bv b
+  call policy_map_hasher<word,word,RotateBuilder> av ab else no_a
+  call policy_map_hasher<word,word,ConstantBuilder> bv bb else no_b
+  call policy_hash ab q x else hash_a
+  call policy_hash bb q y else hash_b
+  drop ab
+  drop bb
+  drop av
+  drop bv
+  drop q
+  mul h h 33
+  add h h x
+  mul h h 33
+  add result h y
+  drop a
+  drop b
+  return ok
+failed_b:
+  drop b
+failed_a:
+  drop a
+  return err
+missing_a:
+  fault
+missing_b:
+  fault
+removal_a:
+  fault
+removal_b:
+  fault
+no_a:
+  fault
+no_b:
+  fault
+hash_a:
+  fault
+hash_b:
+  fault
+end

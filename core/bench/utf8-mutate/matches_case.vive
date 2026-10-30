@@ -1,0 +1,81 @@
+import view_fixture.vive
+import ../../std/utf8_matches.vive
+
+proc measure_matches in text:ref<Utf8String> pat:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
+  locals lo:word hi:word view:Utf8Str@text needle:Utf8Str@pat iter:Utf8Matches@text&pat reverse:word indexed:word target:word count:word at:word selected:word item:Utf8Str@text size:word tag:word
+  and lo packed 65535
+  shr hi packed 16
+  and hi hi 65535
+  call edge_subview text lo hi view ?
+  shr lo packed 32
+  and lo lo 65535
+  shr hi packed 48
+  call edge_subview pat lo hi needle else held_view
+  and reverse mode 1
+  and indexed mode 4
+  eq indexed 0 -> values positions
+values:
+  eq reverse 0 -> matches rmatches
+matches:
+  call utf8_str_matches text view pat needle iter -> open held_both
+rmatches:
+  call utf8_str_rmatches text view pat needle iter -> open held_both
+positions:
+  eq reverse 0 -> indices rindices
+indices:
+  call utf8_str_match_indices text view pat needle iter -> open held_both
+rindices:
+  call utf8_str_rmatch_indices text view pat needle iter -> open held_both
+open:
+  drop needle
+  drop view
+  shr target mode 4
+  set count 0
+  set selected 18446744073709551615
+  set size 0
+  set tag 1
+next:
+  eq indexed 0 -> value indexed_value
+value:
+  call utf8_matches_next text pat iter item -> plain ended
+plain:
+  set at 18446744073709551615
+  jump yielded
+indexed_value:
+  call utf8_match_indices_next text pat iter at item -> yielded ended
+yielded:
+  eq count target -> selected_item advance
+selected_item:
+  set selected at
+  drop size
+  call edge_emit_view text item out size else held_item
+  set tag 0
+advance:
+  drop item
+  drop at
+  add count count 1
+  jump next
+ended:
+  call utf8_matches_next text pat iter item -> held_item fused
+fused:
+  drop iter
+  bytes.write out 0 u64le tag ?
+  bytes.write out 8 u64le selected ?
+  bytes.write out 16 u64le size ?
+  bytes.write out 24 u64le count ?
+  bytes.write out 32 u64le 1 ?
+  bytes.write out 40 u64le size ?
+  bytes.write out 48 u64le mode ?
+  bytes.write out 56 u64le packed ?
+  set result tag
+  return ok
+held_item:
+  drop item
+  drop iter
+  return err
+held_both:
+  drop needle
+held_view:
+  drop view
+  return err
+end

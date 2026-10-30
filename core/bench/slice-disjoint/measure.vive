@@ -1,0 +1,65 @@
+import ../../std/slice_disjoint_mut.vive
+
+private foreign trusted nounwind proc meter c rotation_meter in active:word ok = err =
+private record Count visits:word
+
+private proc reverse_both in first:mutslice<word> second:mutslice<word> state:Count ok = err =
+  locals visits:word
+  slice.reverse first ?
+  slice.reverse second ?
+  unpack state visits
+  add visits visits 2
+  pack state visits
+  return ok
+end
+bind visit_disjoint_mut<Count,word> reverse_both
+
+private proc visit_nested in child:mutslice<word> suffix:mutslice<word> a:word b:word c:word d:word state:Count ok = err =
+  call slice_get_disjoint_mut child a b c d state ?
+  return ok
+end
+
+private proc trim in prefix:mutslice<word> tail:mutslice<word> size:word a:word b:word c:word d:word state:Count ok = err =
+  split.call visit_nested tail size a b c d state ?
+  return ok
+end
+
+proc measure_pair in n:word a:word b:word c:word d:word nested:word result?:word ok = result err =
+  locals root:buffer<word> state:Count visits:word i:word item:word size:word
+  buffer.init root n ?
+  set i 0
+fill:
+  lt i n else start
+  mul item i 5
+  add item item 11
+  buffer.put root item else failed
+  add i i 1
+  jump fill
+start:
+  set visits 0
+  pack state visits
+  call meter 1 else held
+  eq nested 0 -> direct inside
+direct:
+  ranges.call visit_disjoint_mut<Count,word> root a b c d state -> stop stop
+inside:
+  sub size n 2
+  split.call trim root 1 size a b c d state -> stop stop
+stop:
+  call meter 0 else held
+  unpack state result
+fold:
+  buffer.take root item else done
+  mul result result 33
+  add result result item
+  drop item
+  jump fold
+done:
+  drop root
+  return ok
+held:
+  drop state
+failed:
+  drop root
+  return err
+end

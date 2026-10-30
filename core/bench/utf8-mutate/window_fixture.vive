@@ -1,0 +1,22 @@
+import storage
+
+proc initialized_words in raw:bytes data?:buffer<word> size?:word ok = data size err =
+  locals bytes:word n:word cap:word at:word value:word
+  bytes.len bytes raw
+  shr n bytes 3
+  add cap n 2
+  buffer.init data cap ?
+  set at 0
+fill:
+  lt at bytes else open
+  bytes.read value raw at u64be else held_data
+  buffer.put data value else held_data
+  add at at 8
+  jump fill
+open:
+  set size n
+  return ok
+held_data:
+  drop data
+  return err
+end

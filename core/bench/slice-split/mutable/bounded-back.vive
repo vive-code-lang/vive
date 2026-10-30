@@ -1,0 +1,6 @@
+import probe.vive
+
+proc wrong in iter:SliceSplitMut<PredicateTrace,word,MutableSplitLimit> visitor:VisitTrace ok = err =
+  call slice_split_mut_next_back iter visitor ?
+  return ok
+end

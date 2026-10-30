@@ -1,0 +1,50 @@
+import storage
+
+private proc advance in item:word ok = err =
+  add item item 1
+  return ok
+end
+
+private proc visit in child:mutslice<word> ok = err =
+  edit.call advance child 0 ?
+  return ok
+end
+
+private proc both in left:mutslice<word> right:mutslice<word> ok = err =
+  call visit left else refused
+  call visit right -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+proc exercise in cut:word result?:word ok = result err =
+  locals xs:buffer<word> word:word acc:word
+  buffer.init xs 2 ?
+  set word 9
+  buffer.put xs word else failed
+  set word 11
+  buffer.put xs word else failed
+  split.call both xs cut -> ok no
+ok:
+  set acc 1
+  jump read
+no:
+  set acc 0
+read:
+  buffer.take xs word -> record finish
+record:
+  mul acc acc 100
+  add acc acc word
+  drop word
+  jump read
+finish:
+  drop xs
+  move acc result
+  return ok
+failed:
+  drop word
+  drop xs
+  return err
+end

@@ -1,0 +1,75 @@
+--- a/configure
++++ b/configure
+@@ -267,4 +267,5 @@
+   --enable-libpulse        enable Pulseaudio input via libpulse [no]
+   --enable-libqrencode     enable QR encode generation via libqrencode [no]
++  --enable-libvive-av1-obu use checked AV1 OBU headers and bit lengths [no]
+   --enable-libquirc        enable QR decoding via libquirc [no]
+   --enable-librabbitmq     enable RabbitMQ library [no]
+@@ -2009,4 +2010,5 @@
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_av1_obu
+     gmp
+     libaribb24
+@@ -7359,4 +7361,5 @@
+ enabled libpulse          && require_pkg_config libpulse libpulse pulse/pulseaudio.h pa_context_new
+ enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
++enabled libvive_av1_obu && require libvive_av1_obu av1_obu_vive.h vive_av1_obu_header -lvive_av1_obu
+ enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
+ enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
+--- a/libavcodec/av1_parse.h
++++ b/libavcodec/av1_parse.h
+@@ -90,4 +90,7 @@
+ void ff_av1_packet_uninit(AV1Packet *pkt);
+ 
++#if CONFIG_LIBVIVE_AV1_OBU
++#include "av1_obu_adapter.h"
++#else
+ static inline int parse_obu_header(const uint8_t *buf, int buf_size,
+                                    int64_t *obu_size, int *start_pos, int *type,
+@@ -167,4 +170,6 @@
+ }
+ 
++#endif
++
+ AVRational ff_av1_framerate(int64_t ticks_per_frame, int64_t units_per_tick,
+                             int64_t time_scale);
+--- a/libavformat/av1.c
++++ b/libavformat/av1.c
+@@ -34,4 +34,29 @@
+                            int size, int *offset)
+ {
++#if CONFIG_LIBVIVE_AV1_OBU
++    if (!pb) {
++        struct vive_av1_obu_filter_plan_result plan =
++            vive_av1_obu_filter_plan(buf, FFMAX(size, 0));
++        if (!plan.ok)
++            return AVERROR_INVALIDDATA;
++        if (offset)
++            *offset = plan.out_fragmented ? -1 : (int)plan.out_offset;
++        return plan.out_size;
++    }
++
++    int written = 0;
++    while (size > 0) {
++        struct vive_av1_obu_filter_next_result range = vive_av1_obu_filter_next(buf, size);
++        if (!range.ok)
++            return AVERROR_INVALIDDATA;
++        int count = range.out_total - range.out_start;
++        if (count)
++            avio_write(pb, buf + range.out_start, count);
++        written += count;
++        buf += range.out_total;
++        size -= range.out_total;
++    }
++    return written;
++#else
+     const uint8_t *start = buf, *end = buf + size;
+     int off;
+@@ -79,4 +104,5 @@
+ 
+     return size;
++#endif
+ }
+ 

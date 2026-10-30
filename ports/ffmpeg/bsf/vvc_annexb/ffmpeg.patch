@@ -1,0 +1,31 @@
+--- a/configure
++++ b/configure
+@@ -301,2 +301,3 @@
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
++  --enable-libvive-vvc-annexb use checked VVC packet conversion [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+@@ -2023,2 +2024,4 @@
+ "
++
++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_vvc_annexb"
+ 
+@@ -7431,2 +7434,4 @@
+                              check_cpp_condition libx262 x264.h "X264_MPEG2"
++enabled libvive_vvc_annexb && { require libvive_vvc_annexb vvc_annexb_vive.h vive_vvc_annexb_existing -lvive_vvc_annexb;
++                               avcodec_extralibs="$avcodec_extralibs libvive_vvc_annexb_extralibs"; }
+ enabled libx265           && require_pkg_config libx265 x265 x265.h x265_api_get &&
+--- a/libavcodec/bsf/vvc_mp4toannexb.c
++++ b/libavcodec/bsf/vvc_mp4toannexb.c
+@@ -38,2 +38,7 @@
+ } VVCBSFContext;
++
++#include "config.h"
++#if CONFIG_LIBVIVE_VVC_ANNEXB
++#include "vvc_annexb_adapter.h"
++#else
+ 
+@@ -317,2 +322,4 @@
+ 
++#endif
++
+ static const enum AVCodecID codec_ids[] = {

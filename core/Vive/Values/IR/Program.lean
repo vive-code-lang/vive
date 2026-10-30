@@ -1,4 +1,5 @@
 import Vive.Values.IR.Declarations
+import Vive.Values.IR.ResidentCall
 import Vive.BitCount
 
 /-! Resolved instructions and checked value procedures. -/
@@ -35,6 +36,9 @@ inductive RefRelation where
 /-- An FP instruction fixes the precision and the arity of each register read.
     Only word inputs accept integer literals. -/
 inductive ScalarInstr where
+  | octetOfWord (a : Arg)
+  | wordOfOctet (a : Nat)
+  | readOctet (ref : Nat)
   | fromBits (p : IEEE.Precision) (a : Arg)
   | bits (p : IEEE.Precision) (a : Nat)
   | ofWord (p : IEEE.Precision) (a : Arg)
@@ -46,14 +50,14 @@ inductive ScalarInstr where
   deriving Repr, Inhabited
 
 def ScalarInstr.inputs : ScalarInstr → List Nat
-  | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
-  | .fromBits _ (.lit _) | .ofWord _ (.lit _) => []
-  | .bits _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
+  | .octetOfWord (.reg i) | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
+  | .octetOfWord (.lit _) | .fromBits _ (.lit _) | .ofWord _ (.lit _) => []
+  | .wordOfOctet i | .readOctet i | .bits _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
   | .binary _ _ a b => [a,b]
   | .fma _ a b c => [a,b,c]
 
 def ScalarInstr.arithmetic : ScalarInstr → Bool
-  | .fromBits .. | .bits .. | .neg .. => false
+  | .octetOfWord .. | .wordOfOctet .. | .readOctet .. | .fromBits .. | .bits .. | .neg .. => false
   | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
 
 inductive Op where
@@ -77,9 +81,13 @@ inductive Op where
   | store (owner : Nat) (index val : Arg)
   | load (dst owner : Nat) (index : Arg)
   | byteLoad (dst view : Nat) (index : Arg) (layout : ByteLayout)
+  /-- Read a field of an owned, shared octet slice without reinterpreting its allocation. -/
+  | octetLoad (dst view : Nat) (index : Arg) (layout : ByteLayout)
+  | octetFind (dst view needle : Nat) (reverse : Bool)
   | byteStore (view : Nat) (index value : Arg) (layout : ByteLayout)
   | openSpan (dst source : Nat) (start count : Arg)
   | openSlice (dst source : Nat) (start count : Arg)
+  | equalWordSlices (dst left right : Nat)
   | borrowLocal (dst source : Nat)
   | borrowCell (dst store : Nat) (index : Arg)
   | borrowField (dst source field : Nat)
@@ -109,6 +117,7 @@ inductive Op where
   | stake (table : Nat) (index : Arg) (elem : Nat)
   | smove (source : Nat) (fromIndex : Arg) (target : Nat) (toIndex : Arg)
   | smoveWithin (table : Nat) (first stop dest : Arg)
+  | srotate (table : Nat) (first cut stop : Arg)
   | hash (dst key : Nat) | hashRef (dst key : Nat) | equal (a b : Nat) | compareKeys (dst a b : Nat)
   | call (name : String) (types : List Ty) (args : List Nat) (windows : List CallWindow := [])
   deriving Repr, Inhabited
@@ -117,17 +126,18 @@ inductive Op where
 def Op.mayFail : Op → Bool
   | .compactOpen _ _ (.lit n) => n != 0
   | .compactOpen _ _ (.reg _) => true
-  | .scalar _ (.fromBits .binary32 _) => true
-  | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
+  | .scalar _ (.octetOfWord _) | .scalar _ (.fromBits .binary32 _) => true
+  | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .octetLoad .. | .octetFind .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
   | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
-  | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .equal .. | .call .. => true
+  | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .srotate .. | .equal .. | .call .. => true
   | _ => false
 
-/-- A reflexive key comparison lowers directly to its success edge. The
-    operand must still be live when the source instruction is checked. -/
+/-- Failure is unreachable for a reflexive key comparison or division by a
+    nonzero literal. Checking still requires the source operands to be live. -/
 def Op.canTakeFailure (op : Op) : Bool := match op with
   | .equal a b => a != b
+  | .divmod _ _ _ (.lit divisor) => divisor == 0
   | _ => op.mayFail
 
 inductive Instr where
@@ -153,6 +163,8 @@ structure Checked where
   procs : List CheckedProc
   byteData : Array (Array UInt8) := #[]
   methods : MethodTable := []
+  /-- Private resident workers issued by exclusive-slice lowering. -/
+  residentEdits : List (String × ResidentCall) := []
   deriving Repr, Inhabited
 
 /-- Find the first named declaration in source order. The concrete name projection

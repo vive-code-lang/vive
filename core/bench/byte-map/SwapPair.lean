@@ -1,7 +1,22 @@
 import Vive.Values.IdentityMap
+import Vive.Values.CopyBytes.Fields
 
 namespace Vive.Values.SwapPair
 open Reference Reference.Machine
+
+/-- Storing a word in the opposite byte order writes the mirrored source byte
+    at every lane, including when the source address is unaligned. -/
+theorem opposite_store_lane (src : ByteView) (m : Memory) (start lane : Nat)
+    (input output : ByteLayout) (same : input.bytes = output.bytes)
+    (opposite : output.bigEndian = !input.bigEndian) (inside : lane < input.bytes) :
+    (src.wordAt m start input >>> (output.shiftAt lane).toUInt64).toUInt8 =
+      m.regions[src.region]![src.start + start + (input.bytes - 1 - lane)]! := by
+  have mirrored : input.bytes - 1 - lane < input.bytes := by omega
+  have shift : output.shiftAt lane = input.shiftAt (input.bytes - 1 - lane) := by
+    simp only [ByteLayout.shiftAt, ← same, opposite]
+    cases h : input.bigEndian <;> simp [h] <;> omega
+  rw [shift]
+  exact CopyBytes.lane_roundtrip src m start _ input mirrored
 
 theorem native_word (hi lo : BitVec 8) :
     let word := hi ++ lo

@@ -1,0 +1,75 @@
+import storage
+
+method clone_resident_from<P,T> in policy:P src:ref<T> dst:T trace:mutbytes ok = err =
+record Cloner mode:word
+
+private proc clone_owner in policy:Cloner src:ref<owner> dst:owner trace:mutbytes ok = err =
+  locals view:ref<Cloner> selector:ref<word> mode:word tag:word
+  ref.local view policy
+  ref.field selector view mode
+  ref.word mode selector
+  drop selector
+  drop view
+  ref.load tag src 0 else broken
+  owner.store dst 0 tag else broken
+  bytes.store trace 0 171 else broken
+  eq mode 2 -> broken decide
+decide:
+  eq mode 1 -> refused complete
+complete:
+  return ok
+refused:
+  return err
+broken:
+  fault
+end
+bind clone_resident_from<Cloner,owner> clone_owner
+
+private proc assign_resident<P,T> in dst:T policy:P src:ref<T> trace:mutbytes ok = err =
+  call clone_resident_from<P,T> policy src dst trace ?
+  return ok
+end
+
+proc slice_clone_from_by<P,T> in child:mutslice<T> src:slice<T> policy:P trace:mutbytes ok = err =
+  locals n:word m:word i:word seed:ref<T>
+  slice.len n src
+  slice.len m child
+  eq n m else invalid
+  set i 0
+loop:
+  lt i n else done
+  slice.get seed src i ?
+  edit.call assign_resident<P,T> child i policy seed trace else held
+  drop seed
+  add i i 1
+  jump loop
+done:
+  return ok
+held:
+  drop seed
+invalid:
+  return err
+end
+
+proc observe_left in src:slice<owner> trace:mutbytes status:word ok = err =
+  locals item:ref<owner> tag:word
+  slice.get item src 0 ?
+  ref.load tag item 0 else held
+  bytes.store trace 1 tag else held
+  drop item
+  bytes.store trace 2 status ?
+  return ok
+held:
+  drop item
+  return err
+end
+
+proc append_owner in data:buffer<owner> tag:word ok = err =
+  locals item:owner
+  owner.from item tag ?
+  buffer.put data item else retained
+  return ok
+retained:
+  drop item
+  return err
+end

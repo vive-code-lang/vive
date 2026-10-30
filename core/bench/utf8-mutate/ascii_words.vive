@@ -1,0 +1,121 @@
+import view_fixture.vive
+
+# The low eight direction bits repeat. Select one item, but traverse the
+# entire cursor and check its fused end from both directions.
+private proc sample_words in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val directions:word val rank:word tag?:word count?:word n?:word ok = tag count n err =
+  locals iter:Utf8AsciiWords@text item:Utf8Str@text bit:word
+  call utf8_str_split_ascii_whitespace text view iter ?
+  set tag 1
+  set count 0
+  set n 0
+next:
+  and bit count 7
+  shr bit directions bit
+  and bit bit 1
+  eq bit 0 -> front back
+front:
+  call utf8_ascii_words_next text iter item -> yielded end_of_words
+back:
+  call utf8_ascii_words_next_back text iter item -> yielded end_of_words
+yielded:
+  eq rank count -> selected advance
+selected:
+  drop n
+  call edge_emit_view text item out n else write_failed
+  set tag 0
+advance:
+  drop item
+  add count count 1
+  jump next
+end_of_words:
+  call utf8_ascii_words_next text iter item -> held_item back_end
+back_end:
+  call utf8_ascii_words_next_back text iter item -> held_item done
+done:
+  drop iter
+  return ok
+held_item:
+  drop n
+write_failed:
+  drop tag
+  drop count
+  drop item
+  drop iter
+  return err
+end
+
+private proc measure_ascii in text:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
+  locals view:Utf8Str@text part:Utf8Str@text lo:word hi:word method:word directions:word rank:word tag:word count:word n:word
+  and lo packed 65535
+  shr hi packed 16
+  and hi hi 65535
+  call edge_subview text lo hi view ?
+  shr method mode 2
+  and method method 7
+  shr directions mode 5
+  and directions directions 255
+  shr rank mode 13
+  eq method 0 -> words trim
+words:
+  call sample_words text view out directions rank tag count n else held
+  jump record
+trim:
+  eq method 1 -> trim_start other
+trim_start:
+  call utf8_str_trim_ascii_start text view part else held
+  jump single
+other:
+  eq method 2 -> trim_end trim_both
+trim_end:
+  call utf8_str_trim_ascii_end text view part else held
+  jump single
+trim_both:
+  call utf8_str_trim_ascii text view part else held
+single:
+  set count 1
+  eq rank 0 -> selected missed
+selected:
+  call edge_emit_view text part out n else held_part
+  set tag 0
+  jump complete
+missed:
+  set n 0
+  set tag 1
+complete:
+  drop part
+record:
+  drop view
+  bytes.write out 0 u64le tag ?
+  bytes.write out 8 u64le method ?
+  bytes.write out 16 u64le directions ?
+  bytes.write out 24 u64le count ?
+  bytes.write out 32 u64le 1 ?
+  bytes.write out 40 u64le n ?
+  bytes.write out 48 u64le mode ?
+  bytes.write out 56 u64le packed ?
+  set result tag
+  return ok
+held_part:
+  drop part
+held:
+  drop view
+  return err
+end
+
+proc string_history in raw:bytes out:mutbytes split:word packed:word mode:word result?:word ok = result err =
+  locals size:word string:Utf8String text:ref<Utf8String>
+  bytes.len size raw
+  le split size else invalid
+  call utf8_string_from_bytes raw[0,split] string ?
+  ref.local text string
+  call measure_ascii text out packed mode result -> done failed
+done:
+  drop text
+  drop string
+  return ok
+failed:
+  drop text
+  drop string
+invalid:
+  return err
+end

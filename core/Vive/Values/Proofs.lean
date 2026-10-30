@@ -1,3 +1,4 @@
+import Vive.ControlFlow.LoopEntry
 import Vive.IEEE.SqrtBounds
 import Vive.Values.CursorReference
 import Vive.Values.ExclusiveSliceBounds
@@ -36,8 +37,12 @@ import Vive.Values.ByteRanges.NativeWordBounds
 
 import Vive.Values.FloatFamilyProof
 import Vive.Values.Optimize.MaskedRotateProof
+import Vive.Values.Optimize.BytePredicates
 import Vive.Values.Optimize.StructuredLoop
 import Vive.Values.Optimize.WordCircuit.Proof
+import Vive.Values.RecordReplayBounds
+import Vive.Values.RecordAddressBounds
+import Vive.Values.Disposal.Unwind
 import Vive.Values.Reference.ReleaseProof
 import Vive.Values.Reference.ReturnInventory
 import Vive.Values.Reference.WorkerExecution

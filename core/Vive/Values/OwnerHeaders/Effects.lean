@@ -1,4 +1,4 @@
-import Vive.Values.RangeFacts
+import Vive.Values.WrittenSlots
 
 /-! Track which owner headers an instruction or a checked procedure can change. -/
 namespace Vive.Values.OwnerHeaders

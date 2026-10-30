@@ -1,0 +1,56 @@
+import storage
+
+# Emit the ordinary outcome, resident count and complete table image.
+proc occupied_case in out:mutbytes cap:word mask:word first:word cut:word stop:word result?:word ok = result err =
+  locals cells:slots<owner> i:word bit:word tag:word box:owner count:word pos:word at:word changed:word
+  slots.init cells cap ?
+  set i 0
+fill:
+  lt i cap else rotate
+  shr bit mask i
+  and bit bit 1
+  eq bit 0 -> next put
+put:
+  add tag i 1
+  owner.from box tag else failed
+  slots.put cells i box else failed_box
+next:
+  add i i 1
+  jump fill
+rotate:
+  slots.rotate cells first cut stop -> accepted refused
+accepted:
+  set changed 1
+  jump inspect
+refused:
+  set changed 0
+inspect:
+  slots.len count cells
+  bytes.write out 0 u64le changed else failed
+  bytes.write out 8 u64le count else failed
+  set pos 2
+  set i 0
+drain:
+  lt i cap else done
+  slots.take cells i box else vacant
+  owner.load tag box 0 else failed_box
+  drop box
+  jump record
+vacant:
+  set tag 0
+record:
+  shl at pos 3
+  bytes.write out at u64le tag else failed
+  add pos pos 1
+  add i i 1
+  jump drain
+done:
+  drop cells
+  move pos result
+  return ok
+failed_box:
+  drop box
+failed:
+  drop cells
+  return err
+end

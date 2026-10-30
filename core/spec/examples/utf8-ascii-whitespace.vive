@@ -1,0 +1,42 @@
+import ../../std/utf8_view.vive
+
+# The back word includes the two bytes of a nonbreaking space.
+proc main in result?:word ok result err -
+  locals body:Utf8String text:ref<Utf8String> whole:Utf8Str@text trimmed:Utf8Str@text iter:Utf8AsciiWords@text item:Utf8Str@text back:word front:word
+  call utf8_string_from_bytes "  red blue  " body ?
+  ref.local text body
+  call utf8_as_str text whole else held
+  call utf8_str_trim_ascii text whole trimmed else held_whole
+  drop whole
+  call utf8_str_split_ascii_whitespace text trimmed iter else held_trimmed
+  drop trimmed
+  call utf8_ascii_words_next_back text iter item else held_iter
+  call utf8_str_len text item back else held_item
+  drop item
+  call utf8_ascii_words_next text iter item else held_iter
+  drop iter
+  call utf8_str_len text item front else held_last
+  drop item
+  mul result front 10
+  add result result back
+  drop text
+  drop body
+  return ok
+held_last:
+  drop item
+  jump held
+held_item:
+  drop item
+held_iter:
+  drop iter
+  jump held
+held_trimmed:
+  drop trimmed
+  jump held
+held_whole:
+  drop whole
+held:
+  drop text
+  drop body
+  return err
+end

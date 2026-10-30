@@ -1,0 +1,45 @@
+import ../../std/owned_deque.vive
+
+private foreign trusted nounwind proc meter c rotation_meter in active:word ok = err =
+
+proc contiguous_words in cap:word n:word front:word result?:word ok = result err =
+  locals deq:Deque<word> i:word item:word gate:word h:word
+  call deque_init<word> deq cap ?
+  set i 0
+fill:
+  lt i n else begin
+  add item i 1
+  lt i front -> push_front push_back
+push_front:
+  call deque_push_front<word> deq item -> advanced failed
+push_back:
+  call deque_push_back<word> deq item -> advanced failed
+advanced:
+  add i i 1
+  jump fill
+begin:
+  set gate 1
+  call meter gate -> contiguous contiguous
+contiguous:
+  call deque_make_contiguous<word> deq else marked_failure
+  set gate 0
+  call meter gate -> settled settled
+settled:
+  set h 7
+drain:
+  call deque_pop_front<word> deq item else empty
+  mul h h 33
+  add h h item
+  drop item
+  jump drain
+empty:
+  drop deq
+  move h result
+  return ok
+marked_failure:
+  set gate 0
+  call meter gate -> failed failed
+failed:
+  drop deq
+  return err
+end

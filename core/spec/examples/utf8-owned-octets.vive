@@ -1,0 +1,39 @@
+import ../../std/utf8_view.vive
+
+proc main in result?:word ok result err =
+  locals owner:Utf8String root:ref<Utf8String> whole:Utf8Str@root view:Utf8Str@root part:slice<u8> cell:ref<u8> byte:u8 first:word last:word
+  call utf8_string_from_bytes "xéy" owner ?
+  ref.local root owner
+  call utf8_as_str root whole else held_root
+  call utf8_str_get root whole 1 3 view else held_whole
+  drop whole
+  call utf8_str_as_bytes root view part else held_view
+  drop view
+  slice.get cell part 0 else held_part
+  ref.u8 byte cell
+  drop cell
+  u8.to_word first byte
+  drop byte
+  slice.get cell part 1 else held_part
+  ref.u8 byte cell
+  drop cell
+  u8.to_word last byte
+  shl first first 8
+  or result first last
+  drop part
+  drop root
+  drop owner
+  return ok
+held_part:
+  drop part
+  jump held_root
+held_view:
+  drop view
+  jump held_root
+held_whole:
+  drop whole
+held_root:
+  drop root
+  drop owner
+  return err
+end

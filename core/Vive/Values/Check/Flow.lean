@@ -1,4 +1,5 @@
 import Vive.Values.Check.Effects
+import Vive.Values.SourceScope
 import Vive.Values.VacantSuffix
 
 /-! Propagate slot states through the control flow of a checked procedure. -/
@@ -51,7 +52,8 @@ private def joinLive (slots : Array Slot) (old incoming : Live) : Result (Option
 
 /-- At a join, affine occupancy and exact scoped positions must agree. A
     shared reference or slice retains the union of its possible parents. -/
-partial def Check.flowStates (p : Program) (d : Proc) (code : Array Instr) : Result (Array (Option Live)) := do
+partial def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
+    (withoutErr : Std.HashSet String := {}) : Result (Array (Option Live)) := do
   let slots := d.slots.toArray
   let entry ← slots.mapM (entrySlot d)
   let mut seen : Array (Option Live) := Array.replicate code.size none
@@ -81,7 +83,12 @@ partial def Check.flowStates (p : Program) (d : Proc) (code : Array Instr) : Res
           pure (joined.getD s)
         | _ => pure onNo
       work := (yes, onYes) :: work
-      if op.canTakeFailure && !vacancies.any (·.provesPut pc op) then
+      -- A direct call with no windows enters its callee unconditionally.
+      -- Faults unwind the stack separately from an ordinary return err.
+      let canRefuse := match op with
+        | .call name _ _ [] => !withoutErr.contains name
+        | _ => op.canTakeFailure
+      if canRefuse && !vacancies.any (·.provesPut pc op) then
         -- Report an illegal propagated exit at its operation, not another site's shared return.
         if d.body[pc]!.words.getLast? == some refusalLabel then
           atSource loc ((checkReturn d onNo false).mapError fun e =>
@@ -89,8 +96,9 @@ partial def Check.flowStates (p : Program) (d : Proc) (code : Array Instr) : Res
         work := (no, onNo) :: work
   return seen
 
-def Check.flow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
-  let seen ← flowStates p d code
+def Check.flow (p : Program) (d : Proc) (code : Array Instr)
+    (withoutErr : Std.HashSet String := {}) : Result (Array (List Nat)) := do
+  let seen ← flowStates p d code withoutErr
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
   let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>

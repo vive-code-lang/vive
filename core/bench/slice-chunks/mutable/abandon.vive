@@ -1,0 +1,6 @@
+import ../../../std/slice_chunks_mut.vive
+
+proc wrong in iter:SliceChunksMut<word> ok - err iter
+  drop iter
+  return ok
+end

@@ -482,6 +482,58 @@ refused:
   return err
 end
 
+# Preserve logical order and capacity. Afterwards the first physical run
+# contains every resident and the second is empty.
+proc deque_make_contiguous<T> in deq:Deque<T> ok = err =
+  locals cells:slots<T> head:word len:word cap:word high:word low:word free:word dest:word
+  unpack deq cells head
+  slots.len len cells
+  slots.capacity cap cells
+  sub high cap head
+  le len high -> done wrapped
+wrapped:
+  sub low len high
+  sub free cap len
+  le high free -> low_first check_high_first
+low_first:
+  slots.move_within cells 0 low high -> high_to_front high_to_front
+high_to_front:
+  slots.move_within cells head cap 0 -> at_front at_front
+at_front:
+  set head 0
+  jump done
+check_high_first:
+  le low free -> high_first dense
+high_first:
+  slots.move_within cells head cap low -> low_to_back low_to_back
+low_to_back:
+  add dest low high
+  slots.move_within cells 0 low dest -> at_low at_low
+at_low:
+  set head low
+  jump done
+dense:
+  eq free 0 -> dense_front choose_run
+choose_run:
+  lt low high -> move_low move_high
+move_low:
+  slots.move_within cells 0 low free -> at_free at_free
+at_free:
+  set head free
+  jump rotate
+move_high:
+  slots.move_within cells head cap low -> dense_front dense_front
+dense_front:
+  set head 0
+rotate:
+  add dest head low
+  add cap head len
+  slots.rotate cells head dest cap -> done done
+done:
+  pack deq cells head
+  return ok
+end
+
 # Two contiguous runs cover the logical ring. Their positions are tied to
 # this deque, so it cannot be changed while either run or an element is live.
 private record DequeRun<T> anchored Deque<T> start:word length:word

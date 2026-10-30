@@ -14,6 +14,15 @@ namespace Vive.ControlFlow
       pending := successors pc ++ pending
   return live
 
+/-- End each source-order loop after its last reachable backedge. -/
+def loopEnds (edges : Array (List Nat)) (live : Array Bool) : Array Nat := Id.run do
+  let mut stops := Array.replicate edges.size 0
+  for h : src in [:edges.size] do
+    if live[src]! then
+      for dst in edges[src] do
+        if dst ≤ src then stops := stops.set! dst (max stops[dst]! (src+1))
+  return stops
+
 private def rankOf (rank : Array Nat) (pc : Nat) := rank[pc]?.getD 0
 
 private def validAt (edges : Array (List Nat)) (order rank : Array Nat) (pc : Nat) : Bool :=

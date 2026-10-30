@@ -1,0 +1,11 @@
+import ../../../std/deque_iter_mut.vive
+
+proc reuse in iter:DequeIterMut<owner> ok = err =
+  locals held:DequeIterMutVisit<owner> item:owner other:DequeIterMutVisit<owner> second:owner
+  call deque_iter_mut_next<owner> iter held item else empty
+  call deque_iter_mut_next_back<owner> iter other second -> lost lost
+lost:
+  fault
+empty:
+  return err
+end

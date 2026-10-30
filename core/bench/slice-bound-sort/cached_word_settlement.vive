@@ -1,0 +1,68 @@
+import ../../std/slice_stable_by.vive
+
+private record SettlementOrder
+private foreign trusted nounwind proc projecting c settlement_project in word:word ok = err =
+private foreign trusted nounwind proc settling c settlement_release in word:word ok = err =
+
+private proc project in policy:ref<SettlementOrder> item:ref<word> key?:word ok = key err =
+  locals value:word
+  ref.word value item
+  call projecting value ?
+  move value key
+  return ok
+end
+bind cache_key<SettlementOrder,word,word> project
+
+private proc settle in policy:ref<SettlementOrder> key:word ok policy err policy
+  call settling key else declined
+  drop key
+  return ok
+declined:
+  drop key
+  return err
+end
+bind settle_cached_key<SettlementOrder,word> settle
+
+private proc sort_right in left:mutslice<word> right:mutslice<word> policy:ref<SettlementOrder> ok = err =
+  call slice_sort_by_cached_key_with_settlement<SettlementOrder,word,word> right policy ?
+  return ok
+end
+
+proc settled_words in data:bytes out:mutbytes n:word cut:word result?:word ok = result err =
+  locals vec:buffer<word> word:word order:SettlementOrder policy:ref<SettlementOrder> i:word at:word sorted:word
+  buffer.init vec n ?
+  set i 0
+fill:
+  lt i n else sort
+  shl at i 3
+  bytes.read word data at u64le else failed
+  buffer.put vec word else failed
+  add i i 1
+  jump fill
+sort:
+  pack order
+  ref.local policy order
+  split.call sort_right vec cut policy -> accepted declined
+accepted:
+  set sorted 1
+  jump restored
+declined:
+  set sorted 0
+restored:
+  drop policy
+  drop order
+emit:
+  buffer.take vec word else done
+  buffer.len i vec
+  shl at i 3
+  bytes.write out at u64le word else failed
+  drop word
+  jump emit
+done:
+  move sorted result
+  drop vec
+  return ok
+failed:
+  drop vec
+  return err
+end

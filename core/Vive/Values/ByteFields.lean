@@ -1,6 +1,6 @@
 import Vive.SourceSlots
 import Vive.Values.ByteLayout
-import Vive.Values.LiteralTable
+import Vive.Values.WordLiteral
 
 /-! Named offsets and endian widths for existing reads and writes through byte views. -/
 namespace Vive.Values

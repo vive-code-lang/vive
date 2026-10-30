@@ -29,7 +29,7 @@ observations = [
     ("recover_state", 0, 20), ("recover_state", 9, 28),
     ("counted_prefix", 0, 10), ("counted_prefix", 2, 11), ("counted_prefix", 4, 116),
     ("field_snapshot", 5, 18), ("field_snapshot", 2**64-1, 0),
-    ("layout_and_local", 47, 102),
+    ("layout_and_local", 47, 102), ("joined_literal", 17, 28),
 ]
 for name, input_word, expected in observations:
     result = invoke("reference", SOURCE, name, str(input_word))
@@ -61,7 +61,7 @@ for seed in (0, 1, 6, 7, 2**64 - 1):
 with tempfile.TemporaryDirectory() as scratch:
     temp = Path(scratch)
     units = []
-    for name in ("repeated", "mixed_divisor", "dynamic_state", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words", "weight_sum", "recover_state", "counted_prefix", "field_snapshot", "layout_and_local"):
+    for name in ("repeated", "mixed_divisor", "dynamic_state", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words", "weight_sum", "recover_state", "counted_prefix", "field_snapshot", "layout_and_local", "joined_literal"):
         unit = temp / f"{name}.c"
         with unit.open("w") as output:
             subprocess.run([TOOL, "export", SOURCE, name, "vive_" + name], stdout=output, check=True)
@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory() as scratch:
         units.append(unit)
     executable = temp / "caller"
     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", *shlex.split(os.environ.get("CFLAGS", "-O2")),
-                    "-I", HERE.parents[1] / "runtime", HERE / "native.c", *units, "-lm", "-o", executable], check=True)
+                    "-I", HERE.parents[1] / "runtime", HERE / "native.c", *units, "-pthread", "-lm", "-o", executable], check=True)
     subprocess.run([executable], check=True)
 
     path = temp / "writes.vive"
@@ -92,6 +92,8 @@ with tempfile.TemporaryDirectory() as scratch:
     consumed = source.replace("private table weights u8\n  2 4 8\nend",
                               "private proc weights in arg:word ok - err =\n  drop arg\n  return ok\nend")
     for invalid, entry, reason in (
+        (source.replace("parallel bump_worker a |", "parallel bump_worker bias |"),
+         "joined_literal", "'joined_sum.bias' may write back"),
         (consumed, "weight_sum", "result of call weights cursor => weight"),
         (source.replace("value => changed ->", "value => saved ->"), "recover_state", "duplicate scalar call result 'saved'"),
         (source.replace("weight_sum in count:word", "weight_sum in count:word dst:mutbytes").replace("cursor => weight ?", "cursor => dst ?"),

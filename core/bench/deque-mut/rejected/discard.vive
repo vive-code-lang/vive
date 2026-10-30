@@ -1,0 +1,6 @@
+import ../../../std/deque_iter_mut.vive
+
+proc discard in held:DequeIterMutVisit<owner> ok - err -
+  drop held
+  return ok
+end

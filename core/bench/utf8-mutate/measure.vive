@@ -1,0 +1,100 @@
+import ../../std/utf8_view.vive
+
+private foreign trusted nounwind proc meter c text_meter in active:word sample:word ok = err =
+
+private proc fill in text:Utf8String val count:word ok = err =
+  locals scalar:Utf8Scalar i:word
+  call utf8_scalar_from_word 65 scalar ?
+  set i 0
+next:
+  lt i count else done
+  call utf8_string_push text scalar else refused
+  add i i 1
+  jump next
+done:
+  drop scalar
+  return ok
+refused:
+  drop scalar
+  return err
+end
+
+private proc append_region in text:Utf8String src:ref<Utf8String> part:Utf8Str@src scalar:Utf8Scalar val op:word val arg:word sample?:word ok = sample err =
+  locals view:ref<Utf8String> cap:word size:word
+  call meter 1 0 ?
+  eq op 0 -> append scalar_or_reserve
+append:
+  call utf8_string_push_str text src part else refused
+  jump observe
+scalar_or_reserve:
+  eq op 1 -> push reserve
+push:
+  call utf8_string_push text scalar else refused
+  jump observe
+reserve:
+  call utf8_string_reserve text arg else refused
+observe:
+  ref.local view text
+  call utf8_string_len view size else held
+  call utf8_string_capacity view cap else held
+  drop view
+  mul sample size 33
+  add sample sample cap
+  call meter 0 sample else sample_failed
+  return ok
+sample_failed:
+  drop sample
+  return err
+held:
+  drop view
+refused:
+  call meter 0 18446744073709551615 ?
+  return err
+end
+
+proc measure_mutation in raw:bytes dst:mutbytes cap:word prefix:word first:word stop:word op:word arg:word result?:word ok = result err =
+  locals text:Utf8String origin:Utf8String src:ref<Utf8String> whole:Utf8Str@src part:Utf8Str@src scalar:Utf8Scalar bytes:ByteVector held:ref<ByteVector> sample:word
+  call utf8_string_with_capacity cap text ?
+  call fill text prefix else text_failed
+  call utf8_string_from_bytes raw origin else text_failed
+  ref.local src origin
+  call utf8_as_str src whole else src_failed
+  call utf8_str_get src whole first stop part else whole_failed
+  eq op 1 -> real_scalar neutral_scalar
+real_scalar:
+  call utf8_scalar_from_word arg scalar else part_failed
+  jump measure
+neutral_scalar:
+  call utf8_scalar_from_word 0 scalar else part_failed
+measure:
+  call append_region text src part scalar op arg sample else scalar_failed
+  drop scalar
+  drop part
+  drop whole
+  drop src
+  drop origin
+  call utf8_string_into_bytes text bytes else failed
+  ref.local held bytes
+  call byte_vector_write held dst 0 else bytes_failed
+  drop held
+  drop bytes
+  set result sample
+  return ok
+bytes_failed:
+  drop held
+  drop bytes
+  return err
+scalar_failed:
+  drop scalar
+part_failed:
+  drop part
+whole_failed:
+  drop whole
+src_failed:
+  drop src
+  drop origin
+text_failed:
+  drop text
+failed:
+  return err
+end

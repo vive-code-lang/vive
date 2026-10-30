@@ -1,0 +1,150 @@
+[
+  {
+    "argv": [
+      "/tmp/vive-core-sibling-loans-01a16eb3/source/core/.lake/build/bin/vive",
+      "check",
+      "/tmp/defralens-sibling-fault-receiver-20261030/siblings.vive"
+    ],
+    "cwd": "/tmp/defralens-sibling-fault-receiver-20261030",
+    "environment": {
+      "VIVE_STDLIB": "/tmp/vive-core-sibling-loans-01a16eb3/source/core/std"
+    },
+    "exit": 0,
+    "stdout": "siblings.check.stdout",
+    "stderr": "siblings.check.stderr"
+  },
+  {
+    "argv": [
+      "/tmp/vive-core-sibling-loans-01a16eb3/source/core/.lake/build/bin/nativeC",
+      "export",
+      "/tmp/defralens-sibling-fault-receiver-20261030/siblings.vive",
+      "run",
+      "vive_receiver"
+    ],
+    "cwd": "/tmp/defralens-sibling-fault-receiver-20261030",
+    "environment": {
+      "VIVE_STDLIB": "/tmp/vive-core-sibling-loans-01a16eb3/source/core/std"
+    },
+    "exit": 0,
+    "stdout": "siblings.generated.c",
+    "stderr": "siblings.export.stderr"
+  },
+  {
+    "argv": [
+      "/tmp/vive-core-sibling-loans-01a16eb3/source/core/.lake/build/bin/vive",
+      "check",
+      "/tmp/defralens-sibling-fault-receiver-20261030/overlap.vive"
+    ],
+    "cwd": "/tmp/defralens-sibling-fault-receiver-20261030",
+    "environment": {
+      "VIVE_STDLIB": "/tmp/vive-core-sibling-loans-01a16eb3/source/core/std"
+    },
+    "exit": 1,
+    "stdout": "overlap.check.stdout",
+    "stderr": "overlap.check.stderr"
+  },
+  {
+    "argv": [
+      "/tmp/vive-core-sibling-loans-01a16eb3/source/core/.lake/build/bin/nativeC",
+      "export",
+      "/tmp/defralens-sibling-fault-receiver-20261030/overlap.vive",
+      "run",
+      "vive_receiver"
+    ],
+    "cwd": "/tmp/defralens-sibling-fault-receiver-20261030",
+    "environment": {
+      "VIVE_STDLIB": "/tmp/vive-core-sibling-loans-01a16eb3/source/core/std"
+    },
+    "exit": 1,
+    "stdout": "overlap.generated.c",
+    "stderr": "overlap.export.stderr"
+  },
+  {
+    "argv": [
+      "/tmp/vive-core-sibling-loans-01a16eb3/source/core/.lake/build/bin/vive",
+      "check",
+      "/tmp/defralens-sibling-fault-receiver-20261030/distinct.vive"
+    ],
+    "cwd": "/tmp/defralens-sibling-fault-receiver-20261030",
+    "environment": {
+      "VIVE_STDLIB": "/tmp/vive-core-sibling-loans-01a16eb3/source/core/std"
+    },
+    "exit": 0,
+    "stdout": "distinct.check.stdout",
+    "stderr": "distinct.check.stderr"
+  },
+  {
+    "argv": [
+      "/tmp/vive-core-sibling-loans-01a16eb3/source/core/.lake/build/bin/nativeC",
+      "export",
+      "/tmp/defralens-sibling-fault-receiver-20261030/distinct.vive",
+      "run",
+      "vive_receiver"
+    ],
+    "cwd": "/tmp/defralens-sibling-fault-receiver-20261030",
+    "environment": {
+      "VIVE_STDLIB": "/tmp/vive-core-sibling-loans-01a16eb3/source/core/std"
+    },
+    "exit": 0,
+    "stdout": "distinct.generated.c",
+    "stderr": "distinct.export.stderr"
+  },
+  {
+    "argv": [
+      "gcc",
+      "-std=c11",
+      "-O1",
+      "-g",
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all",
+      "-I",
+      "/tmp/vive-core-sibling-loans-01a16eb3/source/core/runtime",
+      "-DGENERATED=\"/tmp/defralens-sibling-fault-receiver-20261030/rc1/siblings.generated.c\"",
+      "/tmp/defralens-sibling-fault-receiver-20261030/audit.c",
+      "-o",
+      "/tmp/defralens-sibling-fault-receiver-20261030/rc1/siblings-audit"
+    ],
+    "cwd": "/tmp/defralens-sibling-fault-receiver-20261030",
+    "exit": 0,
+    "stdout": "siblings.compile.stdout",
+    "stderr": "siblings.compile.stderr"
+  },
+  {
+    "argv": [
+      "/tmp/defralens-sibling-fault-receiver-20261030/rc1/siblings-audit"
+    ],
+    "cwd": "/tmp/defralens-sibling-fault-receiver-20261030",
+    "exit": 0,
+    "stdout": "siblings.native.stdout",
+    "stderr": "siblings.native.stderr"
+  },
+  {
+    "argv": [
+      "gcc",
+      "-std=c11",
+      "-O1",
+      "-g",
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all",
+      "-I",
+      "/tmp/vive-core-sibling-loans-01a16eb3/source/core/runtime",
+      "-DGENERATED=\"/tmp/defralens-sibling-fault-receiver-20261030/rc1/distinct.generated.c\"",
+      "/tmp/defralens-sibling-fault-receiver-20261030/audit.c",
+      "-o",
+      "/tmp/defralens-sibling-fault-receiver-20261030/rc1/distinct-audit"
+    ],
+    "cwd": "/tmp/defralens-sibling-fault-receiver-20261030",
+    "exit": 0,
+    "stdout": "distinct.compile.stdout",
+    "stderr": "distinct.compile.stderr"
+  },
+  {
+    "argv": [
+      "/tmp/defralens-sibling-fault-receiver-20261030/rc1/distinct-audit"
+    ],
+    "cwd": "/tmp/defralens-sibling-fault-receiver-20261030",
+    "exit": 0,
+    "stdout": "distinct.native.stdout",
+    "stderr": "distinct.native.stderr"
+  }
+]

@@ -1,0 +1,13 @@
+import ../../bench/slice-chunks/mutable/binding.vive
+
+# Both modules providing ReplaceAt and ReverseChunk privately call their
+# implementation "apply". Only the method's nominal policy selects it.
+proc main in result?:word ok result err -
+  locals at:word edited:word refused:word
+  set at 0
+  call binding_case at edited ?
+  set at 2
+  call binding_case at refused ?
+  add result edited refused
+  return ok
+end

@@ -1,4 +1,4 @@
-import Vive.Values.IR
+import Vive.Values.IR.Program
 
 /-! A graph of modulo-32 expressions. A word retains all 64 bits while
     concrete. A symbolic word records whether its high bits are zero.

@@ -1,0 +1,8 @@
+import ../../../std/hash_policy.vive
+
+proc from_query<K:key,V,P> in table:ref<PolicyMap<K,V,P>> query:ref<K> value?:ref<V>@query ok = value err =
+  locals key:ref<K>
+  call policy_map_get_key_value<K,V,P> table query key value ?
+  drop key
+  return ok
+end

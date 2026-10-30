@@ -92,6 +92,33 @@ static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
 #endif
 }
 
+/* If one operand fits, clipping its peer to the lane maximum preserves min. */
+static inline uint64_t vv_word_min(uint64_t x, uint64_t y) {
+#ifdef __clang__
+#if __has_builtin(__builtin_elementwise_min)
+    if (__builtin_constant_p(x <= UINT16_MAX) && x <= UINT16_MAX) {
+        uint16_t right = y < UINT16_MAX ? (uint16_t)y : UINT16_MAX;
+        return __builtin_elementwise_min((uint16_t)x, right);
+    }
+    if (__builtin_constant_p(y <= UINT16_MAX) && y <= UINT16_MAX) {
+        uint16_t left = x < UINT16_MAX ? (uint16_t)x : UINT16_MAX;
+        return __builtin_elementwise_min(left, (uint16_t)y);
+    }
+#endif
+#endif
+    return vv_select(x < y, x, y);
+}
+
+static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
+#ifdef __clang__
+#if __has_builtin(__builtin_elementwise_max)
+    if (__builtin_constant_p((x | y) <= UINT16_MAX) && (x | y) <= UINT16_MAX)
+        return __builtin_elementwise_max((uint16_t)x, (uint16_t)y);
+#endif
+#endif
+    return vv_select(x < y, y, x);
+}
+
 /* Untimed tests can supply allocators with the same signatures as libc. */
 #ifndef VV_MALLOC
 #define VV_MALLOC malloc
@@ -218,6 +245,34 @@ static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
     out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
     out->len = (size_t)count;
     return true;
+}
+
+/* Return the view length when no octet matches. The backward search uses
+   bounded memchr blocks, then selects the last hit in the matching block. */
+static inline size_t vv_octet_find(const vv_slice *view, uint8_t needle, bool reverse) {
+    const uint8_t *data = view->data;
+    size_t remaining = view->len;
+    while (remaining) {
+        size_t maximum = reverse ? 2048 : (size_t)PTRDIFF_MAX;
+        size_t width = remaining < maximum ? remaining : maximum;
+        size_t start = reverse ? remaining - width : view->len - remaining;
+        if (reverse && data[start + width - 1] == needle) return start + width - 1;
+        const uint8_t *hit = memchr(data + start, needle, width);
+        if (hit) {
+            if (!reverse) return start + (size_t)(hit - (data + start));
+            size_t at = start + width;
+            do { --at; } while (data[at] != needle);
+            return at;
+        }
+        remaining -= width;
+    }
+    return view->len;
+}
+
+/* Both views contain initialized uint64_t elements and may overlap. */
+static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *right) {
+    return left->len == right->len &&
+        (!left->len || memcmp(left->data, right->data, left->len * sizeof(uint64_t)) == 0);
 }
 
 typedef struct vv_buffer {
@@ -515,6 +570,59 @@ static inline bool vv_slots_move_within(vv_slots *s, uint64_t first, uint64_t st
     memmove(data + dest * stride, data + first * stride, count * stride);
     memset(s->used + outgoing, 0, exposed);
     memset(s->used + incoming, 1, exposed);
+    return true;
+}
+
+/* The ranges are disjoint and have equal size. Copying fixed-size blocks
+   lets the compiler exchange several opaque residents at a time. */
+static inline void vv_swap_byte_blocks(unsigned char *restrict a, unsigned char *restrict b, size_t n) {
+    unsigned char temp[256];
+    while (n >= sizeof(temp)) {
+        memcpy(temp, a, sizeof(temp));
+        memcpy(a, b, sizeof(temp));
+        memcpy(b, temp, sizeof(temp));
+        a += sizeof(temp);
+        b += sizeof(temp);
+        n -= sizeof(temp);
+    }
+    if (n) {
+        memcpy(temp, a, n);
+        memcpy(a, b, n);
+        memcpy(b, temp, n);
+    }
+}
+
+/* Rotate two initialized runs. Occupancy and owner identities stay with
+   the same backing, and all refusal checks precede the first byte move. */
+static inline bool vv_slots_rotate(vv_slots *s, uint64_t first, uint64_t cut,
+                                   uint64_t stop, size_t stride) {
+    if (first > cut || cut > stop || stop > s->cap) return false;
+    if (first == stop) return true;
+    if (memchr(s->used + first, 0, stop-first)) return false;
+    if (cut == first || cut == stop) return true;
+    unsigned char *start = (unsigned char *)s->data + first * stride;
+    size_t left = (cut-first) * stride, right = (stop-cut) * stride;
+    unsigned char temp[256];
+    while (left > sizeof(temp) && right > sizeof(temp)) {
+        if (left <= right) {
+            vv_swap_byte_blocks(start, start + left, left);
+            start += left;
+            right -= left;
+        } else {
+            vv_swap_byte_blocks(start + left - right, start + left, right);
+            left -= right;
+        }
+    }
+    if (!left || !right) return true;
+    if (left <= right) {
+        memcpy(temp, start, left);
+        memmove(start, start + left, right);
+        memcpy(start + right, temp, left);
+    } else {
+        memcpy(temp, start + left, right);
+        memmove(start + right, start, left);
+        memcpy(start, temp, right);
+    }
     return true;
 }
 

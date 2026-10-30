@@ -6,6 +6,8 @@ import Vive.Values.ScalarInputs
 import Vive.Values.Parallel
 import Vive.Values.TableCheck
 import Vive.Values.Methods
+import Vive.Values.KeyLower.Concrete
+import Vive.Values.AdmissionInstances
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
     fallible move carries its own ownership state; a caller applies exactly the
@@ -14,19 +16,26 @@ namespace Vive.Values
 
 open Check
 
-/-- Use the source name bindings and checked program from the same check. -/
-def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α := do
-  -- A map's definition is its canonical loop, even for programmatic clients.
-  let sources ← p.procs.mapM fun d => match d.byteMap with
+private def checkBindings (p : Program) (rechecking : Bool)
+    (finish : ProcedureScope → MethodTable → Checked → α) : Result α := do
+  -- Child windows come only from checked split lowering, including for
+  -- programmatic input. A map's definition is its canonical loop.
+  let sources ← p.procs.mapM fun source => do
+    let d := if rechecking then source else {source with childWindows := []}
+    match d.byteMap with
     | some spec =>
       if d.floatFamily then pure d
       else pure (spec.elaborate d.name d.origin d.location d.isPrivate)
     | none => atSource d.location (ValueInputs.expand d)
-  let (p, workers, authored) ← ExclusiveSlices.lower {p with procs := sources}
+  let (p, workers, authored, residents) ← ExclusiveSlices.lower {p with procs := sources}
   let scope ← ProcedureScope.bind p.procs
   -- Generated names are fresh across every input declaration and call token.
   -- Expose only these private workers while resolving the synthesized bodies.
   let bodyCalls := {scope with publics := workers.foldl (fun names d => names.insert d.name d) scope.publics}
+  -- Private names are assigned after all generated workers enter the program.
+  let residentEdits ← residents.mapM fun (worker, edit) => do
+    let target ← bodyCalls.resolve worker.origin edit.target
+    pure (worker.name, {edit with target := target.name})
   let mut bodies := []
   for d in scope.procs do
     if d.floatFamily then
@@ -38,10 +47,16 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
       bodies := d :: bodies
   let p : Program := { p with procs := bodies.reverse }
   let records ← Check.checkDeclarations p
-  let methods ← Methods.link p scope
-  let procs ← p.procs.mapM fun d => do
+  let sourceScope := (authored.map (·.scope)).getD scope
+  let sourceMethods ← Methods.link p sourceScope
+  let methods ← match authored with
+    | none => pure sourceMethods
+    | some source => source.linkMethods scope sourceMethods
+  -- Resolve each body once. Retain errors in declaration order while making
+  -- the actual exits of a later callee available to an earlier caller.
+  let resolved := p.procs.map fun d => show Result (CheckedProc × Proc) from do
     if d.foreignSymbol.isSome || d.isMethod then
-      return { decl := d, code := #[], unwind := #[] : CheckedProc }
+      return ({ decl := d, code := #[] }, d)
     let d ← ScalarInputs.expandLiterals d
     let sourceSize := d.body.size -- success cannot fall through into an appended refusal
     let d := Check.expandRefusals d
@@ -50,16 +65,44 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
     for h : pc in [:d.body.size] do
       let line := d.body[pc]
       code := code.push (← atSource line.location (resolveLine p bodyCalls methods body sourceSize pc line))
-    let unwind ← Check.flow p body code
-    pure { decl := d, code := code, unwind : CheckedProc }
-  let checked := ByteLiterals.intern { records, procs, methods }
-  ScalarInputs.checkCalls checked p.procs
+    return ({ decl := d, code }, body)
+  let mut withoutErr : Std.HashSet String := {}
+  for result in resolved do
+    if let .ok (proc, _) := result then
+      if !proc.code.isEmpty && !proc.code.any (fun ins => ins matches .ret false) then
+        withoutErr := withoutErr.insert proc.decl.name
+  let procs ← resolved.mapM fun result => do
+    let (proc, body) ← result
+    if proc.decl.foreignSymbol.isSome || proc.decl.isMethod then return proc
+    let unwind ← Check.flow p body proc.code withoutErr
+    return {proc with unwind}
+  let checked := ByteLiterals.intern { records, procs, methods, residentEdits }
+  let specialized := methods.any (·.2.hasDefault)
+  unless specialized do ScalarInputs.checkCalls checked p.procs
   finiteNativeInstantiations checked
   let instances ← checked.methodInstances
-  checkDisposal checked instances
-  Parallel.check checked instances
+  let (safety, instances) ← if specialized then do
+    let (safety, visits, sources) ← AdmissionInstances.prepare checked instances p.procs
+    ScalarInputs.checkCalls safety sources
+    pure (safety, visits)
+  else pure (checked, instances)
+  checkDisposal safety instances
+  Parallel.check safety instances
   checkTables checked
-  return finish (authored.getD scope) checked
+  return finish sourceScope sourceMethods checked
+
+/-- A source program earns all child bounds during exclusive-slice lowering. -/
+def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable → Checked → α) : Result α :=
+  checkBindings p false finish
+
+/-- Concrete instances retain the certified bounds of the checked bodies from
+    which their instructions were rebuilt. User input cannot construct an image. -/
+def KeyLower.ConcreteImage.recheck (image : KeyLower.ConcreteImage) : Result Checked :=
+  checkBindings image.program true fun _ _ checked => checked
+
+/-- Use the source name bindings and checked program from the same check. -/
+def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=
+  withCheckedBindings p fun scope _ checked => finish scope checked
 
 /-- Check source programs before native specialization. Primitive move/failure
     semantics and explicitly declared foreign ABI/exit/no-unwind summaries

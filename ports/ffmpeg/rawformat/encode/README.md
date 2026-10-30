@@ -1,6 +1,10 @@
 # Elementary output muxers
 
-FFmpeg 8.1.1 registers 35 elementary output formats whose sole format callback is `ff_raw_write_packet`. The checked Vive writer borrows the packet, admits its byte range and passes that range to one synchronous `avio_write`. A zero-length packet still reaches AVIO. The callback returns zero after the write. AVIO records sink errors for the public write or trailer to report. FFmpeg owns the muxer descriptors, codec payloads, timestamps, packet references, interleaving and I/O buffering. [Checked writer](write.vive) · [FFmpeg adapter](rawenc_vive.h)
+FFmpeg 8.1.1 registers 35 elementary output formats whose sole format callback is `ff_raw_write_packet`. The checked Vive writer borrows the packet, admits its byte range and passes that range to one synchronous `avio_write`. A zero-length packet still reaches AVIO. The callback returns zero after the write. AVIO records sink errors for the public write or trailer to report. Vive supplies the default audio, video and subtitle codecs, public flags and stream-admission flags for all 36 descriptors in `rawenc.c`. Each named `u32` row is checked and materialized by one `nativeC tables` invocation at build time. FFmpeg owns the descriptor layout, codec payloads, timestamps, packet references, interleaving and I/O buffering. [Checked writer](write.vive) · [FFmpeg adapter](rawenc_vive.h)
+
+The same checked file supplies the public muxer names, descriptions, filename extensions and MIME strings. A `u8` table accepts quoted bytes without a trailing terminator. `rawvideo_extensions`, for example, contains `"yuv,rgb"`. The adapter emits a static C string, and FFmpeg still controls the `CONFIG_SMALL` descriptions. `--control rawvideo-extension` selects rawvideo for a `.viveraw` output filename. `--control h261-mime` selects H.261 for `video/x-vive-h261`. The DATA muxer uses the checked stream count and declares its failure class, log level and message in the same module. `--control data-error` selects FFmpeg’s invalid-data return; `--control data-level` emits the count diagnostic at warning level.
+
+The `--control default-codec`, `--control h261-default` and `--control mjpeg-default` builds each change one format’s preferred encoder to FFV1. Supply their directories to `roles/grade.py` with `--default-codec-build`, `--h261-default-build` or `--mjpeg-default-build` to compare implicit encoding against explicit FFV1.
 
 ## Build
 
@@ -13,6 +17,14 @@ mkdir -p "$WORK/ffmpeg"
 (cd "$WORK/ffmpeg" && "$FFMPEG_SOURCE/configure" --enable-libvive-rawenc \
     --extra-cflags="-I$WORK/link" --extra-ldflags="-L$WORK/link" && make ffmpeg)
 ```
+
+## Bitstream filters and ADX trailers
+
+The checked registration catalog supplies the filter name, match rule, and optional arguments. For example, OBU declares the `always` rule, the `av1_metadata` filter and `td=insert`. The three NAL muxers declare `non_annex_b`.
+
+The H.264, HEVC and VVC muxers ask Vive whether the first packet needs conversion to Annex B. A packet shorter than five bytes or beginning with a three- or four-byte start code passes through. The AV1 OBU muxer always requests temporal-delimiter insertion. FFmpeg installs the selected filter and owns its packet state.
+
+The ADX trailer computes the sample count in Vive. A seekable output with a representable count patches four bytes at offset 12 and restores the original output position. Pipes keep the encoded header. FFmpeg owns buffered writes and reports any latched AVIO error.
 
 ## Compare the registered writers
 

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b69890b9c212fb784ec9e9aca221b25a079d8784",
+  "reviewed_commit": "852b71c4ad6705c3c98b02cf20666170f4831596",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -406,6 +406,9 @@
       "path": "core/Vive/Values/CLI/LocalExports.lean"
     },
     {
+      "path": "core/Vive/Values/CLI/TableExports.lean"
+    },
+    {
       "path": "core/Vive/Values/RemainingPlan.lean"
     },
     {
@@ -644,6 +647,9 @@
     },
     {
       "path": "core/Vive/Values/Check/Arguments.lean"
+    },
+    {
+      "path": "core/Vive/Values/Check/Declarations.lean"
     },
     {
       "path": "core/Vive/Values/Check/Resolve.lean"
@@ -1229,7 +1235,547 @@
     },
     {
       "path": "core/bench/typed-slice-loans/lexical/end_exchanges.vive"
+    },
+    {
+      "path": "core/Vive/Values/Native/WorkerBody.lean"
+    },
+    {
+      "path": "core/std/slice_edit.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-resident-edit.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/rejected/discard.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/rejected/outside.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/rejected/shared.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/rejected/foreign.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/Fault.lean"
+    },
+    {
+      "path": "core/bench/slice-edit/exception.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/exception_host.c"
+    },
+    {
+      "path": "core/bench/slice-edit/owners.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/check.py"
+    },
+    {
+      "path": "core/Vive/Values/IR/ResidentCall.lean"
+    },
+    {
+      "path": "core/std/slice_chunks_mut.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/binding.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/left.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/right.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/pair-binding.vive"
+    },
+    {
+      "path": "core/Vive/Values/Check/SparseOps.lean"
+    },
+    {
+      "path": "core/spec/examples/storage-chunk-resident-edit.vive"
+    },
+    {
+      "path": "core/Vive/Values/Check/ChildLoans.lean"
+    },
+    {
+      "path": "core/Vive/Values/KeyLower/Concrete.lean"
+    },
+    {
+      "path": "core/bench/slice-edit/sibling.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/check_sibling_views.py"
+    },
+    {
+      "path": "core/bench/slice-edit/ChildClaims.lean"
+    },
+    {
+      "path": "core/Vive/Values/KeyLower/Clone.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/CountedMap.lean"
+    },
+    {
+      "path": "core/bench/word-division/divide.vive"
+    },
+    {
+      "path": "core/bench/word-division/check.py"
+    },
+    {
+      "path": "core/std/deque_iter_mut.vive"
+    },
+    {
+      "path": "core/std/deque_mut_slices.vive"
+    },
+    {
+      "path": "core/std/hash_policy.vive"
+    },
+    {
+      "path": "core/std/slice_chunk_by_mut.vive"
+    },
+    {
+      "path": "core/std/slice_clone.vive"
+    },
+    {
+      "path": "core/std/slice_clone_by.vive"
+    },
+    {
+      "path": "core/std/slice_split_mut.vive"
+    },
+    {
+      "path": "core/std/slice_take_mut.vive"
+    },
+    {
+      "path": "core/std/vector_splice.vive"
+    },
+    {
+      "path": "core/std/slice_disjoint_mut.vive"
+    },
+    {
+      "path": "core/bench/slice-disjoint/Bounds.lean"
+    },
+    {
+      "path": "core/std/slice_chunk_rows.vive"
+    },
+    {
+      "path": "core/std/fixed_rows.vive"
+    },
+    {
+      "path": "core/std/byte_vector.vive"
+    },
+    {
+      "path": "core/std/utf8.vive"
+    },
+    {
+      "path": "core/std/utf8_view.vive"
+    },
+    {
+      "path": "core/bench/utf8-owned-bytes/PackedUtf8.lean"
+    },
+    {
+      "path": "core/std/utf8_scalar.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/PackedCopy.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word_equal.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word-equal-float.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word-equal-loan.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/WordEqual.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/literal.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/literal-wrong-owner.vive"
+    },
+    {
+      "path": "core/Vive/Values/Check/Flow.lean"
+    },
+    {
+      "path": "core/Vive/Values/Check/Operands.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/RecordValidation.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/RecordReplay.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/RecordValidation.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/TerminalWords.lean"
+    },
+    {
+      "path": "core/Vive/Values/RecordAddressBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/RecordValidationBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/RecordReplayBounds.lean"
+    },
+    {
+      "path": "core/bench/concurrency/joined-bytes/fill.vive"
+    },
+    {
+      "path": "core/bench/optimizer/byte-equality/cases.vive"
+    },
+    {
+      "path": "core/Vive/ControlFlow/LoopEntry.lean"
+    },
+    {
+      "path": "core/std/word_byte_window.vive"
+    },
+    {
+      "path": "core/std/word_byte_search.vive"
+    },
+    {
+      "path": "core/std/utf8_search.vive"
+    },
+    {
+      "path": "core/spec/examples/packed-word-window.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/WordWindow.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/LiteralSearch.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/window-wrong-view.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/window-live-root.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/search-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word_window.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word_find.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/search_case.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/view_fixture.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/window_fixture.vive"
+    },
+    {
+      "path": "core/std/utf8_matches.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches_case.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_matches.py"
+    },
+    {
+      "path": "core/spec/examples/utf8-match-outlives-pattern.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches-reversed-roots.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches-live-pattern.vive"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/BytePredicates.lean"
+    },
+    {
+      "path": "core/Vive/Values/ExclusiveSlices/Lines.lean"
+    },
+    {
+      "path": "core/bench/concurrency/joined-scalar-views/vector.vive"
+    },
+    {
+      "path": "core/runtime/ambient_f32.h"
+    },
+    {
+      "path": "core/std/ambient_f32.vive"
+    },
+    {
+      "path": "core/std/utf8_split.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split_iter.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split_iter_case.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_split_iter.py"
+    },
+    {
+      "path": "core/spec/examples/utf8-split-outlives-pattern.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split-iter-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
+    },
+    {
+      "path": "core/Vive/Values/Native/CallOperands.lean"
+    },
+    {
+      "path": "core/bench/concurrency/mobile-buffer/admission.py"
+    },
+    {
+      "path": "core/bench/concurrency/mobile-buffer/Axioms.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ShortPattern.lean"
+    },
+    {
+      "path": "core/Vive/Values/IdentityMap/Plan.lean"
+    },
+    {
+      "path": "core/bench/byte-map/Continuation.lean"
+    },
+    {
+      "path": "core/bench/byte-map/SwapPair.lean"
+    },
+    {
+      "path": "core/bench/byte-map/continuation.vive"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/ReadWindows.lean"
+    },
+    {
+      "path": "core/Vive/Values/ScalarInputs/Forwarding.lean"
+    },
+    {
+      "path": "core/Vive/Values/ScalarInputs/Plan.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/Emitter.lean"
+    },
+    {
+      "path": "core/bench/byte-map/host.c"
+    },
+    {
+      "path": "core/bench/byte-map/native.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ascii_region.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ascii_regions.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ascii_words.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ascii_words.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_ascii_words.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/profile_ascii.py"
+    },
+    {
+      "path": "core/spec/examples/utf8-ascii-whitespace.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ascii-words-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/host-results/check.py"
+    },
+    {
+      "path": "core/bench/host-results/host.c"
+    },
+    {
+      "path": "core/spec/examples/ordered-iterator-clone.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/Reference.lean"
+    },
+    {
+      "path": "core/bench/btree-iteration/caller.c"
+    },
+    {
+      "path": "core/bench/btree-iteration/check.py"
+    },
+    {
+      "path": "core/bench/btree-iteration/cost.rs"
+    },
+    {
+      "path": "core/bench/btree-iteration/map.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/set.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/stock.rs"
+    },
+    {
+      "path": "core/bench/btree-iteration/trace.h"
+    },
+    {
+      "path": "core/bench/btree-iteration/trace.rs"
+    },
+    {
+      "path": "core/bench/btree-iteration/profile.py"
+    },
+    {
+      "path": "core/bench/btree-iteration/incompatible-owner.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/README.md"
+    },
+    {
+      "path": "core/Vive/Values/FiniteWorker/Captures.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/Collections.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/README.md"
+    },
+    {
+      "path": "core/bench/owned-octets/Reference.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/caller.c"
+    },
+    {
+      "path": "core/bench/owned-octets/check.py"
+    },
+    {
+      "path": "core/bench/owned-octets/check_collections.py"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_history.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_region.c"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_regions.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.c"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/empty-owner.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/measure.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/observer.h"
+    },
+    {
+      "path": "core/bench/owned-octets/oracle.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/profile_append.py"
+    },
+    {
+      "path": "core/bench/owned-octets/profile_collections.py"
+    },
+    {
+      "path": "core/bench/owned-octets/text.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/word-is-not-u8.vive"
+    },
+    {
+      "path": "core/spec/examples/owned-octet-cell.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/joined-ref.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/joined-slice.vive"
+    },
+    {
+      "path": "core/spec/examples/utf8-owned-octets.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/real_string.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/empty-string-owner.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/view_fixture.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/FieldReference.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/check_fields.py"
+    },
+    {
+      "path": "core/bench/owned-octets/field.c"
+    },
+    {
+      "path": "core/bench/owned-octets/field.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/fields.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/word-slice-field.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/seek.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/seek.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/non-octet-search.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/word-needle.vive"
+    },
+    {
+      "path": "core/spec/examples/utf8-octet-search.vive"
+    },
+    {
+      "path": "core/Vive/Values/Disposal/Unwind.lean"
+    },
+    {
+      "path": "core/Vive/Values/WrittenSlots.lean"
+    },
+    {
+      "path": "core/Vive/Values/Reference/ReleaseProof.lean"
     }
   ],
-  "review_reason": "Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions."
+  "review_reason": "Review the EOF-anchored bounded MSB field reader and the generic cached-word Rice prefix scan. Field-width and position refusals, ownership and native/Surface ABI contracts are unchanged. Preserve the original Clang 18 normal-build, cross-target frame and registered-codec timing scopes."
 }

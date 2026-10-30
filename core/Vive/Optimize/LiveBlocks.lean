@@ -1,10 +1,12 @@
-import Vive.Optimize.Constants
+import Vive.Optimize.Flow
+import Vive.Std.Model
 
 namespace Vive.Optimize.Reach
 
 open Language
+open Standard (Op Cut)
 
-private abbrev Code := Array (Option Constants.Statement)
+private abbrev Code := Array (Option (Instr Op Cut))
 
 /-- Intra-procedure successors in the rewritten graph. Calls and forks can
     return to either label. Tail calls have no local successor. -/
@@ -25,7 +27,7 @@ def prune (code : Code) : Code :=
   | none => code
   | some live => code.zipWith (fun stmt reached => if reached.isSome then stmt else none) live
 
-theorem prune_on_visit {code : Code} {pc : Nat} {stmt : Constants.Statement}
+theorem prune_on_visit {code : Code} {pc : Nat} {stmt : Instr Op Cut}
     (visit : Visit (fun src (_ : Unit) dst _ => dst ∈ successors code src) () pc ())
     (present : code[pc]? = some (some stmt)) : (prune code)[pc]? = some (some stmt) := by
   unfold prune

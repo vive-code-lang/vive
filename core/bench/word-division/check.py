@@ -121,6 +121,8 @@ def main():
             assert row == (f"0 {MAX}" if want is None else f"1 {want}"), (case, want, row)
             ref = subprocess.check_output([native, "reference", fixture, "divide", *map(str, case)], text=True)
             assert json.loads(ref) == {"status": "err" if want is None else "ok", "result": want}, (case, ref)
+        digits = subprocess.check_output([native, "reference", fixture, "split_digits", "63"], text=True)
+        assert json.loads(digits) == {"status": "ok", "result": 4}, digits
         check_projections(native, work, flags)
         text = fixture.read_text()
         line = "divmod q r a b else refused"

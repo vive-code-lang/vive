@@ -1,0 +1,54 @@
+import ../../std/utf8_view.vive
+
+private proc split_checkpoint in val phase:word val tail:word ok = err =
+  return ok
+end
+
+# The frame contains both lengths and capacities, followed by both strings.
+# Its shape also fits the existing complete-output Reference receiver.
+proc string_history in src:bytes out:mutbytes extra:word mode:word cut:word result?:word ok = result err =
+  locals text:Utf8String suffix:Utf8String left:ref<Utf8String> right:ref<Utf8String> n:word a:word b:word ac:word bc:word offset:word tag:word
+  call utf8_string_from_bytes src text ?
+  call utf8_string_reserve_exact text extra else drop_text
+  call split_checkpoint 1 0 else drop_text
+  call utf8_string_split_off text cut suffix -> success failed
+success:
+  set tag 0
+  jump inspect
+failed:
+  set tag 1
+  call utf8_string_new suffix else drop_text
+inspect:
+  ref.local left text
+  ref.local right suffix
+  call utf8_string_len left a else held
+  call utf8_string_len right b else held
+  call utf8_string_capacity left ac else held
+  call utf8_string_capacity right bc else held
+  call split_checkpoint 2 b else held
+  add n a b
+  bytes.write out 0 u64le tag else held
+  bytes.write out 8 u64le a else held
+  bytes.write out 16 u64le b else held
+  bytes.write out 24 u64le bc else held
+  bytes.write out 32 u64le cut else held
+  bytes.write out 40 u64le n else held
+  bytes.write out 48 u64le ac else held
+  bytes.write out 56 u64le extra else held
+  call utf8_string_write left out 64 else held
+  add offset 64 a
+  call utf8_string_write right out offset else held
+  drop right
+  drop left
+  drop suffix
+  drop text
+  set result tag
+  return ok
+held:
+  drop right
+  drop left
+  drop suffix
+drop_text:
+  drop text
+  return err
+end

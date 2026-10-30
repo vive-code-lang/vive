@@ -1,4 +1,5 @@
-import Vive.Values.Check.Arguments
+import Vive.Values.Check.ChildLoans
+import Vive.Values.Check.Operands
 
 /-! Ownership requirements and outgoing slot states for an instruction or return. -/
 namespace Vive.Values
@@ -68,6 +69,12 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   let read := fun i => requireState d s i true
   let available := fun i => do
     if SlotState.hasLoan s i then throw s!"'{(slotAt d i).name}' has a live read span or reference"
+  let availableIn := fun (i : Nat) (windows : Option (List Nat)) => do
+    match windows with
+    | none => available i
+    | some bounds =>
+      unless ChildLoans.allows s i bounds do
+        throw s!"'{(slotAt d i).name}' has a live read span or reference"
   let need := fun i => do read i; available i
   let word := readWord d s
   let fresh := fun i => do available i; newValue d s i
@@ -137,13 +144,16 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .fromWords dst values => unchanged do fresh dst; values.forM word; pure (mark s dst true)
   | .store owner idx val => unchanged do need owner; word idx; word val; pure s
   | .load dst src idx => unchanged do fresh dst; read src; word idx; pure (mark s dst true)
-  | .byteLoad dst view idx _ => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
+  | .byteLoad dst view idx _ | .octetLoad dst view idx _ => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
   | .byteStore view idx val _ => unchanged do need view; word idx; word val; pure s
   | .openSpan dst src start count => unchanged do
     fresh dst; read src; word start; word count
     pure (s.set! dst (.borrowed src))
   | .openSlice dst src start count => unchanged do
     fresh dst; read src; word start; word count
+    if (slotAt d dst).loanFrom.isNone then
+      if let some first := ChildLoans.window? d src start count then
+        return s.set! dst (.child src first)
     pure (s.set! dst (← borrowState d s dst src))
   | .borrowField dst src field => unchanged do
     fresh dst; read src; pure (s.set! dst (← borrowState d s dst src (some field)))
@@ -152,7 +162,8 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .borrowCell dst src idx => unchanged do
     fresh dst; read src; word idx; pure (s.set! dst (← borrowState d s dst src))
   | .readRef dst src => unchanged do fresh dst; read src; pure (mark s dst true)
-  | .relateRefs _ dst a b => unchanged do fresh dst; read a; read b; pure (mark s dst true)
+  | .relateRefs _ dst a b | .equalWordSlices dst a b | .octetFind dst a b _ => unchanged do
+    fresh dst; read a; read b; pure (mark s dst true)
   | .reserve buf n | .shrinkTo buf n => unchanged do need buf; word n; pure s
   | .smask dst buf start => unchanged do
     fresh dst; read buf; word start; pure (mark s dst true)
@@ -166,8 +177,11 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .swap buf left right => unchanged do need buf; word left; word right; pure s
   | .copyWithin buf first stop dest => unchanged do
     need buf; word first; word stop; word dest; pure s
-  | .extendWithin buf first stop | .reverseRange buf first stop => unchanged do
+  | .extendWithin buf first stop => unchanged do
     need buf; word first; word stop; pure s
+  | .reverseRange buf start count => unchanged do
+    read buf; availableIn buf ((ChildLoans.window? d buf start count).map List.singleton)
+    word start; word count; pure s
   | .copyFromSlice buf first stop src => unchanged do
     need buf; word first; word stop; read src; pure s
   | .appendSlice buf src => unchanged do need buf; read src; pure s
@@ -177,7 +191,7 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .stake cells idx elem => unchanged do
     need cells; word idx; requireState d s elem false; pure (mark s elem true)
   | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
-  | .smoveWithin table first stop dest => unchanged do need table; word first; word stop; word dest; pure s
+  | .smoveWithin table a b c | .srotate table a b c => unchanged do need table; word a; word b; word c; pure s
   | .hashRef dst key => unchanged do fresh dst; read key; pure (mark s dst true)
   | .hash dst key => unchanged do fresh dst; need key; pure (mark s dst true)
   | .equal a b => unchanged do need a; need b; pure s
@@ -222,7 +236,9 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
           if callee.liveOnExit true formal then yes := yes.set! actual state
           if callee.liveOnExit false formal then no := no.set! actual state
       else if !formal.ty.isBorrowed then
-        available actual
+        if callee.args.head?.any (·.name == formal.name) then
+          availableIn actual (ChildLoans.callWindows? d callee args)
+        else available actual
         yes := mark yes actual (callee.liveOnExit true formal)
         no := mark no actual (callee.liveOnExit false formal)
     return (yes, no)
@@ -238,6 +254,32 @@ theorem Check.held_view_excludes_transfer (p : Program) (d : Proc) (s : Array Sl
   cases hr : requireState d s root true <;> cases ho : requireState d s other true <;>
     cases lo : SlotState.hasLoan s other <;>
     simp [effect, hr, ho, retained, lo, bind, Except.bind, pure, Except.pure, throw]
+
+/--Any nested path of live word views keeps its owner unavailable for a
+    write, transfer or drop. The guard is the ordinary machine admission
+    used before a checked call or either arm of a join. -/
+theorem Check.borrowed_word_backing (p : Program) (d : Proc) (s : Check.Live)
+    (root child other : Nat) (path : BorrowPath s root child) (index value : Arg)
+    (edges : Check.Live × Check.Live) :
+    Check.effect p d s (.store root index value) ≠ .ok edges ∧
+    Check.effect p d s (.move root other) ≠ .ok edges ∧
+    Check.effect p d s (.drop root) ≠ .ok edges := by
+  have held := path.protects_root
+  cases read : requireState d s root true <;>
+    simp [Check.effect, read, held, bind, Except.bind, pure, Except.pure, throw]
+
+/-- A retained buffer cannot be reserved, have an element replaced, or receive a
+    copy from a read-only slice. The retaining slot can have several possible origins. -/
+theorem Check.retained_buffer_excludes_writes (p : Program) (d : Proc) (s : Live)
+    (holder root source item : Nat) (state : SlotState) (found : s[holder]? = some state)
+    (ownsLoan : state.retains root = true) (first stop : Arg) (edges : Live × Live) :
+    effect p d s (.reserve root stop) ≠ .ok edges ∧
+    effect p d s (.exchange root first item) ≠ .ok edges ∧
+    effect p d s (.copyFromSlice root first stop source) ≠ .ok edges := by
+  have held : SlotState.hasLoan s root = true :=
+    Array.any_eq_true'.mpr ⟨state, Array.mem_of_getElem? found, ownsLoan⟩
+  cases ready : requireState d s root true <;>
+    simp [effect, ready, held, bind, Except.bind, pure, Except.pure, throw]
 
 def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
   let mut i := 0

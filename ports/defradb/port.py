@@ -11,13 +11,17 @@ HERE = Path(__file__).resolve().parent
 PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
 
 
-def compile_checked_archive(crate: Path, core: Path, module: Path, procedure: str, symbol: str) -> None:
+def compile_checked_archive(crate: Path, core: Path, module: Path, procedure: str, symbol: str,
+                            *, value_result: bool = False) -> None:
     native = crate / "vive-native"
     native.mkdir(exist_ok=True)
     source = native / f"{symbol}.c"
-    with source.open("w") as output:
-        subprocess.run([core / ".lake/build/bin/nativeC", "export", module, procedure, symbol],
-                       stdout=output, check=True)
+    compiler = core / ".lake/build/bin/nativeC"
+    if value_result:
+        subprocess.run([compiler, "export-many", module, native, procedure, symbol, "--value-root", symbol], check=True)
+    else:
+        with source.open("w") as output:
+            subprocess.run([compiler, "export", module, procedure, symbol], stdout=output, check=True)
     obj = source.with_suffix(".o")
     subprocess.run(["clang", "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
                     "-c", source, "-o", obj], check=True)
@@ -58,7 +62,7 @@ def install_core_archives(checkout: Path, args: argparse.Namespace) -> None:
         archives.append("vive_dag_cbor_head")
     if args.cid_parse_core:
         compile_checked_archive(crate, args.cid_parse_core.resolve(), HERE / "cid_parse/decode.vive",
-                                "decode", "vive_cid_parse")
+                                "decode", "vive_cid_parse", value_result=True)
         shutil.copyfile(HERE / "cid_parse/binding.rs", crate / "src/vive_cid_parse.rs")
         subprocess.run(["git", "apply", HERE / "cid_parse/upstream.patch"], cwd=checkout, check=True)
         archives.append("vive_cid_parse")

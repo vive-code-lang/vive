@@ -123,6 +123,64 @@ proc compare_word in left:word right:word order:word ok = err =
   return ok
 end
 
+# Octet keys widen exactly. Owning and borrowed operations feed the same
+# word fold, equality and ordering used by the existing structural keys.
+proc fold_u8 in key:u8 state:word ok = err =
+  locals value:word
+  u8.to_word value key
+  call fold_word value state ?
+  return ok
+end
+
+proc fold_ref_u8 in key:ref<u8> state:word ok = err =
+  locals byte:u8 value:word
+  ref.u8 byte key
+  u8.to_word value byte
+  call fold_word value state ?
+  return ok
+end
+
+proc equal_u8 in left:u8 right:u8 ok = err =
+  locals a:word b:word
+  u8.to_word a left
+  u8.to_word b right
+  call equal_word a b ?
+  return ok
+end
+
+proc compare_u8 in left:u8 right:u8 order:word ok = err =
+  locals a:word b:word
+  u8.to_word a left
+  u8.to_word b right
+  call compare_word a b order ?
+  return ok
+end
+
+proc equal_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
+  locals x:u8 y:u8 a:word b:word
+  ref.u8 x left
+  ref.u8 y right
+  u8.to_word a x
+  u8.to_word b y
+  call equal_word a b -> same different
+same:
+  set order 1
+  return ok
+different:
+  set order 0
+  return ok
+end
+
+proc compare_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
+  locals x:u8 y:u8 a:word b:word
+  ref.u8 x left
+  ref.u8 y right
+  u8.to_word a x
+  u8.to_word b y
+  call compare_word a b order ?
+  return ok
+end
+
 # Equality can reject different lengths before reading either owner.
 proc equal_ref_word in left:ref<word> right:ref<word> order:word ok = err =
   locals a:word b:word

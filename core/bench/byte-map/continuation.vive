@@ -6,6 +6,10 @@ end
 
 private map forward_pair u16le u16be keep
 private map backward_pair u16be u16le keep
+map forward32 u32le u32be keep
+map backward32 u32be u32le keep
+map forward64 u64le u64be keep
+map backward64 u64be u64le keep
 
 # The owned buffer must survive the call and be discharged on either exit.
 proc marked in src:bytes dst:mutbytes out?:word ok = out err =

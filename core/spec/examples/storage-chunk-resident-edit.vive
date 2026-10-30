@@ -1,0 +1,98 @@
+import ../../std/slice_chunks_mut.vive
+import ../../std/slice_edit.vive
+
+record ChunkEdit index:word halt:word visits:word edits:word
+
+private proc change in state:ChunkEdit item:word ok = err =
+  locals index:word halt:word visits:word edits:word
+  unpack state index halt visits edits
+  add edits edits 1
+  add item item edits
+  eq visits halt -> refuse accept
+accept:
+  pack state index halt visits edits
+  return ok
+refuse:
+  pack state index halt visits edits
+  return err
+end
+bind edit_mut_item<ChunkEdit,word> change
+
+private proc visit in part:mutslice<word> state:ChunkEdit ok = err =
+  locals index:word halt:word visits:word edits:word at:word
+  unpack state index halt visits edits
+  add visits visits 1
+  set at index
+  pack state index halt visits edits
+  call slice_get_mut<ChunkEdit,word> part at state ?
+  return ok
+end
+bind visit_mut_chunk<ChunkEdit,word> visit
+
+proc chunk_edit_case in back:word index:word halt:word result?:word ok = result err =
+  locals data:buffer<word> iter:SliceChunksMut<word> state:ChunkEdit i:word dir:word word:word at:word fail:word visits:word edits:word code:word
+  buffer.init data 4 ?
+  set i 1
+fill:
+  le i 4 else start
+  mul word i 11
+  buffer.put data word else failed
+  add i i 1
+  jump fill
+start:
+  set at index
+  set fail halt
+  set visits 0
+  set edits 0
+  pack state at fail visits edits
+  call slice_chunks_mut<word> data 2 iter else failed_state
+  set code 0
+  set dir back
+  set i 0
+walk:
+  eq i 2 -> close choose
+choose:
+  shl code code 1
+  eq dir 0 -> next previous
+next:
+  call slice_chunks_mut_next<ChunkEdit,word> iter state -> accepted advance
+previous:
+  call slice_chunks_mut_next_back<ChunkEdit,word> iter state -> accepted advance
+accepted:
+  add code code 1
+advance:
+  xor dir dir 1
+  add i i 1
+  jump walk
+close:
+  call slice_chunks_mut_close<word> iter data else close
+  unpack state at fail visits edits
+  mul code code 10
+  add code code visits
+  mul code code 10
+  add code code edits
+drain:
+  buffer.take data word -> append done
+append:
+  mul code code 100
+  add code code word
+  drop word
+  jump drain
+done:
+  move code result
+  drop data
+  return ok
+failed_state:
+  drop state
+failed:
+  drop data
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals partial:word out_of_range:word
+  call chunk_edit_case 1 0 1 partial ?
+  call chunk_edit_case 0 2 0 out_of_range ?
+  add result partial out_of_range
+  return ok
+end

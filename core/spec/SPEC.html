@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.70 / contract 72<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/b69890b9c212fb784ec9e9aca221b25a079d8784">b69890b</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.70 / contract 74<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/852b71c4ad6705c3c98b02cf20666170f4831596">852b71c</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the <a href="../../surface/spec/SPEC.html">Surface specification</a>. Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.</p>
 <p>The scalar-0 connector uses existing public <code>check-exe</code>, reference execution and <code>nativeC</code> entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the <a href="../../surface/spec/SPEC.html#implemented-scalar-development-profile">implemented profile</a> and <a href="../../docs/spec/results/surface-scalar.json">independent integration evidence</a>.</p>
 <p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
@@ -184,7 +184,8 @@ contracts and word snapshots are the same as the explicitly annotated control.
 This is Surface admission/discovery only: it adds no Core instruction, public ABI,
 owner inference or new Core proof. Constructor ambiguity and conflicting nominal
 facts still reject. Existing Core admission and native trust boundaries remain.</p>
-<p>In the separate typed-storage profile, a final standalone <code>?</code> on a fallible instruction continues at the next instruction on success and returns the procedure's declared <code>err</code> context on refusal. It is shorthand for a checked failure edge to <code>return err</code>, not a <code>Result</code> value operation. The refusal context must satisfy the ordinary return checks at that instruction: local owners must already be transferred or discharged, and every argument promised on <code>err</code> must remain live. No cleanup, disposal or error conversion is inserted. A fault still takes its normal fault path, and a successful last instruction still requires a successor. This spelling does not extend the ordinary System grammar.</p>
+<p>In the separate typed-storage profile, a final standalone <code>?</code> on a fallible instruction continues at the next instruction on success and returns the procedure's declared <code>err</code> context on refusal. It is shorthand for a checked failure edge to <code>return err</code>, not a <code>Result</code> value operation. A reachable refusal must satisfy the ordinary return checks at that instruction: local owners must already be transferred or discharged, and every argument promised on <code>err</code> must remain live. No cleanup, disposal or error conversion is inserted. A fault still takes its normal fault path, and a successful last instruction still requires a successor. This spelling does not extend the ordinary System grammar.</p>
+<p>A direct call whose resolved local body is nonempty and contains no <code>return err</code> has only a success continuation for ordinary custody checking. An explicit fault still unwinds the caller, and a nonreturning callee need not reach either continuation. A call with byte windows must also check the state before entry because validating the windows can refuse. Foreign declarations, bodyless methods and bodies containing an ordinary refusal keep their declared refusal edges.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
 <tr>
@@ -313,6 +314,13 @@ disposer, host authority or native correctness theorem.</p>
 <p>A private ordinary record may instead declare two scoped-field roles with <code>paired left right</code>, as in <code>private record PairPos paired left right right:RowPos marker:word left:RowPos</code>. The two distinct named fields MUST each have a single-view scoped record type. Their declaration roles determine the ordered root types independently of physical field order or equal nominal types. A paired declaration MUST NOT be a resource, have an anchor, or expose any field with <code>read</code>. It remains excluded from stored fields, container elements, type arguments and referenced referents.</p>
 <p>A slot <code>pos:PairPos@a&amp;b</code> depends on the exact ordered pair of live shared views. Packing and unpacking associate each named role with its corresponding view, while field operands retain physical declaration order. Movement, calls and returns MUST preserve both view identities and their order. Each view of a paired formal is an incoming shared reference or immutable byte descriptor retained on both ordinary exits. Two distinct live views of the same owner are permitted; equal root types or common backing do not permit substituting one view for another. The view associations occupy no runtime fields.</p>
 <p>Closing a paired position releases its owned fields and their disposal duties. An item declared <code>ref&lt;T&gt;@a|b</code> may outlive that position while its possible origins remain live. The <code>|</code> annotation is an alternative-origin loan, not an ordered pair, and cannot replace <code>@a&amp;b</code>; an ordinary reference cannot use <code>&amp;</code>. The <a href="../bench/paired-positions/walk.vive">paired-position client</a> and <a href="../bench/paired-positions/check.py">substitution controls</a> exercise the distinction. These static dependency rules do not establish foreign lifetime or native-renderer refinement.</p>
+<p>A shared ordered map or set iterator reports its exact remaining length across reads from either end. A checked clone copies its position while both iterators borrow the same tree. Returned keys and pairs stay live after either iterator closes while the tree view remains live. A refused clone leaves its original position usable. <a href="examples/ordered-iterator-clone.vive">Bounded set clone</a></p>
+<p>An ASCII whitespace cursor skips 0x09, 0x0a, 0x0c, 0x0d and 0x20 in both directions. Its items and the three ASCII trim operations return validated subranges of the original string. Vertical tab and non-ASCII whitespace stay in those ranges. <a href="examples/utf8-ascii-whitespace.vive">Checked traversal</a></p>
+<p>The checked <code>u8</code> scalar stores an octet. <code>u8.from_word</code> accepts 0 through 255 and takes its refusal edge for larger words. <code>u8.to_word</code> preserves the value. <code>buffer&lt;u8&gt;</code> stores one byte per live element; a shared <code>slice&lt;u8&gt;</code> retains the same owner, including when empty. Structural keys compare octets in unsigned order and widen them into the existing word hash. Joined incoming reference and slice readers remain limited to word, binary32 and binary64. <a href="examples/owned-octet-cell.vive">Octet cell</a> · <a href="../bench/owned-octets/README.md">Owning views and collection evidence</a></p>
+<p>A shared octet slice supports <code>slice.read</code> with the eleven byte layouts, plus <code>slice.find_byte</code> and <code>slice.rfind_byte</code> with an octet needle. Results are relative to the selected slice. Reads beyond its end and searches with no match take the refusal edge without changing the destination. <a href="examples/utf8-octet-search.vive">Checked field and search example</a></p>
+<p>An owning UTF-8 string stores a contiguous sequence of initialized octets. Its byte view is a shared slice into that same allocation. A valid string subrange returns the corresponding byte subrange, and an empty slice still retains the string. Growth and mutation require the exclusive owner. <a href="examples/utf8-owned-octets.vive">Checked string slice</a></p>
+<p>A literal match iterator retains its two exact shared string views in a paired record. Each result belongs to the haystack alone and may be used after the iterator and the pattern are released. Forward and reverse iteration independently choose disjoint matches and report offsets relative to the original haystack view. An empty literal visits every Unicode scalar boundary once. Once exhausted, the iterator stays exhausted while it retains its two input loans. <a href="examples/utf8-match-outlives-pattern.vive">Runnable result lifetime</a></p>
+<p>A literal split cursor retains the same two ordered roots. Each result borrows only the haystack. A bounded cursor may return its entire remaining view as its final item. Even a zero-limit cursor retains the pattern until the cursor is dropped. <a href="examples/utf8-split-outlives-pattern.vive">Executable remainder example</a></p>
 <h3 id="quoted-byte-arguments">Quoted byte arguments</h3>
 <p>In typed storage, an ordinary synchronous <code>call</code> can pass a double-quoted argument to a <code>bytes</code> parameter. The callee receives an immutable view over exactly the decoded bytes. The view adds no terminator. <code>""</code> supplies a view of length zero. Spaces, <code>#</code> and angle brackets inside the quotes are data. Unescaped characters use UTF-8. The escapes <code>\"</code>, <code>\\</code>, <code>\n</code>, <code>\r</code>, <code>\t</code> and <code>\0</code> denote a double quote, a backslash, LF, CR, tab and NUL. <code>\xHH</code> supplies one byte from two hexadecimal digits and can represent a value outside UTF-8.</p>
 <p>For example, <code>call ascii_prefix text 0 "&lt;window" 1 matched ?</code> supplies the seven bytes of the pattern without adding a parameter to the enclosing procedure. The callee may pass the view to further synchronous reads. A <code>mutbytes</code> formal rejects the literal. The existing backing rules also apply when a callee validates its input locally. A literal cannot stand in for the incoming descriptor of a position rooted in another view. <a href="../bench/byte-inputs/aliases.vive">Checked byte-input example</a></p>
@@ -328,10 +336,15 @@ disposer, host authority or native correctness theorem.</p>
 <pre><code class="language-vive">split.call forward_siblings&lt;T&gt; root mid li ri first second reverse outcome -&gt; restored restored
 </code></pre>
 <p>The callee MUST take exactly two leading live <code>mutslice&lt;T&gt;</code> formals with the same element type and retain both in their own parameters on both ordinary exits. The caller supplies the root, the cut, then the ordinary arguments in declaration order. The cut counts initialized elements. A cut greater than the live length MUST take the refusal edge before entering the callee. Otherwise the first child covers <code>[0, mid)</code> and the second covers <code>[mid, len)</code>. Either can be empty. Each child uses indices relative to its own start. <a href="../bench/typed-slice-loans/lexical/halves.vive">Direct caller and callback</a> · <a href="../bench/typed-slice-loans/lexical/forward_pair.vive">Forwarded caller</a></p>
-<p>A callback can lend one of its live children to a second checked callback with <code>split.call visit child cut ...</code>. The cut counts from that child's start. If the parent starts at <code>first</code> and has length <code>count</code>, a valid cut produces the adjacent ranges <code>[first, first + cut)</code> and <code>[first + cut, first + count)</code> in the original backing. A cut greater than <code>count</code> MUST refuse before the second callback starts, even when the same cut fits the root. Zero and <code>count</code> are valid. The caller regains the parent on either ordinary exit. Earlier completed edits stay committed. A shared view of the backing must end before a nested split can lend mutable access again. <a href="examples/storage-nested-split.vive">Nested caller</a> · <a href="examples/storage-nested-live-view.vive">Live-view rejection</a> · <a href="../Vive/Values/ExclusiveSliceBounds.lean">Checked span arithmetic</a></p>
+<p>The standard library uses these child calls for chunk endpoints and mutable slice visitors. Endpoint widths are checked runtime words. A pair visitor receives its children in source order. An indexed clone can read one checked child while its policy edits the other. The source remains borrowed, the destination retains completed edits on refusal, and a read of the destination still excludes a mutable call on it. <a href="../std/slice_chunks_mut.vive">Chunk endpoints</a> · <a href="../std/slice_clone_by.vive">Clone into a mutable child</a></p>
+<p>A callback can lend one of its live children to a second checked callback with <code>split.call visit child cut ...</code>. The cut counts from that child's start. If the parent starts at <code>first</code> and has length <code>count</code>, a valid cut produces the adjacent ranges <code>[first, first + cut)</code> and <code>[first + cut, first + count)</code> in the original backing. A cut greater than <code>count</code> MUST refuse before the second callback starts, even when the same cut fits the root. Zero and <code>count</code> are valid. The caller regains the parent on either ordinary exit. Earlier completed edits stay committed. A nested split may lend one child while a shared view of its sibling remains live. It must refuse overlapping mutable access at check time. <a href="examples/storage-nested-split.vive">Nested caller</a> · <a href="examples/storage-nested-live-view.vive">Read across a nested sibling split</a> · <a href="../Vive/Values/ExclusiveSliceBounds.lean">Checked span arithmetic</a></p>
+<p>A callback may pass one child or two distinct children to a statically bound method. Each selected implementation borrows precisely the ranges named in the call and returns those children to its caller on both ordinary exits. The same child cannot fill both arguments. A method cannot acquire the backing buffer by declaring a buffer parameter in place of a child. <a href="examples/storage-bound-child.vive">Checked single-child binding</a> · <a href="../bench/slice-chunks/mutable/pair-binding.vive">Distinct siblings</a> · <a href="examples/storage-chunk-resident-edit.vive">Resident edits inside two bound chunk visits</a></p>
 <p>The callback can read a child's length with <code>slice.len</code> and exchange a live replacement for one initialized element with <code>slice.exchange</code>. Success transfers the displaced value back to the replacement slot. An out-of-range exchange refuses and retains the incoming replacement. Prior exchanges, including exchanges in the other child, stay committed. The caller regains its single root on either ordinary exit. Ordinary slots follow their declared exit dispositions and carry their resulting values. A <code>val name:word</code> formal uses a private word copy, so mutating that copy leaves the caller's word intact on either exit. <a href="../bench/typed-slice-loans/lexical/replace_child.vive">Element exchange</a> · <a href="../bench/typed-slice-loans/exclusive/value-input.vive">Copied word</a> · <a href="examples/storage-lexical-split.vive">Partial refusal</a></p>
+<p>A checked callback can edit an initialized resident through <code>edit.call handler child index state ...</code>. The index counts from the child's start. An index outside the child takes the refusal edge before calling the handler. The handler is an ordinary checked procedure. Its first live parameter has the child's element type. That parameter and each supplied state parameter MUST stay live on both ordinary exits. On either exit, the child again owns the value the handler left in the selected slot. A refusal can therefore preserve changes made by that handler as well as earlier completed edits. The bounds check also applies to an empty child. A caller may retain a shared view of one checked child while editing the other. A read of the destination child or the whole backing excludes the edit. <a href="examples/storage-resident-edit.vive">Both exits and a child-relative bound</a> · <a href="../std/slice_edit.vive">Scoped slice operations</a> · <a href="../Vive/Values/ExclusiveSliceBounds.lean">Resident restoration proof</a></p>
 <p>Inside the callback, <code>slice.view dst child</code> opens a shared <code>slice&lt;T&gt;</code> over exactly that child's initialized range. Index zero is the start of the child. An empty child produces a zero-length view. The operation uses the ordinary success and refusal edges of <code>slice.open</code>. A successful open fills <code>dst</code>. A refused open leaves it vacant. The callback may pass the shared slice to an ordinary synchronous helper.</p>
-<p>The view and any references derived from it borrow the split buffer. End those loans before an operation that needs exclusive access to the buffer, including a swap through either child. Reading a sibling’s saved length keeps the buffer untouched. A view of the hidden backing cannot be returned from the scoped callback using <code>slice&lt;T&gt;@child</code>. <a href="examples/storage-mutable-child-view.vive">Read the right child, then swap</a> · <a href="examples/storage-live-sibling-view.vive">Write through a sibling with a live view</a> · <a href="../bench/slice-bound-sort/rejected/escape-view.vive">Returned view</a></p>
+<p>The view and its derived references keep the split buffer live. A checked worker may edit, swap, reverse or split only children disjoint from that read. Access to the same child or to the whole buffer requires the read to end. At a control-flow join, an ambiguous read continues to protect the backing. Reading a child’s saved length leaves resident values untouched. A view of the hidden backing cannot be returned from the scoped callback using <code>slice&lt;T&gt;@child</code>. <a href="examples/storage-mutable-child-view.vive">Read the right child, then swap</a> · <a href="examples/storage-live-sibling-view.vive">Write through a sibling with a live view</a> · <a href="../bench/slice-bound-sort/rejected/escape-view.vive">Returned view</a></p>
+<p>A storage caller can lend two nonadjacent ranges of the same buffer or existing child with <code>ranges.call callback parent a b c d tail...</code>. The callee takes two leading mutable children and keeps both on either exit. Its first child denotes <code>[a,b)</code> and its second child denotes <code>[c,d)</code>, each relative to <code>parent</code>. Before entry the compiler checks <code>a ≤ b ≤ len(parent)</code>, <code>c ≤ d ≤ len(parent)</code> and either <code>b ≤ c</code> or <code>d ≤ a</code>. The callback receives its children in request order. Invalid or overlapping requests refuse before a visitor can touch either range. Empty ranges at either edge are valid. An empty range inside a nonempty neighbor overlaps it.</p>
+<p>Once admitted, both children use the same checked operations and sibling-loan rules as a split. The caller regains its parent on success and ordinary refusal, including any edits the visitor completed. <a href="../examples/checked-range-pairs/words.vive">Whole-buffer and interior-child example</a> · <a href="../examples/checked-range-pairs/borrowed-sibling.vive">Sibling read</a></p>
 <p><code>slice.swap child i j</code> exchanges two complete residents of the same mutable child. Both indices count from that child's start and must be below its length. An out-of-range index refuses before either resident moves. Equal valid indices leave the child unchanged. Success preserves the backing, capacity and all residents outside the child. It also preserves the identity and disposal duty of each exchanged value. The library uses this operation to reverse a child without taking ownership of its sibling. <a href="../bench/typed-slice-loans/lexical/swaps.vive">Swapping and reversing children</a> · <a href="../Vive/Values/ExclusiveSliceBounds.lean">Reference machine proof</a></p>
 <p>An ordinary <code>call</code> inside the callback can forward one live child to a one-child procedure or the two distinct live children to a two-child procedure. The order of the two actuals determines their roles, including when a helper reverses them. An independently forwarded sibling remains live in its calling frame. Passing the same child twice, supplying the parked root again as an ordinary owner, moving a child into a local or returning it as a new value MUST refuse. A child formal cannot be a foreign procedure's entry. Authored calls retain their original module visibility, and generated exchange workers and split wrappers are private. The checked declaration query exposes the authored child roles. These rules cover synchronous storage calls. <a href="../bench/typed-slice-loans/lexical/repeated_child.vive">Repeated-child refusal</a> · <a href="../bench/typed-slice-loans/lexical/wrong_root.vive">Parked-root refusal</a> · <a href="examples/storage-lexical-split-escape.vive">Escaping-child refusal</a> · <a href="../bench/typed-split/machine/README.md">Reference-machine proof and its premises</a> · <a href="../../docs/spec/results/core-lexical-split.json">Compiler source and conformance</a></p>
 <p><a id="vc-006"></a></p>
@@ -353,6 +366,8 @@ disposer, host authority or native correctness theorem.</p>
 bind compare_by&lt;Ascending,word&gt; rank
 </code></pre>
 <p>The implementation must match the substituted argument types, entry occupancy, occupancy on both ordinary exits, by-value inputs and returned borrow origins. Formal names may differ. Binding the same method and type tuple twice is an error. A generic caller can leave the implementation open. Every reachable call from a concrete procedure must resolve, including through a generic helper. Normal <code>call</code> inference selects the tuple from the arguments whenever it can. Native code calls the selected procedure directly. Reference evaluation selects the same implementation. Resource and worker checks follow the concrete target’s effects, including through generic calls.</p>
+<p>An ordinary generic procedure can also use <code>bind</code>. Only its defining module may supply a specialization, and the concrete implementation must belong to that module. The complete tuple may contain built-in types. For example, <code>bind score&lt;word&gt; word_score</code> selects <code>word_score</code> when <code>score&lt;K&gt;</code> is instantiated with <code>word</code>. Every other permitted tuple executes the generic body. The same signature, ownership and duplicate-binding rules apply. The declaration query presents the ordinary generic signature to callers. The implementation may produce different values or refuse on different inputs. The library author is responsible for behavioral promises such as sort stability. <a href="../bench/static-methods/default_client.vive">Library and client</a></p>
+<p>A method may declare one or two leading live <code>mutslice&lt;T&gt;</code> formals. Its concrete implementation MUST declare the corresponding mutable children and preserve them on both ordinary exits. A valid binding can call other checked child procedures and use child-relative edits. Calls through different nominal policies may select private procedures with the same name in different modules. The declaration query reports the authored child types and the concrete policy tuples. <a href="../std/slice_chunks_mut.vive">Mutable chunk policy</a> · <a href="examples/storage-bound-child.vive">Two private implementations</a></p>
 <p>A declaration query reports <code>methodBindings</code> for a visible method. Each entry contains its concrete type tuple. The binding grants callers access to the method while the implementation keeps its declared visibility. The library’s <a href="../std/slice_order_by.vive">slice ordering operation</a> uses this facility to compare borrowed residents with a caller-owned policy. A successful comparator returns the <a href="../std/ordering.vive">Ordering</a> type defined in the standard library. Its only values are less, equal and greater. Use <code>order_refs</code> for structural order, <code>order_words</code> for unsigned words, or the three named constructors. <code>order_code</code> consumes the result and returns 0, 1 or 2 respectively. External modules cannot pack an arbitrary word into an Ordering. A comparator’s ordinary refusal leaves the sorted-result slot vacant.</p>
 <p>The <a href="../std/slice_stable_by.vive">cached-key slice helpers</a> bind <code>cache_key&lt;P,T,K:ord&gt;</code>. Projection runs at most once per resident; a child of length zero or one requires none. <code>slice_sort_by_cached_key</code> uses normally disposable keys. <code>slice_sort_by_cached_key_with_settlement</code> instead binds <code>settle_cached_key&lt;P,K:ord&gt;</code> to a procedure that consumes its key on both ordinary exits. It settles every acquired key even if one settlement refuses. Both variants finish key disposal or settlement before the first resident moves. Projection, scratch-allocation and settlement refusal preserve the original child and encounter order. These are ordinary library calls under the existing static binding, borrow and outcome rules. The key needs borrowed ordering, without a structural-key requirement. <a href="../bench/slice-bound-sort/README.md">Independent Rust, ownership and allocation checks</a></p>
 <p>Procedure names must be unique within their defining module. Public procedure names must also be unique across the linked program. A call or byte-map mapper first resolves to a declaration in the calling module and otherwise to a public declaration. Independent modules may reuse the same private procedure name, including for generic helpers, tables and trusted foreign leaves. Native export of a foreign leaf requires authorization for its declaring module and uses its declared C symbol. <a href="../bench/foreign/private_names.py">Cross-module checks</a></p>
@@ -379,7 +394,7 @@ end
 <p>Use an explicit failure label when a refusal needs cleanup, recovery or another result. The <a href="../bench/value-syntax/README.md">executable propagation fixture</a> covers retained and consumed owners, rejected exits and fault unwinding.</p>
 <p>Typed word operands accept decimal or <code>0x</code>/<code>0X</code> hexadecimal literals below <code>2^64</code>. Hexadecimal literals require at least one digit and do not permit underscores. This does not extend the separate ordinary System operand or exit grammar.</p>
 <p>A typed call may pass such a word literal to a live, certified read-only <code>word</code> parameter. The same live <code>word</code>, <code>f32</code> or <code>f64</code> slot may fill multiple parameters when every receiving position is certified read-only. This applies alongside byte-window arguments and introduces no floating literal or implicit conversion. Outputs, owners, spans and typed references keep their existing rules.</p>
-<p>The checker inspects the resolved Vive callee and every formal reached by forwarding a selected scalar. Each receiving formal in an ordinary Vive body must be a live scalar. Every checked instruction must preserve its value and occupancy on both ordinary returns; a selected formal cannot occupy a byte-window descriptor position. Mutually recursive helpers may qualify when the complete reached set satisfies these conditions. Moving, dropping or writing the selected scalar, including a write that restores its initial value, prevents certification. A forwarding path may terminate at a trusted foreign leaf only when every selected occurrence is a by-value <code>word</code> retained on both ordinary exits. A consumed word or a floating formal does not qualify for this foreign rule. This preserves the original declaring-module grant; an ordinary forwarding helper grants no new authority.</p>
+<p>The checker inspects the resolved Vive callee and every formal reached by forwarding a selected scalar. Joined dispatch chooses whether the workers start. It preserves every caller slot at that step. The checker follows both worker calls separately, so a worker that writes a selected scalar prevents that position from qualifying as read-only. Each receiving formal in an ordinary Vive body must be a live scalar. Every checked instruction must preserve its value and occupancy on both ordinary returns; a selected formal cannot occupy a byte-window descriptor position. Mutually recursive helpers may qualify when the complete reached set satisfies these conditions. Moving, dropping or writing the selected scalar, including a write that restores its initial value, prevents certification. A forwarding path may terminate at a trusted foreign leaf only when every selected occurrence is a by-value <code>word</code> retained on both ordinary exits. A consumed word or a floating formal does not qualify for this foreign rule. This preserves the original declaring-module grant; an ordinary forwarding helper grants no new authority.</p>
 <p>For this certificate, shared <code>ref.field</code> and <code>ref.word</code> reads write only their destination slot. Borrowed <code>ref.eq</code> and <code>ref.cmp</code> conservatively include both operands and the result in their write footprint. An unrelated literal or repeated scalar input may therefore qualify across those operations when its complete checked forwarding closure preserves the selected slot on both ordinary exits. This grants no repeated-reference argument or foreign purity. The <a href="../bench/scalar-inputs/borrowed.vive">borrowed-read fixture</a> admits repeated and literal inputs; its <a href="examples/scalar-borrowed-write-refusal.vive">refusal-edge write control</a> rejects a write to the selected scalar on the refusal edge.</p>
 <p>The checked footprint of <code>pack</code> and <code>unpack</code> includes the record slot and every field slot. A literal or repeated scalar input outside that footprint can remain certified across those operations and their checked forwarding closure. Moving or writing the selected scalar still prevents certification. Record movement grants no repeated-reference admission or whole-procedure purity. The <a href="../bench/scalar-inputs/inputs.vive">record-input fixture</a> and <a href="../bench/scalar-inputs/check.py">writeback controls</a> exercise this admission boundary.</p>
 <p>At a direct trusted C leaf, a literal or repeated input is instead admitted when each selected formal is a live <code>word</code> retained on both ordinary exits. The word is passed by value; a word consumed on either exit still needs a distinct named caller slot. This same leaf condition may close an otherwise certified ordinary forwarding path; it neither substitutes for checking the intervening Vive bodies nor grants foreign authority. This scalar-input rule requires a live word retained on both exits and the leaf’s own declaring-module grant. The separate descriptor-transfer form is specified under <a href="#vc-013">VC-013</a>. <a href="../bench/scalar-inputs/foreign.vive">Direct-call example</a></p>
@@ -397,7 +412,7 @@ end
 <p><code>fp.sqrt dst src</code> takes one <code>f32</code> or <code>f64</code> value and writes a result of the same precision. Positive finite inputs round once to the nearest value, ties to even. Square root preserves both signs of zero and positive infinity. A negative nonzero input or a NaN yields a quiet NaN under the existing arithmetic observation rule. A precision mismatch fails source admission. <a href="examples/sqrt-zero.vive">Signed-zero fixture</a> · <a href="examples/sqrt-mixed.vive">Mixed-precision rejection</a></p>
 <p>The ordinary library helper <a href="../std/int_float.vive"><code>i64_to_f64</code></a> interprets all 64 input bits as a two's-complement signed integer and produces binary64 rounded to nearest, ties to even. It maps integer zero to positive zero and handles <code>INT64_MIN</code> through its modular magnitude. A narrower signed encoding must first be sign-extended to 64 bits. The helper uses existing word and floating operations; <code>fp.of_word</code> remains unsigned, with no new opcode or Surface numeric default. The <a href="../bench/ieee/signed64/bits.vive">signed-bit fixture</a> and <a href="../bench/ieee/signed64/check.py">independent conversion oracle</a> retain separate admission and execution evidence.</p>
 <p>These operations run in the ordinary typed procedure graph with the existing custody, loan, call and refusal rules. <code>ScalarStep.frame</code> preserves memory and non-destination slots, and <code>ScalarStep.bitOnly</code> relates a bit-only step to the ordinary reference machine. These are model results, not a proof of emitted C, hardware arithmetic or floating-environment refinement. Native admission is described in VC-013.</p>
-<p><code>divmod quotient remainder dividend divisor else failed</code> computes unsigned word division and remainder together. The two destinations must differ and can be live or vacant word slots. Both inputs are read before either result is written, so a destination may reuse an input slot. A zero divisor takes the failure edge with both destinations unchanged. Read loans permit a word as input but prevent overwriting it as a result. The explicit two-edge form is <code>divmod q r a b -&gt; done failed</code>.</p>
+<p><code>divmod quotient remainder dividend divisor else failed</code> computes unsigned word division and remainder together. The two destinations must differ and can be live or vacant word slots. Both inputs are read before either result is written, so a destination may reuse an input slot. A zero divisor takes the failure edge with both destinations unchanged. For a nonzero literal divisor, slot checking follows only the success edge. The refusal spelling is still required, and a named target must resolve. Read loans permit a word as input but prevent overwriting it as a result. The explicit two-edge form is <code>divmod q r a b -&gt; done failed</code>.</p>
 <p><code>sext dst value width</code> interprets the low <code>width</code> bits as a two's-complement integer and sign-extends it to a 64-bit word. <code>sar dst value count width</code> shifts that signed value right by <code>count % width</code>, rounding toward negative infinity, and returns its 64-bit encoding. The width must be the literal <code>8</code>, <code>16</code>, <code>32</code> or <code>64</code>; values and counts may be word registers or literals. Operands are read before an aliased destination is assigned. These operations belong to typed storage and do not change the ordinary System word operations or choose a Surface numeric default.</p>
 <pre><code class="language-ebnf">storage-type = &quot;word&quot; | &quot;owner&quot; | &quot;span&quot; | &quot;bytes&quot; | &quot;mutbytes&quot;
              | NAME, [ &quot;&lt;&quot;, storage-type, { &quot;,&quot;, storage-type }, &quot;&gt;&quot; ]
@@ -424,7 +439,7 @@ storage-directive = &quot;locals&quot;, TYPED-SLOTS, NL
                   | &quot;tabulate&quot;, ( &quot;u8&quot; | &quot;u16&quot; | &quot;u32&quot; | &quot;u64&quot; ), NAT, NL ;
 table-width = &quot;u8&quot; | &quot;u16&quot; | &quot;u32&quot; | &quot;u64&quot; ;
 table-row = table-entry, { table-entry }, NL ;
-table-entry = WORD-LITERAL | BE-QUOTED-BYTES ;
+table-entry = WORD-LITERAL | BE-QUOTED-BYTES | QUOTED-BYTES ;
 storage-table = [ &quot;private&quot; ], &quot;table&quot;, NAME, table-width, NL,
                 { table-row }, &quot;end&quot;, NL ;
 byte-layout = &quot;u8&quot; | &quot;u16le&quot; | &quot;u16be&quot; | &quot;u24le&quot; | &quot;u24be&quot;
@@ -474,7 +489,7 @@ storage-edges = &quot;else&quot;, NAME | &quot;-&gt;&quot;, NAME, NAME | &quot;?
 </tr>
 <tr>
 <td>Sparse owned slots</td>
-<td><code>slots.init</code>, <code>slots.reserve</code>, <code>slots.len</code>, <code>slots.capacity</code>, <code>slots.find</code>, <code>slots.mask</code>, <code>slots.has</code>, <code>slots.put</code>, <code>slots.take</code>, <code>slots.move</code>, <code>slots.move_within</code>, <code>slots.release_empty</code></td>
+<td><code>slots.init</code>, <code>slots.reserve</code>, <code>slots.len</code>, <code>slots.capacity</code>, <code>slots.find</code>, <code>slots.mask</code>, <code>slots.has</code>, <code>slots.put</code>, <code>slots.take</code>, <code>slots.move</code>, <code>slots.move_within</code>, <code>slots.rotate</code>, <code>slots.release_empty</code></td>
 </tr>
 <tr>
 <td>Scoped access</td>
@@ -502,6 +517,12 @@ storage-edges = &quot;else&quot;, NAME | &quot;-&gt;&quot;, NAME, NAME | &quot;?
 <p><a id="scalar-buffer-copy-from"></a></p>
 <h4 id="copying-from-a-disjoint-scalar-slice">Copying from a disjoint scalar slice</h4>
 <p><code>buffer.copy_from_slice dst first stop src</code> replaces the initialized interval <code>[first,stop)</code> with the complete contents of a disjoint, immutable slice of the same scalar type. It accepts words, f32 and f64. The interval must be in bounds and its length must equal the source length, including for an empty source. Success preserves the source, exterior elements, length, capacity and backing allocation. A refused copy makes no writes. Floating-point payloads are copied bit for bit. A source view of the destination keeps it borrowed, which prevents the exclusive access required by the copy.</p>
+<p><a id="shared-word-slice-equality"></a></p>
+<h4 id="comparing-two-shared-word-slices">Comparing two shared word slices</h4>
+<p><code>slice.eq_words out left right</code> reads two <code>slice&lt;word&gt;</code> descriptors and writes one word to a vacant output. It returns 1 if their lengths and every corresponding word agree, otherwise 0. Two empty slices compare equal. The views may overlap or refer to the same buffer. The operation preserves both input loans, their backing storage and allocator state. Subsequent mutation of either borrowed owner still requires its loan to end. The native renderer compares only initialized words and skips the memory read for an empty comparison. <a href="../bench/utf8-mutate/word_equal.vive">Nested shared and independent views</a></p>
+<p><a id="packed-word-byte-windows"></a></p>
+<h4 id="reading-logical-bytes-of-initialized-words">Reading logical bytes of initialized words</h4>
+<p>The <code>WordByteWindow</code> library record is anchored to an exact shared <code>slice&lt;word&gt;</code>. Construction checks the logical byte length against its initialized words, then checks the requested start and count against that logical length. A child window narrows the range and retains the same source, including when empty. A read beyond the child takes the ordinary failure exit even if neighboring bytes are initialized. The first byte of a word occupies its most significant bits. Only complete words wholly inside the window can be lent as a typed slice. Prefix, byte and eight-byte reads, and forward or reverse byte search use the existing typed storage and anchored-record rules. A two-byte search returns the first or last neighboring pair wholly inside the window, even when it crosses a word boundary. <a href="examples/packed-word-window.vive">Runnable nested window</a> · <a href="../bench/utf8-mutate/README.md">Rust and Reference checks</a></p>
 <p><a id="scalar-buffer-slice-append"></a></p>
 <h4 id="appending-a-borrowed-scalar-slice">Appending a borrowed scalar slice</h4>
 <p><code>buffer.extend_from_slice dst src</code> appends the complete immutable <code>slice&lt;T&gt;</code> to the live prefix of an exclusive <code>buffer&lt;T&gt;</code> when its spare capacity suffices. Both operands must have the same scalar element type (<code>word</code>, <code>f32</code> or <code>f64</code>). Success copies the original bits in order, including floating-point payloads. A short destination refuses with its complete original contents. Neither outcome allocates or changes the source. A view of the destination keeps its root borrowed, so the checker rejects that destination even for an empty view. Owned elements and records use the library's element-wise cloning or transfer operations. <a href="examples/storage-scalar-slice-append.vive">Executable example</a> · <a href="examples/storage-slice-append-alias.vive">Borrowed-root refusal</a> · <a href="../Vive/Values/Reference/Primitive.lean">Reference frame theorem</a> · <a href="../bench/slice-join/bulk/check.py">Scalar and loan probes</a></p>
@@ -510,6 +531,7 @@ storage-edges = &quot;else&quot;, NAME | &quot;-&gt;&quot;, NAME, NAME | &quot;?
 <p>The ordinary native buffer uses its contraction allocator. The owning Rust-host buffer allocates with the element alignment, transfers the initialized descriptors, then deallocates the old layout. The host provider supplies the layout and allocator behavior. <a href="../bench/buffer-shrink/README.md">Reference rules and physical host fixtures</a> · <a href="../../docs/spec/results/core-buffer-contraction.json">Contraction observations</a></p>
 <p><code>slots.find dst cells start limit</code> reads live sparse storage or its shared view. It returns the first occupied index at least <code>start</code> and below both <code>limit</code> and capacity, or the original <code>limit</code> if there is no such index. Empty, reversed and wholly out-of-capacity intervals therefore return <code>limit</code>. It takes the ordinary success continuation, preserves storage and its residents, and borrows or moves no element. Both word bounds are read before writing <code>dst</code>, which may reuse either bound's slot; obtaining a resident still requires <code>slots.borrow</code>. <code>IndexedBuffer.findOccupied_spec</code> proves the reference first-hit and preceding-vacancy property. The <a href="../bench/slot-search/README.md">reference and native checks</a> retain their separate source and execution scope.</p>
 <p><code>slots.move_within cells first stop dest</code> moves the occupied range <code>[first, stop)</code> into the same exclusive sparse backing at <code>dest</code>. Both ranges must fit in the capacity. Every source cell must be occupied, and every destination outside the source range must be vacant. Overlap uses the original source order. Cells vacated by the move become empty. Empty ranges at valid positions succeed. An identity move still requires occupied source cells. Success preserves every resident, the resident count, capacity and allocation. Refusal preserves all cells and the allocation. A live resident loan excludes this operation. <a href="examples/storage-sparse-move.vive">Executable example</a></p>
+<p><code>slots.rotate cells first cut stop</code> exchanges the adjacent occupied runs <code>[first, cut)</code> and <code>[cut, stop)</code> in their original internal order. It requires exclusive sparse storage and <code>first ≤ cut ≤ stop ≤ capacity</code>. Every position in the combined range must be occupied, including when one run is empty. A vacant cell or invalid bound takes the ordinary refusal edge before any write. Success preserves occupancy, capacity, all original residents and every position outside the range. The Reference operation preserves allocator memory on both exits. A valid empty interval succeeds. <a href="examples/storage-sparse-rotate.vive">Runnable rotation and refusal</a> · <a href="../bench/deque-contiguous/Rotate.lean">Reference frame and permutation</a></p>
 <p><a id="scalar-buffer-extend"></a></p>
 <h4 id="appending-an-original-scalar-range">Appending an original scalar range</h4>
 <p><code>buffer.extend_within buf first stop</code> appends the original elements in <code>[first, stop)</code> to the end of an exclusively held <code>buffer&lt;word&gt;</code>, <code>buffer&lt;f32&gt;</code>, or <code>buffer&lt;f64&gt;</code>. Both bounds count elements. The operation succeeds if <code>first ≤ stop ≤ length</code> and <code>stop − first ≤ capacity − length</code>. The source lies entirely in the initialized prefix, and the destination lies in the reserved tail. Success preserves the original prefix, capacity and backing, copies every source bit, and increases length by the copied count. An empty range at the end succeeds, including on a zero-capacity buffer.</p>
@@ -527,7 +549,7 @@ storage-edges = &quot;else&quot;, NAME | &quot;-&gt;&quot;, NAME, NAME | &quot;?
 <p>The ordinary <code>vector_remove</code> procedure opens at the checked selected position, transfers that element through <code>compact.next</code>, and finishes with <code>compact_finish</code>. The returned owner remains the caller's responsibility. This is library source, not a compiler replacement for a container algorithm; nested owner order and backing behavior retain their <a href="../../docs/spec/results/core-positioned-placement.json">separate component qualification</a>.</p>
 <p><code>slots.len</code>, <code>slots.capacity</code> and <code>slots.has</code> accept either <code>slots&lt;T&gt;</code> or <code>ref&lt;slots&lt;T&gt;&gt;</code>. These observations preserve the storage and its residents and may run while read references are live. They do not permit mutation, movement or release of borrowed storage. The deque and linked-list getters return read references to the original resident slots; those references remain tied to their collection or cursor view.</p>
 <p>After successful <code>slots.init cells N ?</code> with literal <code>N</code>, a checker certificate can establish that every cell in the fresh suffix is vacant. A <code>slots.put cells I item ?</code> with a literal index in that suffix then has only a successful checked outcome; subsequent certified puts may use strictly higher indices. Allocation refusal still returns the original owners. Incoming paths must agree on the fact, and a call or unsupported table change discards it. This admits ordinary resource constructors without inserting cleanup or a special constructor opcode. Both reference and native execution retain the individual init/put instructions. <a href="../bench/resource/fresh-suffix.vive">Maintained source and refusal cases</a></p>
-<p><code>drop</code> requires an implicit disposer. Ordinary disposable records release fields in reverse declaration order, and buffers release initialized elements from the end. A resource, or a record/container recursively containing one, has no implicit disposer. An opaque host value gains its disposer only through the matching host grant. A defining module can expose checked transitions that unpack and settle its resource. Disposal requirements propagate through generic calls and all reachable fault-unwind sites, including owned values retained in suspended callers. An admitted explicit fault disposes the applicable live values and stops; a scalar native export returns false without publishing its result. This is not cleanup or protocol-completion assurance for arbitrary foreign traps.</p>
+<p><code>drop</code> requires an implicit disposer. Ordinary disposable records release fields in reverse declaration order, and buffers release initialized elements from the end. A resource, or a record/container recursively containing one, has no implicit disposer. An opaque host value gains its disposer only through the matching host grant. A defining module can expose checked transitions that unpack and settle its resource. Disposal requirements propagate through generic calls and all reachable fault-unwind sites, including owned values retained in suspended callers. After an enabled disposal check and its restriction inference succeed, Lean proves that the declared type at a selected reachable drop, or at a caller slot retained in the recorded unwind inventory outside the transfer list, has a defined <code>dropParams</code> dependency summary. Generic parameters can remain open. Grounding them, reducing the classifier in Lean and executing provider cleanup are separate steps. An admitted explicit fault disposes the applicable live values and stops; a scalar native export returns false without publishing its result. This is not cleanup or protocol-completion assurance for arbitrary foreign traps.</p>
 <p>Words, owned word arrays by contents, and ordinary records recursively composed of admitted key types satisfy the built-in key contract. Resources, opaque host values, borrowed views/references and buffers/sparse storage do not. <code>value.cmp</code> returns 0, 1 or 2 for less, equal or greater: unsigned words, lexicographic owned word sequences and records in declaration order. Equality, hashing and ordering observe contents even for key-admitted private ordinary records. Privacy controls representation access, not confidentiality against these key operations. The deterministic hash is not a keyed hostile-input hashing guarantee; there is no user-defined equality/comparator hook.</p>
 <p>A field marked <code>order</code> participates in shared lexicographic comparison in declaration order. A record or resource with marked fields admits <code>ref.cmp</code> when each selected field admits borrowed ordering. Unselected fields can contain an unsettled resource. For example, <code>record Job&lt;K,V&gt; value:V order rank:K</code> compares only <code>rank</code>. A structural key satisfies <code>T:ord</code>. Explicit ordering alone does not grant hashing, structural equality, owned <code>value.cmp</code>, a disposer, or public access to a private field. The derived comparison must pass the existing non-faulting check. <a href="../bench/borrowed-order/priority.vive">Priority and custody example</a></p>
 <p>Key operations derive ordinary checked Vive procedures before interpretation/native emission. Record traversal uses the resolved concrete layout; word/owner algorithms, seed and finalizer come from <code>std/structural_keys.vive</code>. Normal returns restore owned fields, including both equality outcomes; an explicit fault follows disposal instead. <code>ref.hash</code>, <code>ref.eq</code> and <code>ref.cmp</code> read referenced keys without moving them, and their derived expansions must be non-faulting. Referenced hashing uses the same owner-length, word and record-field stream, seed and finalizer as owning hashing. A library can project and compare the key of an entry with an unsettled payload without making that payload a key or disposable. The interpreter charges the derived instructions, including traversal. Lake tracks the embedded library text. None of this is a derivation-pass or native correctness theorem.</p>
@@ -554,8 +576,11 @@ storage-edges = &quot;else&quot;, NAME | &quot;-&gt;&quot;, NAME, NAME | &quot;?
 <p>The common graph language implements structured binary forks with checked partitions and join. It does not expose Surface's proposed general observation collections or capture inference. The task/callback models distinguish job custody, observation and terminal results; their named APIs and policies remain separate unless connected to the common machine.</p>
 <p>A frontend must not lower a linear result into an abandonable word merely because both have a compact representation. Unsupported escape, unobserved-result recovery or task mobility needs an agreed rule before emission.</p>
 <h4 id="joined-workers-in-typed-storage">Joined workers in typed storage</h4>
-<p>A storage procedure can write <code>parallel left args | right args -&gt; both left_only right_only neither unstarted</code>. Each arm names a procedure. A worker may be defined in Vive or supplied by a foreign declaration with the concurrent-call contract in VC-013. The checker applies each procedure’s existing argument types, ownership rules and two exit summaries. The combined lists of whole caller slots must be disjoint, including repeated slots within one arm. Each of the first four labels receives the precise combination of successful and refused worker outcomes. The fifth label receives the incoming state if dispatch cannot start. <a href="examples/storage-parallel.vive">Runnable example</a> · <a href="examples/storage-parallel-overlap.vive">Overlapping captures are rejected</a> · <a href="../../docs/spec/results/core-joined-workers.json">Native worker observations</a></p>
-<p>At dispatch, a mobile value’s full custody belongs to its worker. Words, floating scalars and primitive owners can move, as can buffers and indexed storage of mobile elements. A public structural record can move when its actual fields can move. A mandatory resource or private record also requires an explicit <code>mobile</code> declaration from its defining module. Opaque host owners, borrowed or anchored views, paired fields and nonmobile runtime fields are excluded. A phantom argument with no runtime field contributes no transfer obligation. Generic workers and private transports propagate only the type arguments they require, including through mutually recursive calls. A thread-affine value may be created, used and settled entirely within one worker. <a href="../bench/concurrency/mobile-buffer/admission.py">Mobile and affine controls</a></p>
+<p>A storage procedure can write <code>parallel left args | right args -&gt; both left_only right_only neither unstarted</code>. Each arm names a procedure. A worker may be defined in Vive or supplied by a foreign declaration with the concurrent-call contract in VC-013. The checker applies each procedure’s existing argument types, ownership rules and two exit summaries. Slots that transfer custody must occur only once across both arms. A certified read-only scalar may be repeated, and a word literal may supply a certified input. Each of the first four labels receives the precise combination of successful and refused worker outcomes. The fifth label receives the incoming state if dispatch cannot start. <a href="examples/storage-parallel.vive">Runnable example</a> · <a href="examples/storage-parallel-overlap.vive">Overlapping captures are rejected</a> · <a href="../../docs/spec/results/core-joined-workers.json">Native worker observations</a></p>
+<p>At dispatch, a mobile value’s full custody belongs to its worker. Words, floating scalars and primitive owners can move, as can buffers and indexed storage of mobile elements. A public structural record can move when its actual fields can move. A mandatory resource or private record also requires an explicit <code>mobile</code> declaration from its defining module. Those custody transfers exclude opaque host owners, borrowed or anchored views, paired fields and nonmobile runtime fields. A phantom argument with no runtime field contributes no transfer obligation. Generic workers and private transports propagate only the type arguments they require, including through mutually recursive calls. A thread-affine value may be created, used and settled entirely within one worker. <a href="../bench/concurrency/mobile-buffer/admission.py">Mobile and affine controls</a></p>
+<p>A worker may borrow a live view parameter of the enclosing procedure until both workers join. This includes <code>span</code>, <code>bytes</code>, <code>mutbytes</code>, and a shared <code>ref&lt;T&gt;</code> or <code>slice&lt;T&gt;</code> when <code>T</code> is <code>word</code>, <code>f32</code>, or <code>f64</code>. Each descriptor occupies a distinct actual slot across the two arms. A word span is read-only. Two readers may overlap, including two word spans over one owner. Every mutable byte range must be disjoint from the other arm’s accesses. The host entry checks word spans in bytes when comparing their extents. The enclosing frame keeps the backing alive until the join. An ordinary call can check byte windows before dispatch or lend a mutable input to a read-only byte formal. It can also lend overlapping views of a local vector to a helper whose inputs remain live through the join. The checker keeps the backing borrowed and excludes direct local captures and typed views of resources. <a href="../bench/concurrency/joined-bytes/fill.vive">Joined byte and word views</a> · <a href="../bench/concurrency/joined-scalar-views/vector.vive">A vector slice and a reference to the same element</a></p>
+<p>A generic worker helper can borrow incoming <code>ref&lt;T&gt;</code> and <code>slice&lt;T&gt;</code> parameters. Core infers that <code>T</code> must be a shared scalar element and propagates that requirement through ordinary calls, including mutually recursive calls. Every required shared-element binding that reaches the join must use <code>word</code>, <code>f32</code>, or <code>f64</code>. The join adds a scalar requirement only for an element parameter it uses. Moving an owned value and borrowing a view impose separate requirements. A mobile resource can move without qualifying as a shared scalar element. In the vector example, <code>T:key</code> supplies value equality. The join supplies the scalar requirement. </p>
+<p>Given a successful solver result, Lean proves that a scalar demand grounded at a declared direct use remains required along any finite recorded path forwarding declared parameters, including paths that revisit a procedure. An accepted concrete binding into that path is exactly a word or an IEEE scalar. Once graph construction succeeds, one pass plus twice the total number of declared type parameters suffices for inference across all procedures. Lean proves that the checker reaches a fixed point or returns the error from the first failing pass. Inference succeeds exactly when some assignment of mobility and sharing requirements satisfies the recorded calls. The inferred requirements are contained in every such assignment, so a recursive cycle leaves an otherwise unused type parameter unconstrained. Source elaboration and native refinement have separate evidence. <a href="../Vive/Values/Parallel.lean">Checked call-graph rule</a> · <a href="../bench/concurrency/joined-scalar-views/vector.vive">Generic vector readers</a></p>
 <p>A worker may take either ordinary exit. A worker that can reach a fault or a foreign leaf lacking the concurrent-call contract is rejected. The reference machine can follow each worker in order or select the untouched launch-refusal edge with its dispatch policy. Native emission starts the left worker on a pthread, runs the right in the caller, joins the child and then selects the continuation. There is no author-visible job handle that can outlive this operation. <a href="../bench/concurrency/owned-channel/Reference.lean">Worker outcomes and nested dispatch</a></p>
 </section><section class="chapter"><h2 id="cancellation-devices-and-external-completion">Cancellation, devices and external completion</h2>
 <p><a id="vc-009"></a></p>
@@ -859,11 +884,14 @@ end
 </code></pre>
 <p>The emitter checks the exact host entry, declared types and equal success/failure output contexts. Exports are words/booleans only; borrowed values cannot escape. Each physical slot has a stable nonvacant host type. Calls, forks, external branches, allocation, mutation, ownership conversion and retention are excluded. Source-layout loop intervals must be noncrossing and cannot be entered through their interior.</p>
 <p>Generated safe Rust exposes a <code>Host</code> trait and a call-lifetime evaluator. It requires a 64-bit target. Host accessors must implement their declared projections and lifetimes. Rust checking and integration evidence validate specific uses; a separate preservation proof for these host operations remains open. The ordinary System owned-buffer correspondence theorem does not apply to this different rule table.</p>
-<p><code>nativeC export FILE PROCEDURE C_SYMBOL</code> is another boundary. Ordinary System exports undergo <code>BufferExport.check</code> and may copy owned buffers. Typed exports require a public nongeneric entry with live words, read-only word spans or byte views and zero or more vacant word results made live on success. A live <code>span</code> becomes a <code>const uint64_t *</code> and a <code>size_t</code> element count; <code>bytes</code> and <code>mutbytes</code> use byte pointers and byte counts. The C signature takes live inputs in declaration order, followed by one writable <code>uint64_t *</code> for each vacant formal in declaration order. Reordering names in the successful exit does not reorder result pointers. Typed references, owned storage and borrowed results do not cross this entry. It is not a closed executable <code>main</code>.</p>
-<p>An entry with no vacant results returns only C <code>bool</code>, and an empty parameter list is emitted as <code>(void)</code>. Ordinary refusal or fault still returns false; earlier admitted writes to mutable views remain visible. The reference host report can return success with an empty <code>outputs</code> list. The word-only CLI and <code>runWords</code> still require one result.</p>
+<p><code>nativeC export FILE PROCEDURE C_SYMBOL</code> is another boundary. Ordinary System exports undergo <code>BufferExport.check</code> and may copy owned buffers. Typed exports require a public nongeneric entry with live words, read-only word spans or byte views and zero or more vacant word results made live on success. A live <code>span</code> becomes a <code>const uint64_t *</code> and a <code>size_t</code> element count; <code>bytes</code> and <code>mutbytes</code> use byte pointers and byte counts. The default C signature takes live inputs in declaration order, followed by one writable <code>uint64_t *</code> for each vacant formal in declaration order. Reordering names in the successful exit does not reorder result pointers. Typed references, owned storage and borrowed results do not cross this entry. It is not a closed executable <code>main</code>.</p>
+<p>In the default pointer form, an entry with no vacant results returns only C <code>bool</code>, and an empty parameter list is emitted as <code>(void)</code>. Ordinary refusal or fault still returns false; earlier admitted writes to mutable views remain visible. The reference host report can return success with an empty <code>outputs</code> list. The word-only CLI and <code>runWords</code> still require one result.</p>
+<p>A typed export may select <code>--value-root SYMBOL</code> in its current source group. Its C11 return type is <code>struct SYMBOL_result</code>: <code>bool ok</code> followed by one <code>uint64_t</code> for each vacant word formal in declaration order. A member is <code>out_NAME</code> when the source name starts with an ASCII letter or underscore and continues with letters, digits or underscores; otherwise it is <code>outN</code>, using its zero-based result index. C keywords are safe after the <code>out_</code> prefix. An outputless entry has the status field alone.</p>
+<p>Success sets <code>ok</code> and returns the checked word values. Refusal or fault sets <code>ok</code> false and returns zero result words; earlier admitted writes through mutable views remain visible. The existing word/view admission and input range rules apply. <code>export-many</code> emits the matching header and removes its generated value header when the symbol returns to pointer mode. <code>export-local</code> includes the type in its generated unit. This carrier returns no typed reference, borrowed view or owning Core value. The <a href="../bench/host-results/README.md">host result fixture</a> exercises both forms and regeneration.</p>
 <p>Certified Vive scalar forwarding and direct foreign retained-word admission preserve exported formal order, word/view transport, result publication and physical alias rules. A direct trusted C leaf accepts word literals or repeated live words only under the both-exit retention rule in VC-007. Neither admission establishes foreign purity or grants provider authority. The separate host value profiles retain their own requirements.</p>
-<p>An export whose reachable graph performs floating arithmetic or conversion checks the thread's floating controls before any body effect. On supported x86-64/AArch64 targets it requires nearest-even rounding, gradual subnormals and masked exceptions; an unsupported target or incompatible controls refuse before writes. The generated code rejects fast-math compilation and disables implicit contraction; <code>fp.fma</code> remains explicitly fused. The admitted synchronous call owns those controls. Around a trusted foreign callback it saves and restores controls on both normal returns before continuing. On x86-64, admission must refuse incompatible controls even with a pending unmasked exception, without executing a waiting instruction first. Foreign-return restoration masks a pending x87 exception before restoring the saved control word; it does not clear the sticky exception flag. Bit-only graphs need no floating-environment admission. Floating status flags and exact arithmetic NaN payloads have no cross-backend equality guarantee. C rendering, compiler flags, platform control access and the foreign provider remain trusted boundaries. See the <a href="../bench/ieee/boundary.vive">ordinary numeric boundary fixture</a>.</p>
-<p>The caller keeps each word span initialized, readable and alive for the synchronous call. Its descriptor borrows the supplied storage without allocation or copying. Multiple read-only views may overlap; writable byte views and result words must be disjoint from every nonempty span. The wrapper checks representable word-to-byte extents, nonempty word alignment, address ranges and conflicting overlaps before executing the body. An empty span may use a null pointer; the procedure's ordinary bounds/refusal behavior still determines its outcome. Scalar results publish only on success. The <a href="../bench/read-span/README.md#public-word-span-entries">word-span host fixture</a> covers accepted entries, rejected mutation/escaping views and physical boundary checks. This is existing typed C admission, separate from the read-only Rust-host target above.</p>
+<p>An export whose reachable graph performs Core floating arithmetic or numeric conversion checks the thread's floating controls before any body effect. On supported x86-64/AArch64 targets it requires nearest-even rounding, gradual subnormals and masked exceptions; an unsupported target or incompatible controls refuse before writes. The generated code rejects fast-math compilation and disables implicit contraction; <code>fp.fma</code> remains explicitly fused. The admitted synchronous call owns those controls. Around a trusted foreign callback it saves and restores controls on both normal returns before continuing. On x86-64, admission must refuse incompatible controls even with a pending unmasked exception, without executing a waiting instruction first. Foreign-return restoration masks a pending x87 exception before restoring the saved control word; it does not clear the sticky exception flag. Bit-only graphs need no floating-environment admission. Floating status flags and exact arithmetic NaN payloads have no cross-backend equality guarantee. C rendering, compiler flags, platform control access and the foreign provider remain trusted boundaries. See the <a href="../bench/ieee/boundary.vive">ordinary numeric boundary fixture</a>.</p>
+<p>The <a href="../std/README.md"><code>ambient_f32</code> library</a> uses private trusted word-ABI leaves for typed binary32 operations in the caller’s floating environment. Its native use needs the declaring-module grant and <a href="../runtime/ambient_f32.h"><code>ambient_f32.h</code></a> under the existing strict Clang settings. Arithmetic may add sticky flags or trap under host-enabled exceptions. The existing Core-operation admission rule and exported host types still apply.</p>
+<p>The caller keeps each word span initialized, readable and alive for the synchronous call. Its descriptor borrows the supplied storage without allocation or copying. Multiple read-only views may overlap. Writable byte views, and result storage in the pointer form, must be disjoint from every nonempty span. The wrapper checks representable word-to-byte extents, nonempty word alignment, address ranges and conflicting overlaps before executing the body. An empty span may use a null pointer; the procedure's ordinary bounds/refusal behavior still determines its outcome. Scalar results publish only on success. The <a href="../bench/read-span/README.md#public-word-span-entries">word-span host fixture</a> covers accepted entries, rejected mutation/escaping views and physical boundary checks. This is existing typed C admission, separate from the read-only Rust-host target above.</p>
 <p>Surface scalar-0's <code>emit-core-export</code> uses this existing typed entry with runtime word formals and one vacant result. Its generated <code>surface_export</code> retains the input words on both exits, checks the Surface domains and clears scalar scratch before returning. Success publishes the value; a Surface scalar trap follows <code>return err</code>, so the C call returns false and leaves its result pointer unchanged. Bool false remains successful with result zero. The caller supplies valid aligned writable result storage. This pure-word connector requires the runtime headers but no <code>runtime.c</code> linkage; it adds no Core operation or ABI and admits no Surface resources or borrowed host views.</p>
 <p>Surface's opt-in <code>emit-core-export --export-name NAME</code> chooses that generated
 public procedure name. Named shared emission makes its generated helpers private
@@ -879,7 +907,7 @@ with no Core implementation change or extra foreign authority. See
 <p>Each byte view crosses as a pointer and byte length. Read-only views may overlap each other; a nonempty writable view must be disjoint from every other active view. Every result word must be disjoint from the other result words and all nonempty views. Signatures containing byte views or multiple results reject null nonempty ranges, address wrap, invalid result ranges and forbidden overlap before executing the body. Empty views need no backing storage and may share a result address. <code>ByteRanges.export_results_iff</code> relates these guards to compatible loans in the interval model. The host still supplies live allocations of the stated extent and aligned writable result storage: interval arithmetic does not establish provenance, lifetime or alignment.</p>
 <p>Call-scoped byte windows keep this public signature and its full-parent entry checks. Narrowing inside the body does not permit otherwise forbidden overlap at the host boundary. A failed window preflight has no callee effects; it is distinct from a later refusal after admitted writes.</p>
 <p>Entry refusal leaves supplied buffers and results unchanged. Admitted stores take effect in program order; a later refusal or explicit fault may leave earlier writes visible. <code>bytes.store</code> refuses an out-of-range index or a value above 255. All scalar results are published only after a successful return. Refusal or fault leaves every result pointer unchanged, including a result declared live on the error exit. The reference API exposes successful named results in <code>RunReport.outputs</code>; refusal and fault produce an empty list. The word-only CLI and <code>RunReport.word</code> retain their single-result interface. A single-result export without byte views retains its existing host obligations and does not acquire range checks by analogy. These views remain synchronous and never escape to asynchronous work.</p>
-<p>A typed native export can call a bodyless leaf declared as <code>private foreign trusted nounwind proc name c symbol in ... ok ... err ...</code>. The leaf must be private and nongeneric, with no body, locals, labels, tabulation or byte-map declaration. Its formals may be words or whole owned <code>buffer&lt;word&gt;</code> values. The C function returns a <code>bool</code> selecting the declared exit and receives arguments in declaration order. A live word is passed by value. A vacant word uses a call-local <code>uint64_t *</code> output. The provider initializes every output made live on its selected exit and must not retain the address of a staged output. The public C export continues to publish its own result pointers only on success.</p>
+<p>A typed native export can call a bodyless leaf declared as <code>private foreign trusted nounwind proc name c symbol in ... ok ... err ...</code>. The leaf must be private and nongeneric, with no body, locals, labels, tabulation or byte-map declaration. Its formals may be words or whole owned <code>buffer&lt;word&gt;</code> values. The C function returns a <code>bool</code> selecting the declared exit and receives arguments in declaration order. A live word is passed by value. A vacant word uses a call-local <code>uint64_t *</code> output. The provider initializes every output made live on its selected exit and must not retain the address of a staged output. In pointer mode, the public C export continues to publish its own result pointers only on success.</p>
 <p><a id="foreign-byte-inputs"></a>
 A private, nongeneric declaration can borrow bytes for one synchronous provider call.</p>
 <pre><code class="language-text">private foreign trusted nounwind noescape proc read c foreign_read in data:bytes mode:word out?:word ok = out err =
@@ -937,6 +965,10 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 </section><section class="chapter"><h2 id="optimization-and-native-rendering">Optimization and native rendering</h2>
 <p><a id="vc-016"></a></p>
 <h3 id="vc-016-profiles-preserve-semantics"><a class="rule-id" href="#vc-016">VC-016</a>Profiles preserve semantics</h3>
+<p>For an unsigned minimum, either bounded operand suffices to bound the result. A maximum needs bounds for both operands. This permits narrower ordered map operations while preserving the original stored word, extent checks and refusal paths.</p>
+<p>A borrowed Rust record scan may return the fields used by a straight-line terminal directly from the last complete row when its checked cursor and extent justify every read. If no row is visited, the terminal sees its incoming words. If a partial row can expose intermediate assignments on refusal, the original checked reads preserve those assignments. Arbitrary continuations use the scalar path.</p>
+<p>When both ordinary Rust block layouts would need a program-counter dispatcher, the renderer may place one copy of a loop body before its header. Side entries may enter the reachable copies while the original loop keeps its single entry. The copied graph preserves the ordered source destinations for every emitted edge. <a href="../Vive/ControlFlow/LoopEntry.lean">Control-flow proof</a></p>
+<p>The borrowed Rust backend can group a unit-stride scan of immutable bytes when each comparison uses a loop-invariant word. On a forward entry, a group of 32 matching bytes advances the cursor and records the last matching byte. If different comparisons lead to different exits, the original comparisons resume at the first mismatching byte. A short view retains the cursor and last byte visible to the source. A uniform failure may return directly when the changed slots are unobservable on both immediate refusal paths. The emitted Rust requires a 64-bit target. <a href="../Vive/Values/Optimize/BytePredicates.lean">Checked predicate and prefix lemmas</a> · <a href="../bench/read-span/host/rust.py">Executable source and refusal cases</a></p>
 <p>The borrowed Rust backend may reorder checked blocks and simplify read-only spans. A reordered branch must still reach its original destination. Short inputs must preserve the order of reads and intervening calls, including word changes visible to a caller that handles refusal. <code>ControlFlow.Layout.target</code> relates reordered successors to the source graph. The word-span and byte-window replays compare compiled behavior separately. These results cover the stated graph relation and the exercised programs. Full Rust backend refinement remains open. <a href="../Vive/ControlFlow.lean">Control-flow proof</a> · <a href="../bench/read-span/host/rust.py">Span replay</a> · <a href="../bench/byte-windows/rust.py">Window replay</a></p>
 <p>For square root, the reference brackets the exact integer radicand between adjacent squared significands, chooses the nearest significand, and packs it once. The decoded-input proof covers every finite nonzero operand's shift onto the significand grid. Native conformance also depends on the selected floating-point environment and the platform square-root routine. <a href="../Vive/IEEE/Sqrt.lean">Integer bounds and rounding</a> · <a href="../Vive/IEEE/SqrtBounds.lean">Decoded grid</a></p>
 <p>The <a href="../Vive/Values/EqualFieldBounds.lean">byte-loop proof</a> establishes ordinary Core success and mismatch continuations for complete reads whose private scratch and exit results meet its premises. The Rust emitter can compare borrowed slices directly on those spans. If a bound or either view cannot cover the span, the scalar path retains the original checked reads and refusal edges. The proof concerns the Core machine. Rust rendering and the native toolchain have separate execution tests.</p>
@@ -971,8 +1003,10 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 <p>A caller may select a private merge/weave worker without repeated access checks when the compiler proves both ordered, clamped run endpoints, the required owner extents and every selected output store. The proof follows actual interpreter prefixes, including prefixes before a later fault; its frame-size facts require the declared root and call arities. Byte-window calls clear the tracked owner-capacity facts and retain normal window preflight/restoration. Unproved sites keep the ordinary checked worker. The public ABI and source-order refusal/fault effects remain unchanged. These model results do not establish general C-renderer refinement; the <a href="../bench/optimizer/call-bounds/README.md">call-bounds fixture</a> separately compares native and reference outcomes.</p>
 <p>A typed procedure may declare <code>tabulate u8|u16|u32|u64 count</code> before instructions/labels. The decimal count is 1..65,536. The root is nongeneric with one live in-place word argument retained on both exits; every reachable concrete helper uses only word slots. The native emitter evaluates each input from zero through <code>count - 1</code> with fresh interpreter state and 100,000 instruction fuel per row. Refusal, fault, fuel exhaustion or storage-width overflow rejects emission with the original source location/name and failing index. Accepted rows become immutable C data; out-of-domain inputs execute the ordinary body. Reference execution always uses the checked body. This adds no effectful compile-time execution or external ABI.</p>
 <p><code>[private] table name width</code>, followed by rows and <code>end</code>, declares 1..65,536 immutable words. Whitespace separates entries. Outside quotes, <code>#</code> begins a comment. A decimal or hexadecimal integer MUST fit the table's declared width.</p>
+<p>A quoted byte sequence (<code>QUOTED-BYTES</code>) in a <code>u8</code> table contributes one entry per decoded byte, with no trailing terminator. It uses the UTF-8 and escape rules for <a href="#quoted-byte-arguments">quoted byte arguments</a>. Numeric entries and strings can appear together. For example, <code>0 "é"</code> contributes <code>0 195 169</code>. The 65,536-entry limit applies after decoding.</p>
 <p>A table row also accepts the single token <code>be"..."</code> (<code>BE-QUOTED-BYTES</code>). Core decodes the quoted contents using the UTF-8 and escape rules for <a href="#quoted-byte-arguments">quoted byte arguments</a>. The decoded bytes MUST fill the declared width exactly. The first byte occupies the most significant eight bits, independent of the target's byte order. For example, <code>be"(c) "</code> in a <code>u32</code> table denotes <code>0x28632920</code>. The trailing space supplies the low byte. This spelling is local to table rows. <a href="../bench/tabulate/literals.py">Checked table examples</a></p>
 <p>The declaration defines a nongeneric, in-place word procedure. <code>call name index else outside</code> replaces an in-range index with its table value. An out-of-range lookup takes the refusal edge and preserves the index. A live read loan prevents overwriting the index. A public table can be called across imports, and <code>private</code> limits it to its declaring module. Native code emits a read-only array and a bounds check. The checker records the lookup internally as <code>table.lookup</code>.</p>
+<p><code>nativeC tables FILE</code> writes public literal and computed tables in declaration order as tab-separated names, word widths and unsigned decimal entries. Private tables are omitted. A refused computed initializer rejects the command before any table output. The listing uses the same checked values as native C data.</p>
 <p><code>[private] map name [reverse] input-layout output-layout mapper</code> defines a nongeneric procedure with <code>src:bytes</code>, <code>dst:mutbytes</code> and a vacant word result. <code>[private] map name inplace layout mapper</code> takes one exclusive <code>plane:mutbytes</code> and updates each element in that layout. Only a separate-output map admits <code>reverse</code>. Either form may add <code>with word</code> or <code>with bytes</code> after the mapper name. The generated map accepts the corresponding live context immediately before its result. The mapper must be nongeneric and retain the live element word and any context on both ordinary exits. It may allocate, refuse or fault.</p>
 <p>With <code>word</code>, each element receives a fresh copy of the caller's original context. With <code>bytes</code>, each element borrows the same read-only view. The mapper may read it or pass a checked subwindow to another procedure. Its borrow ends with the call. The caller may lend a mutable actual read-only. A read-only source and context may overlap. A writable destination and context may use disjoint ranges of one allocation. At the native boundary the provider must keep every supplied extent valid during the call. Overlap of a nonempty writable range with a nonempty context refuses before processing, including for an in-place plane.</p>
 <p>Maps with no capture and maps with a word capture retain their existing Reference instruction sequences. Maps with a byte capture use checked reads and writes in the declared element layouts. Mapper refusal leaves the current element untouched and preserves the completed output prefix. A fault follows the enclosing cleanup rules. <a href="examples/storage-byte-map-context.vive">Read-only lookup example</a> · <a href="../bench/byte-map/README.md">Reference and native cases</a></p>
@@ -1031,7 +1065,7 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-003">VC-003</a> - Every outcome has a contract</td>
 <td>scalar-and-copyable-outcome-subset</td>
-<td>checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal.</td>
+<td>checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths.</td>
 <td>copyable-outcome-word-boundary</td>
 </tr>
 <tr>
@@ -1043,7 +1077,7 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-005">VC-005</a> - Loans refer to actual backing</td>
 <td>private-incoming-view-duty-and-operation-continuations</td>
-<td>common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Dispatch requires disjoint lists of whole mobile slots and excludes borrowed captures. A mutable byte parent can share a call with its own literal zero-count window in either argument order. The offset still has to fit the parent. An immutable byte descriptor can anchor a private position. Its exact bare root must cross every call where the position enters or leaves. The rule applies to both roots of a pair. An ordinary typed-storage call can borrow the exact bytes of a quoted argument synchronously. A mutable formal rejects the literal. A private synchronous noescape foreign provider may borrow shared or exclusive byte views. The caller keeps each descriptor on both exits. A writable range must be disjoint from all other active ranges. A private position can retain two ordered immutable typed slice descriptor slots. Each remains live on both ordinary exits. A private position can bind one exact mutable byte descriptor. Calls transfer its exclusive position before changing the bytes. A mutable child may swap two indices inside that child. An active destination loan excludes a disjoint scalar slice copy. Reversing an initialized interval or an exclusive child preserves every resident and requires exclusive access. A shared view of a scoped mutable child borrows its root buffer until the view and derived references end. A nested split checks its cut against the selected parent and lends two disjoint descendants of the original backing.</td>
+<td>common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Typed-storage joins use distinct slots for custody transfers and borrowed views. Workers may borrow incoming word spans, compatible byte views, and shared references or slices of word, f32, or f64 until both arms join. Direct local captures and typed views of resources remain excluded. A generic joined reader infers the scalar element requirement and passes it to its callers. A mutable byte parent can share a call with its own literal zero-count window in either argument order. The offset still has to fit the parent. An immutable byte descriptor can anchor a private position. Its exact bare root must cross every call where the position enters or leaves. The rule applies to both roots of a pair. An ordinary typed-storage call can borrow the exact bytes of a quoted argument synchronously. A mutable formal rejects the literal. A private synchronous noescape foreign provider may borrow shared or exclusive byte views. The caller keeps each descriptor on both exits. A writable range must be disjoint from all other active ranges. A private position can retain two ordered immutable typed slice descriptor slots. Each remains live on both ordinary exits. A private position can bind one exact mutable byte descriptor. Calls transfer its exclusive position before changing the bytes. A mutable child may swap two indices inside that child. An active destination loan excludes a disjoint scalar slice copy. Reversing an initialized interval or an exclusive child preserves every resident and requires exclusive access. A shared view of a scoped mutable child borrows its root buffer until the view and derived references end. A nested split checks its cut against the selected parent and lends two disjoint descendants of the original backing. Scoped resident edits check child-relative indices and restore the current element and state on each ordinary exit. A statically bound method may borrow one mutable child or two distinct children. Each keeps its relative bounds and returns to the caller on either ordinary exit. Rotating two adjacent occupied runs requires exclusive sparse storage and checks both bounds and occupancy before any write. Two runtime-selected disjoint ranges lend their exact windows of one buffer or live child in request order.</td>
 <td>private-typed-unit-only</td>
 </tr>
 <tr>
@@ -1055,13 +1089,13 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-007">VC-007</a> - Values compose their duties</td>
 <td>specified-candidate</td>
-<td>generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry. Typed storage admits unary same-precision binary32 and binary64 square root with existing arithmetic NaN observations. An ordinary generic call can infer its whole type list from consistent declared slot types, including vacant outputs. An owning buffer may contract to a capacity bounded below by its initialized prefix, including when the elements themselves own storage. Generic concurrent transports accept a common mobile element type. Successive protocol phases can choose different element layouts. An exclusive word, f32 or f64 buffer can copy an overlapping range from its original contents. Invalid extents preserve all residents. A private record may anchor its fields to an immutable bytes descriptor and retain that dependency on either ordinary exit. An exclusive sparse backing can move an occupied run, including overlapping ranges, into vacant newly covered cells without duplicating or releasing a resident. An exclusive word, f32 or f64 buffer can append original elements into its reserved tail without allocating. Invalid bounds or insufficient capacity preserve the buffer. An exclusive word, f32 or f64 buffer can replace an initialized interval from a disjoint shared slice of the same length. A mutable child can exchange two residents without duplicating their duties. A visible word field may supply a scalar snapshot before an ordinary call transfers its inputs. Direct field arguments require a read-only formal on both ordinary exits. In a scalar read, a local record and a byte layout with the same name make the qualified extent ambiguous. A checked buffer reversal validates the complete interval before moving its elements. A record may own descendants through fixed-size storage and generic wrappers when the reachable specializations are finite. A transferred child retains its own duties. Native disposal traverses recursive stores without allocation or stack growth proportional to the live depth. A nominal policy can bind a generic method to one checked concrete procedure per type tuple. Calls infer ordinary type arguments and specialize directly. The slice comparator returns a private nominal Ordering with three library constructors. Scoped mutable children can lend their exact range to ordinary shared-slice helpers. A nested callback restores its parent on both ordinary exits and preserves completed edits and outstanding disposal duties. Ordinary cached-key slice sorting requires only K:ord, projects at most once per resident and finishes disposal or explicit settlement of every acquired key before moving residents. Projection, scratch-allocation and settlement refusal preserve the original child order.</td>
+<td>generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry. Typed storage admits unary same-precision binary32 and binary64 square root with existing arithmetic NaN observations. An ordinary generic call can infer its whole type list from consistent declared slot types, including vacant outputs. An owning buffer may contract to a capacity bounded below by its initialized prefix, including when the elements themselves own storage. Generic concurrent transports accept a common mobile element type. Successive protocol phases can choose different element layouts. An exclusive word, f32 or f64 buffer can copy an overlapping range from its original contents. Invalid extents preserve all residents. A private record may anchor its fields to an immutable bytes descriptor and retain that dependency on either ordinary exit. An exclusive sparse backing can move an occupied run, including overlapping ranges, into vacant newly covered cells without duplicating or releasing a resident. An exclusive word, f32 or f64 buffer can append original elements into its reserved tail without allocating. Invalid bounds or insufficient capacity preserve the buffer. An exclusive word, f32 or f64 buffer can replace an initialized interval from a disjoint shared slice of the same length. A mutable child can exchange two residents without duplicating their duties. A visible word field may supply a scalar snapshot before an ordinary call transfers its inputs. Direct field arguments require a read-only formal on both ordinary exits. In a scalar read, a local record and a byte layout with the same name make the qualified extent ambiguous. A checked buffer reversal validates the complete interval before moving its elements. A record may own descendants through fixed-size storage and generic wrappers when the reachable specializations are finite. A transferred child retains its own duties. Native disposal traverses recursive stores without allocation or stack growth proportional to the live depth. A nominal policy can bind a generic method to one checked concrete procedure per type tuple. Calls infer ordinary type arguments and specialize directly. The slice comparator returns a private nominal Ordering with three library constructors. Scoped mutable children can lend their exact range to ordinary shared-slice helpers. A nested callback restores its parent on both ordinary exits and preserves completed edits and outstanding disposal duties. Ordinary cached-key slice sorting requires only K:ord, projects at most once per resident and finishes disposal or explicit settlement of every acquired key before moving residents. Projection, scratch-allocation and settlement refusal preserve the original child order. A bound child procedure must match the authored child types and both exit dispositions. Declaration queries retain the authored formals and concrete policy tuples. Occupied-run rotation preserves the original residents and changes only their order. A shared view of one checked split child may stay live across a bounded edit, reversal or nested split of its sibling. The checker rejects overlapping and whole-backing mutations. The checked pair restores its parent on both outcomes and preserves earlier visitor edits.</td>
 <td>pending</td>
 </tr>
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-008">VC-008</a> - Scopes own child work</td>
 <td>specified-candidate</td>
-<td>System binary fork/join and typed storage dispatch of two checked procedures with disjoint whole mobile captures, four ordinary continuation states and an unchanged launch-refusal state. General observation collections remain open. A synchronous noescape provider cannot be reached from a parallel worker.</td>
+<td>System binary fork/join and typed storage dispatch of two checked procedures with distinct slots for whole mobile transfers and borrowed views. Certified scalar inputs may use repeated words or literals. Workers may borrow compatible incoming word spans, byte views, and shared references or slices of word, f32, or f64 until the join. Overlapping reads are allowed and writable byte ranges must be disjoint from other accesses. Ordinary and recursive calls propagate scalar-element and custody-transfer requirements separately. Four ordinary outcome combinations and an unchanged launch-refusal state are checked. General observation collections remain open. A synchronous noescape provider cannot be reached from a parallel worker.</td>
 <td>pending</td>
 </tr>
 <tr>
@@ -1091,7 +1125,7 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-013">VC-013</a> - The selected host path must admit the values</td>
 <td>scalar-0-subset</td>
-<td>read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may use an acyclic graph of checked helpers, and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer.</td>
+<td>read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may use an acyclic graph of checked helpers, and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes.</td>
 <td>scalar-0-only</td>
 </tr>
 <tr>
@@ -1109,7 +1143,7 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-016">VC-016</a> - Profiles preserve semantics</td>
 <td>scalar-0-subset</td>
-<td>native analyses, proved call-site workers, word tables and byte maps with synchronous read-only captures; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries; checked record movement preserves slots outside its footprint; guarded directional byte scans retain scalar propagation/refusal fallback and final byte/cursor/count results, with local memory proofs separate from native refinement; local join-retention and universal origin-coverage proofs retain slot-table premises and do not establish full checker/native refinement; origin unions add no runtime tag or host ABI; paired dependency identity and separate bounded closed-jobs/FIFO model evidence retain their assumptions and native trust boundaries, including six-byte field maps; complete checked equality spans can use Rust slice equality, with scalar execution for partial bounds and separate native trust. Borrowed Rust helpers restore parent byte views and observable word arguments on both ordinary returns. Reordered control-flow edges preserve their destinations, with compiled behavior checked separately. Whole-buffer staging selection is proved against the declared exit, with separate physical pthread/pipe provider evidence. Integer floor, midpoint and decoded-grid lemmas cover the square-root reference, with native libm agreement tested separately</td>
+<td>native analyses, proved call-site workers, word tables with quoted u8 byte sequences and byte maps with synchronous read-only captures; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries; checked record movement preserves slots outside its footprint; guarded directional byte scans retain scalar propagation/refusal fallback and final byte/cursor/count results, with local memory proofs separate from native refinement; local join-retention and universal origin-coverage proofs retain slot-table premises and do not establish full checker/native refinement; origin unions add no runtime tag or host ABI; paired dependency identity and separate bounded closed-jobs/FIFO model evidence retain their assumptions and native trust boundaries, including six-byte field maps; complete checked equality spans can use Rust slice equality, with scalar execution for partial bounds and separate native trust. Borrowed Rust helpers restore parent byte views and observable word arguments on both ordinary returns. Reordered control-flow edges preserve their destinations, with compiled behavior checked separately. Whole-buffer staging selection is proved against the declared exit, with separate physical pthread/pipe provider evidence. Integer floor, midpoint and decoded-grid lemmas cover the square-root reference, with native libm agreement tested separately</td>
 <td>scalar-0-only</td>
 </tr>
 <tr>
@@ -1569,6 +1603,9 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/Values/CLI/LocalExports.lean">core/Vive/Values/CLI/LocalExports.lean</a></td>
 </tr>
 <tr>
+<td><a href="../Vive/Values/CLI/TableExports.lean">core/Vive/Values/CLI/TableExports.lean</a></td>
+</tr>
+<tr>
 <td><a href="../Vive/Values/RemainingPlan.lean">core/Vive/Values/RemainingPlan.lean</a></td>
 </tr>
 <tr>
@@ -1807,6 +1844,9 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 </tr>
 <tr>
 <td><a href="../Vive/Values/Check/Arguments.lean">core/Vive/Values/Check/Arguments.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Check/Declarations.lean">core/Vive/Values/Check/Declarations.lean</a></td>
 </tr>
 <tr>
 <td><a href="../Vive/Values/Check/Resolve.lean">core/Vive/Values/Check/Resolve.lean</a></td>
@@ -2393,9 +2433,549 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <tr>
 <td><a href="../bench/typed-slice-loans/lexical/end_exchanges.vive">core/bench/typed-slice-loans/lexical/end_exchanges.vive</a></td>
 </tr>
+<tr>
+<td><a href="../Vive/Values/Native/WorkerBody.lean">core/Vive/Values/Native/WorkerBody.lean</a></td>
+</tr>
+<tr>
+<td><a href="../std/slice_edit.vive">core/std/slice_edit.vive</a></td>
+</tr>
+<tr>
+<td><a href="examples/storage-resident-edit.vive">core/spec/examples/storage-resident-edit.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-edit/rejected/discard.vive">core/bench/slice-edit/rejected/discard.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-edit/rejected/outside.vive">core/bench/slice-edit/rejected/outside.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-edit/rejected/shared.vive">core/bench/slice-edit/rejected/shared.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-edit/rejected/foreign.vive">core/bench/slice-edit/rejected/foreign.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-edit/Fault.lean">core/bench/slice-edit/Fault.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-edit/exception.vive">core/bench/slice-edit/exception.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-edit/exception_host.c">core/bench/slice-edit/exception_host.c</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-edit/owners.vive">core/bench/slice-edit/owners.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-edit/check.py">core/bench/slice-edit/check.py</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/IR/ResidentCall.lean">core/Vive/Values/IR/ResidentCall.lean</a></td>
+</tr>
+<tr>
+<td><a href="../std/slice_chunks_mut.vive">core/std/slice_chunks_mut.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-chunks/mutable/binding.vive">core/bench/slice-chunks/mutable/binding.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-chunks/mutable/left.vive">core/bench/slice-chunks/mutable/left.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-chunks/mutable/right.vive">core/bench/slice-chunks/mutable/right.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-chunks/mutable/pair-binding.vive">core/bench/slice-chunks/mutable/pair-binding.vive</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Check/SparseOps.lean">core/Vive/Values/Check/SparseOps.lean</a></td>
+</tr>
+<tr>
+<td><a href="examples/storage-chunk-resident-edit.vive">core/spec/examples/storage-chunk-resident-edit.vive</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Check/ChildLoans.lean">core/Vive/Values/Check/ChildLoans.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/KeyLower/Concrete.lean">core/Vive/Values/KeyLower/Concrete.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-edit/sibling.vive">core/bench/slice-edit/sibling.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-edit/check_sibling_views.py">core/bench/slice-edit/check_sibling_views.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-edit/ChildClaims.lean">core/bench/slice-edit/ChildClaims.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/KeyLower/Clone.lean">core/Vive/Values/KeyLower/Clone.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Native/CountedMap.lean">core/Vive/Values/Native/CountedMap.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/word-division/divide.vive">core/bench/word-division/divide.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/word-division/check.py">core/bench/word-division/check.py</a></td>
+</tr>
+<tr>
+<td><a href="../std/deque_iter_mut.vive">core/std/deque_iter_mut.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/deque_mut_slices.vive">core/std/deque_mut_slices.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/hash_policy.vive">core/std/hash_policy.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/slice_chunk_by_mut.vive">core/std/slice_chunk_by_mut.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/slice_clone.vive">core/std/slice_clone.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/slice_clone_by.vive">core/std/slice_clone_by.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/slice_split_mut.vive">core/std/slice_split_mut.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/slice_take_mut.vive">core/std/slice_take_mut.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/vector_splice.vive">core/std/vector_splice.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/slice_disjoint_mut.vive">core/std/slice_disjoint_mut.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/slice-disjoint/Bounds.lean">core/bench/slice-disjoint/Bounds.lean</a></td>
+</tr>
+<tr>
+<td><a href="../std/slice_chunk_rows.vive">core/std/slice_chunk_rows.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/fixed_rows.vive">core/std/fixed_rows.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/byte_vector.vive">core/std/byte_vector.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/utf8.vive">core/std/utf8.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/utf8_view.vive">core/std/utf8_view.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-owned-bytes/PackedUtf8.lean">core/bench/utf8-owned-bytes/PackedUtf8.lean</a></td>
+</tr>
+<tr>
+<td><a href="../std/utf8_scalar.vive">core/std/utf8_scalar.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/PackedCopy.lean">core/bench/utf8-mutate/PackedCopy.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/word_equal.vive">core/bench/utf8-mutate/word_equal.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/word-equal-float.vive">core/bench/utf8-mutate/word-equal-float.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/word-equal-loan.vive">core/bench/utf8-mutate/word-equal-loan.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/WordEqual.lean">core/bench/utf8-mutate/WordEqual.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/literal.vive">core/bench/utf8-mutate/literal.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/split.vive">core/bench/utf8-mutate/split.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/literal-wrong-owner.vive">core/bench/utf8-mutate/literal-wrong-owner.vive</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Check/Flow.lean">core/Vive/Values/Check/Flow.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Check/Operands.lean">core/Vive/Values/Check/Operands.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Native/RecordValidation.lean">core/Vive/Values/Native/RecordValidation.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Optimize/RecordReplay.lean">core/Vive/Values/Optimize/RecordReplay.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Optimize/RecordValidation.lean">core/Vive/Values/Optimize/RecordValidation.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Optimize/TerminalWords.lean">core/Vive/Values/Optimize/TerminalWords.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/RecordAddressBounds.lean">core/Vive/Values/RecordAddressBounds.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/RecordValidationBounds.lean">core/Vive/Values/RecordValidationBounds.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/RecordReplayBounds.lean">core/Vive/Values/RecordReplayBounds.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/concurrency/joined-bytes/fill.vive">core/bench/concurrency/joined-bytes/fill.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/optimizer/byte-equality/cases.vive">core/bench/optimizer/byte-equality/cases.vive</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/ControlFlow/LoopEntry.lean">core/Vive/ControlFlow/LoopEntry.lean</a></td>
+</tr>
+<tr>
+<td><a href="../std/word_byte_window.vive">core/std/word_byte_window.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/word_byte_search.vive">core/std/word_byte_search.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/utf8_search.vive">core/std/utf8_search.vive</a></td>
+</tr>
+<tr>
+<td><a href="examples/packed-word-window.vive">core/spec/examples/packed-word-window.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/WordWindow.lean">core/bench/utf8-mutate/WordWindow.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/LiteralSearch.lean">core/bench/utf8-mutate/LiteralSearch.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/window-wrong-view.vive">core/bench/utf8-mutate/window-wrong-view.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/window-live-root.vive">core/bench/utf8-mutate/window-live-root.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/search-wrong-owner.vive">core/bench/utf8-mutate/search-wrong-owner.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/word_window.vive">core/bench/utf8-mutate/word_window.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/word_find.vive">core/bench/utf8-mutate/word_find.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/search_case.vive">core/bench/utf8-mutate/search_case.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/view_fixture.vive">core/bench/utf8-mutate/view_fixture.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/window_fixture.vive">core/bench/utf8-mutate/window_fixture.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/utf8_matches.vive">core/std/utf8_matches.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/matches_case.vive">core/bench/utf8-mutate/matches_case.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/matches.rs">core/bench/utf8-mutate/matches.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/check_matches.py">core/bench/utf8-mutate/check_matches.py</a></td>
+</tr>
+<tr>
+<td><a href="examples/utf8-match-outlives-pattern.vive">core/spec/examples/utf8-match-outlives-pattern.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/matches-wrong-owner.vive">core/bench/utf8-mutate/matches-wrong-owner.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/matches-reversed-roots.vive">core/bench/utf8-mutate/matches-reversed-roots.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/matches-live-pattern.vive">core/bench/utf8-mutate/matches-live-pattern.vive</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Optimize/BytePredicates.lean">core/Vive/Values/Optimize/BytePredicates.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/ExclusiveSlices/Lines.lean">core/Vive/Values/ExclusiveSlices/Lines.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/concurrency/joined-scalar-views/vector.vive">core/bench/concurrency/joined-scalar-views/vector.vive</a></td>
+</tr>
+<tr>
+<td><a href="../runtime/ambient_f32.h">core/runtime/ambient_f32.h</a></td>
+</tr>
+<tr>
+<td><a href="../std/ambient_f32.vive">core/std/ambient_f32.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/utf8_split.vive">core/std/utf8_split.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/split_iter.rs">core/bench/utf8-mutate/split_iter.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/split_iter_case.vive">core/bench/utf8-mutate/split_iter_case.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/check_split_iter.py">core/bench/utf8-mutate/check_split_iter.py</a></td>
+</tr>
+<tr>
+<td><a href="examples/utf8-split-outlives-pattern.vive">core/spec/examples/utf8-split-outlives-pattern.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/split-iter-wrong-owner.vive">core/bench/utf8-mutate/split-iter-wrong-owner.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/split-limit-live-pattern.vive">core/bench/utf8-mutate/split-limit-live-pattern.vive</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Native/CallOperands.lean">core/Vive/Values/Native/CallOperands.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/concurrency/mobile-buffer/admission.py">core/bench/concurrency/mobile-buffer/admission.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/concurrency/mobile-buffer/Axioms.lean">core/bench/concurrency/mobile-buffer/Axioms.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/ShortPattern.lean">core/bench/utf8-mutate/ShortPattern.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/IdentityMap/Plan.lean">core/Vive/Values/IdentityMap/Plan.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/byte-map/Continuation.lean">core/bench/byte-map/Continuation.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/byte-map/SwapPair.lean">core/bench/byte-map/SwapPair.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/byte-map/continuation.vive">core/bench/byte-map/continuation.vive</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Optimize/ReadWindows.lean">core/Vive/Values/Optimize/ReadWindows.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/ScalarInputs/Forwarding.lean">core/Vive/Values/ScalarInputs/Forwarding.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/ScalarInputs/Plan.lean">core/Vive/Values/ScalarInputs/Plan.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Native/Emitter.lean">core/Vive/Values/Native/Emitter.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/byte-map/host.c">core/bench/byte-map/host.c</a></td>
+</tr>
+<tr>
+<td><a href="../bench/byte-map/native.py">core/bench/byte-map/native.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/ascii_region.vive">core/bench/utf8-mutate/ascii_region.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/ascii_regions.rs">core/bench/utf8-mutate/ascii_regions.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/ascii_words.rs">core/bench/utf8-mutate/ascii_words.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/ascii_words.vive">core/bench/utf8-mutate/ascii_words.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/check_ascii_words.py">core/bench/utf8-mutate/check_ascii_words.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/profile_ascii.py">core/bench/utf8-mutate/profile_ascii.py</a></td>
+</tr>
+<tr>
+<td><a href="examples/utf8-ascii-whitespace.vive">core/spec/examples/utf8-ascii-whitespace.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/ascii-words-wrong-owner.vive">core/bench/utf8-mutate/ascii-words-wrong-owner.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/host-results/check.py">core/bench/host-results/check.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/host-results/host.c">core/bench/host-results/host.c</a></td>
+</tr>
+<tr>
+<td><a href="examples/ordered-iterator-clone.vive">core/spec/examples/ordered-iterator-clone.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/btree-iteration/Reference.lean">core/bench/btree-iteration/Reference.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/btree-iteration/caller.c">core/bench/btree-iteration/caller.c</a></td>
+</tr>
+<tr>
+<td><a href="../bench/btree-iteration/check.py">core/bench/btree-iteration/check.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/btree-iteration/cost.rs">core/bench/btree-iteration/cost.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/btree-iteration/map.vive">core/bench/btree-iteration/map.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/btree-iteration/set.vive">core/bench/btree-iteration/set.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/btree-iteration/stock.rs">core/bench/btree-iteration/stock.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/btree-iteration/trace.h">core/bench/btree-iteration/trace.h</a></td>
+</tr>
+<tr>
+<td><a href="../bench/btree-iteration/trace.rs">core/bench/btree-iteration/trace.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/btree-iteration/profile.py">core/bench/btree-iteration/profile.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/btree-iteration/incompatible-owner.vive">core/bench/btree-iteration/incompatible-owner.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/btree-iteration/README.md">core/bench/btree-iteration/README.md</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/FiniteWorker/Captures.lean">core/Vive/Values/FiniteWorker/Captures.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/Collections.lean">core/bench/owned-octets/Collections.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/README.md">core/bench/owned-octets/README.md</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/Reference.lean">core/bench/owned-octets/Reference.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/caller.c">core/bench/owned-octets/caller.c</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/check.py">core/bench/owned-octets/check.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/check_collections.py">core/bench/owned-octets/check_collections.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/collection_history.rs">core/bench/owned-octets/collection_history.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/collection_region.c">core/bench/owned-octets/collection_region.c</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/collection_regions.rs">core/bench/owned-octets/collection_regions.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/collections.c">core/bench/owned-octets/collections.c</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/collections.rs">core/bench/owned-octets/collections.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/collections.vive">core/bench/owned-octets/collections.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/empty-owner.vive">core/bench/owned-octets/empty-owner.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/measure.vive">core/bench/owned-octets/measure.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/observer.h">core/bench/owned-octets/observer.h</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/oracle.rs">core/bench/owned-octets/oracle.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/profile_append.py">core/bench/owned-octets/profile_append.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/profile_collections.py">core/bench/owned-octets/profile_collections.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/text.vive">core/bench/owned-octets/text.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/word-is-not-u8.vive">core/bench/owned-octets/word-is-not-u8.vive</a></td>
+</tr>
+<tr>
+<td><a href="examples/owned-octet-cell.vive">core/spec/examples/owned-octet-cell.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/joined-ref.vive">core/bench/owned-octets/joined-ref.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/joined-slice.vive">core/bench/owned-octets/joined-slice.vive</a></td>
+</tr>
+<tr>
+<td><a href="examples/utf8-owned-octets.vive">core/spec/examples/utf8-owned-octets.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/real_string.vive">core/bench/owned-octets/real_string.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/empty-string-owner.vive">core/bench/owned-octets/empty-string-owner.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/view_fixture.vive">core/bench/owned-octets/view_fixture.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/FieldReference.lean">core/bench/owned-octets/FieldReference.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/check_fields.py">core/bench/owned-octets/check_fields.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/field.c">core/bench/owned-octets/field.c</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/field.vive">core/bench/owned-octets/field.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/fields.rs">core/bench/owned-octets/fields.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/word-slice-field.vive">core/bench/owned-octets/word-slice-field.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/seek.vive">core/bench/owned-octets/seek.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/seek.rs">core/bench/owned-octets/seek.rs</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/non-octet-search.vive">core/bench/owned-octets/non-octet-search.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/owned-octets/word-needle.vive">core/bench/owned-octets/word-needle.vive</a></td>
+</tr>
+<tr>
+<td><a href="examples/utf8-octet-search.vive">core/spec/examples/utf8-octet-search.vive</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Disposal/Unwind.lean">core/Vive/Values/Disposal/Unwind.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/WrittenSlots.lean">core/Vive/Values/WrittenSlots.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Reference/ReleaseProof.lean">core/Vive/Values/Reference/ReleaseProof.lean</a></td>
+</tr>
 </tbody>
 </table></div>
 <!-- sources:end --></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: b69890b9c212fb784ec9e9aca221b25a079d8784 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 852b71c4ad6705c3c98b02cf20666170f4831596 -->
 </body></html>

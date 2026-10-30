@@ -5,28 +5,34 @@ namespace Vive.Values.ValueInputs
 private def incoming (name : String) := s!"(value input {name})"
 private def copySlot (name : String) := s!"(value copy {name})"
 
-/-- Give the private binding storage and retain the public word on either exit.
-    Source labels point past the entry copies, including on a back edge. -/
-def expand (d : Proc) : Result Proc := do
-  if d.valueInputs.isEmpty then return d
-  if d.foreignSymbol.isSome then throw "a value parameter requires a checked procedure body"
-  let reserved := fun (s : String) => s.startsWith "(value input " || s.startsWith "(value copy "
-  if d.slots.any (fun s => reserved s.name) || d.body.any (fun l => l.words.any reserved) then
-    throw "reserved value parameter name in procedure"
+/-- Give each new value binding private storage. Labels skip the entry copies on a back edge. -/
+private def copyInputs (d : Proc) (names : List String) : Result Proc := do
   let mut copies : Array Slot := #[]
   let mut init : Array Line := #[]
-  for name in d.valueInputs do
+  for name in names do
     let some arg := d.args.find? (·.name == name) | throw s!"unknown value parameter '{name}'"
     unless arg.live && arg.ty == .word do throw s!"value parameter '{name}' must be a live word"
     copies := copies.push { arg with name := copySlot name, live := false }
     init := init.push { location := d.location, words := ["set", name, incoming name] }
-  let retain := fun (names : List String) => names ++ d.valueInputs.filter (!names.contains ·)
+  let retain := fun (exits : List String) => exits ++ names.filter (!exits.contains ·)
   return { d with
     locals := d.locals ++ copies.toList
     body := init ++ d.body
     labels := d.labels.map fun (label, pc) => (label, pc + init.size)
     yes := retain d.yes
     no := retain d.no }
+
+def expand (d : Proc) : Result Proc := do
+  if d.valueInputs.isEmpty then return d
+  if d.foreignSymbol.isSome then throw "a value parameter requires a checked procedure body"
+  let reserved := fun (s : String) => s.startsWith "(value input " || s.startsWith "(value copy "
+  if d.slots.any (fun s => reserved s.name) || d.body.any (fun l => l.words.any reserved) then
+    throw "reserved value parameter name in procedure"
+  copyInputs d d.valueInputs
+
+/-- Authored bindings have already been expanded when the checker adds fresh child bounds. -/
+def addGenerated (d : Proc) (names : List String) : Result Proc :=
+  copyInputs {d with valueInputs := d.valueInputs ++ names} names
 
 /-- Only the body's slot lookup sees the private copies under their source names.
     Declaration projection and calls use the original public formal names. -/

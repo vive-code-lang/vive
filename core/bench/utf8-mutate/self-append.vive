@@ -1,0 +1,16 @@
+import ../../std/utf8_view.vive
+
+proc self_append in text:Utf8String ok text err text
+  locals source:ref<Utf8String> view:Utf8Str@source
+  ref.local source text
+  call utf8_as_str source view else held
+  call utf8_string_push_str text source view else viewed
+  drop view
+  drop source
+  return ok
+viewed:
+  drop view
+held:
+  drop source
+  return err
+end

@@ -1,0 +1,23 @@
+import ../../../std/slice_chunk_by_mut.vive
+
+private proc visit_window<P,T,V> in child:mutslice<T> suffix:mutslice<T> policy:P visitor:V back:word ok = err =
+  eq back 0 -> front rear
+front:
+  call slice_chunk_by_mut_visit<P,T,V> child policy visitor ?
+  return ok
+rear:
+  call slice_chunk_by_mut_visit_back<P,T,V> child policy visitor ?
+  return ok
+end
+
+private proc window_tail<P,T,V> in prefix:mutslice<T> tail:mutslice<T> size:word policy:P visitor:V back:word ok = err =
+  split.call visit_window<P,T,V> tail size policy visitor back ?
+  return ok
+end
+
+proc visit_group_window<P,T,V> in data:buffer<T> policy:P visitor:V val first:word val end:word back:word ok = err =
+  locals size:word
+  sub size end first
+  split.call window_tail<P,T,V> data first size policy visitor back ?
+  return ok
+end

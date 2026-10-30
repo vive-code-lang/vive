@@ -213,6 +213,18 @@ private theorem project_view (mask : Mask) (read : readByteView s src = .ok v) :
       subst v
       simp [project,projectCell,readByteView,liveAt,hit,bind,pure,Except.bind,Except.pure]
 
+private theorem project_live (mask : Mask) (read : liveAt s i = .ok v)
+    (fixed : projectCell mask i (some v) = some v) : liveAt (project mask s) i = .ok v := by
+  cases hit : s[i]? with
+  | none => simp [liveAt,hit,throw,MonadExceptOf.throw] at read
+  | some val =>
+    cases val with
+    | none => simp [liveAt,hit,throw,MonadExceptOf.throw] at read
+    | some cell =>
+      simp [liveAt,hit] at read
+      subst cell
+      simp [liveAt,project,hit,fixed]
+
 private theorem project_length (mask : Mask) (read : readLength s mem src = .ok n) :
     readLength (project mask s) mem src = .ok n := by
   cases hit : s[src]? with
@@ -310,6 +322,48 @@ theorem Certificate.reference_step (c : Certificate p bounds)
         by simp [runOp,project_view c.mask get,arg,edge,bind,pure,Except.bind,Except.pure],rfl,rfl,project_twice ..⟩
     · exact ⟨⟨true,(project c.mask s).set! dst (some (.word (v.wordAt mem off.toNat layout))),mem⟩,
         by simp [runOp,project_view c.mask get,arg,edge,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
+  case octetLoad dst src idx layout =>
+    obtain ⟨view,get,more⟩ := bind_ok run
+    cases view <;> try cases more
+    case slice cells first stop =>
+      obtain ⟨off,read,done⟩ := bind_ok more
+      have eq : [(idx,Need.full)] = uses := by simpa [reads] using found
+      subst uses
+      have arg := project_read c.mask read
+      rw [exact_operand bounds (need := .full) reach read (ok _ (by simp)) trivial] at arg
+      have view := project_live c.mask get rfl
+      dsimp only at done
+      split at done <;> rename_i edge
+      · cases done
+        exact ⟨⟨false,project c.mask s,mem⟩,
+          by simp [runOp,view,arg,edge,bind,pure,Except.bind,Except.pure],rfl,rfl,project_twice ..⟩
+      · obtain ⟨skip,_,rest⟩ := bind_ok done
+        cases skip
+        obtain ⟨word,loaded,final⟩ := bind_ok rest
+        cases final
+        simp [bind,pure,Except.bind,Except.pure,throw,MonadExceptOf.throw] at loaded
+        exact ⟨⟨true,(project c.mask s).set! dst (some (.word word)),mem⟩,
+          by simp [runOp,view,arg,edge,loaded,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
+  case octetFind dst src j reverse =>
+    obtain ⟨view,get,more⟩ := bind_ok run
+    cases view <;> try cases more
+    case slice cells first stop =>
+      obtain ⟨v,read,done⟩ := bind_ok more
+      cases v <;> try cases done
+      case octet needle =>
+        have view := project_live c.mask get rfl
+        have byte := project_live c.mask read rfl
+        cases hit : octetSearchIndex cells first stop needle reverse with
+        | none =>
+          simp [hit,pure,Except.pure] at done
+          subst out
+          exact ⟨⟨false,project c.mask s,mem⟩,
+            by simp [runOp,view,byte,hit,bind,pure,Except.bind,Except.pure],rfl,rfl,project_twice ..⟩
+        | some i =>
+          simp [hit,pure,Except.pure] at done
+          subst out
+          exact ⟨⟨true,(project c.mask s).set! dst (some (.word i.toUInt64)),mem⟩,
+            by simp [runOp,view,byte,hit,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
   case byteStore src idx a layout =>
     obtain ⟨v,get,more⟩ := bind_ok run
     obtain ⟨off,index,more⟩ := bind_ok more

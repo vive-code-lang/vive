@@ -1,5 +1,12 @@
 import slice.vive
 
+# Compare all initialized words in two shared views, including nested or
+# overlapping views of one buffer. Different lengths compare unequal.
+proc slice_equal_words in data:slice<word> other:slice<word> same?:word ok = same err =
+  slice.eq_words same data other
+  return ok
+end
+
 proc slice_contains<T:key> in data:slice<T> needle:ref<T> found?:word ok = found err =
   locals len:word i:word item:ref<T> same:word
   slice.len len data

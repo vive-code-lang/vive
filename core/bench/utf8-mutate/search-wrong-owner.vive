@@ -1,0 +1,15 @@
+import ../../std/utf8_search.vive
+
+proc other_root in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern size?:word ok = size err =
+  locals left:Utf8Str@text right:Utf8Str@text
+  call utf8_str_split_once text view pattern needle left right ?
+  call utf8_str_len pattern right size -> done failed
+done:
+  drop right
+  drop left
+  return ok
+failed:
+  drop right
+  drop left
+  return err
+end

@@ -1,5 +1,6 @@
 import Vive.Values.IR.Program
 import Vive.Optimize.Flow
+import Vive.Values.WrittenSlots
 
 namespace Vive.Values.Range
 
@@ -75,29 +76,6 @@ def Rule.writes (r : Rule) (destinations : List Nat) : Effect :=
 def Rule.comparison (r : Rule) : Cmp → Arg → Arg → Bool → Bool
   | .lt,.reg i,.reg n,true | .le,.reg n,.reg i,false => i == r.index && n == r.limit
   | _,_,_,_ => false
-
-/-- Slots that can change on this edge. An unknown operation clears every
-    observation. A call can replace each of its arguments on either return. -/
-def writtenSlots (ok : Bool) : Op → Option (List Nat)
-  | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .sfind d .. | .smask d .. | .drop d => some [d]
-  | .scalar d _ | .load d .. | .store d .. | .copyWithin d .. | .extendWithin d .. | .reverseRange d .. | .copyFromSlice d .. | .appendSlice d .. | .smoveWithin d .. | .lookup d _ | .byteLoad d .. => some (if ok then [d] else [])
-  | .move src dst => some [src,dst]
-  | .pack dst fields | .unpack dst fields => some (dst :: fields)
-  | .divmod q r .. => some (if ok then [q,r] else [])
-  | .cmp .. | .byteStore .. => some []
-  | .call _ _ args _ => some args
-  | _ => none
-
-/-- A known success footprint excludes a slot on both ordinary returns. -/
-abbrev preservesSlot (i : Nat) (op : Op) :=
-  (writtenSlots true op).any fun changed => !changed.contains i
-
-@[simp] theorem preservesSlot_call (i name types args windows) :
-    preservesSlot i (.call name types args windows) = !args.contains i := rfl
-
-theorem preservesSlot_on_edge {op : Op} {i : Nat} (kept : preservesSlot i op = true) (ok : Bool) :
-    ∃ changed, writtenSlots ok op = some changed ∧ i ∉ changed := by
-  cases op <;> cases ok <;> simp_all [preservesSlot,writtenSlots,List.contains_iff_mem]
 
 def Rule.effect (r : Rule) (ok : Bool) (op : Op) : Effect :=
   let base := ((writtenSlots ok op).map r.writes).getD {}

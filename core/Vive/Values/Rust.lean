@@ -1,10 +1,13 @@
 import Vive.RustControl
+import Vive.Values.ScalarInputs.Preservation
 import Vive.Values.Tabulate
 import Vive.Values.Optimize.LoadRunPlan
 import Vive.Values.Optimize.EqualFields
 import Vive.Values.Optimize.ReadWindows
 import Vive.Values.Optimize.TableScans
 import Vive.Values.Optimize.CounterCycles
+import Vive.Values.Optimize.BytePredicates
+import Vive.Values.Optimize.RecordValidation
 
 /-! Safe Rust exports of checked, read-only word and byte procedures. -/
 namespace Vive.Values.Rust
@@ -13,9 +16,11 @@ private def arg : Arg → String
   | .lit n => s!"{n}u64"
   | .reg i => s!"v{i}"
 
-private def pred (f : Cmp) (a b : Arg) : String :=
+private def comparison (f : Cmp) (a b : String) : String :=
   let sign := match f with | .eq => "==" | .lt => "<" | .le => "<="
-  s!"{arg a} {sign} {arg b}"
+  s!"{a} {sign} {b}"
+
+private def pred (f : Cmp) (a b : Arg) : String := comparison f (arg a) (arg b)
 
 private def binary (f : Bin) (a b : Arg) : String :=
   let x := arg a; let y := arg b
@@ -68,13 +73,17 @@ private def opCode (op : Op) (yes no : String) (shared : Option String := none) 
   | .load dst view index =>
     let load := s!"v{view}.get({arg index} as usize)"
     return "if let Some(&value) = " ++ load ++ " { " ++ next s!"v{dst} = value;" ++ " } " ++ no
-  | .byteLoad dst view index layout =>
+  | .byteLoad dst view index layout | .octetLoad dst view index layout =>
     let load := s!"v{view}.get({arg index} as usize..).and_then(|s| s.first_chunk::<{layout.bytes}>())"
     return "if let Some(b) = " ++ load ++ " { " ++ next s!"v{dst} = {decoded layout};" ++ " } " ++ no
+  | .octetFind dst view needle reverse =>
+    let position := if reverse then "rposition" else "position"
+    let search := s!"v{view}.iter().{position}(|&b| b == v{needle})"
+    return "if let Some(i) = " ++ search ++ " { " ++ next s!"v{dst} = i as u64;" ++ " } " ++ no
   | .divmod q rem a b =>
     let x := arg a; let y := arg b
-    return "if " ++ y ++ " == 0 { " ++ no ++ " } " ++
-      s!"let (q, r) = ({x} / {y}, {x} % {y}); " ++ next s!"v{q} = q; v{rem} = r;"
+    let refuse := if op.canTakeFailure then "if " ++ y ++ " == 0 { " ++ no ++ " } " else ""
+    return refuse ++ s!"let (q, r) = ({x} / {y}, {x} % {y}); " ++ next s!"v{q} = q; v{rem} = r;"
   | _ => throw "borrowed Rust export needs read-only byte and word operations"
 
 /-- Compare checked slices directly. A partial view or limit follows the scalar edge. -/
@@ -179,6 +188,92 @@ private structure Block where
   targets : List Nat
   uses : List Reference := []
 
+private def byteTest (t : BytePredicates.Test) : String :=
+  let b := "u64::from(b)"
+  let result := if t.byteOnLeft then comparison t.cmp b (arg t.bound) else comparison t.cmp (arg t.bound) b
+  if t.onTrue then result else "!(" ++ result ++ ")"
+
+private def bytePredicate : BytePredicates.Predicate → String
+  | .atom t => byteTest t
+  | .either t rest => "(" ++ byteTest t ++ " || " ++ bytePredicate rest ++ ")"
+  | .both t rest => "(" ++ byteTest t ++ " && " ++ bytePredicate rest ++ ")"
+
+/-- Emit independent zero/one lane results. Consecutive ORs extend the block
+    accumulator so the backend can combine vector masks before reducing them. -/
+private def byteMask (p : BytePredicates.Predicate) : String :=
+  let lane := fun (t : BytePredicates.Test) => "u8::from(" ++ byteTest t ++ ")"
+  match p with
+  | .atom t => lane t
+  | .either t rest => lane t ++ " | " ++ byteMask rest
+  | .both t rest => lane t ++ " & (" ++ byteMask rest ++ ")"
+
+/-- Skip only the accepted prefix. The original checked read and its
+    comparisons still choose among the distinct rejecting continuations. -/
+private def predicatePrefix (pc : Nat) (s : BytePredicates.Plan) : String × String :=
+  let pos := s!"v{s.cursor}"
+  let view := s!"v{s.view}"
+  let limit := arg s.limit
+  let matchesByte := bytePredicate s.predicate
+  let badLane := byteMask s.predicate.negate
+  let name := s!"vive_prefix_{pc}"
+  let bounds := s.predicate.bounds.eraseDups.filterMap fun a => match a with
+    | .reg i => some s!"v{i}"
+    | .lit _ => none
+  let params := String.intercalate ", " ("bytes: &[u8]" :: bounds.map (· ++ ": u64"))
+  let args := String.intercalate ", " ("bytes" :: bounds)
+  let helper := String.intercalate "\n" ["#[inline(never)]", s!"fn {name}({params}) -> usize" ++ " {",
+    "let (blocks, tail) = bytes.as_chunks::<32>();",
+    "let hit = blocks.iter().enumerate().find(|(_,block)| block.iter().fold(0u8, |mask, &b| mask | " ++ badLane ++ ") != 0);",
+    "let (index, group) = hit.map_or((blocks.len(), tail), |(i, block)| (i, &block[..]));",
+    "let base = index * 32;",
+    s!"base + group.iter().position(|&b| !({matchesByte})).unwrap_or(group.len())", "}"]
+  let entry := String.intercalate "\n" [s!"if {pos} < {limit}" ++ " {",
+    s!"let end = ({limit} as usize).min({view}.len());",
+    s!"if let Some(bytes) = {view}.get({pos} as usize..end)" ++ " {",
+    "if bytes.len() >= 32 {", s!"let count = {name}({args});",
+    "if let Some(&last) = bytes.get(..count).and_then(|run| run.last()) { " ++
+      s!"v{s.value} = u64::from(last); {pos} += count as u64;" ++ " }",
+    "}", "}", "}", ""]
+  (helper,entry)
+
+/-- Find the first failing block before scanning its bytes. Checking the
+    first byte separately keeps a mismatch at the current cursor cheap. -/
+private def firstNonAscii (value pos reject : String) : String :=
+  String.intercalate "\n" [
+    "if let Some(&first) = bytes.first() { if !first.is_ascii() { " ++
+      s!"{value} = u64::from(first); " ++ reject ++ " } }",
+    "if !bytes.is_ascii() {", "let (blocks, tail) = bytes.as_chunks::<32>();",
+    "let bad = blocks.iter().position(|block| !block.is_ascii());",
+    "let start = bad.unwrap_or(blocks.len()) * 32;",
+    "let group = bad.map_or(tail, |i| &blocks[i][..]);",
+    "if let Some(i) = group.iter().position(|b| !b.is_ascii()) {",
+    s!"{value} = u64::from(group[i]); {pos} += (start + i) as u64; " ++ reject,"}","}"]
+
+/-- Reduce a checked byte predicate over a slice. A visible failure restores
+    the exact cursor and loaded byte at the first mismatch or short read. -/
+private def predicateScan (s : BytePredicates.Plan) (reject : Nat) (terminal : Bool) (edge : Nat → String) : Block := Id.run do
+  let pos := s!"v{s.cursor}"
+  let test := bytePredicate s.predicate
+  let ascii := s.predicate.isAscii
+  let allPass := if ascii then "bytes.is_ascii()" else s!"bytes.iter().all(|&b| {test})"
+  let start := s!"let start = {pos} as usize; let end = {arg s.limit} as usize;"
+  let empty := "if start >= end { " ++ edge s.finish ++ " }"
+  let view := s!"v{s.view}"
+  let value := s!"v{s.value}"
+  if terminal then
+    let matchAll := s!"if {allPass}" ++ " { " ++
+      s!"{value} = u64::from(bytes[bytes.len()-1]); {pos} = end as u64; " ++ edge s.finish ++ " }"
+    return ⟨String.intercalate "\n" [start,empty,s!"if let Some(bytes) = {view}.get(start..end)" ++ " {",
+      matchAll,"}",edge s.short],[s.finish,s.short],[]⟩
+  let find := s!"if let Some(offset) = bytes.iter().position(|&b| !({test}))" ++ " { " ++
+    s!"{value} = u64::from(bytes[offset]); {pos} += offset as u64; " ++ edge reject ++ " }"
+  let miss := if ascii then firstNonAscii value pos (edge reject) else find
+  return ⟨String.intercalate "\n" [start,empty,s!"let stop = end.min({view}.len());",
+    s!"if let Some(bytes) = {view}.get(start..stop)" ++ " {",miss,
+    "if let Some(&last) = bytes.last() { " ++ s!"{value} = u64::from(last); {pos} = stop as u64;" ++ " }","}",
+    s!"if {pos} == end as u64" ++ " { " ++ edge s.finish ++ " } " ++ edge s.short],
+    [s.finish,reject,s.short],[]⟩
+
 private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : Workers)
     (cycles : CounterCycles.Analysis p)
     (windows : Array (Option ReadWindows.Plan)) (scans : Array (Option (TableScans.Plan × String)))
@@ -228,6 +323,104 @@ private inductive Function where
   | entry (outputs : List (Slot × Nat))
   | worker (callee : Worker)
 
+private def Function.observed : Function → Bool → List Nat
+  | .entry outputs, ok => if ok then outputs.map Prod.snd else []
+  | .worker callee, _ => callee.writebacks
+
+private def Function.returnValue : Function → Bool → List String → String
+  | .entry _, true, words => "Some(" ++ tuple words ++ ")"
+  | .entry _, false, _ => "None"
+  | .worker _, ok, words => tuple (toString ok :: words)
+
+private def Function.returnExit (fn : Function) (exit : TerminalWords.Exit) : String :=
+  "return " ++ fn.returnValue exit.ok (exit.words.map arg) ++ ";"
+
+/-- A record can contain padding, overlap its successor, or end at the last
+    field before its padding. The bound and the slice length are independent. -/
+private def validateExtent (plan : RecordValidation.Plan) (fn : Function)
+    (complete : TerminalWords.Exit) (short : Option TerminalWords.Exit) : String :=
+  let pos := s!"v{plan.cursor}"
+  let limit := arg plan.limit
+  let yes := fn.returnExit complete
+  let general := String.intercalate "\n" [
+    s!"let tail = bytes.saturating_sub({pos});",
+    s!"let fitted = if tail < {plan.extent}" ++ " { 0 } else { " ++
+      s!"1 + (tail - {plan.extent}) / {plan.stride}" ++ " };",
+    s!"distance.div_ceil({plan.stride}) <= fitted"]
+  let test := if plan.extent ≤ plan.stride then
+    let last := if plan.extent == plan.stride then "last == 0" else s!"last == 0 || last >= {plan.extent}"
+    s!"if {limit} == bytes" ++ " {\n" ++ s!"let last = distance % {plan.stride};\n{last}" ++
+      "\n} else {\n" ++ general ++ "\n}"
+    else "{\n" ++ general ++ "\n}"
+  String.intercalate "\n" [
+    s!"if {pos} >= {limit}" ++ " { " ++ yes ++ " }", s!"let distance = {limit} - {pos};",
+    s!"let bytes = v{plan.view}.len() as u64;", "let complete = " ++ test ++ ";",
+    "if complete { " ++ yes ++ " }", (short.map fn.returnExit).getD ""]
+
+private def recordOp : RecordValidation.RowOp → String
+  | .copy dst a => s!"v{dst} = {arg a};"
+  | .binary fn dst a b => s!"v{dst} = {binary fn a b};"
+  | .read dst _ offset layout _ =>
+    let b := s!"let b: &[u8; {layout.bytes}] = row[{offset}..{offset+layout.bytes}].try_into().unwrap();"
+    "{ " ++ b ++ s!" v{dst} = {decoded layout};" ++ " }"
+
+private def finishRow (plan : RecordValidation.Plan) (row : RecordValidation.FittedRow plan.cursor plan.extent)
+    (fn : Function) (exit : TerminalWords.Exit) : String :=
+  let ops := row.forWords (RecordReplay.registers exit.words)
+  let borrow := if ops.any (fun | .read .. => true | _ => false) then
+    [s!"let row = &v{plan.view}[start..start + {plan.extent}];"] else []
+  String.intercalate "\n" ([s!"let start = (v{plan.cursor} + skip) as usize;"] ++ borrow ++
+    [s!"v{plan.cursor} = start as u64;"] ++ ops.map recordOp ++ [fn.returnExit exit])
+
+/-- If the last visited row fits, return its live operands directly. A short
+    view enters the original row code with all its observable scratch words. -/
+private def returnLastRow (plan : RecordValidation.Plan) (row : RecordValidation.FittedRow plan.cursor plan.extent)
+    (fn : Function) (finish : TerminalWords.Exit) (short : Option TerminalWords.Exit) : String :=
+  let pos := s!"v{plan.cursor}"
+  let limit := arg plan.limit
+  let minimum := if short.isNone then plan.extent + plan.stride else plan.extent
+  let room := s!"(tail - {plan.extent})"
+  let refuse := short.map fn.returnExit
+  let fallback := refuse.getD s!"{pos} += {room} / {plan.stride} * {plan.stride};"
+  String.intercalate "\n" [
+    s!"if {pos} < {limit}" ++ " {",s!"let tail = (v{plan.view}.len() as u64).saturating_sub({pos});",
+    s!"if tail >= {minimum}" ++ " {",
+    s!"let skip = ({limit} - 1 - {pos}) / {plan.stride} * {plan.stride};",
+    s!"if skip <= {room}" ++ " {",finishRow plan row fn finish,"}",fallback,
+    refuse.elim "}" (fun exit => "} else { " ++ exit ++ " }"),
+    "} else { " ++ fn.returnExit finish ++ " }",""]
+
+/-- When the state after one full row depends only on its cursor and
+    unchanged words, replay the last fitted row to reconstruct that state.
+    A partial row then takes its original checked edge. -/
+private def recordValidation (plan : RecordValidation.Plan) (fn : Function) : String :=
+  match plan.action with
+  | .validate complete short => validateExtent plan fn complete short
+  | .replay (.afterRow exit) short row => returnLastRow plan row fn exit short
+  | .replay completion short _ =>
+    let complete := completion.stable?
+    let pos := s!"v{plan.cursor}"
+    let limit := arg plan.limit
+    let finish := complete.map fn.returnExit
+    let refuse := short.map fn.returnExit
+    -- With two observable exits, skipping pays only once two fitted rows exist.
+    let minimum := if complete.isNone && short.isNone then plan.extent + plan.stride else plan.extent
+    let visit := s!"({limit} - 1 - {pos})"
+    let room := s!"(tail - {plan.extent})"
+    let round (n : String) := s!"{n} / {plan.stride} * {plan.stride}"
+    let advance := s!"{pos} += skip;"
+    let skip := match finish,refuse with
+      | some done,_ => [s!"let skip = {round room};",
+          s!"if {limit} - {pos} <= skip + {plan.stride}" ++ " { " ++ done ++ " }",refuse.getD advance]
+      | none,some fail => [s!"let skip = {round visit};",
+          s!"if skip > {room}" ++ " { " ++ fail ++ " }",advance]
+      | none,none => [s!"let last = {visit}.min(tail - {plan.extent});",s!"let skip = {round "last"};",advance]
+    String.intercalate "\n" ([s!"if {pos} < {limit}" ++ " {",
+      s!"let tail = (v{plan.view}.len() as u64).saturating_sub({pos});",
+      s!"if tail >= {minimum}" ++ " {"] ++ skip ++
+      [refuse.elim "}" (fun exit => "} else { " ++ exit ++ " }"),
+       finish.elim "}" (fun exit => "} else { " ++ exit ++ " }"),""])
+
 private structure Source where
   code : String
   uses : List Reference
@@ -246,13 +439,10 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
     else if let some literal := s.byteLiteral then
       some (s!"let mut v{i}: &[u8] = &[" ++ String.intercalate ", " (literal.data.toList.map toString) ++ "];")
     else some s!"let mut v{i}: u64 = 0;"
-  let (name,ty,result) : String × String × (Bool → String) := match fn with
-    | .entry outputs =>
-      ("pub fn evaluate", "Option<" ++ tuple (outputs.map fun _ => "u64") ++ ">",
-       fun ok => if ok then "Some(" ++ tuple (outputs.map fun (_,i) => s!"v{i}") ++ ")" else "None")
-    | .worker callee =>
-      ("fn " ++ callee.symbol, tuple ("bool" :: callee.writebacks.map fun i => types[i]!),
-       fun ok => tuple (toString ok :: callee.writebacks.map fun i => s!"v{i}"))
+  let (name,ty) : String × String := match fn with
+    | .entry outputs => ("pub fn evaluate", "Option<" ++ tuple (outputs.map fun _ => "u64") ++ ">")
+    | .worker callee => ("fn " ++ callee.symbol, tuple ("bool" :: callee.writebacks.map fun i => types[i]!))
+  let result (ok : Bool) := fn.returnValue ok ((fn.observed ok).map fun i => s!"v{i}")
   let observed := match fn with | .entry _ => [] | .worker callee => callee.writebacks
   let shared := match fn with | .entry _ => none | .worker callee => callee.octets
   let scans := proc.code.mapIdx fun i _ => do
@@ -262,8 +452,30 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
     return (plan,table)
   let windows := ReadWindows.select proc observed
   let cycles := CounterCycles.analyze proc
-  let blocks plans ranges edge := proc.code.toList.zipIdx.mapM fun (ins,i) =>
-    block edge proc workers cycles plans ranges shared observed result i ins
+  let predicates := BytePredicates.plans proc
+  let prefixes := Std.HashMap.ofList <| predicates.toList.filterMap fun (pc,plan) =>
+    if plan.rejections == .distinct then some (pc,predicatePrefix pc plan) else none
+  let validation := RecordValidation.plans proc fn.observed
+  let blocks plans ranges (edge : Nat → Nat → String) := do
+    let prefixEdge := if prefixes.isEmpty then edge else fun src dst =>
+      match (if src < dst then prefixes[dst]? else none) with
+      | some (_,code) => code ++ edge src dst
+      | none => edge src dst
+    let enter := if validation.isEmpty then prefixEdge else fun src dst =>
+      match validation[dst]? with
+      | some plan => if !plan.action.total && src != plan.back then
+          recordValidation plan fn ++ prefixEdge src dst else prefixEdge src dst
+      | none => prefixEdge src dst
+    proc.code.toList.zipIdx.mapM fun (ins,i) => do
+      let emit := fun _ : Unit => block enter proc workers cycles plans ranges shared observed result i ins
+      let b ← match predicates[i]? with
+        | some plan => match plan.rejections with
+          | .one reject => pure (predicateScan plan reject (plan.terminal proc observed reject) (enter i))
+          | .distinct => emit ()
+        | none => emit ()
+      return match validation[i]? with
+        | some plan => if plan.action.total then ⟨recordValidation plan fn,[],[]⟩ else b
+        | none => b
   let structured plans ranges : Result (Option Source) := do
     let labelled ← blocks plans ranges RustControl.edge
     let targets := labelled.map (·.targets)
@@ -282,9 +494,13 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
       let states ← blocks windows scans fun _ dst => s!"pc = {dst}; continue;"
       let targets := states.map (·.targets)
       let live ← RustControl.reachable targets
-      let reordered ← RustControl.emitReordered targets.toArray fun edge => do
-        pure ((← blocks windows scans edge).map (·.code)).toArray
-      let body := match reordered with
+      let render (edge : Nat → Nat → String) : Result (Array String) := do
+        return ((← blocks windows scans edge).map (·.code)).toArray
+      let reordered ← RustControl.emitReordered targets.toArray render
+      let structured ← match reordered with
+        | some _ => pure reordered
+        | none => RustControl.emitSplit targets.toArray live render
+      let body := match structured with
         | some text => text
         | none =>
           let arms := states.zipIdx.filterMap fun (b,i) =>
@@ -299,9 +515,11 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
   let cached ← decl.tabulate.toList.mapM fun spec => do
     let rows ← tabulateWords program decl.name spec.count spec.width.bits
     return lookup ⟨spec.width,rows⟩ "v0" ("v0 = u64::from(value); return " ++ result true ++ ";") ""
+  let rootValidation := (validation[0]?).filter (!·.action.total)
   return ⟨String.intercalate "\n" (["#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
     name ++ "<'call>(" ++ String.intercalate ", " formals ++ ") -> " ++ ty ++ " {"] ++ locals ++ guard ++ cached ++
-    [body.code,"}"]),body.uses⟩
+    prefixes.toList.map (fun (_,helper,_) => helper) ++ rootValidation.toList.map (recordValidation · fn) ++
+    (prefixes[0]?).toList.map Prod.snd ++ [body.code,"}"]),body.uses⟩
 
 def emit (program : Checked) (name : String) : Result String := do
   let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"

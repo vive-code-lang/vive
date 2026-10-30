@@ -1,0 +1,81 @@
+import ../../../std/slice_chunk_rows.vive
+
+private proc emit_view in view:slice<word> out:mutbytes val base:word ok = err =
+  locals n:word i:word at:word item:ref<word> value:word
+  slice.len n view
+  set i 0
+next:
+  lt i n else done
+  slice.get item view i ?
+  ref.word value item
+  drop item
+  add at base i
+  shl at at 3
+  bytes.write out at u64le value ?
+  add i i 1
+  jump next
+done:
+  return ok
+end
+
+private proc inspect_rows in data:slice<word> out:mutbytes n:word width:word index:word reverse:word ok = err =
+  locals rows:SliceChunkRows<word>@data rest:slice<word> row:slice<word> count:word span:word base:word
+  eq reverse 0 -> forward backward
+forward:
+  call slice_as_chunks data width rows rest -> entered invalid
+backward:
+  call slice_as_rchunks data width rest rows -> entered invalid
+entered:
+  call slice_chunk_rows_len data rows count else held
+  bytes.write out 0 u64le count else held
+  bytes.write out 32 u64le 1 else held
+  slice.len span rest
+  bytes.write out 24 u64le span else held
+  add base 5 n
+  call emit_view rest out base else held
+  call slice_chunk_row data rows index row else done
+  bytes.write out 8 u64le 1 else row_held
+  slice.len span row
+  bytes.write out 16 u64le span else row_held
+  call emit_view row out 5 else row_held
+  drop row
+done:
+  drop rest
+  drop rows
+  return ok
+row_held:
+  drop row
+held:
+  drop rest
+  drop rows
+invalid:
+  return err
+end
+
+proc chunk_history in out:mutbytes n:word width:word reverse:word first:word unused:word index:word end:word result?:word ok = result err =
+  locals data:buffer<word> view:slice<word> i:word value:word size:word
+  buffer.init data n ?
+  set i 0
+fill:
+  lt i n else open_view
+  mul value i 5
+  add value value 11
+  buffer.put data value else failed
+  add i i 1
+  jump fill
+open_view:
+  set result 0
+  le first end else finish
+  sub size end first
+  slice.open view data first size else finish
+  call inspect_rows view out n width index reverse else close
+  set result 1
+close:
+  drop view
+finish:
+  drop data
+  return ok
+failed:
+  drop data
+  return err
+end

@@ -10,7 +10,24 @@ proc bits_read in src:bytes pos:word width:word value?:word ok src pos width val
   set cur pos
   set acc 0
   set left width
-  eq left 0 -> empty next
+  eq left 0 -> empty window
+window:
+  # Anchor the last eight bytes at EOF. A field spanning two words uses the byte loop.
+  shr at pos 3
+  bytes.len n src
+  le 8 n else next
+  sub room n 8
+  select.lt at room at room at
+  shl shift at 3
+  sub bit pos shift
+  add room width bit
+  le room 64 else next
+  bytes.read octet src at u64be else next
+  shl octet octet bit
+  sub shift 64 width
+  shr value octet shift
+  add pos pos width
+  return ok
 empty:
   bytes.len n src
   shr at pos 3

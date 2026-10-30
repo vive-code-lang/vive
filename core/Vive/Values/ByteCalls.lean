@@ -1,5 +1,6 @@
 import Vive.Values.Check.Resolve
 import Vive.Values.ByteRanges
+import Vive.Values.Parallel
 
 /-! A synchronous call inherits a compatible set of byte loans from its caller.
     Other argument types may occur anywhere in the complete argument list. -/
@@ -87,6 +88,24 @@ theorem checked_call_loans (d : Proc) (indices : List Nat) (args : List (Nat × 
     exact Or.inr ⟨repeated_reader ca.1 twice, repeated_reader cb.1 (same ▸ twice)⟩
   · exact Loan.compatible_reborrow (parents _ _ same (actual_isByte ca.2) (actual_isByte cb.2))
       (inheritLoan a ha x left) (inheritLoan b hb y right)
+
+/-- A pair of checked calls sharing a join borrows compatible byte ranges across
+    its two workers, including when an exclusive input is lent read-only. -/
+theorem checked_join_loans (s : Parallel.Site) (d : Proc) (frame : Nat → View)
+    (typed : ∀ i, d.slots[i]!.ty.isByteView = true → d.slots[i]!.ty = byteTy (frame i).mode)
+    (parents : ∀ i j, i ≠ j → d.slots[i]!.ty.isByteView = true → d.slots[j]!.ty.isByteView = true →
+      (frame i).loan.compatible (frame j).loan)
+    {left right : List (Nat × Ty)} (ls : left.map Prod.fst = s.left.slots) (rs : right.map Prod.fst = s.right.slots)
+    (lc : checkCallArgs d s.left.slots left = .ok ()) (rc : checkCallArgs d s.right.slots right = .ok ())
+    (la : a ∈ left) (rb : b ∈ right) (lx : a.2 = byteTy x) (ry : b.2 = byteTy y) :
+    (callLoan frame a.1 x).compatible (callLoan frame b.1 y) := by
+  have l := (checked_call_loans d _ _ ls lc frame typed parents).1 a la x lx
+  have r := (checked_call_loans d _ _ rs rc frame typed parents).1 b rb y ry
+  have distinct := (List.pairwise_append.mp s.separate).2.2 a.1
+    (ls ▸ List.mem_map_of_mem (f := Prod.fst) la) b.1 (rs ▸ List.mem_map_of_mem (f := Prod.fst) rb)
+  have lt := checkCallArg_admitted (lx ▸ checkCallArgs_member lc a la)
+  have rt := checkCallArg_admitted (ry ▸ checkCallArgs_member rc b rb)
+  exact Loan.compatible_reborrow (parents _ _ distinct (actual_isByte lt.2) (actual_isByte rt.2)) l r
 
 /-- Admitted whole arguments, including reborrowed windows, have compatible loans.
     Every in-bounds pair of subranges selected for a transfer is therefore disjoint. -/

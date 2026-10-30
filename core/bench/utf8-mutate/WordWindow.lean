@@ -1,0 +1,131 @@
+import Vive.Values.Run
+
+open Vive.Values
+
+/-- A read of a child stays inside the logical byte extent and its initialized words. -/
+theorem window_read_extent (logical initialized first size child childSize index width : Nat)
+    (backing : (logical + 7) / 8 ≤ initialized)
+    (parent : first + size ≤ logical) (nested : child + childSize ≤ size)
+    (read : index + width ≤ childSize) :
+    first + child + index + width ≤ logical ∧ logical ≤ 8 * initialized := by omega
+
+/-- A straddling nonempty read touches a second initialized word. -/
+theorem window_second_word (absolute width initialized : Nat) (fits : absolute + width ≤ 8 * initialized)
+    (straddles : 8 - absolute % 8 < width) :
+    absolute / 8 + 1 < initialized := by omega
+
+private def equalLanes (word : BitVec 64) (byte : BitVec 8) : BitVec 64 :=
+  let bits := word ^^^ (byte.setWidth 64 * 0x0101010101010101)
+  let low := (bits &&& 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f
+  ~~~(low ||| bits ||| 0x7f7f7f7f7f7f7f7f)
+
+private abbrev laneMask : BitVec 64 := 0x7f7f7f7f7f7f7f7f
+
+/-- Extraction distributes over word addition when its low bits cannot carry
+    into the chosen byte and the complete sum fits in the word. -/
+private theorem extract_add_without_carry (x y : BitVec 64) (start : Nat)
+    (fits : x.toNat + y.toNat < 2^64)
+    (noCarry : ¬ 2^start ≤ x.toNat % 2^start + y.toNat % 2^start) :
+    (x + y).extractLsb' start 8 = x.extractLsb' start 8 + y.extractLsb' start 8 := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.extractLsb'_toNat, BitVec.toNat_add, Nat.shiftRight_eq_div_pow]
+  rw [Nat.mod_eq_of_lt fits, Nat.add_div (Nat.pow_pos (by decide) : 0 < 2^start),
+      if_neg noCarry, Nat.add_zero, Nat.add_mod]
+
+private theorem add_lane (bits : BitVec 64) (k : Fin 8) :
+    ((bits &&& laneMask) + laneMask).extractLsb' (8*k.val) 8 =
+    (bits &&& laneMask).extractLsb' (8*k.val) 8 + laneMask.extractLsb' (8*k.val) 8 := by
+  apply extract_add_without_carry
+  · have bounded : (bits &&& laneMask).toNat ≤ laneMask.toNat := by
+      rw [BitVec.toNat_and]
+      exact Nat.and_le_right
+    exact Nat.lt_of_le_of_lt (Nat.add_le_add_right bounded _)
+      (by decide : laneMask.toNat + laneMask.toNat < 2^64)
+  · have bounded : (bits &&& laneMask).toNat % 2^(8*k.val) ≤ laneMask.toNat % 2^(8*k.val) := by
+      rw [BitVec.toNat_and, Nat.and_mod_two_pow]
+      exact Nat.and_le_right
+    have room : ∀ lane : Fin 8, laneMask.toNat % 2^(8*lane.val) + laneMask.toNat % 2^(8*lane.val)
+        < 2^(8*lane.val) := by decide
+    exact Nat.not_le_of_gt (Nat.lt_of_le_of_lt (Nat.add_le_add_right bounded _) (room k))
+
+/-- The high bit of the one-byte computation is set precisely at zero. -/
+private theorem byte_test : ∀ (x : BitVec 8),
+    (~~~ (((x &&& 127) + 127) ||| x ||| 127)).extractLsb' 7 1 = 1 ↔ x = 0 := by decide
+
+private theorem repeated_byte : ∀ (byte : BitVec 8) (k : Fin 8),
+    (byte.setWidth 64 * (0x0101010101010101 : BitVec 64)).extractLsb' (8*k.val) 8 = byte := by decide
+
+private theorem byte_mask : ∀ (k : Fin 8), laneMask.extractLsb' (8*k.val) 8 = 127 := by decide
+
+private theorem extract_not (x : BitVec 64) (k : Fin 8) :
+    (~~~x).extractLsb' (8*k.val) 8 = ~~~(x.extractLsb' (8*k.val) 8) := by
+  have limit := k.isLt
+  ext i hi
+  simp [hi]
+  omega
+
+private theorem high_bit (x : BitVec 64) (k : Fin 8) :
+    x.extractLsb' (8*k.val+7) 1 = (x.extractLsb' (8*k.val) 8).extractLsb' 7 1 := by
+  ext i hi
+  have iz : i = 0 := by omega
+  subst i
+  simp
+
+/-- Each set bit marks an actual matching byte, even beside a zero or one
+    byte. The same mask therefore locates the first and last matching lanes. -/
+theorem window_equal_lane (word : BitVec 64) (wanted : BitVec 8) (k : Nat) (in_range : k < 8) :
+    (equalLanes word wanted).extractLsb' (8*k+7) 1 = 1 ↔
+      word.extractLsb' (8*k) 8 = wanted := by
+  let lane : Fin 8 := ⟨k, in_range⟩
+  let bits := word ^^^ (wanted.setWidth 64 * 0x0101010101010101)
+  change ((~~~ (((bits &&& laneMask) + laneMask) ||| bits ||| laneMask)).extractLsb' (8*lane.val+7) 1 = 1) ↔ _
+  rw [high_bit _ lane, extract_not, BitVec.extractLsb'_or, BitVec.extractLsb'_or,
+    add_lane, BitVec.extractLsb'_and, byte_mask, byte_test]
+  change ((word ^^^ _).extractLsb' (8*lane.val) 8 = 0) ↔ _
+  rw [BitVec.extractLsb'_xor, repeated_byte wanted lane]
+  exact BitVec.xor_eq_zero_iff
+
+/-- Intersecting the masks of neighboring reads keeps exactly the starts
+    whose two bytes both match. -/
+theorem window_equal_pair_lane (left right : BitVec 64) (a b : BitVec 8) (k : Nat) (in_range : k < 8) :
+    ((equalLanes left a) &&& (equalLanes right b)).extractLsb' (8*k+7) 1 = 1 ↔
+      left.extractLsb' (8*k) 8 = a ∧ right.extractLsb' (8*k) 8 = b := by
+  rw [← window_equal_lane left a k in_range, ← window_equal_lane right b k in_range]
+  rw [BitVec.extractLsb'_and]
+  exact BitVec.and_eq_allOnes_iff
+
+def main (args : List String) : IO Unit := do
+  let [source, tape, entry] := args | throw (IO.userError "expected window source, tape and entry")
+  let program ← IO.ofExcept (check (← readProgram source))
+  let mut count := 0
+  for line in (← IO.FS.readFile tape).trim.splitOn "\n" do
+    let parse := fun s : String => IO.ofExcept (s.toNat?.elim (.error s!"invalid {s}") Except.ok)
+    let logical::first::size::child::childSize::index::width::ok::word::bytes ← (line.splitOn " ").mapM parse
+      | throw (IO.userError "incomplete byte window")
+    let raw := ByteArray.mk (bytes.map Nat.toUInt8).toArray
+    let params := [logical,first,size,child,childSize,index,width].map (HostInput.word ∘ Nat.toUInt64)
+    let (result,_) ← IO.ofExcept (runHostObserved program entry (.bytes raw :: params) 40000 {})
+    unless result.fault.isNone && result.ok == (ok == 1) &&
+        result.word == (if ok == 1 then some word.toUInt64 else none) &&
+        result.allocationsAttempted == 1 && result.elementsHeld == 0 &&
+        result.ownersCreated == result.ownersReleased.size do
+      throw (IO.userError s!"window mismatch {line}: {repr result}")
+    count := count + 1
+  IO.println s!"{count} checked packed byte windows"
+
+private def asciiSpaceLanes (word : BitVec 64) : BitVec 64 :=
+  equalLanes word 9 ||| equalLanes word 10 ||| equalLanes word 12 |||
+    equalLanes word 13 ||| equalLanes word 32
+
+private theorem bitOrOne : ∀ (a b : BitVec 1), a ||| b = 1 ↔ a = 1 ∨ b = 1 := by decide
+
+/-- All eight lanes classify the five whitespace octets exactly; each lane
+    covers arbitrary neighboring byte values. -/
+theorem ascii_space_lane (word : BitVec 64) (k : Nat) (hk : k < 8) :
+    (asciiSpaceLanes word).extractLsb' (8*k+7) 1 = 1 ↔
+      word.extractLsb' (8*k) 8 = 9 ∨ word.extractLsb' (8*k) 8 = 10 ∨
+      word.extractLsb' (8*k) 8 = 12 ∨ word.extractLsb' (8*k) 8 = 13 ∨
+      word.extractLsb' (8*k) 8 = 32 := by
+  simp only [asciiSpaceLanes, BitVec.extractLsb'_or, bitOrOne, window_equal_lane _ _ k hk, or_assoc]
+
+#print axioms ascii_space_lane

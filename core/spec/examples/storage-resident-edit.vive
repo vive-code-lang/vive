@@ -1,0 +1,54 @@
+import storage
+
+private proc increment in item:word visits:word ok = err =
+  add visits visits 1
+  add item item visits
+  eq visits 1 -> accepted refused
+accepted:
+  return ok
+refused:
+  return err
+end
+
+private proc edit_right in left:mutslice<word> right:mutslice<word> visits:word ok = err =
+  # Index two fits the root but lies just beyond the right child.
+  edit.call increment right 2 visits -> failed outside
+outside:
+  eq visits 0 else failed
+  edit.call increment right 0 visits else failed
+  edit.call increment right 1 visits -> failed refused
+refused:
+  eq visits 2 else failed
+  return ok
+failed:
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals root:buffer<word> item:word visits:word
+  buffer.init root 3 ?
+  set item 5
+  buffer.put root item else failed
+  set item 11
+  buffer.put root item else failed
+  set item 19
+  buffer.put root item else failed
+  set visits 0
+  split.call edit_right root 1 visits else failed
+  buffer.take root item else failed
+  mul visits visits 100
+  add visits visits item
+  drop item
+  buffer.take root item else failed
+  mul visits visits 100
+  add visits visits item
+  drop item
+  buffer.take root item else failed
+  mul visits visits 100
+  add result visits item
+  drop root
+  return ok
+failed:
+  drop root
+  return err
+end

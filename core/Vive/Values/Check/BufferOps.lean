@@ -1,4 +1,4 @@
-import Vive.Values.Check.Arguments
+import Vive.Values.Check.Operands
 
 /-! Resolve operations on owned buffers and borrowed buffer descriptors. -/
 namespace Vive.Values.Check

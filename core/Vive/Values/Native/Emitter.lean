@@ -28,6 +28,9 @@ structure Emitter where
   faulty : List String
   fpEnvironment : Bool := false
   admittedByteLoans : Bool := false
+  countedWordMap : Bool := false
+  guardWordMapCapture : Bool := false
+  narrowWordExtrema : Bool := false
   proc : CheckedProc
   argumentCount : Nat := proc.decl.args.length
   valueInputs : List Nat := []

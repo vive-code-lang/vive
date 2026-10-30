@@ -1,4 +1,5 @@
 import slice.vive
+import slice_fill.vive
 
 # The caller supplies one independent clone for each borrowed original.
 # A slot holds the partial destination until that clone is put or cancelled.
@@ -75,6 +76,60 @@ end
 proc slice_clone_into_partial<T> in data:slice<T> scan:SliceClone<T>@data vec?:Vector<T> ok data vec err data scan
   locals at:word count:word
   unpack scan vec at count
+  return ok
+end
+
+# Clone from an equal-length source into an existing destination interval.
+# Each step lends the source and transfers the original destination value to
+# the caller. Returning that value can reuse its existing allocation.
+private record CloneFrom<T> anchored slice<T> fill:SliceFill<T> at:word
+private record CloneFromVisit<T> anchored slice<T> fill:SliceFillVisit<T> at:word
+
+proc slice_clone_from<T> in source:slice<T> dest:Vector<T> val first:word val stop:word scan?:CloneFrom<T>@source ok source first stop scan err source dest first stop
+  locals fill:SliceFill<T> count:word len:word at:word
+  le first stop else invalid
+  sub count stop first
+  slice.len len source
+  eq count len else invalid
+  call slice_fill_with<T> dest first stop fill else invalid
+  set at 0
+  pack scan fill at
+  return ok
+invalid:
+  return err
+end
+
+proc slice_clone_from_next<T> in source:slice<T> scan:CloneFrom<T>@source visit?:CloneFromVisit<T>@source old?:T item?:ref<T>@source ok source visit old item err source scan
+  locals fill:SliceFill<T> current:SliceFillVisit<T> at:word
+  unpack scan fill at
+  slice.get item source at else exhausted
+  call slice_fill_visit<T> fill current old else close_read
+  pack visit current at
+  return ok
+close_read:
+  drop item
+exhausted:
+  pack scan fill at
+  return err
+end
+
+proc slice_clone_from_put<T> in source:slice<T> visit:CloneFromVisit<T>@source replacement:T scan?:CloneFrom<T>@source ok source scan err source visit replacement
+  locals fill:SliceFill<T> current:SliceFillVisit<T> at:word
+  unpack visit current at
+  call slice_fill_put<T> current replacement fill else refused
+  add at at 1
+  pack scan fill at
+  return ok
+refused:
+  pack visit current at
+  return err
+end
+
+# Closing at any settled element preserves the rest of the destination.
+proc slice_clone_from_finish<T> in source:slice<T> scan:CloneFrom<T>@source dest?:Vector<T> ok source dest err source dest
+  locals fill:SliceFill<T> at:word
+  unpack scan fill at
+  call slice_fill_finish<T> fill dest ?
   return ok
 end
 

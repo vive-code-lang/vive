@@ -10,16 +10,33 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 from avutil.rational.build import recipe
 from upstream.avclient import client_link
+from rawformat.encode.fields import write_fields
 
 
-def library(out, core, cc, source=None):
+REGISTRATION_CONTROLS = {
+    "h264-filter": ("h264_filter u8", '"h264_mp4toannexb"', '"null"'),
+    "hevc-match": ("hevc_match u8", '"non_annex_b"', '"always"'),
+    "obu-options": ("obu_options u8", '"td=insert"', '"td=remove"'),
+    "default-codec": ("rawvideo u32", "0 13 ", "0 33 "),
+    "h261-default": ("h261 u32", "0 3 ", "0 33 "),
+    "mjpeg-default": ("mjpeg u32", "0 7 ", "0 33 "),
+    "data-error": ("data_error u8", '"invalid_argument"', '"invalid_data"'),
+    "data-level": ("data_level u8", '"error"', '"warning"'),
+    "rawvideo-extension": ("rawvideo_extensions u8", '"yuv,rgb"', '"viveraw,rgb"'),
+    "h261-mime": ("h261_mime u8", '"video/x-h261"', '"video/x-vive-h261"'),
+}
+
+
+def library(out, core, cc, source=None, registration=None):
     out.mkdir(parents=True, exist_ok=True)
     for name in ("vive_rawenc.h", "rawenc_vive.h"):
         shutil.copyfile(HERE / name, out / name)
     module = (source or HERE / "write.vive").resolve()
-    names = ("rawenc_packet", "rawenc_write_range")
+    names = ("rawenc_packet", "rawenc_write_range", "rawenc_data_streams",
+             "rawenc_filter", "rawenc_adx_trailer")
     exports = [arg for name in names for arg in (name, "vive_" + name)]
     native = core / ".lake/build/bin/nativeC"
+    write_fields(out / "vive_raw_fields.h", native, registration or HERE / "registration.vive")
     subprocess.run([native, "export-many", module, out, *exports,
                     "--trust-foreign-module", module], check=True,
                    env=os.environ | {"VIVE_STDLIB": str(core / "std")})
@@ -34,7 +51,7 @@ def library(out, core, cc, source=None):
     return archive
 
 
-def programs(stock, out, core, cc):
+def programs(stock, out, core, cc, registration=None):
     stock_cli = out / "stock/ffmpeg"
     stock_cli.parent.mkdir(parents=True, exist_ok=True)
     if not stock_cli.exists():
@@ -55,7 +72,7 @@ def programs(stock, out, core, cc):
 
     link(packet, out / "packets-stock")
     link(wrapper, out / "avs3-wrap")
-    lib = library(out / "link", core, cc)
+    lib = library(out / "link", core, cc, registration=registration)
     src = (stock / "src").resolve()
     overlay = out / "source"
     unit = Path("libavformat/rawenc.c")
@@ -93,7 +110,7 @@ def programs(stock, out, core, cc):
     if text.count(old) != 1:
         raise ValueError("could not locate the packet transfer in the checked writer")
     source.write_text(text.replace(old, new))
-    control = library(source.parent, core, cc, source)
+    control = library(source.parent, core, cc, source, registration)
     link(original, out / "ffmpeg-control", [format_lib, control])
     link(packet, out / "packets-control", [format_lib, control])
     subprocess.run([cc, "-std=c11", "-O2", "-I", out / "link", HERE / "range.c", lib,
@@ -107,8 +124,17 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--stock-build", type=Path)
     p.add_argument("--cc", default=os.environ.get("CC", "cc"))
+    p.add_argument("--control", choices=REGISTRATION_CONTROLS)
     args = p.parse_args()
+    registration = None
+    if args.control:
+        args.out.mkdir(parents=True, exist_ok=True)
+        registration = args.out / "registration.vive"
+        source = (HERE / "registration.vive").read_text()
+        declaration, before, after = REGISTRATION_CONTROLS[args.control]
+        prefix = f"table {declaration}\n  "
+        registration.write_text(source.replace(prefix + before, prefix + after))
     if args.stock_build:
-        programs(args.stock_build.resolve(), args.out.resolve(), args.core.resolve(), args.cc)
+        programs(args.stock_build.resolve(), args.out.resolve(), args.core.resolve(), args.cc, registration)
     else:
-        library(args.out.resolve(), args.core.resolve(), args.cc)
+        library(args.out.resolve(), args.core.resolve(), args.cc, registration=registration)

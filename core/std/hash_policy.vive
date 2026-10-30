@@ -1,0 +1,418 @@
+import storage
+
+# Directory heads and links use slot + 1. A free cell lends its link to the
+# free list. Rehash reads cached digests without calling the stored policy.
+method policy_hash<P,K> in policy:ref<P> key:ref<K> digest?:word ok = digest err =
+private record PolicyCell<K,V> hash:word key:K value:V
+private record PolicyMap<K,V,P> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word policy:P
+private record SetMember
+private record PolicySet<K,P> map:PolicyMap<K,SetMember,P>
+
+proc policy_map_with_capacity_and_hasher<K,V,P> in cap:word builder:P map?:PolicyMap<K,V,P> ok cap map err cap builder
+  locals cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word room:word
+  eq cap 0 -> lazy sized
+lazy:
+  slots.init cells 0 ?
+  owner.new meta 0 else release_cells
+  set mask 0
+  jump ready
+sized:
+  set room 4
+  call policy_size_for room cap ?
+  call policy_storage<K,V> cells meta room mask ?
+ready:
+  set top 0
+  set free 0
+  pack map cells meta mask top free builder
+  return ok
+release_cells:
+  slots.release_empty cells else broken
+  return err
+broken:
+  fault
+end
+
+proc policy_map_with_hasher<K,V,P> in builder:P map?:PolicyMap<K,V,P> ok map err builder
+  locals zero:word
+  set zero 0
+  call policy_map_with_capacity_and_hasher<K,V,P> zero builder map ?
+  return ok
+end
+proc policy_map_hasher<K,V,P> in map:ref<PolicyMap<K,V,P>> builder?:ref<P>@map ok = builder err =
+  ref.field builder map policy
+  return ok
+end
+
+private proc policy_digest<K,V,P> in map:ref<PolicyMap<K,V,P>> key:ref<K> digest?:word ok = digest err =
+  locals builder:ref<P>
+  call policy_map_hasher<K,V,P> map builder ?
+  call policy_hash builder key digest else declined
+  drop builder
+  return ok
+declined:
+  drop builder
+  return err
+end
+
+private proc policy_storage<K,V> in cells?:slots<PolicyCell<K,V>> meta?:owner cap:word mask?:word ok cells meta cap mask err cap
+  locals dirs:word words:word
+  add dirs cap cap
+  add words dirs cap
+  slots.init cells cap else refused
+  owner.new meta words else release_cells
+  sub mask dirs 1
+  return ok
+release_cells:
+  slots.release_empty cells else broken
+refused:
+  return err
+broken:
+  fault
+end
+
+private proc policy_size_for in cap:word need:word ok = err =
+size:
+  le need cap -> ready more
+more:
+  # Doubling must leave room for three metadata words per slot.
+  le cap 3074457345618258602 else refused
+  add cap cap cap
+  jump size
+ready:
+  return ok
+refused:
+  return err
+end
+
+# Reverse each old chain before consuming it. Prepending into the new
+# directory then preserves relative lookup order through reserve.
+private proc policy_rehash<K,V> in cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word next_cap:word ok = err =
+  locals fresh:slots<PolicyCell<K,V>> nextmeta:owner old_dirs:word bucket:word reverse:word next:word cap:word dirs:word newmask:word i:word out:word link:word prev:word head:word hash:word at:word key:PolicyCell<K,V> node:ref<PolicyCell<K,V>> tag:ref<word>
+  slots.capacity cap cells
+  eq next_cap cap -> done allocate
+allocate:
+  call policy_storage<K,V> fresh nextmeta next_cap newmask else refused
+  add dirs newmask 1
+  add old_dirs mask 1
+  set out 0
+  set bucket 0
+  eq top 0 -> install next_bucket
+next_bucket:
+  lt bucket old_dirs -> reverse_chain install
+reverse_chain:
+  owner.load link meta bucket else broken
+  set reverse 0
+reverse_link:
+  eq link 0 -> consume flip
+flip:
+  sub i link 1
+  add at old_dirs i
+  owner.load next meta at else broken
+  owner.store meta at reverse else broken
+  set reverse link
+  set link next
+  jump reverse_link
+consume:
+  eq reverse 0 -> advance one
+one:
+  sub i reverse 1
+  add at old_dirs i
+  owner.load reverse meta at else broken
+  slots.take cells i key else broken
+  ref.local node key
+  ref.field tag node hash
+  ref.word hash tag
+  drop tag
+  drop node
+  slots.put fresh out key else broken_key
+  and head hash newmask
+  owner.load prev nextmeta head else broken
+  add link out 1
+  owner.store nextmeta head link else broken
+  add at dirs out
+  owner.store nextmeta at prev else broken
+  add out out 1
+  jump consume
+advance:
+  add bucket bucket 1
+  jump next_bucket
+install:
+  slots.release_empty cells else broken
+  drop meta
+  move fresh cells
+  move nextmeta meta
+  set mask newmask
+  set top out
+  set free 0
+done:
+  return ok
+refused:
+  return err
+broken:
+  fault
+broken_key:
+  fault
+end
+
+proc policy_map_reserve<K,V,P> in map:PolicyMap<K,V,P> extra:word ok = err =
+  locals cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P live:word need:word room:word
+  eq extra 0 -> done open
+open:
+  unpack map cells meta mask top free builder
+  slots.len live cells
+  add need live extra
+  lt need live -> refused size
+size:
+  slots.capacity room cells
+  le need room -> restore grow
+grow:
+  select.lt room room 4 4 room
+  call policy_size_for room need else refused
+  call policy_rehash<K,V> cells meta mask top free room else refused
+restore:
+  pack map cells meta mask top free builder
+done:
+  return ok
+refused:
+  pack map cells meta mask top free builder
+  return err
+end
+
+proc policy_map_capacity<K,V,P> in map:ref<PolicyMap<K,V,P>> cap?:word ok = cap err =
+  locals cells:ref<slots<PolicyCell<K,V>>>
+  ref.field cells map cells
+  slots.capacity cap cells
+  drop cells
+  return ok
+end
+
+# pred is the directory or link word that points at a hit. On a miss it is
+# the terminating link, so insertion does not repeat the chain walk.
+private proc policy_find<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> hash:word pred?:word i?:word cell?:ref<PolicyCell<K,V>>@map ok = pred i cell err = pred
+  locals cells:ref<slots<PolicyCell<K,V>>> meta:ref<owner> m:ref<word> mask:word dirs:word link:word tag:ref<word> stored:word key:ref<K> equal:word
+  ref.field m map mask
+  ref.word mask m
+  drop m
+  add dirs mask 1
+  and pred hash mask
+  ref.field cells map cells
+  ref.field meta map meta
+  eq mask 0 -> missing probe
+probe:
+  ref.load link meta pred else broken
+  eq link 0 -> missing candidate
+candidate:
+  sub i link 1
+  slots.borrow cell cells i else broken
+  ref.field key cell key
+  ref.eq equal key query
+  drop key
+  eq equal 1 -> verify skip
+verify:
+  ref.field tag cell hash
+  ref.word stored tag
+  drop tag
+  eq stored hash -> found skip
+skip:
+  add pred dirs i
+  drop cell
+  drop i
+  jump probe
+found:
+  drop cells
+  drop meta
+  return ok
+missing:
+  drop cells
+  drop meta
+  return err
+broken:
+  fault
+end
+
+proc policy_map_try_insert<K:key,V,P> in map:PolicyMap<K,V,P> key:K value:V duplicate?:word ok map err map key value duplicate
+  locals state:ref<PolicyMap<K,V,P>> query:ref<K> hash:word pred:word i:word resident:ref<PolicyCell<K,V>> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P dirs:word at:word follow:word cap:word link:word cell:PolicyCell<K,V>
+  ref.local state map
+  ref.local query key
+  call policy_digest<K,V,P> state query hash else no_digest
+  call policy_find<K,V,P> state query hash pred i resident -> duplicate_key vacant
+duplicate_key:
+  drop resident
+  drop query
+  drop state
+  set duplicate 1
+  return err
+vacant:
+  drop query
+  drop state
+  unpack map cells meta mask top free builder
+  set follow 0
+  eq free 0 -> end_pos reuse
+reuse:
+  sub i free 1
+  add dirs mask 1
+  add at dirs i
+  owner.load free meta at else broken
+  jump put
+end_pos:
+  slots.capacity cap cells
+  lt top cap -> extend grow
+grow:
+  le cap 1537228672809129301 else refused
+  mul cap cap 4
+  select.lt cap cap 4 4 cap
+  call policy_rehash<K,V> cells meta mask top free cap else refused
+  and pred hash mask
+  owner.load follow meta pred else broken
+extend:
+  set i top
+  add top top 1
+  add dirs mask 1
+  add at dirs i
+put:
+  owner.store meta at follow else broken
+  add link i 1
+  owner.store meta pred link else broken
+  pack cell hash key value
+  slots.put cells i cell else broken_cell
+  pack map cells meta mask top free builder
+  return ok
+refused:
+  pack map cells meta mask top free builder
+  set duplicate 0
+  return err
+no_digest:
+  drop query
+  drop state
+  set duplicate 0
+  return err
+broken:
+  fault
+broken_cell:
+  fault
+end
+
+proc policy_map_get_key_value<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok = key value err =
+  locals hash:word pred:word i:word cell:ref<PolicyCell<K,V>>
+  call policy_digest<K,V,P> map query hash ?
+  call policy_find<K,V,P> map query hash pred i cell ?
+  ref.field key cell key
+  ref.field value cell value
+  drop cell
+  return ok
+end
+
+proc policy_map_take_entry<K:key,V,P> in map:PolicyMap<K,V,P> query:ref<K> key?:K value?:V ok = key value err =
+  locals state:ref<PolicyMap<K,V,P>> hash:word pred:word i:word resident:ref<PolicyCell<K,V>> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P dirs:word at:word next:word cell:PolicyCell<K,V> tag:word
+  ref.local state map
+  call policy_digest<K,V,P> state query hash else missing
+  call policy_find<K,V,P> state query hash pred i resident else missing
+  drop resident
+  drop state
+  unpack map cells meta mask top free builder
+  add dirs mask 1
+  add at dirs i
+  owner.load next meta at else broken
+  owner.store meta pred next else broken
+  owner.store meta at free else broken
+  add free i 1
+  slots.take cells i cell else broken
+  unpack cell tag key value
+  pack map cells meta mask top free builder
+  return ok
+missing:
+  drop state
+  return err
+broken:
+  fault
+end
+
+proc policy_set_with_capacity_and_hasher<K,P> in cap:word builder:P set?:PolicySet<K,P> ok cap set err cap builder
+  locals map:PolicyMap<K,SetMember,P>
+  call policy_map_with_capacity_and_hasher<K,SetMember,P> cap builder map ?
+  pack set map
+  return ok
+end
+
+proc policy_set_with_hasher<K,P> in builder:P set?:PolicySet<K,P> ok set err builder
+  locals cap:word
+  set cap 0
+  call policy_set_with_capacity_and_hasher<K,P> cap builder set ?
+  return ok
+end
+
+proc policy_set_hasher<K,P> in set:ref<PolicySet<K,P>> builder?:ref<P>@set ok = builder err =
+  locals map:ref<PolicyMap<K,SetMember,P>>
+  ref.field map set map
+  call policy_map_hasher<K,SetMember,P> map builder else invalid
+  drop map
+  return ok
+invalid:
+  fault
+end
+
+proc policy_set_capacity<K,P> in set:ref<PolicySet<K,P>> cap?:word ok = cap err =
+  locals map:ref<PolicyMap<K,SetMember,P>>
+  ref.field map set map
+  call policy_map_capacity<K,SetMember,P> map cap else failed
+  drop map
+  return ok
+failed:
+  drop map
+  return err
+end
+
+proc policy_set_reserve<K,P> in set:PolicySet<K,P> extra:word ok = err =
+  locals map:PolicyMap<K,SetMember,P>
+  unpack set map
+  call policy_map_reserve<K,SetMember,P> map extra else refused
+  pack set map
+  return ok
+refused:
+  pack set map
+  return err
+end
+
+proc policy_set_insert<K:key,P> in set:PolicySet<K,P> key:K inserted?:word ok set inserted err set key
+  locals map:PolicyMap<K,SetMember,P> member:SetMember duplicate:word
+  unpack set map
+  pack member
+  call policy_map_try_insert<K,SetMember,P> map key member duplicate else retained
+  pack set map
+  set inserted 1
+  return ok
+retained:
+  drop member
+  pack set map
+  eq duplicate 1 -> present refused
+present:
+  drop key
+  set inserted 0
+  return ok
+refused:
+  return err
+end
+
+proc policy_set_get<K:key,P> in set:ref<PolicySet<K,P>> query:ref<K> key?:ref<K>@set ok = key err =
+  locals map:ref<PolicyMap<K,SetMember,P>> marker:ref<SetMember>
+  ref.field map set map
+  call policy_map_get_key_value<K,SetMember,P> map query key marker else absent
+  drop marker
+  drop map
+  return ok
+absent:
+  drop map
+  return err
+end
+
+proc policy_set_take<K:key,P> in set:PolicySet<K,P> query:ref<K> key?:K ok = key err =
+  locals map:PolicyMap<K,SetMember,P> member:SetMember
+  unpack set map
+  call policy_map_take_entry<K,SetMember,P> map query key member else absent
+  drop member
+  pack set map
+  return ok
+absent:
+  pack set map
+  return err
+end

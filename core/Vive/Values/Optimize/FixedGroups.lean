@@ -1,5 +1,5 @@
 import Vive.Values.Optimize.WordUpdate
-import Vive.Values.RangeFacts
+import Vive.Values.WrittenSlots
 
 /-! Checked cursor changes used to follow byte fields within a fixed-size group. -/
 namespace Vive.Values.FixedGroups

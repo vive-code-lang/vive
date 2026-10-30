@@ -6,7 +6,7 @@ namespace Vive.Values
 abbrev Result := Except String
 
 inductive Ty where
-  | word | fp (p : IEEE.Precision) | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
+  | word | octet | fp (p : IEEE.Precision) | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
   | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
   | ref (elem : Ty) | slice (elem : Ty)
   deriving Repr, Inhabited
@@ -16,7 +16,7 @@ namespace Ty
 mutual
   /-- Nominal arguments participate in equality even when absent from the record fields. -/
   def beq : Ty → Ty → Bool
-    | .word, .word | .owner, .owner | .span, .span | .bytes, .bytes | .mutbytes, .mutbytes => true
+    | .word, .word | .octet, .octet | .owner, .owner | .span, .span | .bytes, .bytes | .mutbytes, .mutbytes => true
     | .fp x, .fp y => decide (x = y)
     | .var x, .var y => x == y
     | .named x xs, .named y ys => x == y && beqArgs xs ys
@@ -56,7 +56,7 @@ partial def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t w
 
 partial def Ty.spelling : Ty → String
   | .fp p => p.spelling
-  | .word => "word" | .owner => "owner" | .span => "span"
+  | .word => "word" | .octet => "u8" | .owner => "owner" | .span => "span"
   | .bytes => "bytes" | .mutbytes => "mutbytes" | .var n => n
   | .named n [] => n
   | .named n args => n ++ "<" ++ String.intercalate "," (args.map Ty.spelling) ++ ">"
@@ -68,7 +68,7 @@ partial def Ty.spelling : Ty → String
 
 /-- Plain scalars may be overwritten and carry no disposal obligation. -/
 def Ty.isScalar : Ty → Bool
-  | .word | .fp _ => true
+  | .word | .octet | .fp _ => true
   | _ => false
 
 /-- Byte views borrow external storage for the duration of their call. -/
@@ -85,7 +85,7 @@ def Ty.isBorrowed : Ty → Bool
 
 /-- Borrowed slots own no storage. Abstract type parameters may own storage. -/
 def Ty.owns : Ty → Bool
-  | .word | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => false
+  | .word | .octet | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => false
   | _ => true
 
 structure Field where
@@ -163,7 +163,7 @@ partial def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) (active :
     contains. A declared resource has no implicit disposer. -/
 def Ty.dropParams (rs : List Record) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
-    | .word | .fp _ | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some (.done [])
+    | .word | .octet | .fp _ | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some (.done [])
     | .var n => some (.done [n])
     | .buf e | .slots e | .compact e => some (.element e)
     | .named name args => do
@@ -289,6 +289,13 @@ def MapSpec.inPlace (s : MapSpec) := s.separateOutput.isNone
 inductive ForeignMode where | localCall | threadSafe | transport | noescape
   deriving Repr, Inhabited, BEq
 
+/-- Private bounds slots for a child of the backing in slot zero. Only
+    exclusive-slice lowering installs these on a bounded worker. -/
+structure ChildWindow where
+  first : Nat
+  count : Nat
+  deriving Repr, Inhabited
+
 structure Proc where
   name : String
   params : List String
@@ -315,6 +322,7 @@ structure Proc where
   floatFamily : Bool := false
   /-- A source signature whose implementation is selected by concrete type arguments. -/
   isMethod : Bool := false
+  childWindows : List ChildWindow := []
   deriving Repr, Inhabited
 
 def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .transport
@@ -362,7 +370,17 @@ structure MethodBinding where
   location : String
   deriving Repr, Inhabited
 
-abbrev MethodTable := List (String × List (List Ty × String))
+/-- A signature requires a binding. An ordinary generic keeps its checked body
+    for every tuple without a binding. All tuples here are concrete. -/
+structure ProcedureBindings where
+  hasDefault : Bool
+  targets : List (List Ty × String) := []
+  deriving Repr, Inhabited
+
+abbrev MethodTable := List (String × ProcedureBindings)
+
+def MethodTable.target? (methods : MethodTable) (name : String) (types : List Ty) : Option String :=
+  (methods.lookup name).bind (·.targets.lookup types)
 
 structure Program where
   records : List Record := []

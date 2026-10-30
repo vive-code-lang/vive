@@ -1,0 +1,14 @@
+import Vive.Values.Run
+
+open Vive.Values
+
+def main (args : List String) : IO Unit := do
+  let [source] := args | throw (IO.userError "expected resident fault source")
+  let p ← IO.ofExcept (check (← readProgram source))
+  let entry ← IO.ofExcept (prepareHostEntry p "fault_case")
+  for (i, expected, abrupt) in [(0, some 1, false), (1, none, true), (8, some 0, false)] do
+    let (r,_) ← IO.ofExcept (entry.runObserved [.word i] 100000)
+    unless r.ok == !abrupt && r.fault.isSome == abrupt && r.word == expected &&
+        r.elementsHeld == 0 && r.ownersCreated == 4 && r.ownersReleased.size == 4 do
+      throw (IO.userError s!"resident fault {i}: {repr r}")
+    IO.println s!"{i} {r.ok} {r.word} {r.ownersReleased.size}"
