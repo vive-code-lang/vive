@@ -1,25 +1,4 @@
-import slice_order_by.vive
-
-# The read view ends on both comparator exits, before the caller can swap.
-private proc child_order_at<P,T> in child:mutslice<T> policy:ref<P> val a:word val b:word order?:word ok = order err =
-  locals data:slice<T> left:ref<T> right:ref<T> compared:Ordering
-  slice.view data child ?
-  slice.get left data a else release_view
-  slice.get right data b else release_left
-  call compare_by policy left right compared else release_right
-  drop right
-  drop left
-  drop data
-  call order_code compared order ?
-  return ok
-release_right:
-  drop right
-release_left:
-  drop left
-release_view:
-  drop data
-  return err
-end
+import slice_child_order.vive
 
 private proc child_sift<P,T> in child:mutslice<T> policy:ref<P> val base:word val start:word val stop:word ok = err =
   locals at:word parents:word best:word other:word order:word chosen_pos:word other_pos:word parent_pos:word
@@ -33,7 +12,7 @@ next:
   lt other stop else compare_parent
   add chosen_pos base best
   add other_pos base other
-  call child_order_at<P,T> child policy chosen_pos other_pos order ?
+  call slice_order_code_at<P,T> child policy chosen_pos other_pos order ?
   eq order 0 -> larger chosen
 larger:
   set best other
@@ -42,7 +21,7 @@ chosen:
 compare_parent:
   add parent_pos base at
   add chosen_pos base best
-  call child_order_at<P,T> child policy parent_pos chosen_pos order ?
+  call slice_order_code_at<P,T> child policy parent_pos chosen_pos order ?
   eq order 0 -> exchange done
 exchange:
   drop order
@@ -94,7 +73,7 @@ next:
 insert:
   lt base j else next
   sub before j 1
-  call child_order_at<P,T> child policy j before order ?
+  call slice_order_code_at<P,T> child policy j before order ?
   eq order 0 -> swap placed
 swap:
   drop order
@@ -117,7 +96,7 @@ end
 # Choose among three original residents without moving any of them.
 private proc child_pivot<P,T> in child:mutslice<T> policy:ref<P> val first:word val mid:word val last:word pivot?:word ok = pivot err =
   locals smaller:word larger:word order:word
-  call child_order_at<P,T> child policy first mid order ?
+  call slice_order_code_at<P,T> child policy first mid order ?
   eq order 2 -> backward forward
 forward:
   set smaller first
@@ -128,14 +107,14 @@ backward:
   set larger first
 check_larger:
   drop order
-  call child_order_at<P,T> child policy larger last order ?
+  call slice_order_code_at<P,T> child policy larger last order ?
   eq order 2 -> check_smaller middle
 middle:
   set pivot larger
   return ok
 check_smaller:
   drop order
-  call child_order_at<P,T> child policy smaller last order ?
+  call slice_order_code_at<P,T> child policy smaller last order ?
   select.eq pivot order 2 smaller last
   return ok
 end
@@ -150,7 +129,7 @@ private proc child_partition_at<P,T> in child:mutslice<T> policy:ref<P> val base
   set i base
 distinct:
   lt i last else no_ties
-  call child_order_at<P,T> child policy i last order ?
+  call slice_order_code_at<P,T> child policy i last order ?
   eq order 1 -> first_tie separate
 separate:
   slice.swap child left i ?
@@ -166,7 +145,7 @@ first_tie:
   add i i 1
 scan:
   lt i last else finish
-  call child_order_at<P,T> child policy i last order ?
+  call slice_order_code_at<P,T> child policy i last order ?
   eq order 2 -> advance place
 place:
   slice.swap child equal i ?
@@ -300,7 +279,7 @@ begin:
   set at stride
   set seen 0
 sample:
-  call child_order_at<P,T> child policy prior at order ?
+  call slice_order_code_at<P,T> child policy prior at order ?
   eq order 0 -> keep direction
 direction:
   select.eq seen order 2 1 seen

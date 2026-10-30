@@ -1,0 +1,144 @@
+import slice_child_order.vive
+
+# Binary-search a sorted run relative to one pivot in the original child.
+# An upper bound retains earlier equal residents on the left of the merge.
+private proc stable_bound<P,T> in child:mutslice<T> policy:ref<P> val first:word val end:word val pivot:word val upper:word cut?:word ok = cut err =
+  locals lo:word hi:word half:word mid:word order:word
+  set lo first
+  set hi end
+next:
+  lt lo hi else done
+  sub half hi lo
+  shr half half 1
+  add mid lo half
+  call slice_order_code_at<P,T> child policy mid pivot order ?
+  eq order 0 -> after tie
+tie:
+  eq order 1 -> equal before
+equal:
+  eq upper 1 -> after before
+after:
+  drop order
+  add lo mid 1
+  jump next
+before:
+  drop order
+  set hi mid
+  jump next
+done:
+  set cut lo
+  return ok
+end
+
+private proc stable_reverse_run<T> in child:mutslice<T> val first:word val end:word ok = err =
+  locals lo:word hi:word
+  set lo first
+  set hi end
+next:
+  lt lo hi else done
+  sub hi hi 1
+  lt lo hi else done
+  slice.swap child lo hi ?
+  add lo lo 1
+  jump next
+done:
+  return ok
+end
+
+# Rotating two adjacent blocks preserves the order of members within either block.
+private proc stable_rotate_runs<T> in child:mutslice<T> val first:word val middle:word val end:word ok = err =
+  eq first middle -> done right
+right:
+  eq middle end -> done rotate
+rotate:
+  call stable_reverse_run<T> child first middle ?
+  call stable_reverse_run<T> child middle end ?
+  call stable_reverse_run<T> child first end ?
+done:
+  return ok
+end
+
+private proc stable_merge_runs<P,T> in child:mutslice<T> policy:ref<P> val first:word val middle:word val end:word ok = err =
+  locals left:word right:word prior:word last:word order:word cut_left:word cut_right:word count:word boundary:word
+  eq first middle -> done check_right
+check_right:
+  eq middle end -> done check_edge
+check_edge:
+  sub prior middle 1
+  call slice_order_code_at<P,T> child policy prior middle order ?
+  eq order 2 -> inverted done
+inverted:
+  drop order
+  sub left middle first
+  sub right end middle
+  eq left 1 -> left_single check_extremes
+left_single:
+  eq right 1 -> exchange check_extremes
+exchange:
+  slice.swap child first middle ?
+  return ok
+check_extremes:
+  sub last end 1
+  call slice_order_code_at<P,T> child policy last first order ?
+  eq order 0 -> all_before divide
+all_before:
+  call stable_rotate_runs<T> child first middle end ?
+  return ok
+divide:
+  drop order
+  lt right left -> cut_first cut_second
+cut_first:
+  shr count left 1
+  add cut_left first count
+  call stable_bound<P,T> child policy middle end cut_left 0 cut_right ?
+  jump rotate
+cut_second:
+  shr count right 1
+  add cut_right middle count
+  call stable_bound<P,T> child policy first middle cut_right 1 cut_left ?
+rotate:
+  call stable_rotate_runs<T> child cut_left middle cut_right ?
+  sub count cut_right middle
+  add boundary cut_left count
+  call stable_merge_runs<P,T> child policy first cut_left boundary ?
+  call stable_merge_runs<P,T> child policy boundary cut_right end ?
+done:
+  return ok
+end
+
+# Stable in-place merge sort. A comparison may refuse between completed
+# rotations; every original owner remains in its child on either exit.
+proc slice_sort_by<P,T> in child:mutslice<T> policy:ref<P> ok = err =
+  locals data:slice<T> n:word sorted:word width:word first:word middle:word end:word room:word take:word
+  slice.len n child
+  slice.view data child ?
+  call slice_is_sorted_by<P,T> policy data sorted else failed_view
+  drop data
+  eq sorted 1 -> done initial
+initial:
+  set width 1
+pass:
+  set first 0
+next:
+  sub room n first
+  le room width -> grow pair
+pair:
+  add middle first width
+  sub room n middle
+  select.lt take room width room width
+  add end middle take
+  call stable_merge_runs<P,T> child policy first middle end ?
+  set first end
+  jump next
+grow:
+  sub room n width
+  le room width -> done twice
+twice:
+  add width width width
+  jump pass
+done:
+  return ok
+failed_view:
+  drop data
+  return err
+end
