@@ -1287,6 +1287,14 @@ end
 private record TreeSide path:owner depth:word
 private record BTreeRange<K,V> anchored BTreeMap<K,V> front:TreeSide back:TreeSide first:word last:word
 
+private proc tree_side_empty in side?:TreeSide ok = side err =
+  locals path:owner depth:word
+  owner.new path 0 ?
+  set depth 0
+  pack side path depth
+  return ok
+end
+
 private proc tree_side_try_clone in side:TreeSide copy?:TreeSide ok = copy err =
   locals path:owner depth:word other:owner size:word i:word frame:word copied:word
   unpack side path depth
@@ -1493,12 +1501,42 @@ refused:
   return err
 end
 
-proc btree_range_all<K:ord,V> in tree:ref<BTreeMap<K,V>> range?:BTreeRange<K,V>@tree ok = range err =
-  locals front:TreeSide first:word reverse:word
+# The two extremes of the same tree are already ordered.
+proc btree_range_all<K,V> in tree:ref<BTreeMap<K,V>> range?:BTreeRange<K,V>@tree ok = range err =
+  locals front:TreeSide back:TreeSide first:word last:word reverse:word
   set reverse 0
   call tree_side_end<K,V> tree reverse front first ?
-  call tree_range_end<K,V> tree front first range ?
+  set reverse 1
+  call tree_side_end<K,V> tree reverse back last else held
+  pack range front back first last
   return ok
+held:
+  drop front
+  return err
+end
+
+proc btree_range_try_clone<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree copy?:BTreeRange<K,V>@tree ok = copy err =
+  locals front:TreeSide back:TreeSide first:word last:word new_front:TreeSide new_back:TreeSide lo:word hi:word
+  unpack range front back first last
+  eq first 0 -> empty live
+live:
+  call tree_side_try_clone front new_front else refused
+  call tree_side_try_clone back new_back else held
+  jump ready
+empty:
+  call tree_side_empty new_front else refused
+  call tree_side_empty new_back else held
+ready:
+  set lo first
+  set hi last
+  pack copy new_front new_back lo hi
+  pack range front back first last
+  return ok
+held:
+  drop new_front
+refused:
+  pack range front back first last
+  return err
 end
 
 proc btree_range_from<K:ord,V> in tree:ref<BTreeMap<K,V>> lower:ref<K> strict:word range?:BTreeRange<K,V>@tree ok = range err =
@@ -1650,6 +1688,61 @@ proc btree_range_next_back<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>
   locals reverse:word
   set reverse 1
   call tree_range_step<K,V> tree range reverse pair ?
+  return ok
+end
+
+# A full traversal knows its exact length without walking an arbitrary range.
+private record BTreeIter<K,V> anchored BTreeMap<K,V> range:BTreeRange<K,V> left:word
+
+proc btree_iter<K,V> in tree:ref<BTreeMap<K,V>> iter?:BTreeIter<K,V>@tree ok = iter err =
+  locals range:BTreeRange<K,V>@tree count:word
+  call btree_read_len<K,V> tree count ?
+  call btree_range_all<K,V> tree range ?
+  pack iter range count
+  return ok
+end
+
+proc btree_iter_len<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree n?:word ok = n err =
+  locals range:BTreeRange<K,V>@tree left:word
+  unpack iter range left
+  set n left
+  pack iter range left
+  return ok
+end
+
+proc btree_iter_try_clone<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree copy?:BTreeIter<K,V>@tree ok = copy err =
+  locals range:BTreeRange<K,V>@tree other:BTreeRange<K,V>@tree left:word n:word
+  unpack iter range left
+  call btree_range_try_clone<K,V> tree range other else refused
+  set n left
+  pack copy other n
+  pack iter range left
+  return ok
+refused:
+  pack iter range left
+  return err
+end
+
+private proc tree_iter_step<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree val reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals range:BTreeRange<K,V>@tree left:word direction:word
+  unpack iter range left
+  set direction reverse
+  call tree_range_step<K,V> tree range direction pair else absent
+  sub left left 1
+  pack iter range left
+  return ok
+absent:
+  pack iter range left
+  return err
+end
+
+proc btree_iter_next<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  call tree_iter_step<K,V> tree iter 0 pair ?
+  return ok
+end
+
+proc btree_iter_next_back<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  call tree_iter_step<K,V> tree iter 1 pair ?
   return ok
 end
 
@@ -1838,10 +1931,8 @@ private record BTreeReadCursor<K,V> anchored BTreeMap<K,V> side:TreeSide handle:
 
 # An already-exhausted reader holds its view without allocating a traversal path.
 proc btree_read_empty<K,V> in tree:ref<BTreeMap<K,V>> cursor?:BTreeReadCursor<K,V>@tree ok = cursor err =
-  locals side:TreeSide path:owner depth:word handle:word reverse:word
-  owner.new path 0 ?
-  set depth 0
-  pack side path depth
+  locals side:TreeSide handle:word reverse:word
+  call tree_side_empty side ?
   set handle 0
   set reverse 0
   pack cursor side handle reverse

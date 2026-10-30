@@ -281,7 +281,7 @@ end
 # The two traversal stacks stay scoped to the map field of this exact shared set.
 private record BTreeSetRange<K> anchored BTreeSet<K> via map inner:BTreeRange<K,word>
 
-proc btree_set_range_all<K:ord> in set:ref<BTreeSet<K>> range?:BTreeSetRange<K>@set ok = range err =
+proc btree_set_range_all<K> in set:ref<BTreeSet<K>> range?:BTreeSetRange<K>@set ok = range err =
   locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map
   ref.field map set map
   call btree_range_all<K,word> map inner else refused
@@ -359,6 +359,95 @@ empty:
   pack range inner
   drop map
   return err
+end
+
+proc btree_set_range_try_clone<K> in set:ref<BTreeSet<K>> range:BTreeSetRange<K>@set copy?:BTreeSetRange<K>@set ok = copy err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map other:BTreeRange<K,word>@map
+  ref.field map set map
+  unpack range inner
+  call btree_range_try_clone<K,word> map inner other else refused
+  pack copy other
+  pack range inner
+  drop map
+  return ok
+refused:
+  pack range inner
+  drop map
+  return err
+end
+
+private record BTreeSetIter<K> anchored BTreeSet<K> inner:BTreeIter<K,word>
+
+proc btree_set_iter<K> in set:ref<BTreeSet<K>> iter?:BTreeSetIter<K>@set ok = iter err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeIter<K,word>@map
+  ref.field map set map
+  call btree_iter<K,word> map inner else refused
+  pack iter inner
+  drop map
+  return ok
+refused:
+  drop map
+  return err
+end
+
+proc btree_set_iter_len<K> in set:ref<BTreeSet<K>> iter:BTreeSetIter<K>@set n?:word ok = n err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeIter<K,word>@map
+  ref.field map set map
+  unpack iter inner
+  call btree_iter_len<K,word> map inner n else refused
+  pack iter inner
+  drop map
+  return ok
+refused:
+  pack iter inner
+  drop map
+  return err
+end
+
+proc btree_set_iter_try_clone<K> in set:ref<BTreeSet<K>> iter:BTreeSetIter<K>@set copy?:BTreeSetIter<K>@set ok = copy err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeIter<K,word>@map other:BTreeIter<K,word>@map
+  ref.field map set map
+  unpack iter inner
+  call btree_iter_try_clone<K,word> map inner other else refused
+  pack copy other
+  pack iter inner
+  drop map
+  return ok
+refused:
+  pack iter inner
+  drop map
+  return err
+end
+
+private proc set_iter_step<K> in set:ref<BTreeSet<K>> iter:BTreeSetIter<K>@set val reverse:word key?:ref<K>@set ok = key err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeIter<K,word>@map pair:ref<KeyValue<K,word>>
+  ref.field map set map
+  unpack iter inner
+  eq reverse 0 -> forward backward
+forward:
+  call btree_iter_next<K,word> map inner pair -> found empty
+backward:
+  call btree_iter_next_back<K,word> map inner pair -> found empty
+found:
+  ref.field key pair key
+  drop pair
+  pack iter inner
+  drop map
+  return ok
+empty:
+  pack iter inner
+  drop map
+  return err
+end
+
+proc btree_set_iter_next<K> in set:ref<BTreeSet<K>> iter:BTreeSetIter<K>@set key?:ref<K>@set ok = key err =
+  call set_iter_step<K> set iter 0 key ?
+  return ok
+end
+
+proc btree_set_iter_next_back<K> in set:ref<BTreeSet<K>> iter:BTreeSetIter<K>@set key?:ref<K>@set ok = key err =
+  call set_iter_step<K> set iter 1 key ?
+  return ok
 end
 
 private proc set_read_key<K> in map:ref<BTreeMap<K,word>> cursor:BTreeReadCursor<K,word>@map key?:ref<K>@map ok = key err =
