@@ -67,3 +67,25 @@ provider-bound revisions; native/ABI/resource profiles otherwise remain intact.
 Selected context is a later separate slice, reusing `context.describe` on the
 same checked snapshot with complete type/signature closure and explicit omitted
 behavior. No flow-sensitive obligation summary or whole-agent saving is implied.
+
+## Command status contract
+
+Freeze these categories before wiring the new route. Successful inspection or
+application writes one JSON value to stdout and exits 0. A semantic failure
+returned *inside inspection* remains a successful inspection, with
+`validation: surface-check-failed`; it is not successful source validation.
+
+Source diagnostics, edit refusals and invalid parsed argument combinations
+write `status: rejected` JSON to stderr and exit 2. A Core loaded-source refusal
+retains the `S_CORE_REJECTED` diagnostic/dependency path and also exits 2.
+Build, I/O, UTF-8, subprocess, malformed/unsupported envelope and old-tool failures
+write `status: tool-error` to stderr and exit 3. Nothing may write partial
+success facts or change the source after these failures. Ordinary argparse
+usage errors retain argparse's exit 2.
+
+The new route uses this status contract for scalar and provider-bound edits.
+The existing standalone `surface/tools/edit.py` command keeps its historical
+behavior, including its original tool-error exit convention. Its scalar edit
+implementation/revision is reused, not reimplemented. Body-file transport is
+bounded before UTF-8 decoding; the complete resulting source retains the
+language lexer's existing 64 KiB `S_LIMIT` rule.
