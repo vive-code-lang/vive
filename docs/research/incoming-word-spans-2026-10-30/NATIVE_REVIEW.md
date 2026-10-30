@@ -1,0 +1,19 @@
+# Incoming word span: native source boundary
+
+Reviewed immutable `bb4a59095369dc6db7ec940e81a1f0c1b2ba0499`, then mapped it to frozen `66f725ce1d776124acf511e5f55f57e95a4ec61d`. This is manual source review; no compiler, checker, proof, test or native execution.
+
+The six type/ABI/runtime files listed in the main review are exactly unchanged between those revisions. Production 36db and paired 4d8 retain all five frozen donor files exactly; production changes only those five files against published c6.
+
+`Native/HostABI.lean:100` selects every `isHostView` argument, including `span`. Lines 37–46 convert span element counts into byte extents before comparing arguments. `runtime/values.h:188–204` checks count conversion and alignment, then returns the complete `count * sizeof(uint64_t)` extent, including in the minimum-read helper. Alias checks use the full declared extent.
+
+`ByteRanges/Guards.lean:6–9` selects every unordered pair where either view writes. `HostABI.lean:44–66` uses that policy in both generated guard strategies. Reader/reader overlap is allowed, while each mutable-byte extent must be disjoint from spans and all other active views in either argument order. Result words are validated and checked against all views and each other. Invalid ranges return before the internal call and its thread dispatch. `Native.lean:136–138` supplies existing cancellation protection for concurrent entry calls; `HostABI:110–116` disables cancellation around the call and publishes result words only after success. Caller storage must remain live and respect read-only access for the synchronous call. Flat interval checks cannot control unrelated external threads or hidden provider aliases.
+
+The committed C fixture exercises overlapping word readers, the four ordinary worker outcomes including empty readers, launch refusal, a disjoint read/write pair, and a mutable byte overlapping the final byte of a word. The last refusal checks unchanged word data and unchanged scheduler-start count. These are reviewed test-source behaviors; DefraLens did not run them.
+
+The public Reference HostInput runner gives word subarrays and byte regions separate storage representations. It cannot represent cross-kind physical aliasing. The separate ByteRanges physical model does represent count * 8 byte extents and permits overlap only for two readers. Distinct source slots establish custody, not physical disjointness. The new BorrowPath theorem rejects three particular owner operations under an existing source loan path; it does not bridge arbitrary host aliases.
+
+This feature reuses the ordinary incoming-view path. Typed slice captures, general sharing and detached tasks are unchanged. `Native.lean:88–91` continues to reject parallel work in the separate owning export profile. The existing C entry and the host lifetime contract remain distinct from source resource protocols.
+
+Owner evidence uses a matched targeted 247-object `nativeC` and 117-object ordinary frontend, with the proof-bearing tool reported identical to the tested candidate. The compact logs each record 1,585 calls, 1,574 scheduler attempts, 787 physical joins, three allocation attempts and two releases. Core separately reports 1,152 three-view writable histories per native profile and preserves the actual ordinary `503` control in Workdir `2e1e7dc5`. These are owner records. DefraLens performed no executions, and the comparison did not use an ordinary full candidate build.
+
+Review of the initial paired source `4d8` found a stale VC-005 summary naming only incoming byte views before excluding other borrowed captures. VC-008 and the new body already admitted word spans. Core accepted the correction and superseded that paired source for publication. The final source mapping is recorded in the main review.
