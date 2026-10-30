@@ -621,94 +621,92 @@ ordinary:
   return ok
 end
 
-# Scan at most the requested number of bytes. The caller can distinguish
-# reaching that limit from finding the first byte of the other class.
-private proc ascii_scalar_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word val spaces:word val limit:word edge?:word ok = edge err =
-  locals first:word stop:word index:word octet:word matched:word left:word
+# Each cache holds the five-whitespace mask for one aligned word in the
+# immutable string. Front and back keep independent positions when mixed.
+private record AsciiLaneCache base:word mask:word
+
+private proc empty_ascii_cache in cache?:AsciiLaneCache ok = cache err =
+  locals base:word mask:word
+  set base 0xffffffffffffffff
+  set mask 0
+  pack cache base mask
+  return ok
+end
+
+private proc ascii_cached_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word val spaces:word cache:AsciiLaneCache edge?:word ok = edge err =
+  locals base:word mask:word first:word stop:word pos:word aligned:word block:word lane:word available:word room:word bits:word shift:word run:word
+  unpack cache base mask
   set first lo
   set stop hi
-  set left limit
-next:
+scan:
   lt first stop else finish
-  eq left 0 -> finish read
-read:
-  sub index stop 1
-  select.eq index reverse 0 first index
-  call utf8_string_byte text index octet ?
-  call ascii_space octet matched ?
-  eq matched spaces else finish
-  drop octet
-  drop matched
-  sub left left 1
-  eq reverse 0 -> front back
-front:
-  add first first 1
-  jump next
-back:
-  sub stop stop 1
-  jump next
+  sub pos stop 1
+  select.eq pos reverse 0 first pos
+  and aligned pos 0xfffffffffffffff8
+  eq aligned base -> use fill
+fill:
+  call utf8_string_prefix_word text aligned block else held
+  drop mask
+  call word_ascii_space_lanes block mask else empty_cache
+  drop block
+  set base aligned
+use:
+  and lane pos 7
+  select.eq bits spaces 0 0 0x8080808080808080
+  xor bits bits mask
+  sub room stop first
+  eq reverse 0 -> forward backward
+forward:
+  sub available 8 lane
+  select.lt available room available room available
+  shl shift lane 3
+  shl bits bits shift
+  clz run bits
+  shr run run 3
+  select.lt shift run available run available
+  add first first shift
+  lt run available -> finish scan
+backward:
+  add available lane 1
+  select.lt available room available room available
+  sub shift 7 lane
+  shl shift shift 3
+  shr bits bits shift
+  ctz run bits
+  shr run run 3
+  select.lt shift run available run available
+  sub stop stop shift
+  lt run available -> finish scan
 finish:
   select.eq edge reverse 0 first stop
+  pack cache base mask
   return ok
+empty_cache:
+  set base 0xffffffffffffffff
+  set mask 0
+held:
+  pack cache base mask
+  return err
 end
 
-private proc ascii_wide_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word val spaces:word edge?:word ok = edge err =
-  locals first:word stop:word room:word index:word block:word mask:word edges:word step:word
-  set first lo
-  set stop hi
-next:
-  sub room stop first
-  lt room 8 -> tail full
-tail:
-  call ascii_scalar_edge text first stop reverse spaces room edge ?
+private proc ascii_trim_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word edge?:word ok = edge err =
+  locals pos:word value:word space:word cache:AsciiLaneCache
+  lt lo hi else done
+  sub pos hi 1
+  select.eq pos reverse 0 lo pos
+  call utf8_string_byte text pos value ?
+  call ascii_space value space ?
+  eq space 1 else done
+  call empty_ascii_cache cache ?
+  call ascii_cached_edge text lo hi reverse 1 cache edge else held
+  drop cache
   return ok
-full:
-  sub index stop 8
-  select.eq index reverse 0 first index
-  call utf8_string_prefix_word text index block ?
-  call word_ascii_space_lanes block mask ?
-  drop block
-  select.eq edges spaces 0 0 0x8080808080808080
-  xor edges edges mask
-  drop mask
-  eq edges 0 -> whole mismatch
-whole:
-  eq reverse 0 -> wide_front wide_back
-wide_front:
-  add first first 8
-  jump next
-wide_back:
-  sub stop stop 8
-  jump next
-mismatch:
-  eq reverse 0 -> leading trailing
-leading:
-  clz step edges
-  shr step step 3
-  add edge first step
+done:
+  select.eq edge reverse 0 lo hi
   return ok
-trailing:
-  ctz step edges
-  shr step step 3
-  sub edge stop step
-  return ok
-end
-
-private proc ascii_run_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word val spaces:word edge?:word ok = edge err =
-  locals prefix:word progressed:word first:word stop:word
-  call ascii_scalar_edge text lo hi reverse spaces 2 prefix ?
-  sub progressed prefix lo
-  sub stop hi prefix
-  select.eq progressed reverse 0 progressed stop
-  eq progressed 2 -> wide short
-short:
-  set edge prefix
-  return ok
-wide:
-  select.eq first reverse 0 prefix lo
-  select.eq stop reverse 0 hi prefix
-  call ascii_wide_edge text first stop reverse spaces edge ?
-  return ok
+held:
+  drop cache
+  return err
 end
 
 private proc trim_ascii_edges in text:ref<Utf8String> view:Utf8Str@text val left:word val right:word part?:Utf8Str@text ok = part err =
@@ -719,12 +717,12 @@ private proc trim_ascii_edges in text:ref<Utf8String> view:Utf8Str@text val left
   pack view first stop
   eq left 0 -> end_trim trim_left
 trim_left:
-  call ascii_run_edge text lo hi 0 1 first ?
+  call ascii_trim_edge text lo hi 0 first ?
   set lo first
 end_trim:
   eq right 0 -> finish trim_right
 trim_right:
-  call ascii_run_edge text lo hi 1 1 stop ?
+  call ascii_trim_edge text lo hi 1 stop ?
   set hi stop
 finish:
   pack part lo hi
@@ -746,45 +744,50 @@ proc utf8_str_trim_ascii in text:ref<Utf8String> view:Utf8Str@text part?:Utf8Str
   return ok
 end
 
-private record Utf8AsciiWords anchored Utf8String front:word back:word
+private record Utf8AsciiWords anchored Utf8String front:word back:word forward:AsciiLaneCache backward:AsciiLaneCache
 
 proc utf8_str_split_ascii_whitespace in text:ref<Utf8String> view:Utf8Str@text iter?:Utf8AsciiWords@text ok = iter err =
-  locals first:word stop:word front:word back:word
+  locals first:word stop:word front:word back:word fcache:AsciiLaneCache bcache:AsciiLaneCache
   unpack view first stop
   set front first
   set back stop
-  pack iter front back
   pack view first stop
+  call empty_ascii_cache fcache ?
+  call empty_ascii_cache bcache else held
+  pack iter front back fcache bcache
   return ok
+held:
+  drop fcache
+  return err
 end
 
 private proc ascii_words_step in text:ref<Utf8String> iter:Utf8AsciiWords@text val reverse:word item?:Utf8Str@text ok = item err =
-  locals front:word back:word start:word stop:word inner:word
-  unpack iter front back
+  locals front:word back:word start:word stop:word inner:word fcache:AsciiLaneCache bcache:AsciiLaneCache
+  unpack iter front back fcache bcache
   eq reverse 0 -> forward backward
 forward:
-  call ascii_run_edge text front back 0 1 start else held
+  call ascii_cached_edge text front back 0 1 fcache start else held
   lt start back else empty
   add inner start 1
-  call ascii_run_edge text inner back 0 0 stop else held
+  call ascii_cached_edge text inner back 0 0 fcache stop else held
   add inner stop 1
   select.lt front stop back inner stop
   jump found
 backward:
-  call ascii_run_edge text front back 1 1 stop else held
+  call ascii_cached_edge text front back 1 1 bcache stop else held
   lt front stop else empty
   sub inner stop 1
-  call ascii_run_edge text front inner 1 0 start else held
+  call ascii_cached_edge text front inner 1 0 bcache start else held
   sub inner start 1
   select.lt back front start inner start
 found:
   pack item start stop
-  pack iter front back
+  pack iter front back fcache bcache
   return ok
 empty:
   set front back
 held:
-  pack iter front back
+  pack iter front back fcache bcache
   return err
 end
 
