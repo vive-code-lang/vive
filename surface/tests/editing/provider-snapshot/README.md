@@ -21,12 +21,25 @@ tool limits, not new Core language limits. Build, I/O and malformed-reply failur
 cannot fall back to old facts; explicit Core source refusal retains its existing
 `S_CORE_REJECTED` category.
 
+The opt-in `recheck='sources'` experiment replaces only the final freshness
+checks with Core's own loader. Initial captures still check declarations. The
+source-only reply carries no interface; its exact ordered path/text identity
+must match before the original checked interface can be reused. Default remains
+`checked`. See the [qualification protocol](../../../authoring/provider-edits/RECHECK.md)
+and [complete baseline costs](../../../authoring/provider-edits/README.md).
+This internal option changes no source grammar, public Core API, host ABI or
+editor admission; paired draft.70/contract74 remains compatible. Real provider
+replay and matched costs are qualified at `f6d33b76`; the modest ~2% result
+leaves the full checked default in place. Both modes preserve the frozen
+transaction, peer and native resource histories.
+
 Read the [frozen contract](CONTRACT.md) for concurrent-writer, compiler-version,
 foreign-code and behavior limits. This is not an atomic filesystem snapshot.
 Exact changes and restorations between observations can escape detection, and
 uncooperative writers can race a final check. A checked interface never certifies
-unchanged provider behavior. The paired specifications remain draft.70/contract72:
-neither grammar, custody, ABI nor public editor admission changes in this slice.
+unchanged provider behavior. At the original snapshot checkpoint the paired
+specifications were draft.70/contract72; neither grammar, custody, ABI nor public
+editor admission changed in that slice. The current companion remains compatible.
 
 The seven unit tests cover malformed/duplicate records, bounds, exact CRLF bytes,
 entry and dependency retargeting, stale files and failed dependency refresh.

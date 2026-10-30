@@ -1,0 +1,49 @@
+{
+  "format": "source-only-provider-recheck-v1",
+  "status": "passed",
+  "source_revision": "f6d33b76dc40e813a66fa8d11d2948b9dbd874ba",
+  "source_dirty": false,
+  "cases": [
+    {
+      "id": "equal-checked-source-identity",
+      "status": "pass",
+      "files": 3,
+      "interface_authority": false
+    },
+    {
+      "id": "same-inspection-and-application-replies",
+      "status": "pass",
+      "one_body_only": true
+    },
+    {
+      "id": "private-loaded-and-unused-source-change",
+      "status": "pass",
+      "stale_refusals": 3
+    },
+    {
+      "id": "invalid-source-is-identity-only",
+      "status": "pass",
+      "checked_capture_rejected": true,
+      "stale_rejected": true
+    },
+    {
+      "id": "equal-byte-import-retarget",
+      "status": "pass",
+      "old_canonical_bytes_intact": true
+    },
+    {
+      "id": "post-loader-source-mutation",
+      "status": "pass",
+      "stale_rejected": true
+    },
+    {
+      "id": "crlf-exact-bytes",
+      "status": "pass",
+      "checked_and_loader_identity_equal": true
+    },
+    {
+      "id": "missing-source-refusal",
+      "status": "pass"
+    }
+  ]
+}
