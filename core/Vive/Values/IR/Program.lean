@@ -123,7 +123,7 @@ inductive Op where
 def Op.mayFail : Op → Bool
   | .compactOpen _ _ (.lit n) => n != 0
   | .compactOpen _ _ (.reg _) => true
-  | .scalar _ (.fromBits .binary32 _) => true
+  | .scalar _ (.octetOfWord _) | .scalar _ (.fromBits .binary32 _) => true
   | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
   | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
