@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a9ab16a2b09e6fb0551cb97c5f45bd7f64fff714",
+  "reviewed_commit": "6ae680c38aa867b049ac091b34dfde9b444d2789",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1775,7 +1775,13 @@
     },
     {
       "path": "core/Vive/Values/Reference/ReleaseProof.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/RustBindings.lean"
+    },
+    {
+      "path": "core/bench/host-results/host.rs"
     }
   ],
-  "review_reason": "Verify octet loads and searches under scalar narrowing and cover every finite reference value in the release inventory after introducing u8. The two proof modules restore the aggregate verification target on the octet source."
+  "review_reason": "Document opt-in Rust bindings for typed C value results, call-scoped slice inputs and the unsafe boundary for reachable foreign providers. Existing pointer exports and Surface lowering retain their interfaces."
 }
