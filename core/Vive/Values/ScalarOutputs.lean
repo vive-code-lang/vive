@@ -3,7 +3,7 @@ import Vive.Values.ValueInputs
 
 namespace Vive.Values.ScalarOutputs
 
-private def prefix := "unused result "
+private def slotPrefix := "unused result "
 
 private def bind (scope : ProcedureScope) (d : Proc) (line : Line) (spec : String)
     (args : List String) (pc : Nat) : Result (List String × List Slot) := do
@@ -29,7 +29,7 @@ private def bind (scope : ProcedureScope) (d : Proc) (line : Line) (spec : Strin
       let ty := formal.ty.subst (callee.params.zip types)
       unless ty.isScalar && !formal.live && callee.liveOnExit true formal && !callee.liveOnExit false formal do
         throw s!"cannot discard '{name}.{formal.name}': expected a vacant scalar returned only on success"
-      let slot := s!"{prefix}{pc}.{pos}"
+      let slot := s!"{slotPrefix}{pc}.{pos}"
       actuals := actuals.push slot
       slots := slots.push { name := slot, ty, location := some line.location }
     else
@@ -44,7 +44,7 @@ def expand (scope : ProcedureScope) (d : Proc) : Result Proc := do
     | "call" :: _ :: rest => rest.contains "_"
     | _ => false) do return d
   if d.slots.any (·.name == "_") then return d
-  if d.slots.any (·.name.startsWith prefix) || d.body.any (fun line => line.words.any (·.startsWith prefix)) then
+  if d.slots.any (·.name.startsWith slotPrefix) || d.body.any (fun line => line.words.any (·.startsWith slotPrefix)) then
     throw "reserved discarded result name in procedure"
   let mut body := #[]
   let mut locals := d.locals.toArray
