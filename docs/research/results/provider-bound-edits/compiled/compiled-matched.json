@@ -1,0 +1,4691 @@
+{
+  "format": "complete-provider-edit-cost-v1",
+  "status": "passed",
+  "source_revision": "a798341306207444bb741b81e1ac20c0f52ad707",
+  "core_tools_built_from": "2ff9ccb29a08845bc88cd768e491eed3b8800f2d",
+  "tokenizer": "tiktoken 0.12.0",
+  "cpu": 0,
+  "rounds": 11,
+  "ordering_seed": 48107,
+  "tasks": {
+    "ticket": {
+      "directory": "surface/tests/editing/provider-snapshot/fixtures",
+      "files": {
+        "client.vive": "client.vive",
+        "provider.vive": "provider.vive",
+        "number.vive": "number.vive",
+        "unused.vive": "unused.vive"
+      },
+      "entry": "choose",
+      "old": "return seed;",
+      "new": "return Seed(3);",
+      "trusted_foreign": false,
+      "evidence": "docs/research/results/provider-bound-edits/edits.json"
+    },
+    "file": {
+      "directory": "surface/tests/editing/physical-files",
+      "files": {
+        "helper.vive": "client.vive",
+        "file-provider.vive": "provider.vive"
+      },
+      "entry": "choose",
+      "old": "return Err(0);",
+      "new": "return Err(3);",
+      "trusted_foreign": true,
+      "additional_context": "surface/tests/editing/physical-files/file-observer.c",
+      "evidence": "docs/research/results/provider-bound-edits/physical-files.json"
+    }
+  },
+  "compare_rechecks": false,
+  "compare_engines": true,
+  "commands": {
+    "ticket-interpreted": [
+      [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/authoring/provider-edits/child.py",
+        "ticket",
+        "$RUNS/ticket",
+        "checked",
+        "interpreted"
+      ],
+      [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/ticket/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/ticket/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/ticket/emitted.vive",
+        "--map",
+        "$RUNS/ticket/emitted.map.json",
+        "--core-query",
+        "interpreted"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/ticket/emitted.vive"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/ticket/emitted.vive",
+        "surface_export",
+        "vive_timed"
+      ],
+      [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-c",
+        "$RUNS/ticket/generated.c",
+        "-o",
+        "$RUNS/ticket/generated.o"
+      ]
+    ],
+    "ticket-compiled": [
+      [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/authoring/provider-edits/child.py",
+        "ticket",
+        "$RUNS/ticket",
+        "checked",
+        "compiled"
+      ],
+      [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/ticket/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/ticket/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/ticket/emitted.vive",
+        "--map",
+        "$RUNS/ticket/emitted.map.json",
+        "--core-query",
+        "compiled"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/ticket/emitted.vive"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/ticket/emitted.vive",
+        "surface_export",
+        "vive_timed"
+      ],
+      [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-c",
+        "$RUNS/ticket/generated.c",
+        "-o",
+        "$RUNS/ticket/generated.o"
+      ]
+    ],
+    "file-interpreted": [
+      [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/authoring/provider-edits/child.py",
+        "file",
+        "$RUNS/file",
+        "checked",
+        "interpreted"
+      ],
+      [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/file/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/file/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/file/emitted.vive",
+        "--map",
+        "$RUNS/file/emitted.map.json",
+        "--core-query",
+        "interpreted"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/file/emitted.vive"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/file/emitted.vive",
+        "surface_export",
+        "vive_timed",
+        "--trust-foreign-module",
+        "$RUNS/file/provider.vive"
+      ],
+      [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-c",
+        "$RUNS/file/generated.c",
+        "-o",
+        "$RUNS/file/generated.o"
+      ]
+    ],
+    "file-compiled": [
+      [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/authoring/provider-edits/child.py",
+        "file",
+        "$RUNS/file",
+        "checked",
+        "compiled"
+      ],
+      [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/file/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/file/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/file/emitted.vive",
+        "--map",
+        "$RUNS/file/emitted.map.json",
+        "--core-query",
+        "compiled"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/file/emitted.vive"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/file/emitted.vive",
+        "surface_export",
+        "vive_timed",
+        "--trust-foreign-module",
+        "$RUNS/file/provider.vive"
+      ],
+      [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-c",
+        "$RUNS/file/generated.c",
+        "-o",
+        "$RUNS/file/generated.o"
+      ]
+    ]
+  },
+  "payloads": {
+    "ticket-interpreted": {
+      "parts": {
+        "requests": [
+          "{\"operation\":\"inspect\",\"source\":\"client.vive\",\"entry\":\"choose\",\"provider\":\"provider.vive\",\"recheck\":\"checked\",\"core_query\":\"interpreted\"}",
+          "{\"operation\":\"apply\",\"source\":\"client.vive\",\"entry\":\"choose\",\"expected\":\"336404de1eaa036f27363bb164a36b2e483f47db\",\"body\":\"{ return Seed(3); }\",\"provider\":\"provider.vive\",\"recheck\":\"checked\",\"core_query\":\"interpreted\"}"
+        ],
+        "replies": [
+          "{\"entry\":\"choose\",\"revision\":\"336404de1eaa036f27363bb164a36b2e483f47db\",\"body\":\"{ return seed; }\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"d3cb8bd5a3fd739ff3057891ec17b296ffecfb47\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}",
+          "{\"status\":\"applied\",\"revision\":\"0736288d5c9c2f8f05a6cb9f4c601bbb51053369\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"d3cb8bd5a3fd739ff3057891ec17b296ffecfb47\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}"
+        ],
+        "surface_source": [
+          "module editing_ticket;\ndomain Seed = 0..9;\ndomain Code = 0..9;\ndomain Done = 0..0;\nresource Ticket using close_ticket;\nacquire(seed:Seed) -> Result[Ticket,Code];\nclose_ticket(take owner:Ticket) -> Result[Done,Code];\nchoose(seed:Seed) -> Seed { return seed; }\npub run(seed:Seed) -> Result[Seed,Code] {\n  match acquire(seed) {\n    Err(e) => { return Err(e); }\n    Ok(owner) => {\n      done := close_ticket(owner)?;\n      return Ok(choose(seed));\n    }\n  }\n}\n"
+        ],
+        "provider_source": [
+          "import storage\nimport number.vive\nimport unused.vive\n\nresource Ticket value:word\n\nprivate proc zero in value?:word ok value err value\n  set value 0\n  return ok\nend\n\nproc acquire in seed:word owner?:Ticket code?:word ok seed owner code err seed code\n  locals value:word\n  call number value -> acquired acquired\nacquired:\n  pack owner value\n  call zero code -> opened opened\nopened:\n  return ok\nend\n\nproc close_ticket in owner:Ticket code?:word ok code err code\n  locals value:word\n  unpack owner value\n  drop value\n  call zero code -> closed closed\nclosed:\n  return ok\nend\n\nproc observe in result?:word ok result err result\n  call number result -> observed observed\nobserved:\n  return ok\nend\n",
+          "import storage\n\nproc number in value?:word ok value err value\n  set value 7\n  return ok\nend\n",
+          "import storage\n\nproc unused in value?:word ok value err value\n  set value 11\n  return ok\nend\n"
+        ],
+        "foreign_test_adapter": [
+          ""
+        ]
+      },
+      "counts": {
+        "cl100k_base": {
+          "requests": 96,
+          "replies": 321,
+          "surface_source": 130,
+          "provider_source": 227,
+          "foreign_test_adapter": 0,
+          "exchange_subtotal": 417,
+          "source_subtotal": 357,
+          "total_disclosed": 774
+        },
+        "o200k_base": {
+          "requests": 98,
+          "replies": 325,
+          "surface_source": 130,
+          "provider_source": 227,
+          "foreign_test_adapter": 0,
+          "exchange_subtotal": 423,
+          "source_subtotal": 357,
+          "total_disclosed": 780
+        }
+      },
+      "bytes": {
+        "requests": 355,
+        "replies": 1289,
+        "surface_source": 456,
+        "provider_source": 876,
+        "foreign_test_adapter": 0
+      }
+    },
+    "ticket-compiled": {
+      "parts": {
+        "requests": [
+          "{\"operation\":\"inspect\",\"source\":\"client.vive\",\"entry\":\"choose\",\"provider\":\"provider.vive\",\"recheck\":\"checked\",\"core_query\":\"compiled\"}",
+          "{\"operation\":\"apply\",\"source\":\"client.vive\",\"entry\":\"choose\",\"expected\":\"336404de1eaa036f27363bb164a36b2e483f47db\",\"body\":\"{ return Seed(3); }\",\"provider\":\"provider.vive\",\"recheck\":\"checked\",\"core_query\":\"compiled\"}"
+        ],
+        "replies": [
+          "{\"entry\":\"choose\",\"revision\":\"336404de1eaa036f27363bb164a36b2e483f47db\",\"body\":\"{ return seed; }\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"d3cb8bd5a3fd739ff3057891ec17b296ffecfb47\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}",
+          "{\"status\":\"applied\",\"revision\":\"0736288d5c9c2f8f05a6cb9f4c601bbb51053369\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"d3cb8bd5a3fd739ff3057891ec17b296ffecfb47\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}"
+        ],
+        "surface_source": [
+          "module editing_ticket;\ndomain Seed = 0..9;\ndomain Code = 0..9;\ndomain Done = 0..0;\nresource Ticket using close_ticket;\nacquire(seed:Seed) -> Result[Ticket,Code];\nclose_ticket(take owner:Ticket) -> Result[Done,Code];\nchoose(seed:Seed) -> Seed { return seed; }\npub run(seed:Seed) -> Result[Seed,Code] {\n  match acquire(seed) {\n    Err(e) => { return Err(e); }\n    Ok(owner) => {\n      done := close_ticket(owner)?;\n      return Ok(choose(seed));\n    }\n  }\n}\n"
+        ],
+        "provider_source": [
+          "import storage\nimport number.vive\nimport unused.vive\n\nresource Ticket value:word\n\nprivate proc zero in value?:word ok value err value\n  set value 0\n  return ok\nend\n\nproc acquire in seed:word owner?:Ticket code?:word ok seed owner code err seed code\n  locals value:word\n  call number value -> acquired acquired\nacquired:\n  pack owner value\n  call zero code -> opened opened\nopened:\n  return ok\nend\n\nproc close_ticket in owner:Ticket code?:word ok code err code\n  locals value:word\n  unpack owner value\n  drop value\n  call zero code -> closed closed\nclosed:\n  return ok\nend\n\nproc observe in result?:word ok result err result\n  call number result -> observed observed\nobserved:\n  return ok\nend\n",
+          "import storage\n\nproc number in value?:word ok value err value\n  set value 7\n  return ok\nend\n",
+          "import storage\n\nproc unused in value?:word ok value err value\n  set value 11\n  return ok\nend\n"
+        ],
+        "foreign_test_adapter": [
+          ""
+        ]
+      },
+      "counts": {
+        "cl100k_base": {
+          "requests": 96,
+          "replies": 321,
+          "surface_source": 130,
+          "provider_source": 227,
+          "foreign_test_adapter": 0,
+          "exchange_subtotal": 417,
+          "source_subtotal": 357,
+          "total_disclosed": 774
+        },
+        "o200k_base": {
+          "requests": 96,
+          "replies": 325,
+          "surface_source": 130,
+          "provider_source": 227,
+          "foreign_test_adapter": 0,
+          "exchange_subtotal": 421,
+          "source_subtotal": 357,
+          "total_disclosed": 778
+        }
+      },
+      "bytes": {
+        "requests": 349,
+        "replies": 1289,
+        "surface_source": 456,
+        "provider_source": 876,
+        "foreign_test_adapter": 0
+      }
+    },
+    "file-interpreted": {
+      "parts": {
+        "requests": [
+          "{\"operation\":\"inspect\",\"source\":\"client.vive\",\"entry\":\"choose\",\"provider\":\"provider.vive\",\"recheck\":\"checked\",\"core_query\":\"interpreted\"}",
+          "{\"operation\":\"apply\",\"source\":\"client.vive\",\"entry\":\"choose\",\"expected\":\"66662c51f67736265f9950bd9b659aaeb7f716fc\",\"body\":\"{\\n  scratch := Value(value);\\n  if mode == 1 { return Err(3); }\\n  if mode == 2 { checked := Tiny(scratch); return Ok(Value(checked)); }\\n  if mode == 3 { return Err(4); }\\n  return Ok(scratch);\\n}\",\"provider\":\"provider.vive\",\"recheck\":\"checked\",\"core_query\":\"interpreted\"}"
+        ],
+        "replies": [
+          "{\"entry\":\"choose\",\"revision\":\"66662c51f67736265f9950bd9b659aaeb7f716fc\",\"body\":\"{\\n  scratch := Value(value);\\n  if mode == 1 { return Err(0); }\\n  if mode == 2 { checked := Tiny(scratch); return Ok(Value(checked)); }\\n  if mode == 3 { return Err(4); }\\n  return Ok(scratch);\\n}\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"739ae523f00b0990b588a57a7f244aa05983b083\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}",
+          "{\"status\":\"applied\",\"revision\":\"13cd769bf40a13b362b02232dae984f74a7c853b\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"739ae523f00b0990b588a57a7f244aa05983b083\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}"
+        ],
+        "surface_source": [
+          "module scalar_helper_cleanup;\ndomain Value = 0..255;\ndomain Mode = 0..3;\ndomain Code = 0..4;\ndomain Done = 0..0;\ndomain Tiny = 0..0;\nresource Lease using close_it;\nacquire(tag:Value) -> Result[Lease,Code];\nclose_it(take owner:Lease) -> Result[Done,Code];\n\nchoose(value:Value,mode:Mode) -> Result[Value,Code] {\n  scratch := Value(value);\n  if mode == 1 { return Err(0); }\n  if mode == 2 { checked := Tiny(scratch); return Ok(Value(checked)); }\n  if mode == 3 { return Err(4); }\n  return Ok(scratch);\n}\npub run(outer:Value,inner:Value,mode:Mode) -> Result[Value,Code] {\n  match acquire(outer) {\n    Err(error) => { return Err(error); }\n    Ok(owner) => {\n      work := choose(inner,mode);\n      finalizer := close_it(owner);\n      return work;\n    }\n  }\n}\n"
+        ],
+        "provider_source": [
+          "import storage\nresource Lease handle:word\nprivate foreign trusted nounwind proc fd_open c terminal_open in request:word handle?:word code?:word ok handle err code\nprivate foreign trusted nounwind proc fd_close c terminal_close in handle:word code?:word ok code err code\n\nproc acquire in tag:word owner?:Lease data?:word ok tag owner err tag data\n  locals input:word descriptor:word\n  set input tag\n  call fd_open input descriptor data -> acquired refused\nacquired:\n  pack owner descriptor\n  return ok\nrefused:\n  return err\nend\n\nproc close_it in owner:Lease data?:word ok data err data\n  locals descriptor:word\n  unpack owner descriptor\n  call fd_close descriptor data else refused\n  return ok\nrefused:\n  return err\nend\n"
+        ],
+        "foreign_test_adapter": [
+          "#include <stdbool.h>\n#include <stdint.h>\n#include <inttypes.h>\n#include <stdio.h>\n#include <stdlib.h>\n\nextern bool vive_result(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);\nstatic FILE *held;\nstatic uint64_t id;\nstatic char events[64];\nstatic unsigned count;\n\nstatic void event(char kind, uint64_t value) {\n    if (count == 2) abort();\n    if (!count) snprintf(events, sizeof events, \"%c%\" PRIu64, kind, value);\n    else {\n        size_t used = 0;\n        while (events[used]) ++used;\n        snprintf(events + used, sizeof events - used, \",%c%\" PRIu64, kind, value);\n    }\n    ++count;\n}\n\nbool terminal_open(uint64_t request, uint64_t *descriptor, uint64_t *code) {\n    event('A', request);\n    if (request == 249 || request == 250) {\n        *code = request == 249 ? 0 : 5;\n        return false;\n    }\n    if (held) abort();\n    held = tmpfile();\n    if (!held || fputc((int)request, held) == EOF) abort();\n    rewind(held);\n    id = request;\n    *descriptor = request;\n    return true;\n}\n\nbool terminal_close(uint64_t descriptor, uint64_t *code) {\n    if (!held || descriptor != id || fgetc(held) != (int)id) abort();\n    event('C', id);\n    if (fclose(held)) abort();\n    held = NULL;\n    *code = id == 99 ? 5 : 0;\n    return id != 99;\n}\n\nint main(void) {\n    uint64_t a, b, mode;\n    while (scanf(\"%\" SCNu64 \" %\" SCNu64 \" %\" SCNu64, &a, &b, &mode) == 3) {\n        uint64_t tag = 111, payload = 222;\n        count = 0; events[0] = 0;\n        bool returned = vive_result(a,b,mode,&tag,&payload);\n        printf(\"%d %\" PRIu64 \" %\" PRIu64 \" %d %s\\n\", returned,tag,payload,held != NULL,events);\n        if (held) return 4;\n    }\n    return ferror(stdin) != 0;\n}\n"
+        ]
+      },
+      "counts": {
+        "cl100k_base": {
+          "requests": 155,
+          "replies": 376,
+          "surface_source": 229,
+          "provider_source": 173,
+          "foreign_test_adapter": 509,
+          "exchange_subtotal": 531,
+          "source_subtotal": 911,
+          "total_disclosed": 1442
+        },
+        "o200k_base": {
+          "requests": 157,
+          "replies": 380,
+          "surface_source": 227,
+          "provider_source": 171,
+          "foreign_test_adapter": 511,
+          "exchange_subtotal": 537,
+          "source_subtotal": 909,
+          "total_disclosed": 1446
+        }
+      },
+      "bytes": {
+        "requests": 534,
+        "replies": 1471,
+        "surface_source": 754,
+        "provider_source": 719,
+        "foreign_test_adapter": 1671
+      }
+    },
+    "file-compiled": {
+      "parts": {
+        "requests": [
+          "{\"operation\":\"inspect\",\"source\":\"client.vive\",\"entry\":\"choose\",\"provider\":\"provider.vive\",\"recheck\":\"checked\",\"core_query\":\"compiled\"}",
+          "{\"operation\":\"apply\",\"source\":\"client.vive\",\"entry\":\"choose\",\"expected\":\"66662c51f67736265f9950bd9b659aaeb7f716fc\",\"body\":\"{\\n  scratch := Value(value);\\n  if mode == 1 { return Err(3); }\\n  if mode == 2 { checked := Tiny(scratch); return Ok(Value(checked)); }\\n  if mode == 3 { return Err(4); }\\n  return Ok(scratch);\\n}\",\"provider\":\"provider.vive\",\"recheck\":\"checked\",\"core_query\":\"compiled\"}"
+        ],
+        "replies": [
+          "{\"entry\":\"choose\",\"revision\":\"66662c51f67736265f9950bd9b659aaeb7f716fc\",\"body\":\"{\\n  scratch := Value(value);\\n  if mode == 1 { return Err(0); }\\n  if mode == 2 { checked := Tiny(scratch); return Ok(Value(checked)); }\\n  if mode == 3 { return Err(4); }\\n  return Ok(scratch);\\n}\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"739ae523f00b0990b588a57a7f244aa05983b083\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}",
+          "{\"status\":\"applied\",\"revision\":\"13cd769bf40a13b362b02232dae984f74a7c853b\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"739ae523f00b0990b588a57a7f244aa05983b083\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}"
+        ],
+        "surface_source": [
+          "module scalar_helper_cleanup;\ndomain Value = 0..255;\ndomain Mode = 0..3;\ndomain Code = 0..4;\ndomain Done = 0..0;\ndomain Tiny = 0..0;\nresource Lease using close_it;\nacquire(tag:Value) -> Result[Lease,Code];\nclose_it(take owner:Lease) -> Result[Done,Code];\n\nchoose(value:Value,mode:Mode) -> Result[Value,Code] {\n  scratch := Value(value);\n  if mode == 1 { return Err(0); }\n  if mode == 2 { checked := Tiny(scratch); return Ok(Value(checked)); }\n  if mode == 3 { return Err(4); }\n  return Ok(scratch);\n}\npub run(outer:Value,inner:Value,mode:Mode) -> Result[Value,Code] {\n  match acquire(outer) {\n    Err(error) => { return Err(error); }\n    Ok(owner) => {\n      work := choose(inner,mode);\n      finalizer := close_it(owner);\n      return work;\n    }\n  }\n}\n"
+        ],
+        "provider_source": [
+          "import storage\nresource Lease handle:word\nprivate foreign trusted nounwind proc fd_open c terminal_open in request:word handle?:word code?:word ok handle err code\nprivate foreign trusted nounwind proc fd_close c terminal_close in handle:word code?:word ok code err code\n\nproc acquire in tag:word owner?:Lease data?:word ok tag owner err tag data\n  locals input:word descriptor:word\n  set input tag\n  call fd_open input descriptor data -> acquired refused\nacquired:\n  pack owner descriptor\n  return ok\nrefused:\n  return err\nend\n\nproc close_it in owner:Lease data?:word ok data err data\n  locals descriptor:word\n  unpack owner descriptor\n  call fd_close descriptor data else refused\n  return ok\nrefused:\n  return err\nend\n"
+        ],
+        "foreign_test_adapter": [
+          "#include <stdbool.h>\n#include <stdint.h>\n#include <inttypes.h>\n#include <stdio.h>\n#include <stdlib.h>\n\nextern bool vive_result(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);\nstatic FILE *held;\nstatic uint64_t id;\nstatic char events[64];\nstatic unsigned count;\n\nstatic void event(char kind, uint64_t value) {\n    if (count == 2) abort();\n    if (!count) snprintf(events, sizeof events, \"%c%\" PRIu64, kind, value);\n    else {\n        size_t used = 0;\n        while (events[used]) ++used;\n        snprintf(events + used, sizeof events - used, \",%c%\" PRIu64, kind, value);\n    }\n    ++count;\n}\n\nbool terminal_open(uint64_t request, uint64_t *descriptor, uint64_t *code) {\n    event('A', request);\n    if (request == 249 || request == 250) {\n        *code = request == 249 ? 0 : 5;\n        return false;\n    }\n    if (held) abort();\n    held = tmpfile();\n    if (!held || fputc((int)request, held) == EOF) abort();\n    rewind(held);\n    id = request;\n    *descriptor = request;\n    return true;\n}\n\nbool terminal_close(uint64_t descriptor, uint64_t *code) {\n    if (!held || descriptor != id || fgetc(held) != (int)id) abort();\n    event('C', id);\n    if (fclose(held)) abort();\n    held = NULL;\n    *code = id == 99 ? 5 : 0;\n    return id != 99;\n}\n\nint main(void) {\n    uint64_t a, b, mode;\n    while (scanf(\"%\" SCNu64 \" %\" SCNu64 \" %\" SCNu64, &a, &b, &mode) == 3) {\n        uint64_t tag = 111, payload = 222;\n        count = 0; events[0] = 0;\n        bool returned = vive_result(a,b,mode,&tag,&payload);\n        printf(\"%d %\" PRIu64 \" %\" PRIu64 \" %d %s\\n\", returned,tag,payload,held != NULL,events);\n        if (held) return 4;\n    }\n    return ferror(stdin) != 0;\n}\n"
+        ]
+      },
+      "counts": {
+        "cl100k_base": {
+          "requests": 155,
+          "replies": 376,
+          "surface_source": 229,
+          "provider_source": 173,
+          "foreign_test_adapter": 509,
+          "exchange_subtotal": 531,
+          "source_subtotal": 911,
+          "total_disclosed": 1442
+        },
+        "o200k_base": {
+          "requests": 155,
+          "replies": 380,
+          "surface_source": 227,
+          "provider_source": 171,
+          "foreign_test_adapter": 511,
+          "exchange_subtotal": 535,
+          "source_subtotal": 909,
+          "total_disclosed": 1444
+        }
+      },
+      "bytes": {
+        "requests": 528,
+        "replies": 1471,
+        "surface_source": 754,
+        "provider_source": 719,
+        "foreign_test_adapter": 1671
+      }
+    }
+  },
+  "output_sizes": {
+    "ticket-interpreted": {
+      "emitted.vive": 1694,
+      "emitted.map.json": 3318,
+      "generated.c": 4449,
+      "generated.o": 1000
+    },
+    "ticket-compiled": {
+      "emitted.vive": 1694,
+      "emitted.map.json": 3318,
+      "generated.c": 4449,
+      "generated.o": 1000
+    },
+    "file-interpreted": {
+      "emitted.vive": 2835,
+      "emitted.map.json": 5245,
+      "generated.c": 7968,
+      "generated.o": 1560
+    },
+    "file-compiled": {
+      "emitted.vive": 2835,
+      "emitted.map.json": 5245,
+      "generated.c": 7968,
+      "generated.o": 1560
+    }
+  },
+  "preflight": [
+    {
+      "id": "ticket-interpreted",
+      "round": -1,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1795520509,
+          "child_cpu_seconds": 1.451833,
+          "peak_rss_kib": 460220,
+          "exit_code": 0,
+          "stdout_bytes": 3700,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 412831512,
+          "child_cpu_seconds": 0.304169,
+          "peak_rss_kib": 454064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4512665,
+          "child_cpu_seconds": 0.004085,
+          "peak_rss_kib": 142424,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5111828,
+          "child_cpu_seconds": 0.004772,
+          "peak_rss_kib": 142424,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 33725003,
+          "child_cpu_seconds": 0.033093,
+          "peak_rss_kib": 142424,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1723085885,
+        "editor_cpu_seconds": 1.3798039999999998,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 449099997,
+            "cpu_seconds": 0.358168
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 414686916,
+            "cpu_seconds": 0.336855
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 411202304,
+            "cpu_seconds": 0.316909
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 418285359,
+            "cpu_seconds": 0.34381499999999976
+          }
+        ],
+        "other_editor_wall_ns": 29811309,
+        "other_editor_cpu_seconds": 0.024056999999999995
+      },
+      "elapsed_ns": 2253538764,
+      "child_cpu_seconds": 1.797952,
+      "max_stage_rss_kib": 460220
+    },
+    {
+      "id": "ticket-compiled",
+      "round": -1,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 676217980,
+          "child_cpu_seconds": 0.355468,
+          "peak_rss_kib": 142552,
+          "exit_code": 0,
+          "stdout_bytes": 3693,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 192167554,
+          "child_cpu_seconds": 0.114952,
+          "peak_rss_kib": 142552,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4830323,
+          "child_cpu_seconds": 0.004297,
+          "peak_rss_kib": 142552,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5387476,
+          "child_cpu_seconds": 0.005016,
+          "peak_rss_kib": 142552,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 33117351,
+          "child_cpu_seconds": 0.032568,
+          "peak_rss_kib": 142552,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 602961323,
+        "editor_cpu_seconds": 0.28263299999999997,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 146457094,
+            "cpu_seconds": 0.078214
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 147291036,
+            "cpu_seconds": 0.063192
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 140194111,
+            "cpu_seconds": 0.05735399999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 138918205,
+            "cpu_seconds": 0.05981200000000003
+          }
+        ],
+        "other_editor_wall_ns": 30100877,
+        "other_editor_cpu_seconds": 0.024060999999999944
+      },
+      "elapsed_ns": 913002960,
+      "child_cpu_seconds": 0.512301,
+      "max_stage_rss_kib": 142552
+    },
+    {
+      "id": "file-interpreted",
+      "round": -1,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1797301306,
+          "child_cpu_seconds": 1.421367,
+          "peak_rss_kib": 460152,
+          "exit_code": 0,
+          "stdout_bytes": 5900,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 437568967,
+          "child_cpu_seconds": 0.327449,
+          "peak_rss_kib": 453796,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 7128703,
+          "child_cpu_seconds": 0.006444,
+          "peak_rss_kib": 142552,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 7405308,
+          "child_cpu_seconds": 0.0066029999999999995,
+          "peak_rss_kib": 142552,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 41889422,
+          "child_cpu_seconds": 0.041374,
+          "peak_rss_kib": 142552,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1722254443,
+        "editor_cpu_seconds": 1.347332,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 429034445,
+            "cpu_seconds": 0.336949
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 412143952,
+            "cpu_seconds": 0.322968
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 435501614,
+            "cpu_seconds": 0.34088200000000013
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 415152090,
+            "cpu_seconds": 0.32269400000000026
+          }
+        ],
+        "other_editor_wall_ns": 30422342,
+        "other_editor_cpu_seconds": 0.0238389999999995
+      },
+      "elapsed_ns": 2294620797,
+      "child_cpu_seconds": 1.803237,
+      "max_stage_rss_kib": 460152
+    },
+    {
+      "id": "file-compiled",
+      "round": -1,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 671174276,
+          "child_cpu_seconds": 0.345491,
+          "peak_rss_kib": 142680,
+          "exit_code": 0,
+          "stdout_bytes": 5906,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 200986469,
+          "child_cpu_seconds": 0.11211499999999999,
+          "peak_rss_kib": 142680,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4285092,
+          "child_cpu_seconds": 0.003922999999999999,
+          "peak_rss_kib": 142680,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5738503,
+          "child_cpu_seconds": 0.005391,
+          "peak_rss_kib": 142680,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 37813734,
+          "child_cpu_seconds": 0.037353,
+          "peak_rss_kib": 142680,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 594169620,
+        "editor_cpu_seconds": 0.26902699999999996,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141341848,
+            "cpu_seconds": 0.064803
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142493603,
+            "cpu_seconds": 0.06064900000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 140126238,
+            "cpu_seconds": 0.06123299999999998
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141119033,
+            "cpu_seconds": 0.058987999999999985
+          }
+        ],
+        "other_editor_wall_ns": 29088898,
+        "other_editor_cpu_seconds": 0.023353999999999986
+      },
+      "elapsed_ns": 921912379,
+      "child_cpu_seconds": 0.504273,
+      "max_stage_rss_kib": 142680
+    }
+  ],
+  "samples": [
+    {
+      "id": "ticket-compiled",
+      "round": 0,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 681940100,
+          "child_cpu_seconds": 0.361521,
+          "peak_rss_kib": 142680,
+          "exit_code": 0,
+          "stdout_bytes": 3705,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 196828977,
+          "child_cpu_seconds": 0.11451499999999999,
+          "peak_rss_kib": 142680,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4789695,
+          "child_cpu_seconds": 0.004369,
+          "peak_rss_kib": 142680,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5248716,
+          "child_cpu_seconds": 0.0048119999999999994,
+          "peak_rss_kib": 142680,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 33244266,
+          "child_cpu_seconds": 0.032670000000000005,
+          "peak_rss_kib": 142680,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 597776035,
+        "editor_cpu_seconds": 0.27801700000000007,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 145587305,
+            "cpu_seconds": 0.06877499999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142690993,
+            "cpu_seconds": 0.068307
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141356698,
+            "cpu_seconds": 0.05982500000000002
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141273815,
+            "cpu_seconds": 0.060975999999999975
+          }
+        ],
+        "other_editor_wall_ns": 26867224,
+        "other_editor_cpu_seconds": 0.020134000000000096
+      },
+      "elapsed_ns": 923510852,
+      "child_cpu_seconds": 0.517887,
+      "max_stage_rss_kib": 142680
+    },
+    {
+      "id": "file-interpreted",
+      "round": 0,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1746153568,
+          "child_cpu_seconds": 1.386752,
+          "peak_rss_kib": 460360,
+          "exit_code": 0,
+          "stdout_bytes": 5921,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 416980125,
+          "child_cpu_seconds": 0.306513,
+          "peak_rss_kib": 454172,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5758929,
+          "child_cpu_seconds": 0.005249,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 6988180,
+          "child_cpu_seconds": 0.006456,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 44647357,
+          "child_cpu_seconds": 0.044128,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1668279921,
+        "editor_cpu_seconds": 1.309419,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 404383088,
+            "cpu_seconds": 0.31690399999999996
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 390950945,
+            "cpu_seconds": 0.3008949999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 443064026,
+            "cpu_seconds": 0.3516039999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 399957487,
+            "cpu_seconds": 0.31749300000000025
+          }
+        ],
+        "other_editor_wall_ns": 29924375,
+        "other_editor_cpu_seconds": 0.02252300000000007
+      },
+      "elapsed_ns": 2222496353,
+      "child_cpu_seconds": 1.749098,
+      "max_stage_rss_kib": 460360
+    },
+    {
+      "id": "file-compiled",
+      "round": 0,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 675399154,
+          "child_cpu_seconds": 0.351695,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 5904,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 194521667,
+          "child_cpu_seconds": 0.114108,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 6083427,
+          "child_cpu_seconds": 0.005495,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5333815,
+          "child_cpu_seconds": 0.004854,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 40909846,
+          "child_cpu_seconds": 0.04046,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 594286148,
+        "editor_cpu_seconds": 0.271084,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142331633,
+            "cpu_seconds": 0.06996699999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142116500,
+            "cpu_seconds": 0.06177100000000002
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 140570373,
+            "cpu_seconds": 0.05884099999999998
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142318057,
+            "cpu_seconds": 0.05852600000000002
+          }
+        ],
+        "other_editor_wall_ns": 26949585,
+        "other_editor_cpu_seconds": 0.02197899999999997
+      },
+      "elapsed_ns": 924254457,
+      "child_cpu_seconds": 0.516612,
+      "max_stage_rss_kib": 142808
+    },
+    {
+      "id": "ticket-interpreted",
+      "round": 0,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1743287898,
+          "child_cpu_seconds": 1.3588390000000001,
+          "peak_rss_kib": 460332,
+          "exit_code": 0,
+          "stdout_bytes": 3710,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 458791650,
+          "child_cpu_seconds": 0.349169,
+          "peak_rss_kib": 454428,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4455424,
+          "child_cpu_seconds": 0.004076,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5323475,
+          "child_cpu_seconds": 0.00494,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 33384189,
+          "child_cpu_seconds": 0.032968,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1650823827,
+        "editor_cpu_seconds": 1.266955,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 400626926,
+            "cpu_seconds": 0.31081
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 392524798,
+            "cpu_seconds": 0.29883699999999996
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 412147577,
+            "cpu_seconds": 0.3196110000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 408688051,
+            "cpu_seconds": 0.31593800000000005
+          }
+        ],
+        "other_editor_wall_ns": 36836475,
+        "other_editor_cpu_seconds": 0.021759000000000084
+      },
+      "elapsed_ns": 2246534742,
+      "child_cpu_seconds": 1.7499920000000002,
+      "max_stage_rss_kib": 460332
+    },
+    {
+      "id": "ticket-compiled",
+      "round": 1,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 664450222,
+          "child_cpu_seconds": 0.335375,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 3715,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 214656869,
+          "child_cpu_seconds": 0.143864,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 7616181,
+          "child_cpu_seconds": 0.006882,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 8211009,
+          "child_cpu_seconds": 0.007574,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 49498151,
+          "child_cpu_seconds": 0.048782,
+          "peak_rss_kib": 142808,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 592048113,
+        "editor_cpu_seconds": 0.26342200000000005,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141165342,
+            "cpu_seconds": 0.05943099999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141518291,
+            "cpu_seconds": 0.06202300000000002
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141703432,
+            "cpu_seconds": 0.06167100000000003
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 140367854,
+            "cpu_seconds": 0.05926300000000001
+          }
+        ],
+        "other_editor_wall_ns": 27293194,
+        "other_editor_cpu_seconds": 0.021033999999999997
+      },
+      "elapsed_ns": 946426281,
+      "child_cpu_seconds": 0.542477,
+      "max_stage_rss_kib": 142808
+    },
+    {
+      "id": "file-compiled",
+      "round": 1,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 671087320,
+          "child_cpu_seconds": 0.343568,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 5905,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 203633126,
+          "child_cpu_seconds": 0.12257799999999999,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5294195,
+          "child_cpu_seconds": 0.004784,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 6742903,
+          "child_cpu_seconds": 0.006222,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 42549694,
+          "child_cpu_seconds": 0.041965999999999996,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 593826423,
+        "editor_cpu_seconds": 0.266946,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 140711476,
+            "cpu_seconds": 0.06055399999999998
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142802597,
+            "cpu_seconds": 0.06281299999999998
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141946804,
+            "cpu_seconds": 0.05930000000000002
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141580780,
+            "cpu_seconds": 0.06316799999999995
+          }
+        ],
+        "other_editor_wall_ns": 26784766,
+        "other_editor_cpu_seconds": 0.021111000000000102
+      },
+      "elapsed_ns": 931391396,
+      "child_cpu_seconds": 0.519118,
+      "max_stage_rss_kib": 142936
+    },
+    {
+      "id": "file-interpreted",
+      "round": 1,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1705981666,
+          "child_cpu_seconds": 1.33462,
+          "peak_rss_kib": 460464,
+          "exit_code": 0,
+          "stdout_bytes": 5913,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 486034617,
+          "child_cpu_seconds": 0.38000100000000003,
+          "peak_rss_kib": 454204,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 6403738,
+          "child_cpu_seconds": 0.005784,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 6751979,
+          "child_cpu_seconds": 0.006252,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 36916666,
+          "child_cpu_seconds": 0.036490999999999996,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1624162123,
+        "editor_cpu_seconds": 1.253277,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 395264504,
+            "cpu_seconds": 0.301403
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 394444509,
+            "cpu_seconds": 0.30354000000000003
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 405601527,
+            "cpu_seconds": 0.31463600000000014
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 399983110,
+            "cpu_seconds": 0.31133599999999984
+          }
+        ],
+        "other_editor_wall_ns": 28868473,
+        "other_editor_cpu_seconds": 0.022361999999999993
+      },
+      "elapsed_ns": 2244695057,
+      "child_cpu_seconds": 1.763148,
+      "max_stage_rss_kib": 460464
+    },
+    {
+      "id": "ticket-interpreted",
+      "round": 1,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1698734555,
+          "child_cpu_seconds": 1.334989,
+          "peak_rss_kib": 460404,
+          "exit_code": 0,
+          "stdout_bytes": 3711,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 435044533,
+          "child_cpu_seconds": 0.336398,
+          "peak_rss_kib": 454172,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4783835,
+          "child_cpu_seconds": 0.003786,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5084670,
+          "child_cpu_seconds": 0.004743,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 33588622,
+          "child_cpu_seconds": 0.033211,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1620585102,
+        "editor_cpu_seconds": 1.257476,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 397812774,
+            "cpu_seconds": 0.30708199999999997
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 402187148,
+            "cpu_seconds": 0.317117
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 393651662,
+            "cpu_seconds": 0.30168000000000006
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 400330053,
+            "cpu_seconds": 0.3095840000000001
+          }
+        ],
+        "other_editor_wall_ns": 26603465,
+        "other_editor_cpu_seconds": 0.022012999999999838
+      },
+      "elapsed_ns": 2178696810,
+      "child_cpu_seconds": 1.7131269999999998,
+      "max_stage_rss_kib": 460404
+    },
+    {
+      "id": "file-interpreted",
+      "round": 2,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1735327709,
+          "child_cpu_seconds": 1.369941,
+          "peak_rss_kib": 460456,
+          "exit_code": 0,
+          "stdout_bytes": 5889,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 409475763,
+          "child_cpu_seconds": 0.30160999999999993,
+          "peak_rss_kib": 454196,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4584432,
+          "child_cpu_seconds": 0.004141,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5575202,
+          "child_cpu_seconds": 0.004404,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 37119482,
+          "child_cpu_seconds": 0.036716,
+          "peak_rss_kib": 142936,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1656884585,
+        "editor_cpu_seconds": 1.292039,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 392317850,
+            "cpu_seconds": 0.304889
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 391816514,
+            "cpu_seconds": 0.300517
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 392250038,
+            "cpu_seconds": 0.3004729999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 451257268,
+            "cpu_seconds": 0.36331
+          }
+        ],
+        "other_editor_wall_ns": 29242915,
+        "other_editor_cpu_seconds": 0.022850000000000037
+      },
+      "elapsed_ns": 2194579098,
+      "child_cpu_seconds": 1.716812,
+      "max_stage_rss_kib": 460456
+    },
+    {
+      "id": "ticket-compiled",
+      "round": 2,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 673775558,
+          "child_cpu_seconds": 0.34688499999999994,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 3704,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 194553036,
+          "child_cpu_seconds": 0.11336299999999999,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5613678,
+          "child_cpu_seconds": 0.0052,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5218982,
+          "child_cpu_seconds": 0.0048059999999999995,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 32955036,
+          "child_cpu_seconds": 0.032441,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 600362885,
+        "editor_cpu_seconds": 0.273985,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142610820,
+            "cpu_seconds": 0.05941899999999998
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 144045172,
+            "cpu_seconds": 0.06164900000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 146750878,
+            "cpu_seconds": 0.07506499999999994
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 140572461,
+            "cpu_seconds": 0.05780200000000002
+          }
+        ],
+        "other_editor_wall_ns": 26383554,
+        "other_editor_cpu_seconds": 0.020050000000000012
+      },
+      "elapsed_ns": 913428283,
+      "child_cpu_seconds": 0.5026949999999999,
+      "max_stage_rss_kib": 143064
+    },
+    {
+      "id": "ticket-interpreted",
+      "round": 2,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1753581976,
+          "child_cpu_seconds": 1.3790689999999999,
+          "peak_rss_kib": 460520,
+          "exit_code": 0,
+          "stdout_bytes": 3710,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 412117010,
+          "child_cpu_seconds": 0.303605,
+          "peak_rss_kib": 454176,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5137719,
+          "child_cpu_seconds": 0.004712,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5500332,
+          "child_cpu_seconds": 0.005155,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 34689546,
+          "child_cpu_seconds": 0.034275,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1676690977,
+        "editor_cpu_seconds": 1.302904,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 419633056,
+            "cpu_seconds": 0.328043
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 412066037,
+            "cpu_seconds": 0.32117300000000004
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 394767896,
+            "cpu_seconds": 0.2947270000000002
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 412649457,
+            "cpu_seconds": 0.3349190000000002
+          }
+        ],
+        "other_editor_wall_ns": 37574531,
+        "other_editor_cpu_seconds": 0.024041999999999675
+      },
+      "elapsed_ns": 2212407445,
+      "child_cpu_seconds": 1.726816,
+      "max_stage_rss_kib": 460520
+    },
+    {
+      "id": "file-compiled",
+      "round": 2,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 677006878,
+          "child_cpu_seconds": 0.35389,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 5905,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 194984130,
+          "child_cpu_seconds": 0.111496,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5082629,
+          "child_cpu_seconds": 0.0045899999999999995,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5694294,
+          "child_cpu_seconds": 0.005358,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 38402833,
+          "child_cpu_seconds": 0.038009999999999995,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 602784624,
+        "editor_cpu_seconds": 0.280158,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 144201579,
+            "cpu_seconds": 0.06491600000000002
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 146868105,
+            "cpu_seconds": 0.07047999999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 139123743,
+            "cpu_seconds": 0.056763000000000036
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142020592,
+            "cpu_seconds": 0.06282899999999991
+          }
+        ],
+        "other_editor_wall_ns": 30570605,
+        "other_editor_cpu_seconds": 0.02517000000000008
+      },
+      "elapsed_ns": 923108153,
+      "child_cpu_seconds": 0.513344,
+      "max_stage_rss_kib": 143064
+    },
+    {
+      "id": "ticket-compiled",
+      "round": 3,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 676581722,
+          "child_cpu_seconds": 0.34804199999999996,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 3705,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 194118881,
+          "child_cpu_seconds": 0.111469,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4583584,
+          "child_cpu_seconds": 0.004137,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5370938,
+          "child_cpu_seconds": 0.00502,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 32385759,
+          "child_cpu_seconds": 0.031987999999999996,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 601134027,
+        "editor_cpu_seconds": 0.27314499999999997,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141619659,
+            "cpu_seconds": 0.05894099999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142583619,
+            "cpu_seconds": 0.063642
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 148296543,
+            "cpu_seconds": 0.07039599999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141944902,
+            "cpu_seconds": 0.058845999999999954
+          }
+        ],
+        "other_editor_wall_ns": 26689304,
+        "other_editor_cpu_seconds": 0.021320000000000006
+      },
+      "elapsed_ns": 914331256,
+      "child_cpu_seconds": 0.500656,
+      "max_stage_rss_kib": 143064
+    },
+    {
+      "id": "file-interpreted",
+      "round": 3,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1742838504,
+          "child_cpu_seconds": 1.356498,
+          "peak_rss_kib": 460588,
+          "exit_code": 0,
+          "stdout_bytes": 5923,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 414103535,
+          "child_cpu_seconds": 0.312156,
+          "peak_rss_kib": 454068,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4930012,
+          "child_cpu_seconds": 0.0042439999999999995,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5084202,
+          "child_cpu_seconds": 0.0046949999999999995,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 39306983,
+          "child_cpu_seconds": 0.038805,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1666391364,
+        "editor_cpu_seconds": 1.280524,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 407171937,
+            "cpu_seconds": 0.30980299999999994
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 404777259,
+            "cpu_seconds": 0.31631400000000004
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 396279729,
+            "cpu_seconds": 0.3039789999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 416086078,
+            "cpu_seconds": 0.32344099999999987
+          }
+        ],
+        "other_editor_wall_ns": 42076361,
+        "other_editor_cpu_seconds": 0.026987000000000316
+      },
+      "elapsed_ns": 2208104699,
+      "child_cpu_seconds": 1.7163979999999999,
+      "max_stage_rss_kib": 460588
+    },
+    {
+      "id": "ticket-interpreted",
+      "round": 3,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1747299684,
+          "child_cpu_seconds": 1.371655,
+          "peak_rss_kib": 460388,
+          "exit_code": 0,
+          "stdout_bytes": 3710,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 416305458,
+          "child_cpu_seconds": 0.308072,
+          "peak_rss_kib": 454040,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5305960,
+          "child_cpu_seconds": 0.0046099999999999995,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5137328,
+          "child_cpu_seconds": 0.004797,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 40533870,
+          "child_cpu_seconds": 0.040048,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1665940521,
+        "editor_cpu_seconds": 1.296298,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 417745873,
+            "cpu_seconds": 0.32835299999999995
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 394547959,
+            "cpu_seconds": 0.302851
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 438326686,
+            "cpu_seconds": 0.3540079999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 387018858,
+            "cpu_seconds": 0.2880250000000002
+          }
+        ],
+        "other_editor_wall_ns": 28301145,
+        "other_editor_cpu_seconds": 0.023060999999999998
+      },
+      "elapsed_ns": 2215886323,
+      "child_cpu_seconds": 1.729182,
+      "max_stage_rss_kib": 460388
+    },
+    {
+      "id": "file-compiled",
+      "round": 3,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 690057103,
+          "child_cpu_seconds": 0.35649499999999995,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 5894,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 197491085,
+          "child_cpu_seconds": 0.119045,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5652762,
+          "child_cpu_seconds": 0.005258,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5160723,
+          "child_cpu_seconds": 0.0048449999999999995,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 36628692,
+          "child_cpu_seconds": 0.036226999999999995,
+          "peak_rss_kib": 143064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 599035639,
+        "editor_cpu_seconds": 0.266059,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 145200235,
+            "cpu_seconds": 0.063298
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141402460,
+            "cpu_seconds": 0.06361699999999998
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141021721,
+            "cpu_seconds": 0.05712700000000004
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141404952,
+            "cpu_seconds": 0.05907899999999999
+          }
+        ],
+        "other_editor_wall_ns": 30006271,
+        "other_editor_cpu_seconds": 0.022937999999999986
+      },
+      "elapsed_ns": 936930782,
+      "child_cpu_seconds": 0.52187,
+      "max_stage_rss_kib": 143064
+    },
+    {
+      "id": "ticket-compiled",
+      "round": 4,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 681986822,
+          "child_cpu_seconds": 0.359763,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 3692,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 195635034,
+          "child_cpu_seconds": 0.11519199999999999,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4326764,
+          "child_cpu_seconds": 0.003955,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5060906,
+          "child_cpu_seconds": 0.0047469999999999995,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 31421480,
+          "child_cpu_seconds": 0.030871,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 599125984,
+        "editor_cpu_seconds": 0.277386,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 147368618,
+            "cpu_seconds": 0.07009300000000002
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141707581,
+            "cpu_seconds": 0.06006900000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141334950,
+            "cpu_seconds": 0.06334600000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141810918,
+            "cpu_seconds": 0.062753
+          }
+        ],
+        "other_editor_wall_ns": 26903917,
+        "other_editor_cpu_seconds": 0.02112499999999995
+      },
+      "elapsed_ns": 919742856,
+      "child_cpu_seconds": 0.514528,
+      "max_stage_rss_kib": 143192
+    },
+    {
+      "id": "ticket-interpreted",
+      "round": 4,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1755822953,
+          "child_cpu_seconds": 1.38839,
+          "peak_rss_kib": 460520,
+          "exit_code": 0,
+          "stdout_bytes": 3698,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 417620741,
+          "child_cpu_seconds": 0.311242,
+          "peak_rss_kib": 454044,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 6350986,
+          "child_cpu_seconds": 0.00539,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 8156415,
+          "child_cpu_seconds": 0.007624,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 38084024,
+          "child_cpu_seconds": 0.03759,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1680364022,
+        "editor_cpu_seconds": 1.3134629999999998,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 394009996,
+            "cpu_seconds": 0.299577
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 395651509,
+            "cpu_seconds": 0.304744
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 456008991,
+            "cpu_seconds": 0.370981
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 405187537,
+            "cpu_seconds": 0.3153539999999999
+          }
+        ],
+        "other_editor_wall_ns": 29505989,
+        "other_editor_cpu_seconds": 0.02280700000000002
+      },
+      "elapsed_ns": 2227462655,
+      "child_cpu_seconds": 1.7502360000000001,
+      "max_stage_rss_kib": 460520
+    },
+    {
+      "id": "file-interpreted",
+      "round": 4,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1719088006,
+          "child_cpu_seconds": 1.351669,
+          "peak_rss_kib": 460660,
+          "exit_code": 0,
+          "stdout_bytes": 5900,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 451199052,
+          "child_cpu_seconds": 0.346798,
+          "peak_rss_kib": 454076,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5287937,
+          "child_cpu_seconds": 0.00438,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5248596,
+          "child_cpu_seconds": 0.004716,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 38225198,
+          "child_cpu_seconds": 0.037836,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1634155674,
+        "editor_cpu_seconds": 1.267216,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 396040795,
+            "cpu_seconds": 0.304557
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 399564398,
+            "cpu_seconds": 0.3093269999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 413299373,
+            "cpu_seconds": 0.32467
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 396189516,
+            "cpu_seconds": 0.30490300000000015
+          }
+        ],
+        "other_editor_wall_ns": 29061592,
+        "other_editor_cpu_seconds": 0.023758999999999864
+      },
+      "elapsed_ns": 2221054670,
+      "child_cpu_seconds": 1.745399,
+      "max_stage_rss_kib": 460660
+    },
+    {
+      "id": "file-compiled",
+      "round": 4,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 672692204,
+          "child_cpu_seconds": 0.345122,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 5894,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 206624330,
+          "child_cpu_seconds": 0.126749,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 6461406,
+          "child_cpu_seconds": 0.005933,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 6426856,
+          "child_cpu_seconds": 0.0058839999999999995,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 38055740,
+          "child_cpu_seconds": 0.03757,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 598105352,
+        "editor_cpu_seconds": 0.27105999999999997,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142885068,
+            "cpu_seconds": 0.062928
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142682996,
+            "cpu_seconds": 0.06077999999999997
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142110349,
+            "cpu_seconds": 0.06284100000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141207923,
+            "cpu_seconds": 0.061998
+          }
+        ],
+        "other_editor_wall_ns": 29219016,
+        "other_editor_cpu_seconds": 0.022513000000000005
+      },
+      "elapsed_ns": 932556105,
+      "child_cpu_seconds": 0.521258,
+      "max_stage_rss_kib": 143192
+    },
+    {
+      "id": "file-compiled",
+      "round": 5,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 673259625,
+          "child_cpu_seconds": 0.34115,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 5905,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 204111156,
+          "child_cpu_seconds": 0.124174,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5477300,
+          "child_cpu_seconds": 0.00494,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 6455520,
+          "child_cpu_seconds": 0.005957,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 44149306,
+          "child_cpu_seconds": 0.04363499999999999,
+          "peak_rss_kib": 143192,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 597440389,
+        "editor_cpu_seconds": 0.26582300000000003,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142361471,
+            "cpu_seconds": 0.06316999999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142887230,
+            "cpu_seconds": 0.06293299999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141971834,
+            "cpu_seconds": 0.05980599999999997
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141074365,
+            "cpu_seconds": 0.057452
+          }
+        ],
+        "other_editor_wall_ns": 29145489,
+        "other_editor_cpu_seconds": 0.022462000000000093
+      },
+      "elapsed_ns": 935350599,
+      "child_cpu_seconds": 0.519856,
+      "max_stage_rss_kib": 143192
+    },
+    {
+      "id": "file-interpreted",
+      "round": 5,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1704667209,
+          "child_cpu_seconds": 1.335294,
+          "peak_rss_kib": 460780,
+          "exit_code": 0,
+          "stdout_bytes": 5910,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 439675364,
+          "child_cpu_seconds": 0.33551,
+          "peak_rss_kib": 454036,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5151039,
+          "child_cpu_seconds": 0.004438999999999999,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5095828,
+          "child_cpu_seconds": 0.004627,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 37837121,
+          "child_cpu_seconds": 0.037412,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1623615259,
+        "editor_cpu_seconds": 1.2548570000000001,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 397073390,
+            "cpu_seconds": 0.306305
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 397316015,
+            "cpu_seconds": 0.30712399999999995
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 403551490,
+            "cpu_seconds": 0.31443199999999993
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 397194068,
+            "cpu_seconds": 0.304967
+          }
+        ],
+        "other_editor_wall_ns": 28480296,
+        "other_editor_cpu_seconds": 0.0220290000000003
+      },
+      "elapsed_ns": 2194454183,
+      "child_cpu_seconds": 1.717282,
+      "max_stage_rss_kib": 460780
+    },
+    {
+      "id": "ticket-compiled",
+      "round": 5,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 668725240,
+          "child_cpu_seconds": 0.339781,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 3714,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 207573426,
+          "child_cpu_seconds": 0.127157,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4657442,
+          "child_cpu_seconds": 0.004255,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 6151030,
+          "child_cpu_seconds": 0.0057339999999999995,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 33495773,
+          "child_cpu_seconds": 0.033068,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 594785380,
+        "editor_cpu_seconds": 0.26636899999999997,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142156390,
+            "cpu_seconds": 0.06100699999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 140684326,
+            "cpu_seconds": 0.06029799999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141889369,
+            "cpu_seconds": 0.06270799999999993
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141556435,
+            "cpu_seconds": 0.06051899999999999
+          }
+        ],
+        "other_editor_wall_ns": 28498860,
+        "other_editor_cpu_seconds": 0.02183700000000005
+      },
+      "elapsed_ns": 922078251,
+      "child_cpu_seconds": 0.509995,
+      "max_stage_rss_kib": 143320
+    },
+    {
+      "id": "ticket-interpreted",
+      "round": 5,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1730703198,
+          "child_cpu_seconds": 1.3631060000000002,
+          "peak_rss_kib": 460396,
+          "exit_code": 0,
+          "stdout_bytes": 3699,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 419254935,
+          "child_cpu_seconds": 0.319934,
+          "peak_rss_kib": 454196,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4803015,
+          "child_cpu_seconds": 0.004068,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 6024715,
+          "child_cpu_seconds": 0.005653,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 35222588,
+          "child_cpu_seconds": 0.034792,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1653804483,
+        "editor_cpu_seconds": 1.286645,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 400377769,
+            "cpu_seconds": 0.31073999999999996
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 413492561,
+            "cpu_seconds": 0.32157099999999994
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 403709300,
+            "cpu_seconds": 0.3121820000000002
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 404514111,
+            "cpu_seconds": 0.316813
+          }
+        ],
+        "other_editor_wall_ns": 31710742,
+        "other_editor_cpu_seconds": 0.025339
+      },
+      "elapsed_ns": 2197357466,
+      "child_cpu_seconds": 1.7275530000000001,
+      "max_stage_rss_kib": 460396
+    },
+    {
+      "id": "file-interpreted",
+      "round": 6,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1765724737,
+          "child_cpu_seconds": 1.4046029999999998,
+          "peak_rss_kib": 460340,
+          "exit_code": 0,
+          "stdout_bytes": 5912,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 413353112,
+          "child_cpu_seconds": 0.307269,
+          "peak_rss_kib": 454060,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5026877,
+          "child_cpu_seconds": 0.0045509999999999995,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5594134,
+          "child_cpu_seconds": 0.005246,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 37095776,
+          "child_cpu_seconds": 0.036667,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1689821696,
+        "editor_cpu_seconds": 1.329253,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 393361283,
+            "cpu_seconds": 0.30502299999999993
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 438298129,
+            "cpu_seconds": 0.34889600000000004
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 401924256,
+            "cpu_seconds": 0.30962999999999996
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 426058382,
+            "cpu_seconds": 0.34256
+          }
+        ],
+        "other_editor_wall_ns": 30179646,
+        "other_editor_cpu_seconds": 0.023144000000000053
+      },
+      "elapsed_ns": 2228778724,
+      "child_cpu_seconds": 1.758336,
+      "max_stage_rss_kib": 460340
+    },
+    {
+      "id": "file-compiled",
+      "round": 6,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 678566119,
+          "child_cpu_seconds": 0.376238,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 5895,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 198036926,
+          "child_cpu_seconds": 0.11485999999999999,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4757223,
+          "child_cpu_seconds": 0.004364,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5004367,
+          "child_cpu_seconds": 0.004593,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 37147799,
+          "child_cpu_seconds": 0.036652,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 604006725,
+        "editor_cpu_seconds": 0.302113,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 140038948,
+            "cpu_seconds": 0.06141999999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 144286214,
+            "cpu_seconds": 0.075909
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 143194781,
+            "cpu_seconds": 0.062412999999999996
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 146923832,
+            "cpu_seconds": 0.07888600000000001
+          }
+        ],
+        "other_editor_wall_ns": 29562950,
+        "other_editor_cpu_seconds": 0.023485000000000034
+      },
+      "elapsed_ns": 925494491,
+      "child_cpu_seconds": 0.536707,
+      "max_stage_rss_kib": 143320
+    },
+    {
+      "id": "ticket-compiled",
+      "round": 6,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 693590056,
+          "child_cpu_seconds": 0.375121,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 3714,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 202521131,
+          "child_cpu_seconds": 0.135961,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5135963,
+          "child_cpu_seconds": 0.004333,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5665892,
+          "child_cpu_seconds": 0.005279,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 34813842,
+          "child_cpu_seconds": 0.0344,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 617423354,
+        "editor_cpu_seconds": 0.29954000000000003,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141959831,
+            "cpu_seconds": 0.06225699999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 143328553,
+            "cpu_seconds": 0.06381899999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 144314976,
+            "cpu_seconds": 0.06277799999999997
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 157964975,
+            "cpu_seconds": 0.08705299999999999
+          }
+        ],
+        "other_editor_wall_ns": 29855019,
+        "other_editor_cpu_seconds": 0.02363300000000007
+      },
+      "elapsed_ns": 943104466,
+      "child_cpu_seconds": 0.555094,
+      "max_stage_rss_kib": 143320
+    },
+    {
+      "id": "ticket-interpreted",
+      "round": 6,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1852552564,
+          "child_cpu_seconds": 1.4732859999999999,
+          "peak_rss_kib": 460456,
+          "exit_code": 0,
+          "stdout_bytes": 3699,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 417584306,
+          "child_cpu_seconds": 0.310508,
+          "peak_rss_kib": 453892,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5061029,
+          "child_cpu_seconds": 0.004222,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5314520,
+          "child_cpu_seconds": 0.004953,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 36372701,
+          "child_cpu_seconds": 0.035949,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1777734998,
+        "editor_cpu_seconds": 1.399017,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 446637766,
+            "cpu_seconds": 0.352132
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 438315479,
+            "cpu_seconds": 0.349158
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 432645033,
+            "cpu_seconds": 0.3415689999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 430932225,
+            "cpu_seconds": 0.3330339999999996
+          }
+        ],
+        "other_editor_wall_ns": 29204495,
+        "other_editor_cpu_seconds": 0.023124000000000366
+      },
+      "elapsed_ns": 2318224300,
+      "child_cpu_seconds": 1.8289179999999998,
+      "max_stage_rss_kib": 460456
+    },
+    {
+      "id": "ticket-compiled",
+      "round": 7,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 690329963,
+          "child_cpu_seconds": 0.370634,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 3705,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 197953177,
+          "child_cpu_seconds": 0.11735899999999999,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4962598,
+          "child_cpu_seconds": 0.0045579999999999996,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 6163063,
+          "child_cpu_seconds": 0.005769,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 34059005,
+          "child_cpu_seconds": 0.033587,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 610603683,
+        "editor_cpu_seconds": 0.291709,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 144313251,
+            "cpu_seconds": 0.07146400000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 143522322,
+            "cpu_seconds": 0.06973299999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 145247016,
+            "cpu_seconds": 0.06828599999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141564438,
+            "cpu_seconds": 0.059929000000000066
+          }
+        ],
+        "other_editor_wall_ns": 35956656,
+        "other_editor_cpu_seconds": 0.022296999999999956
+      },
+      "elapsed_ns": 935018028,
+      "child_cpu_seconds": 0.531907,
+      "max_stage_rss_kib": 143320
+    },
+    {
+      "id": "file-interpreted",
+      "round": 7,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1855125838,
+          "child_cpu_seconds": 1.462545,
+          "peak_rss_kib": 460464,
+          "exit_code": 0,
+          "stdout_bytes": 5900,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 417660782,
+          "child_cpu_seconds": 0.321138,
+          "peak_rss_kib": 454168,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4813871,
+          "child_cpu_seconds": 0.004405,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5250705,
+          "child_cpu_seconds": 0.0048449999999999995,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 38177428,
+          "child_cpu_seconds": 0.037781999999999996,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1778791151,
+        "editor_cpu_seconds": 1.386725,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 456499214,
+            "cpu_seconds": 0.362633
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 439912384,
+            "cpu_seconds": 0.362472
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 409894150,
+            "cpu_seconds": 0.3172360000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 409742238,
+            "cpu_seconds": 0.3183070000000001
+          }
+        ],
+        "other_editor_wall_ns": 62743165,
+        "other_editor_cpu_seconds": 0.026076999999999684
+      },
+      "elapsed_ns": 2322928343,
+      "child_cpu_seconds": 1.8307149999999999,
+      "max_stage_rss_kib": 460464
+    },
+    {
+      "id": "ticket-interpreted",
+      "round": 7,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1800337581,
+          "child_cpu_seconds": 1.4286279999999998,
+          "peak_rss_kib": 460588,
+          "exit_code": 0,
+          "stdout_bytes": 3719,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 462571641,
+          "child_cpu_seconds": 0.364855,
+          "peak_rss_kib": 454064,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4904670,
+          "child_cpu_seconds": 0.00418,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5151617,
+          "child_cpu_seconds": 0.004804,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 35033205,
+          "child_cpu_seconds": 0.034587,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1716315030,
+        "editor_cpu_seconds": 1.3451639999999998,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 417957436,
+            "cpu_seconds": 0.327395
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 417889405,
+            "cpu_seconds": 0.3256050000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 448852164,
+            "cpu_seconds": 0.36101300000000003
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 402118910,
+            "cpu_seconds": 0.3077150000000002
+          }
+        ],
+        "other_editor_wall_ns": 29497115,
+        "other_editor_cpu_seconds": 0.02343599999999957
+      },
+      "elapsed_ns": 2309882256,
+      "child_cpu_seconds": 1.8370539999999997,
+      "max_stage_rss_kib": 460588
+    },
+    {
+      "id": "file-compiled",
+      "round": 7,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 669789328,
+          "child_cpu_seconds": 0.351416,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 5882,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 198273489,
+          "child_cpu_seconds": 0.117781,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4975993,
+          "child_cpu_seconds": 0.004458,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5237451,
+          "child_cpu_seconds": 0.004881,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 38841907,
+          "child_cpu_seconds": 0.03834,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 593768969,
+        "editor_cpu_seconds": 0.27601,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 139590480,
+            "cpu_seconds": 0.063114
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141780912,
+            "cpu_seconds": 0.06778400000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 140175349,
+            "cpu_seconds": 0.06130399999999997
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142541171,
+            "cpu_seconds": 0.061224
+          }
+        ],
+        "other_editor_wall_ns": 29681057,
+        "other_editor_cpu_seconds": 0.022583999999999993
+      },
+      "elapsed_ns": 919239287,
+      "child_cpu_seconds": 0.516876,
+      "max_stage_rss_kib": 143320
+    },
+    {
+      "id": "ticket-interpreted",
+      "round": 8,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1741972745,
+          "child_cpu_seconds": 1.3754240000000002,
+          "peak_rss_kib": 460540,
+          "exit_code": 0,
+          "stdout_bytes": 3709,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 426402626,
+          "child_cpu_seconds": 0.332932,
+          "peak_rss_kib": 454056,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4450693,
+          "child_cpu_seconds": 0.004051,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5474825,
+          "child_cpu_seconds": 0.005102,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 33420492,
+          "child_cpu_seconds": 0.03302,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1667383397,
+        "editor_cpu_seconds": 1.3013249999999998,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 403962872,
+            "cpu_seconds": 0.313413
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 421416897,
+            "cpu_seconds": 0.333353
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 416924999,
+            "cpu_seconds": 0.3269909999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 397671930,
+            "cpu_seconds": 0.30512399999999995
+          }
+        ],
+        "other_editor_wall_ns": 27406699,
+        "other_editor_cpu_seconds": 0.02244399999999991
+      },
+      "elapsed_ns": 2213673539,
+      "child_cpu_seconds": 1.7505290000000002,
+      "max_stage_rss_kib": 460540
+    },
+    {
+      "id": "file-interpreted",
+      "round": 8,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1748112747,
+          "child_cpu_seconds": 1.360383,
+          "peak_rss_kib": 460452,
+          "exit_code": 0,
+          "stdout_bytes": 5923,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 433345432,
+          "child_cpu_seconds": 0.341731,
+          "peak_rss_kib": 454176,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4763241,
+          "child_cpu_seconds": 0.00435,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5787355,
+          "child_cpu_seconds": 0.005397,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 38864890,
+          "child_cpu_seconds": 0.038412999999999996,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1665430246,
+        "editor_cpu_seconds": 1.278209,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 403494021,
+            "cpu_seconds": 0.31206100000000003
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 421862388,
+            "cpu_seconds": 0.3317899999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 387976225,
+            "cpu_seconds": 0.28792799999999985
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 416373719,
+            "cpu_seconds": 0.32339699999999993
+          }
+        ],
+        "other_editor_wall_ns": 35723893,
+        "other_editor_cpu_seconds": 0.023033000000000303
+      },
+      "elapsed_ns": 2232914207,
+      "child_cpu_seconds": 1.7502739999999999,
+      "max_stage_rss_kib": 460452
+    },
+    {
+      "id": "file-compiled",
+      "round": 8,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 682650764,
+          "child_cpu_seconds": 0.35393,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 5904,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 197684132,
+          "child_cpu_seconds": 0.115286,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4641317,
+          "child_cpu_seconds": 0.004214,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5215540,
+          "child_cpu_seconds": 0.004872,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 37655576,
+          "child_cpu_seconds": 0.037191,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 603722992,
+        "editor_cpu_seconds": 0.27564,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141638733,
+            "cpu_seconds": 0.06102800000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141859974,
+            "cpu_seconds": 0.06514600000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 143599578,
+            "cpu_seconds": 0.059377999999999986
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 146627105,
+            "cpu_seconds": 0.06591600000000003
+          }
+        ],
+        "other_editor_wall_ns": 29997602,
+        "other_editor_cpu_seconds": 0.02417199999999997
+      },
+      "elapsed_ns": 930087042,
+      "child_cpu_seconds": 0.515493,
+      "max_stage_rss_kib": 143320
+    },
+    {
+      "id": "ticket-compiled",
+      "round": 8,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 685551011,
+          "child_cpu_seconds": 0.360306,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 3692,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 194473507,
+          "child_cpu_seconds": 0.116187,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5788419,
+          "child_cpu_seconds": 0.005294,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5704285,
+          "child_cpu_seconds": 0.0052829999999999995,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 34747393,
+          "child_cpu_seconds": 0.034242999999999996,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 607630367,
+        "editor_cpu_seconds": 0.282991,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142888460,
+            "cpu_seconds": 0.06128599999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142773250,
+            "cpu_seconds": 0.05980699999999997
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142298197,
+            "cpu_seconds": 0.06495099999999998
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 150121122,
+            "cpu_seconds": 0.073297
+          }
+        ],
+        "other_editor_wall_ns": 29549338,
+        "other_editor_cpu_seconds": 0.02365000000000006
+      },
+      "elapsed_ns": 927940938,
+      "child_cpu_seconds": 0.521313,
+      "max_stage_rss_kib": 143320
+    },
+    {
+      "id": "ticket-compiled",
+      "round": 9,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 790360640,
+          "child_cpu_seconds": 0.47887599999999997,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 3681,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 223137683,
+          "child_cpu_seconds": 0.146225,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4668693,
+          "child_cpu_seconds": 0.004254,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5144449,
+          "child_cpu_seconds": 0.004778999999999999,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 32849328,
+          "child_cpu_seconds": 0.032376,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 665950441,
+        "editor_cpu_seconds": 0.35520799999999997,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 161998456,
+            "cpu_seconds": 0.086444
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 156789217,
+            "cpu_seconds": 0.081735
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 153680146,
+            "cpu_seconds": 0.076436
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 149533332,
+            "cpu_seconds": 0.07270199999999993
+          }
+        ],
+        "other_editor_wall_ns": 43949290,
+        "other_editor_cpu_seconds": 0.03789100000000001
+      },
+      "elapsed_ns": 1057980611,
+      "child_cpu_seconds": 0.6665099999999999,
+      "max_stage_rss_kib": 143320
+    },
+    {
+      "id": "ticket-interpreted",
+      "round": 9,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1832892857,
+          "child_cpu_seconds": 1.487805,
+          "peak_rss_kib": 460540,
+          "exit_code": 0,
+          "stdout_bytes": 3700,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 442270362,
+          "child_cpu_seconds": 0.34007899999999996,
+          "peak_rss_kib": 454044,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4939685,
+          "child_cpu_seconds": 0.004103,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5194755,
+          "child_cpu_seconds": 0.004824999999999999,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 37875314,
+          "child_cpu_seconds": 0.03739,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1755184968,
+        "editor_cpu_seconds": 1.410587,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 424255133,
+            "cpu_seconds": 0.346034
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 440841737,
+            "cpu_seconds": 0.352128
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 410882320,
+            "cpu_seconds": 0.32293000000000016
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 445592967,
+            "cpu_seconds": 0.3630119999999999
+          }
+        ],
+        "other_editor_wall_ns": 33612811,
+        "other_editor_cpu_seconds": 0.026483000000000034
+      },
+      "elapsed_ns": 2324639878,
+      "child_cpu_seconds": 1.874202,
+      "max_stage_rss_kib": 460540
+    },
+    {
+      "id": "file-compiled",
+      "round": 9,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 687855647,
+          "child_cpu_seconds": 0.376705,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 5883,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 197752211,
+          "child_cpu_seconds": 0.12090999999999999,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4689916,
+          "child_cpu_seconds": 0.004275999999999999,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5282582,
+          "child_cpu_seconds": 0.004944,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 39818236,
+          "child_cpu_seconds": 0.039344,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 612279182,
+        "editor_cpu_seconds": 0.301675,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141219251,
+            "cpu_seconds": 0.07145399999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 149956947,
+            "cpu_seconds": 0.074929
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 147436791,
+            "cpu_seconds": 0.06993799999999994
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142662047,
+            "cpu_seconds": 0.061668
+          }
+        ],
+        "other_editor_wall_ns": 31004146,
+        "other_editor_cpu_seconds": 0.023686000000000096
+      },
+      "elapsed_ns": 937342135,
+      "child_cpu_seconds": 0.546179,
+      "max_stage_rss_kib": 143320
+    },
+    {
+      "id": "file-interpreted",
+      "round": 9,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1766380682,
+          "child_cpu_seconds": 1.394136,
+          "peak_rss_kib": 460460,
+          "exit_code": 0,
+          "stdout_bytes": 5912,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 417126265,
+          "child_cpu_seconds": 0.336039,
+          "peak_rss_kib": 454052,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4624635,
+          "child_cpu_seconds": 0.004227,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5094582,
+          "child_cpu_seconds": 0.0047079999999999995,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 38154995,
+          "child_cpu_seconds": 0.037684999999999996,
+          "peak_rss_kib": 143320,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1690342423,
+        "editor_cpu_seconds": 1.318773,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 431389752,
+            "cpu_seconds": 0.34263099999999996
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 406013697,
+            "cpu_seconds": 0.31417300000000004
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 408214480,
+            "cpu_seconds": 0.31621199999999994
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 411879448,
+            "cpu_seconds": 0.31962
+          }
+        ],
+        "other_editor_wall_ns": 32845046,
+        "other_editor_cpu_seconds": 0.026137000000000077
+      },
+      "elapsed_ns": 2233872781,
+      "child_cpu_seconds": 1.7767950000000001,
+      "max_stage_rss_kib": 460460
+    },
+    {
+      "id": "ticket-interpreted",
+      "round": 10,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1780511484,
+          "child_cpu_seconds": 1.410628,
+          "peak_rss_kib": 460604,
+          "exit_code": 0,
+          "stdout_bytes": 3711,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 438297234,
+          "child_cpu_seconds": 0.33007699999999995,
+          "peak_rss_kib": 454176,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 5642874,
+          "child_cpu_seconds": 0.0051199999999999996,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 7068658,
+          "child_cpu_seconds": 0.006555999999999999,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 41715940,
+          "child_cpu_seconds": 0.041108,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1705042056,
+        "editor_cpu_seconds": 1.335578,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 399235234,
+            "cpu_seconds": 0.306151
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 412879181,
+            "cpu_seconds": 0.3223689999999999
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 460572213,
+            "cpu_seconds": 0.37490999999999985
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 400916733,
+            "cpu_seconds": 0.30900400000000006
+          }
+        ],
+        "other_editor_wall_ns": 31438695,
+        "other_editor_cpu_seconds": 0.023144000000000053
+      },
+      "elapsed_ns": 2274646096,
+      "child_cpu_seconds": 1.7934889999999999,
+      "max_stage_rss_kib": 460604
+    },
+    {
+      "id": "file-compiled",
+      "round": 10,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 682399683,
+          "child_cpu_seconds": 0.357294,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 5917,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 198590554,
+          "child_cpu_seconds": 0.11731899999999999,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4607666,
+          "child_cpu_seconds": 0.004203999999999999,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5174578,
+          "child_cpu_seconds": 0.0048319999999999995,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 36705747,
+          "child_cpu_seconds": 0.036184999999999995,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 604723743,
+        "editor_cpu_seconds": 0.28022800000000003,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 143335268,
+            "cpu_seconds": 0.06397900000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 145537701,
+            "cpu_seconds": 0.06356600000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141816631,
+            "cpu_seconds": 0.060253999999999974
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 144120456,
+            "cpu_seconds": 0.06895899999999999
+          }
+        ],
+        "other_editor_wall_ns": 29913687,
+        "other_editor_cpu_seconds": 0.023470000000000046
+      },
+      "elapsed_ns": 929824369,
+      "child_cpu_seconds": 0.519834,
+      "max_stage_rss_kib": 143448
+    },
+    {
+      "id": "file-interpreted",
+      "round": 10,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 1799039096,
+          "child_cpu_seconds": 1.434281,
+          "peak_rss_kib": 460456,
+          "exit_code": 0,
+          "stdout_bytes": 5924,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 440211511,
+          "child_cpu_seconds": 0.334518,
+          "peak_rss_kib": 454260,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4817215,
+          "child_cpu_seconds": 0.004242999999999999,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5437870,
+          "child_cpu_seconds": 0.005097,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 7968,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 37188769,
+          "child_cpu_seconds": 0.036774,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 1719929159,
+        "editor_cpu_seconds": 1.356041,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 408645012,
+            "cpu_seconds": 0.32045199999999996
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 413679261,
+            "cpu_seconds": 0.32140199999999997
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 462561363,
+            "cpu_seconds": 0.37370899999999985
+          },
+          {
+            "kind": "checked",
+            "engine": "interpreted",
+            "wall_ns": 405477597,
+            "cpu_seconds": 0.31815000000000015
+          }
+        ],
+        "other_editor_wall_ns": 29565926,
+        "other_editor_cpu_seconds": 0.022328000000000126
+      },
+      "elapsed_ns": 2289065189,
+      "child_cpu_seconds": 1.814913,
+      "max_stage_rss_kib": 460456
+    },
+    {
+      "id": "ticket-compiled",
+      "round": 10,
+      "stages": [
+        {
+          "stage": "editor",
+          "elapsed_ns": 679933146,
+          "child_cpu_seconds": 0.35638099999999995,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 3693,
+          "stderr": ""
+        },
+        {
+          "stage": "export",
+          "elapsed_ns": 204001195,
+          "child_cpu_seconds": 0.12373,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "admission",
+          "elapsed_ns": 4327944,
+          "child_cpu_seconds": 0.0037849999999999997,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 27,
+          "stderr": ""
+        },
+        {
+          "stage": "c",
+          "elapsed_ns": 5854906,
+          "child_cpu_seconds": 0.0054789999999999995,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 4449,
+          "stderr": ""
+        },
+        {
+          "stage": "object",
+          "elapsed_ns": 36586306,
+          "child_cpu_seconds": 0.036162,
+          "peak_rss_kib": 143448,
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "stderr": ""
+        }
+      ],
+      "editor_phases": {
+        "editor_wall_ns": 598043795,
+        "editor_cpu_seconds": 0.275012,
+        "captures": [
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141275625,
+            "cpu_seconds": 0.064629
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 142397419,
+            "cpu_seconds": 0.06220600000000001
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 141485700,
+            "cpu_seconds": 0.06328699999999998
+          },
+          {
+            "kind": "checked",
+            "engine": "compiled",
+            "wall_ns": 144991522,
+            "cpu_seconds": 0.06375399999999998
+          }
+        ],
+        "other_editor_wall_ns": 27893529,
+        "other_editor_cpu_seconds": 0.021135999999999988
+      },
+      "elapsed_ns": 932154149,
+      "child_cpu_seconds": 0.5255369999999999,
+      "max_stage_rss_kib": 143448
+    }
+  ],
+  "summary": {
+    "ticket-interpreted": {
+      "elapsed_ns": 2227462655,
+      "child_cpu_seconds": 1.7502360000000001,
+      "max_stage_rss_kib": 460520,
+      "stage_medians_ns": {
+        "editor": 1753581976,
+        "export": 426402626,
+        "admission": 4939685,
+        "c": 5323475,
+        "object": 35222588
+      },
+      "capture_median_ns": 1639976698
+    },
+    "ticket-compiled": {
+      "elapsed_ns": 927940938,
+      "child_cpu_seconds": 0.521313,
+      "max_stage_rss_kib": 143320,
+      "stage_medians_ns": {
+        "editor": 681940100,
+        "export": 197953177,
+        "admission": 4789695,
+        "c": 5665892,
+        "object": 33495773
+      },
+      "capture_median_ns": 573979331
+    },
+    "file-interpreted": {
+      "elapsed_ns": 2228778724,
+      "child_cpu_seconds": 1.7502739999999999,
+      "max_stage_rss_kib": 460460,
+      "stage_medians_ns": {
+        "editor": 1746153568,
+        "export": 417660782,
+        "admission": 4930012,
+        "c": 5437870,
+        "object": 38154995
+      },
+      "capture_median_ns": 1629706353
+    },
+    "file-compiled": {
+      "elapsed_ns": 930087042,
+      "child_cpu_seconds": 0.519834,
+      "max_stage_rss_kib": 143192,
+      "stage_medians_ns": {
+        "editor": 677006878,
+        "export": 198036926,
+        "admission": 5082629,
+        "c": 5282582,
+        "object": 38402833
+      },
+      "capture_median_ns": 569029368
+    }
+  },
+  "conditions": [
+    "Warm dependencies; fresh Python editor/export processes; one allowed CPU.",
+    "Existing 15-second REST board collector remains active; no unrelated local builds/tests.",
+    "Four Core source captures per editor sample; normal export also queries its provider.",
+    "Child wait4 RSS is the maximum reported stage footprint, not whole concurrent memory.",
+    "Phase instrumentation, JSON serialization and parent checks are included in total wall time.",
+    "Absolute diagnostic only; no agent reasoning/schema, cold build, linking or runtime cost.",
+    "No cache, public editor admission, new default or source-language ratio is established."
+  ],
+  "tools": {
+    "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+    "clang": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin"
+  },
+  "query_engine_public_replies_and_context_equal": true
+}

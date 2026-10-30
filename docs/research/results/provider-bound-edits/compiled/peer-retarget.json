@@ -1,0 +1,69 @@
+{
+  "status": "passed",
+  "source_revision": "2ff9ccb29a08845bc88cd768e491eed3b8800f2d",
+  "core_tools_built_from": "2ff9ccb29a08845bc88cd768e491eed3b8800f2d",
+  "receiver": "surface/tests/editing/provider-snapshot/inspection-retarget/peer.py",
+  "receiver_freeze": "1d24c400",
+  "mode_selection": "Private runpy wrapper selects only core_query=compiled using functools.partial; frozen receiver unchanged.",
+  "cases": [
+    {
+      "outcome": "applied exactly once",
+      "case": "control",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 7,
+      "original_root": false
+    },
+    {
+      "outcome": "E_STALE",
+      "reason": "Surface or Core source changed; inspect again",
+      "case": "physical-same-mtime",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 8,
+      "original_root": true
+    },
+    {
+      "outcome": "E_STALE",
+      "reason": "Surface or Core source changed; inspect again",
+      "case": "transitive-equal-target",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 7,
+      "original_root": true
+    },
+    {
+      "outcome": "E_STALE",
+      "reason": "Core provider closure changed; inspect again",
+      "case": "staged-body",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 8,
+      "original_root": true
+    },
+    {
+      "outcome": "E_STALE",
+      "reason": "Core provider closure changed; inspect again",
+      "case": "staged-retarget",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 7,
+      "original_root": true
+    },
+    {
+      "inspection": "E_STALE",
+      "outcome": "old token refused",
+      "case": "inspection-retarget",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 7,
+      "original_root": true
+    }
+  ]
+}
