@@ -1,0 +1,86 @@
+import search_case.vive
+
+private foreign trusted nounwind proc search_meter c text_meter in active:word sample:word ok = err =
+
+private proc marked_search in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word sample?:word ok = sample err =
+  locals at:word left:Utf8Str@text right:Utf8Str@text n:word size:word room:word
+  call search_meter 1 0 ?
+  eq op 0 -> forward other
+forward:
+  call utf8_str_find text view pattern needle at -> found absent
+other:
+  eq op 1 -> reverse rest
+reverse:
+  call utf8_str_rfind text view pattern needle at -> found absent
+found:
+  add sample at 1
+  jump finish
+rest:
+  eq op 2 -> contains split
+contains:
+  call utf8_str_contains text view pattern needle sample else failed
+  jump finish
+split:
+  eq op 3 -> first last
+first:
+  call utf8_str_split_once text view pattern needle left right -> parts absent
+last:
+  call utf8_str_rsplit_once text view pattern needle left right -> parts absent
+parts:
+  call utf8_str_len text left n else parts_failed
+  add sample n 1
+  call search_meter 0 sample else result_parts
+  call edge_emit_view text left out size else result_parts
+  bytes.len room out
+  sub room room size
+  drop size
+  call edge_emit_view text right out[n,room] size else result_parts
+  drop right
+  drop left
+  return ok
+result_parts:
+  drop sample
+parts_failed:
+  drop right
+  drop left
+  return err
+absent:
+  set sample 0
+finish:
+  call search_meter 0 sample else result_failed
+  return ok
+result_failed:
+  drop sample
+failed:
+  return err
+end
+
+proc search_region in raw:bytes other:bytes out:mutbytes first:word stop:word from:word last:word op:word result?:word ok = result err =
+  locals text:Utf8String pattern:Utf8String a:ref<Utf8String> b:ref<Utf8String> view:Utf8Str@a needle:Utf8Str@b
+  call utf8_string_from_bytes raw text ?
+  call utf8_string_from_bytes other pattern else held_text
+  ref.local a text
+  ref.local b pattern
+  call edge_subview a first stop view else held
+  call edge_subview b from last needle else held_view
+  call marked_search a view b needle out op result -> done held_both
+done:
+  drop needle
+  drop view
+  drop b
+  drop a
+  drop pattern
+  drop text
+  return ok
+held_both:
+  drop needle
+held_view:
+  drop view
+held:
+  drop b
+  drop a
+  drop pattern
+held_text:
+  drop text
+  return err
+end
