@@ -268,6 +268,19 @@ theorem Check.borrowed_word_backing (p : Program) (d : Proc) (s : Check.Live)
   cases read : requireState d s root true <;>
     simp [Check.effect, read, held, bind, Except.bind, pure, Except.pure, throw]
 
+/-- A live retained root prevents reallocation, replacement and writes through a
+    second slice. This also applies when the retaining slot has several possible origins. -/
+theorem Check.retained_buffer_excludes_writes (p : Program) (d : Proc) (s : Live)
+    (holder root source item : Nat) (state : SlotState) (found : s[holder]? = some state)
+    (ownsLoan : state.retains root = true) (first stop : Arg) (edges : Live × Live) :
+    effect p d s (.reserve root stop) ≠ .ok edges ∧
+    effect p d s (.exchange root first item) ≠ .ok edges ∧
+    effect p d s (.copyFromSlice root first stop source) ≠ .ok edges := by
+  have held : SlotState.hasLoan s root = true :=
+    Array.any_eq_true'.mpr ⟨state, Array.mem_of_getElem? found, ownsLoan⟩
+  cases ready : requireState d s root true <;>
+    simp [effect, ready, held, bind, Except.bind, pure, Except.pure, throw]
+
 def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
   let mut i := 0
   for arg in d.args do
