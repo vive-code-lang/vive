@@ -1,0 +1,156 @@
+import vector_transfer.vive
+
+# The library is the only constructor of these width witnesses and row containers.
+private record WidthZero
+private record WidthOne
+private record WidthEven<W>
+private record WidthOdd<W>
+private record FixedWidth<W> value:word
+private record FixedArray<W,T> storage:Vector<T>
+private record RowVector<W,T> storage:Vector<T> width:FixedWidth<W> rows:word
+
+proc width_zero in width?:FixedWidth<WidthZero> ok width err -
+  locals n:word
+  set n 0
+  pack width n
+  return ok
+end
+
+proc width_one in width?:FixedWidth<WidthOne> ok width err -
+  locals n:word
+  set n 1
+  pack width n
+  return ok
+end
+
+proc fixed_width<W> in shape:ref<FixedWidth<W>> n?:word ok = n err =
+  locals field:ref<word>
+  ref.field field shape value
+  ref.word n field
+  drop field
+  return ok
+end
+
+private proc next_width<W> in width:ref<FixedWidth<W>> val bit:word n?:word ok = n err =
+  locals old:word
+  call fixed_width<W> width old ?
+  lt 0 old else invalid
+  le old 9223372036854775807 else invalid
+  shl n old 1
+  add n n bit
+  return ok
+invalid:
+  return err
+end
+
+proc width_even<W> in width:ref<FixedWidth<W>> result?:FixedWidth<WidthEven<W>> ok = result err =
+  locals n:word
+  call next_width<W> width 0 n ?
+  pack result n
+  return ok
+end
+
+proc width_odd<W> in width:ref<FixedWidth<W>> result?:FixedWidth<WidthOdd<W>> ok = result err =
+  locals n:word
+  call next_width<W> width 1 n ?
+  pack result n
+  return ok
+end
+
+proc fixed_array<W,T> in width:ref<FixedWidth<W>> data:Vector<T> array?:FixedArray<W,T> ok width array err width data
+  locals n:word len:word
+  call fixed_width<W> width n ?
+  buffer.len len data
+  eq len n else invalid
+  pack array data
+  return ok
+invalid:
+  return err
+end
+
+proc fixed_array_into_vector<W,T> in array:FixedArray<W,T> data?:Vector<T> ok data err array
+  unpack array data
+  return ok
+end
+
+proc row_vector_with_capacity<W,T> in width:FixedWidth<W> val capacity:word table?:RowVector<W,T> ok capacity table err width capacity
+  locals shape:ref<FixedWidth<W>> size:word high:word cap:word data:Vector<T> rows:word
+  ref.local shape width
+  call fixed_width<W> shape size else held
+  drop shape
+  mulhi high size capacity
+  eq high 0 else refused
+  mul cap size capacity
+  buffer.init data cap else refused
+  set rows 0
+  pack table data width rows
+  return ok
+held:
+  drop shape
+refused:
+  return err
+end
+
+proc row_vector_len<W,T> in table:ref<RowVector<W,T>> n?:word ok = n err =
+  locals rows:ref<word>
+  ref.field rows table rows
+  ref.word n rows
+  drop rows
+  return ok
+end
+
+proc row_vector_capacity<W,T> in table:ref<RowVector<W,T>> n?:word ok = n err =
+  locals width:ref<FixedWidth<W>> size:word storage:ref<Vector<T>> cap:word unused:word
+  ref.field width table width
+  call fixed_width<W> width size else held
+  drop width
+  eq size 0 -> zero backed
+backed:
+  ref.field storage table storage
+  buffer.capacity cap storage
+  drop storage
+  divmod n unused cap size else impossible
+  return ok
+zero:
+  set n 18446744073709551615
+  return ok
+held:
+  drop width
+  return err
+impossible:
+  fault
+end
+
+# Once there is a nonempty backing, ordinary geometric growth preserves the
+# row boundary. The initial capacity must be a whole row even for widths 2 or 3.
+proc row_vector_push<W,T> in table:RowVector<W,T> row:FixedArray<W,T> ok table err table row
+  locals data:Vector<T> items:Vector<T> width:FixedWidth<W> rows:word cap:word size:word
+  unpack table data width rows
+  lt rows 18446744073709551615 else full
+  unpack row items
+  buffer.capacity cap data
+  eq cap 0 -> first append
+first:
+  buffer.len size items
+  buffer.reserve data size else restore
+append:
+  call vector_append<T> data items else restore
+release:
+  buffer.release_empty items -> added release
+added:
+  add rows rows 1
+  pack table data width rows
+  return ok
+restore:
+  pack row items
+full:
+  pack table data width rows
+  return err
+end
+
+proc vector_into_flattened<W,T> in table:RowVector<W,T> flat?:Vector<T> ok flat err table
+  locals width:FixedWidth<W> rows:word
+  unpack table flat width rows
+  drop width
+  return ok
+end
