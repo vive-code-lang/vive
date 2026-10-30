@@ -1,0 +1,21 @@
+import storage
+
+proc main in result?:word ok result err =
+  locals data:buffer<u8> byte:u8 view:slice<u8> cell:ref<u8>
+  buffer.init data 1 ?
+  u8.from_word byte 255 else held
+  buffer.put data byte else held
+  slice.open view data 0 1 else held
+  slice.get cell view 0 else held_view
+  ref.u8 byte cell
+  u8.to_word result byte
+  drop cell
+  drop view
+  drop data
+  return ok
+held_view:
+  drop view
+held:
+  drop data
+  return err
+end

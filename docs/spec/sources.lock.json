@@ -1580,6 +1580,90 @@
     },
     {
       "path": "core/bench/byte-map/native.py"
+    },
+    {
+      "path": "core/Vive/Values/FiniteWorker/Captures.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/Collections.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/README.md"
+    },
+    {
+      "path": "core/bench/owned-octets/Reference.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/caller.c"
+    },
+    {
+      "path": "core/bench/owned-octets/check.py"
+    },
+    {
+      "path": "core/bench/owned-octets/check_collections.py"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_history.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_region.c"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_regions.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.c"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/empty-owner.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/measure.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/observer.h"
+    },
+    {
+      "path": "core/bench/owned-octets/oracle.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/profile_append.py"
+    },
+    {
+      "path": "core/bench/owned-octets/profile_collections.py"
+    },
+    {
+      "path": "core/bench/owned-octets/text.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/word-is-not-u8.vive"
+    },
+    {
+      "path": "core/spec/examples/owned-octet-cell.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/joined-ref.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/joined-slice.vive"
+    },
+    {
+      "path": "core/spec/examples/utf8-owned-octets.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/real_string.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/empty-string-owner.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/view_fixture.vive"
     }
   ],
   "review_reason": "Review proof-only scalar demand paths at a successful fixed point, preserving declared represented-path hypotheses and separate fuel/elaboration/native limits; no executable or Surface admission change."
