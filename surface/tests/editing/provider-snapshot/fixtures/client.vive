@@ -10,7 +10,7 @@ pub run(seed:Seed) -> Result[Seed,Code] {
   match acquire(seed) {
     Err(e) => { return Err(e); }
     Ok(owner) => {
-      close_ticket(owner)?;
+      done := close_ticket(owner)?;
       return Ok(choose(seed));
     }
   }
