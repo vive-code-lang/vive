@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1046e9e7845b4bb8222ce5a81076ceee05cf9578",
+  "reviewed_commit": "2666e185ff73583bdf90098a5c7dfcc8c2cc2b3c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1376,7 +1376,64 @@
     },
     {
       "path": "core/bench/utf8-mutate/PackedCopy.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word_equal.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word-equal-float.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word-equal-loan.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/WordEqual.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/literal.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/literal-wrong-owner.vive"
+    },
+    {
+      "path": "core/Vive/Values/Check/Flow.lean"
+    },
+    {
+      "path": "core/Vive/Values/Check/Operands.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/RecordValidation.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/RecordReplay.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/RecordValidation.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/TerminalWords.lean"
+    },
+    {
+      "path": "core/Vive/Values/RecordAddressBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/RecordValidationBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/RecordReplayBounds.lean"
+    },
+    {
+      "path": "core/bench/concurrency/joined-bytes/fill.vive"
+    },
+    {
+      "path": "core/bench/optimizer/byte-equality/cases.vive"
+    },
+    {
+      "path": "core/Vive/ControlFlow/LoopEntry.lean"
     }
   ],
-  "review_reason": "Review nativeC public literal and computed table listings, existing private-table visibility, unsigned widths and whole-output initializer refusal. Surface scalar-0 lowering and existing ABI remain compatible."
+  "review_reason": "Reviewed direct closed-callee custody, fault versus ordinary or preflight refusal, joined incoming byte reborrows, bounded stored minima, final-record observations and the preserved parser/operand interfaces. Surface retains its existing source grammar and connector scope."
 }

@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 73,
-  "core_reviewed_commit": "1046e9e7845b4bb8222ce5a81076ceee05cf9578",
+  "core_reviewed_commit": "2666e185ff73583bdf90098a5c7dfcc8c2cc2b3c",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -44,7 +44,7 @@
       "id": "VC-003",
       "title": "Every outcome has a contract",
       "surface_status": "scalar-and-copyable-outcome-subset",
-      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal.",
+      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths.",
       "connector_status": "copyable-outcome-word-boundary",
       "profiles": [
         "system",
@@ -224,7 +224,7 @@
       "id": "VC-008",
       "title": "Scopes own child work",
       "surface_status": "specified-candidate",
-      "core_status": "System binary fork/join and typed storage dispatch of two checked procedures with disjoint whole mobile captures, four ordinary continuation states and an unchanged launch-refusal state. General observation collections remain open. A synchronous noescape provider cannot be reached from a parallel worker.",
+      "core_status": "System binary fork/join and typed storage dispatch of two checked procedures with distinct slots for whole mobile transfers and byte descriptors. Certified scalar inputs may use repeated words or literals. Workers may borrow compatible incoming byte views until the join. Four ordinary outcome combinations and an unchanged launch-refusal state are checked. General observation collections remain open. A synchronous noescape provider cannot be reached from a parallel worker.",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -719,7 +719,7 @@
       "id": "storage",
       "entry": "Vive.Values / import storage",
       "status": "implemented",
-      "excludes": "historical System capabilities, general escaping or worker-borrowed captures and opaque worker captures. Joined scopes are outside owning-host nativeOwn admission."
+      "excludes": "historical System capabilities, escaping borrows, worker borrows beyond admitted incoming byte views, opaque worker captures and joined scopes in owning-host nativeOwn admission."
     },
     {
       "id": "rust-host",
@@ -753,6 +753,40 @@
     }
   ],
   "fixtures": [
+    {
+      "id": "shared-word-slice-equality",
+      "path": "core/bench/utf8-mutate/word_equal.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 10,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "shared-word-slice-equality-float",
+      "path": "core/bench/utf8-mutate/word-equal-float.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected slice<word>, found slice<f32>",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "shared-word-slice-equality-owner",
+      "path": "core/bench/utf8-mutate/word-equal-loan.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "'data' has a live read span or reference",
+      "contracts": [
+        "VC-005"
+      ]
+    },
     {
       "id": "sum",
       "path": "core/spec/examples/sum.vive",
