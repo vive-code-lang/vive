@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 77.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `575a47b22ca935dcd3fe61fa55f94dc5f8bb9323`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 78.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `575a47b22ca935dcd3fe61fa55f94dc5f8bb9323`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -222,7 +222,11 @@ Every allocation identity in the modeled history has one live holder or a releas
 Typed storage can declare `opaque NAME`, a concrete nominal host value with no source fields or type parameters. It may move through the separately admitted owning-host path, but source text alone grants no Rust representation or destructor. A matching host grant supplies disposal authority for that exact declaring module and type. A disposable host value is distinct from an unsettled protocol resource; successful disposal does not prove a terminal protocol action occurred.
 
 Surface [S-OWNER-012](../../surface/spec/SPEC.md#s-owner-012) expands bounded
-failure bindings into ordinary checked calls. The selected finalizer takes the
+failure bindings into ordinary checked calls. In a program with imported
+private resource modules, Surface resolves the declaring module’s finalizer
+before expansion and repeats ordinary custody checking on the linked program.
+Public wrappers carry closed copyable values across the module boundary.
+The selected finalizer takes the
 live owner and leaves that owner absent on both ordinary exits. If its refusal
 returns the owner, the binding is rejected. Other owners retain their separate
 custody obligations. A provider result outside its declared Surface payload

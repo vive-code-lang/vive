@@ -403,6 +403,11 @@ def check():
     scope_runtime = importlib.import_module('surface.tests.resources.failure-scope.evidence')
     scope_tools = importlib.import_module('surface.tests.resources.failure-scope.loader_evidence')
     scope_tools.validate_normal(read_json(ROOT / manifest['surface_development_profile']['failure_scope_tools_evidence']))
+    modules = importlib.import_module('surface.tests.resources.failure-scope.modules.evidence')
+    module_scope = development['module_failure_scope']
+    modules.validate(read_json(ROOT / module_scope['runtime']), normal=True)
+    modules.validate_controls(read_json(ROOT / module_scope['controls']), normal=True)
+    modules.validate_edit_runtime(read_json(ROOT / module_scope['edits']))
     for key in ('failure_scope_runtime_evidence', 'failure_scope_neighbors_evidence'):
         scope_runtime.validate_normal(read_json(ROOT / manifest['surface_development_profile'][key]))
     unit = manifest['surface_development_profile']
