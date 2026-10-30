@@ -1009,6 +1009,44 @@ held:
   return err
 end
 
+# Eight high bits mark ASCII whitespace in this bounded word. Stop at the
+# first other byte, including the boundary byte of a non-ASCII scalar.
+private proc unicode_trim_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word edge?:word ok = edge err =
+  locals first:word stop:word room:word pos:word block:word white:word vertical:word run:word
+  set first lo
+  set stop hi
+scan:
+  sub room stop first
+  lt room 8 -> scalar block
+block:
+  sub pos stop 8
+  select.eq pos reverse 0 first pos
+  call utf8_string_prefix_word text pos block ?
+  call word_ascii_space_lanes block white ?
+  call word_byte_equal_lanes block 0x0b0b0b0b0b0b0b0b vertical ?
+  drop block
+  or white white vertical
+  drop vertical
+  xor white white 0x8080808080808080
+  eq reverse 0 -> forward backward
+forward:
+  clz run white
+  shr run run 3
+  add first first run
+  jump passed
+backward:
+  ctz run white
+  shr run run 3
+  sub stop stop run
+passed:
+  drop white
+  eq run 8 -> scan scalar
+scalar:
+  call unicode_space_edge text first stop reverse 1 edge ?
+  return ok
+end
+
+
 private proc unicode_trim in text:ref<Utf8String> view:Utf8Str@text val left:word val right:word part?:Utf8Str@text ok = part err =
   locals first:word stop:word lo:word hi:word
   unpack view first stop
@@ -1017,12 +1055,12 @@ private proc unicode_trim in text:ref<Utf8String> view:Utf8Str@text val left:wor
   pack view first stop
   eq right 0 -> left_trim trim_end
 trim_end:
-  call unicode_space_edge text lo hi 1 1 stop ?
+  call unicode_trim_edge text lo hi 1 stop ?
   set hi stop
 left_trim:
   eq left 0 -> finish trim_start
 trim_start:
-  call unicode_space_edge text lo hi 0 1 first ?
+  call unicode_trim_edge text lo hi 0 first ?
   set lo first
 finish:
   pack part lo hi
