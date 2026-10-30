@@ -160,10 +160,127 @@
 +            return parse_sequence_header(seq, buf + start_pos, obu_size, size - start_pos);
          default:
              break;
-@@ -445,5 +513,5 @@
+@@ -397,35 +465,42 @@
+ }
+ 
+-int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
+-                       int write_seq_header)
++static av_noinline int write_config_obus(AVIOContext *pb, const uint8_t *buf, int size,
++                                         int write_seq_header)
+ {
+     AVIOContext *meta_pb;
+     AV1SequenceParameters seq_params;
++#if !CONFIG_LIBVIVE_AV1_OBU
+     PutBitContext pbc;
++#endif
+     uint8_t header[4], *meta;
+     const uint8_t *seq;
+     int ret, nb_seq = 0, seq_size, meta_size;
+ 
+-    if (size <= 0)
+-        return AVERROR_INVALIDDATA;
+-
+-    if (buf[0] & 0x80) {
+-        // first bit is nonzero, the passed data does not consist purely of
+-        // OBUs. Expect that the data is already in AV1CodecConfigurationRecord
+-        // format.
+-        int config_record_version = buf[0] & 0x7f;
+-        if (config_record_version != 1 || size < 4) {
+-            return AVERROR_INVALIDDATA;
+-        }
+-
+-        avio_write(pb, buf, size);
+-
+-        return 0;
+-    }
+-
+     ret = avio_open_dyn_buf(&meta_pb);
+     if (ret < 0)
+         return ret;
+ 
++#if CONFIG_LIBVIVE_AV1_OBU
++    while (size > 0) {
++        struct vive_av1_config_next_result unit = vive_av1_config_next(buf, size, nb_seq);
++        if (!unit.ok) {
++            ret = AVERROR_INVALIDDATA;
++            goto fail;
++        }
++        if (unit.out_sequence) {
++            ret = parse_sequence_header(&seq_params, buf + unit.out_payload_at,
++                                        unit.out_payload_bytes, size - unit.out_payload_at);
++            if (ret < 0)
++                goto fail;
++            nb_seq = 1;
++            seq = buf + unit.out_begin;
++            seq_size = unit.out_end - unit.out_begin;
++        } else if (unit.out_begin < unit.out_end) {
++            avio_write(meta_pb, buf + unit.out_begin, unit.out_end - unit.out_begin);
++        }
++        size -= unit.out_end;
++        buf += unit.out_end;
++    }
++#else
+     while (size > 0) {
+         int64_t obu_size;
+@@ -445,5 +520,5 @@
                  goto fail;
              }
 -            ret = parse_sequence_header(&seq_params, buf + start_pos, obu_size);
 +            ret = parse_sequence_header(&seq_params, buf + start_pos, obu_size, size - start_pos);
              if (ret < 0)
                  goto fail;
+@@ -465,4 +540,5 @@
+         buf  += len;
+     }
++#endif
+ 
+     if (!nb_seq) {
+@@ -471,4 +547,11 @@
+     }
+ 
++#if CONFIG_LIBVIVE_AV1_OBU
++    struct vive_av1_config_header_result record = vive_av1_config_header(
++        seq_params.profile, seq_params.level, seq_params.tier, seq_params.bitdepth,
++        seq_params.monochrome, seq_params.chroma_subsampling_x,
++        seq_params.chroma_subsampling_y, seq_params.chroma_sample_position);
++    AV_WB32(header, record.out_header);
++#else
+     init_put_bits(&pbc, header, sizeof(header));
+ 
+@@ -486,4 +569,5 @@
+     put_bits(&pbc, 8, 0); // padding
+     flush_put_bits(&pbc);
++#endif
+ 
+     avio_write(pb, header, sizeof(header));
+@@ -501,2 +585,30 @@
+     return ret;
+ }
++
++int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
++                       int write_seq_header)
++{
++    if (size <= 0)
++        return AVERROR_INVALIDDATA;
++
++    if (buf[0] & 0x80) {
++        // first bit is nonzero, the passed data does not consist purely of
++        // OBUs. Expect that the data is already in AV1CodecConfigurationRecord
++        // format.
++#if CONFIG_LIBVIVE_AV1_OBU
++        if (!vive_av1_config_prefix(buf[0], size))
++            return AVERROR_INVALIDDATA;
++#else
++        int config_record_version = buf[0] & 0x7f;
++        if (config_record_version != 1 || size < 4) {
++            return AVERROR_INVALIDDATA;
++        }
++#endif
++
++        avio_write(pb, buf, size);
++
++        return 0;
++    }
++
++    return write_config_obus(pb, buf, size, write_seq_header);
++}

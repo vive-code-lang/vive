@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ./header.vive
+
+private proc config_obu in input:bytes width:word lead:word body:word kind:word ok = err =
+  locals span?:word start?:word size?:word tag?:word temporal?:word spatial?:word
+  call av1_obu_header input span start size tag temporal spatial ?
+  set width span
+  set lead start
+  set body size
+  set kind tag
+  return ok
+end
+
+# Return the next whole sequence or metadata OBU and its payload. Equal begin
+# and end positions mean that only irrelevant units remained.
+proc av1_config_next in input:bytes seen:word end?:word begin?:word payload_at?:word payload_bytes?:word sequence?:word ok = end begin payload_at payload_bytes sequence err =
+  locals n:word pos:word room:word width:word lead:word body:word kind:word is_sequence:word
+  bytes.len n input
+  set pos 0
+  set width 0
+  set lead 0
+  set body 0
+  set kind 0
+scan:
+  eq pos n -> empty unit
+unit:
+  sub room n pos
+  call config_obu input[pos,room] width lead body kind ?
+  eq kind 1 -> seq meta
+meta:
+  eq kind 5 -> metadata skip
+skip:
+  add pos pos width
+  jump scan
+seq:
+  eq seen 0 ?
+  set is_sequence 1
+  jump retained
+metadata:
+  set is_sequence 0
+retained:
+  lt 0 body ?
+  set begin pos
+  add end pos width
+  add payload_at pos lead
+  set payload_bytes body
+  set sequence is_sequence
+  return ok
+empty:
+  set begin n
+  set end n
+  set payload_at n
+  set payload_bytes 0
+  set sequence 0
+  return ok
+end
+
+# Pack fields supplied by the checked sequence reader into an AV1CodecConfigurationRecord.
+proc av1_config_header in profile:word level:word tier:word depth:word mono:word chroma_x:word chroma_y:word position:word header?:word ok = header err =
+  locals syntax:word flags:word bit:word
+  shl syntax profile 5
+  or syntax syntax level
+  shl syntax syntax 16
+  shl flags tier 7
+  select.lt bit 8 depth 0x40 0
+  or flags flags bit
+  select.eq bit depth 12 0x20 0
+  or flags flags bit
+  shl bit mono 4
+  or flags flags bit
+  shl bit chroma_x 3
+  or flags flags bit
+  shl bit chroma_y 2
+  or flags flags bit
+  or flags flags position
+  shl flags flags 8
+  or syntax syntax flags
+  or header syntax 0x81000000
+  return ok
+end
