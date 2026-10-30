@@ -14,13 +14,15 @@ from replay import run, tape, unpack
 def check_private_callback(bins, runtime, out):
     root = out / "private-callback.vive"
     sibling = out / "sibling.vive"
-    probe = os.path.relpath(HERE / "probe.vive", out)
-    root.write_text(f"import {probe}\nimport sibling.vive\n")
+    # Runtime lengths and split points keep the collision visible after Clang inlines the visitor.
+    probe = HERE / "measure.vive"
+    root.write_text(f"import {os.path.relpath(probe, out)}\nimport sibling.vive\n")
     objects = []
     for name in ("unused_resident", "edit_resident"):
         sibling.write_text(f"import storage\nprivate proc {name} in value:word ok = err =\n"
                            "  add value value 7\n  return ok\nend\n")
-        unit = run([bins / "nativeC", "export", root, "visit_probe", "vive_private_probe"])
+        unit = run([bins / "nativeC", "export", root, "edit_words", "vive_private_probe",
+                    "--trust-foreign-module", probe])
         obj = out / (name + ".o")
         run([os.environ["CC"], "-O3", "-std=c11", "-I", runtime, "-x", "c", "-", "-c", "-o", obj], unit)
         objects.append(obj.read_bytes())
