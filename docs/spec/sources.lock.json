@@ -1604,6 +1604,45 @@
     },
     {
       "path": "core/bench/utf8-mutate/ascii-words-wrong-owner.vive"
+    },
+    {
+      "path": "core/spec/examples/ordered-iterator-clone.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/Reference.lean"
+    },
+    {
+      "path": "core/bench/btree-iteration/caller.c"
+    },
+    {
+      "path": "core/bench/btree-iteration/check.py"
+    },
+    {
+      "path": "core/bench/btree-iteration/cost.rs"
+    },
+    {
+      "path": "core/bench/btree-iteration/map.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/set.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/stock.rs"
+    },
+    {
+      "path": "core/bench/btree-iteration/trace.h"
+    },
+    {
+      "path": "core/bench/btree-iteration/trace.rs"
+    },
+    {
+      "path": "core/bench/btree-iteration/profile.py"
+    },
+    {
+      "path": "core/bench/btree-iteration/incompatible-owner.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/README.md"
     }
   ],
   "review_reason": "Review four Rust ASCII whitespace methods, mixed cursor directions, exact original string ownership and the lane proof."
