@@ -6,10 +6,12 @@ The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. The
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | LinkedList | 9 | 7 | 2 | 0 | 0 | 18 |
 | BinaryHeap | 14 | 9 | 0 | 0 | 0 | 23 |
-| BTreeMap | 7 | 17 | 6 | 0 | 0 | 30 |
+| BTreeMap | 7 | 19 | 4 | 0 | 0 | 30 |
 | HashMap | 5 | 21 | 6 | 0 | 1 | 33 |
 | HashSet | 6 | 23 | 1 | 0 | 0 | 30 |
-| Total | 41 | 77 | 15 | 0 | 1 | 134 |
+| Total | 41 | 79 | 13 | 0 | 1 | 134 |
+
+Ordered maps expose separate key and value projections. Their yielded references retain the original map independently of the iterator and its clones. Opening or cloning may refuse path storage. [Rust and ownership comparisons](../../bench/btree-iteration/README.md)
 
 A direct operation exposes the behavior through Vive's checked calling convention. A limited operation differs in a property such as the supported key types, the return value, who owns an input while a cursor lives, or allocation behavior. BTreeMap range and shared iteration can refuse while constructing nonempty path stacks. The default hash collections allocate initial storage even for a zero-capacity request. The opt-in policy constructors can start with no buckets. Composable means a client can express the indicated behavior with the listed public operations. Missing means the library lacks the operation with the stated semantics. The unsafe Rust row records the unchecked disjoint mutable-lookup API separately from checked multi-key lookup. These counts describe API coverage. Performance measurements and ownership evidence belong to the implementation reports.
 

@@ -1,0 +1,9 @@
+import ../../std/btree.vive
+
+proc wrong in tree:ref<BTreeMap<word,word>> keys:BTreeProjection<word,word,BTreeKeys>@tree ok = err =
+  locals value:ref<word>
+  call btree_values_next<word,word> tree keys value else missing
+  drop value
+missing:
+  return ok
+end

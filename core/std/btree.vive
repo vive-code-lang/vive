@@ -1754,6 +1754,93 @@ proc btree_iter_next_back<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tr
   return ok
 end
 
+# Shared projections keep the same map loan as the underlying iterator.
+private record BTreeKeys
+private record BTreeProjection<K,V,M> anchored BTreeMap<K,V> inner:BTreeIter<K,V>
+
+private proc tree_projection<K,V,M> in tree:ref<BTreeMap<K,V>> iter?:BTreeProjection<K,V,M>@tree ok = iter err =
+  locals inner:BTreeIter<K,V>@tree
+  call btree_iter<K,V> tree inner ?
+  pack iter inner
+  return ok
+end
+
+proc btree_keys<K,V> in tree:ref<BTreeMap<K,V>> iter?:BTreeProjection<K,V,BTreeKeys>@tree ok = iter err =
+  call tree_projection<K,V,BTreeKeys> tree iter ?
+  return ok
+end
+
+proc btree_values<K,V> in tree:ref<BTreeMap<K,V>> iter?:BTreeProjection<K,V,BTreeValues>@tree ok = iter err =
+  call tree_projection<K,V,BTreeValues> tree iter ?
+  return ok
+end
+
+proc btree_projection_len<K,V,M> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,M>@tree n?:word ok = n err =
+  locals inner:BTreeIter<K,V>@tree
+  unpack iter inner
+  call btree_iter_len<K,V> tree inner n else refused
+  pack iter inner
+  return ok
+refused:
+  pack iter inner
+  return err
+end
+
+proc btree_projection_try_clone<K,V,M> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,M>@tree copy?:BTreeProjection<K,V,M>@tree ok = copy err =
+  locals inner:BTreeIter<K,V>@tree other:BTreeIter<K,V>@tree
+  unpack iter inner
+  call btree_iter_try_clone<K,V> tree inner other else refused
+  pack copy other
+  pack iter inner
+  return ok
+refused:
+  pack iter inner
+  return err
+end
+
+private proc tree_projection_step<K,V,M> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,M>@tree val reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals inner:BTreeIter<K,V>@tree
+  unpack iter inner
+  call tree_iter_step<K,V> tree inner reverse pair else absent
+  pack iter inner
+  return ok
+absent:
+  pack iter inner
+  return err
+end
+
+proc btree_keys_next<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,BTreeKeys>@tree item?:ref<K>@tree ok = item err =
+  locals pair:ref<KeyValue<K,V>>
+  call tree_projection_step<K,V,BTreeKeys> tree iter 0 pair ?
+  ref.field item pair key
+  drop pair
+  return ok
+end
+
+proc btree_keys_next_back<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,BTreeKeys>@tree item?:ref<K>@tree ok = item err =
+  locals pair:ref<KeyValue<K,V>>
+  call tree_projection_step<K,V,BTreeKeys> tree iter 1 pair ?
+  ref.field item pair key
+  drop pair
+  return ok
+end
+
+proc btree_values_next<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,BTreeValues>@tree item?:ref<V>@tree ok = item err =
+  locals pair:ref<KeyValue<K,V>>
+  call tree_projection_step<K,V,BTreeValues> tree iter 0 pair ?
+  ref.field item pair value
+  drop pair
+  return ok
+end
+
+proc btree_values_next_back<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,BTreeValues>@tree item?:ref<V>@tree ok = item err =
+  locals pair:ref<KeyValue<K,V>>
+  call tree_projection_step<K,V,BTreeValues> tree iter 1 pair ?
+  ref.field item pair value
+  drop pair
+  return ok
+end
+
 # The iterator owns the map. An outstanding entry keeps both the cursor and
 # original key until a value has been put back into its original slot.
 private record BTreePairs

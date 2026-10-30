@@ -6,7 +6,7 @@ import re
 import subprocess
 import sys
 
-from check import HERE, run, tape
+from check import HERE, run, tape, subjects
 
 
 def inputs():
@@ -27,15 +27,15 @@ def inputs():
             yield ("set" if mode else "map")+"-"+label, (mode,min(cut,steps),-1,keys,plan)
 
 
-def profile(issuer,out):
+def profile(issuer,out,projections=False):
     out.mkdir()
     compiler=issuer/".lake/build/bin/nativeC"
     cc,rust=os.environ["CC"],os.environ["RUSTC"]
     units=[]
-    for kind in ("map","set"):
+    for kind,source in zip(("map","set"),subjects(out,projections),strict=True):
         name=kind+"_trace"
         unit=out/(name+".c")
-        unit.write_text(run([compiler,"export",HERE/(kind+".vive"),name,"vive_"+name]))
+        unit.write_text(run([compiler,"export",source,name,"vive_"+name]))
         units.append(unit)
     rust_version=run([rust,"--version"]).strip()
     assert rust_version.startswith("rustc 1.88.0 ")
@@ -43,9 +43,12 @@ def profile(issuer,out):
          HERE/"cost.rs","-o",out/"libtree.a"])
     flags=["-std=c11","-O3","-march=x86-64-v3","-DTREE_INSTRUCTIONS","-I",issuer/"runtime"]
     run([cc,*flags,*units,HERE/"caller.c","-o",out/"vive"])
-    run([cc,*flags,"-DTREE_STOCK",HERE/"caller.c",out/"libtree.a","-lpthread","-ldl","-lm","-o",out/"rust"])
+    run([cc,*flags,"-DTREE_STOCK",f"-DTREE_RUST_OFFSET={2 if projections else 0}",HERE/"caller.c",out/"libtree.a","-lpthread","-ldl","-lm","-o",out/"rust"])
     rows=[]
     for label,args in inputs():
+        if projections:
+            _, detail = label.split("-",1)
+            label = ("values-" if args[0] else "keys-") + detail
         text=tape([args])
         row=dict(case=label,keys=len(args[3]),steps=len(args[4]),fork=args[1])
         frames=[]
@@ -74,4 +77,4 @@ def profile(issuer,out):
 
 
 if __name__=="__main__":
-    profile(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve())
+    profile(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve(),"--projections" in sys.argv[3:])
