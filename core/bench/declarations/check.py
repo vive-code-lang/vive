@@ -8,16 +8,15 @@ import tempfile
 CORE = Path(__file__).resolve().parents[2]
 
 
-def run(path, *, within=False):
-    flags = ["--within"] if within else []
+def run(path, *flags):
     return subprocess.run(
         [CORE / ".lake/build/bin/declarations", *flags, path],
         cwd=CORE, text=True, capture_output=True,
     )
 
 
-def query(path, *, within=False):
-    result = run(path, within=within)
+def query(path, *flags):
+    result = run(path, *flags)
     if result.returncode:
         raise RuntimeError(result.stderr)
     return json.loads(result.stdout)
@@ -35,7 +34,7 @@ def main():
     subprocess.run(["lake", "-q", "build", "declarations"], cwd=CORE, check=True)
     float_source = Path(__file__).with_name("finite-float.vive")
     public = query(float_source)["procedures"]
-    family, *exports = query(float_source, within=True)["procedures"]
+    family, *exports = query(float_source, "--within")["procedures"]
     assert [p["name"] for p in public] == ["biquad_f32_mix", "biquad_f64_mix"]
     assert all(p["params"] == [] and "finiteDomains" not in p for p in public)
     assert exports == public and family["name"] == "biquad_mix"
@@ -111,9 +110,17 @@ proc get_id in o:ref<Outer<word>> field?:ref<word>@o ok o field err o
   return ok
 end
 """)
-        public = by_name(query(client)["procedures"])
+        interface = query(client)
+        snapshot = query(client, "--snapshot")
+        sources = query(client, "--sources")
+        assert snapshot.pop("interface") == interface
+        assert snapshot == sources and sources["version"] == 1
+        assert sources["entry"] == str(client.resolve()) == sources["sources"][0][0]
+        texts = dict(sources["sources"])
+        assert texts[str(client)] == client.read_text() and texts[str(dep)] == dep.read_text()
+        public = by_name(interface["procedures"])
         assert public["choose"]["formals"][0]["ty"] == {"kind": "word"}
-        data = query(client, within=True)
+        data = query(client, "--within")
         names = [p["name"] for p in data["procedures"]]
         assert names.count("choose") == 1 and "hidden" not in names
         methods = by_name(data["procedures"])
@@ -129,7 +136,7 @@ end
         assert not nominals["Outer"]["constructible"]
         assert [f["name"] for f in nominals["Outer"]["fields"]] == ["id"]
         assert not nominals["Pair"]["constructible"] and not nominals["Pair"]["fields"]
-        own = query(dep, within=True)
+        own = query(dep, "--within")
         assert by_name(own["procedures"])["choose"]["formals"][0]["ty"] == {"kind": "word"}
         own_outer = by_name(own["nominals"])["Outer"]
         assert own_outer["constructible"]
@@ -150,11 +157,14 @@ end
 """)
         refused = run(client)
         assert refused.returncode == 65 and not refused.stdout
+        snapshot = run(client, "--snapshot")
+        assert (snapshot.returncode, snapshot.stderr, snapshot.stdout) == (65, refused.stderr, "")
+        assert dict(query(client, "--sources")["sources"])[str(dep)] == dep.read_text()
         assert "'t' must be vacant" in refused.stderr, refused.stderr
 
         malformed = directory / "malformed.vive"
         malformed.write_text("not a declaration\n")
-        refused = run(malformed, within=True)
+        refused = run(malformed, "--within")
         assert refused.returncode == 65 and not refused.stdout and refused.stderr
 
         unavailable = directory / "unavailable.vive"
