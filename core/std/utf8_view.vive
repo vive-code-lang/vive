@@ -1015,15 +1015,32 @@ private proc unicode_trim_edge in text:ref<Utf8String> val lo:word val hi:word v
   locals first:word stop:word room:word pos:word block:word white:word vertical:word run:word byte:word distance:word
   set first lo
   set stop hi
-  lt first stop else unchanged
+  sub room stop first
+  lt room 8 -> scalar initial
+initial:
   sub pos stop 1
   select.eq pos reverse 0 first pos
   call utf8_string_byte text pos byte ?
   lt byte 128 -> inspect scalar
 inspect:
   sub distance byte 9
-  lt distance 5 -> scan blank
+  lt distance 5 -> consume blank
 blank:
+  eq byte 32 -> consume unchanged
+consume:
+  add first first 1
+  sub stop stop 1
+  select.eq first reverse 0 first lo
+  select.eq stop reverse 0 hi stop
+  drop byte
+  sub pos stop 1
+  select.eq pos reverse 0 first pos
+  call utf8_string_byte text pos byte ?
+  lt byte 128 -> following scalar
+following:
+  sub distance byte 9
+  lt distance 5 -> scan space
+space:
   eq byte 32 -> scan unchanged
 unchanged:
   select.eq edge reverse 0 first stop
