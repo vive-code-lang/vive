@@ -1468,3 +1468,5 @@ Interface review at `0d0e76f897ebfd3aa420340aab78e0df49579da6`: Register the ASC
 Interface review at `91314057492829e793e6d24b388aebe4b56b3728`: Preserve all 512 published sources and all 183 fixtures; add the short literal scalar and word-window proof.
 
 Interface review at `d18eba8db8d3bd4ebbc8c3600b91824d820b7f77`: Review cached literal traversal, checked ASCII boundaries and the adjacent packed-word lemmas. Preserve all 515 prior source rows, 183 fixtures and all 20 contract objects, including inferred generic scalar requirements, incoming loans and ambient floating operations. Add only ShortPattern.lean; Rust text coverage remains 51/117. Original bb4a/6f7 histories and a445/0d0e 93 marked operation/scalar-result frames retain their issuers; construction, complete-byte verification and destruction remain outside the instruction marker. No Surface provider or compiler/runtime/host ABI change.
+
+Interface review at `df74dd4b2e5b5d5d40c0fd9ebd9794182706e3c7`: Review contiguous UTF-8 storage with the published short-literal traversal and generic scalar-view admission.

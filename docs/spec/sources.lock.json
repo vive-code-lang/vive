@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d18eba8db8d3bd4ebbc8c3600b91824d820b7f77",
+  "reviewed_commit": "df74dd4b2e5b5d5d40c0fd9ebd9794182706e3c7",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1636,5 +1636,5 @@
       "path": "core/bench/owned-octets/view_fixture.vive"
     }
   ],
-  "review_reason": "Review cached literal traversal, checked ASCII boundaries and the adjacent packed-word lemmas. Preserve all 515 prior source rows, 183 fixtures and all 20 contract objects, including inferred generic scalar requirements, incoming loans and ambient floating operations. Add only ShortPattern.lean; Rust text coverage remains 51/117. Original bb4a/6f7 histories and a445/0d0e 93 marked operation/scalar-result frames retain their issuers; construction, complete-byte verification and destruction remain outside the instruction marker. No Surface provider or compiler/runtime/host ABI change."
+  "review_reason": "Review contiguous UTF-8 storage with the published short-literal traversal and generic scalar-view admission."
 }
