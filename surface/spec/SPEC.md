@@ -1162,6 +1162,8 @@ A Core provider may compare two shared word slices, including overlapping views.
 
 Core ordered map and set iterators borrow one tree across reads from either end and across a checked clone. A Surface provider that exposes these iterators must retain the tree with every yielded key or pair, even after the iterator closes. [Core bounded set clone](../../core/spec/examples/ordered-iterator-clone.vive)
 
+A Core provider can wrap an existing scoped position on the same immutable view without changing its owner. The wrapper retains that exact view, and packing or unpacking against another view is rejected. Ordered map key and value iterators use this rule. A returned reference keeps the map alive after either cursor closes. [Core adapter](../../core/spec/examples/same-owner-adapter.vive) · [Borrowed map value](../../core/spec/examples/projected-owned-value.vive)
+
 A Core line iterator can be cloned and read from either end. Each yielded line retains the original string independently of both iterators. A Surface provider exposing a line must preserve that owner. [Core line example](../../core/spec/examples/utf8-lines.vive)
 
 Core binary heap iterators retain the original heap independently of their positions. A provider exposing a yielded item must retain that same heap after the iterator closes. [Core heap item](../../core/spec/examples/shared-heap-resident.vive)

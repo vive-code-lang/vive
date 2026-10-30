@@ -1814,6 +1814,33 @@
     },
     {
       "path": "core/bench/host-results/host.rs"
+    },
+    {
+      "path": "core/bench/btree-iteration/word_map.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/projection.vive.in"
+    },
+    {
+      "path": "core/bench/btree-iteration/projected-key.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/projected-wrong-kind.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/projected-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/wrong-owner-pack.vive"
+    },
+    {
+      "path": "core/bench/btree-iteration/wrong-owner-unpack.vive"
+    },
+    {
+      "path": "core/spec/examples/same-owner-adapter.vive"
+    },
+    {
+      "path": "core/spec/examples/projected-owned-value.vive"
     }
   ],
   "review_reason": "Review generated Rust bindings for checked C value results: call-scoped byte/word slices, fresh word outputs, unsafe reachable-provider calls and required module grants. Preserve octet declaration projections, shared line/heap traversal, existing pointer exports and Surface scalar lowering."
