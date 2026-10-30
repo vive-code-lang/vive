@@ -46,39 +46,51 @@ proc slice_rsplitn_mut<P,T> in data:buffer<T> policy:P val limit:word iter?:Slic
 end
 
 # Reverse inclusive traversal skips the last element. It already belongs to the suffix.
-private proc split_mut_find<P,T> in view:slice<T> policy:P back:word inclusive:word index?:word found?:word ok = index found err =
-  locals n:word pos:word limit:word prev:word next:word at:word item:ref<T> yes:word skip:word
-  slice.len n view
-  and skip back inclusive
-  sub pos n skip
-  select.eq pos back 0 0 pos
-  select.eq limit back 0 n 0
-scan:
-  eq pos limit -> whole probe
-probe:
-  sub prev pos 1
-  select.eq at back 0 pos prev
-  slice.get item view at else refused
+private proc split_mut_test<P,T> in view:slice<T> policy:P at:word yes?:word ok = yes err =
+  locals item:ref<T>
+  slice.get item view at ?
   call split_mut_separator<P,T> policy item yes else held
   drop item
-  eq yes 0 -> advance separated
-advance:
-  drop yes
-  add next pos 1
-  select.eq pos back 0 next prev
-  jump scan
-separated:
-  set index at
-  set found 1
-  return ok
-whole:
-  set index n
-  set found 0
   return ok
 held:
   drop item
-refused:
   return err
+end
+
+private proc split_mut_find<P,T> in view:slice<T> policy:P back:word inclusive:word index?:word found?:word ok = index found err =
+  locals pos:word end:word yes:word
+  slice.len end view
+  eq back 0 -> begin_front begin_back
+begin_front:
+  set pos 0
+front:
+  eq pos end -> whole test_front
+test_front:
+  call split_mut_test<P,T> view policy pos yes ?
+  eq yes 0 -> advance separated
+advance:
+  drop yes
+  add pos pos 1
+  jump front
+begin_back:
+  sub pos end inclusive
+backward:
+  eq pos 0 -> whole test_back
+test_back:
+  sub pos pos 1
+  call split_mut_test<P,T> view policy pos yes ?
+  eq yes 0 -> retreat separated
+retreat:
+  drop yes
+  jump backward
+separated:
+  set index pos
+  set found 1
+  return ok
+whole:
+  set index end
+  set found 0
+  return ok
 end
 
 private proc split_mut_take<P,T> in data:buffer<T> policy:P bounds:MutableSplitBounds other:word start?:word size?:word ok = start size err =
