@@ -1,0 +1,13 @@
+import ../../std/binary_heap.vive
+
+proc wrong in first:ref<BinaryHeap<owner>> other:ref<BinaryHeap<owner>> ok = err =
+  locals iter:HeapIter<owner>@first item:ref<owner>
+  call heap_iter<owner> first iter ?
+  call heap_iter_next<owner> other iter item else held
+  drop item
+  drop iter
+  return ok
+held:
+  drop iter
+  return err
+end
