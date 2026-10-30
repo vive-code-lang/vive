@@ -288,6 +288,92 @@ refused:
   return err
 end
 
+# Each end fragment occupies a single destination word. In the middle,
+# aligned sources copy whole words; a shifted source needs just one new
+# word per iteration after loading the carry.
+proc packed_copy_range in dest:PackedBytes source:ref<PackedBytes> val at:word val start:word val count:word ok = err =
+  locals data:owner capacity:word source_size:word room:word limit:word src:ref<owner> from:word to:word left:word offset:word step:word wire:word read_slot:word write_slot:word words:word carry:word next:word shift:word right:word part:word
+  call packed_len source source_size ?
+  le start source_size else invalid
+  sub room source_size start
+  le count room else invalid
+  unpack dest data capacity
+  le at capacity else restore
+  sub room capacity at
+  le count room else restore
+  add limit start count
+  set from start
+  set to at
+  set left count
+  eq left 0 -> done leading
+leading:
+  and offset to 7
+  eq offset 0 -> middle prefix
+prefix:
+  sub step 8 offset
+  select.lt step left step left step
+  call packed_prefix_word source from limit wire else restore
+  shr write_slot to 3
+  call replace_octets data write_slot offset step wire else restore
+  drop wire
+  add from from step
+  add to to step
+  sub left left step
+middle:
+  shr words left 3
+  eq words 0 -> tail borrow
+borrow:
+  ref.field src source data
+  shr read_slot from 3
+  shr write_slot to 3
+  and offset from 7
+  eq offset 0 -> aligned shifted
+aligned:
+  ref.load wire src read_slot else held
+  owner.store data write_slot wire else held
+  drop wire
+  add read_slot read_slot 1
+  add write_slot write_slot 1
+  sub words words 1
+  eq words 0 -> release aligned
+shifted:
+  shl shift offset 3
+  sub right 64 shift
+  ref.load carry src read_slot else held
+joined:
+  add read_slot read_slot 1
+  ref.load next src read_slot else held
+  shl wire carry shift
+  shr part next right
+  or wire wire part
+  owner.store data write_slot wire else held
+  drop wire
+  set carry next
+  add write_slot write_slot 1
+  sub words words 1
+  eq words 0 -> release joined
+release:
+  drop src
+  and left left 7
+  sub from limit left
+  shl to write_slot 3
+tail:
+  eq left 0 -> done suffix
+suffix:
+  call packed_prefix_word source from limit wire else restore
+  shr write_slot to 3
+  call replace_octets data write_slot 0 left wire else restore
+done:
+  pack dest data capacity
+  return ok
+held:
+  drop src
+restore:
+  pack dest data capacity
+invalid:
+  return err
+end
+
 # Scan high bits a packed word at a time. At most the caller's logical
 # prefix is counted when its last word also contains unused capacity.
 proc packed_ascii_end in key:ref<PackedBytes> start:word limit:word next?:word ok = next err =

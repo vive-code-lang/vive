@@ -177,34 +177,25 @@ refused:
   return err
 end
 
-# Secure the entire destination before writing. Only the selected bytes
-# of the last source word are made live in the destination.
+# Reserve before any write, then publish the new logical length only after
+# the selected source bytes are present.
 proc byte_vector_extend_range in vec:ByteVector source:ref<ByteVector> val start:word val count:word ok = err =
-  locals length:word room:word data:PackedBytes size:word pos:word dest:word left:word step:word wire:word
+  locals length:word room:word data:PackedBytes size:word backing:ref<PackedBytes>
   call byte_vector_len source length ?
   le start length else invalid
   sub room length start
   le count room else invalid
   call byte_vector_reserve vec count ?
+  ref.field backing source storage
   unpack vec data size
-  set pos start
-  set dest size
-  set left count
-copy:
-  eq left 0 -> done part
-part:
-  select.lt step left 8 left 8
-  call byte_vector_prefix_word source pos wire else restore
-  call packed_store_prefix data dest wire step else restore
-  drop wire
-  add dest dest step
-  add pos pos step
-  sub left left step
-  jump copy
+  call packed_copy_range data backing size start count -> done restore
 done:
-  pack vec data dest
+  drop backing
+  add size size count
+  pack vec data size
   return ok
 restore:
+  drop backing
   pack vec data size
 invalid:
   return err
