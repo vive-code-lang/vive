@@ -247,21 +247,19 @@ static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
     return true;
 }
 
-/* Return the view length for a miss. Search backward in growing blocks so a
-   nearby hit needs little work, while a long miss uses large memchr calls. */
-static inline size_t vv_octet_find(const vv_slice *view, uint8_t needle, bool reverse) {
-    const uint8_t *data = view->data;
-    size_t remaining = view->len;
-    size_t maximum = reverse ? 256 : (size_t)PTRDIFF_MAX;
+/* The first memchr hit bounds the backward walk. Skip complete eight-byte
+   groups with no matching octet, then locate the last match byte by byte. */
+static size_t vv_octet_rfind(const uint8_t *data, size_t len, uint8_t needle) {
+    size_t remaining = len;
+    size_t maximum = 256;
     while (remaining) {
+        if (data[remaining - 1] == needle) return remaining - 1;
         size_t width = remaining < maximum ? remaining : maximum;
-        size_t start = reverse ? remaining - width : view->len - remaining;
-        if (reverse && data[start + width - 1] == needle) return start + width - 1;
+        size_t start = remaining - width;
         const uint8_t *hit = memchr(data + start, needle, width);
         if (hit) {
             size_t first = start + (size_t)(hit - (data + start));
-            if (!reverse) return first;
-            size_t at = start + width;
+            size_t at = remaining;
             uint64_t repeat = UINT64_C(0x0101010101010101) * needle;
             while (at - first > 8) {
                 uint64_t word;
@@ -274,8 +272,24 @@ static inline size_t vv_octet_find(const vv_slice *view, uint8_t needle, bool re
             do { --at; } while (data[at] != needle);
             return at;
         }
-        remaining -= width;
-        if (reverse && maximum < 4096) maximum *= 2;
+        remaining = start;
+        if (maximum < 4096) maximum *= 2;
+    }
+    return len;
+}
+
+/* A miss is the view length in either direction. Keep every pointer
+   subtraction inside a single block of at most PTRDIFF_MAX bytes. */
+static inline size_t vv_octet_find(const vv_slice *view, uint8_t needle, bool reverse) {
+    const uint8_t *data = view->data;
+    if (reverse) return vv_octet_rfind(data, view->len, needle);
+    size_t start = 0;
+    while (start < view->len) {
+        size_t width = view->len - start;
+        if (width > (size_t)PTRDIFF_MAX) width = (size_t)PTRDIFF_MAX;
+        const uint8_t *hit = memchr(data + start, needle, width);
+        if (hit) return start + (size_t)(hit - (data + start));
+        start += width;
     }
     return view->len;
 }
