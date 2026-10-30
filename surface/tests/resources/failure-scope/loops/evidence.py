@@ -2,6 +2,7 @@
 import json
 import re
 from copy import deepcopy
+from pathlib import Path
 
 from .controls import MODES, corpus, reference_expected, scope_source
 
@@ -180,3 +181,46 @@ def validate(data):
                 assert 0 < mapping['line'] <= len(lines)
                 assert 0 < mapping['column'] <= len(lines[mapping['line']-1])
         assert captured == emitted
+
+
+def validate_reconciliation(data):
+    assert data['status'] == 'passed' and data['source_dirty'] is False
+    assert data['route'] == 'loop-core-reconciliation-v1'
+    for key in ('source_revision', 'core_tools_built_from'):
+        assert re.fullmatch('[0-9a-f]{40}', data[key])
+    directory = Path(__file__).resolve().parents[5] / 'docs/research/results/module-failure-loops'
+    commands = {row['label']: row for row in data['commands']}
+    assert len(commands) == len(data['commands'])
+    wanted, priors = set(), []
+    counts = dict(admissions=0, declaration_snapshots=0, exact_c=0)
+    for kind, filename in [('baseline', 'internal-scope'), ('malformed', 'internal-malformed'), ('mutation', 'wrong-break')]:
+        old = expand(json.loads((directory / (filename + '.json')).read_text()))
+        validate(old)
+        priors.append(dict(kind=kind, source=old['source_revision'], core_tools=old['core_tools_built_from']))
+        for prior in old['commands']:
+            argv = prior['argv']
+            if argv[:2] == ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check']:
+                category = 'admissions'
+            elif argv[0] == '$VIVE_ROOT/core/.lake/build/bin/declarations':
+                category = 'declaration_snapshots'
+            elif argv[0] == '$VIVE_ROOT/core/.lake/build/bin/nativeC':
+                category = 'exact_c'
+            else:
+                continue
+            label = kind + '-' + prior['label']
+            wanted.add(label)
+            current = commands[label]
+            assert current['exit_code'] == 0 and not current['stderr'] and 'outcome' not in current
+            placeholder = '$' + kind.upper() + '_RUNS'
+            assert current['argv'] == [value.replace('$RUNS', placeholder) for value in argv]
+            if category == 'declaration_snapshots':
+                index = current['stdout_receipt']
+                assert type(index) is int and 0 <= index < len(data['stdout_pool'])
+                assert json.loads(data['stdout_pool'][index]) == json.loads(prior['stdout'].replace('$RUNS', placeholder))
+            elif category == 'exact_c':
+                assert current['stdout_bytes'] == prior['stdout_bytes']
+            counts[category] += 1
+    assert data['prior'] == priors
+    assert set(commands) == wanted
+    assert counts == dict(admissions=116, declaration_snapshots=116, exact_c=16)
+    assert all(data[key] == value for key, value in counts.items())

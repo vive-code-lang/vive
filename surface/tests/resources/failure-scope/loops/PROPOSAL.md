@@ -150,3 +150,14 @@ live handle. The [separate mutation record](../../../../../docs/research/results
 therefore detects a value error that type/cleanup checks alone cannot reject.
 These are deliberately wrong-program observations, not additional correct-client
 cases. Existing native faults, async, token and public-admission limits remain.
+
+## Reconciliation after Core disposal proofs
+
+Core integration `0213c9b9` is preserved at `949d8d96`, including the generic
+disposal proofs and reviewed 643-source lock at `70e77192`. Surface/compiler/tool
+sources are unchanged. Rebuilt Core tools at that merge and receiver `e837ac2d`
+pass **116 actual admissions, 116 identical declaration snapshots and 16
+byte-identical retained C exports**. The [separate receipt](../../../../../docs/research/results/module-failure-loops/core-reconciliation.json)
+joins every original command and source pin. It does not reexecute the original
+runtime observations or replace Core's independent proof audit. All 833 units
+pass, and paired contract78 remains unchanged with 643 reviewed sources.
