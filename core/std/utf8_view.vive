@@ -605,9 +605,10 @@ end
 # Rust's ASCII whitespace is space, tab, LF, form feed and CR.
 # Vertical tab and every byte of a non-ASCII scalar stay in a word.
 private proc ascii_run_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word val spaces:word edge?:word ok = edge err =
-  locals first:word stop:word index:word octet:word control:word
+  locals first:word stop:word index:word octet:word control:word probe:word room:word block:word mask:word edges:word step:word
   set first lo
   set stop hi
+  set probe 2
 scan:
   lt first stop else finished
   sub index stop 1
@@ -628,10 +629,50 @@ advance:
   eq reverse 0 -> front back
 front:
   add first first 1
-  jump scan
+  jump after_byte
 back:
   sub stop stop 1
+after_byte:
+  sub probe probe 1
+  eq probe 0 -> wide scan
+wide:
+  sub room stop first
+  lt room 8 -> tail read_word
+tail:
+  set probe 8
   jump scan
+read_word:
+  sub index stop 8
+  select.eq index reverse 0 first index
+  call utf8_string_prefix_word text index block ?
+  call word_ascii_space_lanes block mask ?
+  drop block
+  # A mismatch is whitespace when scanning a token, and ordinary text when
+  # scanning whitespace. The first set lane tells us where the run stops.
+  select.eq edges spaces 0 0 0x8080808080808080
+  xor edges edges mask
+  drop mask
+  eq edges 0 -> whole mismatch
+whole:
+  eq reverse 0 -> wide_front wide_back
+wide_front:
+  add first first 8
+  jump wide
+wide_back:
+  sub stop stop 8
+  jump wide
+mismatch:
+  eq reverse 0 -> leading trailing
+leading:
+  clz step edges
+  shr step step 3
+  add edge first step
+  return ok
+trailing:
+  ctz step edges
+  shr step step 3
+  sub edge stop step
+  return ok
 finished:
   select.eq edge reverse 0 first stop
   return ok

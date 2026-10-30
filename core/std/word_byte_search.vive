@@ -13,6 +13,25 @@ private proc equal_lanes in val value:word val repeated:word mask?:word ok = mas
   return ok
 end
 
+# A set high bit marks a byte in Rust's ASCII whitespace class. Setting the
+# high bits before subtraction keeps each comparison inside its byte.
+proc word_ascii_space_lanes in val value:word mask?:word ok = mask err =
+  locals marked:word lower:word upper:word ascii:word vertical:word space:word
+  or marked value 0x8080808080808080
+  sub lower marked 0x0909090909090909
+  sub upper marked 0x0e0e0e0e0e0e0e0e
+  xor upper upper 0xffffffffffffffff
+  and lower lower upper
+  xor ascii value 0xffffffffffffffff
+  and lower lower ascii
+  and lower lower 0x8080808080808080
+  call equal_lanes value 0x0b0b0b0b0b0b0b0b vertical ?
+  xor lower lower vertical
+  call equal_lanes value 0x2020202020202020 space ?
+  or mask lower space
+  return ok
+end
+
 private proc scan_edge in words:slice<word> view:WordByteWindow@words val first:word val count:word val wanted:word val reverse:word at?:word ok = at err =
   locals i:word index:word value:word
   set i 0
