@@ -44,7 +44,7 @@ def qualify(issuer,out):
     for name,cmd in [('check',[bins/'vive','check',f]),('reference',[bins/'nativeC','reference',f,'wrong_owner']),
                      ('export',[bins/'nativeC','export',f,'wrong_owner','bad'])]:
         row=subprocess.run(cmd,capture_output=True,text=True)
-        assert row.returncode==1 and 'rest' in row.stderr and 'pattern' in row.stderr,(name,row.stderr)
+        assert row.returncode==1 and 'scoped record belongs to a different view' in row.stderr,(name,row.stderr)
         q['wrong_owner'][name]=row.stderr.strip()
     (out/'qualification.json').write_text(json.dumps(q,indent=2)+'\n');print(q)
 
