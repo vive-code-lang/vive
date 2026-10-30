@@ -1,0 +1,13 @@
+import ../../std/utf8_view.vive
+
+proc wrong in root:ref<Utf8String> other:ref<Utf8String> view:Utf8Str@root ok = err =
+  locals iter:Utf8Lines@root part:Utf8Str@other
+  call utf8_str_lines root view iter ?
+  call utf8_lines_next other iter part else held
+  drop part
+  drop iter
+  return ok
+held:
+  drop iter
+  return err
+end
