@@ -184,6 +184,52 @@ missing:
   return err
 end
 
+# Read one to eight bytes of this view as a big-endian integer. A byte
+# position can be inside a Unicode scalar and never creates a string view.
+proc utf8_str_read_short_word in text:ref<Utf8String> view:Utf8Str@text val offset:word val count:word value?:word ok = value err =
+  locals first:word stop:word size:word room:word pos:word lane:word shift:word
+  unpack view first stop
+  lt 0 count else refused
+  le count 8 else refused
+  sub size stop first
+  le offset size else refused
+  sub room size offset
+  le count room else refused
+  add pos first offset
+  call utf8_string_prefix_word text pos lane else refused
+  sub shift 8 count
+  shl shift shift 3
+  shr value lane shift
+  pack view first stop
+  return ok
+refused:
+  pack view first stop
+  return err
+end
+
+# Cache only data derived from the actual borrowed needle. The private
+# split and match cursors keep that value beside their exact pattern view.
+proc utf8_str_pattern_key in text:ref<Utf8String> view:Utf8Str@text width?:word key?:word ok = width key err =
+  locals size:word
+  call utf8_str_len text view size ?
+  eq size 1 -> single short
+single:
+  call utf8_str_byte text view 0 key ?
+  jump ready
+short:
+  lt size 3 -> other bounded
+bounded:
+  le size 8 -> packed other
+packed:
+  call utf8_str_read_short_word text view 0 size key ?
+  jump ready
+other:
+  set key 0
+ready:
+  set width size
+  return ok
+end
+
 # Checked half-open range. Absolute endpoints are calculated only after both
 # relative bounds fit. Refusal leaves the original view available to the caller.
 proc utf8_str_get in text:ref<Utf8String> view:Utf8Str@text lo:word hi:word part?:Utf8Str@text ok = part err =
@@ -215,6 +261,53 @@ build:
 refused:
   pack view first stop
   return err
+end
+
+# A matched ASCII byte is a complete scalar in a validated UTF-8 view.
+# Both endpoints are therefore boundaries of this exact owner. Mode zero
+# yields the match; split modes yield the segment on the selected side.
+private proc take_ascii in text:ref<Utf8String> view:Utf8Str@text val wanted:word val reverse:word val mode:word at?:word item?:Utf8Str@text ok = at item err =
+  locals first:word stop:word pos:word start:word end:word lo:word hi:word
+  lt wanted 128 else missing
+  call utf8_str_find_edge_byte text view wanted reverse pos ?
+  unpack view first stop
+  add start first pos
+  add end start 1
+  eq mode 0 -> matched segment
+matched:
+  set lo start
+  set hi end
+  jump advance
+segment:
+  eq reverse 0 -> prefix suffix
+prefix:
+  set lo first
+  select.eq hi mode 2 end start
+  jump advance
+suffix:
+  set lo end
+  set hi stop
+advance:
+  select.eq first reverse 0 end first
+  select.eq stop reverse 0 stop start
+  pack item lo hi
+  pack view first stop
+  set at pos
+  return ok
+missing:
+  return err
+end
+
+proc utf8_str_take_ascii_match in text:ref<Utf8String> view:Utf8Str@text val wanted:word val reverse:word at?:word item?:Utf8Str@text ok = at item err =
+  call take_ascii text view wanted reverse 0 at item ?
+  return ok
+end
+
+proc utf8_str_take_ascii_segment in text:ref<Utf8String> view:Utf8Str@text val wanted:word val reverse:word val kind:word at?:word item?:Utf8Str@text ok = at item err =
+  locals mode:word
+  select.eq mode kind 2 2 1
+  call take_ascii text view wanted reverse mode at item ?
+  return ok
 end
 
 # Consume a checked separator from the current view. The returned segment
