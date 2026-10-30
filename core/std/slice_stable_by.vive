@@ -180,7 +180,13 @@ compare:
   owner.load left src i ?
   owner.load right src j ?
   call slice_view_order_code_at<P,T> data policy left right order ?
-  eq order 2 -> write_right write_left
+  eq order 2 -> pick_right pick_left
+pick_left:
+  drop order
+  jump write_left
+pick_right:
+  drop order
+  jump write_right
 left_tail:
   owner.load left src i ?
 write_left:
