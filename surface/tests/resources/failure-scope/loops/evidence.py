@@ -10,7 +10,12 @@ def validate(data):
     assert data['route'] == 'ordinary-explicit-reader-policy-controls-v1'
     for name in ('source_revision', 'core_tools_built_from'):
         assert re.fullmatch('[0-9a-f]{40}', data[name])
-    assert data['oracle_freezes'] == dict(reader='bc8d751', scalar_policies='170ad41e', explicit_sources='a03c7cd6')
+    suite = data.get('source_suite', 'baseline')
+    freezes = dict(reader='bc8d751', scalar_policies='170ad41e', explicit_sources='a03c7cd6')
+    if suite != 'baseline':
+        assert suite == 'malformed-cleanup'
+        freezes['malformed_cleanup'] = '6f107211'
+    assert data['oracle_freezes'] == freezes
     commands = {c['label']: c for c in data['commands']}
     assert len(commands) == len(data['commands'])
     for label, row in commands.items():
@@ -23,7 +28,7 @@ def validate(data):
             assert row['exit_code'] == 0 and not row['stderr']
     assert {k for k in commands if k.startswith('normal-closed-')} == {
         'normal-closed-keep', 'normal-closed-replace'}
-    cases = {policy: {c['id']: c for c in rows} for policy, rows in corpus().items()}
+    cases = {policy: {c['id']: c for c in rows} for policy, rows in corpus(suite).items()}
     seen = set()
     for row in data['runs']:
         receiver, policy, strategy, name = (row[k] for k in ('receiver', 'policy', 'strategy', 'case'))
@@ -66,7 +71,8 @@ def validate(data):
         for strategy in ('inline', 'shared') for name in rows
         for receiver, modes in [('reference', ['reference']), ('native', MODES)] for mode in modes}
     assert seen == wanted
-    assert data['reference_observations'] == 80 and data['native_observations'] == 240
+    total = sum(map(len, cases.values())) * 2
+    assert data['reference_observations'] == total and data['native_observations'] == total * 3
     controls = set()
     for row in data['controls']:
         assert row['id'] == 'opposite-policy' and row['admitted'] and row['detected']
@@ -77,4 +83,4 @@ def validate(data):
         key = (strategy, mode)
         assert key not in controls
         controls.add(key)
-    assert controls == {(s, m) for s in ('inline', 'shared') for m in MODES}
+    assert controls == ({(s, m) for s in ('inline', 'shared') for m in MODES} if suite == 'baseline' else set())

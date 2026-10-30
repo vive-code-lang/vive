@@ -20,13 +20,25 @@ MODES = {'O0': ['-O0'], 'O2': ['-O2'], 'sanitized': [
     '-fno-omit-frame-pointer']}
 
 
-def corpus():
+def corpus(suite='baseline'):
     """Join two preimplementation literal tables, without consulting a compiler."""
     original = json.loads((BASE / 'cases.json').read_text())['cases']
     projection = json.loads((HERE / 'cases.json').read_text())['cases']
     assert len(original) == len(projection) == 20
     assert [c['id'] for c in original] == [c['id'] for c in projection]
     assert len({c['id'] for c in original}) == 20
+    if suite != 'baseline':
+        assert suite == 'malformed-cleanup'
+        indexed = {c['id']: c for c in original}
+        neighbors = json.loads((HERE / 'malformed-cleanup.json').read_text())['cases']
+        assert len(neighbors) == len({c['id'] for c in neighbors}) == 4
+        rows = []
+        for neighbor in neighbors:
+            case = deepcopy(indexed[neighbor['baseline_id']])
+            case.update(id=neighbor['id'], expected=deepcopy(neighbor['expected']))
+            case['provider'].update(neighbor['provider_changes'])
+            rows.append(case)
+        return {policy: deepcopy(rows) for policy in ('keep', 'replace')}
     result = {}
     for policy in ('keep', 'replace'):
         rows = []
@@ -69,6 +81,7 @@ def main():
     p.add_argument('--core-tools-built-from', required=True)
     p.add_argument('--artifacts', type=Path, required=True)
     p.add_argument('--cc', default='clang-18')
+    p.add_argument('--source-suite', choices=('baseline', 'malformed-cleanup'), default='baseline')
     args = p.parse_args()
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -84,6 +97,9 @@ def main():
         reference_observations=0, native_observations=0,
         oracle_freezes=dict(reader='bc8d751', scalar_policies='170ad41e', explicit_sources='a03c7cd6'),
         scope='Ordinary explicit cleanup controls before loop failure expansion; actual CLI/Core and separate scripted Reference/real-file native execution. No new loop admission, OS-fault cleanup, async or token result.')
+    if args.source_suite != 'baseline':
+        data['source_suite'] = args.source_suite
+        data['oracle_freezes']['malformed_cleanup'] = '6f107211'
     def norm(s):
         return str(s).replace(str(out), '$RUNS').replace(str(lake), '$LAKE').replace(str(ROOT), '$VIVE_ROOT')
     def save():
@@ -118,7 +134,7 @@ def main():
     try:
         run('compiler-version', [args.cc, '--version'])
         run('lean-version', [lake, 'env', 'lean', '--version'], cwd=CORE)
-        cases = corpus()
+        cases = corpus(args.source_suite)
         # The future source is still refused by the normal loader, before emission.
         for policy in cases:
             source = out / ('marked-' + policy + '.surface.vive')
@@ -147,6 +163,8 @@ def main():
                     data['reference_observations'] += 1
                     save()
                 for entry in ('run', 'early'):
+                    if not any(c['entry'] == entry for c in rows):
+                        continue
                     directory = out / 'native' / (prefix + '-' + entry)
                     directory.mkdir(parents=True)
                     label = prefix + '-' + entry
@@ -173,6 +191,8 @@ def main():
         # selecting the wrong ordinary error when the two finalizers disagree.
         for strategy in ('inline', 'shared'):
             for mode in MODES:
+                if args.source_suite != 'baseline':
+                    continue
                 selected = [r for r in data['runs'] if r['receiver'] == 'native'
                     and r['strategy'] == strategy and r['mode'] == mode
                     and r['case'] == 'read-and-close-errors']
@@ -183,10 +203,11 @@ def main():
                 assert keep['live'] == replace['live'] == 0
                 data['controls'].append(dict(strategy=strategy, mode=mode,
                     id='opposite-policy', admitted=True, detected=True, keep=keep, replace=replace))
-        assert data['reference_observations'] == 80 and data['native_observations'] == 240
+        total = sum(map(len, cases.values())) * 2
+        assert data['reference_observations'] == total and data['native_observations'] == total * 3
         data['status'] = 'passed'
         save()
-        print('PASS: explicit controls 80 Reference / 240 native observations; normal loops refused')
+        print(f'PASS: explicit {args.source_suite} controls {total} Reference / {total * 3} native observations; normal loops refused')
     except BaseException:
         data['status'] = 'failed'
         save()
