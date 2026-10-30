@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4f7f835dbf4a0ae35bd6e93123349206a6769d3b",
+  "reviewed_commit": "a5015d37abcf50b755526dd22ab87adae4e128f8",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1831,5 +1831,5 @@
       "path": "core/spec/examples/unicode-whitespace.vive"
     }
   ],
-  "review_reason": "Review Unicode whitespace splitting and trim ranges on the published line and heap sources, including all scalar and original range comparisons."
+  "review_reason": "Review the combined checked Unicode and buffered delimiter paths with all public source and fixture records."
 }

@@ -1512,3 +1512,5 @@ Interface review at `4f7f835dbf4a0ae35bd6e93123349206a6769d3b`: Review Unicode w
 Interface review at `bc696ba9d69b2db92b7a757bf9f5e407fcfd7e15`: Review the buffered delimiter scan, the closed original-byte range and actual paired performance while keeping every published API and fixture.
 
 Interface review at `6c65765d717ed9c8aa23f551963a2cf174eb9edc`: Review the checked buffered delimiter mask and measured split traversal while retaining the full public line, heap and Surface records.
+
+Interface review at `a5015d37abcf50b755526dd22ab87adae4e128f8`: Review the combined checked Unicode and buffered delimiter paths with all public source and fixture records.
