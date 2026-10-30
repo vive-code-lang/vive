@@ -54,6 +54,22 @@ def search_cases():
             for first,skip,count in ranges:
                 for target,reverse in product((0, 1, 19, 37, 127, 165, 255, 256, MAX), (0,1)):
                     rows.add((first,skip,count,target,reverse,raw))
+    # Single and repeated hits on both sides of every growing reverse block.
+    # Matching bytes just outside the selected view must remain invisible.
+    for distance in (7, 8, 9, 255, 256, 257, 767, 768, 769, 1791, 1792, 1793,
+                     3839, 3840, 3841, 7935, 7936, 7937):
+        size = 8192
+        last = size - 3
+        pos = last - distance
+        for duplicate in (False, True):
+            raw = bytearray([164]) * size
+            raw[0] = raw[pos] = raw[last + 1] = 165
+            if duplicate:
+                raw[pos - 1] = 165
+            for first, skip, count in [(0, 1, last), (2, 3, last - 4),
+                                       (pos, 1, last - pos), (pos, 0, 1)]:
+                for target, reverse in product((165, 163), (0, 1)):
+                    rows.add((first, skip, count, target, reverse, bytes(raw)))
     return sorted(rows)
 
 
