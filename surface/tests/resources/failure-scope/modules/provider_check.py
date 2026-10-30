@@ -26,7 +26,7 @@ def main():
     retained=retained[:start]+'''proc take_choice in owner:HeldChoice value?:word code?:word ok value err code
   locals stored:word
   unpack owner stored
-  move value stored
+  move stored value
   return ok
 end
 
