@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "852b71c4ad6705c3c98b02cf20666170f4831596",
+  "reviewed_commit": "f2afbac826b82304c5de78ad7e7293d812d802c0",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1775,7 +1775,13 @@
     },
     {
       "path": "core/Vive/Values/Reference/ReleaseProof.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/RustBindings.lean"
+    },
+    {
+      "path": "core/bench/host-results/host.rs"
     }
   ],
-  "review_reason": "Review the EOF-anchored bounded MSB field reader and the generic cached-word Rice prefix scan. Field-width and position refusals, ownership and native/Surface ABI contracts are unchanged. Preserve the original Clang 18 normal-build, cross-target frame and registered-codec timing scopes."
+  "review_reason": "Document opt-in Rust bindings for typed C value results, call-scoped slice inputs and the unsafe boundary for reachable foreign providers. Existing pointer exports and Surface lowering retain their interfaces."
 }
