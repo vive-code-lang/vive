@@ -1428,3 +1428,7 @@ Interface review at `de6ce486fac7b5d4e381658841be66b3995733eb`: Review borrowed 
 Interface review at `e1e4539a9d41f0eee3c0e2a328601c177f545ba6`: Review four borrowed match iterators and their ownership fixtures on the authenticated c6afea87 pair-search source.
 
 Interface review at `223a8bbe594a22df42f7c6bd83dcdfceb3baf008`: VC-005 and VC-008 agree on joined borrows of incoming read-only word spans and compatible byte views. The worker rule, nested backing proof, 499-path library register and 180 fixtures retain their source qualifications. The Surface scalar profile keeps the same interface.
+
+Interface review at `3b3d87e4199e8e8f022f1cb5cc186303d55ff2db`: Add checked borrowed literal splits, their bounded remainder and exact haystack-only results. Retain the existing pattern, input, storage and Surface provider boundaries.
+
+Interface review at `78aaf6bc5906269daeb9a4aded1d2e7b959d4228`: Review the seven borrowed split iterators, exact remaining slices, the Rust 1.88 corpus and segment costs on the published 8406416a match-iterator source.
