@@ -38,8 +38,8 @@ Core's agreed `--snapshot` / `--sources` envelopes. It uses the existing
 declaration executable, refreshes it under the same query lock and carries the
 engine into final rechecks. Missing old-tool flags, invalid/partial envelopes and
 refresh failures never fall back. The default remains interpreted. The Surface
-transport's focused controls pass; actual new-mode qualification awaits Core's
-handoff. See the [next protocol](../../../authoring/provider-edits/COMPILED.md).
+transport and actual new-mode qualification pass at `2ff9ccb2` with matching
+Core tools. See the [complete compiled workflow study](../../../authoring/provider-edits/COMPILED.md).
 
 Read the [frozen contract](CONTRACT.md) for concurrent-writer, compiler-version,
 foreign-code and behavior limits. This is not an atomic filesystem snapshot.
