@@ -49,9 +49,15 @@ become a trusted numeric fact or leak to a caller output on a trap.
   before changing the emitter. Check both call edges and intermediate traps.
 - Run selected retained-owner transitions and helper-loop controls before any
   production switch; ordinary scalar success does not establish resource safety.
-- Let ordinary Core checking reject unbalanced temporary occupancy. Mutation
-  controls must remove a required snapshot, drop, restore or payload guard and
-  fail either admission or the independent behavior oracle.
+- Let ordinary Core checking reject a live output reused where a call requires
+  vacancy. Scalar joins may become `maybeScalar`, and unused scalar locals may
+  remain live at return; this does not relax resource custody. A missing drop
+  must therefore be tested on a repeated call, not just a one-shot branch.
+  Mutation controls remove a required snapshot, loop drop, input restore or
+  payload guard and fail admission or the independent behavior oracle. A guard
+  moved before dropping an otherwise-unused scalar is a deliberately equivalent
+  boundary control, not a promised Core refusal. The emitter still normalizes
+  all these outputs before guards as its stronger internal invariant.
 
 ## Measurement and review
 

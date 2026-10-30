@@ -80,21 +80,28 @@ def main():
             directory=out/strategy;directory.mkdir();source=directory/'baseline.vive'
             run(strategy+'-emit',[sys.executable,HERE/'emit.py',HERE/'program.vive','--provider',provider,
                 '--interface',interface,'--entry','choose','--calls',strategy,'--output',source])
+            loop=directory/'repeat.vive'
+            run(strategy+'-repeat-emit',[sys.executable,HERE/'emit.py',HERE/'program.vive','--provider',provider,
+                '--interface',interface,'--entry','repeat','--calls',strategy,'--output',loop])
             variants={'baseline':source.read_text(),**mutations(source.read_text())}
+            # An unused scalar may remain live at return. The drop is required
+            # on a back edge because the next provider call needs a vacant output.
+            variants['missing-drop']=mutations(loop.read_text())['missing-drop']
             for name,text in variants.items():
                 label=strategy+'-'+name;path=directory/(name+'.vive');path.write_text(text)
-                refused=name in ('missing-drop','missing-restore','early-guard')
+                refused=name in ('missing-drop','missing-restore')
                 run(label+'-admit',[tools/'vive','check',path],code=1 if refused else 0)
                 if refused:
                     diagnostic=report['commands'][-1]['stderr']
-                    assert diagnostic and ('occupancy' in diagnostic.lower() or 'live' in diagnostic.lower()),diagnostic
+                    assert diagnostic and any(word in diagnostic.lower() for word in ('occupancy','live','vacant')),diagnostic
                     report['controls'].append(dict(strategy=strategy,mutation=name,admitted=False,detected=True));save();continue
                 rows=[json.loads(line) for line in run(label+'-reference',[lake,'env','lean','--run',
                     HERE.parent/'results/Reference.lean',path,'surface_export',*inputs]).splitlines()]
                 actual=[dict(**{k:r[k] for k in ('inputs','ok','words')},fault=r['fault'] is not None) for r in rows]
                 assert len(actual)==len(wanted)
                 differences=[i for i,(a,b) in enumerate(zip(actual,wanted)) if a!=b]
-                assert bool(differences)==(name!='baseline'),(label,actual,wanted)
+                wrong=name in ('missing-snapshot','missing-guard')
+                assert bool(differences)==wrong,(label,actual,wanted)
                 c=directory/(name+'.c');c.write_text(run(label+'-export',[tools/'nativeC','export',path,'surface_export','vive_outcome'],emission=True))
                 host=directory/(name+'-host.c');host.write_text(caller(3,2))
                 for mode,flags in {'O0':['-O0'],'O2':['-O2'],'sanitized':['-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all']}.items():
@@ -104,11 +111,11 @@ def main():
                     assert len(native)==len(native_wanted)
                     assert [i for i,(a,b) in enumerate(zip(native,native_wanted)) if a!=b]==differences
                 report['controls'].append(dict(strategy=strategy,mutation=name,admitted=True,
-                    detected=name!='baseline',different_cases=[cases[i]['inputs'] for i in differences]))
+                    detected=wrong,equivalent_control=not wrong,different_cases=[cases[i]['inputs'] for i in differences]))
                 save()
         assert len(report['controls'])==12
         report.update(status='passed',scope='Test-only post-emission mutations; literal expectations remain frozen. Finite evidence, not native refinement.')
-        save();print('PASS: both strategies reject three custody mutations and detect two admitted wrong-code mutations')
+        save();print('PASS: both strategies reject two custody mutations, detect two wrong-code mutations and preserve the early-guard boundary control')
     except BaseException:
         report['status']='failed';save();raise
 
