@@ -55,8 +55,22 @@ done:
   return ok
 end
 
+private proc matching_lane in val mask:word val reverse:word lane?:word ok = lane err =
+  locals bit:word
+  eq reverse 0 -> first last
+first:
+  clz bit mask
+  shr lane bit 3
+  return ok
+last:
+  ctz bit mask
+  shr lane bit 3
+  sub lane 7 lane
+  return ok
+end
+
 private proc group_find_byte in group:slice<word> val repeated:word val reverse:word at?:word ok = at err =
-  locals n:word i:word slot:word cell:ref<word> value:word mask:word bit:word lane:word
+  locals n:word i:word slot:word cell:ref<word> value:word mask:word lane:word
   slice.len n group
   set i 0
 next:
@@ -75,16 +89,7 @@ advance:
   add i i 1
   jump next
 hit:
-  eq reverse 0 -> first last
-first:
-  clz bit mask
-  shr lane bit 3
-  jump found
-last:
-  ctz bit mask
-  shr lane bit 3
-  sub lane 7 lane
-found:
+  call matching_lane mask reverse lane ?
   shl at slot 3
   add at at lane
   return ok
@@ -153,6 +158,51 @@ edge_hit:
   return ok
 held:
   drop middle
+absent:
+  return err
+end
+
+# Match neighboring bytes with two overlapping reads. Their lane masks
+# describe the same candidate starts. The final mask discards padded lanes.
+proc word_byte_window_find_pair in words:slice<word> view:WordByteWindow@words val first:word val second:word val reverse:word at?:word ok = at err =
+  locals size:word positions:word used:word left:word right:word remaining:word width:word start:word next:word x:word y:word a:word b:word mask:word pad:word lane:word
+  lt first 256 else absent
+  lt second 256 else absent
+  call word_byte_window_len words view size ?
+  le 2 size else absent
+  sub positions size 1
+  mul left first 0x0101010101010101
+  mul right second 0x0101010101010101
+  set used 0
+group:
+  sub remaining positions used
+  eq remaining 0 -> absent compare
+compare:
+  select.lt width remaining 8 remaining 8
+  sub start remaining width
+  select.eq start reverse 0 used start
+  add next start 1
+  call word_byte_window_prefix words view start width x ?
+  call word_byte_window_prefix words view next width y ?
+  call equal_lanes x left a ?
+  call equal_lanes y right b ?
+  and mask a b
+  sub pad 8 width
+  shl pad pad 3
+  shr mask mask pad
+  shl mask mask pad
+  drop x
+  drop y
+  drop a
+  drop b
+  eq mask 0 -> advance hit
+advance:
+  add used used width
+  jump group
+hit:
+  call matching_lane mask reverse lane ?
+  add at start lane
+  return ok
 absent:
   return err
 end
