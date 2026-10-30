@@ -1,4 +1,4 @@
-import Vive.Values.IR
+import Vive.Values.IR.Program
 import Vive.ControlFlow
 import Vive.Values.TypeGrowth
 

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1d6f8ec380f377d62ae7027fb1f7ef8f805ec242",
+  "reviewed_commit": "edb56259b1359e4718ef54014b678c5aa67f927f",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1477,5 +1477,5 @@
       "path": "core/bench/utf8-mutate/window_fixture.vive"
     }
   ],
-  "review_reason": "Reviewed logical byte windows anchored to initialized word slices, their narrow and nested bounds, literal string search and owning splits together with the existing quoted u8 table, closed-call and joined-byte rules. The original compiler, library and native evidence remain pinned at their respective sources."
+  "review_reason": "The native export diagnostic at 16505b5 names the input file and explains the storage import and flag alternatives. Instantiation at 9e184e5 imports only the program IR. The reviewed source preserves the typed export admission, published word and byte interfaces, and library behavior. The 491 reviewed files and the Surface scalar profile still apply."
 }
