@@ -109,6 +109,7 @@ structure RenderedExport where
   providers : List (String × List Foreign.Param)
   fpEnvironment : Bool
   header : Option String := none
+  valueSignature : Option Native.HostABI.ValueSignature := none
 
 /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
 def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
@@ -147,7 +148,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     (header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
      sections ++ [wrapper.code]) ++ "\n"
-  return { symbol, code, providers, fpEnvironment, header := wrapper.header }
+  return { symbol, code, providers, fpEnvironment, header := wrapper.header, valueSignature := wrapper.valueSignature }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their
     wrapper internal linkage and qualify all file-scope private identifiers. -/
