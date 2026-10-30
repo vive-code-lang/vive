@@ -35,6 +35,14 @@ file identity, exactly one finalization and no remaining liveness must stay
 identical to each named baseline. This is a new scalar-result policy projection,
 not a replacement for the older Report oracle or a fresh execution result.
 
+The [explicit keep](manual-keep.vive) and [explicit replace](manual-replace.vive)
+controls keep the older retained-reader helper and spell out their result join.
+They use ordinary admitted source, without failure markers or a new checker.
+The [physical observer](observer.c) retains the baseline's real temporary file,
+handle validation, read/close events, finalization count and liveness check;
+only its closed export changes from Report to scalar Result. These files are
+frozen before the loop-expansion implementation and its qualification receiver.
+
 The both-error history distinguishes the policies: read error zero plus cleanup
 error nine returns Err(0) under `keep` and Err(9) under `replace`, with the same
 read/close events. Trap outputs remain unpublished. Acquiring refusal finalizes
