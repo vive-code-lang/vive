@@ -3,7 +3,7 @@ import json
 import re
 from copy import deepcopy
 
-from .controls import HERE, MODES, corpus, reference_expected
+from .controls import MODES, corpus, reference_expected, scope_source
 
 
 def expand(data):
@@ -55,8 +55,9 @@ def validate(data):
     suite = data.get('source_suite', 'baseline')
     freezes = dict(reader='bc8d751', scalar_policies='170ad41e', explicit_sources='a03c7cd6')
     if suite != 'baseline':
-        assert suite == 'malformed-cleanup'
-        freezes['malformed_cleanup'] = '6f107211'
+        assert suite in ('malformed-cleanup', 'wrong-break')
+        if suite == 'malformed-cleanup':
+            freezes['malformed_cleanup'] = '6f107211'
     assert data['oracle_freezes'] == freezes
     commands = {c['label']: c for c in data['commands']}
     assert len(commands) == len(data['commands'])
@@ -127,15 +128,29 @@ def validate(data):
     assert data['reference_observations'] == total and data['native_observations'] == total * 3
     controls = set()
     for row in data['controls']:
-        assert row['id'] == 'opposite-policy' and row['admitted'] and row['detected']
+        assert row['admitted'] and row['detected']
         strategy, mode = row['strategy'], row['mode']
+        if suite == 'wrong-break':
+            assert internal and row['id'] == 'include-value-after-break'
+            policy = row['policy']
+            case = cases[policy]['break-preserves-reader']
+            assert row['intended'] == case['intended']
+            assert row['observed'] == case['expected']
+            assert row['intended']['value'] == 2 and row['observed']['value'] == 5
+            key = (strategy, mode, policy)
+            assert key not in controls
+            controls.add(key)
+            continue
+        assert row['id'] == 'opposite-policy'
         for policy in ('keep', 'replace'):
             actual = json.loads(commands[policy + '-' + strategy + '-' + mode + '-read-and-close-errors']['stdout'])
             assert row[policy] == actual == cases[policy]['read-and-close-errors']['expected']
         key = (strategy, mode)
         assert key not in controls
         controls.add(key)
-    assert controls == ({(s, m) for s in ('inline', 'shared') for m in MODES} if suite == 'baseline' else set())
+    wanted_controls = ({(s, m) for s in ('inline', 'shared') for m in MODES} if suite == 'baseline'
+        else {(s, m, p) for s in ('inline', 'shared') for m in MODES for p in cases} if suite == 'wrong-break' else set())
+    assert controls == wanted_controls
     if internal:
         captured = set()
         for row in data['surface']:
@@ -143,7 +158,7 @@ def validate(data):
             assert label not in captured
             captured.add(label)
             policy = label.split('-', 1)[0]
-            source = (HERE / 'reader.vive.in').read_text().replace('@POLICY@', policy)
+            source = scope_source(policy, suite)
             assert row['source'] == source
             assert row['path'] == '$RUNS/marked-' + policy + '.surface.vive'
             reply = json.loads(commands[label + '-emit']['stdout'])
