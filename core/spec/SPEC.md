@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a8c404ae46c116f86facdfef6f1d09a213e5d60d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8bf7acd7b3bc88f549f2ae08e4c827761fdbc412`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -304,6 +304,8 @@ A private ordinary record may instead declare two scoped-field roles with `paire
 A slot `pos:PairPos@a&b` depends on the exact ordered pair of live shared views. Packing and unpacking associate each named role with its corresponding view, while field operands retain physical declaration order. Movement, calls and returns MUST preserve both view identities and their order. Each view of a paired formal is an incoming shared reference or immutable byte descriptor retained on both ordinary exits. Two distinct live views of the same owner are permitted; equal root types or common backing do not permit substituting one view for another. The view associations occupy no runtime fields.
 
 Closing a paired position releases its owned fields and their disposal duties. An item declared `ref<T>@a|b` may outlive that position while its possible origins remain live. The `|` annotation is an alternative-origin loan, not an ordered pair, and cannot replace `@a&b`; an ordinary reference cannot use `&`. The [paired-position client](../bench/paired-positions/walk.vive) and [substitution controls](../bench/paired-positions/check.py) exercise the distinction. These static dependency rules do not establish foreign lifetime or native-renderer refinement.
+
+A shared ordered map or set iterator reports its exact remaining length across reads from either end. A checked clone copies its position while both iterators borrow the same tree. Returned keys and pairs stay live after either iterator closes while the tree view remains live. A refused clone leaves its original position usable. [Bounded set clone](examples/ordered-iterator-clone.vive)
 
 An ASCII whitespace cursor skips 0x09, 0x0a, 0x0c, 0x0d and 0x20 in both directions. Its items and the three ASCII trim operations return validated subranges of the original string. Vertical tab and non-ASCII whitespace stay in those ranges. [Checked traversal](examples/utf8-ascii-whitespace.vive)
 
@@ -1920,4 +1922,17 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/utf8-mutate/ascii-words-wrong-owner.vive](../bench/utf8-mutate/ascii-words-wrong-owner.vive) |
 | [core/bench/host-results/check.py](../bench/host-results/check.py) |
 | [core/bench/host-results/host.c](../bench/host-results/host.c) |
+| [core/spec/examples/ordered-iterator-clone.vive](examples/ordered-iterator-clone.vive) |
+| [core/bench/btree-iteration/Reference.lean](../bench/btree-iteration/Reference.lean) |
+| [core/bench/btree-iteration/caller.c](../bench/btree-iteration/caller.c) |
+| [core/bench/btree-iteration/check.py](../bench/btree-iteration/check.py) |
+| [core/bench/btree-iteration/cost.rs](../bench/btree-iteration/cost.rs) |
+| [core/bench/btree-iteration/map.vive](../bench/btree-iteration/map.vive) |
+| [core/bench/btree-iteration/set.vive](../bench/btree-iteration/set.vive) |
+| [core/bench/btree-iteration/stock.rs](../bench/btree-iteration/stock.rs) |
+| [core/bench/btree-iteration/trace.h](../bench/btree-iteration/trace.h) |
+| [core/bench/btree-iteration/trace.rs](../bench/btree-iteration/trace.rs) |
+| [core/bench/btree-iteration/profile.py](../bench/btree-iteration/profile.py) |
+| [core/bench/btree-iteration/incompatible-owner.vive](../bench/btree-iteration/incompatible-owner.vive) |
+| [core/bench/btree-iteration/README.md](../bench/btree-iteration/README.md) |
 <!-- sources:end -->

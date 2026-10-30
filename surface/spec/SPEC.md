@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a8c404ae46c116f86facdfef6f1d09a213e5d60d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8bf7acd7b3bc88f549f2ae08e4c827761fdbc412`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1159,6 +1159,8 @@ An imported Core collection can move an occupied run inside an exclusive sparse 
 A Core provider can replace an initialized word, f32 or f64 buffer interval from a shared slice of the same scalar type. The interval must be in bounds and have the same length as the slice. A source borrowed from the destination prevents the required exclusive access. Refusal leaves the destination intact. [Core scalar slice copy](../../core/spec/SPEC.md#scalar-buffer-copy-from)
 
 A Core provider may compare two shared word slices, including overlapping views. Both remain tied to their original owners. This operation uses Core typed storage. The Surface scalar connector has no spelling for passing these views. [Core word-slice equality](../../core/spec/SPEC.md#shared-word-slice-equality)
+
+Core ordered map and set iterators borrow one tree across reads from either end and across a checked clone. A Surface provider that exposes these iterators must retain the tree with every yielded key or pair, even after the iterator closes. [Core bounded set clone](../../core/spec/examples/ordered-iterator-clone.vive)
 
 Core ASCII whitespace iterators and trims return views tied to the original string. A Surface provider that exposes either operation must carry that owner through every returned substring. [Checked Core traversal](../../core/spec/examples/utf8-ascii-whitespace.vive)
 

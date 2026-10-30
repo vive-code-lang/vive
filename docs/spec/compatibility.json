@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 74,
-  "core_reviewed_commit": "a8c404ae46c116f86facdfef6f1d09a213e5d60d",
+  "core_reviewed_commit": "8bf7acd7b3bc88f549f2ae08e4c827761fdbc412",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -3050,6 +3050,29 @@
     {
       "id": "utf8-ascii-word-owner",
       "path": "core/bench/utf8-mutate/ascii-words-wrong-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "ordered-bounded-clone",
+      "path": "core/spec/examples/ordered-iterator-clone.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 45,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "ordered-iterator-root",
+      "path": "core/bench/btree-iteration/incompatible-owner.vive",
       "profile": "storage",
       "kind": "negative",
       "check": "check",
