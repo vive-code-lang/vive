@@ -56,6 +56,13 @@ class ModuleScopeEvidence(unittest.TestCase):
         with self.assertRaises(KeyError):evidence.validate(changed,normal=True)
         with self.assertRaises(AssertionError):evidence.validate(self.data,normal=True)
 
+    def test_normal_policy_controls_require_real_cli_emission(self):
+        data=json.loads((ROOT/'docs/research/results/module-failure-scopes/normal-wrong-policies.json').read_text())
+        evidence.validate_controls(data,normal=True)
+        changed=deepcopy(data)
+        changed['commands']=[c for c in changed['commands'] if not c['label'].endswith('-normal-emit')]
+        with self.assertRaises(KeyError):evidence.validate_controls(changed,normal=True)
+
     def test_actual_root_edit_has_independent_before_and_after_behavior(self):
         data=json.loads((ROOT/'docs/research/results/module-failure-scopes/normal-edit-runtime.json').read_text())
         evidence.validate_edit_runtime(data)
