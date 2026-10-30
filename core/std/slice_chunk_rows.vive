@@ -1,0 +1,118 @@
+import slice_chunks_mut.vive
+
+private record ChunkRowShape width:word count:word
+private record SliceChunkRows<T> anchored slice<T> base:word shape:ChunkRowShape
+
+private proc partition_rows in val n:word val width:word val reverse:word shape?:ChunkRowShape first?:word remainder_at?:word remainder?:word ok = shape first remainder_at remainder err =
+  locals count:word size:word covered:word
+  divmod count remainder n width else zero
+  sub covered n remainder
+  select.eq first reverse 0 0 remainder
+  select.eq remainder_at reverse 0 covered 0
+  set size width
+  pack shape size count
+  return ok
+zero:
+  return err
+end
+
+proc chunk_row_count in shape:ref<ChunkRowShape> n?:word ok = n err =
+  locals count:ref<word>
+  ref.field count shape count
+  ref.word n count
+  drop count
+  return ok
+end
+
+private proc row_offset in shape:ref<ChunkRowShape> val index:word start?:word width?:word ok = start width err =
+  locals count:word size:ref<word>
+  call chunk_row_count shape count ?
+  lt index count else outside
+  ref.field size shape width
+  ref.word width size
+  drop size
+  mul start index width
+  return ok
+outside:
+  return err
+end
+
+private proc shared_rows<T> in data:slice<T> val width:word val reverse:word rows?:SliceChunkRows<T>@data rest?:slice<T>@data ok = rows rest err =
+  locals n:word first:word at:word remainder:word shape:ChunkRowShape
+  slice.len n data
+  call partition_rows n width reverse shape first at remainder ?
+  slice.open rest data at remainder ?
+  pack rows first shape
+  return ok
+end
+
+proc slice_as_chunks<T> in data:slice<T> val width:word rows?:SliceChunkRows<T>@data rest?:slice<T>@data ok = rows rest err =
+  call shared_rows<T> data width 0 rows rest ?
+  return ok
+end
+
+proc slice_as_rchunks<T> in data:slice<T> val width:word rest?:slice<T>@data rows?:SliceChunkRows<T>@data ok = rest rows err =
+  call shared_rows<T> data width 1 rows rest ?
+  return ok
+end
+
+proc slice_chunk_rows_len<T> in data:slice<T> rows:SliceChunkRows<T>@data n?:word ok = n err =
+  locals first:word shape:ChunkRowShape meta:ref<ChunkRowShape>
+  unpack rows first shape
+  ref.local meta shape
+  call chunk_row_count meta n else failed
+  drop meta
+  pack rows first shape
+  return ok
+failed:
+  drop meta
+  pack rows first shape
+  return err
+end
+
+proc slice_chunk_row<T> in data:slice<T> rows:SliceChunkRows<T>@data val index:word row?:slice<T>@data ok = row err =
+  locals first:word start:word width:word shape:ChunkRowShape meta:ref<ChunkRowShape>
+  unpack rows first shape
+  ref.local meta shape
+  call row_offset meta index start width else absent
+  drop meta
+  add start first start
+  pack rows first shape
+  slice.open row data start width ?
+  return ok
+absent:
+  drop meta
+  pack rows first shape
+  return err
+end
+
+# The full rows and the remainder are disjoint children of the input.
+method visit_mut_chunk_rows<P,T> in rows:mutslice<T> remainder:mutslice<T> shape:ChunkRowShape state:P ok = err =
+
+private proc reverse_mut_rows<P,T> in remainder:mutslice<T> rows:mutslice<T> shape:ChunkRowShape state:P ok = err =
+  call visit_mut_chunk_rows<P,T> rows remainder shape state ?
+  return ok
+end
+
+proc slice_as_chunks_mut<P,T> in child:mutslice<T> val width:word state:P ok = err =
+  locals n:word first:word at:word remainder:word shape:ChunkRowShape
+  slice.len n child
+  call partition_rows n width 0 shape first at remainder ?
+  split.call visit_mut_chunk_rows<P,T> child at shape state ?
+  return ok
+end
+
+proc slice_as_rchunks_mut<P,T> in child:mutslice<T> val width:word state:P ok = err =
+  locals n:word first:word at:word remainder:word shape:ChunkRowShape
+  slice.len n child
+  call partition_rows n width 1 shape first at remainder ?
+  split.call reverse_mut_rows<P,T> child remainder shape state ?
+  return ok
+end
+
+proc slice_mut_chunk_row<P,T> in rows:mutslice<T> shape:ref<ChunkRowShape> val index:word state:P ok = err =
+  locals start:word width:word
+  call row_offset shape index start width ?
+  call slice_visit_mut_child_range<P,T> rows start width state ?
+  return ok
+end
