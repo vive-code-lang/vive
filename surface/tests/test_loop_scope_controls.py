@@ -17,6 +17,18 @@ class LoopScopeControls(unittest.TestCase):
     def test_every_frozen_history_has_real_admission_and_execution(self):
         evidence.validate(self.data)
 
+    def test_invalid_errors_trap_even_when_the_policy_would_ignore_them(self):
+        data = json.loads((ROOT / 'docs/research/results/module-failure-loops/malformed-controls.json').read_text())
+        evidence.validate(data)
+        for mutation in ('swallowed-trap', 'double-cleanup'):
+            changed = deepcopy(data)
+            if mutation == 'swallowed-trap':
+                changed['runs'][0]['observed']['ok'] = True
+            else:
+                next(r for r in changed['runs'] if r['receiver'] == 'native')['observed']['finalizations'] = 2
+            with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
+                evidence.validate(changed)
+
     def test_weakened_or_incomplete_control_receipts_refuse(self):
         for mutation in ('run', 'event', 'policy', 'sanitizer', 'emit', 'admission', 'count', 'closed'):
             data = deepcopy(self.data)

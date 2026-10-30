@@ -92,3 +92,9 @@ acquisition error. Code permits only 0..63. Both policies must trap, preserve
 caller output sentinels and retain exact physical settlement; acquisition refusal
 still finalizes nothing. These are later explicit-control holdouts, not part of
 the original twenty reader histories or the 80/240 qualification above.
+
+The explicit sources also pass these holdouts: receiver `05acd334`, unchanged
+Core tools `941e81a7`, **16 Reference / 48 native observations**. The separate
+[complete receipts](../../../../../docs/research/results/module-failure-loops/malformed-controls.json)
+preserve all four traps for both policies/emitters and all native modes. These
+results still exercise explicit cleanup; failure-scope loops remain unimplemented.
