@@ -2,8 +2,17 @@
 #include <cassert>
 #include <cstdint>
 #include <memory>
+#ifdef VIVE_BENCH_BOOST_FLAT
+#include <boost/unordered/unordered_flat_map.hpp>
+#include <boost/unordered/unordered_flat_set.hpp>
+template<class... T> using Map = boost::unordered_flat_map<T...>;
+template<class... T> using Set = boost::unordered_flat_set<T...>;
+#else
 #include <unordered_map>
 #include <unordered_set>
+template<class... T> using Map = std::unordered_map<T...>;
+template<class... T> using Set = std::unordered_set<T...>;
+#endif
 
 using Word = std::uint64_t;
 
@@ -30,7 +39,7 @@ struct Hasher {
 template<bool Collide>
 Word map_history(Word n, Word seed, Word cap, bool reserve) {
     const auto salt = std::make_shared<Salt>(Salt{seed});
-    std::unordered_map<Word, std::unique_ptr<Word>, Hasher<Collide>> map(0, Hasher<Collide>{salt});
+    Map<Word, std::unique_ptr<Word>, Hasher<Collide>> map(0, Hasher<Collide>{salt});
     if (reserve && cap) map.reserve(cap);
     Word h = 7;
     for (Word i = 0; i < n; ++i) {
@@ -48,8 +57,15 @@ Word map_history(Word n, Word seed, Word cap, bool reserve) {
     for (Word i = 0; i < n; ++i) {
         Word key = 31 * i + 7;
         h = h * 33 + *map.at(key);
+#ifdef VIVE_BENCH_BOOST_FLAT
+        auto entry = map.find(key);
+        auto removed = std::move(entry->second);
+        map.erase(entry);
+        h = h * 33 + *removed;
+#else
         auto removed = map.extract(key);
         h = h * 33 + *removed.mapped();
+#endif
     }
     auto hasher = map.hash_function();
     assert(hasher.salt.get() == salt.get());
@@ -59,7 +75,7 @@ Word map_history(Word n, Word seed, Word cap, bool reserve) {
 template<bool Collide>
 Word set_history(Word n, Word seed, Word cap, bool reserve) {
     const auto salt = std::make_shared<Salt>(Salt{seed});
-    std::unordered_set<Word, Hasher<Collide>> set(0, Hasher<Collide>{salt});
+    Set<Word, Hasher<Collide>> set(0, Hasher<Collide>{salt});
     if (reserve && cap) set.reserve(cap);
     Word h = 7;
     for (Word i = 0; i < n; ++i) {
@@ -72,8 +88,15 @@ Word set_history(Word n, Word seed, Word cap, bool reserve) {
     for (Word i = 0; i < n; ++i) {
         Word key = 31 * i + 7;
         h = h * 33 + *set.find(key);
+#ifdef VIVE_BENCH_BOOST_FLAT
+        auto entry = set.find(key);
+        Word removed = *entry;
+        set.erase(entry);
+        h = h * 33 + removed;
+#else
         auto removed = set.extract(key);
         h = h * 33 + removed.value();
+#endif
     }
     auto hasher = set.hash_function();
     assert(hasher.salt.get() == salt.get());

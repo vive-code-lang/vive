@@ -12,6 +12,10 @@ def run(args,data=None):
     return p.stdout
 
 
+def history_cases():
+    return list(itertools.product((0,1,6,7,16,37,129),(17,23,2**64-1),(0,1,7,64),(0,1)))
+
+
 def qualify(out,issuer):
     out.mkdir();src=HERE/'words.vive';tools=issuer/'.lake/build/bin';cc=os.environ['CC'];rust=os.environ['RUSTC']
     version=run([rust,'--version']).strip();assert version.startswith('rustc 1.88.0 ')
@@ -19,7 +23,7 @@ def qualify(out,issuer):
     cxx = os.environ.get('CXX', 'clang++')
     cpp_object = out/'cpp-stock.o'
     run([cxx, '-O3', '-march=x86-64-v3', '-std=c++20', '-c', HERE/'stock.cpp', '-o', cpp_object])
-    cases=list(itertools.product((0,1,6,7,16,37,129),(17,23,2**64-1),(0,1,7,64),(0,1)))
+    cases=history_cases()
     tape=''.join(' '.join(map(str,row))+'\n' for row in cases);(out/'cases.tsv').write_text(tape)
     ref=[];indirect={}
     (out/'checked.stdout').write_text(run([tools/'vive','check',src]))
