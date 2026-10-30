@@ -44,10 +44,15 @@ wide:
   add x x 1000
   return ok
 end
-""" + wrapper("cached", "run_cached", recovery=True))
-    emit("run_cached", "cached")
+""" + wrapper("cached", "run_cached", recovery=True) + wrapper("cached", "strict_cached"))
+    subprocess.run([CORE / ".lake/build/bin/nativeRust", "export-many",
+                    source, "run_cached", build / "cached.rs",
+                    source, "strict_cached", build / "strict.rs"], check=True, cwd=CORE)
+    modules.extend(["mod cached;", "mod strict;"])
     for x, value in ((0, 0), (1, 1), (2, 4), (3, 1003), (7, 99), (MAX, 999)):
         cases.append(f"assert_eq!(cached::evaluate({x}u64), Some({value}u64));")
+        strict = "None" if x == 7 else f"Some({value}u64)"
+        cases.append(f"assert_eq!(strict::evaluate({x}u64), {strict});")
     source.write_text(source.read_text().replace("mul x x x", "mul x x x\n  add x x 254"))
     failed = subprocess.run([CORE / ".lake/build/bin/nativeRust", "export", source, "run_cached"],
                             capture_output=True, text=True, cwd=CORE)

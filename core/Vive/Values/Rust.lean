@@ -428,7 +428,7 @@ private structure Source where
 private def liveUses (blocks : List Block) (live : Array Bool) : List Reference :=
   blocks.zipIdx.flatMap fun (b,i) => if live[i]! then b.uses else []
 
-private def definition (program : Checked) (workers : Workers) (fn : Function) (proc : CheckedProc) : Result Source := do
+private def definition (program : Checked) (tables : PreparedTables) (workers : Workers) (fn : Function) (proc : CheckedProc) : Result Source := do
   let decl := proc.decl
   if decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
   let types ← argumentTypes decl
@@ -513,7 +513,7 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
   let guard := minimum.toList.map fun m =>
     s!"if v{m.source}.len() <= {LoadRuns.maximum m.group.reads}usize" ++ " { return None; }"
   let cached ← decl.tabulate.toList.mapM fun spec => do
-    let rows ← tabulateWords program decl.name spec.count spec.width.bits
+    let rows ← tables.words program decl.name spec
     return lookup ⟨spec.width,rows⟩ "v0" ("v0 = u64::from(value); return " ++ result true ++ ";") ""
   let rootValidation := (validation[0]?).filter (!·.action.total)
   return ⟨String.intercalate "\n" (["#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
@@ -521,14 +521,15 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
     prefixes.toList.map (fun (_,helper,_) => helper) ++ rootValidation.toList.map (recordValidation · fn) ++
     (prefixes[0]?).toList.map Prod.snd ++ [body.code,"}"]),body.uses⟩
 
-def emit (program : Checked) (name : String) : Result String := do
+private def emitUsing (program : Checked) (lower : String → Result Checked) (tables : PreparedTables)
+    (name : String) : Result String := do
   let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"
   let outputs ← root.decl.hostEntryResults
   let header := "#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");"
   unless root.code.any (fun | .step (.call ..) .. => true | _ => false) do
-    return header ++ "\n" ++ (← definition program [] (.entry outputs) root).code
+    return header ++ "\n" ++ (← definition program tables [] (.entry outputs) root).code
   let _ ← argumentTypes root.decl
-  let program ← lowerKeys program name
+  let program ← lower name
   let scannedTables := program.procs.flatMap fun p =>
     p.code.toList.zipIdx.filterMap fun (_,pc) => (TableScans.find? p pc).map (·.accessor)
   let mut pending := program.procs
@@ -541,7 +542,7 @@ def emit (program : Checked) (name : String) : Result String := do
     if ready.isEmpty then throw "borrowed Rust export needs acyclic procedure calls"
     for proc in ready do
       if proc.decl.name == name then
-        sections := (.worker name,← definition program workers (.entry outputs) proc) :: sections
+        sections := (.worker name,← definition program tables workers (.entry outputs) proc) :: sections
       else
         let writebacks := proc.decl.args.zipIdx.filterMap fun (_,i) =>
           if ScalarInputs.retainsFormal program proc i then none else some i
@@ -552,7 +553,7 @@ def emit (program : Checked) (name : String) : Result String := do
           sections := (.table symbol,⟨staticTable symbol table,[]⟩) :: sections
         let worker := { decl := proc.decl, symbol := s!"vive_worker_{workers.length}",
                         writebacks, octets := octets.map Prod.fst : Worker }
-        sections := (.worker proc.decl.name,← definition program workers (.worker worker) proc) :: sections
+        sections := (.worker proc.decl.name,← definition program tables workers (.worker worker) proc) :: sections
         workers := worker :: workers
     pending := rest
   -- Definitions were lowered callee first. In reverse order, each surviving
@@ -564,5 +565,15 @@ def emit (program : Checked) (name : String) : Result String := do
       used := source.uses ++ used
       code := source.code :: code
   return String.intercalate "\n" (header :: code)
+
+def emit (program : Checked) (name : String) : Result String :=
+  emitUsing program (lowerKeys program ·) .empty name
+
+/-- Each source group checks its declarations once. Independently emitted
+    roots can share the source's lazy, name-independent table results. -/
+def prepare (p : Program) (multipleEntries : Bool) : Result (String → Result String) := do
+  let (source, lower, tables) ← withSourceLowering p (fun source lower =>
+    (source, lower, if multipleEntries then PreparedTables.ofSource source lower else .empty)) multipleEntries
+  return emitUsing source lower tables
 
 end Vive.Values.Rust
