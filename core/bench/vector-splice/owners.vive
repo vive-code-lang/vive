@@ -1,0 +1,137 @@
+import ../../std/vector_splice.vive
+
+resource Cell payload:owner
+
+private proc write_event in out:mutbytes pos:word val kind:word val value:word ok = err =
+  locals code:word at:word
+  shl code kind 16
+  or code code value
+  shl at pos 3
+  bytes.write out at u64le code ?
+  add pos pos 1
+  return ok
+end
+
+private proc settle in vec:Vector<Cell> ok - err -
+  locals item:Cell box:owner
+next:
+  buffer.take vec item else empty
+  unpack item box
+  drop box
+  jump next
+empty:
+  buffer.release_empty vec -> done next
+done:
+  return ok
+end
+
+private proc fill in val n:word val base:word vec?:Vector<Cell> ok vec err -
+  locals i:word tag:word item:Cell box:owner
+  buffer.init vec n ?
+  set i 0
+next:
+  lt i n else ready
+  add tag base i
+  owner.from box tag else failed
+  pack item box
+  buffer.put vec item else unplaced
+  add i i 1
+  jump next
+ready:
+  return ok
+unplaced:
+  unpack item box
+  drop box
+failed:
+  call settle vec -> refused refused
+refused:
+  return err
+end
+
+private proc report_cell in item:Cell out:mutbytes pos:word val kind:word ok out pos err out pos
+  locals box:owner tag:word
+  unpack item box
+  owner.load tag box 0 else failed
+  drop box
+  call write_event out pos kind tag ?
+  return ok
+failed:
+  drop box
+  return err
+end
+
+private proc report_vector in vec:Vector<Cell> out:mutbytes pos:word val kind:word ok out pos err out pos
+  locals item:Cell
+next:
+  buffer.take vec item else empty
+  call report_cell item out pos kind else failed
+  jump next
+empty:
+  buffer.release_empty vec -> done failed
+failed:
+  call settle vec -> refused refused
+refused:
+  return err
+done:
+  return ok
+end
+
+# The first two input vectors have distinct heap owners. If growth refuses,
+# both vectors remain observable. A partial caller must settle the unread cells.
+proc splice_case in out:mutbytes n:word m:word first:word stop:word tape:word result?:word ok = result err =
+  locals vec:Vector<Cell> replacements:Vector<Cell> splice:VectorSplice<Cell> loan:ref<VectorSplice<Cell>> left:word side:word pos:word item:Cell
+  set pos 0
+  call fill n 1 vec ?
+  call fill m 101 replacements else bad_vec
+  call vector_splice<Cell> vec first stop replacements splice else refused
+visit:
+  and side tape 3
+  eq side 0 -> finish next
+next:
+  shr tape tape 2
+  eq side 1 -> front back
+front:
+  call vector_splice_next<Cell> splice item -> yielded finish
+back:
+  call vector_splice_next_back<Cell> splice item else finish
+yielded:
+  call report_cell item out pos 1 else bad_splice
+  jump visit
+finish:
+  ref.local loan splice
+  call vector_splice_len<Cell> loan left else bad_loan
+  drop loan
+  call write_event out pos 2 left else bad_splice
+  call vector_splice_finish_empty<Cell> splice vec -> installed remaining
+remaining:
+  call vector_splice_next<Cell> splice item else emptied
+  call report_cell item out pos 5 else bad_splice
+  jump remaining
+emptied:
+  call vector_splice_finish_empty<Cell> splice vec -> installed bad_splice
+installed:
+  call report_vector vec out pos 4 ?
+  jump done
+refused:
+  call write_event out pos 3 0 else bad_both
+  call report_vector vec out pos 4 else bad_replacements
+  call report_vector replacements out pos 6 ?
+done:
+  set result pos
+  return ok
+bad_loan:
+  drop loan
+bad_splice:
+  call vector_splice_next<Cell> splice item else bad_empty
+  call report_cell item out pos 5 -> bad_splice bad_splice
+bad_empty:
+  call vector_splice_finish_empty<Cell> splice vec -> bad_vec bad_empty
+bad_both:
+  call settle replacements -> bad_vec bad_vec
+bad_vec:
+  call settle vec -> failed failed
+bad_replacements:
+  call settle replacements -> failed failed
+failed:
+  return err
+end
