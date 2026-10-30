@@ -135,7 +135,7 @@ backed:
   ref.field storage table storage
   buffer.capacity cap storage
   drop storage
-  divmod n unused cap size else impossible
+  divmod n unused cap size ?
   return ok
 zero:
   set n 18446744073709551615
@@ -143,8 +143,6 @@ zero:
 held:
   drop width
   return err
-impossible:
-  fault
 end
 
 # Once there is a nonempty backing, ordinary geometric growth preserves the
