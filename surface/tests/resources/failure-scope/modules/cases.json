@@ -1,0 +1,16 @@
+{
+  "status": "frozen-before-implementation",
+  "profile": "internal-private-module-failure-scopes",
+  "gate": "experimental_module_failure_scopes",
+  "normal_imported_markers": "refuse S_SCOPE",
+  "old_experimental_flag": "retains standalone scope",
+  "policies": ["replace", "keep"],
+  "histories": {"replace": 35, "keep": 14},
+  "subjects": ["module-inline", "module-shared", "manual-core"],
+  "expected_reference_observations": 147,
+  "expected_native_observations": 441,
+  "positive": ["imported-closed-wrapper", "root-markers-with-pure-import", "same-spelled-finalizers", "authored-generated-name-collision", "prospective-root-override"],
+  "negative": ["normal-imported-marker", "old-flag-imported-marker", "public-owner-contract", "private-member-access", "cross-module-nominal-mismatch", "refusal-retains-finalized-owner", "incoming-owner-marked-function", "mixed-policy-function", "unused-invalid-marker", "source-drift", "equal-byte-import-retarget", "source-budget", "expansion-budget"],
+  "independent_oracles": ["surface/tests/resources/stored-choice/lossless/cases.json", "surface/tests/resources/failure-scope/keep-cases.json", "surface/tests/resources/failure-scope/finalizer-error-cases.json"],
+  "limits": "No public admission, new Core instruction/ABI, provider behavior freshness, native proof, async cleanup or token gate."
+}
