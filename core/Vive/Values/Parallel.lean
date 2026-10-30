@@ -129,6 +129,11 @@ theorem required_actual_mobile (accepted : collectMobile rs (calledDemands label
   apply collected_mobile accepted (label := label)
   exact List.mem_filterMap.mpr ⟨(param,t), arg, by simp [List.contains_iff_mem, used]⟩
 
+/-- A scalar cell has no mutable interior or custody to transfer through a shared view. -/
+private def joinedBorrow : Ty → Bool
+  | .ref element | .slice element => element.isScalar
+  | t => t.isHostView
+
 private def node (p : Checked) (excluded : CallRestrictions) (q : CheckedProc) : Result DemandNode := do
   let mut direct := []
   if q.decl.foreignMode == .transport then
@@ -142,8 +147,8 @@ private def node (p : Checked) (excluded : CallRestrictions) (q : CheckedProc) :
       (checkWorker p excluded arm).mapError fun message => s!"{location}: {message}"
       for i in arm.slots do
         let some a := q.decl.slots[i]? | throw "parallel slot outside caller frame"
-        -- Incoming host views borrow the enclosing frame until both workers join.
-        if i < q.decl.args.length && a.live && a.ty.isHostView then continue
+        -- Only incoming views borrow the enclosing frame until both workers join.
+        if i < q.decl.args.length && a.live && joinedBorrow a.ty then continue
         direct := direct ++ (← needs p.records s!"{location}: parallel slot '{a.name}' of type" a.ty)
   let mut calls := []
   for (ins,pc) in ← q.reachable do
