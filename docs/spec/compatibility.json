@@ -2768,6 +2768,19 @@
       "expected_result": 1499996622
     },
     {
+      "id": "mutable-chunk-resident-edit",
+      "path": "core/spec/examples/storage-chunk-resident-edit.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "run": true,
+      "expected_result": 14288674424
+    },
+    {
       "id": "mutable-bound-root",
       "path": "core/bench/slice-chunks/mutable/forged-root.vive",
       "profile": "storage",
