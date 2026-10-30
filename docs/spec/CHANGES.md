@@ -1424,3 +1424,5 @@ Interface review at `9ec87d7dd8e99e93768309dd0179b0dc7e55f71e`: The proof of win
 Interface review at `b59974c6392592d3868943af4e39ca088f76ae72`: Review adjacent byte searches, overlapping immutable word spans, matched instruction counts and kernel-checked library proofs.
 
 Interface review at `de6ce486fac7b5d4e381658841be66b3995733eb`: Review borrowed forward and reverse literal matches, ordered cursor loans, haystack-only results and the four Rust iterator entries.
+
+Interface review at `9bba68101e5e7877ac89b79e5ad006725e64b80c`: Add checked borrowed literal splits, their bounded remainder and exact haystack-only results. Retain the existing pattern, input, storage and Surface provider boundaries.

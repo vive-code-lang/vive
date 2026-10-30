@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b59974c6392592d3868943af4e39ca088f76ae72",
+  "reviewed_commit": "9bba68101e5e7877ac89b79e5ad006725e64b80c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1522,5 +1522,5 @@
       "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
     }
   ],
-  "review_reason": "Review adjacent byte searches, overlapping immutable word spans, matched instruction counts and kernel-checked library proofs."
+  "review_reason": "Add checked borrowed literal splits, their bounded remainder and exact haystack-only results. Retain the existing pattern, input, storage and Surface provider boundaries."
 }
