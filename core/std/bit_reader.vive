@@ -121,18 +121,14 @@ proc bits_read_bounded in src:bytes pos:word limit:word width:word value?:word o
   return ok
 end
 
-# A signed field is sign-extended to a word. Zero bits produce zero.
+# Move the field's sign bit to bit 63 and shift it back arithmetically.
+# A successful zero-width read already has value zero.
 proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
-  locals raw:word bit:word sign:word
+  locals raw:word shift:word
   call bits_read src pos width raw else failed
-  eq width 0 -> done extend
-extend:
-  sub bit width 1
-  shl sign 1 bit
-  xor raw raw sign
-  sub raw raw sign
-done:
-  set value raw
+  sub shift 64 width
+  shl raw raw shift
+  sar value raw shift 64
   return ok
 failed:
   return err
