@@ -39,11 +39,25 @@ The [provider-bound edit experiment](tests/editing/provider-snapshot/README.md)
 now passes eight real Core source-closure controls and 48 Reference/144 native
 before/after observations. Private body changes, unused imports and retargeted
 dependencies invalidate stale edits even with identical public declarations.
-The internal writer reuses the existing single-file atomic publication; normal
-CLI admission is unchanged. Next measure complete edit requests, context and
-provider validation costs, then add independent imported-source/concurrency and
-physical-resource holdouts before considering a public tool. No source identity
+The internal writer reuses the existing single-file atomic publication.
+The provider-bound editor is now qualified through the normal command and paired
+tooling note, including imported-source/concurrency and physical-file holdouts.
+The [complete warm workflow](authoring/provider-edits/COMPILED.md#qualified-warm-result)
+is about 2.40× faster with explicit compiled queries; interpreted/full checked
+defaults remain. Same-snapshot selected context stays internal/default off:
+its first [complete disclosure screen](authoring/provider-edits/CONTEXT.md#first-screen-keep-the-public-format-unchanged)
+costs about 5% more. No source identity
 can substitute for behavior tests or make unrelated writers transactional.
+
+Next extend reusable private resource modules with an isolated failure-scope
+experiment. Canonical linking must precede expansion, with defining-module
+finalizers, closed nominal contracts, all authored-name collision checks and
+ordinary custody rechecking preserved. Use a separate internal gate; normal
+imported marker bodies stay refused. Freeze and execute both cleanup policies,
+private/unused dependency changes, same-spelled resources/finalizers in separate
+modules, modeled traps and retained-refusal providers before proposing public
+admission. This extends S2 coverage; it is not a new Core instruction or a token
+claim. Broader resource, concurrency and host profiles remain separate.
 
 Next attack those total costs with matched closed-interface retrieval and one
 small interval-fact translation pilot. Preserve foreign/output guards and use

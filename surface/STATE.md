@@ -20,69 +20,62 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Qualified command awaiting paired publication
+## Current checkpoint
 
-`./surface/vive edit inspect|apply` now routes to the canonical checked editor.
-Without a provider it retains the scalar revision; explicit `--core-library`,
-`--lake` and `--core-query` select the provider-bound profile. Defaults remain
-interpreted/full checked; no public source-only-recheck option. Core received
-source `90e210ad`, its exact authored history bundle and the editor paragraph.
-The new route is locally qualified, with publication awaiting Core's paired note.
+The provider-bound `./surface/vive edit inspect|apply` route is published with
+Core's paired tooling note `f6b89aea` and dispatch repair `12f27b27`.
+Reconciliation `47a51365` restores the exact compiled-cost records, receivers,
+atlas registration and tests omitted by the incoming merge. Both original
+histories and attribution are preserved. Core/spec/lock paths remain Core-owned.
 
-All 789 unit tests pass. The actual subprocess corpus now passes 14 cases,
-including semantic-error inspection/repair, old-scope revisions, provider changes,
-argument/source refusal and failed-refresh/envelope tool errors. Accepted edits
-through the real CLI pass 48 Reference/144 native pure observations and
-72 Reference/216 native physical observations with 144 real opens/closes.
-Records: `docs/research/results/provider-bound-edits/public-cli/`. Frozen
-expectations remain in `tests/editing/provider-snapshot/PUBLIC.md`; no runtime
-oracle changed. Source-only revisions cannot authorize the provider profile.
+At reconciled source `5f343b57`, all **799 units**, the **14 actual public-command
+controls** and paired-spec checks pass (607 reviewed sources). The alternate
+`--entry main edit ...` spelling now refuses before compilation. A response
+failure after replacement can leave an applied edit: inspect before retrying.
+Read [the editor guide](EDITING.md) and retain the scalar/provider revision
+separation, interpreted/full-checked defaults and Core/native admission boundary.
 
-Core's exact named-library patch is applied at `08b2ff6c`; combined fresh
-`declarations vive nativeC` build passes. Canonical graph release29a40011 and
-AV1 carrye169 are preserved. Core owns shared spec/lock files and the tooling note;
-preserve VC-012 and the later library VC-005 revision. Finish docs/readers, merge
-the paired note, publish and continue selected-context work. Do not restart the
-stopped paid authoring cohort.
+The accepted-edit runtime receipts retain source `90e210ad`: 48 Reference/144
+native pure observations and 72 Reference/216 native physical observations,
+including 144 real opens/closes. The later command replay is in
+`docs/research/results/provider-bound-edits/public-cli/reconciled-controls.json`;
+it does not relabel those historical runtime runs.
 
-## Active public-editor review
+## Continue with reusable resource modules
 
-The [compiled snapshot workflow](authoring/provider-edits/COMPILED.md#qualified-warm-result)
-is qualified at `a7983413` with `2ff9ccb2` Core tools. All 44 balanced samples
-pass identical Core/maps/C/object bytes, actual replies and disclosed context.
-Complete warm medians are 2,227→928 ms Ticket and 2,229→930 ms File: about 2.40×
-faster. Interpreted/full checked defaults stay. The existing developer executable
-adds 34,040 bytes; prior cold/disk evidence remains at its historical pins.
-No minimum whole-agent or application deployment gate is claimed.
+Next freeze an internal module failure-scope profile and its independent tests.
+Use a **separate opt-in flag**: preserve the existing experimental standalone
+flag and all normal imported-marker refusals. Reuse canonical module linking,
+the existing scope expansion and a final ordinary custody recheck. Preserve
+private finalizers, nominal identities, both cleanup policies, authored spans,
+name hygiene, source budgets and stale-graph refusals. Core instructions/ABI and
+public grammar remain unchanged. Full-flow qualification precedes admission.
+Do not restart the stopped paid authoring cohort.
 
-The compiled route passes eight source controls, nine transaction controls,
-six exact peer cases, 48 Reference/144 native pure-owner observations and
-72 Reference/216 native physical-file observations with 144 real opens/closes.
-All 777 units and 53 focused transport tests passed before later byte-budget/
-evidence tests, which pass separately. The lexer already rejects oversized
-complete UTF-8 source with `S_LIMIT`; new controls retain that existing behavior.
-The optional Opus consultation timed out and supplies no review evidence.
+The same-snapshot context implementation `20e095d8` stays internal/default off.
+Its four actual inspections at `3093ac22` pass the frozen descriptor examples,
+but total disclosed tokens rise about **5.0% / 5.2%**. Two small cases improve;
+two lose. Selected signatures omit behavior and are not a replacement for source.
+The [decision and exact exchanges](authoring/provider-edits/CONTEXT.md#first-screen-keep-the-public-format-unchanged)
+retain all losses; no public format or minimum whole-agent result is selected.
 
-Nested Surface guides now register in the local atlas. Static checks pass
-375 HTML pages and 65,826 links; 16 focused Chromium light/dark/mobile/desktop
-layouts, images, overflow, keyboard and menu checks pass. These are selected
-reader checks, not complete WCAG or Safari verification. The site needs another
-build after subsequent authored documentation changes; never delete it during
-browser checks.
+The [compiled snapshot study](authoring/provider-edits/COMPILED.md#qualified-warm-result)
+retains its `a7983413` source / `2ff9ccb2` tool pins: 44 balanced samples,
+about 2.40× lower complete warm latency, identical artifacts/replies/context,
+and 34,040 extra bytes in the existing developer executable. Cold-build/disk
+and no-deployment-win limits remain. Core's exact named-library fix `08b2ff6c`
+and canonical release `29a40011` preserve fresh combined builds.
 
-Core's generated Rust-companion host refactor is merged/rebuilt at `7e4c1843`.
-Its 20 retained admissions and 14 C exports match byte for byte; prior native
-runtime/timing receipts retain their original bases. Core owns canonical
-snapshot-mode publication and the reproduced duplicate Projection build/write
-race. Completed targeted rebuilds pass; no failed refresh reuses old metadata.
+The atlas registration repair is retained. The latest selected reader run passed
+20 Chromium theme/viewport layouts. Static checks pass 377 pages / 66,180 links.
+Never delete the site during browser checks. No complete WCAG or Safari audit is
+claimed. Preserve native/tool evidence at its recorded source, and continue
+after each focused checkpoint.
 
-Next execute [the frozen public-route proposal](tests/editing/provider-snapshot/PUBLIC.md):
-explicit provider/library/engine options, old scalar compatibility, strict error
-categories and real CLI→Surface→Core→native controls. Shared spec/lock paths stay
-with Core until its note-slot handoff. Implement behind an unpublished route
-while coordinating. Selected context is a separate follow-up using the existing
-checker, not a flow-sensitive effect summary. Continue after publishing each
-focused tested checkpoint.
+## Historical qualification notes
+
+The following sections retain earlier experiment states and source pins. Use
+the current checkpoint and `PROGRESS.json.active_work` for the next action.
 
 ## Active provider-bound edit experiment
 

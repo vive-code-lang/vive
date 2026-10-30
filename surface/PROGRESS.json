@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "provider-edit-cli-qualified-paired-note-pending",
-    "summary": "Actual Root provider-edit command implemented43f37d1b. All789 units pass;14 actual command controls include semantic repair; accepted CLI edits pass48 Reference/144 native pure and72 Reference/216 native physical observations with144 opens/closes. Source90e210ad and exact history bundle delivered to Core for paired tooling note; no new public route pushed before that note. Named-library fix applied08b2ff6c and combined build passes. Current upstream through e169 preserved.",
+    "status": "provider-editor-published-module-failure-scopes-next",
+    "summary": "Paired editor note f6b89aea and dispatch repair12f27b27 preserved; reconciliation47a51365 restores omitted qualified files. Reconciled5f343b57 passes799 units,14 actual command controls and paired checks607 sources. Optional same-snapshot context remains internal/default off: four actual inspections cost5.0/5.2 percent more disclosed tokens. Next freeze and implement a separate internal module failure-scope profile; normal imported markers stay closed.",
     "paths": [
       "surface/tools/provider_snapshot.py",
       "surface/tools/provider_snapshot.lean",
@@ -308,13 +308,14 @@
       "surface/tools/edit_command.py",
       "surface/tests/test_edit_command.py",
       "surface/tests/editing/provider-snapshot/public_command.py",
-      "surface/EDITING.md"
+      "surface/EDITING.md",
+      "surface/tests/resources/failure-scope/modules/"
     ],
     "next": [
-      "Preserve Core paired tooling note and canonical original commits, review/generated-spec checks, and publish the qualified CLI with its retained evidence.",
-      "Update EDITING/STATE and rebuild/check the local atlas, including new command/cost pages; do not delete site during browser checks.",
-      "Then prototype complete selected context on the same checked provider snapshot, preserving omitted behavior and trust fields; measure actual whole-task context/repair costs before public selection.",
-      "Keep interpreted/full checked defaults, original scalar revision/status behavior, native-admission boundary and whole-agent minimum gate intact."
+      "Publish the reconciled source/evidence checkpoint and retain the mandatory board receipt; continue after publication.",
+      "Freeze private-module failure-scope examples and independent privacy, nominal, finalizer, hygiene, freshness and both-policy controls before code.",
+      "Use a separate internal module flag and the existing canonical linker/expander/custody checker; qualify actual Surface-to-Core-to-native behavior before admission.",
+      "Keep interpreted/full checked editor defaults, source/provider revision separation, whole-agent minimum gate and all resource profiles including SSH intact."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -328,11 +329,11 @@
       "chromium_layouts": 16,
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
-      "atlas_html_pages": 375,
-      "atlas_local_links": 65826,
+      "atlas_html_pages": 377,
+      "atlas_local_links": 66180,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
-      "focused_chromium_layouts": 16
+      "focused_chromium_layouts": 20
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -1417,8 +1418,34 @@
       "physical_opens": 144,
       "physical_closes": 144,
       "core_tools": "08b2ff6c",
-      "paired_note": "Core integrating from qualified source and supplied paragraph; no local shared-spec edits",
-      "published": false
+      "paired_note": "f6b89aea",
+      "published": true,
+      "dispatch_repair": "12f27b27",
+      "reconciliation": "47a51365",
+      "reconciled_source": "5f343b57",
+      "reconciled_units": 799,
+      "reconciled_commands": 14,
+      "reconciled_record": "docs/research/results/provider-bound-edits/public-cli/reconciled-controls.json"
+    },
+    "selected_context": {
+      "implementation": "20e095d8",
+      "source": "3093ac2214edc78b1cf05d38ab8ff8b072f708fc",
+      "report": "docs/research/results/provider-bound-edits/selected-context.json",
+      "status": "negative-aggregate-internal-default-off",
+      "cases": 4,
+      "full_disclosure": [
+        2930,
+        2936
+      ],
+      "selected_with_full_provider": [
+        3076,
+        3089
+      ],
+      "tokenizers": [
+        "cl100k_base",
+        "o200k_base"
+      ],
+      "whole_agent_gate": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
