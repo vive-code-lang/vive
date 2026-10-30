@@ -408,28 +408,52 @@ held:
   return err
 end
 
+# Preserve the previous source word between steps. Each new word finishes
+# the preceding eight-byte window.
+private proc next_shifted in src:slice<word> val index:word val shift:word val right:word carry:word item?:word ok = item err =
+  locals cell:ref<word> next:word part:word
+  slice.get cell src index ?
+  ref.word next cell
+  drop cell
+  shl item carry shift
+  shr part next right
+  or item item part
+  set carry next
+  return ok
+end
+
 private proc copy_shifted in data:buffer<word> src:ref<buffer<word>> val to:word val from:word val words:word val offset:word ok = err =
-  locals shift:word right:word carry:word next:word read:word write:word left:word wire:word part:word
+  locals shift:word right:word live:word existing:word count:word view:slice<word> carry:word index:word write:word item:word
+  buffer.len live data
+  sub existing live to
+  select.lt existing existing words existing words
+  add count words 1
+  slice.open view src from count ?
+  call read_word src from carry else held
   shl shift offset 3
   sub right 64 shift
-  call read_word src from carry ?
-  set read from
+  set index 0
   set write to
-  set left words
-next_word:
-  add read read 1
-  call read_word src read next ?
-  shl wire carry shift
-  shr part next right
-  or wire wire part
-  call store_word data write wire ?
-  set carry next
-  drop next
+replace:
+  lt index existing else append
+  add index index 1
+  call next_shifted view index shift right carry item else held
+  buffer.exchange data write item else held
+  drop item
   add write write 1
-  sub left left 1
-  eq left 0 -> done next_word
+  jump replace
+append:
+  lt index words else done
+  add index index 1
+  call next_shifted view index shift right carry item else held
+  buffer.put data item else held
+  jump append
 done:
+  drop view
   return ok
+held:
+  drop view
+  return err
 end
 
 proc byte_vector_extend_range in vec:ByteVector source:ref<ByteVector> val start:word val count:word ok = err =
