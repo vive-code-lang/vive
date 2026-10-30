@@ -176,3 +176,21 @@ publish:
   set reason code
   return ok
 end
+
+# Finding key transfers control to a second comparison, including when that
+# comparison advances on the same byte. The false equality edge is the search.
+proc search_then_test in data:bytes start:word stop:word key:word cap:word result?:word ok = result err =
+  locals pos:word value:word
+  set pos start
+head: lt pos stop else done
+  bytes.load value data pos else short
+  eq value key -> compare advance
+compare: lt value cap -> advance hit
+advance: add pos pos 1
+  jump head
+hit: set result pos
+  return ok
+done: set result stop
+  return ok
+short: return err
+end

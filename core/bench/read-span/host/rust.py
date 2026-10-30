@@ -11,7 +11,7 @@ with TemporaryDirectory() as tmp:
                "recover": CORE / "bench/optimizer/entry-spans/frames.vive",
                "partial_words": HERE / "calls.vive",
                "observe": CORE / "bench/optimizer/strip-loops/prefix.vive"}
-    for entry in ("gather", "mixed_fields", "redirected", "recovered_prefix", "before_short", "guarded_fields", "side_entry", "byte_prefix"):
+    for entry in ("gather", "mixed_fields", "redirected", "recovered_prefix", "before_short", "guarded_fields", "side_entry", "byte_prefix", "search_then_test"):
         sources[entry] = HERE / "calls.vive"
     for entry, source in sources.items():
         with (run / f"{entry}.rs").open("w") as stream:
@@ -30,6 +30,7 @@ mod before_short;
 mod guarded_fields;
 mod side_entry;
 mod byte_prefix;
+mod search_then_test;
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("short-loop") {
         println!("entered");
@@ -44,6 +45,11 @@ fn main() {
         assert_eq!(byte_prefix::evaluate(&input,start,stop,bound),Some(want));
     }
     assert_eq!(byte_prefix::evaluate(&[255,17,192],0,3,128),Some((2,192,1)));
+    let mut search = [5; 97];
+    search[34] = 13;
+    assert_eq!(search_then_test::evaluate(&search, 0, 97, 13, 10), Some(34));
+    assert_eq!(search_then_test::evaluate(&search, 0, 97, 13, 14), Some(97));
+    assert_eq!(search_then_test::evaluate(&search[..34], 0, 97, 13, 10), None);
     let mut delimited = [5;97];
     delimited[34] = 13;
     assert_eq!(byte_prefix::evaluate(&delimited,0,97,128),Some((34,13,3)));
