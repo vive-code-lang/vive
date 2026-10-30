@@ -1,4 +1,4 @@
-import Vive.Values.Check.CallAccess
+import Vive.Values.Native.CallOperands
 import Vive.Values.Parallel
 import Vive.Values.Native.Operands
 import Vive.Values.Native.Target
@@ -19,19 +19,11 @@ namespace Native
 
 open Target (clangX86Speed)
 
-def lookupProc (p : Checked) (name : String) : Result CheckedProc := do
-  let some proc := p.procs.find? (·.decl.name == name) | throw ("unknown value procedure: " ++ name)
-  return proc
-
 def Emitter.byteFits (e : Emitter) (pc view : Nat) (index : Arg) (width : Nat) :=
   match index with
   | .lit i => e.fixedBytes.admits pc view (i.toNat+width)
   | .reg i => e.fixedBytes.admitsIndex pc view i width || e.remaining.admits pc view index width ||
       e.fixedGroups.any (·.admits pc view i width)
-
-def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
-  let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
-  return s.ty
 
 /-- A C string has static storage duration. Three octal digits per byte
     keep arbitrary data independent of source encoding and adjacent digits. -/
@@ -138,18 +130,6 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
 
 private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
   procName e.layout.namePrefix e.names e.proc.decl.name ++ "_joined_" ++ toString pc
-
-private def readOnlyBytes (parent : String) : String :=
-  "(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }"
-
-private def Emitter.joinActuals (e : Emitter) (p : Checked) (arm : Parallel.Arm) : Result (List String) := do
-  let callee ← lookupProc p arm.name
-  let values := e.inputsByName[arm.name]?.getD []
-  (arm.slots.zip callee.decl.args).zipIdx.mapM fun ((i, formal), j) => do
-    let parent := e.place i
-    if (← e.typeAt i).reborrowsAs formal.ty then
-      return (if values.contains j then "" else "&") ++ readOnlyBytes parent
-    return if values.contains j then parent else "&(" ++ parent ++ ")"
 
 def Emitter.joinTrampoline (e : Emitter) (p : Checked) (s : Parallel.Site) : Result String := do
   let name := e.joinName s.gate
@@ -486,31 +466,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args windows =>
     let callee ← lookupProc p name
-    let valueInputs := e.inputsByName[name]?.getD []
-    let mut actuals : Array String := #[]
-    let mut guards : Array String := #[]
-    for ((i, formal), pos) in (args.zip callee.decl.args).zipIdx do
-      let parent := r i
-      let address := if valueInputs.contains pos then "" else "&"
-      if let some w := windows.find? (·.position == pos) then
-        let start := a w.start
-        let count := a w.count
-        if w.needsBounds args windows then
-          let test := match w.start, w.count with
-            | .lit 0, _ => s!"{count} > {parent}.len"
-            | .reg _, .lit _ => s!"{parent}.len < {count} || {start} > {parent}.len - {count}"
-            | _, _ => s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
-          guards := guards.push test
-        -- Empty windows keep the parent's pointer, including null or an extent
-        -- ending at UINTPTR_MAX. Only nonempty ranges form an interior address.
-        let data := s!"({count} ? {parent}.data + (size_t){start} : {parent}.data)"
-        actuals := actuals.push (address ++ "(" ++ e.layout.ctype formal.ty ++ "){ " ++ data ++ ", (size_t)" ++ count ++ " }")
-      else if (← e.typeAt i).reborrowsAs formal.ty then
-        actuals := actuals.push (address ++ readOnlyBytes parent)
-      else if formal.ty.isScalar && !valueInputs.contains pos && args.count i > 1 then
-        -- Each read-only scalar actual gets a distinct C object at a restrict boundary.
-        actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ parent ++ " }")
-      else actuals := actuals.push (address ++ parent)
+    let (actuals, guards) ← e.callActuals name callee.decl.args args windows
     let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
     let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
     let arguments := "(" ++ String.intercalate ", " actuals.toList ++ ")"

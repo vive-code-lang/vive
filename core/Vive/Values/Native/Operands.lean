@@ -6,6 +6,14 @@ namespace Vive.Values.Native
 
 def procName (namePrefix : String) (names : List String) (name : String) := namePrefix ++ "p_" ++ toString (names.idxOf name)
 
+def lookupProc (p : Checked) (name : String) : Result CheckedProc := do
+  let some proc := p.procs.find? (·.decl.name == name) | throw ("unknown value procedure: " ++ name)
+  return proc
+
+def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
+  let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
+  return s.ty
+
 def Emitter.place (e : Emitter) (i : Nat) : String :=
   if e.valueInputs.contains i then "a" ++ toString i
   else if i < e.argumentCount then "(*a" ++ toString i ++ ")"
