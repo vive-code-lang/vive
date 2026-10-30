@@ -13,10 +13,14 @@ def library(out, core, native, cc, cflags=(), local_exports=False):
     adapter = out / 'av1_obu_adapter.h'
     shutil.copyfile(HERE / header, out / header)
     shutil.copyfile(HERE / adapter.name, adapter)
-    groups = [(HERE / 'header.vive', ('av1_obu_header',), ())]
+    groups = [(HERE / 'header.vive', ('av1_obu_header', 'av1_obu_header_value'), ()),
+              (HERE / 'bits.vive', ('av1_obu_payload_bits',), ())]
+    options = dict(procedures={'av1_obu_header_value': 'av1_obu_header'},
+                   value_roots=('av1_obu_header_value', 'av1_obu_payload_bits'))
     if local_exports:
-        embed_exports(adapter, native, core / 'runtime', 'VIVE_AV1_OBU_LOCAL', header, groups)
-    return archive_exports(out, native, core / 'runtime', cc, header, 'libvive_av1_obu.a', groups, cflags)
+        embed_exports(adapter, native, core / 'runtime', 'VIVE_AV1_OBU_LOCAL', header, groups, **options)
+    return archive_exports(out, native, core / 'runtime', cc, header, 'libvive_av1_obu.a',
+                           groups, cflags, **options)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
