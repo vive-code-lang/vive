@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 78.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `70e77192c5908ecabad4104f9b44b9437f1d183e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 78.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d88d0b627ae774c027820a776d4458cad42682f2`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -652,6 +652,19 @@ After successful `slots.init cells N ?` with literal `N`, a checker certificate 
 After an enabled disposal check and its restriction inference succeed, the declared type at a selected reachable drop, or at a caller slot retained in the recorded unwind inventory outside the transfer list, has a defined `dropParams` summary. Lean proves that no finite path from that slot’s declared type through owned record fields, buffer elements, slots or compact storage ends at a declared resource. The path may revisit the same record with the same type arguments. The checker substitutes the actual arguments into the field types. A recursive `Node<Ticket>` that stores a ticket has no implicit disposer. A `Phantom<Ticket>` whose only field is a word has an empty disposal requirement. An open type parameter can still contribute a dependency. Grounding that dependency and executing provider cleanup are separate steps. An admitted explicit fault disposes the applicable live values and stops; a scalar native export returns false without publishing its result. This is not cleanup or protocol-completion assurance for arbitrary foreign traps.
 
 At a reachable generic call, successful disposal inference gives a defined summary for each actual type bound to a required callee parameter. Each dependency that names a caller parameter appears in the caller’s inferred row. This holds when the call narrows a byte view. A resource in a specialized type either was already present in its owned structure or entered through an owned parameter. If each actual bound to a required name in the caller’s row has no finite owned path to a declared resource, Lean proves the same for the callee argument after the caller’s simultaneous substitution. A phantom type argument can therefore be a resource without imposing a disposal requirement. For a finite chain of ordinary calls from a monomorphic entry, this condition follows through every edge. Lean checks the reachable call, its bindings and the selected instance. With distinct scoped procedure names, each instantiated drop and each caller slot retained at a fault in that chain has no finite owned path to a declared resource. This proof covers ordinary calls whose selected instance is the declared callee.
+
+When the ordinary source checker accepts a program, Lean recovers the actual
+procedure graph on which disposal and parallel admission succeeded. A selected
+drop or caller slot retained on a fault cannot own a declared resource through
+any finite sequence of stored fields or containers. If the program has a method
+default, admission uses the concrete graph prepared for the enumerated method
+instances. Exact overrides retain the selected declaration’s slots and unwind
+rows. For a named default, its checked slot has the type obtained by substituting
+the invocation’s arguments. These facts concern source admission. Foreign
+providers and native execution have separate evidence.
+[Ordinary source acceptance](../Vive/Values/Disposal/SourceAdmission.lean) ·
+[Method selection and checked slots](../Vive/Values/Disposal/Admission.lean) ·
+[Nested-resource caller](../bench/static-methods/nested-disposal.vive)
 
 Words, owned word arrays by contents, and ordinary records recursively composed of admitted key types satisfy the built-in key contract. Resources, opaque host values, borrowed views/references and buffers/sparse storage do not. `value.cmp` returns 0, 1 or 2 for less, equal or greater: unsigned words, lexicographic owned word sequences and records in declaration order. Equality, hashing and ordering observe contents even for key-admitted private ordinary records. Privacy controls representation access, not confidentiality against these key operations. The deterministic hash is not a keyed hostile-input hashing guarantee; there is no user-defined equality/comparator hook.
 
@@ -2059,4 +2072,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/WordNarrow/Shift.lean](../Vive/Values/WordNarrow/Shift.lean) |
 | [core/Vive/Values/Disposal/Specialization.lean](../Vive/Values/Disposal/Specialization.lean) |
 | [core/Vive/Values/Disposal/CallHistory.lean](../Vive/Values/Disposal/CallHistory.lean) |
+| [core/Vive/Values/AdmissionInstances.lean](../Vive/Values/AdmissionInstances.lean) |
+| [core/Vive/Values/Disposal/Admission.lean](../Vive/Values/Disposal/Admission.lean) |
+| [core/Vive/Values/Disposal/SourceAdmission.lean](../Vive/Values/Disposal/SourceAdmission.lean) |
+| [core/bench/static-methods/check.py](../bench/static-methods/check.py) |
+| [core/bench/static-methods/nested-disposal.vive](../bench/static-methods/nested-disposal.vive) |
 <!-- sources:end -->
