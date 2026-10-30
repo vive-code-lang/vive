@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "942f91fd0584dc645354d8a25c9cd680e0d032eb",
+  "reviewed_commit": "0d0e76f897ebfd3aa420340aab78e0df49579da6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1534,5 +1534,5 @@
       "path": "core/bench/utf8-mutate/ShortPattern.lean"
     }
   ],
-  "review_reason": "Preserve both published compiler entries and all seven checked split methods in the paired register."
+  "review_reason": "Register the ASCII scalar and adjacent packed-word proofs for short literal split and match iterators."
 }
