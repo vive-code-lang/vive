@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 78,
-  "core_reviewed_commit": "70e77192c5908ecabad4104f9b44b9437f1d183e",
+  "core_reviewed_commit": "d88d0b627ae774c027820a776d4458cad42682f2",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -3399,6 +3399,17 @@
       "diagnostic": "expected BTreeProjection<word,word,BTreeValues>",
       "contracts": [
         "VC-005"
+      ]
+    },
+    {
+      "id": "nested-static-method-disposal",
+      "path": "core/bench/static-methods/nested-disposal.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-004",
+        "VC-007"
       ]
     }
   ],
