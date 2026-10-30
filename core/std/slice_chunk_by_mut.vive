@@ -1,4 +1,3 @@
-import slice_chunk_by.vive
 import slice_chunks_mut.vive
 
 method chunk_mut_together<P,T> in policy:P left:ref<T> right:ref<T> together?:word ok = together err =
@@ -26,41 +25,46 @@ proc slice_chunk_by_mut_size_hint<P,T> in iter:SliceChunkByMut<P,T> low?:word hi
   return ok
 end
 
-private proc chunk_mut_length<P,T> in view:slice<T> policy:P back:word size?:word ok = size err =
-  locals groups:ChunkGroups<T>@view scan:GroupScan<T>@view probe:GroupProbe<T>@view part:slice<T> left:ref<T> right:ref<T> together:word
-  call slice_chunk_by<T> view groups ?
-  eq back 0 -> front rear
-front:
-  call slice_chunk_by_next<T> view groups scan else empty
-  jump test
-rear:
-  call slice_chunk_by_next_back<T> view groups scan else empty
-test:
-  call slice_chunk_by_probe<T> view scan probe left right else finish
-  call chunk_mut_together<P,T> policy left right together else refused
+private proc adjacent_at<P,T> in view:slice<T> policy:P cut:word together?:word ok = together err =
+  locals previous:word left:ref<T> right:ref<T>
+  sub previous cut 1
+  slice.get left view previous ?
+  slice.get right view cut else held_left
+  call chunk_mut_together<P,T> policy left right together else held_pair
   drop left
   drop right
-  call slice_chunk_by_answer<T> view probe together scan else held_probe
-  drop together
-  jump test
-finish:
-  call slice_chunk_by_finish<T> view scan groups part else held_scan
-  slice.len size part
-  drop part
-  drop groups
   return ok
-refused:
-  drop left
+held_pair:
   drop right
-held_probe:
-  drop probe
+held_left:
+  drop left
   return err
-held_scan:
-  drop scan
-  return err
-empty:
-  drop groups
-  return err
+end
+
+private proc chunk_mut_length<P,T> in view:slice<T> policy:P back:word size?:word ok = size err =
+  locals end:word last:word cut:word stop:word step:word together:word rear:word
+  slice.len end view
+  sub last end 1
+  select.eq cut back 0 1 last
+  select.eq stop back 0 end 0
+  sub step 0 1
+  select.eq step back 0 1 step
+loop:
+  eq cut stop -> whole test
+test:
+  call adjacent_at<P,T> view policy cut together ?
+  eq together 0 -> boundary advance
+advance:
+  drop together
+  add cut cut step
+  jump loop
+boundary:
+  sub rear end cut
+  select.eq size back 0 cut rear
+  return ok
+whole:
+  set size end
+  return ok
 end
 
 private proc chunk_mut_visit<P,T,V> in iter:SliceChunkByMut<P,T> back:word visitor:V ok = err =
