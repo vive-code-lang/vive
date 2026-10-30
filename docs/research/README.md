@@ -13,6 +13,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 | [Stored resource outcomes](stored-resource-outcomes.md) | Core library and separate inline research; custody, scope, refusal and fault gates before any Surface storage extension |
 | [Bend 2 source study](bend-2-source-study.md) | Pinned checker/kernel/codegen/runtime/history review, eight local probes and bounded cross-layer experiments; no Bend backend or runtime adoption |
 | [Agent authoring and deployment](agent-authoring-and-deployment.md) | Prior art and experiments connecting compact agent decisions, checked editing and code sharing; candidates and measured subsets stay distinct |
+| [Borrowed bytes and library outcomes](borrowed-byte-calls.md) | Real AV1 caller boundary; internal word-only results have independent runtime/mutation evidence, while byte windows and packet integration remain pending |
 | [Future leads](future.md) | Deferred work, including ra-jit-style incremental compilation after feature/performance gates |
 
 ## Retained research and evidence
