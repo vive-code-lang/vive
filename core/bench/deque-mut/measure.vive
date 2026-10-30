@@ -57,6 +57,7 @@ drain:
   call deque_pop_front<word> deq item else empty
   mul h h 33
   add h h item
+  drop item
   jump drain
 empty:
   drop deq
