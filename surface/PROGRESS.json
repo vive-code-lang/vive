@@ -1231,6 +1231,23 @@
       ],
       "default_unchanged": true,
       "prior_cold_evidence": "surface/authoring/declaration-query/README.md"
+    },
+    "terminal_drop_scope": {
+      "status": "test-only-receiver-and-bounded-proof-next",
+      "preserved": "completed typed-export/caller formal projection, memory and resource events",
+      "non_equivalences": [
+        "Machine.exec full returned frame",
+        "runOpaqueObserved complete slots",
+        "equal finite interpreter fuel"
+      ],
+      "peer_review": "Core identified the callable raw-frame observer and fuel distinction; tiny negative controls pending handoff"
+    },
+    "worker_site_reconciliation": {
+      "source_and_tools": "2457b5b4",
+      "incoming_core": "57119319",
+      "core_admissions": 64,
+      "byte_identical_c_exports": 64,
+      "report": "docs/research/results/output-slot-budget/worker-site-reconciliation.json"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

@@ -59,6 +59,15 @@ silently relabel them after the repair. Lazy locals remain a separate unselected
 experiment with mixed Core timing. Continue broader closed-interface authoring
 work rather than treating tiny fixture wins as the whole-agent goal.
 
+Core `57119319` is merged and tools rebuilt at `2457b5b4`: 64 repaired
+resource/peer sources still pass admission and emit byte-identical C. The paired
+static check and word-custody lemmas pass; earlier runtime pins are unchanged.
+The terminal-drop relation must exclude complete returned frames and equal
+finite interpreter fuel. Core review identified `runOpaqueObserved` as a real
+callable full-frame observer. Retain its distinction and a fuel-exhaustion
+counterexample when the peer supplies the tiny control; only declared-output,
+memory/event projections after completed runs are intended to agree.
+
 ## Current continuation
 
 Normal standalone failure bindings are implemented in draft.70 / contract72.
