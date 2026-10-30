@@ -72,3 +72,28 @@ fields:
   return ok
 end
 
+
+# A raw packet or probe may contain only the header. Its declared span
+# includes the payload even when that payload has yet to arrive.
+proc av1_sized_obu_header in input:bytes span?:word payload?:word kind?:word ok = span payload kind err =
+  locals header?:word flags:word pos:word start?:word size?:word total:word
+  bytes.load header input 0 ?
+  and flags header 0x82
+  eq flags 2 ?
+  and flags header 4
+  eq flags 0 -> ordinary extended
+ordinary:
+  set pos 1
+  jump length
+extended:
+  set pos 2
+length:
+  call av1_obu_payload_size input pos size start ?
+  add total start size
+  le total 0x7fffffff ?
+  set span total
+  set payload size
+  shr kind header 3
+  and kind kind 15
+  return ok
+end

@@ -25,27 +25,14 @@ more:
   return ok
 end
 
-# Raw OBU probing may recognize a frame from its complete header even when
-# the probe buffer ends before its payload.
 private proc probe_sized_obu in input:bytes at:word end:word size:word kind:word ok = err =
-  locals header?:word flags:word pos:word start?:word body?:word span:word
-  bytes.load header input at ?
-  and flags header 0x82
-  eq flags 2 ?
-  and flags header 4
-  add pos at 1
-  eq flags 0 -> length extension
-extension:
-  add pos pos 1
-length:
-  call av1_obu_payload_size input pos body start ?
-  sub span start at
-  add span span body
-  le span 0x7fffffff ?
-  add end start body
+  locals n:word room:word span?:word body?:word tag?:word
+  bytes.len n input
+  sub room n at
+  call av1_sized_obu_header input[at,room] span body tag ?
+  add end at span
   set size body
-  shr kind header 3
-  and kind kind 15
+  set kind tag
   return ok
 end
 

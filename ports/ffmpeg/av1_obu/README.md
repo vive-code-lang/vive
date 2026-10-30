@@ -29,3 +29,5 @@ The sequence payload reader handles operating points, timing, frame tools and co
 The sequence reader and configuration writer share a checked OBU scan. The reader takes the first sequence header. The writer retains sequence and metadata OBUs in order, rejects a second sequence, and packs the four-byte record in Vive. FFmpeg keeps the original dynamic AVIO buffer and writes the optional sequence header and collected metadata in their original order.
 
 The raw OBU and Annex B demuxers identify AV1 using the checked probes in `probe.vive`. Both require a temporal delimiter followed by a sequence header and a frame. Raw OBU probing can recognize a complete frame header before its payload arrives. Annex B also checks the nested temporal-unit, frame-unit, and OBU lengths.
+
+Raw OBU packet retrieval uses the same checked header decoder as format detection. The decoder returns the declared packet span, payload size, and OBU type from the bytes available in the header. FFmpeg then reads the declared packet through AVIO.
