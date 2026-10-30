@@ -108,15 +108,15 @@ def validate_mutations(data):
                 if mode=='sanitized':assert '-fno-sanitize-recover=all' in rows[label+'-'+mode+'-build']['argv']
 
 
-def validate_owners(data):
+def validate_owners(data,*,lazy=False):
     import importlib.util
     spec=importlib.util.spec_from_file_location('temporary_spec_evidence',ROOT/'scripts/spec_evidence.py')
     helpers=importlib.util.module_from_spec(spec);spec.loader.exec_module(helpers)
-    assert data['format']=='temporary-word-owner-replays-v1'
+    assert data['format']==('lazy-scalar-owner-replays-v1' if lazy else 'temporary-word-owner-replays-v1')
     assert re.fullmatch('[0-9a-f]{40}',data['core_tools_built_from'])
     assert set(data['runs'])=={'retained','retained-guard','owner-loops'}
     for name,run in data['runs'].items():
-        assert run['experimental_emission']=='temporary-words-v1'
+        assert run['experimental_emission']==('lazy-scalar-v1' if lazy else 'temporary-words-v1')
         assert run['status']=='passed' and run['passed'] and run['generated_from_surface']
         assert re.fullmatch('[0-9a-f]{40}',run['git_base'])
         if name.startswith('retained'):
