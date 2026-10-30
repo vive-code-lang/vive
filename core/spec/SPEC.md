@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d18eba8db8d3bd4ebbc8c3600b91824d820b7f77`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3f4c2f62f0758ecffe95f832f6a868492ccea986`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1892,4 +1892,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/concurrency/mobile-buffer/admission.py](../bench/concurrency/mobile-buffer/admission.py) |
 | [core/bench/concurrency/mobile-buffer/Axioms.lean](../bench/concurrency/mobile-buffer/Axioms.lean) |
 | [core/bench/utf8-mutate/ShortPattern.lean](../bench/utf8-mutate/ShortPattern.lean) |
+| [core/Vive/Values/IdentityMap/Plan.lean](../Vive/Values/IdentityMap/Plan.lean) |
+| [core/bench/byte-map/Continuation.lean](../bench/byte-map/Continuation.lean) |
+| [core/bench/byte-map/SwapPair.lean](../bench/byte-map/SwapPair.lean) |
+| [core/bench/byte-map/continuation.vive](../bench/byte-map/continuation.vive) |
 <!-- sources:end -->

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d18eba8db8d3bd4ebbc8c3600b91824d820b7f77",
+  "reviewed_commit": "3f4c2f62f0758ecffe95f832f6a868492ccea986",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1550,7 +1550,19 @@
     },
     {
       "path": "core/bench/utf8-mutate/ShortPattern.lean"
+    },
+    {
+      "path": "core/Vive/Values/IdentityMap/Plan.lean"
+    },
+    {
+      "path": "core/bench/byte-map/Continuation.lean"
+    },
+    {
+      "path": "core/bench/byte-map/SwapPair.lean"
+    },
+    {
+      "path": "core/bench/byte-map/continuation.vive"
     }
   ],
-  "review_reason": "Review cached literal traversal, checked ASCII boundaries and the adjacent packed-word lemmas. Preserve all 515 prior source rows, 183 fixtures and all 20 contract objects, including inferred generic scalar requirements, incoming loans and ambient floating operations. Add only ShortPattern.lean; Rust text coverage remains 51/117. Original bb4a/6f7 histories and a445/0d0e 93 marked operation/scalar-result frames retain their issuers; construction, complete-byte verification and destruction remain outside the instruction marker. No Surface provider or compiler/runtime/host ABI change."
+  "review_reason": "Review the unchanged-language native identity-map prefix for opposite-endian 16/32/64-bit words. Preserve the actual final scalar word, cursors, continuation, disjoint-range admission and fallback. The mirrored-lane theorem concerns the modeled bytes; native C/compiler remain trusted. All 516 prior sources, 183 fixtures and 20 contract objects remain literal. Register four existing changed matcher/proof/control sources. Original d171 and separately registered public PCM cohorts retain their own instruction counts and ABI; the initial incompatible caller and later cache-incident trial are not qualifications. Surface, host ABI, runtime and port source remain unchanged."
 }
