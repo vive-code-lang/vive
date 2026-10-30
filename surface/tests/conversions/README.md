@@ -31,3 +31,23 @@ Build `vive` and `nativeC` from the same Core source first. Reports retain actua
 command outcomes and emitted/native sizes. Per-command elapsed time includes
 startup and is an observation, not a controlled speed benchmark. Instrumented
 fixture executables do not measure complete application deployment size.
+
+## Recorded scalar result
+
+The unoptimized-guard source at `29b461a9` and containment source at `11389f23`
+each pass 58 Reference and 174 native observations. The retained [before](../../../docs/research/results/conversion-guards/before.json)
+and [after](../../../docs/research/results/conversion-guards/after.json) records
+cover nine functions through each of the two emitters:
+
+| Sum across 18 exports | Before | After |
+| --- | ---: | ---: |
+| Emitted Core bytes | 8,616 | 8,254 |
+| Generated C bytes | 17,956 | 17,114 |
+| O0 fixture `.text` bytes | 16,106 | 15,658 |
+| O2 fixture `.text` bytes | 6,520 | 6,520 |
+
+Core output falls 4.2% and C output 4.7%. O2 native text and the ordinary O0/O2
+ELF file lengths do not improve. These sums compare the same independent exports;
+they are not the size of one linked program. Sanitizer instrumentation/debug
+metadata is not a product footprint. No compile-time or runtime-speed improvement
+is established by the per-command elapsed times.

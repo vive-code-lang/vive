@@ -1,0 +1,4155 @@
+{
+  "status": "passed",
+  "source_revision": "11389f2371b9551956cd28e723e75594d049bced",
+  "core_tools_built_from": "11389f2371b9551956cd28e723e75594d049bced",
+  "oracle_freeze": "e1bb6ae1",
+  "working_changes": [],
+  "commands": [
+    {
+      "label": "clang-version",
+      "argv": [
+        "clang-18",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.019095688010565937,
+      "stdout": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n"
+    },
+    {
+      "label": "inline-intermediate-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "intermediate",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/inline/intermediate/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0824669930152595,
+      "stdout": ""
+    },
+    {
+      "label": "inline-intermediate-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/inline/intermediate/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006608860014239326,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "inline-intermediate-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/inline/intermediate/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006732645008014515,
+      "stdout_bytes": 913
+    },
+    {
+      "label": "inline-intermediate-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/intermediate/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006584753020433709,
+      "stdout": "{\"status\":\"ok\",\"result\":1}\n"
+    },
+    {
+      "label": "inline-intermediate-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/intermediate/emitted.vive",
+        "surface_export",
+        "254"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.015482116985367611,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "inline-intermediate-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/intermediate/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.007529790018452331,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-intermediate-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/intermediate/host.c",
+        "-o",
+        "$RUNS/inline/intermediate/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.09147484999266453,
+      "stdout": ""
+    },
+    {
+      "label": "inline-intermediate-O0-run",
+      "argv": [
+        "$RUNS/inline/intermediate/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0008313449798151851,
+      "stdout": "1 1\n1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-intermediate-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/intermediate/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0017272660043090582,
+      "stdout": "$RUNS/inline/intermediate/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 837    4176\n.fini                  13    5016\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2699\n\n\n"
+    },
+    {
+      "label": "inline-intermediate-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/intermediate/host.c",
+        "-o",
+        "$RUNS/inline/intermediate/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07182306601316668,
+      "stdout": ""
+    },
+    {
+      "label": "inline-intermediate-O2-run",
+      "argv": [
+        "$RUNS/inline/intermediate/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0011776289902627468,
+      "stdout": "1 1\n1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-intermediate-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/intermediate/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0013236530066933483,
+      "stdout": "$RUNS/inline/intermediate/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 359    4160\n.fini                  13    4520\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2040\n\n\n"
+    },
+    {
+      "label": "inline-intermediate-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/intermediate/host.c",
+        "-o",
+        "$RUNS/inline/intermediate/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.13252035301411524,
+      "stdout": ""
+    },
+    {
+      "label": "inline-intermediate-sanitized-run",
+      "argv": [
+        "$RUNS/inline/intermediate/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.015483281982596964,
+      "stdout": "1 1\n1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-intermediate-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/intermediate/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0017031930037774146,
+      "stdout": "$RUNS/inline/intermediate/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264609    176160\n.fini                      13   1440772\n.rodata                 83712   1441792\n.eh_frame_hdr           28092   1525504\n.eh_frame              132376   1553600\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               523         0\n.debug_abbrev             315         0\n.debug_line               255         0\n.debug_str                352         0\n.debug_addr                64         0\n.debug_line_str           223         0\n.debug_loclists           162         0\n.debug_rnglists            23         0\n.debug_str_offsets        196         0\nTotal                11479384\n\n\n"
+    },
+    {
+      "label": "inline-mutated-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "mutated",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/inline/mutated/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.08277607298805378,
+      "stdout": ""
+    },
+    {
+      "label": "inline-mutated-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/inline/mutated/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005090216000098735,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "inline-mutated-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/inline/mutated/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005212037998717278,
+      "stdout_bytes": 1141
+    },
+    {
+      "label": "inline-mutated-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/mutated/emitted.vive",
+        "surface_export",
+        "254"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005461175023810938,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "inline-mutated-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/mutated/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.004290557000786066,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-mutated-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/mutated/host.c",
+        "-o",
+        "$RUNS/inline/mutated/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0681884590012487,
+      "stdout": ""
+    },
+    {
+      "label": "inline-mutated-O0-run",
+      "argv": [
+        "$RUNS/inline/mutated/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0008671719988342375,
+      "stdout": "1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-mutated-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/mutated/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0016637769876979291,
+      "stdout": "$RUNS/inline/mutated/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 862    4176\n.fini                  13    5040\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2724\n\n\n"
+    },
+    {
+      "label": "inline-mutated-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/mutated/host.c",
+        "-o",
+        "$RUNS/inline/mutated/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07578334101708606,
+      "stdout": ""
+    },
+    {
+      "label": "inline-mutated-O2-run",
+      "argv": [
+        "$RUNS/inline/mutated/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0008448850130662322,
+      "stdout": "1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-mutated-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/mutated/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.001347313984297216,
+      "stdout": "$RUNS/inline/mutated/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 339    4160\n.fini                  13    4500\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2020\n\n\n"
+    },
+    {
+      "label": "inline-mutated-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/mutated/host.c",
+        "-o",
+        "$RUNS/inline/mutated/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.12449440700584091,
+      "stdout": ""
+    },
+    {
+      "label": "inline-mutated-sanitized-run",
+      "argv": [
+        "$RUNS/inline/mutated/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.013641989004099742,
+      "stdout": "1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-mutated-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/mutated/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.002625353983603418,
+      "stdout": "$RUNS/inline/mutated/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264593    176160\n.fini                      13   1440756\n.rodata                 83680   1441792\n.eh_frame_hdr           28092   1525472\n.eh_frame              132376   1553568\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               560         0\n.debug_abbrev             315         0\n.debug_line               253         0\n.debug_str                378         0\n.debug_addr                56         0\n.debug_line_str           213         0\n.debug_loclists           177         0\n.debug_rnglists            23         0\n.debug_str_offsets        228         0\nTotal                11479426\n\n\n"
+    },
+    {
+      "label": "inline-narrow-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "narrow",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/inline/narrow/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.061088280024705455,
+      "stdout": ""
+    },
+    {
+      "label": "inline-narrow-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/inline/narrow/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006262470007641241,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "inline-narrow-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/inline/narrow/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0056612309999763966,
+      "stdout_bytes": 891
+    },
+    {
+      "label": "inline-narrow-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/narrow/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0050423420034348965,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-narrow-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/narrow/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006122203980339691,
+      "stdout": "{\"status\":\"ok\",\"result\":1}\n"
+    },
+    {
+      "label": "inline-narrow-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/narrow/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005718063999665901,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "inline-narrow-reference-3",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/narrow/emitted.vive",
+        "surface_export",
+        "256"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005324439000105485,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-narrow-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/narrow/emitted.vive",
+        "surface_export",
+        "65535"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005519674014067277,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-narrow-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/narrow/host.c",
+        "-o",
+        "$RUNS/inline/narrow/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06851137898047455,
+      "stdout": ""
+    },
+    {
+      "label": "inline-narrow-O0-run",
+      "argv": [
+        "$RUNS/inline/narrow/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0009312570036854595,
+      "stdout": "0 18446744073709551598\n1 1\n1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-narrow-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/narrow/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0013901509810239077,
+      "stdout": "$RUNS/inline/narrow/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 969    4176\n.fini                  13    5148\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2831\n\n\n"
+    },
+    {
+      "label": "inline-narrow-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/narrow/host.c",
+        "-o",
+        "$RUNS/inline/narrow/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.08651247600209899,
+      "stdout": ""
+    },
+    {
+      "label": "inline-narrow-O2-run",
+      "argv": [
+        "$RUNS/inline/narrow/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0011262540065217763,
+      "stdout": "0 18446744073709551598\n1 1\n1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-narrow-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/narrow/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.003481952997390181,
+      "stdout": "$RUNS/inline/narrow/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 397    4160\n.fini                  13    4560\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2078\n\n\n"
+    },
+    {
+      "label": "inline-narrow-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/narrow/host.c",
+        "-o",
+        "$RUNS/inline/narrow/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.15345979100675322,
+      "stdout": ""
+    },
+    {
+      "label": "inline-narrow-sanitized-run",
+      "argv": [
+        "$RUNS/inline/narrow/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.024177265004254878,
+      "stdout": "0 18446744073709551598\n1 1\n1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-narrow-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/narrow/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0017705369973555207,
+      "stdout": "$RUNS/inline/narrow/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264657    176160\n.fini                      13   1440820\n.rodata                 83680   1441792\n.eh_frame_hdr           28092   1525472\n.eh_frame              132376   1553568\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               567         0\n.debug_abbrev             315         0\n.debug_line               260         0\n.debug_str                335         0\n.debug_addr                80         0\n.debug_line_str           211         0\n.debug_loclists           151         0\n.debug_rnglists            23         0\n.debug_str_offsets        184         0\nTotal                11479413\n\n\n"
+    },
+    {
+      "label": "inline-nested-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "nested",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/inline/nested/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06417151298956014,
+      "stdout": ""
+    },
+    {
+      "label": "inline-nested-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/inline/nested/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.007089811988407746,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "inline-nested-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/inline/nested/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0058140140026807785,
+      "stdout_bytes": 901
+    },
+    {
+      "label": "inline-nested-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/nested/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006529762002173811,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "inline-nested-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/nested/emitted.vive",
+        "surface_export",
+        "256"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.00528740297886543,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-nested-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/nested/host.c",
+        "-o",
+        "$RUNS/inline/nested/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.08054237000760622,
+      "stdout": ""
+    },
+    {
+      "label": "inline-nested-O0-run",
+      "argv": [
+        "$RUNS/inline/nested/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0007869699911680073,
+      "stdout": "1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-nested-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/nested/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0012691640004049987,
+      "stdout": "$RUNS/inline/nested/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 782    4176\n.fini                  13    4960\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2644\n\n\n"
+    },
+    {
+      "label": "inline-nested-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/nested/host.c",
+        "-o",
+        "$RUNS/inline/nested/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06770098200649954,
+      "stdout": ""
+    },
+    {
+      "label": "inline-nested-O2-run",
+      "argv": [
+        "$RUNS/inline/nested/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0009322430123575032,
+      "stdout": "1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-nested-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/nested/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0016877379966899753,
+      "stdout": "$RUNS/inline/nested/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 339    4160\n.fini                  13    4500\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2020\n\n\n"
+    },
+    {
+      "label": "inline-nested-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/nested/host.c",
+        "-o",
+        "$RUNS/inline/nested/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.13146398501703516,
+      "stdout": ""
+    },
+    {
+      "label": "inline-nested-sanitized-run",
+      "argv": [
+        "$RUNS/inline/nested/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.018052285013254732,
+      "stdout": "1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-nested-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/nested/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0019421150209382176,
+      "stdout": "$RUNS/inline/nested/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264593    176160\n.fini                      13   1440756\n.rodata                 83680   1441792\n.eh_frame_hdr           28092   1525472\n.eh_frame              132376   1553568\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               501         0\n.debug_abbrev             315         0\n.debug_line               254         0\n.debug_str                346         0\n.debug_addr                64         0\n.debug_line_str           211         0\n.debug_loclists            94         0\n.debug_str_offsets        196         0\nTotal                11479204\n\n\n"
+    },
+    {
+      "label": "inline-product-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "product",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/inline/product/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06990304699866101,
+      "stdout": ""
+    },
+    {
+      "label": "inline-product-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/inline/product/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.011439114023232833,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "inline-product-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/inline/product/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006169469008455053,
+      "stdout_bytes": 913
+    },
+    {
+      "label": "inline-product-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/product/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005549118010094389,
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "inline-product-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/product/emitted.vive",
+        "surface_export",
+        "127"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.008712306007510051,
+      "stdout": "{\"status\":\"ok\",\"result\":254}\n"
+    },
+    {
+      "label": "inline-product-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/product/emitted.vive",
+        "surface_export",
+        "128"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.00636295901495032,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-product-reference-3",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/product/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005004523001844063,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-product-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/product/host.c",
+        "-o",
+        "$RUNS/inline/product/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07579632999841124,
+      "stdout": ""
+    },
+    {
+      "label": "inline-product-O0-run",
+      "argv": [
+        "$RUNS/inline/product/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.000898414000403136,
+      "stdout": "1 0\n1 254\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-product-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/product/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0013369090156629682,
+      "stdout": "$RUNS/inline/product/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 887    4176\n.fini                  13    5064\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2749\n\n\n"
+    },
+    {
+      "label": "inline-product-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/product/host.c",
+        "-o",
+        "$RUNS/inline/product/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06759640798554756,
+      "stdout": ""
+    },
+    {
+      "label": "inline-product-O2-run",
+      "argv": [
+        "$RUNS/inline/product/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0008921950065996498,
+      "stdout": "1 0\n1 254\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-product-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/product/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0015419329865835607,
+      "stdout": "$RUNS/inline/product/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 375    4160\n.fini                  13    4536\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2056\n\n\n"
+    },
+    {
+      "label": "inline-product-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/product/host.c",
+        "-o",
+        "$RUNS/inline/product/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.13345605798531324,
+      "stdout": ""
+    },
+    {
+      "label": "inline-product-sanitized-run",
+      "argv": [
+        "$RUNS/inline/product/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.019512680999469012,
+      "stdout": "1 0\n1 254\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-product-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/product/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0017649799992796034,
+      "stdout": "$RUNS/inline/product/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264625    176160\n.fini                      13   1440788\n.rodata                 83680   1441792\n.eh_frame_hdr           28092   1525472\n.eh_frame              132376   1553568\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               557         0\n.debug_abbrev             315         0\n.debug_line               257         0\n.debug_str                347         0\n.debug_addr                80         0\n.debug_line_str           213         0\n.debug_loclists            96         0\n.debug_str_offsets        196         0\nTotal                11479316\n\n\n"
+    },
+    {
+      "label": "inline-reassigned-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "reassigned",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/inline/reassigned/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07449839299079031,
+      "stdout": ""
+    },
+    {
+      "label": "inline-reassigned-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/inline/reassigned/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.004367629997432232,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "inline-reassigned-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/inline/reassigned/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.004920696985209361,
+      "stdout_bytes": 1328
+    },
+    {
+      "label": "inline-reassigned-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/reassigned/emitted.vive",
+        "surface_export",
+        "2",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0076085990003775805,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "inline-reassigned-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/reassigned/emitted.vive",
+        "surface_export",
+        "2",
+        "256"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006259646994294599,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-reassigned-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/reassigned/emitted.vive",
+        "surface_export",
+        "2",
+        "65535"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.007370044972049072,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-reassigned-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/reassigned/host.c",
+        "-o",
+        "$RUNS/inline/reassigned/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0748291370109655,
+      "stdout": ""
+    },
+    {
+      "label": "inline-reassigned-O0-run",
+      "argv": [
+        "$RUNS/inline/reassigned/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0008523339929524809,
+      "stdout": "1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-reassigned-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/reassigned/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0017533960053697228,
+      "stdout": "$RUNS/inline/reassigned/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                1009    4176\n.fini                  13    5188\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2871\n\n\n"
+    },
+    {
+      "label": "inline-reassigned-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/reassigned/host.c",
+        "-o",
+        "$RUNS/inline/reassigned/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.08307817901368253,
+      "stdout": ""
+    },
+    {
+      "label": "inline-reassigned-O2-run",
+      "argv": [
+        "$RUNS/inline/reassigned/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0009734600025694817,
+      "stdout": "1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-reassigned-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/reassigned/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0021596369915641844,
+      "stdout": "$RUNS/inline/reassigned/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 358    4160\n.fini                  13    4520\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2039\n\n\n"
+    },
+    {
+      "label": "inline-reassigned-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/reassigned/host.c",
+        "-o",
+        "$RUNS/inline/reassigned/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.13076764799188823,
+      "stdout": ""
+    },
+    {
+      "label": "inline-reassigned-sanitized-run",
+      "argv": [
+        "$RUNS/inline/reassigned/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.017027027992298827,
+      "stdout": "1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-reassigned-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/reassigned/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.001707254006760195,
+      "stdout": "$RUNS/inline/reassigned/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264609    176160\n.fini                      13   1440772\n.rodata                 83712   1441792\n.eh_frame_hdr           28092   1525504\n.eh_frame              132376   1553600\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               686         0\n.debug_abbrev             315         0\n.debug_line               264         0\n.debug_str                410         0\n.debug_addr                64         0\n.debug_line_str           219         0\n.debug_loclists           222         0\n.debug_rnglists            23         0\n.debug_str_offsets        260         0\nTotal                11479734\n\n\n"
+    },
+    {
+      "label": "inline-widen-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "widen",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/inline/widen/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0680066600034479,
+      "stdout": ""
+    },
+    {
+      "label": "inline-widen-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/inline/widen/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005126757983816788,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "inline-widen-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/inline/widen/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006105473003117368,
+      "stdout_bytes": 745
+    },
+    {
+      "label": "inline-widen-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/widen/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005204310000408441,
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "inline-widen-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/widen/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0055610140261705965,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "inline-widen-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/widen/emitted.vive",
+        "surface_export",
+        "256"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005022507975809276,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-widen-reference-3",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/widen/emitted.vive",
+        "surface_export",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0052653739985544235,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-widen-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/widen/host.c",
+        "-o",
+        "$RUNS/inline/widen/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07990010399953462,
+      "stdout": ""
+    },
+    {
+      "label": "inline-widen-O0-run",
+      "argv": [
+        "$RUNS/inline/widen/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.00109577999683097,
+      "stdout": "1 0\n1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-widen-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/widen/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0017481060058344156,
+      "stdout": "$RUNS/inline/widen/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 841    4176\n.fini                  13    5020\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2703\n\n\n"
+    },
+    {
+      "label": "inline-widen-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/widen/host.c",
+        "-o",
+        "$RUNS/inline/widen/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07468684401828796,
+      "stdout": ""
+    },
+    {
+      "label": "inline-widen-O2-run",
+      "argv": [
+        "$RUNS/inline/widen/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0008275439904537052,
+      "stdout": "1 0\n1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-widen-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/widen/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0013599020021501929,
+      "stdout": "$RUNS/inline/widen/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 375    4160\n.fini                  13    4536\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2056\n\n\n"
+    },
+    {
+      "label": "inline-widen-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/widen/host.c",
+        "-o",
+        "$RUNS/inline/widen/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.13809697201941162,
+      "stdout": ""
+    },
+    {
+      "label": "inline-widen-sanitized-run",
+      "argv": [
+        "$RUNS/inline/widen/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.015249749005306512,
+      "stdout": "1 0\n1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-widen-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/widen/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0018244439852423966,
+      "stdout": "$RUNS/inline/widen/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264625    176160\n.fini                      13   1440788\n.rodata                 83648   1441792\n.eh_frame_hdr           28092   1525440\n.eh_frame              132376   1553536\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               504         0\n.debug_abbrev             315         0\n.debug_line               263         0\n.debug_str                322         0\n.debug_addr                72         0\n.debug_line_str           209         0\n.debug_loclists           145         0\n.debug_rnglists            23         0\n.debug_str_offsets        172         0\nTotal                11479248\n\n\n"
+    },
+    {
+      "label": "inline-widen_positive-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "widen_positive",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/inline/widen_positive/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0691496120125521,
+      "stdout": ""
+    },
+    {
+      "label": "inline-widen_positive-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/inline/widen_positive/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005237740988377482,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "inline-widen_positive-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/inline/widen_positive/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005542478000279516,
+      "stdout_bytes": 793
+    },
+    {
+      "label": "inline-widen_positive-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/widen_positive/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006031763012288138,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-widen_positive-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/widen_positive/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005351250991225243,
+      "stdout": "{\"status\":\"ok\",\"result\":1}\n"
+    },
+    {
+      "label": "inline-widen_positive-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/widen_positive/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.004767022008309141,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "inline-widen_positive-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/widen_positive/host.c",
+        "-o",
+        "$RUNS/inline/widen_positive/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07774978698580526,
+      "stdout": ""
+    },
+    {
+      "label": "inline-widen_positive-O0-run",
+      "argv": [
+        "$RUNS/inline/widen_positive/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0012072540121152997,
+      "stdout": "0 18446744073709551598\n1 1\n1 255\n"
+    },
+    {
+      "label": "inline-widen_positive-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/widen_positive/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.001895363995572552,
+      "stdout": "$RUNS/inline/widen_positive/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 805    4176\n.fini                  13    4984\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2667\n\n\n"
+    },
+    {
+      "label": "inline-widen_positive-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/widen_positive/host.c",
+        "-o",
+        "$RUNS/inline/widen_positive/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.09883706900291145,
+      "stdout": ""
+    },
+    {
+      "label": "inline-widen_positive-O2-run",
+      "argv": [
+        "$RUNS/inline/widen_positive/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.000867138005560264,
+      "stdout": "0 18446744073709551598\n1 1\n1 255\n"
+    },
+    {
+      "label": "inline-widen_positive-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/widen_positive/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0014383559755515307,
+      "stdout": "$RUNS/inline/widen_positive/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 359    4160\n.fini                  13    4520\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2040\n\n\n"
+    },
+    {
+      "label": "inline-widen_positive-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/widen_positive/host.c",
+        "-o",
+        "$RUNS/inline/widen_positive/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.12238126300508156,
+      "stdout": ""
+    },
+    {
+      "label": "inline-widen_positive-sanitized-run",
+      "argv": [
+        "$RUNS/inline/widen_positive/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.016722912987461314,
+      "stdout": "0 18446744073709551598\n1 1\n1 255\n"
+    },
+    {
+      "label": "inline-widen_positive-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/widen_positive/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0016291759966406971,
+      "stdout": "$RUNS/inline/widen_positive/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264609    176160\n.fini                      13   1440772\n.rodata                 83712   1441792\n.eh_frame_hdr           28092   1525504\n.eh_frame              132376   1553600\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               482         0\n.debug_abbrev             315         0\n.debug_line               256         0\n.debug_str                335         0\n.debug_addr                64         0\n.debug_line_str           227         0\n.debug_loclists           181         0\n.debug_rnglists            23         0\n.debug_str_offsets        176         0\nTotal                11479330\n\n\n"
+    },
+    {
+      "label": "inline-word_add-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "word_add",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/inline/word_add/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07393005999620073,
+      "stdout": ""
+    },
+    {
+      "label": "inline-word_add-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/inline/word_add/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005893723980989307,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "inline-word_add-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/inline/word_add/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006921543012140319,
+      "stdout_bytes": 932
+    },
+    {
+      "label": "inline-word_add-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/word_add/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.01631749398075044,
+      "stdout": "{\"status\":\"ok\",\"result\":1}\n"
+    },
+    {
+      "label": "inline-word_add-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/word_add/emitted.vive",
+        "surface_export",
+        "4294967294"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.015562723012408242,
+      "stdout": "{\"status\":\"ok\",\"result\":4294967295}\n"
+    },
+    {
+      "label": "inline-word_add-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/inline/word_add/emitted.vive",
+        "surface_export",
+        "4294967295"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006200785021064803,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "inline-word_add-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/word_add/host.c",
+        "-o",
+        "$RUNS/inline/word_add/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06913035199977458,
+      "stdout": ""
+    },
+    {
+      "label": "inline-word_add-O0-run",
+      "argv": [
+        "$RUNS/inline/word_add/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0011571799986995757,
+      "stdout": "1 1\n1 4294967295\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-word_add-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/word_add/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.001543630991363898,
+      "stdout": "$RUNS/inline/word_add/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 837    4176\n.fini                  13    5016\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2699\n\n\n"
+    },
+    {
+      "label": "inline-word_add-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/word_add/host.c",
+        "-o",
+        "$RUNS/inline/word_add/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07332160201622173,
+      "stdout": ""
+    },
+    {
+      "label": "inline-word_add-O2-run",
+      "argv": [
+        "$RUNS/inline/word_add/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0009854350064415485,
+      "stdout": "1 1\n1 4294967295\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-word_add-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/word_add/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0017795739986468107,
+      "stdout": "$RUNS/inline/word_add/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 359    4160\n.fini                  13    4520\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2040\n\n\n"
+    },
+    {
+      "label": "inline-word_add-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/inline/word_add/host.c",
+        "-o",
+        "$RUNS/inline/word_add/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.1319725590001326,
+      "stdout": ""
+    },
+    {
+      "label": "inline-word_add-sanitized-run",
+      "argv": [
+        "$RUNS/inline/word_add/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.013646981999045238,
+      "stdout": "1 1\n1 4294967295\n0 18446744073709551598\n"
+    },
+    {
+      "label": "inline-word_add-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/inline/word_add/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0016234199865721166,
+      "stdout": "$RUNS/inline/word_add/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264609    176160\n.fini                      13   1440772\n.rodata                 83680   1441792\n.eh_frame_hdr           28092   1525472\n.eh_frame              132376   1553568\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               526         0\n.debug_abbrev             315         0\n.debug_line               263         0\n.debug_str                348         0\n.debug_addr                64         0\n.debug_line_str           215         0\n.debug_loclists           162         0\n.debug_rnglists            23         0\n.debug_str_offsets        196         0\nTotal                11479351\n\n\n"
+    },
+    {
+      "label": "shared-intermediate-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "intermediate",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/shared/intermediate/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06506097299279645,
+      "stdout": ""
+    },
+    {
+      "label": "shared-intermediate-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/shared/intermediate/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0050732800154946744,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "shared-intermediate-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/shared/intermediate/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005317400995409116,
+      "stdout_bytes": 913
+    },
+    {
+      "label": "shared-intermediate-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/intermediate/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005688906006980687,
+      "stdout": "{\"status\":\"ok\",\"result\":1}\n"
+    },
+    {
+      "label": "shared-intermediate-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/intermediate/emitted.vive",
+        "surface_export",
+        "254"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005149613018147647,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "shared-intermediate-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/intermediate/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0064397690002806485,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-intermediate-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/intermediate/host.c",
+        "-o",
+        "$RUNS/shared/intermediate/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06763614600640722,
+      "stdout": ""
+    },
+    {
+      "label": "shared-intermediate-O0-run",
+      "argv": [
+        "$RUNS/shared/intermediate/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0008851779857650399,
+      "stdout": "1 1\n1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-intermediate-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/intermediate/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0017181299917865545,
+      "stdout": "$RUNS/shared/intermediate/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 837    4176\n.fini                  13    5016\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2699\n\n\n"
+    },
+    {
+      "label": "shared-intermediate-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/intermediate/host.c",
+        "-o",
+        "$RUNS/shared/intermediate/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.08685510599752888,
+      "stdout": ""
+    },
+    {
+      "label": "shared-intermediate-O2-run",
+      "argv": [
+        "$RUNS/shared/intermediate/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0010347309871576726,
+      "stdout": "1 1\n1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-intermediate-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/intermediate/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0015306940185837448,
+      "stdout": "$RUNS/shared/intermediate/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 359    4160\n.fini                  13    4520\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2040\n\n\n"
+    },
+    {
+      "label": "shared-intermediate-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/intermediate/host.c",
+        "-o",
+        "$RUNS/shared/intermediate/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.1377322509943042,
+      "stdout": ""
+    },
+    {
+      "label": "shared-intermediate-sanitized-run",
+      "argv": [
+        "$RUNS/shared/intermediate/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.014215911010978743,
+      "stdout": "1 1\n1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-intermediate-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/intermediate/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0016171390016097575,
+      "stdout": "$RUNS/shared/intermediate/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264609    176160\n.fini                      13   1440772\n.rodata                 83712   1441792\n.eh_frame_hdr           28092   1525504\n.eh_frame              132376   1553600\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               523         0\n.debug_abbrev             315         0\n.debug_line               255         0\n.debug_str                352         0\n.debug_addr                64         0\n.debug_line_str           223         0\n.debug_loclists           162         0\n.debug_rnglists            23         0\n.debug_str_offsets        196         0\nTotal                11479384\n\n\n"
+    },
+    {
+      "label": "shared-mutated-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "mutated",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/shared/mutated/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06264815898612142,
+      "stdout": ""
+    },
+    {
+      "label": "shared-mutated-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/shared/mutated/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005189358023926616,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "shared-mutated-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/shared/mutated/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005780697014415637,
+      "stdout_bytes": 1141
+    },
+    {
+      "label": "shared-mutated-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/mutated/emitted.vive",
+        "surface_export",
+        "254"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005587739025941119,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "shared-mutated-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/mutated/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006262414011871442,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-mutated-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/mutated/host.c",
+        "-o",
+        "$RUNS/shared/mutated/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07140431797597557,
+      "stdout": ""
+    },
+    {
+      "label": "shared-mutated-O0-run",
+      "argv": [
+        "$RUNS/shared/mutated/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0010686549940146506,
+      "stdout": "1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-mutated-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/mutated/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0018537459836807102,
+      "stdout": "$RUNS/shared/mutated/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 862    4176\n.fini                  13    5040\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2724\n\n\n"
+    },
+    {
+      "label": "shared-mutated-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/mutated/host.c",
+        "-o",
+        "$RUNS/shared/mutated/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07061318200430833,
+      "stdout": ""
+    },
+    {
+      "label": "shared-mutated-O2-run",
+      "argv": [
+        "$RUNS/shared/mutated/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0012658240157179534,
+      "stdout": "1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-mutated-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/mutated/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0018339150119572878,
+      "stdout": "$RUNS/shared/mutated/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 339    4160\n.fini                  13    4500\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2020\n\n\n"
+    },
+    {
+      "label": "shared-mutated-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/mutated/host.c",
+        "-o",
+        "$RUNS/shared/mutated/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.11838047098717652,
+      "stdout": ""
+    },
+    {
+      "label": "shared-mutated-sanitized-run",
+      "argv": [
+        "$RUNS/shared/mutated/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.015316329983761534,
+      "stdout": "1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-mutated-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/mutated/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.001791366987163201,
+      "stdout": "$RUNS/shared/mutated/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264593    176160\n.fini                      13   1440756\n.rodata                 83680   1441792\n.eh_frame_hdr           28092   1525472\n.eh_frame              132376   1553568\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               560         0\n.debug_abbrev             315         0\n.debug_line               253         0\n.debug_str                378         0\n.debug_addr                56         0\n.debug_line_str           213         0\n.debug_loclists           177         0\n.debug_rnglists            23         0\n.debug_str_offsets        228         0\nTotal                11479426\n\n\n"
+    },
+    {
+      "label": "shared-narrow-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "narrow",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/shared/narrow/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0716367780114524,
+      "stdout": ""
+    },
+    {
+      "label": "shared-narrow-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/shared/narrow/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.008306503004860133,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "shared-narrow-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/shared/narrow/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006505911995191127,
+      "stdout_bytes": 891
+    },
+    {
+      "label": "shared-narrow-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/narrow/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005771743017248809,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-narrow-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/narrow/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005379089008783922,
+      "stdout": "{\"status\":\"ok\",\"result\":1}\n"
+    },
+    {
+      "label": "shared-narrow-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/narrow/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006241897004656494,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "shared-narrow-reference-3",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/narrow/emitted.vive",
+        "surface_export",
+        "256"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.008229653991293162,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-narrow-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/narrow/emitted.vive",
+        "surface_export",
+        "65535"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.007060756994178519,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-narrow-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/narrow/host.c",
+        "-o",
+        "$RUNS/shared/narrow/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06889514598879032,
+      "stdout": ""
+    },
+    {
+      "label": "shared-narrow-O0-run",
+      "argv": [
+        "$RUNS/shared/narrow/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.001022609998472035,
+      "stdout": "0 18446744073709551598\n1 1\n1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-narrow-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/narrow/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0016383189940825105,
+      "stdout": "$RUNS/shared/narrow/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 969    4176\n.fini                  13    5148\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2831\n\n\n"
+    },
+    {
+      "label": "shared-narrow-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/narrow/host.c",
+        "-o",
+        "$RUNS/shared/narrow/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07303249099641107,
+      "stdout": ""
+    },
+    {
+      "label": "shared-narrow-O2-run",
+      "argv": [
+        "$RUNS/shared/narrow/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0010325309995096177,
+      "stdout": "0 18446744073709551598\n1 1\n1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-narrow-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/narrow/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.001471866009524092,
+      "stdout": "$RUNS/shared/narrow/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 397    4160\n.fini                  13    4560\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2078\n\n\n"
+    },
+    {
+      "label": "shared-narrow-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/narrow/host.c",
+        "-o",
+        "$RUNS/shared/narrow/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.12967878399649635,
+      "stdout": ""
+    },
+    {
+      "label": "shared-narrow-sanitized-run",
+      "argv": [
+        "$RUNS/shared/narrow/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.024218376987846568,
+      "stdout": "0 18446744073709551598\n1 1\n1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-narrow-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/narrow/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.002425841987133026,
+      "stdout": "$RUNS/shared/narrow/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264657    176160\n.fini                      13   1440820\n.rodata                 83680   1441792\n.eh_frame_hdr           28092   1525472\n.eh_frame              132376   1553568\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               567         0\n.debug_abbrev             315         0\n.debug_line               260         0\n.debug_str                335         0\n.debug_addr                80         0\n.debug_line_str           211         0\n.debug_loclists           151         0\n.debug_rnglists            23         0\n.debug_str_offsets        184         0\nTotal                11479413\n\n\n"
+    },
+    {
+      "label": "shared-nested-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "nested",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/shared/nested/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.09064560700790025,
+      "stdout": ""
+    },
+    {
+      "label": "shared-nested-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/shared/nested/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005734186997869983,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "shared-nested-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/shared/nested/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.00778317402000539,
+      "stdout_bytes": 901
+    },
+    {
+      "label": "shared-nested-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/nested/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006988709996221587,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "shared-nested-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/nested/emitted.vive",
+        "surface_export",
+        "256"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0067342389957048,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-nested-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/nested/host.c",
+        "-o",
+        "$RUNS/shared/nested/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07817279899609275,
+      "stdout": ""
+    },
+    {
+      "label": "shared-nested-O0-run",
+      "argv": [
+        "$RUNS/shared/nested/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0007773720135446638,
+      "stdout": "1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-nested-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/nested/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.001372622005874291,
+      "stdout": "$RUNS/shared/nested/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 782    4176\n.fini                  13    4960\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2644\n\n\n"
+    },
+    {
+      "label": "shared-nested-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/nested/host.c",
+        "-o",
+        "$RUNS/shared/nested/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07265839297906496,
+      "stdout": ""
+    },
+    {
+      "label": "shared-nested-O2-run",
+      "argv": [
+        "$RUNS/shared/nested/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0009911530069075525,
+      "stdout": "1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-nested-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/nested/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.001712754019536078,
+      "stdout": "$RUNS/shared/nested/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 339    4160\n.fini                  13    4500\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2020\n\n\n"
+    },
+    {
+      "label": "shared-nested-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/nested/host.c",
+        "-o",
+        "$RUNS/shared/nested/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.13081177198910154,
+      "stdout": ""
+    },
+    {
+      "label": "shared-nested-sanitized-run",
+      "argv": [
+        "$RUNS/shared/nested/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.017837799998233095,
+      "stdout": "1 255\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-nested-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/nested/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0016575109912082553,
+      "stdout": "$RUNS/shared/nested/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264593    176160\n.fini                      13   1440756\n.rodata                 83680   1441792\n.eh_frame_hdr           28092   1525472\n.eh_frame              132376   1553568\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               501         0\n.debug_abbrev             315         0\n.debug_line               254         0\n.debug_str                346         0\n.debug_addr                64         0\n.debug_line_str           211         0\n.debug_loclists            94         0\n.debug_str_offsets        196         0\nTotal                11479204\n\n\n"
+    },
+    {
+      "label": "shared-product-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "product",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/shared/product/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07598844298627228,
+      "stdout": ""
+    },
+    {
+      "label": "shared-product-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/shared/product/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006530797982122749,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "shared-product-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/shared/product/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006037735991412774,
+      "stdout_bytes": 913
+    },
+    {
+      "label": "shared-product-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/product/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006371436989866197,
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "shared-product-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/product/emitted.vive",
+        "surface_export",
+        "127"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005735785001888871,
+      "stdout": "{\"status\":\"ok\",\"result\":254}\n"
+    },
+    {
+      "label": "shared-product-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/product/emitted.vive",
+        "surface_export",
+        "128"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005661688017426059,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-product-reference-3",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/product/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.00605862500378862,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-product-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/product/host.c",
+        "-o",
+        "$RUNS/shared/product/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06903553899610415,
+      "stdout": ""
+    },
+    {
+      "label": "shared-product-O0-run",
+      "argv": [
+        "$RUNS/shared/product/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0009692849998828024,
+      "stdout": "1 0\n1 254\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-product-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/product/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0019453100103419274,
+      "stdout": "$RUNS/shared/product/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 887    4176\n.fini                  13    5064\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2749\n\n\n"
+    },
+    {
+      "label": "shared-product-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/product/host.c",
+        "-o",
+        "$RUNS/shared/product/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07227814599173144,
+      "stdout": ""
+    },
+    {
+      "label": "shared-product-O2-run",
+      "argv": [
+        "$RUNS/shared/product/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0009208359988406301,
+      "stdout": "1 0\n1 254\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-product-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/product/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.001991187979001552,
+      "stdout": "$RUNS/shared/product/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 375    4160\n.fini                  13    4536\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2056\n\n\n"
+    },
+    {
+      "label": "shared-product-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/product/host.c",
+        "-o",
+        "$RUNS/shared/product/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.1212120020063594,
+      "stdout": ""
+    },
+    {
+      "label": "shared-product-sanitized-run",
+      "argv": [
+        "$RUNS/shared/product/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.01452125099604018,
+      "stdout": "1 0\n1 254\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-product-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/product/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.002112296991981566,
+      "stdout": "$RUNS/shared/product/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264625    176160\n.fini                      13   1440788\n.rodata                 83680   1441792\n.eh_frame_hdr           28092   1525472\n.eh_frame              132376   1553568\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               557         0\n.debug_abbrev             315         0\n.debug_line               257         0\n.debug_str                347         0\n.debug_addr                80         0\n.debug_line_str           213         0\n.debug_loclists            96         0\n.debug_str_offsets        196         0\nTotal                11479316\n\n\n"
+    },
+    {
+      "label": "shared-reassigned-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "reassigned",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/shared/reassigned/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06835877100820653,
+      "stdout": ""
+    },
+    {
+      "label": "shared-reassigned-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/shared/reassigned/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006468434992711991,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "shared-reassigned-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/shared/reassigned/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005947944999206811,
+      "stdout_bytes": 1328
+    },
+    {
+      "label": "shared-reassigned-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/reassigned/emitted.vive",
+        "surface_export",
+        "2",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.007244082982651889,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "shared-reassigned-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/reassigned/emitted.vive",
+        "surface_export",
+        "2",
+        "256"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.007350010011577979,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-reassigned-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/reassigned/emitted.vive",
+        "surface_export",
+        "2",
+        "65535"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.007611642009578645,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-reassigned-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/reassigned/host.c",
+        "-o",
+        "$RUNS/shared/reassigned/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07760395199875347,
+      "stdout": ""
+    },
+    {
+      "label": "shared-reassigned-O0-run",
+      "argv": [
+        "$RUNS/shared/reassigned/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0010525569960009307,
+      "stdout": "1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-reassigned-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/reassigned/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0017215520201716572,
+      "stdout": "$RUNS/shared/reassigned/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                1009    4176\n.fini                  13    5188\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2871\n\n\n"
+    },
+    {
+      "label": "shared-reassigned-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/reassigned/host.c",
+        "-o",
+        "$RUNS/shared/reassigned/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0709550220053643,
+      "stdout": ""
+    },
+    {
+      "label": "shared-reassigned-O2-run",
+      "argv": [
+        "$RUNS/shared/reassigned/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0008861609967425466,
+      "stdout": "1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-reassigned-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/reassigned/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0018632680003065616,
+      "stdout": "$RUNS/shared/reassigned/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 358    4160\n.fini                  13    4520\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2039\n\n\n"
+    },
+    {
+      "label": "shared-reassigned-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/reassigned/host.c",
+        "-o",
+        "$RUNS/shared/reassigned/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.11536048297421075,
+      "stdout": ""
+    },
+    {
+      "label": "shared-reassigned-sanitized-run",
+      "argv": [
+        "$RUNS/shared/reassigned/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.01787148299627006,
+      "stdout": "1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-reassigned-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/reassigned/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.002476627007126808,
+      "stdout": "$RUNS/shared/reassigned/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264609    176160\n.fini                      13   1440772\n.rodata                 83712   1441792\n.eh_frame_hdr           28092   1525504\n.eh_frame              132376   1553600\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               686         0\n.debug_abbrev             315         0\n.debug_line               264         0\n.debug_str                410         0\n.debug_addr                64         0\n.debug_line_str           219         0\n.debug_loclists           222         0\n.debug_rnglists            23         0\n.debug_str_offsets        260         0\nTotal                11479734\n\n\n"
+    },
+    {
+      "label": "shared-widen-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "widen",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/shared/widen/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07230688098934479,
+      "stdout": ""
+    },
+    {
+      "label": "shared-widen-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/shared/widen/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005811142997117713,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "shared-widen-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/shared/widen/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005813327006762847,
+      "stdout_bytes": 745
+    },
+    {
+      "label": "shared-widen-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/widen/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.004903861001366749,
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "shared-widen-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/widen/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005440868000732735,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "shared-widen-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/widen/emitted.vive",
+        "surface_export",
+        "256"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.004889084986643866,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-widen-reference-3",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/widen/emitted.vive",
+        "surface_export",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005537463002838194,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-widen-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/widen/host.c",
+        "-o",
+        "$RUNS/shared/widen/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.06917548397905193,
+      "stdout": ""
+    },
+    {
+      "label": "shared-widen-O0-run",
+      "argv": [
+        "$RUNS/shared/widen/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0009313949849456549,
+      "stdout": "1 0\n1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-widen-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/widen/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.00158339599147439,
+      "stdout": "$RUNS/shared/widen/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 841    4176\n.fini                  13    5020\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2703\n\n\n"
+    },
+    {
+      "label": "shared-widen-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/widen/host.c",
+        "-o",
+        "$RUNS/shared/widen/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07076877501094714,
+      "stdout": ""
+    },
+    {
+      "label": "shared-widen-O2-run",
+      "argv": [
+        "$RUNS/shared/widen/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.001067078992491588,
+      "stdout": "1 0\n1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-widen-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/widen/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0015405750018544495,
+      "stdout": "$RUNS/shared/widen/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 375    4160\n.fini                  13    4536\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2056\n\n\n"
+    },
+    {
+      "label": "shared-widen-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/widen/host.c",
+        "-o",
+        "$RUNS/shared/widen/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.1255448870069813,
+      "stdout": ""
+    },
+    {
+      "label": "shared-widen-sanitized-run",
+      "argv": [
+        "$RUNS/shared/widen/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.017162119009299204,
+      "stdout": "1 0\n1 255\n0 18446744073709551598\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-widen-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/widen/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0018799770041368902,
+      "stdout": "$RUNS/shared/widen/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264625    176160\n.fini                      13   1440788\n.rodata                 83648   1441792\n.eh_frame_hdr           28092   1525440\n.eh_frame              132376   1553536\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               504         0\n.debug_abbrev             315         0\n.debug_line               263         0\n.debug_str                322         0\n.debug_addr                72         0\n.debug_line_str           209         0\n.debug_loclists           145         0\n.debug_rnglists            23         0\n.debug_str_offsets        172         0\nTotal                11479248\n\n\n"
+    },
+    {
+      "label": "shared-widen_positive-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "widen_positive",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/shared/widen_positive/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07542793400352821,
+      "stdout": ""
+    },
+    {
+      "label": "shared-widen_positive-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/shared/widen_positive/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005958922993158922,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "shared-widen_positive-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/shared/widen_positive/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005766712973127142,
+      "stdout_bytes": 793
+    },
+    {
+      "label": "shared-widen_positive-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/widen_positive/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0057499349932186306,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-widen_positive-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/widen_positive/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005882802011910826,
+      "stdout": "{\"status\":\"ok\",\"result\":1}\n"
+    },
+    {
+      "label": "shared-widen_positive-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/widen_positive/emitted.vive",
+        "surface_export",
+        "255"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005832088994793594,
+      "stdout": "{\"status\":\"ok\",\"result\":255}\n"
+    },
+    {
+      "label": "shared-widen_positive-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/widen_positive/host.c",
+        "-o",
+        "$RUNS/shared/widen_positive/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07704633800312877,
+      "stdout": ""
+    },
+    {
+      "label": "shared-widen_positive-O0-run",
+      "argv": [
+        "$RUNS/shared/widen_positive/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0010551129817031324,
+      "stdout": "0 18446744073709551598\n1 1\n1 255\n"
+    },
+    {
+      "label": "shared-widen_positive-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/widen_positive/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.001811251015169546,
+      "stdout": "$RUNS/shared/widen_positive/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 805    4176\n.fini                  13    4984\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2667\n\n\n"
+    },
+    {
+      "label": "shared-widen_positive-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/widen_positive/host.c",
+        "-o",
+        "$RUNS/shared/widen_positive/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.08865684198099189,
+      "stdout": ""
+    },
+    {
+      "label": "shared-widen_positive-O2-run",
+      "argv": [
+        "$RUNS/shared/widen_positive/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0011699530004989356,
+      "stdout": "0 18446744073709551598\n1 1\n1 255\n"
+    },
+    {
+      "label": "shared-widen_positive-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/widen_positive/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0019528229895513505,
+      "stdout": "$RUNS/shared/widen_positive/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 359    4160\n.fini                  13    4520\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2040\n\n\n"
+    },
+    {
+      "label": "shared-widen_positive-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/widen_positive/host.c",
+        "-o",
+        "$RUNS/shared/widen_positive/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.15478017801069655,
+      "stdout": ""
+    },
+    {
+      "label": "shared-widen_positive-sanitized-run",
+      "argv": [
+        "$RUNS/shared/widen_positive/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.027638797997497022,
+      "stdout": "0 18446744073709551598\n1 1\n1 255\n"
+    },
+    {
+      "label": "shared-widen_positive-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/widen_positive/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0019930019916500896,
+      "stdout": "$RUNS/shared/widen_positive/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264609    176160\n.fini                      13   1440772\n.rodata                 83712   1441792\n.eh_frame_hdr           28092   1525504\n.eh_frame              132376   1553600\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               482         0\n.debug_abbrev             315         0\n.debug_line               256         0\n.debug_str                335         0\n.debug_addr                64         0\n.debug_line_str           227         0\n.debug_loclists           181         0\n.debug_rnglists            23         0\n.debug_str_offsets        176         0\nTotal                11479330\n\n\n"
+    },
+    {
+      "label": "shared-word_add-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/conversions/program.vive",
+        "--entry",
+        "word_add",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/shared/word_add/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.07854934001807123,
+      "stdout": ""
+    },
+    {
+      "label": "shared-word_add-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/shared/word_add/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.005924123019212857,
+      "stdout": "checked 1 typed procedures\n"
+    },
+    {
+      "label": "shared-word_add-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/shared/word_add/emitted.vive",
+        "surface_export",
+        "vive_observe"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.00619369899504818,
+      "stdout_bytes": 932
+    },
+    {
+      "label": "shared-word_add-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/word_add/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006573594000656158,
+      "stdout": "{\"status\":\"ok\",\"result\":1}\n"
+    },
+    {
+      "label": "shared-word_add-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/word_add/emitted.vive",
+        "surface_export",
+        "4294967294"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.006608335010241717,
+      "stdout": "{\"status\":\"ok\",\"result\":4294967295}\n"
+    },
+    {
+      "label": "shared-word_add-reference-2",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/shared/word_add/emitted.vive",
+        "surface_export",
+        "4294967295"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0068644299753941596,
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "shared-word_add-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/word_add/host.c",
+        "-o",
+        "$RUNS/shared/word_add/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.08521451099659316,
+      "stdout": ""
+    },
+    {
+      "label": "shared-word_add-O0-run",
+      "argv": [
+        "$RUNS/shared/word_add/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0010575679771136492,
+      "stdout": "1 1\n1 4294967295\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-word_add-O0-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/word_add/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.00231545401038602,
+      "stdout": "$RUNS/shared/word_add/O0  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               192     960\n.dynstr               170    1152\n.gnu.version           16    1322\n.gnu.version_r         64    1344\n.rela.dyn             192    1408\n.rela.plt              48    1600\n.init                  27    4096\n.plt                   48    4128\n.text                 837    4176\n.fini                  13    5016\n.rodata                13    8192\n.eh_frame_hdr          52    8208\n.eh_frame             196    8264\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               40   16360\n.data                  16   16400\n.bss                    8   16416\n.comment               75       0\nTotal                2699\n\n\n"
+    },
+    {
+      "label": "shared-word_add-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/word_add/host.c",
+        "-o",
+        "$RUNS/shared/word_add/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.09442703999229707,
+      "stdout": ""
+    },
+    {
+      "label": "shared-word_add-O2-run",
+      "argv": [
+        "$RUNS/shared/word_add/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0014354229788295925,
+      "stdout": "1 1\n1 4294967295\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-word_add-O2-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/word_add/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.002119623008184135,
+      "stdout": "$RUNS/shared/word_add/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               168     960\n.dynstr               143    1128\n.gnu.version           14    1272\n.gnu.version_r         48    1288\n.rela.dyn             192    1336\n.rela.plt              24    1528\n.init                  27    4096\n.plt                   32    4128\n.text                 359    4160\n.fini                  13    4520\n.rodata                13    8192\n.eh_frame_hdr          44    8208\n.eh_frame             140    8256\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt               32   16360\n.data                  16   16392\n.bss                    8   16408\n.comment               75       0\nTotal                2040\n\n\n"
+    },
+    {
+      "label": "shared-word_add-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/shared/word_add/host.c",
+        "-o",
+        "$RUNS/shared/word_add/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.15874032099964097,
+      "stdout": ""
+    },
+    {
+      "label": "shared-word_add-sanitized-run",
+      "argv": [
+        "$RUNS/shared/word_add/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.023198537004645914,
+      "stdout": "1 1\n1 4294967295\n0 18446744073709551598\n"
+    },
+    {
+      "label": "shared-word_add-sanitized-size",
+      "argv": [
+        "size",
+        "-A",
+        "$RUNS/shared/word_add/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "elapsed_seconds": 0.0032756019791122526,
+      "stdout": "$RUNS/shared/word_add/sanitized  :\nsection                  size      addr\n.interp                    28       848\n.note.gnu.property         32       880\n.note.gnu.build-id         36       912\n.note.ABI-tag              32       948\n.gnu.hash               22208       984\n.dynsym                 72816     23192\n.dynstr                 66300     96008\n.gnu.version             6068    162308\n.gnu.version_r            224    168376\n.rela.dyn                5736    168600\n.init                      27    176128\n.text                 1264609    176160\n.fini                      13   1440772\n.rodata                 83680   1441792\n.eh_frame_hdr           28092   1525472\n.eh_frame              132376   1553568\n.tbss                      84   1689232\n.preinit_array              8   1689232\n.init_array                24   1689240\n.fini_array                16   1689264\n.data.rel.ro             1400   1689280\n.dynamic                  496   1690680\n.got                      432   1691176\n.got.plt                   24   1691624\n.data                   10832   1691648\nasan_globals               64   1702480\n.bss                  9781480   1702592\n.comment                  102         0\n.debug_info               526         0\n.debug_abbrev             315         0\n.debug_line               263         0\n.debug_str                348         0\n.debug_addr                64         0\n.debug_line_str           215         0\n.debug_loclists           162         0\n.debug_rnglists            23         0\n.debug_str_offsets        196         0\nTotal                11479351\n\n\n"
+    }
+  ],
+  "entries": [
+    {
+      "strategy": "inline",
+      "entry": "intermediate",
+      "core_bytes": 438,
+      "c_bytes": 913,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 837
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 359
+        },
+        "sanitized": {
+          "file_bytes": 2051440,
+          "text_bytes": 1264609
+        }
+      }
+    },
+    {
+      "strategy": "inline",
+      "entry": "mutated",
+      "core_bytes": 541,
+      "c_bytes": 1141,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 862
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 339
+        },
+        "sanitized": {
+          "file_bytes": 2051536,
+          "text_bytes": 1264593
+        }
+      }
+    },
+    {
+      "strategy": "inline",
+      "entry": "narrow",
+      "core_bytes": 421,
+      "c_bytes": 891,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 969
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 397
+        },
+        "sanitized": {
+          "file_bytes": 2051456,
+          "text_bytes": 1264657
+        }
+      }
+    },
+    {
+      "strategy": "inline",
+      "entry": "nested",
+      "core_bytes": 438,
+      "c_bytes": 901,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 782
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 339
+        },
+        "sanitized": {
+          "file_bytes": 2051232,
+          "text_bytes": 1264593
+        }
+      }
+    },
+    {
+      "strategy": "inline",
+      "entry": "product",
+      "core_bytes": 438,
+      "c_bytes": 913,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 887
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 375
+        },
+        "sanitized": {
+          "file_bytes": 2051312,
+          "text_bytes": 1264625
+        }
+      }
+    },
+    {
+      "strategy": "inline",
+      "entry": "reassigned",
+      "core_bytes": 628,
+      "c_bytes": 1328,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 1009
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 358
+        },
+        "sanitized": {
+          "file_bytes": 2051792,
+          "text_bytes": 1264609
+        }
+      }
+    },
+    {
+      "strategy": "inline",
+      "entry": "widen",
+      "core_bytes": 365,
+      "c_bytes": 745,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 841
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 375
+        },
+        "sanitized": {
+          "file_bytes": 2051352,
+          "text_bytes": 1264625
+        }
+      }
+    },
+    {
+      "strategy": "inline",
+      "entry": "widen_positive",
+      "core_bytes": 383,
+      "c_bytes": 793,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 805
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 359
+        },
+        "sanitized": {
+          "file_bytes": 2051392,
+          "text_bytes": 1264609
+        }
+      }
+    },
+    {
+      "strategy": "inline",
+      "entry": "word_add",
+      "core_bytes": 457,
+      "c_bytes": 932,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 837
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 359
+        },
+        "sanitized": {
+          "file_bytes": 2051440,
+          "text_bytes": 1264609
+        }
+      }
+    },
+    {
+      "strategy": "shared",
+      "entry": "intermediate",
+      "core_bytes": 442,
+      "c_bytes": 913,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 837
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 359
+        },
+        "sanitized": {
+          "file_bytes": 2051440,
+          "text_bytes": 1264609
+        }
+      }
+    },
+    {
+      "strategy": "shared",
+      "entry": "mutated",
+      "core_bytes": 545,
+      "c_bytes": 1141,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 862
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 339
+        },
+        "sanitized": {
+          "file_bytes": 2051536,
+          "text_bytes": 1264593
+        }
+      }
+    },
+    {
+      "strategy": "shared",
+      "entry": "narrow",
+      "core_bytes": 425,
+      "c_bytes": 891,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 969
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 397
+        },
+        "sanitized": {
+          "file_bytes": 2051456,
+          "text_bytes": 1264657
+        }
+      }
+    },
+    {
+      "strategy": "shared",
+      "entry": "nested",
+      "core_bytes": 442,
+      "c_bytes": 901,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 782
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 339
+        },
+        "sanitized": {
+          "file_bytes": 2051232,
+          "text_bytes": 1264593
+        }
+      }
+    },
+    {
+      "strategy": "shared",
+      "entry": "product",
+      "core_bytes": 442,
+      "c_bytes": 913,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 887
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 375
+        },
+        "sanitized": {
+          "file_bytes": 2051312,
+          "text_bytes": 1264625
+        }
+      }
+    },
+    {
+      "strategy": "shared",
+      "entry": "reassigned",
+      "core_bytes": 632,
+      "c_bytes": 1328,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 1009
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 358
+        },
+        "sanitized": {
+          "file_bytes": 2051792,
+          "text_bytes": 1264609
+        }
+      }
+    },
+    {
+      "strategy": "shared",
+      "entry": "widen",
+      "core_bytes": 369,
+      "c_bytes": 745,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 841
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 375
+        },
+        "sanitized": {
+          "file_bytes": 2051352,
+          "text_bytes": 1264625
+        }
+      }
+    },
+    {
+      "strategy": "shared",
+      "entry": "widen_positive",
+      "core_bytes": 387,
+      "c_bytes": 793,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 805
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 359
+        },
+        "sanitized": {
+          "file_bytes": 2051392,
+          "text_bytes": 1264609
+        }
+      }
+    },
+    {
+      "strategy": "shared",
+      "entry": "word_add",
+      "core_bytes": 461,
+      "c_bytes": 932,
+      "sizes": {
+        "O0": {
+          "file_bytes": 15592,
+          "text_bytes": 837
+        },
+        "O2": {
+          "file_bytes": 15504,
+          "text_bytes": 359
+        },
+        "sanitized": {
+          "file_bytes": 2051440,
+          "text_bytes": 1264609
+        }
+      }
+    }
+  ],
+  "native_observations": 174,
+  "reference_observations": 58,
+  "limits": "Finite scalar conversions only; command elapsed times include process startup. Instrumented fixture sizes are not deployment sizes. Provider/resource histories require the separate failure-scope receivers."
+}
