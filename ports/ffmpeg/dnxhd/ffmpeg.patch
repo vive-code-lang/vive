@@ -1,0 +1,76 @@
+--- a/configure
++++ b/configure
+@@ -296,6 +296,7 @@
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
++  --enable-libvive-dnxhd   use native Vive VC-3 header recognition and format probing
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+@@ -2099,6 +2100,7 @@
+     libuavs3d
+     libv4l2
+     libvmaf
++    libvive_dnxhd
+     libvorbis
+     libvpx
+     libvvenc
+@@ -7392,6 +7394,9 @@
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_dnxhd && { require libvive_dnxhd dnxhd_vive.h vive_dnxhd_probe -lvive_dnxhd
++                           avcodec_extralibs="$avcodec_extralibs libvive_dnxhd_extralibs"
++                           avformat_extralibs="$avformat_extralibs libvive_dnxhd_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+ 
+--- a/libavcodec/dnxhddata.h
++++ b/libavcodec/dnxhddata.h
+@@ -23,6 +23,7 @@
+ #define AVCODEC_DNXHDDATA_H
+ 
+ #include <stdint.h>
++#include "config.h"
+ #include "avcodec.h"
+ #include "libavutil/attributes.h"
+ #include "libavutil/intreadwrite.h"
+@@ -63,6 +64,9 @@
+ int ff_dnxhd_find_cid(AVCodecContext *avctx, int bit_depth);
+ void ff_dnxhd_print_profiles(AVCodecContext *avctx, int loglevel);
+ 
++#if CONFIG_LIBVIVE_DNXHD
++#include "dnxhd_adapter.h"
++#else
+ static av_always_inline uint64_t ff_dnxhd_check_header_prefix_hr(uint64_t prefix)
+ {
+     uint64_t data_offset = prefix >> 16;
+@@ -88,6 +92,7 @@
+     prefix = (prefix << 16) | buf[4] << 8;
+     return ff_dnxhd_check_header_prefix(prefix);
+ }
++#endif
+ 
+ int ff_dnxhd_get_frame_size(int cid);
+ int ff_dnxhd_get_hr_frame_size(int cid, int w, int h);
+--- a/libavformat/dnxhddec.c
++++ b/libavformat/dnxhddec.c
+@@ -27,6 +27,9 @@
+ 
+ static int dnxhd_probe(const AVProbeData *p)
+ {
++#if CONFIG_LIBVIVE_DNXHD
++    return vive_dnxhd_probe(p->buf, p->buf_size) ? AVPROBE_SCORE_MAX : 0;
++#else
+     int w, h, compression_id;
+     if (p->buf_size < 0x2c)
+         return 0;
+@@ -41,6 +44,7 @@
+         (compression_id < 1270 || compression_id > 1274))
+         return 0;
+     return AVPROBE_SCORE_MAX;
++#endif
+ }
+ 
+ FF_DEF_RAWVIDEO_DEMUXER(dnxhd, "raw DNxHD (SMPTE VC-3)", dnxhd_probe, NULL, AV_CODEC_ID_DNXHD)
