@@ -1373,6 +1373,27 @@
     },
     {
       "path": "core/bench/utf8-mutate/PackedCopy.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word_equal.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word-equal-float.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/word-equal-loan.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/WordEqual.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/literal.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/literal-wrong-owner.vive"
     }
   ],
   "review_reason": "Review the initialized word prefix, fallible capacity growth, and typed aligned or shifted copies of owned byte ranges."

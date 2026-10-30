@@ -555,6 +555,11 @@ On success the length, capacity and backing stay the same. Each destination elem
 
 `buffer.copy_from_slice dst first stop src` replaces the initialized interval `[first,stop)` with the complete contents of a disjoint, immutable slice of the same scalar type. It accepts words, f32 and f64. The interval must be in bounds and its length must equal the source length, including for an empty source. Success preserves the source, exterior elements, length, capacity and backing allocation. A refused copy makes no writes. Floating-point payloads are copied bit for bit. A source view of the destination keeps it borrowed, which prevents the exclusive access required by the copy.
 
+<a id="shared-word-slice-equality"></a>
+#### Comparing two shared word slices
+
+`slice.eq_words out left right` reads two `slice<word>` descriptors and writes one word to a vacant output. It returns 1 if their lengths and every corresponding word agree, otherwise 0. Two empty slices compare equal. The views may overlap or refer to the same buffer. The operation preserves both input loans, their backing storage and allocator state. Subsequent mutation of either borrowed owner still requires its loan to end. The native renderer compares only initialized words and skips the memory read for an empty comparison. [Nested shared and independent views](../bench/utf8-mutate/word_equal.vive)
+
 <a id="scalar-buffer-slice-append"></a>
 #### Appending a borrowed scalar slice
 

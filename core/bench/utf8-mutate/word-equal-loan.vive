@@ -1,0 +1,14 @@
+import storage
+
+proc mutate_after_comparison in data:buffer<word> ok = err =
+  locals view:slice<word> same:word
+  slice.open view data 0 0 ?
+  slice.eq_words same view view
+  buffer.reserve data 32 -> done failed
+done:
+  drop view
+  return ok
+failed:
+  drop view
+  return err
+end

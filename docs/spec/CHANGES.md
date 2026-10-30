@@ -2,6 +2,8 @@
 
 ## 0.1-draft.70 - contract revision 73
 
+Core compares two initialized shared word slices without consuming either loan. The UTF-8 library uses this operation for aligned, complete words in literal prefix and suffix comparisons. Leading and trailing bytes remain bounded by the original string views. The Surface scalar connector is unchanged. [Core rule](../../core/spec/SPEC.md#shared-word-slice-equality) · [Checked word comparison](../../core/bench/utf8-mutate/word_equal.vive)
+
 A joined procedure may now take a literal or repeat a scalar actual when both worker calls preserve the corresponding formals. Thread-start refusal leaves the caller frame untouched. The worker mobility and disjoint-argument rules still apply.
 
 Core storage can now lend two disjoint mutable ranges of a buffer or a live child. The four endpoints are checked before either child is granted. The original parent and earlier edits survive both outcomes. The Surface reference records the lowering obligations; the scalar connector has no new spelling. The indexed row views use the same scoped loans for the full-row region and remainder. Width-typed vectors flatten by transferring their private contiguous backing. [Core rule](../../core/spec/SPEC.md#validity-and-references)

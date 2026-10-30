@@ -1,0 +1,80 @@
+import ../../std/slice_match.vive
+
+private proc seed in val count:word val change:word values?:buffer<word> ok = values err =
+  locals capacity:word idx:word item:word odd:word
+  select.eq capacity count 0 0 14
+  buffer.init values capacity ?
+  set idx 0
+next:
+  lt idx count else done
+  and odd idx 1
+  select.eq item odd 0 9223372036854775808 18446744073709551615
+  eq idx 4 -> flip put
+flip:
+  xor item item change
+put:
+  buffer.put values item else failed
+  add idx idx 1
+  jump next
+done:
+  return ok
+failed:
+  drop values
+  return err
+end
+
+private proc compare_parts in a:slice<word> b:slice<word> val first:word val n:word val other:word val m:word equal?:word ok = equal err =
+  locals left:slice<word> right:slice<word>
+  slice.open left a first n ?
+  slice.open right b other m else held
+  call slice_equal_words left right equal -> done failed
+done:
+  drop right
+  drop left
+  return ok
+failed:
+  drop right
+held:
+  drop left
+  return err
+end
+
+proc word_equal in mode:word first:word n:word other:word m:word equal?:word ok = equal err =
+  locals a:buffer<word> b:buffer<word> left:slice<word> right:slice<word> size:word change:word
+  select.eq size mode 3 0 9
+  call seed size 0 a ?
+  slice.open left a 0 size else release_a
+  eq mode 0 -> shared independent
+shared:
+  call compare_parts left left first n other m equal -> shared_done held_left
+independent:
+  select.eq change mode 2 1 0
+  call seed size change b else held_left
+  slice.open right b 0 size else release_b
+  call compare_parts left right first n other m equal -> independent_done held_both
+independent_done:
+  drop right
+  drop b
+shared_done:
+  drop left
+  drop a
+  return ok
+held_both:
+  drop right
+release_b:
+  drop b
+held_left:
+  drop left
+release_a:
+  drop a
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals same:word different:word
+  call word_equal 0 0 3 2 3 same ?
+  call word_equal 2 1 6 1 6 different ?
+  mul result same 10
+  add result result different
+  return ok
+end

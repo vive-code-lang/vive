@@ -25,6 +25,19 @@ def histories():
                     hay=(first,first+len(middle))
                     add(text,hay,pattern,needle)
                     add(text,hay,text,(first,min(hay[1],first+len(word))),True)
+    # Cross complete sixteen-word groups, the last partial word and all alignment pairs.
+    long=bytes(33+(i*29)%89 for i in range(385))
+    for first in range(8):
+        text=b'_'*first+long+b'#'
+        hay=(first,first+len(long))
+        add(text,hay,text,hay,True)
+        for start in range(8):
+            needle=(start,start+len(long))
+            for mismatch in (None,0,7,8,126,127,128,129,254,255,256,257,383,384):
+                pattern=bytearray(b'.'*start+long+b'!')
+                if mismatch is not None:
+                    pattern[start+mismatch]^=1
+                add(text,hay,bytes(pattern),needle)
     for raw in [b'',b'abc','á中🙂\0Z'.encode(),b'a'*17,b'\x80',b'\xf0\x90']:
         ends=sorted({0,1,2,len(raw)//2,len(raw),len(raw)+1})
         for lo in ends:

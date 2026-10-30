@@ -1156,6 +1156,8 @@ An imported Core collection can move an occupied run inside an exclusive sparse 
 
 A Core provider can replace an initialized word, f32 or f64 buffer interval from a shared slice of the same scalar type. The interval must be in bounds and have the same length as the slice. A source borrowed from the destination prevents the required exclusive access. Refusal leaves the destination intact. [Core scalar slice copy](../../core/spec/SPEC.md#scalar-buffer-copy-from)
 
+A Core provider may compare two shared word slices, including overlapping views. Both remain tied to their original owners. This operation uses Core typed storage. The Surface scalar connector has no spelling for passing these views. [Core word-slice equality](../../core/spec/SPEC.md#shared-word-slice-equality)
+
 A provider can also append an original scalar range into that buffer’s reserved tail. The Core operation requires exclusive access and checks the source bounds and spare capacity before extending the initialized prefix. Surface reaches it through a checked provider. [Core scalar buffer append](../../core/spec/SPEC.md#scalar-buffer-extend)
 
 A Core provider can retain a pair of immutable typed slice descriptors during a generic join. The caller must keep those particular descriptor slots live in order. Surface's current external-binding transport accepts words. Passing a Surface slice or container to this provider requires a connector that preserves its roots. [Core VC-005](../../core/spec/SPEC.md#vc-005)

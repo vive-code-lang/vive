@@ -47,3 +47,19 @@ theorem packed_live_split (start live count capacity : Nat)
   · have shorter : live - start ≤ count := by omega
     have past : live ≤ start + count := by omega
     simp [Nat.min_eq_left shorter, Nat.max_eq_right past] <;> omega
+
+/-- Comparing initialized packed words agrees with comparing all eight logical bytes. -/
+theorem packed_word_byte_equality (x y : BitVec 64) :
+    x = y ↔
+      x.extractLsb' 56 8 = y.extractLsb' 56 8 ∧
+      x.extractLsb' 48 8 = y.extractLsb' 48 8 ∧
+      x.extractLsb' 40 8 = y.extractLsb' 40 8 ∧
+      x.extractLsb' 32 8 = y.extractLsb' 32 8 ∧
+      x.extractLsb' 24 8 = y.extractLsb' 24 8 ∧
+      x.extractLsb' 16 8 = y.extractLsb' 16 8 ∧
+      x.extractLsb' 8 8 = y.extractLsb' 8 8 ∧
+      x.extractLsb' 0 8 = y.extractLsb' 0 8 := by bv_decide
+
+/-- OR-reducing differences skips an equal group without hiding a mismatch. -/
+theorem packed_group_equal (a b c d : BitVec 64) :
+    ((a ^^^ b) ||| (c ^^^ d)) = 0 ↔ a = b ∧ c = d := by bv_decide
