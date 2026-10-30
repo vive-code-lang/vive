@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f3b1fa3fc3f37e79067e19f8033fe8eb27791802",
+  "reviewed_commit": "8a9aec8856c2692accc5057272caf93b7099ade4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1630,5 +1630,5 @@
       "path": "core/spec/examples/shared-heap-resident.vive"
     }
   ],
-  "review_reason": "Review opt-in C11 checked-word result transport, generated-header regeneration and preserved view/exit rules; Surface scalar and Result pointer conventions remain unchanged."
+  "review_reason": "Review allocation-free shared heap iteration, independent checked clones and original resident lifetimes."
 }
