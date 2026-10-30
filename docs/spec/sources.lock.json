@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "60c75510fa5b59c96da9db4201f73821d02bd9f0",
+  "reviewed_commit": "afdf101e059afcedc7ff604d3640c41683e862cd",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1375,5 +1375,5 @@
       "path": "core/bench/utf8-mutate/PackedCopy.lean"
     }
   ],
-  "review_reason": "Review the owned UTF-8 vector and checked scalar or substring append on the preserved joined-worker compiler and both ordinary worker outcomes."
+  "review_reason": "Review the initialized word prefix, fallible capacity growth, and typed aligned or shifted copies of owned byte ranges."
 }
