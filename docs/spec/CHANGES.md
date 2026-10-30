@@ -1438,3 +1438,5 @@ Interface review at `82dfc33202fe54e93eea9f3974e4189d3e99a98a`: The borrowed byt
 Interface review at `1d68298dc94935fe03d89de6dacb3adde2bc3190`: Reviewed the unchanged exclusive-slice line matcher and operand declarations in a separate module on current checked Rust byte scans. Worker construction, source order and generated program behavior retain original 840/6bf qualification. All 501 predecessor source rows, 20 contracts and 180 fixtures remain compatible; the new line module makes 502 sources. Surface behavior is unchanged.
 
 Interface review at `93c20acf51ac139f4174f48d9741b564d8279810`: VC-005 and VC-008 cover joined shared references and slices of word, f32 and f64. The normal Vector example borrows a slice and one of its cells. The checker proof excludes reserving a retained buffer, replacing an element, or copying into the buffer from a read-only slice. The Surface connector and raw host interface keep their existing scope.
+
+Interface review at `984054b23d684f5b1c0824ebd04922ef7aabc7f4`: Review checked u8 storage, unsigned structural keys, and the existing closed joined-reader element types.

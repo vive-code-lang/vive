@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "93c20acf51ac139f4174f48d9741b564d8279810",
+  "reviewed_commit": "984054b23d684f5b1c0824ebd04922ef7aabc7f4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1585,5 +1585,5 @@
       "path": "core/bench/owned-octets/joined-slice.vive"
     }
   ],
-  "review_reason": "VC-005 and VC-008 cover joined shared references and slices of word, f32 and f64. The normal Vector example borrows a slice and one of its cells. The checker proof excludes reserving a retained buffer, replacing an element, or copying into the buffer from a read-only slice. The Surface connector and raw host interface keep their existing scope."
+  "review_reason": "Review checked u8 storage, unsigned structural keys, and the existing closed joined-reader element types."
 }
