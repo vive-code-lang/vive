@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.70 - contract revision 73
+
+Core storage can now lend two disjoint mutable ranges of a buffer or a live child. The four endpoints are checked before either child is granted. The original parent and earlier edits survive both outcomes. The Surface reference records the lowering obligations; the scalar connector has no new spelling. Existing split and clone clients keep their behavior. [Core rule](../../core/spec/SPEC.md#validity-and-references)
+
 ## 0.1-draft.70 - contract revision 72
 
 Surface S-OWNER-012 admits standalone `using keep` and `using replace` bindings
