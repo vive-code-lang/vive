@@ -1462,3 +1462,7 @@ Interface review at `60afcc69e83c9885f64617d9da52322a0b643c38`: Review the exact
 Interface review at `c401bea0c111f1619caf56f5b4fc2d315f061627`: VC-005 and VC-008 cover the inferred scalar-element requirement through ordinary and recursive Core calls. Closed elements are word, f32 and f64. The checker keeps custody transfer independent. The tested generic Vector reader and the fixed-point proof retain their original issuer and the Surface connector retains its existing scope.
 
 Interface review at `a044141e27c6591a79a7ae0ff59e070e9c672bcc`: Review the exact inferred scalar-element requirements for generic joined readers and the represented-call fixed-point theorem, retaining its explicit binding/final-demand hypotheses. Only required element bindings are constrained to word/f32/f64; mobility and scalar borrowing remain separate. Preserve all 513 predecessor sources, 183 fixtures, text splits, native call operands and ambient floating-library boundaries. VC-005/008 add only Core status text; the Surface provider remains pending. Owner post-quarantine compiler and 768 scalar/48 Ticket histories retain their original issuers.
+
+Interface review at `0d0e76f897ebfd3aa420340aab78e0df49579da6`: Register the ASCII scalar and adjacent packed-word proofs for short literal split and match iterators.
+
+Interface review at `91314057492829e793e6d24b388aebe4b56b3728`: Preserve all 512 published sources and all 183 fixtures; add the short literal scalar and word-window proof.
