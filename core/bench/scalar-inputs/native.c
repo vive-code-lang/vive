@@ -8,6 +8,7 @@ bool vive_mixed_divisor(uint64_t value, uint64_t *out);
 bool vive_dynamic_state(uint64_t value, uint64_t *out);
 bool vive_repeated(uint64_t input, uint64_t *out);
 bool vive_integer(uint64_t input, uint64_t *out);
+bool vive_joined_literal(uint64_t input, uint64_t *out);
 bool vive_looped(uint64_t input, uint64_t *out);
 bool vive_float_bits(uint64_t input, uint64_t *out);
 bool vive_double_bits(uint64_t input, uint64_t *first, uint64_t *second);
@@ -52,6 +53,7 @@ int main(void) {
     const uint64_t sentinel = 19;
     for (size_t i = 0; i < sizeof words / sizeof *words; i++) {
         uint64_t n = words[i], out = sentinel;
+        assert(vive_joined_literal(n, &out) && out == n + 11);
         assert(vive_field_snapshot(n, &out) && out == 3 * n + 3);
         assert(vive_layout_and_local(n, &out) && out == 2 * n + 8);
         assert(vive_dynamic_state(n, &out) && out == 6 + 2 * n);
