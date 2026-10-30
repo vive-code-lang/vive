@@ -1,0 +1,124 @@
+import utf8_search.vive
+
+# The iterator retains the two exact input loans. Each yielded view belongs
+# only to the haystack and can outlive the iterator and its pattern.
+private record Utf8Matches paired hay pattern hay:Utf8Str pattern:Utf8Str size:word width:word single:word pos:word direction:word
+
+private proc open_matches in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat val reverse:word iter?:Utf8Matches@text&pat ok = iter err =
+  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word single:word pos:word direction:word
+  call utf8_str_len text view size ?
+  call utf8_str_len pat needle width ?
+  eq width 1 -> octet other
+octet:
+  call utf8_str_byte pat needle 0 single ?
+  jump open
+other:
+  set single 0
+open:
+  call utf8_str_get text view 0 size hay ?
+  call utf8_str_get pat needle 0 width pattern else held
+  select.eq pos reverse 0 0 size
+  set direction reverse
+  pack iter hay pattern size width single pos direction
+  return ok
+held:
+  drop hay
+  return err
+end
+
+proc utf8_str_match_indices in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat iter?:Utf8Matches@text&pat ok = iter err =
+  call open_matches text view pat needle 0 iter ?
+  return ok
+end
+
+proc utf8_str_rmatch_indices in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat iter?:Utf8Matches@text&pat ok = iter err =
+  call open_matches text view pat needle 1 iter ?
+  return ok
+end
+
+proc utf8_str_matches in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat iter?:Utf8Matches@text&pat ok = iter err =
+  call utf8_str_match_indices text view pat needle iter ?
+  return ok
+end
+
+proc utf8_str_rmatches in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat iter?:Utf8Matches@text&pat ok = iter err =
+  call utf8_str_rmatch_indices text view pat needle iter ?
+  return ok
+end
+
+# Nonempty matches advance past the whole match. Empty matches visit every
+# scalar boundary once, including the final boundary of an empty string.
+proc utf8_match_indices_next in text:ref<Utf8String> pat:ref<Utf8String> iter:Utf8Matches@text&pat index?:word item?:Utf8Str@text ok = index item err =
+  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word single:word pos:word direction:word base:word relative:word start:word stop:word boundary:word available:word value:word
+  unpack iter hay pattern size width single pos direction
+  eq direction 2 -> exhausted active
+active:
+  eq width 0 -> empty window
+window:
+  eq width 1 -> byte_edge literal
+byte_edge:
+  call utf8_str_len text hay available else exhausted
+  eq available 0 -> exhausted edge
+edge:
+  sub relative available 1
+  select.eq relative direction 0 0 relative
+  call utf8_str_byte text hay relative value else exhausted
+  eq value single -> matched seek
+seek:
+  drop relative
+  call utf8_str_find_byte text hay single direction relative -> matched exhausted
+literal:
+  eq direction 0 -> forward backward
+forward:
+  call utf8_str_find text hay pat pattern relative -> matched exhausted
+backward:
+  call utf8_str_rfind text hay pat pattern relative -> matched exhausted
+matched:
+  add stop relative width
+  call utf8_str_take_range text hay relative stop direction item else exhausted
+  select.eq base direction 0 pos 0
+  add start base relative
+  add base start width
+  select.eq pos direction 0 base pos
+  jump ready
+empty:
+  set start pos
+  set stop pos
+  eq direction 0 -> empty_forward empty_backward
+empty_forward:
+  eq pos size -> final advance
+advance:
+  add pos pos 1
+  call utf8_str_is_char_boundary text hay pos boundary else exhausted
+  eq boundary 1 -> emit forward_byte
+forward_byte:
+  drop boundary
+  jump advance
+empty_backward:
+  eq pos 0 -> final retreat
+retreat:
+  sub pos pos 1
+  call utf8_str_is_char_boundary text hay pos boundary else exhausted
+  eq boundary 1 -> emit backward_byte
+backward_byte:
+  drop boundary
+  jump retreat
+final:
+  set direction 2
+emit:
+  call utf8_str_get text hay start stop item else exhausted
+ready:
+  set index start
+  pack iter hay pattern size width single pos direction
+  return ok
+exhausted:
+  set direction 2
+  pack iter hay pattern size width single pos direction
+  return err
+end
+
+proc utf8_matches_next in text:ref<Utf8String> pat:ref<Utf8String> iter:Utf8Matches@text&pat item?:Utf8Str@text ok = item err =
+  locals index:word
+  call utf8_match_indices_next text pat iter index item ?
+  return ok
+end

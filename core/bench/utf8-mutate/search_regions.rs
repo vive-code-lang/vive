@@ -9,6 +9,27 @@ unsafe extern "C" {
                   a:u64,b:u64,c:u64,d:u64,op:u64,sample:*mut u64)->bool;
 }
 
+fn visit<'a>(matches: impl Iterator<Item=(usize,&'a str)>, mut out: Option<&mut [u8]>) -> u64 {
+    let mut sample: u64 = 0;
+    for (ordinal,(index,item)) in matches.enumerate() {
+        let index = index as u64;
+        let n = item.len() as u64;
+        sample = sample.wrapping_mul(257).wrapping_add(index)
+                       .wrapping_mul(257).wrapping_add(n).wrapping_add(1);
+        if let Some(frame) = out.as_deref_mut() {
+            let pos = ordinal * 16;
+            frame[pos..pos+8].copy_from_slice(&index.to_le_bytes());
+            frame[pos+8..pos+16].copy_from_slice(&n.to_le_bytes());
+        }
+    }
+    sample
+}
+
+fn match_visit(text: &str, needle: &str, op: usize, out: Option<&mut [u8]>) -> u64 {
+    if op == 5 { visit(text.match_indices(needle),out) }
+    else { visit(text.rmatch_indices(needle),out) }
+}
+
 fn stock(raw:&[u8],pat:&[u8],bounds:[usize;4],op:usize,out:&mut[u8],marked:bool)->u64 {
     let [a,b,c,d]=bounds;
     let text=String::from_utf8(raw.to_vec()).unwrap();
@@ -16,6 +37,12 @@ fn stock(raw:&[u8],pat:&[u8],bounds:[usize;4],op:usize,out:&mut[u8],marked:bool)
     let text=black_box(&text[a..b]);
     let needle=black_box(&needle[c..d]);
     if marked {unsafe{text_meter(1,0);}}
+    if op >= 5 {
+        let sample = match_visit(text,needle,op,None);
+        if marked {unsafe{text_meter(0,sample);}}
+        assert_eq!(match_visit(text,needle,op,Some(out)),sample);
+        return sample;
+    }
     let mut parts=None;
     let sample=match op {
         0=>text.find(needle).map_or(0,|i|i+1),
@@ -40,6 +67,11 @@ fn data(kind:&str,n:usize,m:usize)->(Vec<u8>,Vec<u8>) {
     let mut needle=vec![b'a';m];
     match kind {
         "empty"=>{}
+        "unicode-empty"=>{
+            let unit="aé中🙂".as_bytes();
+            assert_eq!(n%unit.len(),0);
+            text=unit.repeat(n/unit.len());
+        }
         "early"|"late"|"absent"=>{
             for (i,c) in text.iter_mut().enumerate(){*c=b'A'+((i*31+7)%23) as u8;}
             for (i,c) in needle.iter_mut().enumerate(){*c=b'0'+(i%10) as u8;}
@@ -82,7 +114,8 @@ fn main() {
     let mut raw=vec![b'#';h];raw.extend_from_slice(&body);
     let mut pat=vec![b'_';p];pat.extend_from_slice(&word);pat.push(b'!');
     let bounds=[h,h+n,p,p+word.len()];
-    let mut out=vec![0xa5;raw.len()+65];
+    let room=if op >= 5 { 16*(n+1)+16 } else { raw.len()+65 };
+    let mut out=vec![0xa5;room];
     let sample=if args[1]=="rust" {stock(&raw,&pat,bounds,op,&mut out,true)} else {
         let mut s=u64::MAX;
         let provider:Native=if args[1]=="cpp"{cpp_search}else{vive_search};

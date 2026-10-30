@@ -1422,3 +1422,5 @@ Interface review at `edb56259b1359e4718ef54014b678c5aa67f927f`: The native expor
 Interface review at `9ec87d7dd8e99e93768309dd0179b0dc7e55f71e`: The proof of window_equal_lane now derives byte independence from carry-free word addition. Lean 4.19 checks the original statement with propext, Classical.choice and Quot.sound. The byte mask, source program, runner, and Surface lowering are unchanged.
 
 Interface review at `b59974c6392592d3868943af4e39ca088f76ae72`: Review adjacent byte searches, overlapping immutable word spans, matched instruction counts and kernel-checked library proofs.
+
+Interface review at `de6ce486fac7b5d4e381658841be66b3995733eb`: Review borrowed forward and reverse literal matches, ordered cursor loans, haystack-only results and the four Rust iterator entries.

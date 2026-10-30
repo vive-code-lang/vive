@@ -1160,6 +1160,8 @@ A Core provider can replace an initialized word, f32 or f64 buffer interval from
 
 A Core provider may compare two shared word slices, including overlapping views. Both remain tied to their original owners. This operation uses Core typed storage. The Surface scalar connector has no spelling for passing these views. [Core word-slice equality](../../core/spec/SPEC.md#shared-word-slice-equality)
 
+Core literal match iterators retain both ordered inputs, while each yielded string view retains only its haystack. A Surface provider for this operation must preserve the two iterator loans and the separate result lifetime. [Core result lifetime](../../core/spec/examples/utf8-match-outlives-pattern.vive)
+
 A library caller can also lend a logical byte range from initialized words. The projected bytes retain their source slice, and their byte order is most significant first within each word. A Surface provider would have to preserve these origins and bounds to pass such a view. [Core packed byte windows](../../core/spec/SPEC.md#packed-word-byte-windows)
 
 A provider can also append an original scalar range into that buffer’s reserved tail. The Core operation requires exclusive access and checks the source bounds and spare capacity before extending the initialized prefix. Surface reaches it through a checked provider. [Core scalar buffer append](../../core/spec/SPEC.md#scalar-buffer-extend)
