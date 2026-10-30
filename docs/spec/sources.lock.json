@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2eb1fb19f76f2a6e87c1f2b6c3b090a652d640b6",
+  "reviewed_commit": "00fdfe2fa3abfdc2a8d3421d32b0959f948b4987",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1843,5 +1843,5 @@
       "path": "core/spec/examples/projected-owned-value.vive"
     }
   ],
-  "review_reason": "Review generated Rust bindings for checked C value results: call-scoped byte/word slices, fresh word outputs, unsafe reachable-provider calls and required module grants. Preserve octet declaration projections, shared line/heap traversal, existing pointer exports and Surface scalar lowering."
+  "review_reason": "Review the VC-005 identical immutable owner rule and ordered projections while retaining the Rust-binding interface."
 }

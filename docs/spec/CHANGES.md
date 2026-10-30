@@ -1510,3 +1510,5 @@ Interface review at `4c001d097b566ca933eb919a1d0440d91e5642a9`: Review exhaustiv
 Interface review at `f2afbac826b82304c5de78ad7e7293d812d802c0`: Document opt-in Rust bindings for typed C value results, call-scoped slice inputs and the unsafe boundary for reachable foreign providers. Existing pointer exports and Surface lowering retain their interfaces.
 
 Interface review at `2eb1fb19f76f2a6e87c1f2b6c3b090a652d640b6`: Review generated Rust bindings for checked C value results: call-scoped byte/word slices, fresh word outputs, unsafe reachable-provider calls and required module grants. Preserve octet declaration projections, shared line/heap traversal, existing pointer exports and Surface scalar lowering.
+
+Interface review at `00fdfe2fa3abfdc2a8d3421d32b0959f948b4987`: Review the VC-005 identical immutable owner rule and ordered projections while retaining the Rust-binding interface.
