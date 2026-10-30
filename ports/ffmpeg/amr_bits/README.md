@@ -4,6 +4,8 @@ Both FFmpeg AMR decoders use the same table-driven operation to unpack a speech 
 
 The wideband decoder also uses `pitch.vive` to turn each adaptive codebook index into an integer and fractional pitch delay. It carries the base for relative indices across subframes. All nine modes share one quarter-sample calculation, with separate rounding for half- and quarter-sample resolution. FFmpeg uses the result to interpolate its excitation buffer.
 
+The narrowband decoder uses `narrowband_pitch.vive` for all eight speech modes. It expresses the relative and absolute indices in sixths of a sample, so the one-third and one-sixth grids share one division for the integer lag and fractional phase. FFmpeg stores the new lag and passes the phase to its existing interpolation routine.
+
 Build stock and Vive from the same FFmpeg 8.1.1 archive. The Vive build enables `--enable-libvive-amr-bits`. Pass `--local-exports` to compile the checked routine inside the decoder translation units.
 
 ```sh
