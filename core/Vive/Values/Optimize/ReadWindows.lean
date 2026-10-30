@@ -1,4 +1,4 @@
-import Vive.Values.ScalarInputs.Preservation
+import Vive.Values.ScalarInputs.Forwarding
 
 /-! Straight-line reads from a shared view at constant offsets from one cursor. -/
 namespace Vive.Values.ReadWindows

@@ -2,7 +2,7 @@ import Vive.Values.WordLiteral
 import Vive.Values.ByteLiterals
 import Vive.Values.FieldProjection
 import Vive.Values.SourceScope
-import Vive.Values.ScalarInputs.Preservation
+import Vive.Values.ScalarInputs.Forwarding
 import Vive.Values.ScalarInputs.WordActual
 import Vive.Values.ValueInputs
 
