@@ -141,3 +141,12 @@ at `5a33470d` before these fresh qualified runs. Historical explicit controls
 keep their own pins. All 829 existing units pass at the implementation step;
 the new receipts have separate corruption/roundtrip checks. General imports,
 two marked owners across a loop, native faults and async cleanup remain excluded.
+
+At `d037196f`, the older admitted wrong-break edit is applied to this new source.
+It passes actual Core admission and produces 5 rather than the independently
+intended 2 in **4 Reference / 12 native observations**. Both policies and
+emitters retain exactly the intended read/close events, one finalization and no
+live handle. The [separate mutation record](../../../../../docs/research/results/module-failure-loops/wrong-break.json)
+therefore detects a value error that type/cleanup checks alone cannot reject.
+These are deliberately wrong-program observations, not additional correct-client
+cases. Existing native faults, async, token and public-admission limits remain.

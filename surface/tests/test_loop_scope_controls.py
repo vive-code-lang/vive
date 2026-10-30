@@ -45,6 +45,15 @@ class LoopScopeControls(unittest.TestCase):
             with self.subTest(mutation=mutation), self.assertRaises((AssertionError, KeyError)):
                 evidence.validate(data)
 
+    def test_type_correct_wrong_break_is_detected_despite_identical_custody(self):
+        data = json.loads((ROOT / 'docs/research/results/module-failure-loops/wrong-break.json').read_text())
+        evidence.validate(data)
+        self.assertEqual(evidence.archive(evidence.expand(data)), data)
+        changed = evidence.expand(data)
+        changed['controls'][0]['intended']['value'] = 5
+        with self.assertRaises(AssertionError):
+            evidence.validate(changed)
+
     def test_invalid_errors_trap_even_when_the_policy_would_ignore_them(self):
         data = json.loads((ROOT / 'docs/research/results/module-failure-loops/malformed-controls.json').read_text())
         evidence.validate(data)
