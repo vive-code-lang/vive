@@ -98,50 +98,55 @@ private theorem kept_member {proc : CheckedProc} {site : Analysis.Site} {passed 
   subst other
   exact List.mem_map.mpr ⟨i,List.mem_filter.mpr ⟨live,by simpa [List.contains_iff_mem] using retained⟩,ty⟩
 
-/-- Follow a selected site through the real accumulator and the declared-parameter projection. -/
+/-- A declaration contributes a concrete type to the actual instruction's scan. -/
+private def MustInclude (known : List (String × List String)) (proc : CheckedProc)
+    (site : Analysis.Site) (t : Ty) : Prop :=
+  ∀ types, Analysis.requiredTypes known proc site = .ok types → t ∈ types
+
+private theorem local_types {proc : CheckedProc} {site : Analysis.Site} {t : Ty}
+    (wanted : Dropped proc site t ∨ Kept proc site t) : t ∈ Analysis.localTypes proc site := by
+  unfold Analysis.localTypes
+  cases tr : Analysis.transferred site with
+  | none =>
+    rcases wanted with drop | ⟨_,_,someTr,_⟩
+    · exact dropped_member drop
+    · simp [tr] at someTr
+  | some passed =>
+    apply List.mem_append.mpr
+    exact wanted.elim (fun h => Or.inl (dropped_member h)) (fun h => Or.inr (kept_member tr h))
+
+private theorem local_required {proc : CheckedProc} {site : Analysis.Site}
+    (h : t ∈ Analysis.localTypes proc site) : MustInclude known proc site t := by
+  intro types checked
+  unfold Analysis.requiredTypes at checked
+  split at checked
+  · split at checked
+    · have eq := Except.ok.inj checked
+      rw [← eq]
+      exact List.mem_append.mpr (.inl h)
+    · contradiction
+  · have eq := Except.ok.inj checked
+    rwa [← eq]
+
+/-- Follow any type contributed by the selected instruction through the real accumulator. -/
 private theorem required_in_disposal {proc : CheckedProc} {chosen : Analysis.Site}
     (admitted : Analysis.infer records known proc code = .ok result)
-    (selected : chosen ∈ code) (live : Dropped proc chosen t ∨ Kept proc chosen t) :
+    (selected : chosen ∈ code) (wanted : MustInclude known proc chosen t) :
     ∃ deps, t.dropParams records = some deps ∧ ∀ n ∈ deps, n ∈ proc.decl.params → n ∈ result := by
   obtain ⟨sites,build,rest⟩ := checked_bind admitted
   obtain ⟨needed,checked,returned⟩ := checked_bind rest
   let loc := proc.decl.body[Analysis.pc chosen]!.location
   have contains : (loc,t) ∈ sites.toList := by
     have progress := accumulate_steps (le := fun a b : Sites => a.toList.Sublist b.toList)
-      (picked := fun site => proc.decl.body[Analysis.pc site]!.location = loc ∧ (Dropped proc site t ∨ Kept proc site t))
-      (has := fun a => (loc,t) ∈ a.toList)
+      (picked := fun site => site = chosen) (has := fun a => (loc,t) ∈ a.toList)
       (fun a => .refl a.toList) (fun x y => x.trans y) (fun order mem => order.subset mem)
       (checked := build) (one := by
         intro site old made step
-        cases trans : Analysis.transferred site with
-        | none =>
-          simp only [trans,Bind.bind,Except.bind,pure,Except.pure] at step
-          split at step <;> first
-            | apply emitted_member step
-            | (split at step <;> first | apply emitted_member step | contradiction)
-          all_goals
-            rintro ⟨location,obligation⟩
-            rcases obligation with explicit | ⟨other,i,h,_⟩
-            · refine ⟨location,?_⟩
-              have mem := dropped_member explicit
-              first | exact mem | exact List.mem_append.mpr (.inl mem)
-            · simp [trans] at h
-        | some passed =>
-          simp only [trans,Bind.bind,Except.bind,pure,Except.pure] at step
-          split at step <;> first
-            | apply emitted_member step
-            | (split at step <;> first | apply emitted_member step | contradiction)
-          all_goals
-            rintro ⟨location,obligation⟩
-            refine ⟨location,?_⟩
-            rcases obligation with explicit | held
-            · have mem := dropped_member explicit
-              simp only [List.mem_append]
-              first | exact Or.inl mem | exact Or.inl (Or.inl mem)
-            · have mem := kept_member trans held
-              simp only [List.mem_append]
-              first | exact Or.inr mem | exact Or.inl (Or.inr mem))
-    exact progress.2 ⟨chosen,selected,rfl,live⟩
+        obtain ⟨types,read,tail⟩ := checked_bind step
+        apply emitted_member tail
+        rintro rfl
+        exact ⟨rfl,wanted types read⟩)
+    exact progress.2 ⟨chosen,selected,rfl⟩
   obtain ⟨deps,permission,mem⟩ := requirements_sound checked contains
   have same := (Except.ok.inj returned).symm
   refine ⟨deps,permission,?_⟩
@@ -167,6 +172,36 @@ private theorem mapped_member {f : α → Result β} {xs : List α} {ys : List �
     · obtain ⟨y,hy,valid⟩ := ih ho later
       exact ⟨y,List.mem_cons_of_mem _ hy,valid⟩
 
+/-- Acceptance yields the exact table computed by the disposal checker. -/
+theorem checked_summaries {p : Checked} {instances : List ProcInstance} {faulty : CallRestrictions}
+    (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
+    (accepted : checkDisposal p instances = .ok ())
+    (restrictions : p.callRestrictions instances false = .ok faulty) :
+    ∃ known, Analysis.summaries p faulty = .ok known := by
+  delta checkDisposal at accepted
+  simp only [enabled, restrictions, Bool.not_true, Bool.false_eq_true, if_false, Bind.bind,
+    Except.bind,pure,Except.pure] at accepted
+  obtain ⟨known,found,_⟩ := checked_bind accepted
+  exact ⟨known,found⟩
+
+private theorem summary_obligation {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}
+    {chosen : Analysis.Site} {faulty : CallRestrictions}
+    (inferred : Analysis.summaries p faulty = .ok known) (declared : proc ∈ p.procs)
+    (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
+    (wanted : MustInclude known proc chosen t) :
+    ∃ required, (proc.decl.name,required) ∈ known ∧
+      ∃ deps, t.dropParams p.records = some deps ∧ ∀ n ∈ deps, n ∈ proc.decl.params → n ∈ required := by
+  obtain ⟨bodies,prepared,solved⟩ := checked_bind inferred
+  have fixed := close_fixed solved
+  obtain ⟨pair,member,row⟩ := mapped_member prepared declared
+  have pairEq : (proc,sites) = pair := by
+    simpa [body,Bind.bind,Except.bind,pure,Except.pure] using row
+  subst pair
+  obtain ⟨out,found,pass⟩ := mapped_member fixed member
+  obtain ⟨required,ran,returned⟩ := checked_bind pass
+  have eq : (proc.decl.name,required) = out := Except.ok.inj returned
+  exact ⟨required,eq.symm ▸ found,required_in_disposal ran selected wanted⟩
+
 private theorem checked_obligation {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}
     {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {t : Ty}
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
@@ -175,20 +210,30 @@ private theorem checked_obligation {p : Checked} {instances : List ProcInstance}
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (obligation : Dropped proc chosen t ∨ Kept proc chosen t) :
     ∃ deps, t.dropParams p.records = some deps := by
-  delta checkDisposal at accepted
-  simp only [enabled,restrictions,Bool.not_true,Bool.false_eq_true,if_false,Bind.bind,Except.bind,
-    pure,Except.pure] at accepted
-  obtain ⟨bodies,prepared,closed⟩ := checked_bind accepted
-  obtain ⟨final,solved,_⟩ := checked_bind closed
-  have fixed := close_fixed solved
-  obtain ⟨pair,member,row⟩ := mapped_member prepared declared
-  have pairEq : (proc,sites) = pair := by
-    simpa [body,Bind.bind,Except.bind,pure,Except.pure] using row
-  subst pair
-  obtain ⟨out,_,pass⟩ := mapped_member fixed member
-  obtain ⟨requirements,ran,_⟩ := checked_bind pass
-  obtain ⟨deps,permission,_⟩ := required_in_disposal ran selected obligation
-  exact ⟨deps,permission⟩
+  obtain ⟨known,computed⟩ := checked_summaries enabled accepted restrictions
+  obtain ⟨_,_,deps,permitted,_⟩ := summary_obligation computed declared body selected
+    (local_required (local_types obligation))
+  exact ⟨deps,permitted⟩
+
+/-- A callee's required formal makes its checked actual type disposable. Any open
+    caller parameters in its dependency summary propagate into that caller's row. -/
+theorem checked_call_argument {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}
+    {chosen : Analysis.Site} {faulty : CallRestrictions} {name formal : String} {t : Ty}
+    (inferred : Analysis.summaries p faulty = .ok known) (declared : proc ∈ p.procs)
+    (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
+    (call : Analysis.instruction chosen = .step (.call name args actuals) yes no)
+    (resolved : Analysis.bindings chosen = some binds) (bound : (formal,t) ∈ binds)
+    (required : formal ∈ (known.lookup name).getD []) :
+    ∃ needed, (proc.decl.name,needed) ∈ known ∧
+      ∃ deps, t.dropParams p.records = some deps ∧ ∀ n ∈ deps, n ∈ proc.decl.params → n ∈ needed := by
+  apply summary_obligation inferred declared body selected
+  intro types checked
+  simp only [Analysis.requiredTypes,call,resolved,pure,Except.pure,Except.ok.injEq] at checked
+  rw [← checked]
+  apply List.mem_append.mpr
+  right
+  apply List.mem_filterMap.mpr
+  exact ⟨(formal,t),bound,by simpa using required⟩
 
 /-- A slot retained in the caller through a recorded fault must admit implicit disposal.
     Transferred slots are outside this obligation. The body and restrictions are the

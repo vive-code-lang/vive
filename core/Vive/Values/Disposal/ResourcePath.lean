@@ -175,4 +175,18 @@ theorem checked_unwind_no_owned_resource {p : Checked} {instances : List ProcIns
   admitted_has_no_owned_resource
     (checked_unwind_slot enabled accepted restrictions declared body selected transferred onUnwind retained)
 
+/-- At a checked call, the callee's disposal requirement excludes every finite
+    owned path to a resource from the corresponding actual type. -/
+theorem checked_call_no_owned_resource {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}
+    {chosen : Analysis.Site} {faulty : CallRestrictions} {name formal : String} {t : Ty}
+    (inferred : Analysis.summaries p faulty = .ok known) (declared : proc ∈ p.procs)
+    (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
+    (call : Analysis.instruction chosen = .step (.call name args actuals) yes no)
+    (resolved : Analysis.bindings chosen = some binds) (bound : (formal,t) ∈ binds)
+    (required : formal ∈ (known.lookup name).getD []) :
+    ¬ OwnsResource p.records t := by
+  obtain ⟨_,_,deps,permitted,_⟩ :=
+    checked_call_argument inferred declared body selected call resolved bound required
+  exact admitted_has_no_owned_resource ⟨deps,permitted⟩
+
 end Vive.Values.Disposal

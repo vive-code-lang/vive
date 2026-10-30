@@ -49,9 +49,27 @@ theorem phantom_ticket_disposer : (.named "Phantom" [ticket] : Ty).dropParams re
   rw [Ty.collectParams.eq_1]
   rfl
 
+/-- Inserting the caller's U for callee T does not rename it to the callee's U. -/
+private def forwarding : List (String × Ty) := [("T",.var "U"),("U",.word)]
+
+theorem forwarded_parameter : (.var "T" : Ty).subst forwarding = .var "U" := by
+  simp [Ty.subst,forwarding]
+
+theorem forwarded_recursive_ticket :
+    (((child (.var "T")).subst forwarding).subst [("U",ticket)]).dropParams records = none := by
+  simpa [Ty.subst,forwarding,child] using recursive_ticket_no_disposer
+
+theorem forwarded_phantom_ticket :
+    ((((.named "Phantom" [.var "T"]) : Ty).subst forwarding).subst [("U",ticket)]).dropParams records = some [] := by
+  simpa [Ty.subst,forwarding] using phantom_ticket_disposer
+
 end Vive.Values.Disposal.Concrete
 
 #print axioms Vive.Values.Ty.subst
 #print axioms Vive.Values.Disposal.Concrete.recursive_ticket_no_disposer
 #print axioms Vive.Values.Disposal.Concrete.phantom_fields
 #print axioms Vive.Values.Disposal.Concrete.phantom_ticket_disposer
+#print axioms Vive.Values.Disposal.checked_call_argument
+#print axioms Vive.Values.Disposal.checked_call_no_owned_resource
+#print axioms Vive.Values.Disposal.Concrete.forwarded_recursive_ticket
+#print axioms Vive.Values.Disposal.Concrete.forwarded_phantom_ticket
