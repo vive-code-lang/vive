@@ -5,15 +5,19 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 70 |
+| Limited by input type, output type or failure behavior | 75 |
 | Composable from existing operations | 6 |
-| Missing | 5 |
+| Missing | 0 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
 An equal-length shared slice can replace a vector interval or fill a checked mutable child in separate storage. Both interfaces preserve the completed prefix when the provider stops. The vector cursor transfers each old item for settlement. The mutable-child provider updates the original slot and can reuse its allocation. The compiler rejects source and destination loans from the same child. On this compiler it also rejects copying from one split child into its disjoint sibling. [Vector cursor](../slice_clone.vive) · [Checked provider](../slice_clone_by.vive) · [Rust ownership comparison](../../bench/clone-from-slice/README.md)
 
+Chunk-row views support indexed access without traversing earlier rows. The shared view is anchored to its source slice. The mutable visitor borrows the full-row region and remainder together and may edit the same row more than once. The reverse partition preserves row order after the short prefix. Rust exposes statically sized arrays and panics on zero width. [Implementation](../slice_chunk_rows.vive) · [Rust comparisons](../../bench/slice-chunks/rows/README.md)
+
 The first and last mutable chunk operations borrow a width-checked part of an existing mutable child. Their split variants lend both parts at once, in source order. Zero width visits an empty chunk. An oversized width refuses before calling the visitor. Rust encodes the width in its array type. [Implementation](../slice_chunks_mut.vive) · [Owning comparisons and costs](../../bench/slice-chunks/mutable/README.md#first-and-last-chunks)
+
+Two mutable range requests can now lend both selected regions of one buffer or existing child to a single checked callback. The callback receives the two ranges in the requested order, even when the second comes earlier in memory. A refusal leaves earlier visitor edits in place. The first library overloads accept exactly two ranges or indices. [Implementation](../slice_disjoint_mut.vive) · [Rust ownership histories and costs](../../bench/slice-disjoint/README.md)
 
 A mutable child can lend its first, last or indexed resident to a checked visitor. Forward and reverse walks restore the current resident before stopping on a refusal. These four rows use a scoped visitor; Rust returns exclusive references or an iterator. [Mutable resident visits](../../bench/slice-edit/README.md)
 

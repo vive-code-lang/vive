@@ -22,8 +22,11 @@ def check(core,out):
             cases.add((n,width,kind,back,rest,halt,MAX))
         for width,kind,back,rest,halt in product({0,1,2,3,n,n+1},range(4,8),range(2),range(2),(1,2,MAX)):
             cases.add((n,width,kind,back,rest,halt,MAX))
+    for n in (0,1,5,9):
+        for width,kind,back,rest,halt in product((0,1,2,3,5,9,16),range(8,20),range(2),range(2),(1,2,MAX)):
+            cases.add((n,width,kind,back,rest,halt,MAX))
     for n in (0,5,9):
-        for denied,kind in product(range(n+3),range(8)):
+        for denied,kind in product(range(n+3),range(20)):
             cases.add((n,3,kind,1,1,2,denied))
     cases=sorted(cases);wire=''.join(' '.join(map(str,row))+'\n' for row in cases)
     stock,release,fatal=(run([out/name],wire).splitlines() for name in ('rust','release','fatal'))

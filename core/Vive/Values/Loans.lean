@@ -6,6 +6,7 @@ namespace Vive.Values
     Incoming borrowed parameters are live for the entire call. -/
 inductive SlotState where
   | vacant | live | maybeScalar | borrowed (origin : Nat) (field : Option Nat := none)
+  | child (owner first : Nat)
   | alternatives (first second : Nat) (others : List Nat)
   | paired (left right : Nat)
   deriving DecidableEq, Inhabited
@@ -17,6 +18,7 @@ def SlotState.origin? : SlotState → Option Nat
 def SlotState.retains (state : SlotState) (origin : Nat) : Bool :=
   match state with
   | .borrowed parent _ => origin == parent
+  | .child owner _ => origin == owner
   | .alternatives first second rest => origin == first || origin == second || rest.contains origin
   | .paired left right => origin == left || origin == right
   | _ => false
@@ -31,7 +33,7 @@ def SlotState.fromOrigins (first : Nat) (others : List Nat) (field : Option Nat 
 
 
 private def SlotState.isRead : SlotState → Bool
-  | .borrowed .. | .alternatives .. => true
+  | .borrowed .. | .child .. | .alternatives .. => true
   | _ => false
 
 /-- Both incoming states must be live read loans. Slot order gives their
@@ -99,7 +101,7 @@ theorem BorrowPath.reaches_sound {slots : Array SlotState} {root source fuel : N
       | none => simp [reaches, same, edge] at h
       | some state =>
         cases state with
-        | vacant | live | maybeScalar => simp [reaches, same, edge] at h
+        | vacant | live | maybeScalar | child _ _ => simp [reaches, same, edge] at h
         | alternatives first second rest => simp [reaches, same, edge] at h
         | paired left right => simp [reaches, same, edge] at h
         | borrowed parent field =>
@@ -149,7 +151,7 @@ private theorem grow_sound (valid : ∀ p ∈ known, CoveredBy slots roots p)
     | none => simp [atSlot] at added
     | some state =>
       cases state with
-      | vacant | live | maybeScalar => simp [atSlot, parentsReady] at added
+      | vacant | live | maybeScalar | child _ _ => simp [atSlot, parentsReady] at added
       | paired left right => simp [atSlot, parentsReady] at added
       | borrowed parent field =>
         exact .projection atSlot (valid _ (by simpa [atSlot, parentsReady] using added))

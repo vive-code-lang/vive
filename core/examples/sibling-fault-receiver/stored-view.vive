@@ -1,0 +1,8 @@
+import storage
+record Observer view:slice<owner>
+proc retain_view in src:slice<owner> ok = err =
+  locals observer:Observer
+  pack observer src
+  drop observer
+  return ok
+end

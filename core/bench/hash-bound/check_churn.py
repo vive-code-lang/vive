@@ -22,7 +22,8 @@ def qualify(issuer, out):
     tape = "".join(" ".join(map(str, row)) + "\n" for row in cases)
     (out / "cases.tsv").write_text(tape)
     refs, stats = [], {}
-    for mode, name in enumerate(("rotate_churn", "constant_churn", "band_churn")):
+    for mode, name in ((0, "rotate_churn"), (1, "constant_churn"), (2, "band_churn"), (2, "band_growth")):
+        growing = name == "band_growth"
         build = out / name
         build.mkdir()
         unit = build / "churn_unit.c"
@@ -38,13 +39,21 @@ def qualify(issuer, out):
                  HERE / "churn_host.c", "-o", exe])
             result = run([exe], tape)
             (build / (flavor + ".tsv")).write_text(result)
+            attempts = []
             for row, line, (digest, _) in zip(cases, result.splitlines(), stock_rows, strict=True):
-                assert tuple(map(int, line.split())) == (digest, 0), (name, row, line)
+                observed, allocations = map(int, line.split())
+                assert observed == digest and bool(allocations) == bool(growing and row[1]), (name, row, line)
+                attempts.append(allocations)
+            for denied in range(max(attempts)):
+                refused = run([exe, str(denied)], tape)
+                (build / f"{flavor}-deny-{denied}.tsv").write_text(refused)
+                for line, (digest, _), normal in zip(refused.splitlines(), stock_rows, attempts, strict=True):
+                    assert tuple(map(int, line.split())) == (digest, min(normal, denied+1))
         for row, (digest, _) in zip(cases, stock_rows, strict=True):
             if row[0] in (0, 2, 7, 16) and row[1] in (1, 3) and row[2] == 17:
                 refs.append((name, *row, digest))
         stats[name] = dict(histories=len(cases), stock_wave_allocations=sum(a for _, a in stock_rows),
-                           vive_wave_allocations=0)
+                           vive_wave_allocations=sum(attempts), forced_reserve_refusals=sum(attempts))
     # The allocation bracket is a native observer. The checked algorithm runs unchanged in Reference.
     reference_src = out / "churn.vive"
     source = src.read_text().replace("import policies.vive", "import "+os.path.relpath(HERE/"policies.vive", out))

@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.70 - contract revision 73
+
+Core storage can now lend two disjoint mutable ranges of a buffer or a live child. The four endpoints are checked before either child is granted. The original parent and earlier edits survive both outcomes. The Surface reference records the lowering obligations; the scalar connector has no new spelling. Existing split and clone clients keep their behavior. [Core rule](../../core/spec/SPEC.md#validity-and-references)
+
 ## 0.1-draft.70 - contract revision 72
 
 Surface S-OWNER-012 admits standalone `using keep` and `using replace` bindings
@@ -1362,3 +1366,7 @@ Interface review at `b5413455ade604132125d76b737c4f16a7c77bea`: Reviewed residen
 Interface review at `ed3895abf1195c780b08ed4d3b5387dfb9c735dd`: Reviewed the final e7d54c45 resident callback, the dynamic same-spelling regression and the external owning Rust client on public 5dcdcdfe. The checked worker resolves the ordinary handler in its final defining-module scope. Child bounds, both ordinary exits, live owner settlement and fault unwinding retain their existing semantics. Surface grammar and lowering remain unchanged.
 
 Interface review at `198e36c6ae86d6083e4bd65b2d3548c3024758e7`: Review the joined resident edit, bound mutable-child targets and occupied sparse rotation on the published owner-header and word-update compiler.
+
+Interface review at `8c23a4997415b62211aed0913bbb2ad9fd9a47e2`: Reviewed the checked sibling origins, whole-owner and same-child exclusions, specialization and exterior-cell proof at the recorded source. VC-007 now admits a read of one split child across bounded work on the other. The two formerly refused examples are positive. The companion Surface language uses its existing custody rules and has no new surface form or connector.
+
+Interface review at `4d83e9475cbd3e96e8b65e49fdc7192ddcf78a75`: Review VC-005 and VC-007 for two checked mutable windows, refusal, preserved edits, and the live sibling boundary.

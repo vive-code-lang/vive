@@ -1,4 +1,4 @@
-import ../../../std/slice_chunks_mut.vive
+import ../../../std/slice_chunk_rows.vive
 
 private foreign trusted nounwind proc meter c rotation_meter in active:word ok = err =
 private record Counter visits:word
@@ -37,6 +37,83 @@ first_pair:
   return ok
 last_pair:
   call slice_split_last_chunk_mut child width state ?
+  return ok
+end
+
+private proc read_words in view:slice<word> state:Counter ok = err =
+  locals n:word i:word item:ref<word> value:word sum:word
+  slice.len n view
+  set i 0
+  unpack state sum
+loop:
+  lt i n else done
+  slice.get item view i else refused
+  ref.word value item
+  drop item
+  mul sum sum 33
+  add sum sum value
+  add i i 1
+  jump loop
+done:
+  pack state sum
+  return ok
+refused:
+  pack state sum
+  return err
+end
+
+private proc indexed_shared in data:slice<word> width:word reverse:word state:Counter ok = err =
+  locals rows:SliceChunkRows<word>@data rest:slice<word> row:slice<word> count:word index:word
+  eq reverse 0 -> forward backward
+forward:
+  call slice_as_chunks data width rows rest -> select refused
+backward:
+  call slice_as_rchunks data width rest rows -> select refused
+select:
+  call slice_chunk_rows_len data rows count else held
+  shr index count 1
+  call slice_chunk_row data rows index row else remainder
+  call read_words row state else row_held
+  drop row
+remainder:
+  call read_words rest state else held
+  drop rest
+  drop rows
+  return ok
+row_held:
+  drop row
+held:
+  drop rest
+  drop rows
+refused:
+  return err
+end
+
+private proc indexed_mut in rows:mutslice<word> rest:mutslice<word> shape:ChunkRowShape state:Counter ok = err =
+  locals meta:ref<ChunkRowShape> count:word index:word
+  ref.local meta shape
+  call chunk_row_count meta count else held
+  eq count 0 -> remainder selected
+selected:
+  shr index count 1
+  call slice_mut_chunk_row<Counter,word> rows meta index state else held
+remainder:
+  drop meta
+  call reverse_words rest state ?
+  return ok
+held:
+  drop meta
+  return err
+end
+bind visit_mut_chunk_rows<Counter,word> indexed_mut
+
+private proc indexed_child in prefix:mutslice<word> child:mutslice<word> reverse:word width:word state:Counter ok = err =
+  eq reverse 0 -> forward backward
+forward:
+  call slice_as_chunks_mut child width state ?
+  return ok
+backward:
+  call slice_as_rchunks_mut child width state ?
   return ok
 end
 
@@ -93,7 +170,7 @@ refused:
 end
 
 proc chunk_words in n:word width:word kind:word alternate:word result?:word ok = result err =
-  locals data:buffer<word> i:word item:word visits:word reverse:word state:Counter digest:word
+  locals data:buffer<word> i:word item:word visits:word reverse:word state:Counter digest:word view:slice<word>
   buffer.init data n ?
   set i 0
 fill:
@@ -108,6 +185,20 @@ start:
   pack state visits
   and reverse kind 1
   call meter 1 else held
+  lt kind 8 -> earlier row_kind
+row_kind:
+  lt kind 10 -> indexed_read indexed_write
+indexed_read:
+  slice.open view data 0 n else stopped
+  call indexed_shared view width reverse state else read_failed
+  drop view
+  jump complete
+read_failed:
+  drop view
+  jump stopped
+indexed_write:
+  split.call indexed_child data 0 reverse width state -> complete stopped
+earlier:
   lt kind 4 -> chunks edge
 edge:
   split.call measure_edge data 0 width kind state -> complete stopped

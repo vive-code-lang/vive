@@ -37,6 +37,32 @@ fn endpoint<const N: usize>(words: &mut [u64], kind: u64) -> u64 {
     1
 }
 
+fn indexed<const N: usize>(words: &mut [u64], kind: u64) -> u64 {
+    if kind < 10 {
+        let (rows, rest) = if kind == 9 {
+            let (rest, rows) = words.as_rchunks::<N>();
+            (rows, rest)
+        } else {
+            words.as_chunks::<N>()
+        };
+        let row = rows.get(rows.len()/2).map_or(&[][..], |r| &r[..]);
+        return row.iter().chain(rest).fold(0u64, |sum, v| sum.wrapping_mul(33).wrapping_add(*v));
+    }
+    let (rows, rest) = if kind == 11 {
+        let (rest, rows) = words.as_rchunks_mut::<N>();
+        (rows, rest)
+    } else {
+        words.as_chunks_mut::<N>()
+    };
+    let mut visits = 1;
+    if let Some(row) = rows.get_mut(rows.len()/2) {
+        row.reverse();
+        visits += 1;
+    }
+    rest.reverse();
+    visits
+}
+
 fn main() {
     let args:Vec<_>=env::args().collect();
     let values:Vec<u64>=args[2..].iter().map(|v|v.parse().unwrap()).collect();
@@ -69,6 +95,11 @@ fn main() {
                 0 => endpoint::<0>(words, kind),
                 8 => endpoint::<8>(words, kind),
                 1024 => endpoint::<1024>(words, kind),
+                _ => unreachable!(),
+            },
+            8..=11 => match width {
+                8 => indexed::<8>(words, kind),
+                127 => indexed::<127>(words, kind),
                 _ => unreachable!(),
             },
             _=>unreachable!()
