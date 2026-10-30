@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f2afbac826b82304c5de78ad7e7293d812d802c0",
+  "reviewed_commit": "3621974ebd2b139f0076bda9cbe487ab39a8027b",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1781,7 +1781,13 @@
     },
     {
       "path": "core/bench/host-results/host.rs"
+    },
+    {
+      "path": "core/Vive/Values/Disposal/ResourcePath.lean"
+    },
+    {
+      "path": "core/bench/resource/escaping-choice/Nested.lean"
     }
   ],
-  "review_reason": "Document opt-in Rust bindings for typed C value results, call-scoped slice inputs and the unsafe boundary for reachable foreign providers. Existing pointer exports and Surface lowering retain their interfaces."
+  "review_reason": "Prove that selected drop and fault-unwind slots have no finite owned path to a declared resource. Check actual type substitution on recursive and phantom resource arguments."
 }

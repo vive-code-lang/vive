@@ -1500,3 +1500,5 @@ Interface review at `a9ab16a2b09e6fb0551cb97c5f45bd7f64fff714`: Verify octet loa
 Interface review at `852b71c4ad6705c3c98b02cf20666170f4831596`: Review the EOF-anchored bounded MSB field reader and the generic cached-word Rice prefix scan. Field-width and position refusals, ownership and native/Surface ABI contracts are unchanged. Preserve the original Clang 18 normal-build, cross-target frame and registered-codec timing scopes.
 
 Interface review at `f2afbac826b82304c5de78ad7e7293d812d802c0`: Document opt-in Rust bindings for typed C value results, call-scoped slice inputs and the unsafe boundary for reachable foreign providers. Existing pointer exports and Surface lowering retain their interfaces.
+
+Interface review at `3621974ebd2b139f0076bda9cbe487ab39a8027b`: Prove that selected drop and fault-unwind slots have no finite owned path to a declared resource. Check actual type substitution on recursive and phantom resource arguments.
