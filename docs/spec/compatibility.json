@@ -3000,6 +3000,40 @@
       "contracts": [
         "VC-005"
       ]
+    },
+    {
+      "id": "utf8-split-outlives-pattern",
+      "path": "core/spec/examples/utf8-split-outlives-pattern.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 128,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-split-wrong-owner",
+      "path": "core/bench/utf8-mutate/split-iter-wrong-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-split-zero-limit-pattern",
+      "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "live",
+      "contracts": [
+        "VC-005"
+      ]
     }
   ],
   "surface_development_profile": {
