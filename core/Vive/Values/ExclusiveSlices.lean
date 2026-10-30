@@ -1,6 +1,7 @@
 import Vive.Values.SourceScope
 import Vive.Values.Aliases
 import Vive.Values.IR.ResidentCall
+import Vive.Values.ValueInputs
 
 /-! A synchronous split lends two disjoint mutable slices to a checked callee.
     The callee has no source name for the parked owner. Lower each child to its
@@ -186,7 +187,7 @@ private def lowerLine (scope : ProcedureScope) (ids edits : List (String × Stri
   | _ => return line
 
 private def lowerProc (scope : ProcedureScope) (ids edits : List (String × String)) (n : Names)
-    (nested : List String) (d : Proc) :
+    (nested bound : List String) (d : Proc) :
     Result (List Proc) := do
   let cs := children d
   let ordinary := d.args.drop cs.length
@@ -197,7 +198,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
       throw s!"exclusive child '{c.name}' must stay in its parameter on both exits"
   let rewrite := fun spans => d.body.mapM fun l => (lowerLine scope ids edits n d spans l).mapError fun e => s!"{l.location}: {e}"
   if cs.isEmpty then return [{d with body := ← rewrite []}]
-  if d.foreignSymbol.isSome || d.isMethod then throw "an exclusive child requires a checked callee"
+  if d.foreignSymbol.isSome then throw "an exclusive child requires a checked callee"
   let some t := element? cs.head!.ty | throw "expected an exclusive child"
   let spans : List Child ← match cs with
     | [child] => pure [⟨child.name,n.first,n.count,t⟩]
@@ -214,12 +215,15 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
   let worker := {d with
     name := name, isPrivate := true, args := head++ordinary
     yes := outputs head d.yes, no := outputs head d.no, body := ← rewrite spans}
+  let worker ← if d.isMethod || bound.contains linked.name then
+    ValueInputs.addGenerated worker (spans.flatMap fun c => [c.first, c.count])
+    else pure worker
   if cs.length == 1 then return [worker]
   let splitHead := [root,slot n.cut .word]
   let call := {loc d (["call",name,n.root,"0",n.cut,n.cut,n.right] ++ ordinary.map (·.name) ++ ["else",n.refusal]) with
     resolvedCall := some (d.params.map Ty.var)}
   let wrapper := {d with
-    name := name++"_split", isPrivate := true, args := splitHead++ordinary
+    name := name++"_split", isPrivate := true, isMethod := false, args := splitHead++ordinary
     locals := [{name := n.size, ty := .word},{name := n.right, ty := .word}]
     yes := outputs splitHead d.yes, no := outputs splitHead d.no
     labels := [(n.refusal,5)], valueInputs := [], tabulate := none, byteMap := none
@@ -238,9 +242,24 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
       loc d ["sub",n.right,n.count,n.cut],invoke,loc d ["return","ok"],loc d ["return","err"]]}
   return [worker,wrapper,reborrow]
 
-/-- Only freshly generated workers may link across their source modules.
-    The caller receives the ordinary source scope separately. -/
-def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope × List (Proc × ResidentCall)) := do
+/-- Policy bindings are checked against authored signatures. Only afterwards do
+    their targets acquire the final name of an ordinary procedure or child worker. -/
+structure Authored where
+  scope : ProcedureScope
+  targets : Std.HashMap String (String × String)
+
+def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
+    (methods : MethodTable) : Result MethodTable := do
+  let linked := fun name => do
+    let some (origin, spelling) := authored.targets[name]?
+      | throw s!"missing authored method target '{name}'"
+    return (← finalScope.resolve origin spelling).name
+  methods.mapM fun (name, targets) => do
+    let targets ← targets.mapM fun (types, target) => do return (types, ← linked target)
+    return (← linked name, targets)
+
+/-- Only freshly generated workers may link across their source modules. -/
+def lower (p : Program) : Result (Program × List Proc × Option Authored × List (Proc × ResidentCall)) := do
   unless p.procs.any (fun d => d.args.any (fun a => (element? a.ty).isSome)) do return (p,[],none,[])
   let scope ← ProcedureScope.bind p.procs
   let words := p.procs.flatMap fun d => [d.name] ++ d.slots.map (·.name) ++ d.labels.map Prod.fst ++ d.body.toList.flatMap (·.words)
@@ -250,11 +269,18 @@ def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope 
     if (children d).isEmpty then none else some (d.name,stem++"callee_"++toString i)
   let nested ← nestedSplitTargets scope p.procs
   let (edits, editWorkers) ← editTargets scope n stem p.procs
-  let ps ← p.procs.mapM fun d => (lowerProc scope ids edits n nested d).mapError fun e => s!"{d.location}: {e}"
+  let bound ← p.bindings.filterMapM fun b => do
+    let method ← scope.resolve b.origin b.method "method"
+    if (children method).isEmpty then return none
+    return some (← scope.resolve b.origin b.target).name
+  let ps ← p.procs.mapM fun d => (lowerProc scope ids edits n nested bound d).mapError fun e => s!"{d.location}: {e}"
   let workers := (p.procs.zip ps).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
   let operations := exchange n.exchange :: ((if usesSwap then [swap n.swap] else []) ++ editWorkers.map Prod.fst)
-  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some scope, editWorkers)
+  let targets : Std.HashMap String (String × String) :=
+    (p.procs.zip scope.procs).foldl (init := {}) fun names (source, linked) =>
+      names.insert linked.name (source.origin, (ids.lookup linked.name).getD source.name)
+  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some ⟨scope, targets⟩, editWorkers)
 
 end Vive.Values.ExclusiveSlices

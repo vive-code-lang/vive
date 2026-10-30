@@ -1268,6 +1268,21 @@
     },
     {
       "path": "core/Vive/Values/IR/ResidentCall.lean"
+    },
+    {
+      "path": "core/std/slice_chunks_mut.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/binding.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/left.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/right.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/pair-binding.vive"
     }
   ],
   "review_reason": "Reviewed the final e7d54c45 resident callback, the dynamic same-spelling regression and the external owning Rust client on public 5dcdcdfe. The checked worker resolves the ordinary handler in its final defining-module scope. Child bounds, both ordinary exits, live owner settlement and fault unwinding retain their existing semantics. Surface grammar and lowering remain unchanged."

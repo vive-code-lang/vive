@@ -16,6 +16,10 @@ source lock and all 409 entries remain unchanged, including nested child views,
 Native.Operands and cached-key notes. Historical experiment/internal-loader
 records retain their actual source pins; normal CLI qualification is separate.
 
+### Core methods borrowing mutable children
+
+A statically bound Core method can receive one or two lexically borrowed mutable children. The selected implementation uses the same child types and preserves both ordinary outcomes. A declaration query reports the authored formals and policy tuples. The Core library uses this rule to visit original mutable chunks from either end. Existing Surface code keeps its current spelling and lowering. [Core rule](../../core/spec/SPEC.md#static-procedure-bindings) · [Executable binding](../../core/spec/examples/storage-bound-child.vive)
+
 ## 0.1-draft.69 - contract revision 71
 
 Core storage can split a checked mutable child again with the existing `split.call` form. Both descendants stay within the parent. A cut outside the parent refuses before callback entry. A live shared view still prevents a mutable call on the same backing. Surface scalar-0 retains its current grammar. [Core rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Owning endpoint examples](../../core/bench/typed-slice-loans/lexical/end_exchanges.vive)

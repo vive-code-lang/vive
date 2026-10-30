@@ -139,13 +139,13 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/
 def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Interface :=
-  withChecked p fun scope checked =>
+  withCheckedBindings p fun scope methods _ =>
     let procedures := (p.procs.zip scope.procs).filterMap fun (source, authored) => do
       let visible ← match callerOrigin with
         | none => scope.publics[source.name]?
         | some origin => (scope.resolve origin source.name).toOption
       guard (visible.name == authored.name)
-      return procedure source.name authored checked.methods
+      return procedure source.name authored methods
     -- Checking topologically orders records for layout. Preserve declaration order,
     -- including forward references, from the now-checked program.
     ⟨procedures, p.records.map (nominal p.records callerOrigin), []⟩

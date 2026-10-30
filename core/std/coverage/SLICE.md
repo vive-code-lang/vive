@@ -5,9 +5,9 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 52 |
+| Limited by input type, output type or failure behavior | 56 |
 | Composable from existing operations | 6 |
-| Missing | 23 |
+| Missing | 19 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
@@ -18,6 +18,8 @@ An immutable slice of owned vectors can produce a concatenated vector, or a vect
 For example, `slice_strip_prefix` returns a shared range anchored to its haystack. A Vive vector can reverse an interval in place, while Rust `reverse` also accepts an arbitrary mutable subslice. The table records that as limited. Generic mutable element and disjoint-range loans and several borrowed iterator adapters account for many missing entries. [Ownership and tests](../../bench/slice-match/README.md)
 
 Shared windows, chunks and reverse chunks iterate from either end without copying elements. The exact chunk iterators return the original short remainder. A zero width takes Vive’s ordinary refusal exit. Rust panics on that input, so all five constructors count as limited. [Checked windows](../../bench/slice-windows/README.md) · [Checked chunks](../../bench/slice-chunks/README.md)
+
+Mutable chunks own the original buffer until close. Forward, reverse and exact cursors have an exact remaining length and can visit from either end. The visitor borrows one chunk for the duration of the call. Taking the exact remainder consumes the cursor and returns the buffer, including any edits the visitor made before refusing. Rust lets a caller retain several yielded mutable borrows. Fixed-array chunk views remain separate. [Mutable chunks and Rust comparison](../../bench/slice-chunks/mutable/README.md)
 
 A standalone shared slice can now create a double-ended iterator. Its elements and unread suffix borrow the original descriptor, so a caller can keep an element reference after dropping the cursor. [Iterator implementation](../slice_iter.vive) · [Ownership and Rust checks](../../bench/slice-iter/README.md)
 
