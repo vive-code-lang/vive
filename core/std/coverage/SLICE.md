@@ -5,13 +5,15 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 70 |
+| Limited by input type, output type or failure behavior | 74 |
 | Composable from existing operations | 6 |
-| Missing | 5 |
+| Missing | 1 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
 An equal-length shared slice can replace a vector interval or fill a checked mutable child in separate storage. Both interfaces preserve the completed prefix when the provider stops. The vector cursor transfers each old item for settlement. The mutable-child provider updates the original slot and can reuse its allocation. The compiler rejects source and destination loans from the same child. On this compiler it also rejects copying from one split child into its disjoint sibling. [Vector cursor](../slice_clone.vive) · [Checked provider](../slice_clone_by.vive) · [Rust ownership comparison](../../bench/clone-from-slice/README.md)
+
+Chunk-row views support indexed access without traversing earlier rows. The shared view is anchored to its source slice. The mutable visitor borrows the full-row region and remainder together and may edit the same row more than once. The reverse partition preserves row order after the short prefix. Rust exposes statically sized arrays and panics on zero width. [Implementation](../slice_chunk_rows.vive) · [Rust comparisons](../../bench/slice-chunks/rows/README.md)
 
 The first and last mutable chunk operations borrow a width-checked part of an existing mutable child. Their split variants lend both parts at once, in source order. Zero width visits an empty chunk. An oversized width refuses before calling the visitor. Rust encodes the width in its array type. [Implementation](../slice_chunks_mut.vive) · [Owning comparisons and costs](../../bench/slice-chunks/mutable/README.md#first-and-last-chunks)
 
