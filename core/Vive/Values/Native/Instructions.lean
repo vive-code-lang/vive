@@ -6,7 +6,7 @@ import Vive.Values.Native.FixedTripCalls
 import Vive.Values.CByteIO
 import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
-import Vive.Values.WordNarrow
+import Vive.Values.WordNarrow.Shift
 import Vive.Values.Optimize.LiteralBranches
 import Vive.Values.Optimize.WordProducts
 import Vive.Values.Optimize.MaskedRotate
