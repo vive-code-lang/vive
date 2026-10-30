@@ -134,6 +134,34 @@ release:
   return err
 end
 
+private proc visit_window in selected:mutslice<word> suffix:mutslice<word> policy:PredicateTrace visitor:VisitTrace back:word ok = err =
+  eq back 0 -> front rear
+front:
+  call slice_chunk_by_mut_visit selected policy visitor ?
+  return ok
+rear:
+  call slice_chunk_by_mut_visit_back selected policy visitor ?
+  return ok
+end
+
+private proc window_tail in prefix:mutslice<word> tail:mutslice<word> size:word policy:PredicateTrace visitor:VisitTrace back:word ok = err =
+  split.call visit_window tail size policy visitor back ?
+  return ok
+end
+
+private proc borrowed_groups in out:mutbytes data:buffer<word> policy:PredicateTrace visitor:VisitTrace first:word end:word kind:word ok = err =
+  locals size:word back:word
+  sub size end first
+  sub back kind 6
+  split.call window_tail data first size policy visitor back -> visited refused
+visited:
+  call event out 0 1 ?
+  return ok
+refused:
+  call event out 0 0 ?
+  return ok
+end
+
 private proc both_ends in out:mutbytes data:buffer<word> policy:PredicateTrace visitor:VisitTrace kind:word pattern:word steps:word ok = err =
   locals iter:SliceSplitMut<PredicateTrace,word,MutableSplitEnds> i:word bit:word
   eq kind 0 -> forward other
@@ -245,6 +273,10 @@ start:
   set entries 0
   set trigger visit_fail
   pack visitor visits entries trigger
+  lt kind 6 -> cursor borrowed
+borrowed:
+  call borrowed_groups out data pred visitor limit pattern kind -> finish finish
+cursor:
   eq kind 5 -> groups split
 groups:
   call grouped out data pred visitor pattern steps -> finish finish

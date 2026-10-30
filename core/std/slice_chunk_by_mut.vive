@@ -67,6 +67,18 @@ whole:
   return ok
 end
 
+private proc advance_group in first:word end:word val size:word val back:word start?:word ok = start err =
+  eq back 0 -> front rear
+front:
+  set start first
+  add first first size
+  return ok
+rear:
+  sub end end size
+  set start end
+  return ok
+end
+
 private proc chunk_mut_visit<P,T,V> in iter:SliceChunkByMut<P,T> back:word visitor:V ok = err =
   locals data:buffer<T> policy:P bounds:MutableGroupBounds first:word end:word span:word view:slice<T> size:word start:word
   unpack iter data policy bounds
@@ -77,15 +89,7 @@ search:
   slice.open view data first span else refused
   call chunk_mut_length<P,T> view policy back size else held
   drop view
-  eq back 0 -> front rear
-front:
-  set start first
-  add first first size
-  jump visit
-rear:
-  sub end end size
-  set start end
-visit:
+  call advance_group first end size back start else refused
   call slice_visit_mut_range<V,T> data start size visitor else refused
   pack bounds first end
   pack iter data policy bounds
@@ -112,5 +116,42 @@ proc slice_chunk_by_mut_close<P,T> in iter:SliceChunkByMut<P,T> data?:buffer<T> 
   locals bounds:MutableGroupBounds
   unpack iter data policy bounds
   drop bounds
+  return ok
+end
+
+private proc visit_child_groups<P,T,V> in child:mutslice<T> policy:P visitor:V back:word ok = err =
+  locals first:word end:word span:word whole:slice<T> view:slice<T> size:word start:word
+  set first 0
+  slice.len end child
+loop:
+  eq first end -> done search
+search:
+  sub span end first
+  slice.view whole child ?
+  slice.open view whole first span else held_whole
+  call chunk_mut_length<P,T> view policy back size else held_view
+  drop view
+  drop whole
+  call advance_group first end size back start ?
+  call slice_visit_mut_child_range<V,T> child start size visitor ?
+  drop start
+  drop size
+  jump loop
+done:
+  return ok
+held_view:
+  drop view
+held_whole:
+  drop whole
+  return err
+end
+
+proc slice_chunk_by_mut_visit<P,T,V> in child:mutslice<T> policy:P visitor:V ok = err =
+  call visit_child_groups<P,T,V> child policy visitor 0 ?
+  return ok
+end
+
+proc slice_chunk_by_mut_visit_back<P,T,V> in child:mutslice<T> policy:P visitor:V ok = err =
+  call visit_child_groups<P,T,V> child policy visitor 1 ?
   return ok
 end

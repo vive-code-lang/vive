@@ -118,6 +118,11 @@ proc slice_visit_mut_range<P,T> in data:buffer<T> val start:word val size:word s
   return ok
 end
 
+proc slice_visit_mut_child_range<P,T> in child:mutslice<T> val start:word val size:word state:P ok = err =
+  split.call visit_tail<P,T> child start size state ?
+  return ok
+end
+
 private proc visit_next_chunk<P,T> in iter:SliceChunksMut<T> back:word state:P ok = err =
   locals data:buffer<T> bounds:ChunkBounds start:word size:word
   unpack iter data bounds
