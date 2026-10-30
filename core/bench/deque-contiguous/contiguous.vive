@@ -1,0 +1,99 @@
+import ../../std/owned_deque.vive
+
+resource Ticket box:owner
+
+private proc emit in out:mutbytes pos:word value:word ok = err =
+  locals at:word
+  shl at pos 3
+  bytes.write out at u64le value ?
+  add pos pos 1
+  return ok
+end
+
+private proc geometry in deq:ref<Deque<Ticket>> out:mutbytes pos:word ok = err =
+  locals first:DequeRun<Ticket>@deq second:DequeRun<Ticket>@deq cap:word a:word b:word
+  call deque_capacity_ref<Ticket> deq cap ?
+  call deque_runs<Ticket> deq first second ?
+  call deque_run_len<Ticket> deq first a ?
+  call deque_run_len<Ticket> deq second b ?
+  drop first
+  drop second
+  call emit out pos cap ?
+  call emit out pos a ?
+  call emit out pos b ?
+  return ok
+end
+
+private proc settle in deq:Deque<Ticket> ok - err -
+  locals item:Ticket box:owner
+drain:
+  call deque_pop_front<Ticket> deq item else empty
+  unpack item box
+  drop box
+  jump drain
+empty:
+  call deque_release_empty<Ticket> deq -> done drain
+done:
+  return ok
+end
+
+proc contiguous_case in out:mutbytes cap:word n:word front:word repeats:word duplicates:word result?:word ok = result err =
+  locals deq:Deque<Ticket> view:ref<Deque<Ticket>> i:word tag:word item:Ticket box:owner pos:word
+  call deque_init<Ticket> deq cap ?
+  set i 0
+  set pos 0
+fill:
+  lt i n else before
+  set tag i
+  eq duplicates 0 -> unique repeat_tag
+repeat_tag:
+  and tag tag 3
+unique:
+  add tag tag 1
+  owner.from box tag else failed
+  pack item box
+  lt i front -> push_front push_back
+push_front:
+  call deque_push_front<Ticket> deq item -> advanced held
+push_back:
+  call deque_push_back<Ticket> deq item -> advanced held
+advanced:
+  add i i 1
+  jump fill
+before:
+  ref.local view deq
+  call geometry view out pos else failed_view
+  drop view
+  set i 0
+contiguous:
+  lt i repeats else after
+  call deque_make_contiguous<Ticket> deq else failed
+  add i i 1
+  jump contiguous
+after:
+  ref.local view deq
+  call geometry view out pos else failed_view
+  drop view
+drain:
+  call deque_pop_front<Ticket> deq item else empty
+  unpack item box
+  owner.load tag box 0 else failed_box
+  call emit out pos tag else failed_box
+  drop box
+  jump drain
+empty:
+  call deque_release_empty<Ticket> deq else failed
+  set result pos
+  return ok
+failed_view:
+  drop view
+  jump failed
+held:
+  unpack item box
+failed_box:
+  drop box
+failed:
+  call settle deq -> refused refused
+refused:
+  return err
+end
