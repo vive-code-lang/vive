@@ -26,7 +26,8 @@ def main():
     assert not data['source_dirty']
     def save():
         tmp=out/'report.tmp';tmp.write_text(json.dumps(data,indent=2)+'\n');tmp.replace(out/'report.json')
-    def norm(s):return str(s).replace(str(out),'$RUNS').replace(str(ROOT),'$VIVE_ROOT')
+    def norm(s):return str(s).replace(str(args.qualification_artifacts.resolve()),'$QUALIFICATION_RUNS').replace(
+        str(args.edit_artifacts.resolve()),'$EDIT_RUNS').replace(str(out),'$RUNS').replace(str(ROOT),'$VIVE_ROOT')
     def run(label,argv):
         result=subprocess.run(argv,cwd=ROOT,capture_output=True,timeout=180)
         data['commands'].append(dict(label=label,argv=[norm(a) for a in argv],exit_code=result.returncode,
