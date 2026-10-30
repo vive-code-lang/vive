@@ -1,0 +1,22 @@
+import ../../std/utf8.vive
+
+private foreign trusted nounwind proc meter c text_meter in active:word sample:word ok = err =
+
+proc measure_raw in src:bytes code?:word ok = code err =
+  locals valid:word error:word
+  call meter 1 0 ?
+  call utf8_validate src valid error -> good invalid
+good:
+  shl code valid 3
+  jump done
+invalid:
+  shl code valid 3
+  add code code error
+  add code code 1
+done:
+  call meter 0 code else refused
+  return ok
+refused:
+  drop code
+  return err
+end

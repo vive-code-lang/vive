@@ -95,9 +95,8 @@ end
 
 # Write the entire packed key in byte order after checking the destination.
 # A partial final word contributes only its leading initialized bytes.
-proc packed_write in key:ref<PackedBytes> out:mutbytes offset:word ok = err =
-  locals data:ref<owner> size:word cap:word room:word full:word i:word pos:word tail:word value:word byte:word
-  call packed_len key size ?
+private proc write_packed_prefix in key:ref<PackedBytes> out:mutbytes offset:word size:word ok = err =
+  locals data:ref<owner> cap:word room:word full:word i:word pos:word tail:word value:word byte:word
   bytes.len cap out
   le offset cap else refused
   sub room cap offset
@@ -127,6 +126,165 @@ last:
   eq tail 0 -> done last
 done:
   drop data
+  return ok
+invalid:
+  drop data
+refused:
+  return err
+end
+
+proc packed_write in key:ref<PackedBytes> out:mutbytes offset:word ok = err =
+  locals size:word
+  call packed_len key size ?
+  call write_packed_prefix key out offset size ?
+  return ok
+end
+
+proc packed_write_prefix in key:ref<PackedBytes> out:mutbytes offset:word size:word ok = err =
+  locals limit:word
+  call packed_len key limit ?
+  le size limit else refused
+  call write_packed_prefix key out offset size ?
+  return ok
+refused:
+  return err
+end
+
+# Extend a packed byte sequence with zeros. The final partial word was
+# already zero padded; owner.grow zeroes each newly added word.
+proc packed_grow in key:PackedBytes size:word ok = err =
+  locals data:owner old:word words:word tail:word extra:word
+  unpack key data old
+  lt old size else done
+  shr words size 3
+  and tail size 7
+  select.eq extra tail 0 0 1
+  add words words extra
+  owner.grow data words else refused
+  set old size
+done:
+  pack key data old
+  return ok
+refused:
+  pack key data old
+  return err
+end
+
+proc packed_set in key:PackedBytes index:word byte:word ok = err =
+  locals data:owner size:word slot:word shift:word value:word bits:word mask:word
+  unpack key data size
+  lt index size else refused
+  le byte 255 else refused
+  shr slot index 3
+  owner.load value data slot else refused
+  and shift index 7
+  sub shift 7 shift
+  shl shift shift 3
+  shl mask 255 shift
+  xor mask mask 18446744073709551615
+  and value value mask
+  shl bits byte shift
+  or value value bits
+  owner.store data slot value else refused
+  pack key data size
+  return ok
+refused:
+  pack key data size
+  return err
+end
+
+# Load the next one to eight bytes, left-aligned in a big-endian word.
+# Ignore every byte after the caller's logical limit, including spare space.
+proc packed_prefix_word in key:ref<PackedBytes> index:word limit:word window?:word ok = window err =
+  locals capacity:word data:ref<owner> slot:word skip:word shift:word value:word next:word room:word part:word
+  call packed_len key capacity ?
+  lt index limit else refused
+  le limit capacity else refused
+  ref.field data key data
+  shr slot index 3
+  ref.load value data slot else invalid
+  sub room limit index
+  and skip index 7
+  eq skip 0 -> mask shifted
+shifted:
+  shl shift skip 3
+  shl value value shift
+  sub part 8 skip
+  le room part -> mask second
+second:
+  add slot slot 1
+  ref.load next data slot else invalid
+  sub shift 64 shift
+  shr next next shift
+  or value value next
+mask:
+  lt room 8 else done
+  sub shift 8 room
+  shl shift shift 3
+  shr value value shift
+  shl value value shift
+done:
+  drop data
+  set window value
+  return ok
+invalid:
+  drop data
+refused:
+  return err
+end
+
+# Scan high bits a packed word at a time. At most the caller's logical
+# prefix is counted when its last word also contains unused capacity.
+proc packed_ascii_end in key:ref<PackedBytes> start:word limit:word next?:word ok = next err =
+  locals capacity:word data:ref<owner> at:word slot:word skip:word shift:word value:word room:word step:word lane:word lanes:word other:word
+  call packed_len key capacity ?
+  le start limit else refused
+  le limit capacity else refused
+  ref.field data key data
+  set at start
+scan:
+  lt at limit else done
+  shr slot at 3
+  and skip at 7
+  sub room limit at
+  eq skip 0 -> aligned single
+aligned:
+  le 32 room else single
+  ref.load value data slot else invalid
+  add lane slot 1
+  ref.load lanes data lane else invalid
+  add lane lane 1
+  ref.load other data lane else invalid
+  or lanes lanes other
+  add lane lane 1
+  ref.load other data lane else invalid
+  or lanes lanes other
+  or lanes lanes value
+  and lanes lanes 0x8080808080808080
+  eq lanes 0 -> wide inspect
+wide:
+  add at at 32
+  jump scan
+single:
+  ref.load value data slot else invalid
+inspect:
+  shl shift skip 3
+  shl value value shift
+  and value value 0x8080808080808080
+  eq value 0 -> advance hit
+advance:
+  sub step 8 skip
+  select.lt step room step room step
+  add at at step
+  jump scan
+hit:
+  clz step value
+  shr step step 3
+  select.lt step room step room step
+  add at at step
+done:
+  drop data
+  set next at
   return ok
 invalid:
   drop data

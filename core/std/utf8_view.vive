@@ -286,3 +286,28 @@ proc utf8_bytes_next_back in text:ref<Utf8String> iter:Utf8ByteIter@text value?:
   call utf8_byte_step text iter reverse value ?
   return ok
 end
+
+# The iterator supplies the scalar and the last character boundary before
+# either borrow is released. The owner then shrinks without reallocating.
+proc utf8_string_pop in text:Utf8String scalar?:Utf8Scalar ok text scalar err text
+  locals held:ref<Utf8String> view:Utf8Str@held chars:Utf8Chars@held index:word
+  ref.local held text
+  call utf8_as_str held view else failed
+  call utf8_str_chars held view chars else viewed
+  call utf8_char_indices_next_back held chars index scalar else exhausted
+  drop chars
+  drop view
+  drop held
+  call utf8_string_truncate text index else unchanged
+  return ok
+unchanged:
+  drop scalar
+  return err
+exhausted:
+  drop chars
+viewed:
+  drop view
+failed:
+  drop held
+  return err
+end

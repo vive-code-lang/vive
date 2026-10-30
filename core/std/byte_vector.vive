@@ -1,0 +1,126 @@
+import packed_bytes.vive
+
+# The packing's length is the byte capacity. Only the prefix of length size
+# is live. Shrinking the prefix therefore preserves the original allocation.
+private record ByteVector storage:PackedBytes size:word
+
+proc byte_vector_from_bytes in src:bytes vec?:ByteVector ok = vec err =
+  locals size:word zero:word storage:PackedBytes
+  bytes.len size src
+  set zero 0
+  call packed_from src zero size storage ?
+  pack vec storage size
+  return ok
+end
+
+proc byte_vector_len in vec:ref<ByteVector> size?:word ok = size err =
+  locals field:ref<word>
+  ref.field field vec size
+  ref.word size field
+  drop field
+  return ok
+end
+
+proc byte_vector_capacity in vec:ref<ByteVector> capacity?:word ok = capacity err =
+  locals storage:ref<PackedBytes>
+  ref.field storage vec storage
+  call packed_len storage capacity -> done failed
+done:
+  drop storage
+  return ok
+failed:
+  drop storage
+  return err
+end
+
+proc byte_vector_get in vec:ref<ByteVector> index:word byte?:word ok = byte err =
+  locals size:word storage:ref<PackedBytes>
+  call byte_vector_len vec size ?
+  lt index size else absent
+  ref.field storage vec storage
+  call packed_get storage index byte -> done failed
+done:
+  drop storage
+  return ok
+failed:
+  drop storage
+absent:
+  return err
+end
+
+proc byte_vector_prefix_word in vec:ref<ByteVector> index:word window?:word ok = window err =
+  locals size:word storage:ref<PackedBytes>
+  call byte_vector_len vec size ?
+  ref.field storage vec storage
+  call packed_prefix_word storage index size window -> done failed
+done:
+  drop storage
+  return ok
+failed:
+  drop storage
+  return err
+end
+
+proc byte_vector_ascii_end in vec:ref<ByteVector> start:word next?:word ok = next err =
+  locals size:word storage:ref<PackedBytes>
+  call byte_vector_len vec size ?
+  ref.field storage vec storage
+  call packed_ascii_end storage start size next -> done failed
+done:
+  drop storage
+  return ok
+failed:
+  drop storage
+  return err
+end
+
+proc byte_vector_write in vec:ref<ByteVector> out:mutbytes offset:word ok = err =
+  locals size:word storage:ref<PackedBytes>
+  call byte_vector_len vec size ?
+  ref.field storage vec storage
+  call packed_write_prefix storage out offset size -> done failed
+done:
+  drop storage
+  return ok
+failed:
+  drop storage
+  return err
+end
+
+proc byte_vector_truncate in vec:ByteVector length:word ok = err =
+  locals storage:PackedBytes size:word
+  unpack vec storage size
+  select.lt size length size length size
+  pack vec storage size
+  return ok
+end
+
+proc byte_vector_push in vec:ByteVector byte:word ok = err =
+  locals storage:PackedBytes size:word view:ref<PackedBytes> cap:word next:word
+  le byte 255 else refused
+  unpack vec storage size
+  ref.local view storage
+  call packed_len view cap else held
+  drop view
+  lt size cap -> append grow
+grow:
+  lt size 18446744073709551615 else restore
+  add next cap cap
+  le cap next -> minimum maximum
+maximum:
+  set next 18446744073709551615
+minimum:
+  select.lt next next 8 8 next
+  call packed_grow storage next else restore
+append:
+  call packed_set storage size byte else restore
+  add size size 1
+  pack vec storage size
+  return ok
+held:
+  drop view
+restore:
+  pack vec storage size
+refused:
+  return err
+end
