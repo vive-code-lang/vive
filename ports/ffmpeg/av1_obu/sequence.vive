@@ -1,14 +1,20 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import storage
 
+# The writer already has the first octet and the remaining size.
+proc av1_config_prefix in octet:word available:word ok = err =
+  le 4 available ?
+  eq octet 0x81 ?
+  return ok
+end
+
 # AV1CodecConfigurationRecord. The fourth byte is present even though these
 # sequence parameters do not use its initial-presentation-delay fields.
 proc av1_config_record in src:bytes profile?:word level?:word tier?:word depth?:word mono?:word chroma_x?:word chroma_y?:word position?:word ok = profile level tier depth mono chroma_x chroma_y position err =
   locals size:word syntax:word flags:word version:word high:word twelve:word
   bytes.len size src
-  le 4 size ?
   bytes.load version src 0 ?
-  eq version 0x81 ?
+  call av1_config_prefix version size ?
   bytes.load syntax src 1 ?
   bytes.load flags src 2 ?
   shr profile syntax 5
