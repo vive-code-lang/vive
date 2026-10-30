@@ -1506,3 +1506,7 @@ Interface review at `7727d2dd65f40c28479b36914f092218d06445ec`: Review the share
 Interface review at `cceffbcb2f3007041e852f33fbb501764c1a7aac`: Review cloned double-ended line cursors and heap iterators that retain their original owners. LF/CRLF clipping, exact remaining lengths, retained residents and owner-origin refusals use the existing storage contract. Preserve the original 58d98/600bb runtime and marked-cost evidence; Core native interfaces and the pending Surface connectors remain unchanged.
 
 Interface review at `4c001d097b566ca933eb919a1d0440d91e5642a9`: Review exhaustive octet declaration-type projections and the scalar/nested-slice regression. This restores u8 metadata already defined by Core while preserving Surface word-only admission, host transport, all contracts and fixtures.
+
+Interface review at `f2afbac826b82304c5de78ad7e7293d812d802c0`: Document opt-in Rust bindings for typed C value results, call-scoped slice inputs and the unsafe boundary for reachable foreign providers. Existing pointer exports and Surface lowering retain their interfaces.
+
+Interface review at `2eb1fb19f76f2a6e87c1f2b6c3b090a652d640b6`: Review generated Rust bindings for checked C value results: call-scoped byte/word slices, fresh word outputs, unsafe reachable-provider calls and required module grants. Preserve octet declaration projections, shared line/heap traversal, existing pointer exports and Surface scalar lowering.
