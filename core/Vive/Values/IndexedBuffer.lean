@@ -185,7 +185,7 @@ def rotateOccupied (cells : Array (Option α)) (first cut stop : Nat) : Option (
 
 theorem rotateOccupied_perm {cells moved : Array (Option α)} {first cut stop : Nat}
     (ok : rotateOccupied cells first cut stop = some moved) : moved.toList.Perm cells.toList := by
-  unfold rotateOccupied at ok
+  dsimp only [rotateOccupied] at ok
   split at ok
   · cases ok
     let tail := cells.toList.drop first
