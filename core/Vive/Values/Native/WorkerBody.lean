@@ -349,7 +349,7 @@ private def Emitter.bytePredicateRun (e : Emitter) (p : BytePredicateRun.Plan) (
   return .target countedSpeed (path ++ "} " ++ go p.head) original
 
 private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWords) (code : List (Instr × Nat))
-    (folds : List LinearByteFold.Plan)
+    (folds : List LinearByteFold.Plan) (sites : List Parallel.Site)
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := [])
     (finiteWorker : Bool := false) : Result String := do
@@ -373,13 +373,12 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
     loop.fields.any fun field =>
       !e.byteFits field.pc field.view field.index field.layout.bytes &&
       !(field.layout == .u8 && ranges.admits hot field.pc field.view field.index)
-  let joined ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
   let structured := e.structuredLoops.filter fun loop =>
     !counted.any (·.head == loop.head) && !e.strips.any (·.header == loop.head)
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
-    if joined.any (fun s => s.inside i) then continue
+    if sites.any (fun s => s.inside i) then continue
     let stmt : Statement ← match ins with
       | .ret ok => pure (Statement.text (if ok then "return true;" else "return false;"))
       | .fault => e.faultJump plans i []
@@ -491,17 +490,18 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
   return declaration ++ " {\n" ++ Statement.renderLines lines ++ "\n}"
 
 private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
-    (prototype : String) (code : List (Instr × Nat)) (folds : List LinearByteFold.Plan) : Result String := do
+    (prototype : String) (code : List (Instr × Nat)) (folds : List LinearByteFold.Plan)
+    (sites : List Parallel.Site) : Result String := do
   let plans ← e.cleanups code
   let window := Window.select e.proc
   let plan := e.ranges
   let ordinary := {e with stores := none}
   if plan.guarded.isEmpty then
-    let base ← ordinary.emitBody p read code folds plans window plan false prototype
+    let base ← ordinary.emitBody p read code folds sites plans window plan false prototype
     if e.finiteRow.isNone then return base
-    let finite ← ordinary.emitBody p read code folds plans window plan false (e.prototype "_finite") [] true
+    let finite ← ordinary.emitBody p read code folds sites plans window plan false (e.prototype "_finite") [] true
     return base ++ "\n\n#if " ++ finiteFmaTarget ++ "\n" ++ finite ++ "\n#endif"
-  let fast ← ordinary.emitBody p read code folds plans window plan true (e.prototype "_range")
+  let fast ← ordinary.emitBody p read code folds sites plans window plan true (e.prototype "_range")
   let guards := plan.guards
   let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
     e.place n ++ " <= " ++ e.place owner ++ ".len"
@@ -511,15 +511,15 @@ private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFol
     procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
   if !Range.outlinesFallback guards then
-    let body ← ordinary.emitBody p read code folds plans window plan false prototype [dispatch]
+    let body ← ordinary.emitBody p read code folds sites plans window plan false prototype [dispatch]
     return String.intercalate "\n\n" [fast,body]
   let localWords := WordInputs.select e.proc
   let fallback := {ordinary with valueInputs := ordinary.valueInputs ++ localWords}
-  let checked ← fallback.emitBody p read code folds plans window plan false (fallback.prototype "_checked" true)
+  let checked ← fallback.emitBody p read code folds sites plans window plan false (fallback.prototype "_checked" true)
   let wrapper := prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" localWords ++ ";\n}"
   let mut bodies := [fast,checked,wrapper]
   if e.stores.isSome then
-    bodies := bodies ++ [← e.emitBody p read code folds plans window plan true (e.prototype "_full")]
+    bodies := bodies ++ [← e.emitBody p read code folds sites plans window plan true (e.prototype "_full")]
   return String.intercalate "\n\n" bodies
 
 -- A checked resident procedure returns the selected item on both ordinary
@@ -544,7 +544,8 @@ private def Emitter.residentBody? (e : Emitter) (p : Checked) (prototype : Strin
     ") return false;\n  return " ++ symbol ++ "(" ++ String.intercalate ", " arguments ++ ");\n}")
 
 private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
-    (prepared : LinearByteFold.PreparedKernels) (prototype : String) : Result (String × Option FoldSymbols) := do
+    (prepared : LinearByteFold.PreparedKernels) (prototype : String) (sites : List Parallel.Site) :
+    Result (String × Option FoldSymbols) := do
   if let some symbol := e.proc.decl.foreignSymbol then
     return (e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol,none)
   if let some body ← e.residentBody? p prototype then return (body,none)
@@ -552,7 +553,7 @@ private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.Read
   let code ← e.proc.reachable
   let folds := LinearByteFold.plans p read prepared e.proc code
   let symbols := if folds.any (·.kernel.usesProducts) then some e.foldSymbols.get else none
-  return (← e.emitWorker p read prototype code folds, symbols)
+  return (← e.emitWorker p read prototype code folds sites, symbols)
 
 def WorkerBody.render (p : Checked) (emitters : List Emitter) (inlineRoot : Option String)
     (tableWords : TableWords) (prepared : LinearByteFold.PreparedKernels) : Result (List String) := do
@@ -563,7 +564,7 @@ def WorkerBody.render (p : Checked) (emitters : List Emitter) (inlineRoot : Opti
   let read := LinearByteFold.reader p tableWords
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let (body,products) ← e.emit p read prepared prototype
+    let (body,products) ← e.emit p read prepared prototype sites
     if sites.isEmpty then return (body,products)
     let helpers ← sites.mapM e.joinTrampoline
     return (String.intercalate "\n\n" (helpers ++ [body]),products)
