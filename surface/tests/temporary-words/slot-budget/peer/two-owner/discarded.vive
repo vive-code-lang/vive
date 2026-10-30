@@ -1,0 +1,37 @@
+module retained_drop_probe;
+domain Value = 0..255;
+domain Mode = 0..4;
+domain Code = 0..4;
+domain Done = 0..0;
+resource Lease using close_it;
+resource Held using close_held;
+sum Shift { Ok(Held), Err(Lease,Code) }
+acquire(tag:Value) -> Result[Lease,Code];
+shift(take input:Lease,mode:Mode) -> Shift;
+close_it(take owner:Lease) -> Result[Done,Code];
+close_held(take owner:Held) -> Result[Done,Code];
+
+pub run(outer:Value,inner:Value,mode:Mode) -> Result[Value,Code] {
+  match acquire(outer) {
+    Err(_) => { return Err(3); }
+    Ok(a) => {
+      match acquire(inner) {
+        Err(_) => { final_a := close_it(a); return Err(3); }
+        Ok(b) => {
+          match shift(b,mode) {
+            Ok(transferred) => {
+              final_b := close_held(transferred);
+              final_a := close_it(a);
+              return Ok(inner);
+            }
+            Err(retained,_) => {
+              final_b := close_it(retained);
+              final_a := close_it(a);
+              return Err(3);
+            }
+          }
+        }
+      }
+    }
+  }
+}

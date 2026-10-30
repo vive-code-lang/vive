@@ -1,0 +1,31 @@
+module retained_drop_probe;
+domain Value = 0..255;
+domain Mode = 0..4;
+domain Code = 0..4;
+domain Done = 0..0;
+resource Lease using close_it;
+resource Held using close_held;
+sum Shift { Ok(Held), Err(Lease,Code) }
+acquire(tag:Value) -> Result[Lease,Code];
+shift(take input:Lease,mode:Mode) -> Shift;
+close_it(take owner:Lease) -> Result[Done,Code];
+close_held(take owner:Held) -> Result[Done,Code];
+
+pub run(tag:Value,mode:Mode) -> Result[Done,Code] {
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+match acquire(tag) { Ok(a) => { match shift(a,mode) { Ok(t) => { done := close_held(t); } Err(r,_) => { done := close_it(r); } } } Err(named) => { } }
+return Ok(0);
+}
