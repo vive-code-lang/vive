@@ -31,3 +31,20 @@ The measured region constructs the cursor, asks the predicate about each candida
 | Limit seven, every eighth word separates | Reverse | 58,288 | 49,859 |
 
 Selecting the scan direction once reduced dense traversal from 7,143,578 to 6,488,211 instructions and the no-separator case from 516,280 to 385,195. Probing the original buffer directly improved the dense case further, to 5,505,150, but raised the no-separator case to 581,781. The library keeps one shared view for the scan and releases it before calling the mutable visitor.
+
+## One-sided mutable ranges
+
+`slice_take_mut` opens a cursor on an owned buffer. `slice_take_mut_range` can restrict it to an interior interval. `slice_split_off_mut` accepts a prefix, inclusive prefix, or suffix relative to the current remainder. Out-of-bounds input preserves the interval. Both `..0` and `len..` yield an empty mutable group. A visitor refusal still consumes a valid selection and keeps edits it already made. The first and last operations lend the selected resident to the ordinary typed item editor. Closing returns the original buffer and the absolute bounds of its remainder. Rust also allows a returned mutable reference to remain live while taking more elements. [Implementation](../../../std/slice_take_mut.vive) · [Cut and overflow proof](Bounds.lean)
+
+On compiler `8cb65a78`, Rust 1.88, native release and fatal sanitizer builds agreed on 2,404 word histories and 710 histories of allocated residents. The word cases include mixed ends, inclusive overflow, empty selections, invalid starting windows and visitor refusal. The owning cases observed 3,365 original releases, including 105 refused setups. Reference checked 35 word and 40 owning cases for these operations. [Word receiver](check.py) · [Owning receiver](check_owners.py)
+
+These counts are Callgrind guest instructions for a 65,536-word buffer. The region constructs the cursor, takes ranges or edits endpoint residents and closes. Input construction and output validation are outside the region. [Reproduce the comparison with `--edges`](profile.py)
+
+| Operations | Vive | Rust |
+| --- | ---: | ---: |
+| Take one eight-word prefix | 99 | 94 |
+| Take one eight-word suffix | 102 | 95 |
+| Take eight-word prefixes to exhaustion | 565,280 | 524,315 |
+| Edit all first residents | 1,310,752 | 1,179,675 |
+| Edit all last residents | 1,245,216 | 1,114,139 |
+| Alternate first and last | 1,212,448 | 1,146,907 |

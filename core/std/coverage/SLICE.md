@@ -5,9 +5,9 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 62 |
+| Limited by input type, output type or failure behavior | 65 |
 | Composable from existing operations | 6 |
-| Missing | 13 |
+| Missing | 10 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
@@ -28,6 +28,8 @@ The four shared predicate splitters return borrowed chunks of the original slice
 Mutable predicate splitters own both their input and their predicate. Each visit lends an original bounded piece and returns the visitor on either exit. The unbounded and inclusive cursors accept alternating ends, while bounded cursors skip the predicate on their last piece. A predicate refusal keeps the unread interval and any state already updated by the predicate. [Five mutable split methods and Rust comparisons](../../bench/slice-split/mutable/README.md)
 
 Inclusive splitting keeps a separator at the end of its chunk. Forward traversal tests the final element. Reverse traversal begins its search one element earlier because the last element already belongs to the chunk being returned. Empty input yields no chunk. The Rust and Vive receivers compare predicate calls, chunk bounds and addresses in the original backing. [Checked implementation](../slice_split_inclusive.vive) · [Rust receiver](../../bench/slice-split-inclusive/stock.rs)
+
+An owning mutable slice cursor can take a one-sided range or either endpoint and keep the complementary interval. An invalid request leaves the remainder available. A valid empty range is still visited. On close, the cursor returns the whole buffer and the bounds of the remaining slice. [One-sided range implementation](../slice_take_mut.vive) · [Rust and cost comparisons](../../bench/slice-split/mutable/README.md#one-sided-mutable-ranges)
 
 Mutable adjacent grouping passes each pair to the predicate in its original left-to-right order, including when advancing from the back. Its owning cursor can mix directions and lends one mutable group at a time. An already-borrowed child can visit its groups in either direction, leaving the rest of the parent untouched. A predicate refusal retains the unread range. A visitor refusal keeps its edits and consumes the group. [Checked grouping](../slice_chunk_by_mut.vive) · [Rust and cost comparisons](../../bench/slice-chunk-by/README.md#mutable-groups)
 
