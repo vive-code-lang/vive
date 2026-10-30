@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8f579a5bfa87684662c201562ae4bb2b1ae81c71",
+  "reviewed_commit": "432f8d66253c0f78bccd2f12bb33dea51efdf596",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1843,5 +1843,5 @@
       "path": "core/spec/examples/unicode-whitespace.vive"
     }
   ],
-  "review_reason": "Prove that selected drop and fault-unwind slots have no finite owned path to a declared resource. Check actual type substitution on recursive and phantom resource arguments."
+  "review_reason": "Review buffered splits and Unicode traversal with the published resource-path proofs and Rust-binding interface."
 }
