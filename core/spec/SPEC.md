@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `bff307525c9b20a4c7b091b840258ee69e7e0788`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `06bbbe12a45612af14ef9ee16517a8dbfbc38386`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1997,4 +1997,11 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/heap-storage/profile_iterator.py](../bench/heap-storage/profile_iterator.py) |
 | [core/bench/heap-storage/iterator_cost.c](../bench/heap-storage/iterator_cost.c) |
 | [core/spec/examples/shared-heap-resident.vive](examples/shared-heap-resident.vive) |
+| [core/bench/utf8-mutate/unicode_space.vive](../bench/utf8-mutate/unicode_space.vive) |
+| [core/bench/utf8-mutate/unicode_space.rs](../bench/utf8-mutate/unicode_space.rs) |
+| [core/bench/utf8-mutate/check_unicode_space.py](../bench/utf8-mutate/check_unicode_space.py) |
+| [core/bench/utf8-mutate/check_unicode_domain.py](../bench/utf8-mutate/check_unicode_domain.py) |
+| [core/bench/utf8-mutate/unicode_domain.c](../bench/utf8-mutate/unicode_domain.c) |
+| [core/bench/utf8-mutate/unicode-space-wrong-owner.vive](../bench/utf8-mutate/unicode-space-wrong-owner.vive) |
+| [core/spec/examples/unicode-whitespace.vive](examples/unicode-whitespace.vive) |
 <!-- sources:end -->
