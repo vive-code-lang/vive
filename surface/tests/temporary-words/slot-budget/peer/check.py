@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Replay independent transition limits and older-owner histories through Core."""
 import argparse
+import importlib
 import json
 import os
 from pathlib import Path
@@ -37,6 +38,8 @@ def main():
     parser.add_argument('--artifacts', required=True, type=Path)
     parser.add_argument('--lake', required=True, type=Path)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--mode', choices=('normal', 'temporary', 'lazy', 'terminal'),
+                        help='run one mode; default replays the original three-mode holdout')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute(); tools = ROOT / 'core/.lake/build/bin'
@@ -45,7 +48,8 @@ def main():
     assert not subprocess.check_output(['git', 'diff', built, 'HEAD', '--', 'core'], cwd=ROOT, text=True)
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'core',
         'surface/compiler', str(HERE.relative_to(ROOT))], cwd=ROOT, text=True).strip()
-    report = dict(status='running', source_revision=pin, core_tools_built_from=built,
+    modes = (args.mode,) if args.mode else ('normal', 'temporary', 'lazy')
+    report = dict(status='running', modes=list(modes), source_revision=pin, core_tools_built_from=built,
                   holdout_commit='1d750856', commands=[], emissions=[],
                   reference_observations=0, native_observations=0)
 
@@ -77,7 +81,7 @@ def main():
             sequential = case_name.startswith('retained-')
             source = HERE / (case_name + '.vive') if sequential else HERE / 'two-owner' / (case_name + '.vive')
             for strategy in ('inline', 'shared'):
-                for mode in ('normal', 'temporary', 'lazy'):
+                for mode in modes:
                     label = f'{case_name}-{strategy}-{mode}'
                     directory = out / label; directory.mkdir()
                     target = directory / 'emitted.vive'; diagnostic = None
@@ -93,6 +97,10 @@ def main():
                             options = dict(temporary_outputs=True, lazy_locals=mode == 'lazy')
                             text, mapping = (Emitter(checked, **options).program_export('run') if strategy == 'inline'
                                              else emit_shared(checked, 'run', **options))
+                            if mode == 'terminal':
+                                transform = importlib.import_module('surface.tests.temporary-words.terminal-drops.transform')
+                                text, mapping, removed = transform.omit_terminal_word_drops(text, mapping)
+                                assert removed > 0
                             target.write_text(text); target.with_suffix('.map.json').write_text(json.dumps(mapping))
                         except Diagnostic as error: diagnostic = error.record()
                     row = dict(case=case_name, strategy=strategy, mode=mode, admitted=diagnostic is None)
@@ -137,10 +145,10 @@ def main():
                         else: assert actual.splitlines() == expected
                         report['native_observations'] += len(ordinary if sequential else owners)
                     save()
-        assert len(report['emissions']) == 30
-        assert report['reference_observations'] == 300 and report['native_observations'] == 900
+        assert len(report['emissions']) == 10 * len(modes)
+        assert report['reference_observations'] == 100 * len(modes) and report['native_observations'] == 300 * len(modes)
         report['status'] = 'passed'; save()
-        print('PASS independent peer holdouts: 300 Reference, 900 native')
+        print('PASS independent peer holdouts:', report['reference_observations'], 'Reference,', report['native_observations'], 'native')
     except BaseException:
         report['status'] = 'failed'; save(); raise
 

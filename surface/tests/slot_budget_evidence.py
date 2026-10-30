@@ -101,15 +101,18 @@ def validate(data, *, expectation, lazy=False):
     assert native == data['native_observations'] == (180 if fixed else 120)
 
 
-def validate_peer(data):
+def validate_peer(data, *, modes=('normal', 'temporary', 'lazy')):
     peer = importlib.import_module('surface.tests.temporary-words.slot-budget.peer.check')
     ordinary, owners = peer.literal_cases()
     assert data['status'] == 'passed' and data['holdout_commit'] == '1d750856'
+    assert tuple(data.get('modes', ('normal', 'temporary', 'lazy'))) == modes
+    assert modes and len(set(modes)) == len(modes)
+    assert set(modes) <= {'normal', 'temporary', 'lazy', 'terminal'}
     assert all(re.fullmatch('[0-9a-f]{40}', data[k]) for k in ('source_revision', 'core_tools_built_from'))
     rows = {r['label']: r for r in data['commands']}
     emissions = {(r['case'], r['strategy'], r['mode']):r for r in data['emissions']}
     assert len(rows) == len(data['commands'])
-    assert len(emissions) == len(data['emissions']) == 30
+    assert len(emissions) == len(data['emissions']) == 10 * len(modes)
     used, reference, native = set(), 0, 0
 
     def receipt(label, code=0, prefix=None):
@@ -123,7 +126,7 @@ def validate_peer(data):
     for case in ('retained-14', 'retained-15', 'retained-16', 'client', 'discarded'):
         sequential = case.startswith('retained-')
         for strategy in ('inline', 'shared'):
-            for mode in ('normal', 'temporary', 'lazy'):
+            for mode in modes:
                 label = f'{case}-{strategy}-{mode}'; row = emissions[case, strategy, mode]
                 admitted = case != 'retained-16'
                 assert row['admitted'] == admitted
@@ -171,5 +174,5 @@ def validate_peer(data):
                         assert actual['stdout'].splitlines() == expected
                     native += count
     assert used == set(rows)
-    assert reference == data['reference_observations'] == 300
-    assert native == data['native_observations'] == 900
+    assert reference == data['reference_observations'] == 100 * len(modes)
+    assert native == data['native_observations'] == 300 * len(modes)
