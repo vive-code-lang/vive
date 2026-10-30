@@ -542,36 +542,6 @@ end
 
 # Stop at the first unequal group. Within each group the independent
 # comparisons contribute to one difference word.
-private proc equal_aligned in left:slice<word> right:slice<word> val words:word equal?:word ok = equal err =
-  locals i:word stop:word bits:word x:word y:word term:word
-  set i 0
-group:
-  eq i words -> same begin
-begin:
-  add stop i 16
-  select.lt stop stop words stop words
-  set bits 0
-compare:
-  call slice_word left i x ?
-  call slice_word right i y ?
-  xor term x y
-  or bits bits term
-  drop x
-  drop y
-  add i i 1
-  lt i stop -> compare inspect
-inspect:
-  eq bits 0 -> group different
-same:
-  set equal 1
-  return ok
-different:
-  set equal 0
-  return ok
-end
-
-# Stop at the first unequal group. Within each group the independent
-# comparisons contribute to one difference word.
 private proc equal_shifted in left:slice<word> right:slice<word> val words:word val offset:word equal?:word ok = equal err =
   locals i:word stop:word bits:word x:word y:word term:word carry:word shift:word inverse:word part:word read:word
   shl shift offset 3
@@ -621,7 +591,8 @@ private proc equal_middle in left:ref<ByteVector> val start:word right:ref<ByteV
   slice.open rhs b j n else held_left
   eq offset 0 -> aligned shifted
 aligned:
-  call equal_aligned lhs rhs words equal -> done held_both
+  slice.eq_words equal lhs rhs
+  jump done
 shifted:
   call equal_shifted lhs rhs words offset equal -> done held_both
 done:

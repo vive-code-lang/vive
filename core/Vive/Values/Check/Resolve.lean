@@ -246,6 +246,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     let src ← i b
     unless ((slotAt d src).ty matches .slice _) do throw "slice.len requires a slice"
     return .len (← dst a) src
+  | ["slice.eq_words", out, a, b] =>
+    return .equalWordSlices (← dst out) (← typedSlot d a (.slice .word)) (← typedSlot d b (.slice .word))
   | ["slice.get", a, b, index] =>
     let src ← i b
     let .slice elem := (slotAt d src).ty | throw "slice.get requires a slice"
