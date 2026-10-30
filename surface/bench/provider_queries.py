@@ -47,16 +47,20 @@ def measured_process(command):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lake', required=True, type=Path)
+    parser.add_argument('--core-tools-built-from', required=True)
     parser.add_argument('--artifacts', required=True, type=Path)
     parser.add_argument('--rounds', type=int, default=11)
     args = parser.parse_args(); assert args.rounds >= 7
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute()
+    os.chdir(ROOT)
+    built = subprocess.check_output(['git', 'rev-parse', args.core_tools_built_from], text=True).strip()
+    assert not subprocess.check_output(['git', 'diff', built, 'HEAD', '--', 'core'], text=True)
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--',
         'core', 'surface/compiler', 'surface/bench'], cwd=ROOT, text=True).strip()
     cpu = min(os.sched_getaffinity(0)); os.sched_setaffinity(0, {cpu})
     tools = ROOT / 'core/.lake/build/bin'
-    report = dict(status='running', source_revision=subprocess.check_output(
+    report = dict(status='running', core_tools_built_from=built, source_revision=subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(), cpu=cpu, rounds=args.rounds,
         ordering_seed=7319, fixtures=FIXTURES, treatments={}, preflight=[], samples=[],
         scope='Warm-dependency fresh-process public commands and object pipeline; no clean-toolchain, cold-cache, whole-agent or deployment claim.')
@@ -77,7 +81,7 @@ def main():
             query = [ROOT / 'surface/vive', 'core-api', ROOT / fixture['provider'], *shared]
             emit = [ROOT / 'surface/vive', 'emit-core-export', ROOT / fixture['source'],
                 '--core-library', ROOT / fixture['provider'], '--entry', fixture['entry'],
-                '--calls', 'inline', '--output', core, *shared]
+                '--calls', 'inline', '--output', core, '--map', directory / 'emitted.map.json', *shared]
             stages = [(emit, None), ([tools / 'vive', 'check', core], None),
                       ([tools / 'nativeC', 'export', core, 'surface_export', 'vive_timed'], c),
                       (['clang-18', '-std=c11', '-O2', '-I', ROOT / 'core/runtime', '-c', c, '-o', obj], None)]

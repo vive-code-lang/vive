@@ -34,14 +34,15 @@ can justify investigating an engine choice when a compiled tool already exists;
 it cannot justify silently using stale tools, removing refreshes or claiming a
 cold-build win. Preserve an explicit interpreted path and useful build failures.
 
-The first harness attempt required GNU time, which was absent on this host. It
-failed before collecting samples. The runner now captures each spawned command's
-resource usage directly through `wait4`, without an extra timing process or a
-cumulative-child RSS reading. This is a Linux development benchmark.
+The Linux runner captures each spawned command's usage directly through `wait4`,
+without an extra timing process or a cumulative-child RSS reading. It requests
+source maps explicitly and records the actual Core executable build revision;
+an older build is allowed only when its `core/` source is unchanged in Git.
 
 Run after the pinned Core dependencies are available:
 
 ```sh
 .venv/bin/python surface/bench/provider_queries.py \
-  --lake /path/to/core/lake --artifacts .local/provider-query-timing
+  --lake /path/to/core/lake --core-tools-built-from REV \
+  --artifacts .local/provider-query-timing
 ```
