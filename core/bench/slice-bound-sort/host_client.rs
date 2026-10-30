@@ -105,6 +105,50 @@ fn selection_cases() -> usize {
     count
 }
 
+fn stable_cases() -> usize {
+    let mut count = 0;
+    for n in [0, 1, 2, 7, 16, 17, 33, 129, 4096] {
+        for shape in 0..5 {
+            let tagged: Vec<_> = (0..n).map(|i| {
+                let rank = match shape {
+                    0 => i % 11,
+                    1 => (n-i) / 3,
+                    2 => i.min(n-i) / 2,
+                    3 => (i*11939+17) % 23,
+                    _ => 1,
+                };
+                ((rank as u64) << 32) | i as u64
+            }).collect();
+            let mut cuts = vec![0, 1, n/2, n, n+1];
+            cuts.sort_unstable();
+            cuts.dedup();
+            for cut in cuts {
+                for side in [0, 1] {
+                    for reverse in [0, 1] {
+                        let mut words = loaded(&tagged, n as u64);
+                        let result = words.stable_child(cut as u64, side, reverse);
+                        let mut expected = tagged.clone();
+                        if cut > n {
+                            assert!(matches!(result, Call::Refused((c,s,r)) if (c,s,r)==(cut as u64,side,reverse)));
+                        } else {
+                            accepted(result);
+                            let (left, right) = expected.split_at_mut(cut);
+                            let child = if side == 0 { left } else { right };
+                            child.sort_by(|a,b| {
+                                let order = (a >> 32).cmp(&(b >> 32));
+                                if reverse == 0 { order } else { order.reverse() }
+                            });
+                        }
+                        drain(words, &expected);
+                        count += 1;
+                    }
+                }
+            }
+        }
+    }
+    count
+}
+
 fn main() {
     let mut histories = 0;
     for n in [0, 1, 2, 15, 16, 17, 97, 257, 4096] {
@@ -132,5 +176,6 @@ fn main() {
     let words = loaded(&input(65), 0);
     std::thread::spawn(move || drop(words)).join().unwrap();
     let selections = selection_cases();
-    println!("{histories} Rust/Vive child-sort histories; {selections} rank selections; two cross-thread owning paths");
+    let stable = stable_cases();
+    println!("{histories} Rust/Vive child-sort histories; {selections} rank selections; {stable} stable sorts; two cross-thread owning paths");
 }

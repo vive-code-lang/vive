@@ -1,4 +1,5 @@
 import ../../std/slice_unstable_by.vive
+import ../../std/slice_stable_by.vive
 import ../../std/owned_vector.vive
 
 private record HostOrder reverse:word
@@ -17,6 +18,26 @@ backward:
 end
 bind compare_by<HostOrder,word> by_direction
 
+private record TaggedOrder reverse:word
+private proc by_tag_rank in policy:ref<TaggedOrder> left:ref<word> right:ref<word> order?:Ordering ok = order err =
+  locals field:ref<word> reverse:word a:word b:word
+  ref.field field policy reverse
+  ref.word reverse field
+  drop field
+  ref.word a left
+  ref.word b right
+  shr a a 32
+  shr b b 32
+  eq reverse 0 -> forward backward
+forward:
+  call order_words a b order ?
+  return ok
+backward:
+  call order_words b a order ?
+  return ok
+end
+bind compare_by<TaggedOrder,word> by_tag_rank
+
 private proc selected_words in left:mutslice<word> right:mutslice<word> policy:ref<HostOrder> which:word ok = err =
   eq which 0 -> first second
 first:
@@ -34,6 +55,16 @@ first:
   return ok
 second:
   call slice_select_nth_unstable_by<HostOrder,word> right policy rank ?
+  return ok
+end
+
+private proc stable_words in left:mutslice<word> right:mutslice<word> policy:ref<TaggedOrder> which:word ok = err =
+  eq which 0 -> first second
+first:
+  call slice_sort_by<TaggedOrder,word> left policy ?
+  return ok
+second:
+  call slice_sort_by<TaggedOrder,word> right policy ?
   return ok
 end
 
@@ -70,6 +101,21 @@ proc words_select_child in data:Vector<word> cut:word which:word reverse:word ra
   pack order flag
   ref.local policy order
   split.call select_words data cut policy which rank else refused
+  drop policy
+  drop order
+  return ok
+refused:
+  drop policy
+  drop order
+  return err
+end
+
+proc words_stable_child in data:Vector<word> cut:word which:word reverse:word ok = err =
+  locals order:TaggedOrder policy:ref<TaggedOrder> flag:word
+  set flag reverse
+  pack order flag
+  ref.local policy order
+  split.call stable_words data cut policy which else refused
   drop policy
   drop order
   return ok
