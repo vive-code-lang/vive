@@ -508,3 +508,121 @@ refused:
   pack view first stop
   return err
 end
+
+# Rust's ASCII whitespace is space, tab, LF, form feed and CR.
+# Vertical tab and every byte of a non-ASCII scalar stay in a word.
+private proc ascii_run_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word val spaces:word edge?:word ok = edge err =
+  locals first:word stop:word index:word octet:word control:word
+  set first lo
+  set stop hi
+scan:
+  lt first stop else finished
+  sub index stop 1
+  select.eq index reverse 0 first index
+  call utf8_string_byte text index octet ?
+  eq octet 32 -> space classify_control
+classify_control:
+  sub control octet 9
+  lt control 5 -> ascii_control ordinary
+ascii_control:
+  eq octet 11 -> ordinary space
+space:
+  eq spaces 1 -> advance finished
+ordinary:
+  eq spaces 0 -> advance finished
+advance:
+  drop octet
+  eq reverse 0 -> front back
+front:
+  add first first 1
+  jump scan
+back:
+  sub stop stop 1
+  jump scan
+finished:
+  select.eq edge reverse 0 first stop
+  return ok
+end
+
+private proc trim_ascii_edges in text:ref<Utf8String> view:Utf8Str@text val left:word val right:word part?:Utf8Str@text ok = part err =
+  locals first:word stop:word lo:word hi:word
+  unpack view first stop
+  set lo first
+  set hi stop
+  pack view first stop
+  eq left 0 -> end_trim trim_left
+trim_left:
+  call ascii_run_edge text lo hi 0 1 first ?
+  set lo first
+end_trim:
+  eq right 0 -> finish trim_right
+trim_right:
+  call ascii_run_edge text lo hi 1 1 stop ?
+  set hi stop
+finish:
+  pack part lo hi
+  return ok
+end
+
+proc utf8_str_trim_ascii_start in text:ref<Utf8String> view:Utf8Str@text part?:Utf8Str@text ok = part err =
+  call trim_ascii_edges text view 1 0 part ?
+  return ok
+end
+
+proc utf8_str_trim_ascii_end in text:ref<Utf8String> view:Utf8Str@text part?:Utf8Str@text ok = part err =
+  call trim_ascii_edges text view 0 1 part ?
+  return ok
+end
+
+proc utf8_str_trim_ascii in text:ref<Utf8String> view:Utf8Str@text part?:Utf8Str@text ok = part err =
+  call trim_ascii_edges text view 1 1 part ?
+  return ok
+end
+
+private record Utf8AsciiWords anchored Utf8String front:word back:word
+
+proc utf8_str_split_ascii_whitespace in text:ref<Utf8String> view:Utf8Str@text iter?:Utf8AsciiWords@text ok = iter err =
+  locals first:word stop:word front:word back:word
+  unpack view first stop
+  set front first
+  set back stop
+  pack iter front back
+  pack view first stop
+  return ok
+end
+
+private proc ascii_words_step in text:ref<Utf8String> iter:Utf8AsciiWords@text val reverse:word item?:Utf8Str@text ok = item err =
+  locals front:word back:word start:word stop:word
+  unpack iter front back
+  eq reverse 0 -> forward backward
+forward:
+  call ascii_run_edge text front back 0 1 start else held
+  lt start back else empty
+  call ascii_run_edge text start back 0 0 stop else held
+  set front stop
+  jump found
+backward:
+  call ascii_run_edge text front back 1 1 stop else held
+  lt front stop else empty
+  call ascii_run_edge text front stop 1 0 start else held
+  set back start
+found:
+  pack item start stop
+  pack iter front back
+  return ok
+empty:
+  set front back
+held:
+  pack iter front back
+  return err
+end
+
+proc utf8_ascii_words_next in text:ref<Utf8String> iter:Utf8AsciiWords@text item?:Utf8Str@text ok = item err =
+  call ascii_words_step text iter 0 item ?
+  return ok
+end
+
+proc utf8_ascii_words_next_back in text:ref<Utf8String> iter:Utf8AsciiWords@text item?:Utf8Str@text ok = item err =
+  call ascii_words_step text iter 1 item ?
+  return ok
+end
