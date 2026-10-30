@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "93c20acf51ac139f4174f48d9741b564d8279810",
+  "reviewed_commit": "d6ecebdbc477372247f53c6bb70cbf62faeb5497",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1511,7 +1511,13 @@
     },
     {
       "path": "core/bench/concurrency/joined-scalar-views/vector.vive"
+    },
+    {
+      "path": "core/runtime/ambient_f32.h"
+    },
+    {
+      "path": "core/std/ambient_f32.vive"
     }
   ],
-  "review_reason": "VC-005 and VC-008 cover joined shared references and slices of word, f32 and f64. The normal Vector example borrows a slice and one of its cells. The checker proof excludes reserving a retained buffer, replacing an element, or copying into the buffer from a read-only slice. The Surface connector and raw host interface keep their existing scope."
+  "review_reason": "Reviewed the typed ambient binary32 library and private word-ABI runtime leaves, including signed conversion and unit-scale bounds, sticky flags and host-controlled traps. Core arithmetic admission and exported host types are unchanged. Surface scalar lowering remains unchanged; all 503 predecessor sources, existing contract fields and 180 fixtures remain compatible. The runtime header and library append two reviewed entries."
 }
