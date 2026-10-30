@@ -491,48 +491,13 @@ drop_tail:
   return err
 end
 
-# Compare two byte intervals without copying. Their positions may be
-# unaligned. Only the requested bytes of a partial final word participate.
+# Byte comparison can start inside a scalar without making a string view.
+# The pattern library exposes only results tied to valid original views.
 proc utf8_string_equal_bytes in text:ref<Utf8String> val start:word pattern:ref<Utf8String> val from:word val count:word equal?:word ok = equal err =
-  locals left:ref<ByteVector> right:ref<ByteVector> n:word m:word room:word i:word j:word remaining:word x:word y:word mask:word shift:word
+  locals left:ref<ByteVector> right:ref<ByteVector>
   ref.field left text encoded
   ref.field right pattern encoded
-  call byte_vector_len left n else invalid
-  call byte_vector_len right m else invalid
-  le start n else invalid
-  sub room n start
-  le count room else invalid
-  le from m else invalid
-  sub room m from
-  le count room else invalid
-  set i start
-  set j from
-  set remaining count
-next:
-  eq remaining 0 -> same compare
-compare:
-  call byte_vector_prefix_word left i x else invalid
-  call byte_vector_prefix_word right j y else invalid
-  xor mask x y
-  drop x
-  drop y
-  lt remaining 8 -> tail whole
-whole:
-  eq mask 0 else different
-  add i i 8
-  add j j 8
-  sub remaining remaining 8
-  jump next
-tail:
-  sub shift 8 remaining
-  shl shift shift 3
-  shr mask mask shift
-  eq mask 0 -> same different
-same:
-  set equal 1
-  jump done
-different:
-  set equal 0
+  call byte_vector_equal_range left start right from count equal -> done invalid
 done:
   drop right
   drop left
