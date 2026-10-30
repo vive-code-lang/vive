@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `223a8bbe594a22df42f7c6bd83dcdfceb3baf008`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e98478b699b1514e399963b67f9c411de7d44f24`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1583,6 +1583,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/optimizer/strip-loops/prefix.vive](../bench/optimizer/strip-loops/prefix.vive) |
 | [core/bench/optimizer/word-narrow/accumulators.vive](../bench/optimizer/word-narrow/accumulators.vive) |
 | [core/Vive/Values/Check/Arguments.lean](../Vive/Values/Check/Arguments.lean) |
+| [core/Vive/Values/Check/Declarations.lean](../Vive/Values/Check/Declarations.lean) |
 | [core/Vive/Values/Check/Resolve.lean](../Vive/Values/Check/Resolve.lean) |
 | [core/bench/btree-into/README.md](../bench/btree-into/README.md) |
 | [core/bench/btree-into/Shape.lean](../bench/btree-into/Shape.lean) |
