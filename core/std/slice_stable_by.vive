@@ -629,12 +629,109 @@ refused:
   return err
 end
 
+# A descending run must be strict so equal projected keys keep input order.
+private proc cached_word_run in keys:Vector<KeyValue<word,CacheUnit>> val first:word val n:word stop?:word reverse?:word ok = stop reverse err =
+  locals previous:word key:word
+  add stop first 1
+  set reverse 0
+  lt stop n else done
+  call cached_word_at keys first previous else refused
+  call cached_word_at keys stop key else refused
+  lt key previous -> descending advance
+descending:
+  set reverse 1
+advance:
+  set previous key
+  drop key
+  add stop stop 1
+  lt stop n else done
+  call cached_word_at keys stop key else refused
+  eq reverse 0 -> ascending falling
+ascending:
+  le previous key -> advance done
+falling:
+  lt key previous -> advance done
+done:
+  return ok
+refused:
+  drop stop
+  drop reverse
+  return err
+end
+
+# Each source cursor names the next key in ascending order, even when its
+# original run is descending. The left run wins on a tie.
+private proc cached_merge_word_runs in keys:Vector<KeyValue<word,CacheUnit>> val middle:word val n:word val left_reverse:word val right_reverse:word p?:owner ok = p err =
+  locals i:word j:word at:word left:word right:word a:word b:word end_left:word end_right:word width:word
+  owner.new p n ?
+  set i 0
+  set j 0
+  set at 0
+  sub end_left middle 1
+  sub end_right n 1
+  sub width n middle
+next:
+  lt at n else done
+  eq left_reverse 0 -> left_forward left_back
+left_forward:
+  set left i
+  jump right_position
+left_back:
+  sub left end_left i
+right_position:
+  eq right_reverse 0 -> right_forward right_back
+right_forward:
+  add right middle j
+  jump select_run
+right_back:
+  sub right end_right j
+select_run:
+  eq i middle -> take_right right_remains
+right_remains:
+  eq j width -> take_left compare
+compare:
+  call cached_word_at keys left a else failed
+  call cached_word_at keys right b else failed
+  le a b -> smaller_left smaller_right
+smaller_left:
+  drop a
+  drop b
+  jump take_left
+smaller_right:
+  drop a
+  drop b
+take_right:
+  owner.store p at right else failed
+  add j j 1
+  jump stored
+take_left:
+  owner.store p at left else failed
+  add i i 1
+stored:
+  add at at 1
+  jump next
+done:
+  return ok
+failed:
+  drop p
+  return err
+end
+
 private proc cached_word_plan in keys:Vector<KeyValue<word,CacheUnit>> plan?:CachedPlan ok = plan err =
-  locals direction:word indices:owner
-  call vector_key_run_direction<word,CacheUnit> keys direction ?
-  eq direction 2 -> mixed monotone
-mixed:
+  locals n:word middle:word stop:word direction:word right_reverse:word indices:owner
+  buffer.len n keys
+  call cached_word_run keys 0 n middle direction ?
+  eq middle n -> monotone second
+second:
+  call cached_word_run keys middle n stop right_reverse ?
+  eq stop n -> two general
+two:
+  call cached_merge_word_runs keys middle n direction right_reverse indices ?
+  jump mixed
+general:
   call cached_word_indices keys indices ?
+mixed:
+  set direction 2
   jump ready
 monotone:
   owner.new indices 0 ?
