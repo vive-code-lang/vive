@@ -1,0 +1,11 @@
+{
+  "protocol": "surface/authoring/provider-edits/CONTEXT.md",
+  "scope": "Finite selected-context obligations; no effect, behavior or whole-agent claim",
+  "cases": [
+    {"id":"pure-helper","fixture":"ticket","entry":"choose","domains":{"Seed":[0,9]},"body_contains":"return seed;","provider_behavior_omitted":true},
+    {"id":"failure-policy","fixture":"ticket-policy","entry":"run","domains":{"Seed":[0,9],"Code":[0,9],"Done":[0,0]},"resource":"Ticket","finalizer":"close_ticket","body_contains":"using keep","provider_behavior_omitted":true},
+    {"id":"imported-helper","fixture":"modules","entry":"choose","domains":{"editing_ticket.Seed":[0,9],"units.Digit":[0,9]},"omitted_module_body":"units.vive","body_contains":"u.select","provider_behavior_omitted":true},
+    {"id":"file-helper","fixture":"file","entry":"choose","domains":{"Value":[0,255],"Mode":[0,3],"Code":[0,4],"Tiny":[0,0]},"body_contains":"Tiny(scratch)","provider_behavior_omitted":true}
+  ],
+  "negative_controls":["semantic-error-no-checked-context","post-context-source-change-refused","private-or-unused-source-revision-change","no-extra-captures","default-reply-unchanged"]
+}
