@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fb6fc864d72a3e762b003f9893b1bf7cf29c4f2f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `27c78d48f49b8cc027f8dd0707e7d60e5dd23890`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1916,4 +1916,17 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/utf8-mutate/profile_ascii.py](../bench/utf8-mutate/profile_ascii.py) |
 | [core/spec/examples/utf8-ascii-whitespace.vive](examples/utf8-ascii-whitespace.vive) |
 | [core/bench/utf8-mutate/ascii-words-wrong-owner.vive](../bench/utf8-mutate/ascii-words-wrong-owner.vive) |
+| [core/spec/examples/ordered-iterator-clone.vive](examples/ordered-iterator-clone.vive) |
+| [core/bench/btree-iteration/Reference.lean](../bench/btree-iteration/Reference.lean) |
+| [core/bench/btree-iteration/caller.c](../bench/btree-iteration/caller.c) |
+| [core/bench/btree-iteration/check.py](../bench/btree-iteration/check.py) |
+| [core/bench/btree-iteration/cost.rs](../bench/btree-iteration/cost.rs) |
+| [core/bench/btree-iteration/map.vive](../bench/btree-iteration/map.vive) |
+| [core/bench/btree-iteration/set.vive](../bench/btree-iteration/set.vive) |
+| [core/bench/btree-iteration/stock.rs](../bench/btree-iteration/stock.rs) |
+| [core/bench/btree-iteration/trace.h](../bench/btree-iteration/trace.h) |
+| [core/bench/btree-iteration/trace.rs](../bench/btree-iteration/trace.rs) |
+| [core/bench/btree-iteration/profile.py](../bench/btree-iteration/profile.py) |
+| [core/bench/btree-iteration/incompatible-owner.vive](../bench/btree-iteration/incompatible-owner.vive) |
+| [core/bench/btree-iteration/README.md](../bench/btree-iteration/README.md) |
 <!-- sources:end -->

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "fb6fc864d72a3e762b003f9893b1bf7cf29c4f2f",
+  "reviewed_commit": "27c78d48f49b8cc027f8dd0707e7d60e5dd23890",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1645,5 +1645,5 @@
       "path": "core/bench/btree-iteration/README.md"
     }
   ],
-  "review_reason": "Review four Rust ASCII whitespace methods, mixed cursor directions, exact original string ownership and the lane proof."
+  "review_reason": "Review exact shared map and set iterators, checked clones, retained keys and independent front and back traversal."
 }
