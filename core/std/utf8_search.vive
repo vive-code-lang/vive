@@ -306,6 +306,67 @@ absent:
   return err
 end
 
+# Test the two edge alignments of a short literal using one checked word.
+# Eight-byte literals occupy the whole word and test only the nearer edge.
+private proc short_edge in text:ref<Utf8String> view:Utf8Str@text val width:word val key:word val reverse:word index?:word ok = index err =
+  locals size:word extra:word count:word start:word sample:word shift:word left:word right:word mask:word near:word other:word offset:word
+  call utf8_str_len text view size ?
+  le width size else missing
+  select.lt extra width size 1 0
+  select.eq extra width 8 0 extra
+  add count width extra
+  sub start size count
+  select.eq start reverse 0 0 start
+  call utf8_str_read_short_word text view start count sample ?
+  shl shift extra 3
+  shr left sample shift
+  sub shift 8 width
+  shl shift shift 3
+  shr mask 0xffffffffffffffff shift
+  and right sample mask
+  select.eq near reverse 0 left right
+  eq near key -> closest further
+closest:
+  select.eq offset reverse 0 0 extra
+  jump found
+further:
+  eq extra 0 -> missing compare
+compare:
+  select.eq other reverse 0 right left
+  eq other key else missing
+  select.eq offset reverse 0 extra 0
+found:
+  add index start offset
+  return ok
+missing:
+  return err
+end
+
+proc utf8_literal_find in text:ref<Utf8String> hay:Utf8Str@text pat:ref<Utf8String> literal:Utf8Literal@pat val reverse:word index?:word ok = index err =
+  locals width:word key:word needle:Utf8Str@pat
+  call utf8_literal_key pat literal width key ?
+  eq width 1 -> single short
+single:
+  call utf8_str_find_edge_byte text hay key reverse index ?
+  return ok
+short:
+  lt width 3 -> general bounded
+bounded:
+  le width 8 -> packed general
+packed:
+  call short_edge text hay width key reverse index -> done general
+general:
+  call utf8_literal_as_str pat literal needle ?
+  call literal_search text hay pat needle reverse index -> held absent
+held:
+  drop needle
+done:
+  return ok
+absent:
+  drop needle
+  return err
+end
+
 proc utf8_str_find in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern at?:word ok = at err =
   call literal_search text view pattern needle 0 at ?
   return ok
