@@ -1538,6 +1538,78 @@
     },
     {
       "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
+    },
+    {
+      "path": "core/Vive/Values/FiniteWorker/Captures.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/Collections.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/README.md"
+    },
+    {
+      "path": "core/bench/owned-octets/Reference.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/caller.c"
+    },
+    {
+      "path": "core/bench/owned-octets/check.py"
+    },
+    {
+      "path": "core/bench/owned-octets/check_collections.py"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_history.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_region.c"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_regions.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.c"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/empty-owner.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/measure.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/observer.h"
+    },
+    {
+      "path": "core/bench/owned-octets/oracle.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/profile_append.py"
+    },
+    {
+      "path": "core/bench/owned-octets/profile_collections.py"
+    },
+    {
+      "path": "core/bench/owned-octets/text.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/word-is-not-u8.vive"
+    },
+    {
+      "path": "core/spec/examples/owned-octet-cell.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/joined-ref.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/joined-slice.vive"
     }
   ],
   "review_reason": "Reviewed the seven literal UTF-8 split iterators, exact two-input loans, haystack-only remainders and three exercised conformance fixtures on current scalar-view and ambient-f32 source. Preserve every one of the 505 predecessor source rows, all 20 contract objects, existing 180 fixtures and both compiler/native trust boundaries. The seven source entries and three fixtures give 512 sources and 183 fixtures; Surface provider lowering remains pending. Original normal6f7 execution and instruction records retain their issuer."

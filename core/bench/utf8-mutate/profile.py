@@ -26,9 +26,9 @@ def offset_cases():
     return [(f'offset-{prefix}-{start}',[n,prefix+size,prefix,start,start+size,0,0])
             for prefix in range(8) for start in range(8)]
 
-def profile(issuer,out,cases):
+def profile(issuer,out,cases,source=None):
     out.mkdir();cc,rust=os.environ['CC'],os.environ['RUSTC']
-    source=HERE/'measure.vive'
+    source=source or HERE/'measure.vive'
     unit=out/'unit.c'
     unit.write_text(run([issuer/'.lake/build/bin/nativeC','export',source,'measure_mutation','vive_mutation','--trust-foreign-module',source]).stdout)
     for label,file in [('unit',unit),('meter',HERE.parent/'utf8-owned-bytes/meter.c')]:
