@@ -1766,6 +1766,21 @@
     },
     {
       "path": "core/spec/examples/utf8-octet-search.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/lines.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/lines.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_lines.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/lines-wrong-owner.vive"
+    },
+    {
+      "path": "core/spec/examples/utf8-lines.vive"
     }
   ],
   "review_reason": "Review checked original-byte storage and bounded octet search while retaining the published ordered iterator, host value and principal joined-reader records."
