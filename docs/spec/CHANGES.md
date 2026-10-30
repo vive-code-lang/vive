@@ -1490,3 +1490,5 @@ Interface review at `a8c404ae46c116f86facdfef6f1d09a213e5d60d`: Joined inference
 Interface review at `8bf7acd7b3bc88f549f2ae08e4c827761fdbc412`: Review the measured shared ordered iterators while retaining the published bounded inference proof, C value interface and existing paired fixtures.
 
 Interface review at `a9e2979b997ab55418113f52a8720765966dc0a4`: Review checked original-byte storage and bounded octet search while retaining the published ordered iterator, host value and principal joined-reader records.
+
+Interface review at `98768269f20826be93140a4f859a365e8ddcdffd`: Verify that the enabled disposal checker admits an implicit disposer for recorded direct drops and retained caller unwind slots. The verification module shares the actual site and inference definitions while preserving the language, native entry and host contracts.
