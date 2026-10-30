@@ -52,6 +52,16 @@ class ResourceEdits(unittest.TestCase):
     def inspect(self, entry='choose'):
         return resource_edit.inspect(self.path, entry, self.provider)
 
+    def test_explicit_compiled_engine_reaches_initial_and_final_captures(self):
+        original_capture = provider_snapshot.capture
+        with patch.object(provider_snapshot, 'capture', wraps=original_capture) as capture:
+            before = resource_edit.inspect(self.path, 'choose', self.provider, core_query='compiled')
+            reply = resource_edit.apply(self.path, 'choose', before['revision'], '{ return Seed(3); }',
+                                        self.provider, core_query='compiled')
+            self.assertEqual(reply['status'], 'applied')
+            self.assertEqual(capture.call_count, 4)
+            self.assertTrue(all(call.kwargs['engine'] == 'compiled' for call in capture.call_args_list))
+
     def apply(self, body='{ return Seed(3); }', entry='choose', expected=None):
         return resource_edit.apply(self.path, entry, expected or self.before['revision'], body, self.provider)
 

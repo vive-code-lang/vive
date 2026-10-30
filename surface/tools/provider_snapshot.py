@@ -37,13 +37,13 @@ class SourceClosure:
 class ProviderSnapshot(SourceClosure):
     interface: dict
 
-    def require_current(self, *, lake=None, mode='checked'):
+    def require_current(self, *, lake=None, mode='checked', engine='interpreted'):
         # Re-run Core's loader too: a symlinked import can change while the old
         # target and its bytes still exist. A bytes-only check would miss that.
         if mode == 'checked':
-            current = capture(self.requested, lake=lake)
+            current = capture(self.requested, lake=lake, engine=engine)
         elif mode == 'sources':
-            current = capture_sources(self.requested, lake=lake)
+            current = capture_sources(self.requested, lake=lake, engine=engine)
         else:
             raise ValueError('provider recheck must be checked or sources')
         if (current.revision != self.revision or current.entry != self.entry
@@ -88,13 +88,21 @@ def decode(requested, envelope):
     return ProviderSnapshot(**vars(closure), interface=_validate_interface(envelope.get('interface')))
 
 
-def capture(source, *, lake=None):
+def capture(source, *, lake=None, engine='interpreted'):
     requested = Path(source).absolute()
+    if engine == 'compiled':
+        return decode(requested, _run_query(requested, lake=lake, engine=engine, projection='snapshot'))
+    if engine != 'interpreted':
+        raise ValueError('Core declaration engine must be interpreted or compiled')
     return decode(requested, _run_query(requested, lake=lake, script=SCRIPT))
 
 
-def capture_sources(source, *, lake=None):
+def capture_sources(source, *, lake=None, engine='interpreted'):
     """Identity evidence only; this result carries no checked declarations."""
     requested = Path(source).absolute()
+    if engine == 'compiled':
+        return decode_sources(requested, _run_query(requested, lake=lake, engine=engine, projection='sources'))
+    if engine != 'interpreted':
+        raise ValueError('Core declaration engine must be interpreted or compiled')
     return decode_sources(requested, _run_query(requested, lake=lake, script=SOURCE_SCRIPT,
                                                dependency='Vive.Values.Syntax'))

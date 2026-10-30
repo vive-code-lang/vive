@@ -33,6 +33,14 @@ replay and matched costs are qualified at `f6d33b76`; the modest ~2% result
 leaves the full checked default in place. Both modes preserve the frozen
 transaction, peer and native resource histories.
 
+An explicit internal `core_query='compiled'` option is being qualified against
+Core's agreed `--snapshot` / `--sources` envelopes. It uses the existing
+declaration executable, refreshes it under the same query lock and carries the
+engine into final rechecks. Missing old-tool flags, invalid/partial envelopes and
+refresh failures never fall back. The default remains interpreted. The Surface
+transport's focused controls pass; actual new-mode qualification awaits Core's
+handoff. See the [next protocol](../../../authoring/provider-edits/COMPILED.md).
+
 Read the [frozen contract](CONTRACT.md) for concurrent-writer, compiler-version,
 foreign-code and behavior limits. This is not an atomic filesystem snapshot.
 Exact changes and restorations between observations can escape detection, and
