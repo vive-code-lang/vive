@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# FFmpeg's public AVCodecID values for rawvideo and no codec.
+proc rawvideo_video_codec in codec?:word ok codec err =
+  set codec 13
+  return ok
+end
+
+proc rawvideo_other_codec in codec?:word ok codec err =
+  set codec 0
+  return ok
+end
+
+# AVFMT_NOTIMESTAMPS. The raw muxer accepts packets without timing metadata.
+proc rawvideo_format_flags in flags?:word ok flags err =
+  set flags 0x0080
+  return ok
+end

@@ -5,7 +5,7 @@ import json
 import re
 import subprocess
 
-VIDEO = {'avs2','avs3','cavsvideo','dirac','dnxhd','evc','vc1'}
+VIDEO = {'avs2','avs3','cavsvideo','dirac','dnxhd','evc','rawvideo','vc1'}
 
 
 def execute(args, data=None):
@@ -21,7 +21,7 @@ def public_args(case):
     return [*(['-f',case['demux']] if case['demux'] else []),*opts,'-i',case['path']]
 
 
-def grade(name, case, build, out, decoder, limit=8):
+def grade(name, case, build, out, decoder, limit=8, default_codec=None):
     trace={};out.mkdir(exist_ok=True,parents=True)
     def api(arm,mode,direct=1,fail=0):
         opts=':'.join(k+'='+v for k,v in case['options'].items())
@@ -59,6 +59,20 @@ def grade(name, case, build, out, decoder, limit=8):
             actual=dst.read_bytes() if form=='file' else r.stdout
             assert actual==expected,(name,arm,form,len(actual),len(expected))
             commands[f'{arm}-{form}']=dict(bytes=len(actual),stderr=r.stderr.decode(errors='replace'),status=r.returncode)
+    if name == 'rawvideo':
+        def encode(exe, *codec):
+            args = [exe, '-nostdin', '-v', 'error', *public_args(case), '-map', '0:v:0',
+                    '-frames:v', str(limit), '-threads:v', '1', *codec, '-f', name, 'pipe:1']
+            result = execute(args)
+            require(result, args)
+            return result.stdout
+        original = encode(ff['stock'])
+        assert original and encode(ff['vive']) == original
+        commands['implicit-video-encoder'] = {'bytes': len(original)}
+        if default_codec:
+            alternate = encode(default_codec / 'vive/ffmpeg')
+            assert alternate == encode(ff['stock'], '-c:v', 'ffv1') != original
+            commands['changed-default-ffv1'] = {'bytes': len(alternate)}
     if name=='dfpwm':
         for arm,exe in ff.items():
             args=[exe,'-nostdin','-v','error','-copyts',*public_args(case),'-map','0:a:0','-c','copy','-f',name,'pipe:1']
@@ -87,11 +101,12 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for opt in ('cases','build','work','codec2_decoder'):p.add_argument('--'+opt.replace('_','-'),dest=opt,type=Path,required=True)
     p.add_argument('--names',nargs='*')
+    p.add_argument('--default-codec-build', type=Path)
     a=p.parse_args();cases=json.loads(a.cases.read_text());errs={}
     for name,c in cases.items():
         if a.names and name not in a.names:continue
         try:
-            r=grade(name,c,a.build.resolve(),a.work/name,a.codec2_decoder)
+            r=grade(name,c,a.build.resolve(),a.work/name,a.codec2_decoder,default_codec=a.default_codec_build)
             print(name,r['packets'],r['payload_bytes'],r['decoded']['status'],r['decoded']['bytes'],flush=True)
         except Exception as e:
             errs[name]=str(e);print('FAIL',name,str(e)[:500],flush=True)

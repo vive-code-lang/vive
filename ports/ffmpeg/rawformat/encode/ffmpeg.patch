@@ -35,3 +35,19 @@
 +#endif
  
  /* Note: Do not forget to add new entries to the Makefile as well. */
+@@ -593,9 +597,13 @@
+     .p.long_name       = NULL_IF_CONFIG_SMALL("raw video"),
+     .p.extensions      = "yuv,rgb",
++#if CONFIG_LIBVIVE_RAWENC
++#include "vive_rawvideo_fields.h"
++#else
+     .p.audio_codec     = AV_CODEC_ID_NONE,
+     .p.video_codec     = AV_CODEC_ID_RAWVIDEO,
+     .p.subtitle_codec  = AV_CODEC_ID_NONE,
+-    .write_packet      = ff_raw_write_packet,
+-    .p.flags           = AVFMT_NOTIMESTAMPS,
++    .p.flags           = AVFMT_NOTIMESTAMPS,
++#endif
++    .write_packet      = ff_raw_write_packet,
+ };
+ #endif
