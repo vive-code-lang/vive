@@ -135,3 +135,11 @@ The normal compiler built at public `6f7c5f4a` reproduced all 93 marked rows on 
 The Rust 1.88 corpus compares each selected range and its bytes after forward, reverse and alternating reads. The cursor caches an aligned eight-byte whitespace mask separately at each end. The search clips its results to the original subrange, including positions inside an already cached word. The lane lemma in `WordWindow.lean` derives five-byte membership from the existing equality-mask proof.
 
 On source `89848ed18` and normal issuer `a445d76ae`, the 64 KiB all-space forward case used 622,781 guest instructions, down from 1,441,829 in the scalar implementation. Rust used 1,638,445. The 8 KiB dense case used 522,407, versus 434,235 scalar and 225,350 Rust. Unicode forward traversal used 238,526, versus 282,779 scalar and 114,646 Rust. These counts cover the marked traversal or trimming operation. The program verifies the full output separately. [Vive fixture](ascii_region.vive) · [Rust control](ascii_regions.rs) · [Lane proof](WordWindow.lean)
+
+## Borrowed UTF-8 lines
+
+The Rust 1.88 oracle compares `lines` and the deprecated `lines_any` after cloning at four possible positions. It retains empty lines between terminators and preserves a lone CR at the end of the selected view. On source `1c213b1b` and ordinary compiler `50c0fc9e`, 35,134 ordinary and 3,197 forced-allocation histories passed, including 234 complete Reference frames. The checker, Reference and native export rejected using the cursor with another string. A line remained live after both cursors closed. [History](lines.vive) · [Rust control](lines.rs)
+
+The search probes the nearest eight bytes, clips the mask to the substring, and scans the remaining interval only on a miss. The forward and reverse lane proofs in `WordWindow.lean` derive LF membership and bounds for the clipped word. Both print only `propext`, `Classical.choice` and `Quot.sound`.
+
+At `91b8cbb4`, all 18 marked traversal frames matched Rust. For 8 KiB of short LF lines, forward traversal used 544,845 guest instructions versus 762,278 before the near-word probe and 501,646 in Rust. Reverse traversal used 681,059 versus 882,004 and 692,919. A 32 KiB line without LF took 8,544 versus 8,447 and 35,037. Construction, full output replay and destruction are outside these counts. [Marked comparison](profile_ascii.py)

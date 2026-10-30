@@ -1610,6 +1610,21 @@
     },
     {
       "path": "core/bench/host-results/host.c"
+    },
+    {
+      "path": "core/bench/utf8-mutate/lines.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/lines.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_lines.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/lines-wrong-owner.vive"
+    },
+    {
+      "path": "core/spec/examples/utf8-lines.vive"
     }
   ],
   "review_reason": "Joined inference accepts precisely when the recorded calls have a satisfying assignment of mobility and sharing requirements. Lean proves that the returned requirements are least and the actual iteration bound suffices. Core and Surface interfaces stay the same."
