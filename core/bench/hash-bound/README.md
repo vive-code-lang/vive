@@ -16,3 +16,14 @@ The following Callgrind counts cover the entire history, including setup, lookup
 | Set, 4,096 dispersed keys | 3,896,360 | 2,369,726 |
 | Map, 256 keys with one digest | 1,835,587 | 1,600,259 |
 | Set, 256 keys with one digest | 1,643,447 | 1,519,469 |
+
+## Lazy and reserved construction
+
+On the library source `e2d4c4c9`, the same Rust and Vive clients exercised each history with and without preallocation. Reserving space reduced the instruction count in all eight implementations compared below. Rust used fewer instructions for every history. The interval includes setup, lookups, and removal. The driver verifies the final digest before recording Callgrind guest instructions. [Reproduce the comparison](profile.py)
+
+| Collection and input | Vive, lazy | Rust, lazy | Vive, reserved | Rust, reserved |
+| --- | ---: | ---: | ---: | ---: |
+| Map, 4,096 dispersed keys | 5,914,542 | 4,490,280 | 5,378,428 | 3,894,722 |
+| Map, 256 keys with one digest | 1,835,587 | 1,612,415 | 1,829,420 | 1,386,320 |
+| Set, 4,096 dispersed keys | 3,876,075 | 2,373,434 | 3,456,188 | 1,781,063 |
+| Set, 256 keys with one digest | 1,643,447 | 1,519,474 | 1,636,623 | 1,326,260 |
