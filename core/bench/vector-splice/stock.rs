@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, io::{self, BufRead}, panic::{catch_unwind, AssertUnwindSafe}};
 
-fn history(n: usize, m: usize, first: usize, stop: usize, mut tape: u64) -> Vec<u64> {
+fn history(n: usize, m: usize, first: usize, stop: usize, mut tape: u64, auto_close: bool) -> Vec<u64> {
     let mut vec: Vec<_> = (1..=n as u64).map(Box::new).collect();
     let replacements: Vec<_> = (101..101+m as u64).map(Box::new).collect();
     let original: BTreeMap<_,_> = vec.iter().chain(&replacements).map(|v|(**v,&**v as *const u64)).collect();
@@ -24,18 +24,19 @@ fn history(n: usize, m: usize, first: usize, stop: usize, mut tape: u64) -> Vec<
         events.push(encode(1,item));
     }
     events.push((2 << 16) | splice.len() as u64);
-    events.extend(splice.by_ref().map(|v|encode(5,v)));
+    if !auto_close { events.extend(splice.by_ref().map(|v|encode(5,v))); }
     drop(splice);
     events.extend(vec.into_iter().rev().map(|v|encode(4,v)));
     events
 }
 
 fn main() {
+    let auto_close = std::env::args().nth(1).as_deref() == Some("--auto-close");
     std::panic::set_hook(Box::new(|_| {}));
     for line in io::stdin().lock().lines() {
         let a: Vec<u64> = line.unwrap().split_whitespace().map(|s|s.parse().unwrap()).collect();
         let [n,m,first,stop,tape] = a[..] else { panic!("expected splice history") };
-        let result = history(n as usize,m as usize,first as usize,stop as usize,tape);
+        let result = history(n as usize,m as usize,first as usize,stop as usize,tape,auto_close);
         println!("{}",result.iter().map(u64::to_string).collect::<Vec<_>>().join(" "));
     }
 }

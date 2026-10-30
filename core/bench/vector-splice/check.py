@@ -68,6 +68,21 @@ def qualify(issuer,out):
                 stats['setup_refusals']+=1;references.append((*case,i,0,0))
     reference=out/'reference.tsv';reference.write_text(tape(references));answer=run(['lean','--run',SHARED/'Reference.lean',src,reference,'splice_case'])
     stats['reference']=int(answer.split()[0]);assert stats['reference']==len(references)
+    auto_source=HERE/'auto_close.vive'
+    (out/'auto.c').write_text(run([bins/'nativeC','export',auto_source,'auto_close','vive_auto_close']))
+    image=list(map(int,run([stock,'--auto-close'],'4 3 1 3 1\n').split()))
+    expected=7
+    for event in image:
+        if event>>16==4:expected=(expected*33+(event&65535))%2**64
+    original=run([bins/'nativeC','reference',auto_source,'auto_close'])
+    assert json.loads(original)=={'status':'ok','result':expected}
+    for name,flags in [('optimized',['-O3']),('fatal',['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all'])]:
+        exe=out/('auto-'+name);run([os.environ['CC'],*flags,'-std=c11','-I',out,'-I',issuer/'runtime',HERE/'auto_host.c','-o',exe])
+        trace=run([exe]);(out/('auto-'+name+'.stdout')).write_text(trace)
+        ok,digest,_,*events=trace.split();assert (int(ok),int(digest))==(1,expected)
+        released=[int(item.split(',')[-1]) for item in events]
+        assert released==[2,3,4,103,102,101,1]
+    stats['automatic_early_close_releases']=released
     for entry in ['implicit','discard']:
         source=HERE/'rejected'/(entry+'.vive')
         for name,args in [('vive',['check',source]),('nativeC',['export',source,entry,'rejected'])]:
