@@ -139,7 +139,7 @@ absent:
 end
 
 private proc literal_search in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val reverse:word result?:word ok = result err =
-  locals size:word n:word last:word tail:word pos:word cut:word shift:word saved:word memory:word bits:word bit:word i:word at:word a:word b:word step:word
+  locals size:word n:word last:word tail:word pos:word cut:word shift:word saved:word memory:word bits:word bit:word i:word at:word a:word b:word step:word equal:word
   call utf8_str_len text view size ?
   call utf8_str_len pattern needle n ?
   le n size else absent
@@ -154,9 +154,21 @@ single:
   call search_one text view size reverse a result ?
   return ok
 prepare:
+  sub last size n
+  eq reverse 0 -> first_edge last_edge
+first_edge:
+  call utf8_str_starts_with text view pattern needle equal ?
+  jump edge_result
+last_edge:
+  call utf8_str_ends_with text view pattern needle equal ?
+edge_result:
+  eq equal 1 -> at_edge factor
+at_edge:
+  select.eq result reverse 0 0 last
+  return ok
+factor:
   call search_factor pattern needle n reverse cut shift saved ?
   call search_byte_set pattern needle n bits ?
-  sub last size n
   sub tail n 1
   set pos 0
   set memory 0
