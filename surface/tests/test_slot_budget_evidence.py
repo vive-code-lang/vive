@@ -1,5 +1,6 @@
 """Missing or corrupted budget receipts cannot become optimization qualification."""
 import json
+import importlib
 from pathlib import Path
 import unittest
 
@@ -13,6 +14,14 @@ def read(name):
 
 
 class SlotBudgetEvidence(unittest.TestCase):
+    def test_repaired_full_scalar_and_resource_receipts(self):
+        scalar = importlib.import_module('surface.tests.temporary-words.evidence')
+        resources = importlib.import_module('surface.tests.resources.failure-scope.evidence')
+        for name in ('loops', 'consumed-ok', 'consumed-err', 'consumed-both', 'singletons'):
+            scalar.validate_scalar(read('repaired-' + name))
+        for name in ('resources', 'neighbors'):
+            resources.validate_temporary(read('repaired-' + name))
+
     def test_retained_boundaries_and_behavior(self):
         validate(read('regression'), expectation='regression')
         validate(read('fixed'), expectation='fixed')
