@@ -294,24 +294,20 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "provider-bound-edit-experiment",
-    "summary": "Terminal candidate qualification is published at dc33cc70 and independently under Core review. Continue complete agent edit-to-result work by freezing provider source-closure controls before extending the resource editor.",
+    "status": "provider-bound-edit-qualified-internal",
+    "summary": "Internal provider-bound edits at 19296510 pass48 Reference/144 native observations after Core f8cba68e reconciliation. Eight source-closure controls pass at15742687, all748 unit tests pass, and64 retained exports still emit identical C. Normal editor/emitter remain unchanged. Continue complete edit cost and independent holdouts before public admission.",
     "paths": [
-      "surface/tests/resources/stored-choice",
-      "surface/compiler/ownership.py",
-      "surface/compiler/frontend.py",
-      "surface/STATE.md",
-      "surface/PROGRESS.json",
-      "docs/research/stored-resource-outcomes.md",
-      "surface/compiler/failure_scopes.py",
-      "surface/tests/resources/failure-scope",
-      "surface/compiler/shared.py",
-      "surface/tests/temporary-words"
+      "surface/tools/provider_snapshot.py",
+      "surface/tools/provider_snapshot.lean",
+      "surface/tools/resource_edit.py",
+      "surface/tools/edit.py",
+      "surface/tests/editing/provider-snapshot/",
+      "docs/research/results/provider-bound-edits/"
     ],
     "next": [
-      "Capture checked Core declarations and exact loaded source closure in one Core readInput/ofSource operation.",
-      "Reject stale provider bytes and import identities before any resource-aware edit publication.",
-      "Preserve ordinary editor behavior; qualify experimental edits through Core/reference/native before public admission."
+      "Measure complete source/context/request/reply and provider-validation cost for matched edits; preserve current normal editor.",
+      "Extend independent imported-source, concurrent-writer and physical-resource controls before considering public resource edit admission.",
+      "Retain Core independent terminal review as peer evidence; replay supplied additional holdouts when available."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1233,14 +1229,14 @@
       "prior_cold_evidence": "surface/authoring/declaration-query/README.md"
     },
     "terminal_drop_scope": {
-      "status": "finite-qualification-complete-independent-candidate-review-pending",
+      "status": "finite-qualification-and-independent-review-complete-unselected",
       "preserved": "completed typed-export/caller formal projection, memory and resource events",
       "non_equivalences": [
         "Machine.exec full returned frame",
         "runOpaqueObserved complete slots",
         "equal finite interpreter fuel"
       ],
-      "peer_review": "Parent-aware return proof and exact observer controls received, checked and replayed locally; larger terminal candidate not yet independently reviewed",
+      "peer_review": "Core independently reports dc33cc70:176 Reference/448 native calls,64 physical file opens/closes,24 formal projection pairs,5 proofs,8 observer controls,6 mapped-source pairs and20 imported fault observations. Peer-reported, additional replay sources requested; no default/full-frame/equal-fuel claim.",
       "proof": "surface/tests/temporary-words/terminal-drops/PROOF.md",
       "proof_commit": "7423dca6",
       "peer_holdouts": {
@@ -1273,10 +1269,30 @@
       "report": "docs/research/results/output-slot-budget/worker-site-reconciliation.json"
     },
     "provider_bound_edit": {
-      "status": "contract-frozen-implementation-next",
+      "status": "qualified-internal-not-public",
       "contract": "surface/tests/editing/provider-snapshot/CONTRACT.md",
       "normal_editor": "unchanged; library-dependent edits remain unsupported",
-      "core_implementation": "unchanged"
+      "core_implementation": "unchanged",
+      "snapshot_source": "15742687",
+      "editor_source": "c384836c",
+      "receiver_source": "19296510",
+      "cases_freeze": "ae9c9a09",
+      "core_tools_built_from": "2247987d",
+      "source_closure_cases": 8,
+      "reference_observations": 48,
+      "native_observations": 144,
+      "unit_tests": 748,
+      "receipts": "docs/research/results/provider-bound-edits/",
+      "concurrency": "Cooperative checkout lock and single-file atomic publication; unrelated writes can race final checks"
+    },
+    "disposal_reconciliation": {
+      "source": "19296510",
+      "core_tools_built_from": "2247987d",
+      "incoming_core": "f8cba68e",
+      "review": "Prepared disposal sites preserve source-order demands and diagnostic processing; no interface revision. Paired D70/C72 static checks pass.",
+      "core_admissions": 64,
+      "byte_identical_c_exports": 64,
+      "report": "docs/research/results/provider-bound-edits/disposal-reconciliation.json"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

@@ -72,6 +72,12 @@ changes are not bound by it. The current editor cannot apply resource edits that
 need a Core library; that remains a separate extension. Neither paired language
 spec needs a semantic change for this read-only tool.
 
+An isolated [provider-bound edit experiment](tests/editing/provider-snapshot/README.md)
+now captures the actual Core source closure and checks resource edits through
+Reference/native execution. It is an internal API, not a new option on this CLI.
+Its source identity, costs and concurrency limits differ from the source-only
+editor described here; do not interchange their revisions.
+
 For pure modules, `--dependencies` retrieves each reachable body from its actual
 source file. Function records identify that relative `source` and retain
 `module_public` visibility separately from `public`, which denotes a root export.

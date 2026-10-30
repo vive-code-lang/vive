@@ -31,7 +31,19 @@ editing remain outside this connector.
 The [complete cost inventory](tests/resources/failure-scope/COSTS.md) gives about
 2.09–2.18x comment-free client compression, but only about 9–10% fewer tokens
 when all common fixture source is charged. Actual agent retrieval/edit cost and
-compiler phase timing remain unmeasured; the whole-agent minimum is open.
+complete agent outcomes remain unmeasured; the whole-agent minimum is open.
+The warm [provider-query/object study](bench/README.md) extends earlier query
+measurements while retaining cold-build/disk tradeoffs and the interpreted default.
+
+The [provider-bound edit experiment](tests/editing/provider-snapshot/README.md)
+now passes eight real Core source-closure controls and 48 Reference/144 native
+before/after observations. Private body changes, unused imports and retargeted
+dependencies invalidate stale edits even with identical public declarations.
+The internal writer reuses the existing single-file atomic publication; normal
+CLI admission is unchanged. Next measure complete edit requests, context and
+provider validation costs, then add independent imported-source/concurrency and
+physical-resource holdouts before considering a public tool. No source identity
+can substitute for behavior tests or make unrelated writers transactional.
 
 Next attack those total costs with matched closed-interface retrieval and one
 small interval-fact translation pilot. Preserve foreign/output guards and use
