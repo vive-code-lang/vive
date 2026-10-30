@@ -1,0 +1,39 @@
+proc rotate_KIND in n:word outer:word amount:word direction:word result?:word ok = result err =
+  locals root:buffer<TYPE> i:word item:TYPE value:word h:word gate:word
+  buffer.init root n ?
+  set i 0
+fill:
+  lt i n else start
+  add i i 1
+  MAKE
+  buffer.put root item else failed_item
+  jump fill
+start:
+  set gate 1
+  call mark gate -> run run
+run:
+  split.call rotate_suffix<TYPE> root outer amount direction else failed_running
+  set gate 0
+  call mark gate -> drain drain
+drain:
+  set h 7
+read:
+  buffer.take root item else done
+  READ
+  drop item
+  mul h h 33
+  add h h value
+  jump read
+done:
+  drop root
+  move h result
+  return ok
+failed_running:
+  set gate 0
+  call mark gate -> failed failed
+failed_item:
+  drop item
+failed:
+  drop root
+  return err
+end

@@ -70,6 +70,19 @@ private def calleeName (target name : String) : String :=
   | _ :: args@(_ :: _) => name ++ "<" ++ String.intercalate "<" args
   | _ => name
 
+private def nestedSplitTargets (scope : ProcedureScope) (procs : List Proc) : Result (List String) := do
+  let mut targets := []
+  for d in procs do
+    let cs := children d
+    unless cs.isEmpty do
+      for line in d.body do
+        if let "split.call" :: target :: parent :: _ := line.words then
+          if cs.any (·.name == parent) then
+            let (name,_) ← nameArg target
+            let callee ← scope.resolve d.origin name
+            if !targets.contains callee.name then targets := callee.name :: targets
+  return targets
+
 private def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (n : Names)
     (d : Proc) (spans : List Child) (line : Line) : Result Line := do
   let get := fun name => (spans.find? (·.name == name)).elim
@@ -110,11 +123,15 @@ private def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (
       if a.name == b.name then throw s!"cannot lend the same exclusive child '{left}' twice"
       return {line with words := ["call",calleeName target internal,n.root,a.first,a.count,b.first,b.count] ++ tail}
     | "split.call", [_,_], root :: cut :: tail =>
+      if let some c := spans.find? (·.name == root) then
+        return {line with words := ["call",calleeName target (internal++"_split_child"),
+          n.root,c.first,c.count,cut] ++ tail}
       return {line with words := ["call",calleeName target (internal++"_split"),root,cut] ++ tail}
     | _, _, _ => throw s!"exclusive children of '{name}' must come from one split or a live child parameter"
   | _ => return line
 
-private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (n : Names) (d : Proc) :
+private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (n : Names)
+    (nested : List String) (d : Proc) :
     Result (List Proc) := do
   let cs := children d
   let ordinary := d.args.drop cs.length
@@ -153,7 +170,18 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
     labels := [(n.refusal,5)], valueInputs := [], tabulate := none, byteMap := none
     body := #[loc d ["buffer.len",n.size,n.root],loc d ["le",n.cut,n.size,"else",n.refusal],
       loc d ["sub",n.right,n.size,n.cut],call,loc d ["return","ok"],loc d ["return","err"]]}
-  return [worker,wrapper]
+  unless nested.contains linked.name do return [worker,wrapper]
+  let rangeHead := [root,slot n.first .word,slot n.count .word,slot n.cut .word]
+  let boundary := n.first++"_end"
+  let tail := ordinary.map (·.name) ++ ["else",n.refusal]
+  let invoke := {call with words := ["call",name,n.root,n.first,n.cut,boundary,n.right] ++ tail}
+  let reborrow := {wrapper with
+    name := name++"_split_child", args := rangeHead++ordinary
+    locals := [{name := boundary, ty := .word},{name := n.right, ty := .word}]
+    yes := outputs rangeHead d.yes, no := outputs rangeHead d.no
+    body := #[loc d ["le",n.cut,n.count,"else",n.refusal],loc d ["add",boundary,n.first,n.cut],
+      loc d ["sub",n.right,n.count,n.cut],invoke,loc d ["return","ok"],loc d ["return","err"]]}
+  return [worker,wrapper,reborrow]
 
 /-- Only freshly generated workers may link across their source modules.
     The caller receives the ordinary source scope separately. -/
@@ -165,7 +193,8 @@ def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope)
   let n := names stem
   let ids := scope.procs.zipIdx.filterMap fun (d,i) =>
     if (children d).isEmpty then none else some (d.name,stem++"callee_"++toString i)
-  let ps ← p.procs.mapM fun d => (lowerProc scope ids n d).mapError fun e => s!"{d.location}: {e}"
+  let nested ← nestedSplitTargets scope p.procs
+  let ps ← p.procs.mapM fun d => (lowerProc scope ids n nested d).mapError fun e => s!"{d.location}: {e}"
   let workers := (p.procs.zip ps).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
