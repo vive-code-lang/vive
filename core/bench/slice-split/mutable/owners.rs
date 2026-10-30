@@ -89,6 +89,26 @@ fn compare(args: &[u64]) -> (u64, u64, u64, Vec<(u64,u64)>) {
                     })).unwrap_or(false));
                 }
             }
+            8..=12 => {
+                let mut rest = &mut words[..];
+                let mut lo = 0usize;
+                for op in [kind, if back == 0 { 11 } else { 12 }] {
+                    let at = limit as usize;
+                    let part = match op {
+                        8 => rest.split_off_mut(..at),
+                        9 => rest.split_off_mut(..=at),
+                        10 => rest.split_off_mut(at..),
+                        11 => rest.split_off_first_mut().map(std::slice::from_mut),
+                        _ => rest.split_off_last_mut().map(std::slice::from_mut),
+                    };
+                    let ok = part.is_some_and(|group| {
+                        if matches!(op, 8 | 9 | 11) { lo += group.len(); }
+                        visit(group)
+                    });
+                    code = (code << 1) | u64::from(ok);
+                }
+                code |= ((lo as u64) << 40) | (((lo + rest.len()) as u64) << 16);
+            }
             _ => unreachable!(),
         }
         drop(spare);

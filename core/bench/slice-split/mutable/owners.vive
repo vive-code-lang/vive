@@ -1,5 +1,6 @@
 import ../../../std/slice_split_mut.vive
 import borrowed_groups.vive
+import ../../../std/slice_take_mut.vive
 
 resource SplitTicket box:owner
 resource SplitSwap spare:SplitTicket entries:word halt:word
@@ -24,6 +25,72 @@ refused:
   return err
 end
 bind visit_mut_chunk<SplitSwap,SplitTicket> swap_first
+
+private proc swap_taken_ticket in state:SplitSwap item:SplitTicket ok = err =
+  locals spare:SplitTicket old:SplitTicket entries:word halt:word
+  unpack state spare entries halt
+  add entries entries 1
+  move item old
+  move spare item
+  move old spare
+  eq entries halt -> refused ready
+ready:
+  pack state spare entries halt
+  return ok
+refused:
+  pack state spare entries halt
+  return err
+end
+bind edit_mut_item<SplitSwap,SplitTicket> swap_taken_ticket
+
+private proc take_ticket_step in cursor:SliceTakeMut<SplitTicket> visitor:SplitSwap val kind:word val bound:word ok = err =
+  locals range:SliceOneSided
+  eq kind 8 -> before test_through
+test_through:
+  eq kind 9 -> through test_from
+test_from:
+  eq kind 10 -> from test_first
+test_first:
+  eq kind 11 -> front rear
+before:
+  call slice_range_to bound range ?
+  jump range_take
+through:
+  call slice_range_to_inclusive bound range ?
+  jump range_take
+from:
+  call slice_range_from bound range ?
+range_take:
+  call slice_split_off_mut cursor range visitor ?
+  return ok
+front:
+  call slice_split_off_first_mut cursor visitor ?
+  return ok
+rear:
+  call slice_split_off_last_mut cursor visitor ?
+  return ok
+end
+
+private proc take_ticket_edges in data:buffer<SplitTicket> visitor:SplitSwap kind:word back:word bound:word code:word ok = err =
+  locals cursor:SliceTakeMut<SplitTicket> first:word end:word next:word
+  call slice_take_mut data cursor ?
+  call take_ticket_step cursor visitor kind bound -> yes second
+yes:
+  add code code 1
+second:
+  shl code code 1
+  select.eq next back 0 11 12
+  call take_ticket_step cursor visitor next bound -> accepted close
+accepted:
+  add code code 1
+close:
+  call slice_take_mut_close cursor data first end else close
+  shl first first 40
+  shl end end 16
+  or code code first
+  or code code end
+  return ok
+end
 
 private proc count_probe in state:SplitGate ok = err =
   locals gate:owner calls:word fail:word
@@ -212,6 +279,10 @@ spare:
   set vf visit_fail
   pack visitor item entries vf
   set code 0
+  lt kind 8 -> other_method edge_take
+edge_take:
+  call take_ticket_edges data visitor kind back limit code -> finish finish
+other_method:
   lt kind 6 -> cursor borrowed
 borrowed:
   call borrowed_tickets data pred visitor kind back code -> finish finish

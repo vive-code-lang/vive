@@ -24,6 +24,11 @@ def check(core, out):
     for n, kind in product((0, 4, 9), range(8)):
         for denial in range(n+3):
             cases.add((n, kind, 1, 2, 2, 1, denial))
+    for n, kind, back, bound, vf in product((0,1,4,7), range(8,13), (0,1), (0,1,2,7,MAX), (1,2,MAX)):
+        cases.add((n,kind,back,bound,MAX,vf,MAX))
+    for n, kind in product((0,4,9),range(8,13)):
+        for denial in range(n+3):
+            cases.add((n,kind,1,2,MAX,1,denial))
     cases = sorted(cases)
     wire = ''.join(' '.join(map(str,c))+'\n' for c in cases)
     stock, release, fatal = [run([out/name], wire).splitlines() for name in ('rust', 'release', 'fatal')]
