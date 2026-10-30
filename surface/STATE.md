@@ -29,9 +29,12 @@ on both exits, produces `span,payload,kind` on success and no refusal words.
 Its declared span may exceed available bytes: it accepts header-only input.
 Do not substitute the older full-OBU parser or add a payload-containment rule.
 
-Next freeze and implement an internal word-only multi-output binding first,
-then the byte-view/window contract and the actual packet loop. Existing named
-outcomes do not yet admit multi-output Core prototypes or borrowed byte arguments.
+The internal word-only multi-output prototype is implemented behind
+`CoreLibrary(experimental_word_outcomes=True)`: 25 frozen literal cases, seven
+focused groups and 840 total units pass; the first direct client and independent
+manual Core control admit. Full actual Reference/native replay is next, before
+the byte-view/window contract and actual packet loop. Normal named-outcome Core prototypes remain rejected, and borrowed byte arguments
+remain unimplemented.
 The exact portable 4,381-header tape and packet-loop case paths were requested
 from Core; preserve endpoint/port ownership and the current normal gate.
 Keep new broad boundary research in `docs/research/` and Surface fixtures here.

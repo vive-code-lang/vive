@@ -1,0 +1,29 @@
+import provider.vive
+
+# Independent direct-call control: source Err is tag 0, Ok is tag 1.
+proc observe in n:word mode:word tag?:word x?:word y?:word z?:word ok = tag x y z err =
+  locals copy_n:word copy_mode:word a?:word b?:word c?:word
+  lt n 10 ?
+  lt mode 2 ?
+  set copy_n n
+  set copy_mode mode
+  call triple copy_n copy_mode a b c -> selected refused
+selected:
+  le a 10 ?
+  le b 10 ?
+  le c 10 ?
+  set tag 1
+  set x a
+  set y b
+  set z c
+  drop a
+  drop b
+  drop c
+  return ok
+refused:
+  set tag 0
+  set x 0
+  set y 0
+  set z 0
+  return ok
+end

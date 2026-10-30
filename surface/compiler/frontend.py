@@ -680,11 +680,20 @@ class Checked:
                     continue
                 if any(kind is None for _, kind in fn.params):
                     fail('S_SIGNATURE', 'Core prototypes require explicit parameter domains', fn.token)
-                if library is None or fn.public or not (isinstance(fn.result, ResultType) or transition):
+                structured = (getattr(library, 'experimental_word_outcomes', False) and
+                              isinstance(fn.result, SumType) and not transition)
+                if library is None or fn.public or not (isinstance(fn.result, ResultType) or transition or structured):
                     fail('S_LIBRARY', 'Core prototypes require --core-library, private visibility and a scalar Result', fn.token)
                 try:
                     parameters = [token.text for token, _ in fn.params]
                     instance = self.core_instances.get(fn.name)
+                    if structured:
+                        if (owners or instance or set(dict(fn.result.variants())) != {'Ok', 'Err'} or
+                                any(isinstance(kind.root().name, OutcomeType) for kind in fn.parameter_types)):
+                            fail('S_LIBRARY', 'structured word calls require scalar inputs and exactly Ok/Err alternatives', fn.token)
+                        self.externals[fn.name] = library.bind_outcome(fn.name, parameters,
+                            len(fn.result.payloads('Ok')), len(fn.result.payloads('Err')))
+                        continue
                     if transition:
                         if instance:
                             fail('S_LIBRARY', 'explicit Core transition instances require a separate profile', fn.token)
@@ -1300,6 +1309,8 @@ class Emitter:
 
     def library_call(self, fn, args, result, token):
         plan = self.checked.externals[fn.name]
+        if getattr(plan, 'structured', False):
+            return self.outcome_library_call(fn, plan, args, result, token)
         actuals = dict(zip(plan.inputs, args))
         for value, kind in zip(args, fn.parameter_types):
             if kind.root().name not in self.checked.resources:
@@ -1319,6 +1330,31 @@ class Emitter:
             value = self.call_word_exit(plan, actuals, tag + 1, token, value, result[1])
             self.guard(value, kind, token)
             self.copy_result(result, (str(tag), value), token)
+            self.emit(f'jump {done}', token)
+        self.mark(done)
+
+    def outcome_library_call(self, fn, plan, args, result, token):
+        actuals = dict(zip(plan.inputs, args))
+        for value, kind in zip(args, fn.parameter_types):
+            self.guard(value, kind.root().name, token)
+        for name, occupancy in zip(plan.formals, plan.occupancy):
+            if not occupancy[0]:
+                actuals[name] = self.output_word(token)
+        good, bad, done = self.label(), self.label(), self.label()
+        self.emit(f'call {plan.procedure} {" ".join(actuals[name] for name in plan.formals)} -> {good} {bad}', token)
+        tags = [name for name, _ in fn.result.variants()]
+        for name, label, edge, fields in (('Ok', good, 1, plan.success), ('Err', bad, 2, plan.error)):
+            self.mark(label)
+            # Every selected output must survive before any call-local word is
+            # restored or dropped, including the separate temporary-word emitter.
+            for destination, field in zip(result[1:], fields):
+                self.emit(f'set {destination} {actuals[field]}', token)
+            self.call_word_exit(plan, actuals, edge, token)
+            self.emit(f'set {result[0]} {tags.index(name)}', token)
+            for destination, kind in zip(result[1:], fn.result.payloads(name)):
+                self.guard(destination, kind, token)
+            for destination in result[1+len(fields):]:
+                self.emit(f'set {destination} 0', token)
             self.emit(f'jump {done}', token)
         self.mark(done)
 

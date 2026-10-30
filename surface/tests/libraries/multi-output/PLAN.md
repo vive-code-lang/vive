@@ -1,6 +1,6 @@
 # Word-only structured library results
 
-**Prospective internal experiment; not implemented.** The real AV1 caller needs
+**Internal prototype implemented; runtime qualification pending.** The real AV1 caller needs
 three scalar success words and no refusal payload. Separate this ordinary outcome
 problem from borrowed byte arguments before widening the source profile.
 
@@ -31,3 +31,16 @@ Require actual Source → Core → Reference/native O0/O2/fatal sanitizers and a
 concise manual Core control. Deliberate admitted field swaps and ordinary/refusal
 confusion must fail the behavior oracle. Borrowed bytes and the real packet loop
 are later bounded gates; no token, native-proof or deployment claim is implied.
+
+The internal provider option is `CoreLibrary(...,
+experimental_word_outcomes=True)`. All seven focused groups and 840 total units
+pass; inline/shared output for the first client and the independent
+[manual control](control.vive) admit through actual Core. Normal source still
+rejects the new prototypes. Per-exit active outputs are captured together before
+temporary cleanup; selected guards and inactive padding remain explicit.
+
+Paired C78 review: S-LIBRARY-001 still excludes structured library prototypes in
+normal loading; no normal grammar, transport or host authority changed. Core's
+existing word calls/multiword exports carry this private experiment. Do not edit
+the normative pair or source lock to imply a public connector before the full
+execution and admission gates.
