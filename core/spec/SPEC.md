@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a8c404ae46c116f86facdfef6f1d09a213e5d60d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9a33ccb89ce6bfc4585eaa6465ace863d33d977b`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1922,4 +1922,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/utf8-mutate/ascii-words-wrong-owner.vive](../bench/utf8-mutate/ascii-words-wrong-owner.vive) |
 | [core/bench/host-results/check.py](../bench/host-results/check.py) |
 | [core/bench/host-results/host.c](../bench/host-results/host.c) |
+| [core/bench/utf8-mutate/lines.vive](../bench/utf8-mutate/lines.vive) |
+| [core/bench/utf8-mutate/lines.rs](../bench/utf8-mutate/lines.rs) |
+| [core/bench/utf8-mutate/check_lines.py](../bench/utf8-mutate/check_lines.py) |
+| [core/bench/utf8-mutate/lines-wrong-owner.vive](../bench/utf8-mutate/lines-wrong-owner.vive) |
+| [core/spec/examples/utf8-lines.vive](examples/utf8-lines.vive) |
 <!-- sources:end -->

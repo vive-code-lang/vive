@@ -1486,3 +1486,5 @@ Interface review at `fb6fc864d72a3e762b003f9893b1bf7cf29c4f2f`: Review four Rust
 Interface review at `f3b1fa3fc3f37e79067e19f8033fe8eb27791802`: Review opt-in C11 checked-word result transport, generated-header regeneration and preserved view/exit rules; Surface scalar and Result pointer conventions remain unchanged.
 
 Interface review at `a8c404ae46c116f86facdfef6f1d09a213e5d60d`: Joined inference accepts precisely when the recorded calls have a satisfying assignment of mobility and sharing requirements. Lean proves that the returned requirements are least and the actual iteration bound suffices. Core and Surface interfaces stay the same.
+
+Interface review at `9a33ccb89ce6bfc4585eaa6465ace863d33d977b`: Review checked, double-ended line iteration and clipped LF masks while retaining the published C value and bounded inference records.
