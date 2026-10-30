@@ -1,0 +1,6 @@
+import ../../std/fixed_rows.vive
+
+proc crossed in rows:RowVector<WidthEven<WidthOne>,word> offer:FixedArray<WidthOdd<WidthOne>,word> ok rows err rows offer
+  call row_vector_push rows offer ?
+  return ok
+end
