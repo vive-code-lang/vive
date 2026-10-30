@@ -86,32 +86,59 @@ invalid:
   return err
 end
 
-# Stably sort by key using O(n log n) comparisons and O(n) index storage.
-# Already sorted inputs allocate nothing. Both scratch allocations precede
-# all payload moves, so refusal preserves the original vector and its order.
-proc vector_stable_sort_by_key<K:ord,V> in vec:Vector<KeyValue<K,V>> ok vec err vec
-  locals n:word i:word prev:word order:word width:word first:word middle:word end:word room:word p:owner q:owner tmp:owner
+# Return 0 for nondecreasing keys, 1 for strictly decreasing keys, and 2
+# for other input. Only strictly decreasing keys can be reversed stably.
+proc vector_key_run_direction<K:ord,V> in vec:Vector<KeyValue<K,V>> direction?:word ok = direction err =
+  locals n:word i:word prev:word order:word
   buffer.len n vec
-  set i 1
+  le n 1 -> forward compare
+compare:
   set order 1
-ordered:
-  lt i n else done
+  call sort_compare<K,V> vec 0 1 order ?
+  set i 2
+  eq order 2 -> descending ascending
+ascending:
+  lt i n else forward
   sub prev i 1
-  call sort_compare<K,V> vec prev i order else refused
-  eq order 2 -> allocate advance
-advance:
+  call sort_compare<K,V> vec prev i order ?
+  eq order 2 -> mixed next_forward
+next_forward:
   add i i 1
-  jump ordered
-allocate:
-  owner.new p n else refused
-  owner.new q n else release_p
+  jump ascending
+descending:
+  lt i n else reverse
+  sub prev i 1
+  call sort_compare<K,V> vec prev i order ?
+  eq order 2 -> next_reverse mixed
+next_reverse:
+  add i i 1
+  jump descending
+forward:
+  set direction 0
+  return ok
+reverse:
+  set direction 1
+  return ok
+mixed:
+  set direction 2
+  return ok
+end
+
+# Return original indices in stable key order. No resident moves.
+proc vector_key_permutation<K:ord,V> in vec:Vector<KeyValue<K,V>> p?:owner ok = p err =
+  locals n:word i:word width:word first:word middle:word end:word room:word q:owner tmp:owner
+  buffer.len n vec
+  owner.new p n ?
   set i 0
 indices:
-  lt i n else passes
-  owner.store p i i else release_both
+  lt i n else scratch
+  owner.store p i i else release_p
   add i i 1
   jump indices
-passes:
+scratch:
+  le n 1 -> ready more
+more:
+  owner.new q n else release_p
   set width 1
 pass:
   set first 0
@@ -132,20 +159,36 @@ rotate:
   move tmp q
   # This pass is final when two runs of this width cover the array.
   sub room n width
-  le room width -> apply double
+  le room width -> sorted double
 double:
   add width width width
   jump pass
-apply:
-  call sort_permute<K,V> vec p n else release_both
+sorted:
   drop q
-  drop p
-done:
+ready:
   return ok
 release_both:
   drop q
 release_p:
   drop p
 refused:
+  return err
+end
+
+# Both scratch allocations precede all payload moves. Allocation refusal
+# preserves the original vector in its original order.
+proc vector_stable_sort_by_key<K:ord,V> in vec:Vector<KeyValue<K,V>> ok vec err vec
+  locals direction:word n:word p:owner
+  call vector_key_run_direction<K,V> vec direction ?
+  eq direction 0 -> done plan
+plan:
+  buffer.len n vec
+  call vector_key_permutation<K,V> vec p ?
+  call sort_permute<K,V> vec p n else release
+  drop p
+done:
+  return ok
+release:
+  drop p
   return err
 end

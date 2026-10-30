@@ -363,10 +363,12 @@ end
 
 # Compute each key at most once. An allocation or projection refusal occurs
 # before any original resident moves. Successful cached keys are consumed here.
+private record CacheUnit
+
 method cache_key<P,T,K:ord> in policy:ref<P> item:ref<T> key?:K ok = key err =
 
 proc slice_sort_by_cached_key<P,T,K:ord> in child:mutslice<T> policy:ref<P> ok = err =
-  locals data:slice<T> n:word i:word pos:word item:ref<T> key:K pair:KeyValue<K,word> keys:Vector<KeyValue<K,word>> p:owner
+  locals data:slice<T> n:word i:word direction:word item:ref<T> key:K unit:CacheUnit pair:KeyValue<K,CacheUnit> keys:Vector<KeyValue<K,CacheUnit>> p:owner
   slice.len n child
   le n 1 -> done open
 open:
@@ -378,26 +380,26 @@ project:
   slice.get item data i else failed_keys
   call cache_key policy item key else failed_item
   drop item
-  set pos i
-  pack pair key pos
+  pack unit
+  pack pair key unit
   buffer.put keys pair else failed_pair
   add i i 1
   jump project
 order:
   drop data
-  call vector_stable_sort_by_key<K,word> keys else release_keys
-  owner.new p n else release_keys
-  set i n
-positions:
-  eq i 0 -> apply pop
-pop:
-  buffer.take keys pair else failed_plan
-  unpack pair key pos
-  drop key
-  sub i i 1
-  owner.store p i pos else failed_plan
-  jump positions
-apply:
+  call vector_key_run_direction<K,CacheUnit> keys direction else release_keys
+  eq direction 0 -> ordered check_reverse
+ordered:
+  drop keys
+  return ok
+check_reverse:
+  eq direction 1 -> reverse plan
+reverse:
+  drop keys
+  slice.reverse child ?
+  return ok
+plan:
+  call vector_key_permutation<K,CacheUnit> keys p else release_keys
   drop keys
   call stable_apply<T> child p n else failed_apply
   drop p
@@ -413,8 +415,6 @@ failed_keys:
 close_view:
   drop data
   return err
-failed_plan:
-  drop p
 release_keys:
   drop keys
   return err
