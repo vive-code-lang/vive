@@ -1,0 +1,113 @@
+import literal.vive
+
+private foreign trusted nounwind proc meter c text_meter in active:word sample:word ok = err =
+
+private proc measure_literal in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word result?:word ok = result err =
+  locals part:Utf8Str@text used:word
+  call meter 1 0 ?
+  eq op 0 -> starts more
+starts:
+  call utf8_str_starts_with text view pattern needle result -> end failed
+more:
+  eq op 1 -> ends strip
+ends:
+  call utf8_str_ends_with text view pattern needle result -> end failed
+strip:
+  eq op 2 -> prefix suffix
+prefix:
+  call utf8_str_strip_prefix text view pattern needle part -> matched absent
+suffix:
+  call utf8_str_strip_suffix text view pattern needle part -> matched absent
+absent:
+  set result 0
+end:
+  call meter 0 result else result_failed
+  return ok
+matched:
+  call utf8_str_len text part used else part_failed
+  add result used 1
+  call meter 0 result else both_failed
+  drop used
+  call edge_emit_view text part out used else both_failed
+  drop part
+  return ok
+both_failed:
+  drop result
+part_failed:
+  drop part
+failed:
+  call meter 0 18446744073709551615 ?
+  return err
+result_failed:
+  drop result
+  return err
+end
+
+private proc measure_split in text:Utf8String out:mutbytes val at:word result?:word ok = result err =
+  locals other:Utf8String a:ref<Utf8String> b:ref<Utf8String> n:word m:word ac:word bc:word
+  call meter 1 0 ?
+  call utf8_string_split_off text at other else failed
+  ref.local a text
+  ref.local b other
+  call utf8_string_len a n else held
+  call utf8_string_capacity a ac else held
+  call utf8_string_len b m else held
+  call utf8_string_capacity b bc else held
+  mul result n 257
+  add result result ac
+  mul result result 257
+  add result result m
+  mul result result 257
+  add result result bc
+  call meter 0 result else output_failed
+  call utf8_string_write a out 0 else output_failed
+  call utf8_string_write b out n else output_failed
+  drop b
+  drop a
+  drop other
+  return ok
+output_failed:
+  drop result
+held:
+  drop b
+  drop a
+  drop other
+failed:
+  return err
+end
+
+proc edge_region in raw:bytes other:bytes out:mutbytes first:word stop:word from:word last:word op:word result?:word ok = result err =
+  locals text:Utf8String pattern:Utf8String a:ref<Utf8String> b:ref<Utf8String> view:Utf8Str@a needle:Utf8Str@b
+  call utf8_string_from_bytes raw text ?
+  eq op 4 -> split pair
+split:
+  call measure_split text out first result -> split_done text_failed
+split_done:
+  drop text
+  return ok
+pair:
+  call utf8_string_from_bytes other pattern else text_failed
+  ref.local a text
+  ref.local b pattern
+  call edge_subview a first stop view else held
+  call edge_subview b from last needle else held_view
+  call measure_literal a view b needle out op result else held_both
+  drop needle
+  drop view
+  drop b
+  drop a
+  drop pattern
+  drop text
+  return ok
+held_both:
+  drop needle
+held_view:
+  drop view
+held:
+  drop b
+  drop a
+  drop pattern
+text_failed:
+  drop text
+  return err
+end
