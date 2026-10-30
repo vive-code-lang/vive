@@ -1,0 +1,33 @@
+module multiword_candidate;
+domain Input=0..9;
+domain Mode=0..1;
+domain A=0..10;
+domain B=0..10;
+domain C=0..10;
+domain Total=0..1200;
+domain Code=0..0;
+sum Triple { Err, Ok(A,B,C) }
+triple(mode:Mode,n:Input)->Triple;
+relay(mode:Mode,n:Input)->Triple { return triple(mode,n); }
+pub direct(n:Input,mode:Mode)->Triple { return triple(mode,n); }
+pub via(n:Input,mode:Mode)->Triple { return relay(mode,n); }
+pub repeated(n:Input)->Triple {
+  first:=triple(1,n);
+  return triple(0,n);
+}
+pub isolation(n:Input)->Result[Input,Code] {
+  ignored:=triple(0,n);
+  return Ok(n);
+}
+pub checksum(n:Input,mode:Mode)->Result[Total,Code] {
+  match triple(mode,n) {
+    Err=>{return Err(0);}
+    Ok(a,b,c)=>{return Ok(Total(a)*100+Total(b)*10+Total(c));}
+  }
+}
+pub ignore(n:Input,mode:Mode)->Result[A,Code] {
+  match triple(mode,n) {
+    Err=>{return Err(0);}
+    Ok(a,_,_)=>{return Ok(a);}
+  }
+}
