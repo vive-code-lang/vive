@@ -1,0 +1,29 @@
+import default.vive
+
+record Stamp rank:word
+
+proc word_score_entry in key:word salt:word out?:word ok = out err =
+  locals view:ref<word>
+  ref.local view key
+  call via view salt out else refused
+  drop view
+  return ok
+refused:
+  drop view
+  return err
+end
+
+proc stamp_score_entry in key:word salt:word out?:word ok = out err =
+  locals item:Stamp copy:word view:ref<Stamp>
+  set copy key
+  pack item copy
+  ref.local view item
+  call via view salt out else refused
+  drop view
+  drop item
+  return ok
+refused:
+  drop view
+  drop item
+  return err
+end

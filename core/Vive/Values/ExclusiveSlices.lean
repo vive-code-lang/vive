@@ -254,9 +254,9 @@ def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
     let some (origin, spelling) := authored.targets[name]?
       | throw s!"missing authored method target '{name}'"
     return (← finalScope.resolve origin spelling).name
-  methods.mapM fun (name, targets) => do
-    let targets ← targets.mapM fun (types, target) => do return (types, ← linked target)
-    return (← linked name, targets)
+  methods.mapM fun (name, bindings) => do
+    let targets ← bindings.targets.mapM fun (types, target) => do return (types, ← linked target)
+    return (← linked name, {bindings with targets})
 
 /-- Only freshly generated workers may link across their source modules. -/
 def lower (p : Program) : Result (Program × List Proc × Option Authored × List (Proc × ResidentCall)) := do
@@ -269,10 +269,10 @@ def lower (p : Program) : Result (Program × List Proc × Option Authored × Lis
     if (children d).isEmpty then none else some (d.name,stem++"callee_"++toString i)
   let nested ← nestedSplitTargets scope p.procs
   let (edits, editWorkers) ← editTargets scope n stem p.procs
-  let bound ← p.bindings.filterMapM fun b => do
-    let method ← scope.resolve b.origin b.method "method"
-    if (children method).isEmpty then return none
-    return some (← scope.resolve b.origin b.target).name
+  let bound ← p.bindings.flatMapM fun b => do
+    let generic ← scope.resolve b.origin b.method "procedure"
+    if (children generic).isEmpty then return []
+    return [generic.name, (← scope.resolve b.origin b.target).name]
   let ps ← p.procs.mapM fun d => (lowerProc scope ids edits n nested bound d).mapError fun e => s!"{d.location}: {e}"
   let workers := (p.procs.zip ps).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group

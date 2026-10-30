@@ -75,7 +75,8 @@ private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstan
     {checked with residentEdits := named.filterMap fun (inst, symbol) => do
       let edit ← p.residentEdits.lookup inst.name
       -- The generated worker forwards its own type arguments to the callback.
-      let target ← named.lookup {inst with name := edit.target}
+      let callback ← (p.selectMethod {inst with name := edit.target}).toOption
+      let target ← named.lookup callback
       return (symbol, {edit with target})}
   -- Borrowed key operations can run while an unrelated resource is unsettled.
   -- Each checked expansion must preserve that non-faulting effect.
