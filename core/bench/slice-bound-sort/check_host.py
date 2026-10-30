@@ -50,10 +50,13 @@ def qualify(issuer, out):
     for name, args in [("checker", ["vive","check",rejected]),
                        ("exporter", ["nativeC","export",rejected,"run","vive_resource_key"])]:
         result = subprocess.run([issuer/".lake/build/bin"/args[0], *args[1:]], text=True, capture_output=True)
-        assert result.returncode == 1 and "'Ticket' has no implicit disposer" in result.stderr, result.stderr
+        assert result.returncode == 1 and any(
+            "Ticket" in line and "has no implicit disposer" in line for line in result.stderr.splitlines()
+        ), result.stderr
         diagnostics[name] = result.stderr.strip()
         (out/(name+"-rejected.stderr")).write_text(result.stderr)
-    summary = dict(source=run(["git", "-C", CORE, "rev-parse", "HEAD"]).strip(), rust=version,
+    summary = dict(source=run(["git", "-C", CORE, "rev-parse", "HEAD"]).strip(),
+                   issuer=run(["git", "-C", issuer, "rev-parse", "HEAD"]).strip(), rust=version,
                    geometry=geometry.read_text().splitlines(), results=results, mandatory_key_rejection=diagnostics)
     (out / "qualification.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary), flush=True)

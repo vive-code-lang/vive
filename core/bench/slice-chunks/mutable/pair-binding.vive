@@ -1,0 +1,59 @@
+import storage
+
+record ExchangeState spare:word calls:word
+
+method visit_siblings<P,T> in left:mutslice<T> right:mutslice<T> state:P ok = err =
+
+private proc firsts in left:mutslice<word> right:mutslice<word> state:ExchangeState ok = err =
+  locals spare:word visits:word
+  unpack state spare visits
+  add visits visits 1
+  slice.exchange left 0 spare else refused
+  slice.exchange right 0 spare else refused
+  pack state spare visits
+  return ok
+refused:
+  pack state spare visits
+  return err
+end
+bind visit_siblings<ExchangeState,word> firsts
+
+proc siblings_case in cut:word result?:word ok = result err =
+  locals root:buffer<word> item:word visits:word state:ExchangeState spare:word h:word
+  buffer.init root 3 ?
+  set item 11
+  buffer.put root item else failed
+  set item 22
+  buffer.put root item else failed
+  set item 33
+  buffer.put root item else failed
+  set visits 0
+  set spare 77
+  pack state spare visits
+  split.call visit_siblings<ExchangeState,word> root cut state -> okay refused
+okay:
+  set h 1
+  jump restore
+refused:
+  set h 2
+restore:
+  unpack state spare visits
+  mul h h 10
+  add h h visits
+  mul h h 100
+  add h h spare
+next:
+  buffer.take root item -> fold done
+fold:
+  mul h h 100
+  add h h item
+  drop item
+  jump next
+done:
+  set result h
+  drop root
+  return ok
+failed:
+  drop root
+  return err
+end

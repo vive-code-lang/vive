@@ -1,0 +1,53 @@
+import storage
+
+resource Ticket id:word
+
+proc finish<T> in item:T result?:word ok result err -
+  drop item
+  set result 0
+  return ok
+end
+
+private proc settle in item:Ticket result?:word ok result err -
+  unpack item result
+  return ok
+end
+
+bind finish<Ticket> settle
+
+private proc keep<T> in item:T ok = err =
+  return ok
+end
+
+private proc keep_word in value:word ok = err =
+  return ok
+end
+
+proc visit<T> in item:T ok = err =
+  locals lane:word
+  set lane 0
+  parallel keep item | keep_word lane -> done done done done done
+done:
+  return ok
+end
+
+private proc local_visit in item:Ticket ok = err =
+  return ok
+end
+
+bind visit<Ticket> local_visit
+
+private proc visit_and_finish<T> in item:T result?:word ok result err -
+  call visit item -> finish finish
+finish:
+  call finish item result ?
+  return ok
+end
+
+proc ticket_id in id:word result?:word ok = result err =
+  locals item:Ticket n:word
+  set n id
+  pack item n
+  call visit_and_finish item result ?
+  return ok
+end

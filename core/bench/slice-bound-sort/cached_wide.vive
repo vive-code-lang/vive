@@ -25,7 +25,7 @@ end
 bind cache_key<WideOrder,WideRow,word> wide_key
 
 private proc sort_right in left:mutslice<WideRow> right:mutslice<WideRow> policy:ref<WideOrder> ok = err =
-  call slice_sort_by_cached_word_key<WideOrder,WideRow> right policy ?
+  call slice_sort_by_cached_key<WideOrder,WideRow,word> right policy ?
   return ok
 end
 

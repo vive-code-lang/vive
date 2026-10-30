@@ -1,0 +1,54 @@
+use std::{env, hint::black_box};
+
+unsafe extern "C" {
+    fn rotation_meter(active:u64) -> bool;
+    fn vive_chunk_words(n:u64,width:u64,kind:u64,alternate:u64,result:*mut u64) -> bool;
+}
+
+fn run<'a>(it: &mut impl DoubleEndedIterator<Item=&'a mut [u64]>, alternate:bool) -> u64 {
+    let mut back=false;
+    let mut visits=0;
+    while let Some(chunk) = if back { it.next_back() } else { it.next() } {
+        chunk.reverse();
+        visits+=1;
+        back ^= alternate;
+    }
+    visits
+}
+
+fn main() {
+    let args:Vec<_>=env::args().collect();
+    let values:Vec<u64>=args[2..].iter().map(|v|v.parse().unwrap()).collect();
+    let [n,width,kind,alternate]=values[..] else { panic!() };
+    let result=if args[1]=="vive" {
+        let mut digest=0;
+        assert!(unsafe { vive_chunk_words(n,width,kind,alternate,&mut digest) });
+        digest
+    } else {
+        let mut words:Vec<u64>=(0..n).map(|i|5*i+11).collect();
+        let words=black_box(&mut words);
+        let width=black_box(width as usize);
+        unsafe { rotation_meter(1) };
+        let visits=match kind {
+            0=>run(&mut words.chunks_mut(width),alternate!=0),
+            1=>run(&mut words.rchunks_mut(width),alternate!=0),
+            2=>{
+                let mut it=words.chunks_exact_mut(width);
+                let count=run(&mut it,alternate!=0);
+                it.into_remainder().reverse();
+                count+1
+            }
+            3=>{
+                let mut it=words.rchunks_exact_mut(width);
+                let count=run(&mut it,alternate!=0);
+                it.into_remainder().reverse();
+                count+1
+            }
+            _=>unreachable!()
+        };
+        black_box(&*words);
+        unsafe { rotation_meter(0) };
+        words.iter().rev().fold(visits,|h,x|h.wrapping_mul(33).wrapping_add(*x))
+    };
+    println!("{result}");
+}

@@ -1,0 +1,111 @@
+import ../../../std/slice_chunks_mut.vive
+
+private foreign trusted nounwind proc meter c rotation_meter in active:word ok = err =
+private record Counter visits:word
+
+private proc reverse_words in child:mutslice<word> state:Counter ok = err =
+  locals visits:word
+  slice.reverse child ?
+  unpack state visits
+  add visits visits 1
+  pack state visits
+  return ok
+end
+bind visit_mut_chunk<Counter,word> reverse_words
+
+private proc walk_variable in data:buffer<word> width:word reverse:word alternate:word state:Counter ok = err =
+  locals iter:SliceChunksMut<word> back:word
+  eq reverse 0 -> forward reversed
+forward:
+  call slice_chunks_mut<word> data width iter -> started refused
+reversed:
+  call slice_rchunks_mut<word> data width iter -> started refused
+started:
+  set back 0
+loop:
+  eq back 0 -> next prev
+next:
+  call slice_chunks_mut_next<Counter,word> iter state -> advanced finish
+prev:
+  call slice_chunks_mut_next_back<Counter,word> iter state -> advanced finish
+advanced:
+  xor back back alternate
+  jump loop
+finish:
+  call slice_chunks_mut_close<word> iter data -> done finish
+done:
+  return ok
+refused:
+  return err
+end
+
+private proc walk_fixed in data:buffer<word> width:word reverse:word alternate:word state:Counter ok = err =
+  locals iter:SliceChunksExactMut<word> back:word
+  eq reverse 0 -> forward reversed
+forward:
+  call slice_chunks_exact_mut<word> data width iter -> started refused
+reversed:
+  call slice_rchunks_exact_mut<word> data width iter -> started refused
+started:
+  set back 0
+loop:
+  eq back 0 -> next prev
+next:
+  call slice_chunks_exact_mut_next<Counter,word> iter state -> advanced finish
+prev:
+  call slice_chunks_exact_mut_next_back<Counter,word> iter state -> advanced finish
+advanced:
+  xor back back alternate
+  jump loop
+finish:
+  call slice_chunks_exact_mut_remainder<Counter,word> iter state data -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+proc chunk_words in n:word width:word kind:word alternate:word result?:word ok = result err =
+  locals data:buffer<word> i:word item:word visits:word reverse:word state:Counter digest:word
+  buffer.init data n ?
+  set i 0
+fill:
+  lt i n else start
+  mul item i 5
+  add item item 11
+  buffer.put data item else failed
+  add i i 1
+  jump fill
+start:
+  set visits 0
+  pack state visits
+  and reverse kind 1
+  call meter 1 else held
+  lt kind 2 -> short exact
+short:
+  call walk_variable data width reverse alternate state -> complete stopped
+exact:
+  call walk_fixed data width reverse alternate state -> complete stopped
+stopped:
+  call meter 0 -> held held
+complete:
+  call meter 0 else held
+  unpack state visits
+  set digest visits
+drain:
+  buffer.take data item -> fold done
+fold:
+  mul digest digest 33
+  add digest digest item
+  drop item
+  jump drain
+done:
+  set result digest
+  drop data
+  return ok
+held:
+  drop state
+failed:
+  drop data
+  return err
+end
