@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "852b71c4ad6705c3c98b02cf20666170f4831596",
+  "reviewed_commit": "cceffbcb2f3007041e852f33fbb501764c1a7aac",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1775,7 +1775,40 @@
     },
     {
       "path": "core/Vive/Values/Reference/ReleaseProof.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/lines.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/lines.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_lines.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/lines-wrong-owner.vive"
+    },
+    {
+      "path": "core/spec/examples/utf8-lines.vive"
+    },
+    {
+      "path": "core/bench/heap-storage/iterator.rs"
+    },
+    {
+      "path": "core/bench/heap-storage/check_iterator.py"
+    },
+    {
+      "path": "core/bench/heap-storage/iterator-owner.vive"
+    },
+    {
+      "path": "core/bench/heap-storage/profile_iterator.py"
+    },
+    {
+      "path": "core/bench/heap-storage/iterator_cost.c"
+    },
+    {
+      "path": "core/spec/examples/shared-heap-resident.vive"
     }
   ],
-  "review_reason": "Review the EOF-anchored bounded MSB field reader and the generic cached-word Rice prefix scan. Field-width and position refusals, ownership and native/Surface ABI contracts are unchanged. Preserve the original Clang 18 normal-build, cross-target frame and registered-codec timing scopes."
+  "review_reason": "Review cloned double-ended line cursors and heap iterators that retain their original owners. LF/CRLF clipping, exact remaining lengths, retained residents and owner-origin refusals use the existing storage contract. Preserve the original 58d98/600bb runtime and marked-cost evidence; Core native interfaces and the pending Surface connectors remain unchanged."
 }

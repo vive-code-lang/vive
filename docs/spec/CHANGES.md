@@ -1498,3 +1498,9 @@ Interface review at `d57fdeef2b1df77f3c2300e48aa556ff4d16ea4c`: Review the uncha
 Interface review at `a9ab16a2b09e6fb0551cb97c5f45bd7f64fff714`: Verify octet loads and searches under scalar narrowing and cover every finite reference value in the release inventory after introducing u8. The two proof modules restore the aggregate verification target on the octet source.
 
 Interface review at `852b71c4ad6705c3c98b02cf20666170f4831596`: Review the EOF-anchored bounded MSB field reader and the generic cached-word Rice prefix scan. Field-width and position refusals, ownership and native/Surface ABI contracts are unchanged. Preserve the original Clang 18 normal-build, cross-target frame and registered-codec timing scopes.
+
+Interface review at `bff307525c9b20a4c7b091b840258ee69e7e0788`: Review the shared heap and line APIs, original byte and owner evidence, and measured traversal reports while retaining the published ordered and checked scalar records.
+
+Interface review at `7727d2dd65f40c28479b36914f092218d06445ec`: Review the shared line and heap iterator sources and fixtures with the published octet proof and CID records.
+
+Interface review at `cceffbcb2f3007041e852f33fbb501764c1a7aac`: Review cloned double-ended line cursors and heap iterators that retain their original owners. LF/CRLF clipping, exact remaining lengths, retained residents and owner-origin refusals use the existing storage contract. Preserve the original 58d98/600bb runtime and marked-cost evidence; Core native interfaces and the pending Surface connectors remain unchanged.
