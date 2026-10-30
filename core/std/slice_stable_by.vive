@@ -1,4 +1,5 @@
 import slice_child_order.vive
+import stable_sort.vive
 
 # Binary-search a sorted run relative to one pivot in the original child.
 # An upper bound retains earlier equal residents on the left of the merge.
@@ -356,6 +357,68 @@ bad_view:
   drop data
   return err
 bad_apply:
+  drop p
+  return err
+end
+
+# Compute each key at most once. An allocation or projection refusal occurs
+# before any original resident moves. Successful cached keys are consumed here.
+method cache_key<P,T,K:ord> in policy:ref<P> item:ref<T> key?:K ok = key err =
+
+proc slice_sort_by_cached_key<P,T,K:ord> in child:mutslice<T> policy:ref<P> ok = err =
+  locals data:slice<T> n:word i:word pos:word item:ref<T> key:K pair:KeyValue<K,word> keys:Vector<KeyValue<K,word>> p:owner
+  slice.len n child
+  le n 1 -> done open
+open:
+  slice.view data child ?
+  buffer.init keys n else close_view
+  set i 0
+project:
+  lt i n else order
+  slice.get item data i else failed_keys
+  call cache_key policy item key else failed_item
+  drop item
+  set pos i
+  pack pair key pos
+  buffer.put keys pair else failed_pair
+  add i i 1
+  jump project
+order:
+  drop data
+  call vector_stable_sort_by_key<K,word> keys else release_keys
+  owner.new p n else release_keys
+  set i n
+positions:
+  eq i 0 -> apply pop
+pop:
+  buffer.take keys pair else failed_plan
+  unpack pair key pos
+  drop key
+  sub i i 1
+  owner.store p i pos else failed_plan
+  jump positions
+apply:
+  drop keys
+  call stable_apply<T> child p n else failed_apply
+  drop p
+done:
+  return ok
+failed_pair:
+  drop pair
+  jump failed_keys
+failed_item:
+  drop item
+failed_keys:
+  drop keys
+close_view:
+  drop data
+  return err
+failed_plan:
+  drop p
+release_keys:
+  drop keys
+  return err
+failed_apply:
   drop p
   return err
 end

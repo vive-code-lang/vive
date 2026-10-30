@@ -38,6 +38,23 @@ backward:
 end
 bind compare_by<TaggedOrder,word> by_tag_rank
 
+private proc tagged_key in policy:ref<TaggedOrder> item:ref<word> key?:word ok = key err =
+  locals field:ref<word> reverse:word value:word
+  ref.field field policy reverse
+  ref.word reverse field
+  drop field
+  ref.word value item
+  shr value value 32
+  eq reverse 0 -> forward backward
+forward:
+  set key value
+  return ok
+backward:
+  sub key 18446744073709551615 value
+  return ok
+end
+bind cache_key<TaggedOrder,word,word> tagged_key
+
 private proc selected_words in left:mutslice<word> right:mutslice<word> policy:ref<HostOrder> which:word ok = err =
   eq which 0 -> first second
 first:
@@ -65,6 +82,16 @@ first:
   return ok
 second:
   call slice_sort_by<TaggedOrder,word> right policy ?
+  return ok
+end
+
+private proc cached_words in left:mutslice<word> right:mutslice<word> policy:ref<TaggedOrder> which:word ok = err =
+  eq which 0 -> first second
+first:
+  call slice_sort_by_cached_key<TaggedOrder,word,word> left policy ?
+  return ok
+second:
+  call slice_sort_by_cached_key<TaggedOrder,word,word> right policy ?
   return ok
 end
 
@@ -116,6 +143,21 @@ proc words_stable_child in data:Vector<word> cut:word which:word reverse:word ok
   pack order flag
   ref.local policy order
   split.call stable_words data cut policy which else refused
+  drop policy
+  drop order
+  return ok
+refused:
+  drop policy
+  drop order
+  return err
+end
+
+proc words_cached_child in data:Vector<word> cut:word which:word reverse:word ok = err =
+  locals order:TaggedOrder policy:ref<TaggedOrder> flag:word
+  set flag reverse
+  pack order flag
+  ref.local policy order
+  split.call cached_words data cut policy which else refused
   drop policy
   drop order
   return ok
