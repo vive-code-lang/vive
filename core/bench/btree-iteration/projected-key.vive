@@ -1,0 +1,35 @@
+import ../../std/btree.vive
+
+# The original resident stays live after both key positions close.
+proc projected_key in result?:word ok result err -
+  locals tree:BTreeMap<word,word> root:ref<BTreeMap<word,word>> it:BTreeProjection<word,word,BTreeKeys>@root copy:BTreeProjection<word,word,BTreeKeys>@root k:word v:word key:ref<word>
+  call btree_init<word,word> tree 2 ?
+  set k 42
+  set v 9
+  call btree_try_insert<word,word> tree k v -> inserted incoming
+inserted:
+  ref.local root tree
+  call btree_keys<word,word> root it else held_root
+  call btree_projection_try_clone<word,word,BTreeKeys> root it copy else held_it
+  call btree_keys_next_back<word,word> root copy key else held_copy
+  drop copy
+  drop it
+  ref.word result key
+  drop key
+  drop root
+  drop tree
+  return ok
+held_copy:
+  drop copy
+held_it:
+  drop it
+held_root:
+  drop root
+  drop tree
+  return err
+incoming:
+  drop k
+  drop v
+  drop tree
+  return err
+end
