@@ -1,4 +1,5 @@
 import vector_into_iter.vive
+import vector_iter.vive
 import vector_transfer.vive
 
 # Every initialized cell belongs to the heap. Read loans compare residents
@@ -35,6 +36,13 @@ proc heap_len_ref<T> in heap:ref<BinaryHeap<T>> n?:word ok = n err =
   return ok
 end
 
+proc heap_is_empty<T> in heap:ref<BinaryHeap<T>> empty?:word ok = empty err =
+  locals n:word
+  call heap_len_ref<T> heap n ?
+  select.eq empty n 0 1 0
+  return ok
+end
+
 proc heap_capacity_ref<T> in heap:ref<BinaryHeap<T>> count?:word ok = count err =
   locals cells:ref<Vector<T>>
   ref.field cells heap cells
@@ -56,6 +64,79 @@ proc heap_as_slice<T> in heap:ref<BinaryHeap<T>> view?:slice<T>@heap ok = view e
 refused:
   drop cells
   return err
+end
+
+# Iteration uses the backing vector's order and borrows the original heap.
+private record HeapIter<T> anchored BinaryHeap<T> via cells inner:VectorIter<T>
+
+proc heap_iter<T> in heap:ref<BinaryHeap<T>> iter?:HeapIter<T>@heap ok = iter err =
+  locals cells:ref<Vector<T>> inner:VectorIter<T>@cells
+  ref.field cells heap cells
+  call vector_iter<T> cells inner else refused
+  pack iter inner
+  drop cells
+  return ok
+refused:
+  drop cells
+  return err
+end
+
+proc heap_iter_len<T> in heap:ref<BinaryHeap<T>> iter:HeapIter<T>@heap n?:word ok = n err =
+  locals cells:ref<Vector<T>> inner:VectorIter<T>@cells
+  ref.field cells heap cells
+  unpack iter inner
+  call vector_iter_len<T> cells inner n else held
+  pack iter inner
+  drop cells
+  return ok
+held:
+  pack iter inner
+  drop cells
+  return err
+end
+
+proc heap_iter_clone<T> in heap:ref<BinaryHeap<T>> iter:HeapIter<T>@heap copy?:HeapIter<T>@heap ok = copy err =
+  locals cells:ref<Vector<T>> inner:VectorIter<T>@cells other:VectorIter<T>@cells
+  ref.field cells heap cells
+  unpack iter inner
+  call vector_iter_clone<T> cells inner other else held
+  pack copy other
+  pack iter inner
+  drop cells
+  return ok
+held:
+  pack iter inner
+  drop cells
+  return err
+end
+
+private proc heap_iter_step<T> in heap:ref<BinaryHeap<T>> iter:HeapIter<T>@heap val reverse:word item?:ref<T>@heap ok = item err =
+  locals cells:ref<Vector<T>> inner:VectorIter<T>@cells
+  ref.field cells heap cells
+  unpack iter inner
+  eq reverse 0 -> front back
+front:
+  call vector_iter_next<T> cells inner item -> found empty
+back:
+  call vector_iter_next_back<T> cells inner item -> found empty
+found:
+  pack iter inner
+  drop cells
+  return ok
+empty:
+  pack iter inner
+  drop cells
+  return err
+end
+
+proc heap_iter_next<T> in heap:ref<BinaryHeap<T>> iter:HeapIter<T>@heap item?:ref<T>@heap ok = item err =
+  call heap_iter_step<T> heap iter 0 item ?
+  return ok
+end
+
+proc heap_iter_next_back<T> in heap:ref<BinaryHeap<T>> iter:HeapIter<T>@heap item?:ref<T>@heap ok = item err =
+  call heap_iter_step<T> heap iter 1 item ?
+  return ok
 end
 
 proc heap_reserve<T> in heap:BinaryHeap<T> additional:word ok = err =

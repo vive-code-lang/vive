@@ -129,3 +129,32 @@ theorem ascii_space_lane (word : BitVec 64) (k : Nat) (hk : k < 8) :
   simp only [asciiSpaceLanes, BitVec.extractLsb'_or, bitOrOne, window_equal_lane _ _ k hk, or_assoc]
 
 #print axioms ascii_space_lane
+
+private theorem line_shift_lane (x : BitVec 64) (skip index : Nat) :
+    (x >>> skip).extractLsb' index 1 = x.extractLsb' (skip + index) 1 := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.extractLsb'_toNat, BitVec.toNat_ushiftRight, Nat.shiftRight_add]
+
+/-- A selected forward bit inside the clipped width identifies an LF from
+    this input range, even when the word also covers later owner bytes. -/
+theorem line_forward_lane (word : BitVec 64) (count width lane : Nat)
+    (fits : width ≤ count) (withinWord : width ≤ 8) (selected : lane < width)
+    (hit : (equalLanes word 10).extractLsb' (8*(7-lane)+7) 1 = 1) :
+    lane < count ∧ word.extractLsb' (8*(7-lane)) 8 = 10 :=
+  ⟨by omega, (window_equal_lane word 10 _ (by omega)).mp hit⟩
+
+/-- Shifting away the bytes after a reverse window changes its bit positions
+    without changing the matched octet. The reported index remains inside
+    the chosen suffix of the input range. -/
+theorem line_reverse_lane (word : BitVec 64) (count width fromBack : Nat)
+    (fits : width ≤ count) (withinWord : width ≤ 8) (selected : fromBack < width)
+    (hit : ((equalLanes word 10) >>> (8*(8-width))).extractLsb' (8*fromBack+7) 1 = 1) :
+    count-width ≤ count-1-fromBack ∧ count-1-fromBack < count ∧
+      word.extractLsb' (8*(8-width+fromBack)) 8 = 10 := by
+  rw [line_shift_lane] at hit
+  have pos : 8*(8-width) + (8*fromBack+7) = 8*(8-width+fromBack)+7 := by omega
+  rw [pos] at hit
+  exact ⟨by omega, by omega, (window_equal_lane word 10 _ (by omega)).mp hit⟩
+
+#print axioms line_forward_lane
+#print axioms line_reverse_lane

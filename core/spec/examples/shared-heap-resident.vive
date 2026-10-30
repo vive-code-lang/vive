@@ -1,0 +1,35 @@
+import ../../std/binary_heap.vive
+
+# The item borrows the heap after both independent positions have closed.
+proc main in result?:word ok result err -
+  locals heap:BinaryHeap<owner> value:owner root:ref<BinaryHeap<owner>> original:HeapIter<owner>@root copy:HeapIter<owner>@root item:ref<owner>
+  call heap_init<owner> heap 1 ?
+  owner.from value 42 112 else held_heap
+  call heap_push<owner> heap value else held_value
+  ref.local root heap
+  call heap_iter<owner> root original else held_root
+  call heap_iter_clone<owner> root original copy else held_original
+  call heap_iter_next<owner> root copy item else held_copy
+  drop copy
+  drop original
+  ref.load result item 0 else held_item
+  drop item
+  drop root
+  drop heap
+  return ok
+held_item:
+  drop item
+  jump held_root
+held_copy:
+  drop copy
+held_original:
+  drop original
+held_root:
+  drop root
+  jump held_heap
+held_value:
+  drop value
+held_heap:
+  drop heap
+  return err
+end
