@@ -162,7 +162,7 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .borrowCell dst src idx => unchanged do
     fresh dst; read src; word idx; pure (s.set! dst (← borrowState d s dst src))
   | .readRef dst src => unchanged do fresh dst; read src; pure (mark s dst true)
-  | .relateRefs _ dst a b | .equalWordSlices dst a b => unchanged do
+  | .relateRefs _ dst a b | .equalWordSlices dst a b | .octetFind dst a b _ => unchanged do
     fresh dst; read a; read b; pure (mark s dst true)
   | .reserve buf n | .shrinkTo buf n => unchanged do need buf; word n; pure s
   | .smask dst buf start => unchanged do

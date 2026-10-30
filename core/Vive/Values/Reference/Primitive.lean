@@ -227,6 +227,27 @@ def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
   | .fma p i j k => do
     return some (.fp p (IEEE.fma p (← readFloat slots p i) (← readFloat slots p j) (← readFloat slots p k)))
 
+private def matchesOctet (cells : Array Value) (atByte : Nat) (needle : UInt8) : Bool :=
+  match cells[atByte]? with
+  | some (.octet b) => b == needle
+  | _ => false
+
+def octetSearchIndex (cells : Array Value) (first stop : Nat) (needle : UInt8) (reverse : Bool) :
+    Option Nat :=
+  let forward := List.range (stop - first)
+  (if reverse then forward.reverse else forward).find? (fun i => matchesOctet cells (first+i) needle)
+
+/-- Every result is inside the borrowed interval and selects the requested value. -/
+theorem octetSearch_hit (hit : octetSearchIndex cells first stop needle reverse = some i) :
+    i < stop - first ∧ cells[first+i]? = some (.octet needle) := by
+  unfold octetSearchIndex at hit
+  have member := List.mem_of_find?_eq_some hit
+  have matched := List.find?_some hit
+  constructor
+  · cases reverse <;> simpa using member
+  · simp only [matchesOctet] at matched
+    split at matched <;> simp_all
+
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
   | .scalar dst op => do
     match ← scalarResult slots op with
@@ -296,6 +317,11 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
       let some (.octet octet) := cells[first + i + lane]? | throw "reference: expected an initialized octet"
       word := word ||| (octet.toUInt64 <<< (layout.shiftAt lane).toUInt64)
     return ⟨true, slots.set! dst (.some (.word word)), mem⟩
+  | .octetFind dst source j reverse => do
+    let .slice cells first stop ← liveAt slots source | throw "reference: expected an octet slice"
+    let .octet needle ← liveAt slots j | throw "reference: expected u8"
+    let some i := octetSearchIndex cells first stop needle reverse | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.word i.toUInt64)), mem⟩
   | .byteStore target index value layout => do
     let view ← readByteView slots target
     let i := (← readArg slots index).toNat
@@ -653,6 +679,15 @@ theorem octetLoad_refuses_past_slice (policy : RunPolicy) (slots : Slots) (mem :
     (past : offset.toNat + layout.bytes > stop - first) :
     runOp policy slots mem (.octetLoad dst src (.lit offset) layout) = .ok ⟨false, slots, mem⟩ := by
   simp [runOp, live, readArg, past, bind, Except.bind, pure, Except.pure]
+
+/-- An absent octet leaves the destination, borrowed source and memory untouched. -/
+theorem octetFind_absent (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (dst src j first stop : Nat) (cells : Array Value) (needle : UInt8) (reverse : Bool)
+    (view : liveAt slots src = .ok (.slice cells first stop))
+    (value : liveAt slots j = .ok (.octet needle))
+    (absent : octetSearchIndex cells first stop needle reverse = none) :
+    runOp policy slots mem (.octetFind dst src j reverse) = .ok ⟨false, slots, mem⟩ := by
+  simp [runOp, view, value, absent, bind, Except.bind, pure, Except.pure]
 
 end Reference
 

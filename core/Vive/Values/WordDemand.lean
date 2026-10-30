@@ -26,7 +26,7 @@ def reads : Op → Option (List (Arg × Need))
   | .byteLoad _ _ index _ | .octetLoad _ _ index _ => some [(index, .full)]
   | .byteStore _ index value _ => some [(index, .full), (value, .full)]
   | .countZeros _ _ a => some [(a, .full)]
-  | .len .. => some []
+  | .len .. | .octetFind .. => some []
   | _ => none
 
 abbrev Mask := Array Bool

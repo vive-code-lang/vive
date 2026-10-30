@@ -291,6 +291,11 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
       | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
       | _ => precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
+  | .octetFind dst src needle reverse =>
+    let view := r src
+    let direction := if reverse then "true" else "false"
+    return "{ size_t at = vv_octet_find(&" ++ view ++ ", " ++ r needle ++ ", " ++ direction ++ "); " ++
+      guarded ("at != " ++ view ++ ".len") (r dst ++ " = at;") ++ " }"
   | .byteLoad dst i idx layout | .octetLoad dst i idx layout =>
     let src := r i
     let octets := match op with | .octetLoad .. => true | _ => false

@@ -137,6 +137,9 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
   | ["bytes.store", a, b, c] => return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c) .u8
   | ["bytes.write", a, b, layout, c] =>
     return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c) (← ByteLayout.parse layout)
+  | [name, a, b, needle] if name == "slice.find_byte" || name == "slice.rfind_byte" =>
+    return .octetFind (← dst a) (← typedSlot d b (.slice .octet)) (← typedSlot d needle .octet)
+      (name == "slice.rfind_byte")
   | ["slice.read", a, b, index, layout] =>
     return .octetLoad (← dst a) (← typedSlot d b (.slice .octet)) (← w index) (← ByteLayout.parse layout)
   | ["slice.open", a, b, start, count] =>
