@@ -82,6 +82,7 @@ def main():
     p.add_argument('--artifacts', type=Path, required=True)
     p.add_argument('--cc', default='clang-18')
     p.add_argument('--source-suite', choices=('baseline', 'malformed-cleanup'), default='baseline')
+    p.add_argument('--experimental-scope', action='store_true', help='qualify the separate internal loop probe')
     args = p.parse_args()
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -100,6 +101,9 @@ def main():
     if args.source_suite != 'baseline':
         data['source_suite'] = args.source_suite
         data['oracle_freezes']['malformed_cleanup'] = '6f107211'
+    if args.experimental_scope:
+        data.update(route='internal-retained-reader-loop-scope-v1', surface=[],
+            scope='Internal standalone scope expansion through a separate process, actual Core admission, scripted Reference and real-file native execution. Normal marked loops still refuse; no public loop, OS-fault cleanup, async or token claim.')
     def norm(s):
         return str(s).replace(str(out), '$RUNS').replace(str(lake), '$LAKE').replace(str(ROOT), '$VIVE_ROOT')
     def save():
@@ -125,9 +129,25 @@ def main():
         return observed.stdout if expected == 0 else observed.stderr
     def emit(label, source, provider, strategy, entry, directory):
         program = directory / (label + '.vive')
-        run(label + '-emit', [ROOT / 'surface/vive', 'emit-core-export', source,
-            '--core-library', provider, '--core-query', 'compiled', '--lake', lake,
-            '--calls', strategy, '--entry', entry, '--output', program])
+        if args.experimental_scope:
+            interface = directory / (label + '.interface.json')
+            interface.write_text(run(label + '-declarations', [CORE / '.lake/build/bin/declarations', provider]))
+            reply = json.loads(run(label + '-emit', [sys.executable, HERE / 'emit.py', source,
+                '--provider', provider, '--interface', interface,
+                '--calls', strategy, '--entry', entry, '--output', program]))
+            assert reply['status'] == 'experimental-loop-emission'
+            assert reply['report']['loop_scope'] and not reply['report']['public_admission']
+            assert reply['report']['ordinary_custody_rechecked']
+            assert reply['source'] == source.read_text()
+            assert json.loads(program.with_suffix('.map.json').read_text()) == reply['mappings']
+            assert reply['mappings'] and all(m['source'] == source.name for m in reply['mappings'])
+            data['surface'].append(dict(label=label, strategy=strategy, entry=entry,
+                                       path=norm(source), **reply))
+            save()
+        else:
+            run(label + '-emit', [ROOT / 'surface/vive', 'emit-core-export', source,
+                '--core-library', provider, '--core-query', 'compiled', '--lake', lake,
+                '--calls', strategy, '--entry', entry, '--output', program])
         run(label + '-check', [CORE / '.lake/build/bin/vive', 'check', program])
         return program
     save()
@@ -145,6 +165,8 @@ def main():
             assert diagnostic['code'] == 'S_SCOPE' and 'loops' in diagnostic['message']
         for policy, rows in cases.items():
             source = HERE / ('manual-' + policy + '.vive')
+            if args.experimental_scope:
+                source = out / ('marked-' + policy + '.surface.vive')
             for strategy in ('inline', 'shared'):
                 prefix = policy + '-' + strategy
                 for case in rows:
@@ -207,7 +229,8 @@ def main():
         assert data['reference_observations'] == total and data['native_observations'] == total * 3
         data['status'] = 'passed'
         save()
-        print(f'PASS: explicit {args.source_suite} controls {total} Reference / {total * 3} native observations; normal loops refused')
+        subject = 'internal scope' if args.experimental_scope else 'explicit'
+        print(f'PASS: {subject} {args.source_suite} controls {total} Reference / {total * 3} native observations; normal loops refused')
     except BaseException:
         data['status'] = 'failed'
         save()
