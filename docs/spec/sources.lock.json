@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9bba68101e5e7877ac89b79e5ad006725e64b80c",
+  "reviewed_commit": "aa055d19858b38aacca3e96a8156b0752e019518",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1522,5 +1522,5 @@
       "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
     }
   ],
-  "review_reason": "Add checked borrowed literal splits, their bounded remainder and exact haystack-only results. Retain the existing pattern, input, storage and Surface provider boundaries."
+  "review_reason": "Review the seven borrowed split iterators, exact remaining slices, the Rust 1.88 corpus and segment costs on the published 8406416a match-iterator source."
 }

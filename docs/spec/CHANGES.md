@@ -1428,3 +1428,5 @@ Interface review at `de6ce486fac7b5d4e381658841be66b3995733eb`: Review borrowed 
 Interface review at `e1e4539a9d41f0eee3c0e2a328601c177f545ba6`: Review four borrowed match iterators and their ownership fixtures on the authenticated c6afea87 pair-search source.
 
 Interface review at `9bba68101e5e7877ac89b79e5ad006725e64b80c`: Add checked borrowed literal splits, their bounded remainder and exact haystack-only results. Retain the existing pattern, input, storage and Surface provider boundaries.
+
+Interface review at `aa055d19858b38aacca3e96a8156b0752e019518`: Review the seven borrowed split iterators, exact remaining slices, the Rust 1.88 corpus and segment costs on the published 8406416a match-iterator source.
