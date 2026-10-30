@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e1e4539a9d41f0eee3c0e2a328601c177f545ba6`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9bba68101e5e7877ac89b79e5ad006725e64b80c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1161,6 +1161,8 @@ A Core provider can replace an initialized word, f32 or f64 buffer interval from
 A Core provider may compare two shared word slices, including overlapping views. Both remain tied to their original owners. This operation uses Core typed storage. The Surface scalar connector has no spelling for passing these views. [Core word-slice equality](../../core/spec/SPEC.md#shared-word-slice-equality)
 
 Core literal match iterators retain both ordered inputs, while each yielded string view retains only its haystack. A Surface provider for this operation must preserve the two iterator loans and the separate result lifetime. [Core result lifetime](../../core/spec/examples/utf8-match-outlives-pattern.vive)
+
+Core literal split iterators also retain both input views. A yielded segment requires only the haystack. A future Surface provider must preserve these lifetimes for omitted segments, empty patterns and bounded split counts. [Core split example](../../core/spec/examples/utf8-split-outlives-pattern.vive)
 
 A library caller can also lend a logical byte range from initialized words. The projected bytes retain their source slice, and their byte order is most significant first within each word. A Surface provider would have to preserve these origins and bounds to pass such a view. [Core packed byte windows](../../core/spec/SPEC.md#packed-word-byte-windows)
 

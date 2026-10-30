@@ -1426,3 +1426,5 @@ Interface review at `b59974c6392592d3868943af4e39ca088f76ae72`: Review adjacent 
 Interface review at `de6ce486fac7b5d4e381658841be66b3995733eb`: Review borrowed forward and reverse literal matches, ordered cursor loans, haystack-only results and the four Rust iterator entries.
 
 Interface review at `e1e4539a9d41f0eee3c0e2a328601c177f545ba6`: Review four borrowed match iterators and their ownership fixtures on the authenticated c6afea87 pair-search source.
+
+Interface review at `9bba68101e5e7877ac89b79e5ad006725e64b80c`: Add checked borrowed literal splits, their bounded remainder and exact haystack-only results. Retain the existing pattern, input, storage and Surface provider boundaries.

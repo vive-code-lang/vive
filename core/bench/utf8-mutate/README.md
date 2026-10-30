@@ -94,3 +94,21 @@ The optional byte-mask proof in public `1990e8ba` depended on `Lean.ofReduceBool
 On the combined `bb4a5909` compiler, Rust 1.88, optimized C and fatal ASan/UBSan agreed on 16,196 ordinary histories and 2,521 allocation-denial histories. The complete output records the selected item's index and bytes, the sequence length and a second attempt after exhaustion. Every possible output rank is compared for the short exhaustive inputs. The interpreter replayed 124 complete frames. The positive ownership example produced 102 in the interpreter and both native modes. The checker, interpreter and C exporter each refused the wrong result owner, reversed root pair and release of an empty pattern with a live cursor. [Cases](check_matches.py) · [Rust iterator oracle](matches.rs)
 
 At `4e96e1fa`, all 18 marked match-index traversals agreed with Rust and Clang++ on every index and length. The timed region traversed the iterator and accumulated a scalar result. A second traversal wrote all indices and lengths for comparison outside the marker. On 8,192 one-byte matches, remembering the pattern byte and testing the current edge reduced forward traversal from 2,253,508 to 753,751 instructions and reverse traversal from 2,374,332 to 770,132. Rust took 917,731 and 966,882, respectively. Clang++ took 606,578 and 352,319. A three-byte overlapping pattern on 8,192 bytes still took 1,585,872 forward, against 171,282 for Clang++ and 344,417 for Rust. [Marked operation](search_region.vive) · [Collector](profile_search.py)
+
+## Borrowed literal split iterators
+
+The seven split methods accept a borrowed UTF-8 string pattern. The cursor holds the unconsumed view and its pattern. A checked match divides that view into the returned segment and the remaining text. Each result stays tied to the haystack after the cursor and pattern are dropped. The empty-pattern path steps between Unicode scalar boundaries. A reverse terminator skips only an initial empty segment caused by a trailing delimiter. [Checked iterator](../../std/utf8_split.vive) · [Remainder lifetime example](../../spec/examples/utf8-split-outlives-pattern.vive)
+
+The Rust 1.88 receiver compared all emitted segments by ordinal, every byte in a selected segment and repeated exhaustion. At `072385b24`, the optimized and fatal-sanitizer builds matched Rust on 44,175 ordinary histories and 6,129 allocation refusals. The Reference interpreter replayed 327 complete frames. The inputs cover overlapping delimiters, owner-relative offsets, Unicode, invalid views, empty patterns, a shared owner and limits through `usize::MAX`. [Receiver](check_split_iter.py) · [Rust oracle](split_iter.rs)
+
+All 75 three-language traversals returned the same complete segment stream. The marker includes opening the cursor and traversing it. The receiver checked all selected bytes outside the marker. These counts are guest instructions on the selected `bb4a5909` Core issuer with Clang 18.1.3.
+
+| Forward split workload | Vive | C++ | Rust |
+|---|---:|---:|---:|
+| Empty pattern over 4,090 Unicode bytes | 245,669 | 162,174 | 164,199 |
+| Dense one-byte pattern over 8,192 bytes | 1,097,903 | 1,098,184 | 893,178 |
+| Overlapping three-byte pattern over 8,192 bytes | 1,686,321 | 293,668 | 338,296 |
+| Late two-byte match over 65,536 bytes | 14,620 | 6,980 | 360,834 |
+| Absent two-byte pattern over 65,536 bytes | 14,453 | 6,879 | 360,739 |
+
+The initial version used 2,441,986 instructions on the dense one-byte workload. The unconsumed-view version reduced counts in 71 of 75 cases. Its four increases were reverse empty-pattern traversals. The full reverse Unicode split rose from 251,360 to 283,279 instructions. [Marked regions and controls](profile_search.py)

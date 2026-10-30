@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e1e4539a9d41f0eee3c0e2a328601c177f545ba6`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9bba68101e5e7877ac89b79e5ad006725e64b80c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -306,6 +306,8 @@ A slot `pos:PairPos@a&b` depends on the exact ordered pair of live shared views.
 Closing a paired position releases its owned fields and their disposal duties. An item declared `ref<T>@a|b` may outlive that position while its possible origins remain live. The `|` annotation is an alternative-origin loan, not an ordered pair, and cannot replace `@a&b`; an ordinary reference cannot use `&`. The [paired-position client](../bench/paired-positions/walk.vive) and [substitution controls](../bench/paired-positions/check.py) exercise the distinction. These static dependency rules do not establish foreign lifetime or native-renderer refinement.
 
 A literal match iterator retains its two exact shared string views in a paired record. Each result belongs to the haystack alone and may be used after the iterator and the pattern are released. Forward and reverse iteration independently choose disjoint matches and report offsets relative to the original haystack view. An empty literal visits every Unicode scalar boundary once. Once exhausted, the iterator stays exhausted while it retains its two input loans. [Runnable result lifetime](examples/utf8-match-outlives-pattern.vive)
+
+A literal split cursor retains the same two ordered roots. Each result borrows only the haystack. A bounded cursor may return its entire remaining view as its final item. Even a zero-limit cursor retains the pattern until the cursor is dropped. [Executable remainder example](examples/utf8-split-outlives-pattern.vive)
 
 ### Quoted byte arguments
 
@@ -1867,4 +1869,11 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/utf8-mutate/matches-wrong-owner.vive](../bench/utf8-mutate/matches-wrong-owner.vive) |
 | [core/bench/utf8-mutate/matches-reversed-roots.vive](../bench/utf8-mutate/matches-reversed-roots.vive) |
 | [core/bench/utf8-mutate/matches-live-pattern.vive](../bench/utf8-mutate/matches-live-pattern.vive) |
+| [core/std/utf8_split.vive](../std/utf8_split.vive) |
+| [core/bench/utf8-mutate/split_iter.rs](../bench/utf8-mutate/split_iter.rs) |
+| [core/bench/utf8-mutate/split_iter_case.vive](../bench/utf8-mutate/split_iter_case.vive) |
+| [core/bench/utf8-mutate/check_split_iter.py](../bench/utf8-mutate/check_split_iter.py) |
+| [core/spec/examples/utf8-split-outlives-pattern.vive](examples/utf8-split-outlives-pattern.vive) |
+| [core/bench/utf8-mutate/split-iter-wrong-owner.vive](../bench/utf8-mutate/split-iter-wrong-owner.vive) |
+| [core/bench/utf8-mutate/split-limit-live-pattern.vive](../bench/utf8-mutate/split-limit-live-pattern.vive) |
 <!-- sources:end -->
