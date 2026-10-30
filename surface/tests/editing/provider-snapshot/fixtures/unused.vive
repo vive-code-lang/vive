@@ -1,0 +1,6 @@
+import storage
+
+proc unused in value?:word ok value err value
+  set value 11
+  return ok
+end

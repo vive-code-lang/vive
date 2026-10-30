@@ -1,0 +1,31 @@
+import Vive.Values.RangeFacts
+
+/-! Track which owner headers an instruction or a checked procedure can change. -/
+namespace Vive.Values.OwnerHeaders
+
+/-- A cell store changes the payload while preserving its owner header. -/
+def written (ok : Bool) (op : Op) : Option (List Nat) :=
+  match op with
+  | .store .. => some []
+  | _ => Range.writtenSlots ok op
+
+private def unaffected (i : Nat) (op : Op) :=
+  (written true op).any fun changed => !changed.contains i
+
+private def keeps (i : Nat) : Instr → Bool
+  | .step op .. => unaffected i op
+  | _ => true
+
+def fixed (proc : CheckedProc) (i : Nat) := proc.code.all (keeps i)
+
+/-- A fixed header is absent from the slots changed on either edge of an instruction. -/
+theorem fixed_writes {proc : CheckedProc} {pc i yes no : Nat} {op : Op} (fixedAt : fixed proc i = true)
+    (atPC : proc.code[pc]? = some (.step op yes no)) (ok : Bool) :
+    ∃ changed, written ok op = some changed ∧ i ∉ changed := by
+  obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
+  have kept : unaffected i op = true := by
+    simpa [same,keeps] using Array.all_eq_true.mp fixedAt pc bound
+  clear fixedAt atPC bound same
+  cases op <;> cases ok <;> simp_all [unaffected,written,Range.writtenSlots,List.contains_iff_mem]
+
+end Vive.Values.OwnerHeaders

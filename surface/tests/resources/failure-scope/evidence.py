@@ -49,6 +49,7 @@ def validate_temporary(data):
     assert data['format'] == 'failure-scope-temporary-words-v1'
     assert data['qualification_route'] == 'temporary-words-v1'
     assert data['experimental_emission'] is True and not data.get('lazy_locals',False)
+    assert not data.get('omit_scratch_drops', False)
     profile = data.get('source_suite', 'original')
     assert profile in ('original', 'admission-neighbors')
     _validate(data, profile, normal=True, temporary=True)
@@ -62,9 +63,24 @@ def validate_lazy(data):
     assert data['format'] == 'failure-scope-lazy-scalar-v1'
     assert data['qualification_route'] == 'lazy-scalar-v1'
     assert data['experimental_emission'] is True and data['lazy_locals'] is True
+    assert not data.get('omit_scratch_drops', False)
     profile=data.get('source_suite','original')
     assert profile in ('original','admission-neighbors')
     _validate(data,profile,normal=True,temporary=True,lazy=True)
+
+
+def archive_terminal(report):
+    return _archive(report, 'failure-scope-terminal-scalar-v1', validate_terminal)
+
+
+def validate_terminal(data):
+    assert data['format'] == 'failure-scope-terminal-scalar-v1'
+    assert data['qualification_route'] == 'terminal-scalar-v1'
+    assert data['experimental_emission'] is True and data['omit_scratch_drops'] is True
+    assert not data.get('lazy_locals', False)
+    profile = data.get('source_suite', 'original')
+    assert profile in ('original', 'admission-neighbors')
+    _validate(data, profile, normal=True, temporary=True, terminal=True)
 
 
 def _archive(report, format_name, validator):
@@ -106,7 +122,7 @@ def validate_admission(data):
     _validate(data, 'admission-neighbors')
 
 
-def _validate(data, profile, normal=False, temporary=False, lazy=False):
+def _validate(data, profile, normal=False, temporary=False, lazy=False, terminal=False):
     contract = profile_contract(profile)
     assert data['status'] == 'passed' and data['working_changes'] == []
     assert data['source_revision'] == data['core_tools_built_from']
@@ -237,6 +253,9 @@ def _validate(data, profile, normal=False, temporary=False, lazy=False):
                 assert result['source_admission']=='normal' and result['calls']==strategy and result['entry']=='run'
                 assert result.get('lazy_locals',False) is lazy
                 assert ('--lazy-locals' in emit['argv']) is lazy
+                assert result.get('omit_scratch_drops', False) is terminal
+                assert ('--omit-scratch-drops' in emit['argv']) is terminal
+                if terminal: assert result['removed_terminal_drops'] > 0
             elif normal:
                 assert emit['argv'][:3]==['$VIVE_ROOT/surface/vive','emit-core-export','$RUNS/clients/'+subject+'.vive']
                 assert emit['argv'][emit['argv'].index('--core-query')+1]=='compiled'

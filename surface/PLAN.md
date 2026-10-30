@@ -31,7 +31,19 @@ editing remain outside this connector.
 The [complete cost inventory](tests/resources/failure-scope/COSTS.md) gives about
 2.09–2.18x comment-free client compression, but only about 9–10% fewer tokens
 when all common fixture source is charged. Actual agent retrieval/edit cost and
-compiler phase timing remain unmeasured; the whole-agent minimum is open.
+complete agent outcomes remain unmeasured; the whole-agent minimum is open.
+The warm [provider-query/object study](bench/README.md) extends earlier query
+measurements while retaining cold-build/disk tradeoffs and the interpreted default.
+
+The [provider-bound edit experiment](tests/editing/provider-snapshot/README.md)
+now passes eight real Core source-closure controls and 48 Reference/144 native
+before/after observations. Private body changes, unused imports and retargeted
+dependencies invalidate stale edits even with identical public declarations.
+The internal writer reuses the existing single-file atomic publication; normal
+CLI admission is unchanged. Next measure complete edit requests, context and
+provider validation costs, then add independent imported-source/concurrency and
+physical-resource holdouts before considering a public tool. No source identity
+can substitute for behavior tests or make unrelated writers transactional.
 
 Next attack those total costs with matched closed-interface retrieval and one
 small interval-fact translation pilot. Preserve foreign/output guards and use
@@ -47,6 +59,25 @@ This is a follow-up investigation: a method's word signature supplies neither
 Surface numeric domains nor a cleanup error policy. Preserve both custody exits,
 selected binding dependencies and provider guards in any closed summary/cache;
 qualify the resulting Surface connector before advertising new source features.
+
+The output-placement experiment now has an independently reviewed repair for
+ignored-payload slot-budget regressions. It remains opt-in; see the
+[boundary and cleanup evidence](tests/temporary-words/slot-budget/README.md).
+The [actual-Core word-custody lemmas](tests/temporary-words/PROOF.md) establish
+one bounded primitive relationship under explicit slot assumptions; they do
+not prove Python lowering or native refinement. Lazy-local timings were mixed,
+so shorter intermediate output is not the promotion criterion.
+
+The [complete public provider-query command screen](bench/README.md) extends the
+earlier declaration-query study to scalar/owner clients and native object stages,
+including Lake refresh, source checking, emission and the native object stages.
+Both existing engines return identical declarations/Core/C without caching
+provider facts. Preserve the existing interpreted default and explicit compiled
+option: the earlier study's first-build and disk costs still apply. Further
+engine proposals must distinguish warm reuse from first compilation and reject
+failed refreshes.
+The separate terminal-drop screen and broader closed-interface authoring work
+remain open; neither timing nor fixture compression closes the whole-agent gate.
 
 The additional finalizer matrix crosses `keep`/`replace`, primary `Err(0)`/`Err(2)`
 and older cleanup success/refusal. A consuming inner finalizer returning `Err(5)`

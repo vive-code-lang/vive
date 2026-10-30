@@ -1,0 +1,63 @@
+import storage
+resource Lease id:word
+resource Held inner:Lease
+
+proc acquire in tag:word owner?:Lease data?:word ok tag owner err tag data
+  locals id:word
+  eq tag 249 -> refused check_bad
+check_bad:
+  eq tag 250 -> malformed acquired
+acquired:
+  set id tag
+  pack owner id
+  return ok
+refused:
+  set data 0
+  return err
+malformed:
+  set data 5
+  return err
+end
+
+proc shift in input:Lease mode:word held?:Held data?:word ok mode held err input mode data
+  eq mode 0 -> moved retained
+moved:
+  pack held input
+  return ok
+retained:
+  set data 0
+  eq mode 1 -> finish high
+high:
+  set data 4
+  eq mode 2 -> finish invalid
+invalid:
+  set data 5
+  eq mode 3 -> finish max_word
+max_word:
+  set data 18446744073709551615
+finish:
+  return err
+end
+
+proc close_it in owner:Lease data?:word ok data err data
+  locals id:word
+  unpack owner id
+  eq id 99 -> invalid good
+good:
+  drop id
+  set data 0
+  return ok
+invalid:
+  drop id
+  set data 5
+  return err
+end
+
+proc close_held in owner:Held data?:word ok data err data
+  locals inner:Lease
+  unpack owner inner
+  call close_it inner data else failed
+  return ok
+failed:
+  return err
+end

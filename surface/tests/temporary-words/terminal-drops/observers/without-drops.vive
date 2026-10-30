@@ -1,0 +1,20 @@
+import storage
+
+proc leaf in flag:word out?:word ok flag out err flag
+  locals scratch:word
+  set scratch 73
+  eq flag 0 -> success refusal
+success:
+  set out 9
+  return ok
+refusal:
+  return err
+end
+
+proc caller in flag:word out?:word ok flag out err flag
+  call leaf flag out -> success refusal
+success:
+  return ok
+refusal:
+  return err
+end
