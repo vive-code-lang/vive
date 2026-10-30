@@ -10,3 +10,4 @@ import Vive.Values.Foreign
 #print axioms Vive.Values.Disposal.close_fixed
 #print axioms Vive.Values.Parallel.fixed_scalar_path
 #print axioms Vive.Values.Parallel.fixed_path_concrete_form
+#print axioms Vive.Values.Parallel.Budget.checked_budget
