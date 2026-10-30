@@ -10,6 +10,8 @@ The library also validates an owning byte vector in place. Success transfers the
 
 An owning byte vector reserves word storage without initializing spare slots. The buffer tracks which words are live. A truncate can retain initialized words for reuse. A subsequent append overwrites that suffix before extending into spare capacity. Checked ranges and bit-vector proofs cover the two portions.
 
+The native table listing command uses Core's existing visibility, width and initializer-refusal rules to provide build-time values for static C or Rust initializers. Surface scalar-0 keeps its existing lowering and contract.
+
 ## 0.1-draft.70 - contract revision 72
 
 The standard library uses existing Core resource, storage, method and call rules for mutable deque and slice visitors, clone into a borrowed range, policy-based hashing and vector splicing. Chunk endpoint widths are runtime words. Splice takes a finite replacement vector. A clone visitor can read a checked sibling or a separate owner while it edits the destination. A read of an overlapping child or of the whole backing still prevents that edit. These procedures use the recorded Core/Surface interface.
