@@ -307,6 +307,8 @@ Closing a paired position releases its owned fields and their disposal duties. A
 
 A literal match iterator retains its two exact shared string views in a paired record. Each result belongs to the haystack alone and may be used after the iterator and the pattern are released. Forward and reverse iteration independently choose disjoint matches and report offsets relative to the original haystack view. An empty literal visits every Unicode scalar boundary once. Once exhausted, the iterator stays exhausted while it retains its two input loans. [Runnable result lifetime](examples/utf8-match-outlives-pattern.vive)
 
+A literal split cursor retains the same two ordered roots. Each result borrows only the haystack. A bounded cursor may return its entire remaining view as its final item. Even a zero-limit cursor retains the pattern until the cursor is dropped. [Executable remainder example](examples/utf8-split-outlives-pattern.vive)
+
 ### Quoted byte arguments
 
 In typed storage, an ordinary synchronous `call` can pass a double-quoted argument to a `bytes` parameter. The callee receives an immutable view over exactly the decoded bytes. The view adds no terminator. `""` supplies a view of length zero. Spaces, `#` and angle brackets inside the quotes are data. Unescaped characters use UTF-8. The escapes `\"`, `\\`, `\n`, `\r`, `\t` and `\0` denote a double quote, a backslash, LF, CR, tab and NUL. `\xHH` supplies one byte from two hexadecimal digits and can represent a value outside UTF-8.

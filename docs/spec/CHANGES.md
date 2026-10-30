@@ -1440,3 +1440,17 @@ Interface review at `1d68298dc94935fe03d89de6dacb3adde2bc3190`: Reviewed the unc
 Interface review at `93c20acf51ac139f4174f48d9741b564d8279810`: VC-005 and VC-008 cover joined shared references and slices of word, f32 and f64. The normal Vector example borrows a slice and one of its cells. The checker proof excludes reserving a retained buffer, replacing an element, or copying into the buffer from a read-only slice. The Surface connector and raw host interface keep their existing scope.
 
 Interface review at `d6ecebdbc477372247f53c6bb70cbf62faeb5497`: Reviewed the typed ambient binary32 library and private word-ABI runtime leaves, including signed conversion and unit-scale bounds, sticky flags and host-controlled traps. Core arithmetic admission and exported host types are unchanged. Surface scalar lowering remains unchanged; all 503 predecessor sources, existing contract fields and 180 fixtures remain compatible. The runtime header and library append two reviewed entries.
+
+Interface review at `3b3d87e4199e8e8f022f1cb5cc186303d55ff2db`: Add checked borrowed literal splits, their bounded remainder and exact haystack-only results. Retain the existing pattern, input, storage and Surface provider boundaries.
+
+Interface review at `78aaf6bc5906269daeb9a4aded1d2e7b959d4228`: Review the seven borrowed split iterators, exact remaining slices, the Rust 1.88 corpus and segment costs on the published 8406416a match-iterator source.
+
+Interface review at `6efd9ef6e846d5383c60a1569cf987d69cdcf69f`: Integrate the seven checked borrowed literal split iterators on public d198 while preserving the VC-005 and VC-008 incoming word-span and byte-view rules, all existing fixtures and the new Rust receiver.
+
+Interface review at `457a9bf0dd0327a9c06229b1f9d1c1bd2ba1238f`: Review seven borrowed split iterators on the published declaration phase, preserving its 500 sources, the word-span rules, earlier fixtures and all independent review documents.
+
+Interface review at `d8009a0a90c2dab926a754fd26eb6d442472f312`: Preserve the public checked byte-scan planner and all seven checked literal split entries.
+
+Interface review at `942f91fd0584dc645354d8a25c9cd680e0d032eb`: Preserve both published compiler entries and all seven checked split methods in the paired register.
+
+Interface review at `8c999a5e77c6a1d126e6155bc04aa2d67769d667`: Preserve public scalar sharing, the Vector fixture, byte-scan planner, line matcher and seven checked split entries.

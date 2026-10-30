@@ -38,7 +38,19 @@ def iterator_cases():
             yield f'{method}-{kind}-{n}-{m}',[kind,n,m,h,p,op]
 
 
-def profile(issuer,out,subject_core=None,two_byte_only=False,iterators_only=False):
+def split_cases():
+    variants=[('unicode-empty',4090,0,5,2),('periodic-hit',8192,1,3,1),
+              ('overlap',8192,3,3,1),('late',65536,2,3,1),('absent',65536,2,7,4)]
+    methods=('split','rsplit','splitn','rsplitn','split-terminator','rsplit-terminator','split-inclusive')
+    for i,method in enumerate(methods):
+        limits=(0,1,2,8,255) if i in (2,3) else (0,)
+        for limit in limits:
+            for kind,n,m,h,p in variants:
+                op=7+i+8*limit
+                yield f'{method}-{limit}-{kind}-{n}-{m}',[kind,n,m,h,p,op]
+
+
+def profile(issuer,out,subject_core=None,two_byte_only=False,iterators_only=False,split_iterators_only=False):
     out.mkdir()
     cc=os.environ['CC'];cpp=os.environ.get('CXX','clang++-18');rust=os.environ['RUSTC']
     subject=subject_core/'bench/utf8-mutate' if subject_core else HERE
@@ -53,7 +65,12 @@ def profile(issuer,out,subject_core=None,two_byte_only=False,iterators_only=Fals
     run([rust,'--edition=2021','-C','opt-level=3','-C','target-cpu=x86-64-v3',HERE/'search_regions.rs',
          '-L',out,'-l','static=search','-l','stdc++','-o',exe])
     rows=[]
-    selected=iterator_cases() if iterators_only else cases(two_byte_only)
+    if split_iterators_only:
+        selected=split_cases()
+    elif iterators_only:
+        selected=iterator_cases()
+    else:
+        selected=cases(two_byte_only)
     for case,args in selected:
         row=dict(case=case,args=args);images=set()
         for arm in ('vive','cpp','rust'):
@@ -80,4 +97,5 @@ if __name__=='__main__':
     group=parser.add_mutually_exclusive_group()
     group.add_argument('--two-byte-only',action='store_true')
     group.add_argument('--iterators-only',action='store_true')
+    group.add_argument('--split-iterators-only',action='store_true')
     profile(**vars(parser.parse_args()))
