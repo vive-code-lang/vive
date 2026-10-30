@@ -28,6 +28,18 @@ def histories():
         prefix=bytes((lead,second))
         for end in (b'',b'\x80',b'\x80\x80',b'\x7f',b'\x80\x7f'):
             raw.add(prefix+end)
+    # Exercise all lane positions both aligned and crossing a word boundary.
+    # C0 and C1 have the two-byte prefix bits but encode overlong scalars.
+    for leads in product((0xc0,0xc1,0xc2),repeat=4):
+        lanes=b''.join(bytes((lead,0x80+i)) for i,lead in enumerate(leads))
+        for offset in (0,1,7,8):
+            raw.add(b'A'*offset+lanes)
+    for slot in range(4):
+        lanes=bytearray(b'\xc3\xb1'*4)
+        for tail in (0x7f,0x80,0xbf,0xc0):
+            lanes[2*slot+1]=tail
+            for offset in range(8):
+                raw.add(b'A'*offset+bytes(lanes))
     rng=random.Random(0x534c)
     scalars=['a','\x00','é','π','中','🙂','\u07ff','\u0800','\ud7ff','\ue000','\U0010ffff']
     for _ in range(240):
