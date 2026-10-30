@@ -1,5 +1,6 @@
 """Literal conversion outcomes remain independent of emitter decisions."""
 import json
+import importlib
 from pathlib import Path
 import unittest
 
@@ -43,6 +44,12 @@ class ConversionEvidence(unittest.TestCase):
     def test_before_and_after_execute_all_frozen_cases(self):
         for name in ('before','after'):
             with self.subTest(revision=name):validate(json.loads((REPORTS/(name+'.json')).read_text()))
+
+    def test_provider_and_resource_histories_survive_containment(self):
+        evidence=importlib.import_module('surface.tests.resources.failure-scope.evidence')
+        for name in ('resources','neighbors'):
+            with self.subTest(suite=name):
+                evidence.validate_normal(json.loads((REPORTS/(name+'.json')).read_text()))
 
     def test_falsely_successful_overflow_or_modified_trap_output_fails(self):
         for value in ('1 256','0 0'):
