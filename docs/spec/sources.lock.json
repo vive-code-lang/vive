@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "afdf101e059afcedc7ff604d3640c41683e862cd",
+  "reviewed_commit": "1046e9e7845b4bb8222ce5a81076ceee05cf9578",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -404,6 +404,9 @@
     },
     {
       "path": "core/Vive/Values/CLI/LocalExports.lean"
+    },
+    {
+      "path": "core/Vive/Values/CLI/TableExports.lean"
     },
     {
       "path": "core/Vive/Values/RemainingPlan.lean"
@@ -1375,5 +1378,5 @@
       "path": "core/bench/utf8-mutate/PackedCopy.lean"
     }
   ],
-  "review_reason": "Review the initialized word prefix, fallible capacity growth, and typed aligned or shifted copies of owned byte ranges."
+  "review_reason": "Review nativeC public literal and computed table listings, existing private-table visibility, unsigned widths and whole-output initializer refusal. Surface scalar-0 lowering and existing ABI remain compatible."
 }
