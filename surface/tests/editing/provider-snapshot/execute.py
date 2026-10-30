@@ -23,6 +23,8 @@ def main():
     parser.add_argument('--lake', required=True, type=Path)
     parser.add_argument('--core-tools-built-from', required=True)
     parser.add_argument('--recheck', choices=('checked', 'sources'), default='checked')
+    parser.add_argument('--core-query', choices=('interpreted', 'compiled'), default='interpreted')
+    parser.add_argument('--via-cli', action='store_true', help='accepted edits use the actual Surface edit command')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute()
@@ -31,7 +33,8 @@ def main():
     built = git('rev-parse', args.core_tools_built_from)
     assert not git('diff', built, 'HEAD', '--', 'core')
     report = dict(format='provider-bound-edit-v1', status='running', source_revision=git('rev-parse', 'HEAD'),
-        core_tools_built_from=built, recheck=args.recheck, cases_freeze='ae9c9a09',
+        core_tools_built_from=built, recheck=args.recheck, core_query=args.core_query,
+        accepted_edits_via_cli=args.via_cli, cases_freeze='ae9c9a09',
         source_dirty=bool(git('status', '--porcelain', '--', 'core', 'surface/tools', 'surface/compiler', str(HERE))),
         commands=[], edits=[], reference_observations=0, native_observations=0)
 
@@ -53,6 +56,23 @@ def main():
         assert result.returncode == 0 and not result.stderr, (label, result.stdout, result.stderr)
         return result.stdout
 
+    def inspect(source, entry, provider):
+        if not args.via_cli:
+            return resource_edit.inspect(source, entry, provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
+        return json.loads(run('cli-inspect-'+entry, [sys.executable, ROOT/'surface/vive', 'edit',
+            'inspect', source, '--entry', entry, '--core-library', provider, '--lake', lake,
+            '--core-query', args.core_query]))
+
+    def apply(source, entry, revision, body, provider):
+        if not args.via_cli:
+            return resource_edit.apply(source, entry, revision, body, provider,
+                                      lake=lake, recheck=args.recheck, core_query=args.core_query)
+        fragment = out/'cli-body.txt'; fragment.write_text(body)
+        return json.loads(run('cli-apply-'+entry, [sys.executable, ROOT/'surface/vive', 'edit',
+            'apply', source, '--entry', entry, '--core-library', provider, '--lake', lake,
+            '--core-query', args.core_query, '--expect', revision, '--body-file', fragment]))
+
+    assert not args.via_cli or args.recheck == 'checked', 'public CLI retains full checked rechecks'
     save()
     try:
         for source in (HERE/'fixtures').glob('*.vive'):
@@ -65,14 +85,14 @@ def main():
         for stage in cases['stages']:
             change = stage['edit']
             if change is not None:
-                before = resource_edit.inspect(source, change['entry'], provider, lake=lake, recheck=args.recheck)
-                reply = resource_edit.apply(source, change['entry'], before['revision'], change['body'], provider, lake=lake, recheck=args.recheck)
+                before = inspect(source, change['entry'], provider)
+                reply = apply(source, change['entry'], before['revision'], change['body'], provider)
                 assert reply['status'] == 'applied' and reply['core_admission'] == 'not-run'
                 after = source.read_bytes()
-                current = resource_edit.inspect(source, change['entry'], provider, lake=lake, recheck=args.recheck)
+                current = inspect(source, change['entry'], provider)
                 assert current['revision'] == reply['revision'] and current['body'] == change['body']
                 try:
-                    resource_edit.apply(source, change['entry'], before['revision'], change['body'], provider, lake=lake, recheck=args.recheck)
+                    resource_edit.apply(source, change['entry'], before['revision'], change['body'], provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
                 except EditError as error:
                     assert error.code == 'E_STALE'
                 else:
@@ -84,7 +104,7 @@ def main():
                 core, c = out/(label+'.vive'), out/(label+'.c')
                 run(label+'-emit', [sys.executable, ROOT/'surface/vive', 'emit-core-export', source,
                     '--entry', 'run', '--core-library', provider, '--lake', lake,
-                    '--calls', strategy, '--output', core])
+                    '--calls', strategy, '--core-query', args.core_query, '--output', core])
                 run(label+'-check', [tools/'vive', 'check', core])
                 expected = [dict(inputs=[value], ok=words is not None, words=words or [], fault=None)
                             for value, words in zip(cases['inputs'], stage['expected'], strict=True)]
@@ -104,21 +124,21 @@ def main():
                     assert [json.loads(line) for line in native.splitlines()] == expected_native
                     report['native_observations'] += len(inputs)
                 save()
-        before = resource_edit.inspect(source, 'run', provider, lake=lake, recheck=args.recheck)
+        before = resource_edit.inspect(source, 'run', provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
         original = source.read_bytes()
         dependency = out/'unused.vive'; dependency.write_bytes(dependency.read_bytes()+b'\n# outside edit\n')
         try:
-            resource_edit.apply(source, 'run', before['revision'], before['body'], provider, lake=lake, recheck=args.recheck)
+            resource_edit.apply(source, 'run', before['revision'], before['body'], provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
         except EditError as error:
             assert error.code == 'E_STALE'
         else:
             raise AssertionError('changed provider accepted')
         assert source.read_bytes() == original
         report['stale_provider'] = 'rejected-unchanged'
-        before = resource_edit.inspect(source, 'run', provider, lake=lake, recheck=args.recheck)
+        before = resource_edit.inspect(source, 'run', provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
         leaked = '{ using keep owner := acquire(seed); return Ok(seed); }'
         try:
-            resource_edit.apply(source, 'run', before['revision'], leaked, provider, lake=lake, recheck=args.recheck)
+            resource_edit.apply(source, 'run', before['revision'], leaked, provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
         except Diagnostic as error:
             report['owner_leak'] = error.record()
         else:
@@ -128,7 +148,8 @@ def main():
         report.update(status='passed', limitations=[
             'Finite pure-record owner fixture, not physical resource release or general compiler correctness.',
             'Independent explicit outcomes; no whole-agent token or compilation performance claim.',
-            'Internal edit API only; ordinary editor remains unchanged.',
+            'Accepted edits use actual experimental CLI; old standalone editor unchanged.' if args.via_cli
+                else 'Internal edit API only; ordinary editor remains unchanged.',
             'No atomic multi-file snapshot or protection against noncooperating writers after final checks.'])
         save(); print('PASS: 48 Reference / 144 native edit observations')
     except BaseException:

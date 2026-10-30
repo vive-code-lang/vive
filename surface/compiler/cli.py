@@ -46,8 +46,14 @@ def observe(text, result_type):
 
 
 def main(argv=None):
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments and arguments[0] == 'edit':
+        # The command owns its diagnostics and canonical Surface module types.
+        sys.path.insert(0, str(ROOT))
+        from surface.tools.edit_command import main as edit_main
+        return edit_main(arguments[1:])
     parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend')
-    parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'emit-core-unit', 'run', 'build'])
+    parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'emit-core-unit', 'run', 'build', 'edit'])
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', help='public function, or private typed-unit body; defaults to main for execution, all exports for api')
     parser.add_argument('--export-name', help='emit-core-export: opt-in public Core name with private shared helpers')
@@ -64,7 +70,7 @@ def main(argv=None):
     parser.add_argument('--core-query', choices=['interpreted', 'compiled'],
                         help='declaration engine; compiled trades a larger first build for faster repeated queries')
     parser.add_argument('--core-library', type=Path, help='checked Core provider for private scalar or owner binding declarations')
-    args = parser.parse_args(argv)
+    args = parser.parse_args(arguments)
     try:
         if args.select is not None and args.command != 'core-api':
             raise ValueError('--select requires core-api')

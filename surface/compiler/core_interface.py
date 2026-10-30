@@ -91,10 +91,14 @@ def select_declarations(interface, names):
 
 
 def _run_query(source, *, within=False, lake=None, engine='interpreted', script=None,
-               dependency='Vive.Values.Declarations'):
+               dependency='Vive.Values.Declarations', projection='interface'):
     """Refresh and serialize one query; callers validate their own reply schema."""
     if engine not in ('interpreted', 'compiled'):
         raise ValueError('Core declaration engine must be interpreted or compiled')
+    if projection not in ('interface', 'snapshot', 'sources'):
+        raise ValueError('Core query projection must be interface, snapshot or sources')
+    if projection != 'interface' and (within or script is not None):
+        raise ValueError('source projections require the public Core query route')
     source = Path(source).resolve(strict=True)
     executable = lake or os.environ.get('LAKE') or shutil.which('lake')
     resolved = shutil.which(str(executable)) if executable else None
@@ -108,14 +112,15 @@ def _run_query(source, *, within=False, lake=None, engine='interpreted', script=
     if not script.is_file():
         raise RuntimeError('Core checked declaration query is unavailable in this checkout')
     arguments = [executable, 'env', 'lean', '--run', script]
-    if within:
-        arguments += ['--', '--within']
+    flag = '--within' if within else '--'+projection if projection != 'interface' else None
+    if flag:
+        arguments += ['--', flag]
     arguments.append(source)
     if engine == 'compiled':
         dependency = 'declarations'
         arguments = [CORE / '.lake/build/bin/declarations']
-        if within:
-            arguments.append('--within')
+        if flag:
+            arguments.append(flag)
         arguments.append(source)
     env = {**os.environ, 'PATH': str(executable.parent) + os.pathsep + os.environ.get('PATH', '')}
     # `lake env lean --run` does not rebuild imported oleans. After a Core
