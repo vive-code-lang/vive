@@ -295,7 +295,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "temporary-output-word-experiment",
-    "summary": "Normal standalone failure bindings are implemented and qualified at matching 2d304fab source/tools:108 public tool commands, original945/315 and neighbor651/217 native/Reference observations. Paired draft70/contract72, Core conformance and browser checks pass. Retain the b69890b9 review and 409 sources; no deployment or whole-agent cost win claimed.",
+    "summary": "Normal failure bindings and containment optimization remain qualified; Core independently reviewed their behavior. The opt-in call-local scalar-output emitter passes retained loop/branch, consumed-input, singleton, resource, owner and mutation histories. Resource O2 text falls 32\u201348 bytes, but executable file sizes and scalar text remain unchanged. Default emitter and paired D70/C72 contracts are unchanged.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -304,12 +304,14 @@
       "surface/PROGRESS.json",
       "docs/research/stored-resource-outcomes.md",
       "surface/compiler/failure_scopes.py",
-      "surface/tests/resources/failure-scope"
+      "surface/tests/resources/failure-scope",
+      "surface/compiler/shared.py",
+      "surface/tests/temporary-words"
     ],
     "next": [
-      "Receive independent Core review of the ordinary switch and paired wording; preserve current bounded scope",
-      "Continue matched closed-interface retrieval/edit tasks; containment pilot passes but O2 native text is unchanged",
-      "Extend independent resource histories before widening imported, pending or asynchronous cleanup"
+      "Publish exact opt-in candidate and request independent Core review; qualify a public default switch only after review and matched behavior checks",
+      "Continue native instruction analysis and matched closed-interface retrieval/edit costs; 2x whole-agent and complete-deployment gates stay open",
+      "Preserve frozen resource histories before expanding imported, pending or asynchronous cleanup"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1096,7 +1098,7 @@
       "scope": "108 normal tool commands, both945/315 and651/217 matrices, four contextual owner names, fifteen retaining and thirty consuming provider controls, unused-import restoration and independent28 Reference/56 native observations; paired wording accepted. Peer report, not a new local run."
     },
     "temporary_words": {
-      "status": "opt-in-implementation-awaits-clean-runtime",
+      "status": "opt-in-qualified-default-unchanged",
       "contract": "surface/tests/temporary-words/CONTRACT.md",
       "oracle_freeze": "e80a1b94",
       "baseline_source": "8fa988b9",
@@ -1104,7 +1106,19 @@
       "baseline_native": 150,
       "default_admission": "unchanged",
       "review": "Optional Opus consultation hit its session limit; no review obtained",
-      "next": "Run opt-in loop/branch, consuming scalar and singleton controls, both resource matrices, transitions and wrong-lifetime mutations before any normal switch"
+      "next": "Independent candidate review; analyze remaining instructions and full-flow qualification before any normal emitter switch",
+      "implementation": "876e0878",
+      "guide": "surface/tests/temporary-words/README.md",
+      "evidence": "docs/research/results/temporary-words",
+      "scalar_reference": 266,
+      "scalar_native": 798,
+      "resource_reference": 532,
+      "resource_native": 1596,
+      "owner_reference": 100,
+      "owner_native": 300,
+      "mutations": "Both strategies: two Core refusals, two admitted wrong-code detections, one equivalent guard-order boundary control",
+      "unit_tests": 715,
+      "measurement": "Resource O2 text replace 4553\u21924505, keep 4569\u21924537; both ELF files remain 21680 B. Four scalar O2 text/file sizes unchanged. Remaining text gaps 112/128 B versus manual Core."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

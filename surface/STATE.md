@@ -34,8 +34,9 @@ pass. The Core review pin remains `b69890b9` with all 409 entries unchanged.
 [original histories](../docs/spec/results/failure-scopes/original.json) and
 [additional histories](../docs/spec/results/failure-scopes/neighbors.json) retain
 the actual source revision. Historical isolated/internal records remain distinct.
-Next receive the independent normal-switch review, then continue closed-interface
-retrieval/edit and bounded numeric-fact pilots without discarding provider guards.
+Core independently reviewed the normal switch and paired wording at `dd3e62ea`,
+then repeated its pure-provider receiver after the containment change. Those are
+peer-reported checks; the local receipts retain their actual source revisions.
 
 Main-client source compression is about 2.09–2.18x; charging shared fixture source
 leaves ratios around 0.90. Whole-agent cost, compiler timing and complete
@@ -54,6 +55,29 @@ Across 18 scalar exports, Core output falls 4.2% and C output 4.7%; O2 text is
 unchanged. The resource fixtures retain their 160-byte text gap. Evidence is in
 `docs/research/results/conversion-guards/`; the minimum whole-agent gate remains
 open. Continue the independent review and matched retrieval/edit work.
+
+## Active temporary-output qualification
+
+The opt-in lowering at `876e0878` is qualified against 266 scalar Reference/798
+native observations, 532 resource Reference/1,596 native observations and 100
+retained-owner Reference/300 native observations. Both strategies also detect
+missing payload copies/guards; missing loop drops and input restoration fail
+Core admission. Core permits unused scalar locals at return, so an early guard
+before dropping such a local is an equivalent boundary control, not a promised
+refusal. All 715 Surface unit tests pass.
+
+Resource fixture O2 text falls 48 bytes for replacement and 32 for preservation;
+ELF files stay 21,680 bytes, and the four scalar fixtures have unchanged O2 text.
+The handwritten Core controls remain 112/128 text bytes smaller. The normal
+emitter stays unchanged pending independent review and public-path qualification.
+Read [the experiment guide](tests/temporary-words/README.md) and its retained
+receipts before continuing; do not treat these fixture results as a deployment
+win. Paired D70/C72 and the b69890b9/409-source review remain compatible.
+
+Continue after publication: request review of this exact candidate, inspect the
+remaining native instructions, and proceed with matched behavior/size experiments
+or closed-interface retrieval/edit tasks while that review runs. Core source is
+owned by Jeff. No new user confirmation is required for this authorized work.
 
 ## Checkpoint lineage
 
