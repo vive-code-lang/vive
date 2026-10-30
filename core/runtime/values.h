@@ -518,6 +518,59 @@ static inline bool vv_slots_move_within(vv_slots *s, uint64_t first, uint64_t st
     return true;
 }
 
+/* The ranges are disjoint and have equal size. Copying fixed-size blocks
+   lets the compiler exchange several opaque residents at a time. */
+static inline void vv_swap_byte_blocks(unsigned char *restrict a, unsigned char *restrict b, size_t n) {
+    unsigned char temp[64];
+    while (n >= sizeof(temp)) {
+        memcpy(temp, a, sizeof(temp));
+        memcpy(a, b, sizeof(temp));
+        memcpy(b, temp, sizeof(temp));
+        a += sizeof(temp);
+        b += sizeof(temp);
+        n -= sizeof(temp);
+    }
+    if (n) {
+        memcpy(temp, a, n);
+        memcpy(a, b, n);
+        memcpy(b, temp, n);
+    }
+}
+
+/* Rotate two initialized runs. Occupancy and owner identities stay with
+   the same backing, and all refusal checks precede the first byte move. */
+static inline bool vv_slots_rotate(vv_slots *s, uint64_t first, uint64_t cut,
+                                   uint64_t stop, size_t stride) {
+    if (first > cut || cut > stop || stop > s->cap) return false;
+    if (first == stop) return true;
+    if (memchr(s->used + first, 0, stop-first)) return false;
+    if (cut == first || cut == stop) return true;
+    unsigned char *start = (unsigned char *)s->data + first * stride;
+    size_t left = (cut-first) * stride, right = (stop-cut) * stride;
+    unsigned char temp[256];
+    while (left > sizeof(temp) && right > sizeof(temp)) {
+        if (left <= right) {
+            vv_swap_byte_blocks(start, start + left, left);
+            start += left;
+            right -= left;
+        } else {
+            vv_swap_byte_blocks(start + left - right, start + left, right);
+            left -= right;
+        }
+    }
+    if (!left || !right) return true;
+    if (left <= right) {
+        memcpy(temp, start, left);
+        memmove(start, start + left, right);
+        memcpy(start + right, temp, left);
+    } else {
+        memcpy(temp, start + left, right);
+        memmove(start + right, start, left);
+        memcpy(start, temp, right);
+    }
+    return true;
+}
+
 /* Generated typed moves call these after checking the source or destination. */
 static inline void vv_slots_occupy(vv_slots *s, size_t i) {
     s->used[i] = 1;

@@ -27,7 +27,7 @@ def footprint (i : Nat) : Op → Option Bool
   | .openSpan d s a b | .openSlice d s a b => some (d == i || s == i || argUses i a || argUses i b)
   | .exchange s a e => some (s == i || e == i || argUses i a)
   | .swap s a b => some (s == i || argUses i a || argUses i b)
-  | .copyWithin s a b c | .smoveWithin s a b c => some (s == i || argUses i a || argUses i b || argUses i c)
+  | .copyWithin s a b c | .smoveWithin s a b c | .srotate s a b c => some (s == i || argUses i a || argUses i b || argUses i c)
   | .extendWithin s a b | .reverseRange s a b => some (s == i || argUses i a || argUses i b)
   | .copyFromSlice buf first stop src => some (buf == i || argUses i first || argUses i stop || src == i)
   | .appendSlice buf src => some (buf == i || src == i)

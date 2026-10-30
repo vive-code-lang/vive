@@ -484,47 +484,6 @@ end
 
 # Two contiguous runs cover the logical ring. Their positions are tied to
 # this deque, so it cannot be changed while either run or an element is live.
-# Rotate a completely occupied interval in place. Each cycle parks one owner
-# and moves the next resident into the preceding hole until that owner fits.
-private proc deque_rotate_run_left<T> in cells:slots<T> base:word len:word shift:word ok = err =
-  locals boundary:word start:word moved:word hole:word next:word from:word to:word held:T
-  sub boundary len shift
-  set start 0
-  set moved 0
-cycle:
-  lt moved len else done
-  set hole start
-  add to base hole
-  slots.take cells to held else refused
-step:
-  lt hole boundary -> advance wrap
-advance:
-  add next hole shift
-  jump locate
-wrap:
-  sub next hole boundary
-locate:
-  eq next start -> fill move_next
-move_next:
-  add from base next
-  slots.move cells from cells to -> advanced advanced
-advanced:
-  set hole next
-  set to from
-  add moved moved 1
-  jump step
-fill:
-  slots.put cells to held -> closed fill
-closed:
-  add moved moved 1
-  add start start 1
-  jump cycle
-done:
-  return ok
-refused:
-  return err
-end
-
 # Preserve logical order and capacity. Afterwards the first physical run
 # contains every resident and the second is empty.
 proc deque_make_contiguous<T> in deq:Deque<T> ok = err =
@@ -567,7 +526,9 @@ move_high:
 dense_front:
   set head 0
 rotate:
-  call deque_rotate_run_left<T> cells head len low -> done done
+  add dest head low
+  add cap head len
+  slots.rotate cells head dest cap -> done done
 done:
   pack deq cells head
   return ok
