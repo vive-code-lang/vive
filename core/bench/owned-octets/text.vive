@@ -92,7 +92,7 @@ proc octet_text_append in dest:OctetText text:ref<OctetText> view:OctetStr@text 
   slice.len count part
   unpack dest data
   call vector_reserve<u8> data count else restore
-  buffer.append_slice data part else restore
+  buffer.extend_from_slice data part else restore
   pack dest data
   drop part
   return ok
