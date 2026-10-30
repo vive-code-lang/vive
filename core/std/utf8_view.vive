@@ -800,3 +800,93 @@ proc utf8_ascii_words_next_back in text:ref<Utf8String> iter:Utf8AsciiWords@text
   call ascii_words_step text iter 1 item ?
   return ok
 end
+
+# Each line and its iterator borrow the original UTF-8 string. The remaining
+# half-open interval includes its trailing newline until that line is yielded.
+private record Utf8Lines anchored Utf8String front:word back:word
+
+proc utf8_str_lines in text:ref<Utf8String> view:Utf8Str@text iter?:Utf8Lines@text ok = iter err =
+  locals first:word stop:word front:word back:word
+  unpack view first stop
+  set front first
+  set back stop
+  pack view first stop
+  pack iter front back
+  return ok
+end
+
+proc utf8_str_lines_any in text:ref<Utf8String> view:Utf8Str@text iter?:Utf8Lines@text ok = iter err =
+  call utf8_str_lines text view iter ?
+  return ok
+end
+
+proc utf8_lines_clone in text:ref<Utf8String> iter:Utf8Lines@text copy?:Utf8Lines@text ok = copy err =
+  locals front:word back:word first:word stop:word
+  unpack iter front back
+  set first front
+  set stop back
+  pack copy first stop
+  pack iter front back
+  return ok
+end
+
+private proc line_step in text:ref<Utf8String> iter:Utf8Lines@text val reverse:word item?:Utf8Str@text ok = item err =
+  locals front:word back:word next_front:word next_back:word first:word end:word count:word offset:word last:word byte:word terminated:word
+  unpack iter front back
+  lt front back else empty
+  set next_front front
+  set next_back back
+  eq reverse 0 -> forward backward
+forward:
+  set first front
+  sub count back front
+  call utf8_string_find_byte text front count 10 0 offset -> newline final
+newline:
+  add end front offset
+  add next_front end 1
+  set terminated 1
+  jump clip
+final:
+  set end back
+  set next_front back
+  jump yield
+backward:
+  sub last back 1
+  call utf8_string_byte text last byte else empty
+  select.eq terminated byte 10 1 0
+  select.eq end byte 10 last back
+  sub count end front
+  call utf8_string_find_byte text front count 10 1 offset -> previous only
+previous:
+  add first front offset
+  add first first 1
+  set next_back first
+  jump clip
+only:
+  set first front
+  set next_back front
+clip:
+  eq terminated 0 -> yield terminated_line
+terminated_line:
+  lt first end else yield
+  sub last end 1
+  call utf8_string_byte text last byte else empty
+  select.eq end byte 13 last end
+yield:
+  pack item first end
+  pack iter next_front next_back
+  return ok
+empty:
+  pack iter front back
+  return err
+end
+
+proc utf8_lines_next in text:ref<Utf8String> iter:Utf8Lines@text item?:Utf8Str@text ok = item err =
+  call line_step text iter 0 item ?
+  return ok
+end
+
+proc utf8_lines_next_back in text:ref<Utf8String> iter:Utf8Lines@text item?:Utf8Str@text ok = item err =
+  call line_step text iter 1 item ?
+  return ok
+end
