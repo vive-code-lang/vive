@@ -95,6 +95,16 @@ def check(issuer,out):
     answer=run(["lean","--run",SHARED/"Reference.lean",src,rt,"edit_case"])
     stats["reference"]=int(answer.split()[0])
     assert stats["reference"]==len(references)
+    fault=HERE/"exception.vive"
+    (out/"fault.c").write_text(run([bins/"nativeC","export",fault,"fault_case","vive_fault_case"]))
+    stats["fault_reference"]=run(["lean","--run",HERE/"Fault.lean",fault]).strip().splitlines()
+    fault_rows=[]
+    for name,flags in [("release",["-O3"]),("fatal",["-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all"])]:
+        exe=out/("fault-"+name)
+        run([os.environ["CC"],*flags,"-std=c11","-I",issuer/"runtime","-I",out,HERE/"exception_host.c","-o",exe])
+        fault_rows.append(run([exe]).splitlines())
+    assert fault_rows[0]==fault_rows[1]
+    stats["native_fault_and_both_ordinary_exits"]=fault_rows[0]
     errors={}
     expected_errors={"discard":"stay live on both exits","foreign":"ordinary checked resident procedure",
                      "outside":"expected an exclusive slice parameter","shared":"has a live read span or reference"}
