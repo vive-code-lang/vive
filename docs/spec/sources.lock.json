@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3f4c2f62f0758ecffe95f832f6a868492ccea986",
+  "reviewed_commit": "b8d5f5ddda7eaf8cdee28b7c1027b3c813cfd755",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1562,7 +1562,16 @@
     },
     {
       "path": "core/bench/byte-map/continuation.vive"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/ReadWindows.lean"
+    },
+    {
+      "path": "core/Vive/Values/ScalarInputs/Forwarding.lean"
+    },
+    {
+      "path": "core/Vive/Values/ScalarInputs/Plan.lean"
     }
   ],
-  "review_reason": "Review the unchanged-language native identity-map prefix for opposite-endian 16/32/64-bit words. Preserve the actual final scalar word, cursors, continuation, disjoint-range admission and fallback. The mirrored-lane theorem concerns the modeled bytes; native C/compiler remain trusted. All 516 prior sources, 183 fixtures and 20 contract objects remain literal. Register four existing changed matcher/proof/control sources. Original d171 and separately registered public PCM cohorts retain their own instruction counts and ABI; the initial incompatible caller and later cache-incident trial are not qualifications. Surface, host ABI, runtime and port source remain unchanged."
+  "review_reason": "Review the exact Rust result-retention/ordinary scalar-forwarding module split. Preserve the established ScalarInputs.Preservation import and retainsFormal_slot theorem, default specialization guard, existing lookup order and runtime policy. Register three changed source modules after all 520 predecessor rows; all 20 contract objects and 183 fixtures remain literal. Both Surface/Core language interfaces and host ABI are unchanged. Original b2d6/9dac edit-to-Clang observations, ordinary525/527 facets, Rust cases and compiler instruction/image tradeoffs retain their issuers; no result from the failed two-site historical reversal is claimed."
 }
