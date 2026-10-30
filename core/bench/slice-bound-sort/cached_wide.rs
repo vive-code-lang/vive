@@ -1,4 +1,4 @@
-use std::{env, fs};
+use std::{env, fs, io::{BufWriter, Write}, path::PathBuf};
 
 unsafe extern "C" {
     fn vive_wide_rows(data: *const u8, nbytes: usize, out: *mut u8, obytes: usize,
@@ -25,7 +25,7 @@ fn key(i: u64, shape: u64) -> u64 {
     }
 }
 
-fn trial(input: &[u64], cut: usize, fail: u64, denial: i32) -> (u32,u32) {
+fn trial(input: &[u64], cut: usize, fail: u64, denial: i32) -> (u32,u32,&'static str) {
     let n = input.len();
     let mut result = u64::MAX;
     let mut actual = vec![[u64::MAX;2]; n];
@@ -38,7 +38,7 @@ fn trial(input: &[u64], cut: usize, fail: u64, denial: i32) -> (u32,u32) {
     if !ok {
         assert_eq!(denial,0);
         assert_eq!(calls,0);
-        return (attempts,calls);
+        return (attempts,calls,"setup-refused");
     }
     let mut original: Vec<_> = input.iter().enumerate().map(|(i,v)|[*v,i as u64]).collect();
     let failed_key = n-cut>1 && (cut as u64..n as u64).contains(&fail);
@@ -51,10 +51,13 @@ fn trial(input: &[u64], cut: usize, fail: u64, denial: i32) -> (u32,u32) {
         else if failed_key { fail as usize-cut+1 } else { n-cut };
     assert_eq!(calls as usize,expected);
     for j in 0..calls { assert_eq!(unsafe { wide_id(j) },cut as u64+j as u64); }
-    (attempts,calls)
+    (attempts,calls,if sorted {"sorted"} else {"sort-refused"})
 }
 
 fn main() {
+    let report=PathBuf::from(env::args().nth(1).unwrap());
+    let mut history=BufWriter::new(fs::File::create(report.with_extension("tsv")).unwrap());
+    writeln!(history,"n\tshape\tcut\tprojection_refusal\tallocation_refusal\toutcome\tattempts\tprojections").unwrap();
     let mut cases=0;
     let mut denials=0;
     let mut projections=0u64;
@@ -64,11 +67,16 @@ fn main() {
             let mut cuts=vec![0,n/3,n]; cuts.sort_unstable(); cuts.dedup();
             for cut in cuts {
                 for fail in [u64::MAX,cut as u64,(cut+(n-cut)/2) as u64] {
-                    let (attempts,calls)=trial(&input,cut,fail,-1);
+                    let mut compare=|denial| {
+                        let (attempts,calls,outcome)=trial(&input,cut,fail,denial);
+                        writeln!(history,"{n}\t{shape}\t{cut}\t{fail}\t{denial}\t{outcome}\t{attempts}\t{calls}").unwrap();
+                        (attempts,calls)
+                    };
+                    let (attempts,calls)=compare(-1);
                     cases+=1; projections+=u64::from(calls);
                     if fail==u64::MAX {
                         for at in 0..attempts {
-                            let (_,calls)=trial(&input,cut,fail,at as i32);
+                            let (_,calls)=compare(at as i32);
                             denials+=1; projections+=u64::from(calls);
                         }
                     }
@@ -78,5 +86,6 @@ fn main() {
     }
     let row=format!("{cases} normal, {denials} physical denials, {projections} projected IDs");
     println!("{row}");
-    fs::write(env::args().nth(1).unwrap(),row).unwrap();
+    history.flush().unwrap();
+    fs::write(report,row).unwrap();
 }
