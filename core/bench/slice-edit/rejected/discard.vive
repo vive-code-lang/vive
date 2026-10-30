@@ -1,0 +1,9 @@
+import storage
+private proc discard in item:word state:word ok state err state
+  drop item
+  return ok
+end
+proc wrong in child:mutslice<word> state:word ok = err =
+  edit.call discard child 0 state ?
+  return ok
+end

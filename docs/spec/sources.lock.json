@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b69890b9c212fb784ec9e9aca221b25a079d8784",
+  "reviewed_commit": "198e36c6ae86d6083e4bd65b2d3548c3024758e7",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1229,7 +1229,67 @@
     },
     {
       "path": "core/bench/typed-slice-loans/lexical/end_exchanges.vive"
+    },
+    {
+      "path": "core/Vive/Values/Native/WorkerBody.lean"
+    },
+    {
+      "path": "core/std/slice_edit.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-resident-edit.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/rejected/discard.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/rejected/outside.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/rejected/shared.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/rejected/foreign.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/Fault.lean"
+    },
+    {
+      "path": "core/bench/slice-edit/exception.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/exception_host.c"
+    },
+    {
+      "path": "core/bench/slice-edit/owners.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/check.py"
+    },
+    {
+      "path": "core/Vive/Values/IR/ResidentCall.lean"
+    },
+    {
+      "path": "core/std/slice_chunks_mut.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/binding.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/left.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/right.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/pair-binding.vive"
+    },
+    {
+      "path": "core/Vive/Values/Check/SparseOps.lean"
+    },
+    {
+      "path": "core/spec/examples/storage-chunk-resident-edit.vive"
     }
   ],
-  "review_reason": "Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions."
+  "review_reason": "Review the joined resident edit, bound mutable-child targets and occupied sparse rotation on the published owner-header and word-update compiler."
 }

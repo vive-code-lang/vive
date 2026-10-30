@@ -32,6 +32,8 @@ def resolveSparseOp (d : Proc) (words : List String) : Result Op := do
   | ["slots.put", a, b, c] => let j ← i a; return .sput j (← w b) (← typedSlot d c (← slotsElem d j))
   | ["slots.take", a, b, c] => let j ← i a; return .stake j (← w b) (← typedSlot d c (← slotsElem d j))
   | ["slots.release_empty", a] => return .releaseEmpty (← indexed a)
+  | ["slots.rotate", table, first, cut, stop] =>
+    return .srotate (← indexed table) (← w first) (← w cut) (← w stop)
   | ["slots.move_within", table, first, stop, dest] =>
     return .smoveWithin (← indexed table) (← w first) (← w stop) (← w dest)
   | ["slots.move", source, srcIndex, target, dstIndex] =>

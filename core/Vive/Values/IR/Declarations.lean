@@ -362,7 +362,17 @@ structure MethodBinding where
   location : String
   deriving Repr, Inhabited
 
-abbrev MethodTable := List (String × List (List Ty × String))
+/-- A signature requires a binding. An ordinary generic keeps its checked body
+    for every tuple without a binding. All tuples here are concrete. -/
+structure ProcedureBindings where
+  hasDefault : Bool
+  targets : List (List Ty × String) := []
+  deriving Repr, Inhabited
+
+abbrev MethodTable := List (String × ProcedureBindings)
+
+def MethodTable.target? (methods : MethodTable) (name : String) (types : List Ty) : Option String :=
+  (methods.lookup name).bind (·.targets.lookup types)
 
 structure Program where
   records : List Record := []
