@@ -1458,3 +1458,5 @@ Interface review at `8c999a5e77c6a1d126e6155bc04aa2d67769d667`: Preserve public 
 Interface review at `1da326074477f6ef9740ba5e04acd2c948ff4582`: Reviewed the seven literal UTF-8 split iterators, exact two-input loans, haystack-only remainders and three exercised conformance fixtures on current scalar-view and ambient-f32 source. Preserve every one of the 505 predecessor source rows, all 20 contract objects, existing 180 fixtures and both compiler/native trust boundaries. The seven source entries and three fixtures give 512 sources and 183 fixtures; Surface provider lowering remains pending. Original normal6f7 execution and instruction records retain their issuer.
 
 Interface review at `0d0e76f897ebfd3aa420340aab78e0df49579da6`: Register the ASCII scalar and adjacent packed-word proofs for short literal split and match iterators.
+
+Interface review at `91314057492829e793e6d24b388aebe4b56b3728`: Preserve all 512 published sources and all 183 fixtures; add the short literal scalar and word-window proof.
