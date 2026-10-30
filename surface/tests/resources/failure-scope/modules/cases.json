@@ -9,6 +9,14 @@
   "subjects": ["module-inline", "module-shared", "manual-core"],
   "expected_reference_observations": 147,
   "expected_native_observations": 441,
+  "admitted_mutation_controls": {
+    "cases": ["both-finalizers-refuse-last-wins", "zero-primary-cleanup-refuses"],
+    "policies": [{"intended":"replace","authored":"keep"},{"intended":"keep","authored":"replace"}],
+    "strategy": "shared",
+    "expected_reference_observations": 4,
+    "expected_native_observations": 12,
+    "obligation": "Core admits each wrong policy; actual results equal its existing literal policy oracle and differ from the intended oracle while resource/event observations remain exact."
+  },
   "positive": ["imported-closed-wrapper", "root-markers-with-pure-import", "same-spelled-finalizers", "authored-generated-name-collision", "prospective-root-override"],
   "negative": ["normal-imported-marker", "old-flag-imported-marker", "public-owner-contract", "private-member-access", "cross-module-nominal-mismatch", "refusal-retains-finalized-owner", "incoming-owner-marked-function", "mixed-policy-function", "unused-invalid-marker", "source-drift", "equal-byte-import-retarget", "source-budget", "expansion-budget"],
   "independent_oracles": ["surface/tests/resources/stored-choice/lossless/cases.json", "surface/tests/resources/failure-scope/keep-cases.json", "surface/tests/resources/failure-scope/finalizer-error-cases.json"],
