@@ -12,7 +12,7 @@ FIELDS=('source_files','api','report','mappings')
 
 
 def expand(data):
-    assert data['format']=='module-failure-scope-receipts-v1'
+    assert data['format'] in ('module-failure-scope-receipts-v1','module-failure-scope-normal-receipts-v1')
     result=deepcopy(data);result.pop('format');pools=result.pop('surface_pool')
     for row in result['surface']:
         for field in FIELDS:
@@ -24,9 +24,9 @@ def expand(data):
     return result
 
 
-def archive(report):
-    validate(report)
-    data=deepcopy(report);data['format']='module-failure-scope-receipts-v1'
+def archive(report, *, normal=False):
+    validate(report,normal=normal)
+    data=deepcopy(report);data['format']='module-failure-scope-normal-receipts-v1' if normal else 'module-failure-scope-receipts-v1'
     data['surface_pool']={field:[] for field in FIELDS}
     for row in data['surface']:
         for field in FIELDS:
@@ -43,17 +43,17 @@ def archive(report):
     return data
 
 
-def validate(record):
+def validate(record, *, normal=False):
     if 'format' in record:record=expand(record)
     assert record['status']=='passed' and record['source_dirty'] is False
-    assert record['public_admission'] is False
-    assert record['qualification_route']=='internal-module-failure-scopes-v1'
+    assert record['public_admission'] is normal
+    assert record['qualification_route']==('normal-module-failure-scopes-v1' if normal else 'internal-module-failure-scopes-v1')
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
     assert record['source_revision']==record['core_tools_built_from']
     commands=standalone.receipts(record)
     for name,row in commands.items():
         assert 'outcome' not in row
-        if name.startswith('public-'):
+        if name.startswith('public-') and not normal:
             assert row['exit_code']==2 and not row['stdout']
             assert json.loads(row['stderr'])['diagnostic']['code']=='S_SCOPE'
         else:assert row['exit_code']==0 and not row['stderr']
@@ -101,12 +101,17 @@ def validate(record):
         assert row['source_files']=={'entry.vive':fixtures.ENTRY,'worker.vive':fixtures.worker(policy),
             'mirror.vive':fixtures.worker('keep' if policy=='replace' else 'replace','mirror')}
         assert row['report']['module_scope'] and row['report']['ordinary_custody_rechecked']
-        assert row['report']['experimental'] and not row['report']['public_admission']
+        assert row['report']['experimental'] is not normal and row['report']['public_admission'] is normal
         assert row['report']['marked_owners']==4
         assert any(m.get('source')=='worker.vive' for m in row['mappings'])
         for mapping in row['mappings']:
             lines=row['source_files'][mapping['source']].splitlines()
             assert 0<mapping['line']<=len(lines) and 0<mapping['column']<=len(lines[mapping['line']-1])
+        if normal:
+            directory=row['path'].removesuffix('/surface/entry.vive')
+            label=directory.rsplit('/',1)[-1]+'-normal-emit'
+            assert commands[label]['argv'][1]=='emit-core-export'
+            assert commands[label]['argv'][-2:]==['--output',directory+'/emitted.vive']
 
 
 def validate_controls(record):
