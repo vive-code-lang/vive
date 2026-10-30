@@ -1,0 +1,18 @@
+# Owning octet storage
+
+`OctetText` validates UTF-8 and owns a contiguous `buffer<u8>`. Its checked string range returns a shared `slice<u8>` into that allocation. The split endpoints are byte offsets into the original owner, and an empty slice still keeps the owner borrowed. This benchmark exercises a candidate representation for the library. The public `Utf8String` uses packed words. [Checked consumer](text.vive) · [Rust comparison](check.py)
+
+The normal issuer at `22cb32b56` compiled the original consumer at `d207d3b11`. All 6,782 Rust comparisons agreed, including 118 injected allocation failures and 478 Reference frames. An independent native observer inspected 1,619 slices, including 322 empty slices. Each nonempty view started at the owner base plus the checked offset. Its stride and capacity were in physical bytes. The test covered all 256 octets. [Native observer](observer.h) · [Reference replay](Reference.lean)
+
+The append consumer at `954e6dd43` uses the ordinary checked buffer extension from a typed slice. It matched Rust 1.88 on 18 append cases and all 64 source and destination alignment pairs. The marked 64 KiB shifted copy used 65,565 guest instructions against Rust's 65,552 with reserved capacity, and 65,972 against 65,806 with growth. [Append operation](measure.vive) · [Marked Rust comparison](profile_append.py)
+
+The table gives median nanoseconds per 64 KiB append on Xeon Platinum 8573C core 36 with sibling 37 parked. The two numbers in each cell correspond to the two link layouts in their scheduled order. Both programs constructed fresh strings outside the marker and read the public length and capacity inside it. Clang++ 18.1.3 used the original `std::string` binaries. The eight cells each accepted eight counterbalanced pairs. Across 134 attempts the accepted subjects ran with at least 0.99765 CPU time per unit of wall time and zero sibling ticks.
+
+| Append | Owning octet Vive (ns) | Clang++ (ns) | Earlier packed Vive (ns) |
+|---|---:|---:|---:|
+| Aligned, reserved | 1,514 / 1,516 | 1,623 / 1,629 | 1,553 / 1,553 |
+| Aligned, grow | 1,683 / 1,641 | 1,773 / 1,788 | 1,743 / 1,754 |
+| Shifted, reserved | 1,547 / 1,551 | 1,632 / 1,629 | 2,301 / 2,292 |
+| Shifted, grow | 1,742 / 1,659 | 1,806 / 1,762 | 2,738 / 2,736 |
+
+The earlier packed Vive column comes from its own 64-pair run at `73d7c7866` on the same core. Shifted inputs copy 65,534 bytes starting one byte into the source, with a three-byte destination prefix. All arms checked the full resulting bytes, capacity and poison suffix outside the marker.
