@@ -800,3 +800,143 @@ proc utf8_ascii_words_next_back in text:ref<Utf8String> iter:Utf8AsciiWords@text
   call ascii_words_step text iter 1 item ?
   return ok
 end
+
+# Each line and its iterator borrow the original UTF-8 string. The remaining
+# half-open interval includes its trailing newline until that line is yielded.
+private record Utf8Lines anchored Utf8String front:word back:word
+
+proc utf8_str_lines in text:ref<Utf8String> view:Utf8Str@text iter?:Utf8Lines@text ok = iter err =
+  locals first:word stop:word front:word back:word
+  unpack view first stop
+  set front first
+  set back stop
+  pack view first stop
+  pack iter front back
+  return ok
+end
+
+proc utf8_str_lines_any in text:ref<Utf8String> view:Utf8Str@text iter?:Utf8Lines@text ok = iter err =
+  call utf8_str_lines text view iter ?
+  return ok
+end
+
+proc utf8_lines_clone in text:ref<Utf8String> iter:Utf8Lines@text copy?:Utf8Lines@text ok = copy err =
+  locals front:word back:word first:word stop:word
+  unpack iter front back
+  set first front
+  set stop back
+  pack copy first stop
+  pack iter front back
+  return ok
+end
+
+# Probe the nearest eight bytes before invoking the long-range search. The
+# loaded word may extend beyond the selected string view, so only lanes
+# inside its width can produce a line ending.
+private proc line_feed in text:ref<Utf8String> val start:word val count:word val reverse:word offset?:word ok = offset err =
+  locals width:word base:word word:word mask:word lane:word shift:word rest:word
+  eq count 0 -> missing probe
+probe:
+  select.lt width count 8 count 8
+  sub rest count width
+  add base start rest
+  select.eq base reverse 0 start base
+  call utf8_string_prefix_word text base word ?
+  call word_byte_equal_lanes word 0x0a0a0a0a0a0a0a0a mask ?
+  eq reverse 0 -> front back
+front:
+  clz lane mask
+  shr lane lane 3
+  lt lane width -> matched forward_scan
+forward_scan:
+  eq rest 0 -> missing distant_right
+distant_right:
+  drop lane
+  add base start width
+  call utf8_string_find_byte text base rest 10 0 lane ?
+  add offset width lane
+  return ok
+back:
+  sub shift 8 width
+  shl shift shift 3
+  shr mask mask shift
+  eq mask 0 -> backward_scan reverse_match
+reverse_match:
+  ctz lane mask
+  shr lane lane 3
+  sub offset count 1
+  sub offset offset lane
+  return ok
+backward_scan:
+  eq rest 0 -> missing distant_left
+distant_left:
+  call utf8_string_find_byte text start rest 10 1 offset ?
+  return ok
+matched:
+  set offset lane
+  return ok
+missing:
+  return err
+end
+
+private proc line_step in text:ref<Utf8String> iter:Utf8Lines@text val reverse:word item?:Utf8Str@text ok = item err =
+  locals front:word back:word next_front:word next_back:word first:word end:word count:word offset:word last:word byte:word terminated:word
+  unpack iter front back
+  lt front back else empty
+  set next_front front
+  set next_back back
+  eq reverse 0 -> forward backward
+forward:
+  set first front
+  sub count back front
+  call line_feed text front count 0 offset -> newline final
+newline:
+  add end front offset
+  add next_front end 1
+  set terminated 1
+  jump clip
+final:
+  set end back
+  set next_front back
+  jump yield
+backward:
+  sub last back 1
+  call utf8_string_byte text last byte else empty
+  select.eq terminated byte 10 1 0
+  select.eq end byte 10 last back
+  drop byte
+  sub count end front
+  call line_feed text front count 1 offset -> previous only
+previous:
+  add first front offset
+  add first first 1
+  set next_back first
+  jump clip
+only:
+  set first front
+  set next_back front
+clip:
+  eq terminated 0 -> yield terminated_line
+terminated_line:
+  lt first end else yield
+  sub last end 1
+  call utf8_string_byte text last byte else empty
+  select.eq end byte 13 last end
+yield:
+  pack item first end
+  pack iter next_front next_back
+  return ok
+empty:
+  pack iter front back
+  return err
+end
+
+proc utf8_lines_next in text:ref<Utf8String> iter:Utf8Lines@text item?:Utf8Str@text ok = item err =
+  call line_step text iter 0 item ?
+  return ok
+end
+
+proc utf8_lines_next_back in text:ref<Utf8String> iter:Utf8Lines@text item?:Utf8Str@text ok = item err =
+  call line_step text iter 1 item ?
+  return ok
+end

@@ -8,7 +8,7 @@ import sys
 from check import HERE, run
 
 
-def profile(issuer, out):
+def profile(issuer, out, lines=False):
     out.mkdir()
     source=HERE/'ascii_region.vive'
     cc,rust=os.environ['CC'],os.environ['RUSTC']
@@ -19,8 +19,14 @@ def profile(issuer, out):
     exe=out/'regions'
     run([rust,'--edition=2021','-C','opt-level=3','-C','target-cpu=x86-64-v3',HERE/'ascii_regions.rs','-L',out,'-l','static=ascii','-o',exe])
     rows=[]
-    for case,n in [('spaces',65536),('solid',65536),('dense',8192),('unicode',8192),('vertical',8192),('edges',65536)]:
-        for op in range(6):
+    if lines:
+        cases=[('long-line',32768),('lf',8192),('crlf',8192),('blank',8192),('unicode-lines',8192),('stray-cr',8192)]
+        operations=range(6,9)
+    else:
+        cases=[('spaces',65536),('solid',65536),('dense',8192),('unicode',8192),('vertical',8192),('edges',65536)]
+        operations=range(6)
+    for case,n in cases:
+        for op in operations:
             row=dict(case=case,n=n,operation=op)
             frames=[]
             for role in ['rust','vive']:
@@ -38,4 +44,4 @@ def profile(issuer, out):
     (out/'qualification.json').write_text(json.dumps(q,indent=2)+'\n');print(len(rows))
 
 
-if __name__=='__main__':profile(*map(Path,sys.argv[1:]))
+if __name__=='__main__':profile(Path(sys.argv[1]),Path(sys.argv[2]),'--lines' in sys.argv[3:])
