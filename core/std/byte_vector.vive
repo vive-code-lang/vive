@@ -147,8 +147,32 @@ pair:
   return ok
 end
 
+# Test 128 possible starts without branching on individual lane hits. The
+# last byte of a paired block is the partner of its last candidate.
+private proc octet_block_has in part:slice<u8> val pos:word val left:word val right:word val width:word any?:word ok = any err =
+  locals span:word block:slice<u8> i:word mask:word bits:word
+  add span 127 width
+  slice.open block part pos span ?
+  set i 0
+  set bits 0
+next:
+  lt i 128 else ready
+  call octet_window_mask block i left right width mask else held
+  or bits bits mask
+  drop mask
+  add i i 8
+  jump next
+ready:
+  drop block
+  select.eq any bits 0 0 1
+  return ok
+held:
+  drop block
+  return err
+end
+
 proc byte_vector_find_octets in vec:ref<ByteVector> val first:word val count:word val wanted:word val second:word val width:word val reverse:word at?:word ok = at err =
-  locals part:slice<u8> total:word used:word remaining:word pos:word next:word value:word left:word right:word mask:word lane:word
+  locals part:slice<u8> total:word used:word remaining:word pos:word next:word value:word left:word right:word mask:word lane:word any:word expected:word
   le wanted 255 else refused
   eq width 1 -> range pair
 pair:
@@ -161,9 +185,37 @@ range:
   add total total 1
   mul left wanted 0x0101010101010101
   mul right second 0x0101010101010101
-  set used 0
+  sub pos total 1
+  select.eq pos reverse 0 0 pos
+  eq width 1 -> first_byte first_pair
+first_byte:
+  slice.read value part pos u8 else held
+  set expected wanted
+  jump edge
+first_pair:
+  slice.read value part pos u16be else held
+  shl expected wanted 8
+  or expected expected second
+edge:
+  eq value expected -> found begin_scan
+begin_scan:
+  drop value
+  set used 1
 scan:
   sub remaining total used
+  lt remaining 128 -> piece batch
+batch:
+  sub pos remaining 128
+  select.eq pos reverse 0 used pos
+  call octet_block_has part pos left right width any else held
+  eq any 0 -> skip locate
+skip:
+  drop any
+  add used used 128
+  jump scan
+locate:
+  drop any
+piece:
   lt remaining 8 -> tail full
 full:
   sub pos remaining 8
