@@ -229,7 +229,7 @@ absent:
 end
 
 proc byte_vector_find_octets in vec:ref<ByteVector> val first:word val count:word val wanted:word val second:word val width:word val reverse:word at?:word ok = at err =
-  locals part:slice<u8> needle:u8
+  locals part:slice<u8> needle:u8 pos:word value:word
   le wanted 255 else refused
   eq width 1 -> range pair
 pair:
@@ -240,6 +240,22 @@ range:
   call byte_vector_slice vec first count part ?
   eq width 1 -> single two
 single:
+  sub pos count 1
+  select.eq pos reverse 0 0 pos
+  slice.read value part pos u8 else held
+  eq value wanted -> edge next
+next:
+  eq count 1 -> held neighbor
+neighbor:
+  drop value
+  sub pos count 2
+  select.eq pos reverse 0 1 pos
+  slice.read value part pos u8 else held
+  eq value wanted -> edge distant
+edge:
+  set at pos
+  jump found
+distant:
   u8.from_word needle wanted else held
   call octet_position part needle reverse at -> found held
 two:
