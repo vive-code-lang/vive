@@ -1,0 +1,35 @@
+import ../../std/word_byte_search.vive
+import window_fixture.vive
+
+private proc search_subwindow in words:slice<word> val logical:word val first:word val size:word val child:word val child_size:word val wanted:word val reverse:word out?:word ok = out err =
+  locals parent:WordByteWindow@words view:WordByteWindow@words
+  call word_byte_window words logical first size parent ?
+  call word_byte_window_sub words parent child child_size view else held_parent
+  drop parent
+  call word_byte_window_find words view wanted reverse out -> done held
+done:
+  drop view
+  return ok
+held:
+  drop view
+  return err
+held_parent:
+  drop parent
+  return err
+end
+
+proc projected_find in raw:bytes logical:word first:word size:word child:word child_size:word wanted:word reverse:word out?:word ok = out err =
+  locals data:buffer<word> words:slice<word> n:word
+  call initialized_words raw data n ?
+  slice.open words data 0 n else held_data
+  call search_subwindow words logical first size child child_size wanted reverse out -> done held_words
+done:
+  drop words
+  drop data
+  return ok
+held_words:
+  drop words
+held_data:
+  drop data
+  return err
+end

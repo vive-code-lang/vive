@@ -5,9 +5,9 @@ from check import HERE,run
 def wire(rows):
     return ''.join(' '.join(map(str,row[:4]))+' '+(row[4].hex() or '-')+'\n' for row in rows)
 
-def compare(issuer,out,subject,normal,observer=None):
+def compare(issuer,out,subject,normal,observer=None,source_name=None):
     out.mkdir()
-    bins=issuer/'.lake/build/bin';src=HERE/(subject+'.vive')
+    bins=issuer/'.lake/build/bin';src=HERE/((source_name or subject)+'.vive')
     version=run([os.environ['RUSTC'],'--version']).stdout.strip()
     assert version.startswith('rustc 1.88.0 ')
     check=run([bins/'vive','check',src]).stdout.strip()

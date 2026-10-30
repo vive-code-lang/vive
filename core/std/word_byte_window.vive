@@ -1,0 +1,133 @@
+import storage
+
+# Bytes are numbered from the most significant byte of each initialized word.
+# This descriptor is bound to the exact input slice, including an empty view.
+private record WordByteWindow anchored slice<word> first:word count:word
+
+proc word_byte_window in words:slice<word> val logical:word val first:word val count:word view?:WordByteWindow@words ok = view err =
+  locals initialized:word needed:word tail:word extra:word room:word start:word size:word
+  slice.len initialized words
+  shr needed logical 3
+  and tail logical 7
+  select.eq extra tail 0 0 1
+  add needed needed extra
+  le needed initialized else outside
+  le first logical else outside
+  sub room logical first
+  le count room else outside
+  set start first
+  set size count
+  pack view start size
+  return ok
+outside:
+  return err
+end
+
+proc word_byte_window_len in words:slice<word> view:WordByteWindow@words size?:word ok = size err =
+  locals first:word count:word
+  unpack view first count
+  set size count
+  pack view first count
+  return ok
+end
+
+# The child remains anchored to the original slice after the parent is dropped.
+proc word_byte_window_sub in words:slice<word> view:WordByteWindow@words val first:word val count:word child?:WordByteWindow@words ok = child err =
+  locals start:word size:word base:word length:word room:word
+  unpack view base length
+  set start base
+  set size length
+  pack view base length
+  le first size else outside
+  sub room size first
+  le count room else outside
+  add base start first
+  set length count
+  pack child base length
+  return ok
+outside:
+  return err
+end
+
+private proc window_word in words:slice<word> val slot:word value?:word ok = value err =
+  locals cell:ref<word>
+  slice.get cell words slot ?
+  ref.word value cell
+  drop cell
+  return ok
+end
+
+# Return up to eight bytes left-aligned in a word. A short read masks the
+# trailing bits, even when the backing buffer retains more initialized data.
+proc word_byte_window_prefix in words:slice<word> view:WordByteWindow@words val index:word val width:word value?:word ok = value err =
+  locals first:word length:word start:word size:word room:word slot:word skip:word shift:word first_word:word next:word part:word pad:word n:word
+  unpack view first length
+  set start first
+  set size length
+  pack view first length
+  le width 8 else outside
+  le index size else outside
+  sub room size index
+  le width room else outside
+  eq width 0 -> empty nonempty
+empty:
+  set value 0
+  return ok
+nonempty:
+  add start start index
+  shr slot start 3
+  and skip start 7
+  shl shift skip 3
+  call window_word words slot first_word ?
+  shl first_word first_word shift
+  sub n 8 skip
+  le width n -> mask join
+join:
+  add slot slot 1
+  call window_word words slot next ?
+  sub shift 64 shift
+  shr part next shift
+  or first_word first_word part
+mask:
+  sub pad 8 width
+  shl pad pad 3
+  shr value first_word pad
+  shl value value pad
+  return ok
+outside:
+  return err
+end
+
+proc word_byte_window_get in words:slice<word> view:WordByteWindow@words val index:word byte?:word ok = byte err =
+  locals prefix:word
+  call word_byte_window_prefix words view index 1 prefix ?
+  shr byte prefix 56
+  return ok
+end
+
+proc word_byte_window_read_be64 in words:slice<word> view:WordByteWindow@words val index:word value?:word ok = value err =
+  call word_byte_window_prefix words view index 8 value ?
+  return ok
+end
+
+# The middle contains only whole words inside the logical window. The two
+# counts locate the edge bytes that remain accessible through the window.
+proc word_byte_window_words in words:slice<word> view:WordByteWindow@words head?:word middle?:slice<word>@words tail?:word ok = head middle tail err =
+  locals first:word count:word base:word size:word offset:word n:word lead:word rest:word
+  unpack view first count
+  set base first
+  set size count
+  pack view first count
+  and offset base 7
+  sub lead 8 offset
+  and lead lead 7
+  select.lt lead size lead size lead
+  sub rest size lead
+  shr n rest 3
+  add base base lead
+  shr base base 3
+  slice.open middle words base n ?
+  set head lead
+  and tail rest 7
+  return ok
+end
