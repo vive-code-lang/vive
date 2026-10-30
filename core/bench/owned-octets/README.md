@@ -16,3 +16,21 @@ The table gives median nanoseconds per 64 KiB append on Xeon Platinum 8573C core
 | Shifted, grow | 1,742 / 1,659 | 1,806 / 1,762 | 2,738 / 2,736 |
 
 The earlier packed Vive column comes from its own 64-pair run at `73d7c7866` on the same core. Shifted inputs copy 65,534 bytes starting one byte into the source, with a three-byte destination prefix. All arms checked the full resulting bytes, capacity and poison suffix outside the marker.
+
+## Octets as collection keys
+
+The compiler derives ordinary hash, equality and unsigned ordering for `u8`. The leaf recipes widen the octet to its word value and reuse the existing structural-key functions. Hashing a borrowed key uses the same state and finalization. A `HashMap<u8, word>` and a `BTreeMap<u8, word>` agreed with Rust 1.88 on 67,883 complete histories, including all 65,536 ordered pairs of octets. The traces compare both insertion results, borrowed hits and misses, the entire ordered removal sequence, and untouched output bytes. All 135 sampled Reference frames matched. [Vive collection consumer](collections.vive) · [Rust comparison](check_collections.py)
+
+The whole-history Callgrind marker includes map construction, inserts, queries, ordered removal, output writes and destruction. The stock Rust map uses the same word hash and the same input counts as Vive. Both programs write to a caller-owned output slice. Input generation and full byte comparison happen outside the marker. Counts are guest instructions from the `totals` record and agree with Callgrind's collected event count. [Matched benchmark](profile_collections.py)
+
+| Input | Vive instructions | Rust instructions |
+|---|---:|---:|
+| Empty, four misses | 3,077 | 399 |
+| 16 ascending keys | 14,389 | 16,562 |
+| All 256 keys ascending | 253,961 | 241,353 |
+| All 256 keys descending | 305,566 | 224,021 |
+| All 256 keys permuted | 306,930 | 244,329 |
+| 1,024 inserts across 256 keys | 723,018 | 491,139 |
+| 4,096 inserts across eight keys | 934,779 | 731,655 |
+
+The gap changes with insertion order and duplicates. The whole history does not separate hash probing, tree insertion, removal and construction.
