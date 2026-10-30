@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1cff383bc8b7d8cc19916f2abd042bc24ffc1bc3",
+  "reviewed_commit": "1b637e2f63f6e59be1c5e43d26fc6157d3259330",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1355,7 +1355,25 @@
     },
     {
       "path": "core/std/fixed_rows.vive"
+    },
+    {
+      "path": "core/std/byte_vector.vive"
+    },
+    {
+      "path": "core/std/utf8.vive"
+    },
+    {
+      "path": "core/std/utf8_view.vive"
+    },
+    {
+      "path": "core/bench/utf8-owned-bytes/PackedUtf8.lean"
+    },
+    {
+      "path": "core/std/utf8_scalar.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/PackedCopy.lean"
     }
   ],
-  "review_reason": "Review read-only scalar forwarding through joined dispatch on the typed-range source. The primitive preserves every caller slot on admission and launch refusal; worker calls determine their own writes. VC-007 scalar certification and VC-008 worker mobility use their existing rules."
+  "review_reason": "Review scalar construction, fallible string capacity and the checked packed copy used for typed scalar and borrowed text append."
 }

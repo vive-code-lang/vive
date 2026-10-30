@@ -1,0 +1,160 @@
+import ../../std/utf8_view.vive
+
+private proc checkpoint in val phase:word val tag:word ok = err =
+  return ok
+end
+
+# Emit one scalar through the public construction and append operations.
+proc scalar_case in out:mutbytes scalar_word:word width?:word ok = width err =
+  locals scalar:Utf8Scalar text:Utf8String bytes:ByteVector span:ref<ByteVector>
+  call utf8_scalar_from_word scalar_word scalar else invalid
+  call utf8_string_new text else held_scalar
+  call utf8_string_push text scalar else held_text
+  drop scalar
+  call utf8_string_into_bytes text bytes else failed
+  ref.local span bytes
+  call byte_vector_write span out 0 else held_bytes
+  call byte_vector_len span width else held_bytes
+  drop span
+  drop bytes
+  return ok
+invalid:
+  set width 0
+  return ok
+held_bytes:
+  drop span
+  drop bytes
+  return err
+held_text:
+  drop text
+held_scalar:
+  drop scalar
+failed:
+  return err
+end
+
+private proc fill_prefix in text:Utf8String val n:word ok = err =
+  locals i:word code:word scalar:Utf8Scalar letter:word
+  set i 0
+next:
+  lt i n else done
+  and letter i 15
+  add code letter 65
+  call utf8_scalar_from_word code scalar else impossible
+  call utf8_string_push text scalar else refused
+  drop scalar
+  add i i 1
+  jump next
+refused:
+  drop scalar
+impossible:
+  return err
+done:
+  return ok
+end
+
+private proc append_range in text:Utf8String raw:bytes val lo:word val hi:word tag?:word returned?:word ok = tag returned err =
+  locals source:Utf8String hold:ref<Utf8String> whole:Utf8Str@hold part:Utf8Str@hold
+  call utf8_string_from_bytes raw source else source_failed
+  ref.local hold source
+  call utf8_as_str hold whole else read_failed
+  call utf8_str_get hold whole lo hi part else range_failed
+  call utf8_string_push_str text hold part -> accepted reserve_failed
+accepted:
+  set tag 0
+  jump observe
+reserve_failed:
+  set tag 7
+observe:
+  call utf8_str_len hold part returned else part_failed
+  drop part
+  drop whole
+  drop hold
+  drop source
+  return ok
+range_failed:
+  set tag 6
+  set returned 0
+  drop whole
+  drop hold
+  drop source
+  return ok
+part_failed:
+  drop tag
+  drop part
+  drop whole
+read_failed:
+  drop hold
+  drop source
+  return err
+source_failed:
+  set tag 5
+  set returned 0
+  return ok
+end
+
+proc mutate in raw:bytes out:mutbytes capacity:word fill:word action:word arg:word lo:word hi:word result?:word ok = result err =
+  locals text:Utf8String scalar:Utf8Scalar bytes:ByteVector held:ref<ByteVector> tag:word returned:word size:word cap:word
+  call utf8_string_with_capacity capacity text ?
+  set returned 0
+  call fill_prefix text fill else fill_failed
+  call checkpoint 1 0 else text_failed
+  eq action 0 -> push adjust
+push:
+  call utf8_scalar_from_word arg scalar else invalid_scalar
+  call utf8_string_push text scalar -> added push_failed
+added:
+  drop scalar
+  jump done
+push_failed:
+  drop scalar
+  set tag 3
+  jump observe
+invalid_scalar:
+  set tag 2
+  jump observe
+adjust:
+  eq action 1 -> geometric rest
+geometric:
+  call utf8_string_reserve text arg -> done reserve_failed
+rest:
+  eq action 2 -> exact range
+exact:
+  call utf8_string_reserve_exact text arg -> done reserve_failed
+range:
+  drop returned
+  call append_range text raw lo hi tag returned else text_failed
+  jump observe
+reserve_failed:
+  set tag 4
+  jump observe
+fill_failed:
+  set tag 1
+  call checkpoint 1 0 else text_failed
+  jump observe
+done:
+  set tag 0
+observe:
+  call checkpoint 2 tag else text_failed
+  call utf8_string_into_bytes text bytes else failed
+  ref.local held bytes
+  call byte_vector_len held size else bytes_failed
+  call byte_vector_capacity held cap else bytes_failed
+  bytes.write out 0 u64le tag else bytes_failed
+  bytes.write out 8 u64le size else bytes_failed
+  bytes.write out 16 u64le cap else bytes_failed
+  bytes.write out 24 u64le returned else bytes_failed
+  call byte_vector_write held out 32 else bytes_failed
+  drop held
+  drop bytes
+  set result tag
+  return ok
+bytes_failed:
+  drop held
+  drop bytes
+  return err
+text_failed:
+  drop text
+failed:
+  return err
+end

@@ -6,6 +6,8 @@ A joined procedure may now take a literal or repeat a scalar actual when both wo
 
 Core storage can now lend two disjoint mutable ranges of a buffer or a live child. The four endpoints are checked before either child is granted. The original parent and earlier edits survive both outcomes. The Surface reference records the lowering obligations; the scalar connector has no new spelling. The indexed row views use the same scoped loans for the full-row region and remainder. Width-typed vectors flatten by transferring their private contiguous backing. [Core rule](../../core/spec/SPEC.md#validity-and-references)
 
+The library also validates an owning byte vector in place. Success transfers the allocation to a string. Malformed UTF-8 returns that vector together with the valid prefix and error length. Truncate, pop and clear keep the same capacity; a live view prevents the owner from being edited. These procedures use the existing private-record, synchronous-borrow and ordinary-refusal rules. [Library source](../../core/std/utf8.vive) · [Ownership and byte-validation evidence](../../core/bench/utf8-owned-bytes/README.md) The same private string now appends a type-checked Unicode scalar or a view borrowed from an independent string. The destination secures capacity before publishing the appended bytes. [Scalar and copied-window checks](../../core/bench/utf8-mutate/README.md)
+
 ## 0.1-draft.70 - contract revision 72
 
 The standard library uses existing Core resource, storage, method and call rules for mutable deque and slice visitors, clone into a borrowed range, policy-based hashing and vector splicing. Chunk endpoint widths are runtime words. Splice takes a finite replacement vector. A clone visitor can read a checked sibling or a separate owner while it edits the destination. A read of an overlapping child or of the whole backing still prevents that edit. These procedures use the recorded Core/Surface interface.
@@ -1383,3 +1385,6 @@ Interface review at `b975ca3210583eb4bd374e3d5321185e549ca709`: Review the integ
 Interface review at `b13473051925ad5d81d90db2159247f0a9ddfebd`: Review checked two-range loans with the integrated sibling and arithmetic compiler, the indexed-row API, and the transfer of a typed row vector backing.
 
 Interface review at `1cff383bc8b7d8cc19916f2abd042bc24ffc1bc3`: Review read-only scalar forwarding through joined dispatch on the typed-range source. The primitive preserves every caller slot on admission and launch refusal; worker calls determine their own writes. VC-007 scalar certification and VC-008 worker mobility use their existing rules.
+Interface review at `02c9bbff099218465eba33e4a18f10c866c3615a`: Review the owning byte vector and UTF-8 transfer, bounds, active view exclusion, and packed validation proof under the existing private-record and ordinary-refusal rules.
+
+Interface review at `1b637e2f63f6e59be1c5e43d26fc6157d3259330`: Review scalar construction, fallible string capacity and the checked packed copy used for typed scalar and borrowed text append.

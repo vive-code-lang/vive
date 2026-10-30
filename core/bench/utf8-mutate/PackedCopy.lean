@@ -1,0 +1,26 @@
+import Std.Tactic.BVDecide
+
+private def headBytes (dest count : Nat) : Nat :=
+  if dest % 8 = 0 then 0 else min count (8 - dest % 8)
+
+/-- End fragments and complete words partition exactly the checked count.
+    When a whole word follows the prefix, its destination is aligned. -/
+theorem packed_copy_partition (dest count : Nat) :
+    let first := headBytes dest count
+    let rest := count - first
+    first + 8 * (rest / 8) + rest % 8 = count ∧
+      rest % 8 < 8 ∧ (0 < rest / 8 → (dest + first) % 8 = 0) := by
+  by_cases aligned : dest % 8 = 0
+  · simp [headBytes, aligned] <;> omega
+  · by_cases fits : count ≤ 8 - dest % 8
+    · simp [headBytes, aligned, Nat.min_eq_left fits] <;> omega
+    · have shorter : 8 - dest % 8 ≤ count := by omega
+      simp [headBytes, aligned, Nat.min_eq_right shorter] <;> omega
+
+/-- Every byte offset joins precisely the eight-byte window of the
+    concatenated source words. The aligned case is also a whole-word copy. -/
+theorem packed_join_bytes (hi lo : BitVec 64) (k : Nat) (below : k < 8) :
+    (hi <<< (8*k) ||| lo >>> (64-8*k)) =
+      (((hi ++ lo) >>> (64-8*k)).setWidth 64) := by
+  have cases : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 := by omega
+  rcases cases with h|h|h|h|h|h|h|h <;> subst k <;> bv_decide
