@@ -27,3 +27,20 @@ On the library source `e2d4c4c9`, the same Rust and Vive clients exercised each 
 | Map, 256 keys with one digest | 1,835,587 | 1,612,415 | 1,829,420 | 1,386,320 |
 | Set, 4,096 dispersed keys | 3,876,075 | 2,373,434 | 3,456,188 | 1,781,063 |
 | Set, 256 keys with one digest | 1,643,447 | 1,519,474 | 1,636,623 | 1,326,260 |
+
+## Clang++ flat and node tables
+
+`profile.py --clang CORE OUT` compares the same whole map/set history against GNU standard unordered collections and Boost flat collections. The shared C driver brackets the call, including construction, growth, lookup, removal and destruction. Both C++ containers own the same hash salt and map payloads. C++ reserve receives the total required capacity. Vive reserve receives the additional capacity.
+
+Clang 18.1.3 compiled all three arms at `-O3 -march=x86-64-v3`, using Boost 1.83 and libstdc++ on x86-64 Linux. All 672 ordinary histories and all eight profiled outputs agreed on source `5f1f3995`. Counts are Callgrind guest instructions.
+
+| Collection and keys | Initial capacity | Vive | GNU std | Boost flat |
+| --- | --- | ---: | ---: | ---: |
+| Map, 4,096 dispersed | 0 | 5,914,542 | 7,385,939 | 4,556,862 |
+| Map, 4,096 dispersed | 4,096 | 5,378,428 | 7,003,328 | 3,984,490 |
+| Map, 256 / one digest | 0 | 1,835,587 | 501,449 | 1,182,601 |
+| Map, 256 / one digest | 256 | 1,829,420 | 435,656 | 1,074,932 |
+| Set, 4,096 dispersed | 0 | 3,876,075 | 4,907,867 | 2,043,436 |
+| Set, 4,096 dispersed | 4,096 | 3,456,188 | 4,435,244 | 1,535,108 |
+| Set, 256 / one digest | 0 | 1,643,447 | 342,375 | 899,902 |
+| Set, 256 / one digest | 256 | 1,636,623 | 309,793 | 811,685 |
