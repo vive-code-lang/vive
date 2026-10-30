@@ -1,0 +1,61 @@
+import ../../std/vector_splice.vive
+
+private foreign trusted nounwind proc mark c splice_mark in active:word ok = err =
+
+private proc fill in vec:Vector<word> n:word start:word ok = err =
+  locals i:word item:word
+  set i 0
+next:
+  lt i n else done
+  add item i start
+  buffer.put vec item else unplaced
+  add i i 1
+  jump next
+unplaced:
+  drop item
+  return err
+done:
+  return ok
+end
+
+proc splice_words in n:word first:word stop:word added:word result?:word ok = result err =
+  locals vec:Vector<word> donor:Vector<word> splice:VectorSplice<word> item:word h:word base:word gate:word
+  buffer.init vec n ?
+  call fill vec n 1 else bad_vec
+  buffer.init donor added else bad_vec
+  mul base n 4
+  call fill donor added base else bad_both
+  set h 7
+  set gate 1
+  call mark gate -> open open
+open:
+  call vector_splice<word> vec first stop donor splice else refused
+front:
+  call vector_splice_next<word> splice item else finish
+  mul h h 33
+  add h h item
+  drop item
+  jump front
+finish:
+  call vector_splice_finish_empty<word> splice vec else front
+  set gate 0
+  call mark gate -> fold fold
+fold:
+  buffer.take vec item else empty
+  mul h h 33
+  add h h item
+  drop item
+  jump fold
+empty:
+  drop vec
+  move h result
+  return ok
+refused:
+  set gate 0
+  call mark gate -> bad_both bad_both
+bad_both:
+  drop donor
+bad_vec:
+  drop vec
+  return err
+end
