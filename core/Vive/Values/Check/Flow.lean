@@ -1,4 +1,5 @@
 import Vive.Values.Check.Effects
+import Vive.Values.SourceScope
 import Vive.Values.VacantSuffix
 
 /-! Propagate slot states through the control flow of a checked procedure. -/
