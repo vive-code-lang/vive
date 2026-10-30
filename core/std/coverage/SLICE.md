@@ -5,9 +5,9 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 46 |
+| Limited by input type, output type or failure behavior | 47 |
 | Composable from existing operations | 4 |
-| Missing | 31 |
+| Missing | 30 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
@@ -34,3 +34,5 @@ A synchronous `split.call` lends the two checked halves of one initialized vecto
 A nominal comparator compares borrowed neighbors using the opaque three-valued `Ordering`. The same method sorts a mutable child in place. A temporary shared view of that child must end before the next write, and a refused comparison keeps every original element in the vector. The method table counts both operations as limited because Rust accepts mutable closures. [Scoped sorting and Rust comparison](../../bench/slice-bound-sort/README.md) · [Shared sortedness](../slice_order_by.vive)
 
 Rank selection places the pivot at its requested child-relative index. The checked operation preserves both the full set of residents and the untouched sibling. Rust returns three mutable borrows, while the Vive caller continues with its lexical child and can borrow a shared view before its next write. [Rank implementation](../slice_unstable_by.vive) · [Owning selection and comparator refusals](../../bench/slice-bound-sort/check_select_owners.py)
+
+A stable sort of the child also accepts a nominal comparator. It recognizes ascending and strictly descending runs, merges original indices, then applies the permutation after comparison finishes. If either scratch allocation fails, it merges the original residents in place. Equal keys retain encounter order on ordinary comparator refusal as well as success. [Stable implementation](../slice_stable_by.vive) · [Rust and ownership comparisons](../../bench/slice-bound-sort/README.md#stable-comparator-sorting)

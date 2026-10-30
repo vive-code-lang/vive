@@ -29,3 +29,32 @@ On the same 65,536-word nearly ascending input, sorting in descending order took
 The Rust client compared complete word membership, the pivot, both partition boundaries and the untouched sibling in 2,180 histories. The release and sanitized owning providers passed every case. The endpoint receiver also covered 4,232 histories with mandatory payloads, including 1,216 comparator refusals and 1,704 rejected bounds. All 161,136 observations of original allocations remained accounted for; no selection allocated. The Reference machine checked 42 cases. On the ordinary caller coverage run, the final endpoint candidate executed the grouped fallback 575 times. [Owning allocator and Rust oracle](check_select_owners.py)
 
 With 65,536 full-width permuted words, selecting either endpoint went from 3.23M/8.29M instructions to 0.852M for either endpoint. Rust used 0.377M. At the median, the earlier comparator selection needed 8.30M instructions versus Rust's 1.09M. This receiver includes the public owning call in the interval and keeps input creation, argument parsing, drain and membership validation outside. [Rank cost receiver](profile_select.py)
+
+The adaptive sorter at `5f78bd93` also ran on one Xeon Platinum 8573C core using compiler `5c73775c`. Each median below summarizes eight admitted native/Rust pairs in one of two code layouts. Across all fourteen cells there were 112 admitted pairs, zero sibling ticks, and minimum subject CPU/wall time of 0.9974. The near input swaps adjacent pairs at regular intervals. Both directions use the same input bytes. [Timing receiver](prepare_clock.py)
+
+| Input and direction | Vive, range of layout medians | Rust 1.88, range of layout medians |
+| --- | ---: | ---: |
+| Near, 65,536 ascending | 57.96–62.34 µs | 680.73–695.22 µs |
+| Near, 65,536 descending | 69.07–70.23 µs | 898.90–920.83 µs |
+| Near, 4,096 ascending | 3.65–4.04 µs | 31.34–31.96 µs |
+| Near, 4,096 descending | 4.29–4.38 µs | 37.87–38.22 µs |
+| Permuted, 65,536 ascending | 2.029–2.055 ms | 0.974–0.980 ms |
+| 97 keys, 65,536 ascending | 1.264–1.305 ms | 0.365–0.366 ms |
+| Presorted, 65,536 ascending | 88.08–88.13 µs | 22.25–22.34 µs |
+
+## Stable comparator sorting
+
+`slice_sort_by<P,T>` keeps equal residents in encounter order. It recognizes one monotone run or merges two natural runs directly. Only a strictly descending run can be reversed. For longer disordered inputs, two word arrays hold original indices. All comparator calls finish before the algorithm applies that permutation to the residents. If either allocation fails, the algorithm instead rotates and merges the residents in place. These rotations can precede a comparator refusal. [Checked sort](../../std/slice_stable_by.vive)
+
+The safe Rust client at `af53ac17` compared all tagged elements and their equal-key order in 780 histories on each of the optimized and sanitized providers. The owning receiver at `5031318a` added an input with one rising and one falling run. It covered 4,080 histories, 810 comparator refusals and 880 invalid cuts, accounting for 140,320 original allocations. The native allocator then refused each scratch allocation across 104 additional histories. Those included 20 two-run sorts, 20 comparator refusals and 9,260 original owners. The Reference machine matched all 128 ordinary and 16 injected histories, including the native allocation attempt and the final observed order. [Owning receiver](check_owners.py) · [Rust client](host_client.rs)
+
+The table counts Callgrind instructions during the generated owning call, in millions, at 65,536 tagged words in ascending output order. All runs used the same Rust 1.88 stock client and the same generated-input definitions. The first Vive implementation merged all runs in place. The natural-run sorter uses the scoped implementation at `af53ac17`. [Counter receiver](profile_select.py) · [Tagged inputs](stable_meter.rs)
+
+| Input | In-place Vive | Natural-run Vive | Rust |
+| --- | ---: | ---: | ---: |
+| Presorted | 1.05 | 1.18 | 0.72 |
+| Reverse | 29.85 | 1.24 | 0.77 |
+| 97 keys | 131.67 | 41.01 | 11.29 |
+| Full-width shuffle | 208.13 | 41.61 | 23.22 |
+| Rising then falling | 39.09 | 5.88 | 2.97 |
+| All equal | 1.05 | 1.18 | 0.72 |
