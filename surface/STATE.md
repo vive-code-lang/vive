@@ -32,9 +32,13 @@ emitter remain unchanged; this is not public resource-edit admission.
 Private provider body changes, unused loaded imports and symlink retargets
 invalidate the combined source revision. The single-file writer keeps its
 cooperative-lock, final-check and noncooperating-writer limits. The finite
-execution fixture has pure record owners, not real file/resource release.
-Next measure complete edit/context/validation cost and add independent imported
-source, concurrency and physical-resource holdouts before public-tool review.
+original execution fixture has pure record owners. The later independent
+[physical-file holdout](tests/editing/physical-files/README.md) at `99db18f3` passes
+72 Reference/216 native observations and 144 real opens/closes with checked
+contents, using the normal emitter. Keep those scopes separate. Next measure
+complete edit/context/validation cost and add imported-source/concurrency
+controls before public-tool review. Core has been asked for a negative review
+of public `fb8a6548`.
 
 Core `f8cba68e` is merged at `2247987d`. Its prepared disposal-site refactor was
 reviewed; 64 existing resource/peer admissions still emit byte-identical C.

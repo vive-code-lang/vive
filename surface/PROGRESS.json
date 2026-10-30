@@ -295,7 +295,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "provider-bound-edit-qualified-internal",
-    "summary": "Internal provider-bound edits at 19296510 pass48 Reference/144 native observations after Core f8cba68e reconciliation. Eight source-closure controls pass at15742687, all748 unit tests pass, and64 retained exports still emit identical C. Normal editor/emitter remain unchanged. Continue complete edit cost and independent holdouts before public admission.",
+    "summary": "Provider-bound edit qualification now includes independent physical file controls:72 Reference/216 native observations,144 successful file opens/closes with intact contents at99db18f3. Earlier pure-record48/144 and snapshot8 controls retain their pins; all748 unit tests passed before this receiver addition. Normal editor remains unchanged; continue complete-cost study and negative review.",
     "paths": [
       "surface/tools/provider_snapshot.py",
       "surface/tools/provider_snapshot.lean",
@@ -305,13 +305,13 @@
       "docs/research/results/provider-bound-edits/"
     ],
     "next": [
-      "Measure complete source/context/request/reply and provider-validation cost for matched edits; preserve current normal editor.",
-      "Extend independent imported-source, concurrent-writer and physical-resource controls before considering public resource edit admission.",
-      "Retain Core independent terminal review as peer evidence; replay supplied additional holdouts when available."
+      "Measure complete edit/context/provider-validation cost with matched transactions; preserve normal editor.",
+      "Add independent imported-source and concurrent-writer controls; Core negative review requested at public fb8a6548.",
+      "Retain physical-file results separately from pure Reference effects and the earlier terminal review."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "dc33cc70e3ee8bf0ccc256c98838a795c243e7fc",
+    "published_checkpoint": "fb8a65488851243af8fb3d976a30228040e322d0",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1283,7 +1283,19 @@
       "native_observations": 144,
       "unit_tests": 748,
       "receipts": "docs/research/results/provider-bound-edits/",
-      "concurrency": "Cooperative checkout lock and single-file atomic publication; unrelated writes can race final checks"
+      "concurrency": "Cooperative checkout lock and single-file atomic publication; unrelated writes can race final checks",
+      "physical_holdout": {
+        "source": "99db18f3",
+        "freeze": "dd3f5969",
+        "core_tools_built_from": "2247987d",
+        "reference": 72,
+        "native": 216,
+        "physical_opens": 144,
+        "physical_closes": 144,
+        "guide": "surface/tests/editing/physical-files/README.md",
+        "report": "docs/research/results/provider-bound-edits/physical-files.json",
+        "normal_emitter": true
+      }
     },
     "disposal_reconciliation": {
       "source": "19296510",

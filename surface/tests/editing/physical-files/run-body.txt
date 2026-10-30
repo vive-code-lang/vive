@@ -1,0 +1,6 @@
+{
+  using keep owner := acquire(outer);
+  work := choose(inner,mode)?;
+  done := close_it(owner)?;
+  return Ok(work);
+}
