@@ -64,6 +64,29 @@ class ProviderEditContext(unittest.TestCase):
         self.assertEqual(result['context_status'], 'unavailable-surface-check-failed')
         self.assertNotIn('context', result); self.assertIn('diagnostic', result)
 
+    def test_body_local_conversion_domain_is_part_of_context(self):
+        before = self.inspect('run')
+        resource_edit.apply(self.path, 'run', before['revision'],
+            '{ using keep owner := acquire(seed); if seed == 5 { invalid := Done(seed); } '
+            'done := close_ticket(owner)?; return Ok(seed); }', self.provider)
+        selected = self.inspect('run', include_context=True)['context']
+        self.assertEqual(selected['domains']['Done'], [0,0])
+        self.assertIn('Done(seed)', selected['functions']['run']['body'])
+        self.assertEqual(selected['functions']['close_ticket']['body'], 'Core binding')
+
+    def test_imported_signatures_omit_behavior_and_unrelated_module(self):
+        for file in (HERE.parent/'modules').glob('*.vive'): shutil.copyfile(file, self.root/file.name)
+        result = self.inspect(include_context=True); selected = result['context']
+        imported = [record for record in selected['functions'].values() if record.get('source') == 'units.vive']
+        self.assertEqual(len(imported), 1)
+        # Nominal contracts retain defining-module identity, not import aliases.
+        self.assertEqual(imported[0]['parameters'], [['n','units.Digit']])
+        self.assertTrue(imported[0]['body'].startswith('omitted;'))
+        self.assertNotIn('return step(n)', str(selected))
+        self.assertFalse(any('Spare' in name for name in selected['domains']))
+        dependency = self.root/'extra.vive'; dependency.write_text(dependency.read_text()+'// unused edit\n')
+        self.assertNotEqual(result['revision'], self.inspect(include_context=True)['revision'])
+
     def test_source_change_after_context_is_still_refused(self):
         describe = context.describe
         def mutate(*args, **kwargs):
