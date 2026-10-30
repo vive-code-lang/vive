@@ -1428,3 +1428,5 @@ Interface review at `de6ce486fac7b5d4e381658841be66b3995733eb`: Review borrowed 
 Interface review at `e1e4539a9d41f0eee3c0e2a328601c177f545ba6`: Review four borrowed match iterators and their ownership fixtures on the authenticated c6afea87 pair-search source.
 
 Interface review at `223a8bbe594a22df42f7c6bd83dcdfceb3baf008`: VC-005 and VC-008 agree on joined borrows of incoming read-only word spans and compatible byte views. The worker rule, nested backing proof, 499-path library register and 180 fixtures retain their source qualifications. The Surface scalar profile keeps the same interface.
+
+Interface review at `6e4b56cf1469094d5a0a56952def59e8516387d6`: VC-005 and VC-008 cover joined shared references and slices of word, f32 and f64. The normal Vector example borrows a slice and one of its cells. The actual checker proof excludes backing reallocation, replacement and a competing slice write while a loan is retained. The Surface connector and raw host interface keep their existing scope.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "223a8bbe594a22df42f7c6bd83dcdfceb3baf008",
+  "reviewed_commit": "6e4b56cf1469094d5a0a56952def59e8516387d6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1499,7 +1499,10 @@
     },
     {
       "path": "core/bench/utf8-mutate/matches-live-pattern.vive"
+    },
+    {
+      "path": "core/bench/concurrency/joined-scalar-views/vector.vive"
     }
   ],
-  "review_reason": "VC-005 and VC-008 agree on joined borrows of incoming read-only word spans and compatible byte views. The worker rule, nested backing proof, 499-path library register and 180 fixtures retain their source qualifications. The Surface scalar profile keeps the same interface."
+  "review_reason": "VC-005 and VC-008 cover joined shared references and slices of word, f32 and f64. The normal Vector example borrows a slice and one of its cells. The actual checker proof excludes backing reallocation, replacement and a competing slice write while a loan is retained. The Surface connector and raw host interface keep their existing scope."
 }
