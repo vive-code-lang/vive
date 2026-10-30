@@ -47,5 +47,30 @@ class ModuleScopeEvidence(unittest.TestCase):
                 row['argv'].remove('-fno-sanitize-recover=all')
             with self.subTest(mutation=mutation),self.assertRaises(AssertionError):evidence.validate_controls(changed)
 
+    def test_normal_history_requires_actual_normal_cli_emission(self):
+        data=json.loads((ROOT/'docs/research/results/module-failure-scopes/normal-qualification.json').read_text())
+        evidence.validate(data,normal=True)
+        self.assertEqual(evidence.archive(evidence.expand(data),normal=True),data)
+        changed=evidence.expand(data)
+        changed['commands']=[c for c in changed['commands'] if not c['label'].endswith('-normal-emit')]
+        with self.assertRaises(KeyError):evidence.validate(changed,normal=True)
+        with self.assertRaises(AssertionError):evidence.validate(self.data,normal=True)
+
+    def test_actual_root_edit_has_independent_before_and_after_behavior(self):
+        data=json.loads((ROOT/'docs/research/results/module-failure-scopes/normal-edit-runtime.json').read_text())
+        evidence.validate_edit_runtime(data)
+        for mutation in ('run','before','after','edit','admission','sanitizer'):
+            changed=deepcopy(data)
+            if mutation=='run':changed['runs'].pop()
+            elif mutation in ('before','after'):
+                row=next(r for r in changed['runs'] if r['receiver']=='native' and r['stage']==mutation)
+                row['observations'][0]['events']=['unexpected acquisition']
+            elif mutation=='edit':changed['edits'].pop()
+            elif mutation=='admission':changed['edits'][0]['application']['core_admission']='passed'
+            else:
+                row=next(c for c in changed['commands'] if c['label'].endswith('-sanitized-build'))
+                row['argv'].remove('-fno-sanitize-recover=all')
+            with self.subTest(mutation=mutation),self.assertRaises(AssertionError):evidence.validate_edit_runtime(changed)
+
 
 if __name__=='__main__':unittest.main()

@@ -149,3 +149,43 @@ def validate_controls(record):
     assert seen=={(m['intended'],m['authored'],kind,mode) for m in contract['policies']
         for kind,modes in [('native',native.MODES),('reference',['scripted'])] for mode in modes}
     for kind in totals:assert totals[kind]==record[kind+'_observations']==contract['expected_'+kind+'_observations']
+
+
+def validate_edit_runtime(record):
+    case=json.loads((HERE/'public-cases.json').read_text())['root_edit']
+    assert record['status']=='passed' and record['source_dirty'] is False
+    for key in ('source_revision','core_tools_built_from'):assert re.fullmatch('[0-9a-f]{40}',record[key])
+    receipts=standalone.receipts(record)
+    assert all(c['exit_code']==0 and not c['stderr'] for c in receipts.values())
+    seen=set();totals={'native':0,'reference':0}
+    for row in record['runs']:
+        policy,strategy,kind,stage,mode=(row[k] for k in ('policy','strategy','receiver','stage','mode'))
+        assert row['observations']==[case[kind+'_'+stage]]
+        key=(policy,strategy,kind,stage,mode);assert key not in seen;seen.add(key)
+        label='-'.join((policy,strategy,kind,stage))
+        assert receipts[label+'-emit']['argv'][1]=='emit-core-export'
+        assert receipts[label+'-admit']['argv'][1]=='check'
+        if kind=='native':
+            assert mode in native.MODES
+            assert receipts[label+'-'+mode+'-build']['argv'][:2+len(native.MODES[mode])]==[
+                'clang-18','-std=c11',*native.MODES[mode]]
+            observed=[native.decode(line) for line in receipts[label+'-'+mode+'-run']['stdout'].splitlines()]
+        else:
+            assert kind=='reference' and mode=='scripted'
+            observed=[reference.decode_reference(line) for line in receipts[label+'-run']['stdout'].splitlines()]
+        assert observed==row['observations'];totals[kind]+=len(observed)
+    assert seen=={(p,s,k,t,m) for p in ('replace','keep') for s in ('inline','shared')
+        for t in ('before','after') for k,modes in [('native',native.MODES),('reference',['scripted'])] for m in modes}
+    edits=set()
+    for row in record['edits']:
+        key=(row['policy'],row['strategy'],row['receiver']);assert key not in edits;edits.add(key)
+        label='-'.join((*key,'after'))
+        assert row['one_root_body_only']
+        assert row['inspection']==json.loads(receipts[label+'-inspect']['stdout'])
+        assert row['application']==json.loads(receipts[label+'-apply']['stdout'])
+        assert row['inspection']['validation']=='surface-check-passed'
+        assert row['application']['status']=='applied'
+        assert row['inspection']['core_admission']==row['application']['core_admission']=='not-run'
+        assert row['inspection']['revision']!=row['application']['revision']
+    assert edits=={(p,s,k) for p in ('replace','keep') for s in ('inline','shared') for k in totals}
+    for k in totals:assert totals[k]==record[k+'_observations']==case['execution_counts'][k]
