@@ -1,0 +1,55 @@
+import ../../std/word_byte_window.vive
+
+private proc read_subwindow in words:slice<word> val logical:word val first:word val size:word val child:word val child_size:word val index:word val width:word out?:word ok = out err =
+  locals parent:WordByteWindow@words view:WordByteWindow@words value:word
+  call word_byte_window words logical first size parent ?
+  call word_byte_window_sub words parent child child_size view else held_parent
+  drop parent
+  eq width 8 -> full other
+other:
+  eq width 1 -> byte prefix
+full:
+  call word_byte_window_read_be64 words view index out -> done held_view
+byte:
+  call word_byte_window_get words view index value else held_view
+  shl out value 56
+  jump done
+prefix:
+  call word_byte_window_prefix words view index width out -> done held_view
+done:
+  drop view
+  return ok
+held_parent:
+  drop parent
+  return err
+held_view:
+  drop view
+  return err
+end
+
+proc projected in raw:bytes logical:word first:word size:word child:word child_size:word index:word width:word out?:word ok = out err =
+  locals data:buffer<word> words:slice<word> bytes:word n:word cap:word at:word value:word
+  bytes.len bytes raw
+  shr n bytes 3
+  add cap n 2
+  buffer.init data cap ?
+  set at 0
+fill:
+  lt at bytes else open
+  bytes.read value raw at u64be else held_data
+  buffer.put data value else held_data
+  add at at 8
+  jump fill
+open:
+  slice.open words data 0 n else held_data
+  call read_subwindow words logical first size child child_size index width out -> done held_words
+done:
+  drop words
+  drop data
+  return ok
+held_words:
+  drop words
+held_data:
+  drop data
+  return err
+end
