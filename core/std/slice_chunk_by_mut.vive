@@ -41,12 +41,12 @@ held_left:
   return err
 end
 
-private proc chunk_mut_length<P,T> in view:slice<T> policy:P back:word size?:word ok = size err =
-  locals end:word last:word cut:word stop:word step:word together:word rear:word
-  slice.len end view
+private proc chunk_mut_length<P,T> in view:slice<T> policy:P val first:word val end:word back:word size?:word ok = size err =
+  locals next:word last:word cut:word stop:word step:word together:word front:word rear:word
+  add next first 1
   sub last end 1
-  select.eq cut back 0 1 last
-  select.eq stop back 0 end 0
+  select.eq cut back 0 next last
+  select.eq stop back 0 end first
   sub step 0 1
   select.eq step back 0 1 step
 loop:
@@ -59,11 +59,12 @@ advance:
   add cut cut step
   jump loop
 boundary:
+  sub front cut first
   sub rear end cut
-  select.eq size back 0 cut rear
+  select.eq size back 0 front rear
   return ok
 whole:
-  set size end
+  sub size end first
   return ok
 end
 
@@ -87,7 +88,7 @@ private proc chunk_mut_visit<P,T,V> in iter:SliceChunkByMut<P,T> back:word visit
   eq span 0 -> refused search
 search:
   slice.open view data first span else refused
-  call chunk_mut_length<P,T> view policy back size else held
+  call chunk_mut_length<P,T> view policy 0 span back size else held
   drop view
   call advance_group first end size back start else refused
   call slice_visit_mut_range<V,T> data start size visitor else refused
@@ -120,18 +121,15 @@ proc slice_chunk_by_mut_close<P,T> in iter:SliceChunkByMut<P,T> data?:buffer<T> 
 end
 
 private proc visit_child_groups<P,T,V> in child:mutslice<T> policy:P visitor:V back:word ok = err =
-  locals first:word end:word span:word whole:slice<T> view:slice<T> size:word start:word
+  locals first:word end:word view:slice<T> size:word start:word
   set first 0
   slice.len end child
 loop:
   eq first end -> done search
 search:
-  sub span end first
-  slice.view whole child ?
-  slice.open view whole first span else held_whole
-  call chunk_mut_length<P,T> view policy back size else held_view
+  slice.view view child ?
+  call chunk_mut_length<P,T> view policy first end back size else held_view
   drop view
-  drop whole
   call advance_group first end size back start ?
   call slice_visit_mut_child_range<V,T> child start size visitor ?
   drop start
@@ -141,8 +139,6 @@ done:
   return ok
 held_view:
   drop view
-held_whole:
-  drop whole
   return err
 end
 
