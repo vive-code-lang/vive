@@ -1450,3 +1450,5 @@ Interface review at `457a9bf0dd0327a9c06229b1f9d1c1bd2ba1238f`: Review seven bor
 Interface review at `d8009a0a90c2dab926a754fd26eb6d442472f312`: Preserve the public checked byte-scan planner and all seven checked literal split entries.
 
 Interface review at `942f91fd0584dc645354d8a25c9cd680e0d032eb`: Preserve both published compiler entries and all seven checked split methods in the paired register.
+
+Interface review at `8c999a5e77c6a1d126e6155bc04aa2d67769d667`: Preserve public scalar sharing, the Vector fixture, byte-scan planner, line matcher and seven checked split entries.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "93c20acf51ac139f4174f48d9741b564d8279810",
+  "reviewed_commit": "8c999a5e77c6a1d126e6155bc04aa2d67769d667",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1534,5 +1534,5 @@
       "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
     }
   ],
-  "review_reason": "VC-005 and VC-008 cover joined shared references and slices of word, f32 and f64. The normal Vector example borrows a slice and one of its cells. The checker proof excludes reserving a retained buffer, replacing an element, or copying into the buffer from a read-only slice. The Surface connector and raw host interface keep their existing scope."
+  "review_reason": "Preserve public scalar sharing, the Vector fixture, byte-scan planner, line matcher and seven checked split entries."
 }

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `93c20acf51ac139f4174f48d9741b564d8279810`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8c999a5e77c6a1d126e6155bc04aa2d67769d667`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1875,4 +1875,11 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/Optimize/BytePredicates.lean](../Vive/Values/Optimize/BytePredicates.lean) |
 | [core/Vive/Values/ExclusiveSlices/Lines.lean](../Vive/Values/ExclusiveSlices/Lines.lean) |
 | [core/bench/concurrency/joined-scalar-views/vector.vive](../bench/concurrency/joined-scalar-views/vector.vive) |
+| [core/std/utf8_split.vive](../std/utf8_split.vive) |
+| [core/bench/utf8-mutate/split_iter.rs](../bench/utf8-mutate/split_iter.rs) |
+| [core/bench/utf8-mutate/split_iter_case.vive](../bench/utf8-mutate/split_iter_case.vive) |
+| [core/bench/utf8-mutate/check_split_iter.py](../bench/utf8-mutate/check_split_iter.py) |
+| [core/spec/examples/utf8-split-outlives-pattern.vive](examples/utf8-split-outlives-pattern.vive) |
+| [core/bench/utf8-mutate/split-iter-wrong-owner.vive](../bench/utf8-mutate/split-iter-wrong-owner.vive) |
+| [core/bench/utf8-mutate/split-limit-live-pattern.vive](../bench/utf8-mutate/split-limit-live-pattern.vive) |
 <!-- sources:end -->
