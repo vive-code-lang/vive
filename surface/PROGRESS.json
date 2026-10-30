@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "lazy-scalar-scratch-experiment",
-    "summary": "Normal failure bindings and containment optimization remain qualified; Core independently reviewed their behavior. The opt-in call-local scalar-output emitter passes retained loop/branch, consumed-input, singleton, resource, owner and mutation histories. Resource O2 text falls 32\u201348 bytes, but executable file sizes and scalar text remain unchanged. Default emitter and paired D70/C72 contracts are unchanged.",
+    "status": "scalar-cleanup-followup",
+    "summary": "The published output-only candidate saves 32\u201348 fixture text bytes and awaits Core review; normal emission remains unchanged. The later lazy-local candidate passes scalar/resource/owner histories but yields no further O2/file-size win and mixed compile timings, so it is not selected for default use.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -309,9 +309,9 @@
       "surface/tests/temporary-words"
     ],
     "next": [
-      "Publish exact opt-in candidate and request independent Core review; qualify a public default switch only after review and matched behavior checks",
-      "Continue native instruction analysis and matched closed-interface retrieval/edit costs; 2x whole-agent and complete-deployment gates stay open",
-      "Preserve frozen resource histories before expanding imported, pending or asynchronous cleanup"
+      "Receive independent review of the published output-only candidate; normal switch remains separate",
+      "Screen terminal scalar cleanup removal with initialized entry states; use matched behavior, source maps and compilation/size evidence",
+      "Return to closed-interface retrieval/edit and broader Surface plans; whole-agent and complete-deployment targets stay open"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1122,7 +1122,7 @@
       "postmerge": "Tools rebuilt at4bbdcf56 after Core structured-loop extraction:40 resource Core rechecks and identical C exports; fresh50 Reference/150 native scalar loop observations pass. Historical results retain their actual revisions."
     },
     "lazy_scalar_locals": {
-      "status": "opt-in-scalar-qualified-resource-replay-next",
+      "status": "qualified-not-selected-mixed-performance",
       "implementation": "8ff9869e",
       "contract": "surface/tests/temporary-words/lazy-locals/CONTRACT.md",
       "freeze": "436628b4",
@@ -1130,7 +1130,18 @@
       "initial_reference": 168,
       "initial_native": 504,
       "default_emitter": "unchanged",
-      "next": "Qualify resource and retained-owner histories, compare code/file sizes, test alias initialization ordering and definite-assignment mutations; no normal switch yet"
+      "next": "Keep lazy locals opt-in; screen removal of terminal scalar drops while retaining initialized entry states. Preserve independent output-only review scope and current contract.",
+      "guide": "surface/tests/temporary-words/lazy-locals/README.md",
+      "evidence": "docs/research/results/lazy-scalar-locals",
+      "scalar_reference": 308,
+      "scalar_native": 924,
+      "resource_reference": 532,
+      "resource_native": 1596,
+      "owner_reference": 100,
+      "owner_native": 300,
+      "mutation_result": "Core rejects two missing-definition controls; premature result zero remains admitted but loses tag/payload in three cases and is detected by Reference/all native profiles",
+      "measurement": "Eight helper exports: Core 7789\u21925947 B and C 16905\u219213121 B; O0 text 80\u2013192 B smaller, O2 text and ELF unchanged. Resource C loses 4531 B but O2 is unchanged. Warm 21-round compilation results are mixed; no overall speed claim.",
+      "unit_tests": 719
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

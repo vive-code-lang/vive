@@ -79,6 +79,26 @@ remaining native instructions, and proceed with matched behavior/size experiment
 or closed-interface retrieval/edit tasks while that review runs. Core source is
 owned by Jeff. No new user confirmation is required for this authorized work.
 
+## Lazy scalar follow-up
+
+The output-only checkpoint is published at `5dcdcdfe`, and Jeff routed its
+independent review to Core/TD; execution there is awaiting available CPU. The
+normal emitter remains unchanged. Do not wait idle for that optional review.
+
+The separate lazy-local candidate `8ff9869e` passes 308 scalar Reference/924
+native, 532 resource Reference/1,596 native and 100 owner Reference/300 native
+observations. Its alias mutation demonstrates why shared helper outputs must be
+initialized **after** argument snapshots. Core rejects missing first definitions.
+[Guide and receipts](tests/temporary-words/lazy-locals/README.md) retain the actual
+revisions, both strategies and three native profiles.
+
+Generated text and O0 code shrink; O2 code/files do not improve further. Warm
+21-round Core-to-C timings increased in both resource fixtures, while Clang
+object times decreased slightly. This is mixed finite evidence, not an overall
+compiler-speed win. Keep lazy locals experimental. Next screen terminal scalar
+drop removal while preserving initialized entry facts, then continue the broader
+Surface plan. No normal syntax/ABI change or new Core review lock is implied.
+
 ## Checkpoint lineage
 
 Published Surface checkpoint: `cdf7bb2c`. The existing opaque-owner Surface control
