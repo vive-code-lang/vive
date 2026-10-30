@@ -151,6 +151,22 @@
 +#endif
      }
  }
+@@ -641,4 +678,9 @@
+                          float *fixed_gain_factor)
+ {
++#if CONFIG_LIBVIVE_AMR_BITS
++    ff_vive_amrnb_gains(mode, subframe, amr_subframe->p_gain, amr_subframe->fixed_gain,
++                        p->frame.subframe[0].p_gain, p->frame.subframe[2].p_gain,
++                        &p->pitch_gain[4], fixed_gain_factor);
++#else
+     if (mode == MODE_12k2 || mode == MODE_7k95) {
+         p->pitch_gain[4]   = qua_gain_pit [amr_subframe->p_gain    ]
+@@ -661,4 +703,5 @@
+         *fixed_gain_factor = gains[1] * (1.0 /  4096.0);
+     }
++#endif
+ }
+ 
 --- a/libavcodec/amrwbdata.h
 +++ b/libavcodec/amrwbdata.h
 @@ -674,15 +674,25 @@

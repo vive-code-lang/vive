@@ -12,6 +12,8 @@ At 12.2 kbit/s, `acelp_pulses.vive` decodes five track pairs from checked views 
 
 At 10.2 kbit/s, two base-five triplets and a final pulse pair select eight positions. The narrowband path shares signed-pair placement with the five-track decoder.
 
+The narrowband gain decoder owns all five quantization tables. It selects either a joint pair or two separate gains and writes the two binary32 results into FFmpeg’s decoder state.
+
 Build stock and Vive from the same FFmpeg 8.1.1 archive. The Vive build enables `--enable-libvive-amr-bits`. Pass `--local-exports` to compile the checked routine inside the decoder translation units.
 
 ```sh
