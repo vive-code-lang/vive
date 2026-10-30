@@ -40,6 +40,9 @@ void tree_free(void *p) {
 typedef bool trace_fn(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t,
                       uint8_t *, size_t, uint64_t *);
 #ifdef TREE_STOCK
+#ifndef TREE_RUST_OFFSET
+#define TREE_RUST_OFFSET 0
+#endif
 extern bool rust_tree_trace(int, const uint8_t *, size_t, const uint8_t *, size_t,
                             uint64_t, uint8_t *, size_t, uint64_t *);
 #else
@@ -71,7 +74,7 @@ int main(void) {
         CALLGRIND_ZERO_STATS;
 #endif
 #ifdef TREE_STOCK
-        bool ok = rust_tree_trace(mode,keys,size,plan,n,fork,output+1,capacity,&written);
+        bool ok = rust_tree_trace(mode + TREE_RUST_OFFSET,keys,size,plan,n,fork,output+1,capacity,&written);
 #else
         bool ok = (mode ? vive_set_trace : vive_map_trace)(keys,size,plan,n,fork,output+1,capacity,&written);
 #endif

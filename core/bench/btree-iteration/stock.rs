@@ -11,14 +11,14 @@ fn main() {
     for line in io::stdin().lock().lines() {
         let line = line.unwrap();
         let mut args = line.split_ascii_whitespace();
-        let is_set = args.next().unwrap() == "1";
+        let mode: u8 = args.next().unwrap().parse().unwrap();
         let fork: usize = args.next().unwrap().parse().unwrap();
         let _deny = args.next().unwrap();
         let keys = decode(args.next().unwrap());
         let plan = decode(args.next().unwrap());
         let mut output = vec![0u8; (plan.len()+1)*8];
         for clone_ok in [true, false] {
-            trace::trace(is_set,&keys,&plan,fork,clone_ok,&mut output);
+            trace::trace(mode,&keys,&plan,fork,clone_ok,&mut output);
             for b in &output { print!("{b:02x}"); }
             print!(" ");
         }
