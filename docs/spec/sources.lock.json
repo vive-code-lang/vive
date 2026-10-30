@@ -1475,6 +1475,30 @@
     },
     {
       "path": "core/bench/utf8-mutate/window_fixture.vive"
+    },
+    {
+      "path": "core/std/utf8_matches.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches_case.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_matches.py"
+    },
+    {
+      "path": "core/spec/examples/utf8-match-outlives-pattern.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches-reversed-roots.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches-live-pattern.vive"
     }
   ],
   "review_reason": "Review nested typed packed-word byte windows, complete-word origin and byte bounds, scalar mask and reverse search, literal substring methods and their checked fixtures."
