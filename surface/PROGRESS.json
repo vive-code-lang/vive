@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "terminal-experiment-qualified-awaiting-review",
-    "summary": "Repaired terminal-drop experiment passes532 Reference/1596 native resource observations,100/300 peer holdouts and8 raw-frame/fuel boundary observations. Actual-Core prefix/parent proof is checked. Generated Core/C is shorter; O2 text and ELF sizes unchanged. Normal emitter stays unchanged; request independent projected-boundary review and continue broader authoring/language work.",
+    "status": "provider-bound-edit-experiment",
+    "summary": "Terminal candidate qualification is published at dc33cc70 and independently under Core review. Continue complete agent edit-to-result work by freezing provider source-closure controls before extending the resource editor.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -309,13 +309,13 @@
       "surface/tests/temporary-words"
     ],
     "next": [
-      "Publish terminal evidence and request independent review of its projected-observation scope",
-      "Keep normal emission unchanged; resume broader closed-interface authoring/language work",
-      "Do not promote shorter intermediate text or warm fixture timings into deployment or whole-agent claims"
+      "Capture checked Core declarations and exact loaded source closure in one Core readInput/ofSource operation.",
+      "Reject stale provider bytes and import identities before any resource-aware edit publication.",
+      "Preserve ordinary editor behavior; qualify experimental edits through Core/reference/native before public admission."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "b1d2f872882fa002db1540cf9e30e8f9aa87e7ea",
+    "published_checkpoint": "dc33cc70e3ee8bf0ccc256c98838a795c243e7fc",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1271,6 +1271,12 @@
       "core_admissions": 64,
       "byte_identical_c_exports": 64,
       "report": "docs/research/results/output-slot-budget/worker-site-reconciliation.json"
+    },
+    "provider_bound_edit": {
+      "status": "contract-frozen-implementation-next",
+      "contract": "surface/tests/editing/provider-snapshot/CONTRACT.md",
+      "normal_editor": "unchanged; library-dependent edits remain unsupported",
+      "core_implementation": "unchanged"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

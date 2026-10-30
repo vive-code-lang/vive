@@ -20,6 +20,16 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
+## Active provider-bound edit experiment
+
+The terminal qualification is published at `dc33cc70`; Core has taken its
+independent review. Continue the authoring plan with the frozen
+[`provider-snapshot` controls](tests/editing/provider-snapshot/CONTRACT.md).
+First bind exact provider source closures using Core's existing loader and
+checker on the same texts. Then exercise root-only resource edits, stale provider
+changes and independent execution. The normal editor remains unchanged until
+that boundary is implemented and qualified. No Core implementation edit is needed.
+
 ## Active terminal-drop qualification
 
 The normal emitter is still unchanged. `7423dca6` retains the actual-Core word
@@ -36,8 +46,8 @@ Public results and nested caller frames agree; leaf opaque frames and minimum
 interpreter fuel intentionally differ. Do not normalize those away. Proof scope,
 negative controls and runtime qualification are separate evidence. The matched C is 2,268 bytes shorter per fixture; O2 text and ELF sizes
 remain unchanged. See `tests/temporary-words/terminal-drops/README.md`.
-Next publish the finite evidence for independent review and continue broader
-authoring/language work; the normal emitter remains unchanged.
+The finite evidence is published for independent review; broader authoring work
+is active above. The normal emitter remains unchanged.
 
 ## Current optimization checkpoint
 
