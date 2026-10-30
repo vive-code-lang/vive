@@ -84,7 +84,8 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Resul
   let pos := n.root ++ "_position"
   let invoke := {loc d (["call", sourceName, item.name] ++ extra.map (·.name) ++ ["->","keep_yes","keep_no"]) with
     resolvedCall := some (d.params.map Ty.var)}
-  return {d with name, args, locals := [⟨pos,.word,false,none⟩,⟨cur,.compact item.ty,false,none⟩,
+  return {d with
+    name, args, locals := [{name := pos, ty := .word}, {name := cur, ty := .compact item.ty},
       {item with live := false}], yes := args.map (·.name), no := args.map (·.name),
     isPrivate := true, tabulate := none, byteMap := none, valueInputs := [],
     labels := [("keep_yes",5),("close_yes",6),("keep_no",8),("close_no",9),("restore",11),(n.refusal,12)],
