@@ -25,7 +25,7 @@ end
 # Merge two neighboring sorted runs of original indices. Equal keys advance
 # the left run first, retaining the input order at every merge level.
 private proc sort_merge<K:ord,V> in vec:Vector<KeyValue<K,V>> src:owner dst:owner first:word middle:word end:word ok = err =
-  locals i:word j:word out:word left:word right:word order:word
+  locals i:word j:word out:word left:word right:word order:word take_left:word chosen:word
   set i first
   set j middle
   set out first
@@ -38,10 +38,16 @@ compare:
   owner.load left src i else invalid
   owner.load right src j else invalid
   call sort_compare<K,V> vec left right order else invalid
-  le order 1 -> write_left write_right
+  select.lt take_left order 2 1 0
+  select.eq chosen take_left 1 left right
+  owner.store dst out chosen else invalid
+  add i i take_left
+  sub take_left 1 take_left
+  add j j take_left
+  add out out 1
+  jump next
 left_tail:
   owner.load left src i else invalid
-write_left:
   owner.store dst out left else invalid
   add out out 1
   add i i 1
@@ -49,7 +55,6 @@ write_left:
 right_tail:
   lt j end else done
   owner.load right src j else invalid
-write_right:
   owner.store dst out right else invalid
   add out out 1
   add j j 1
