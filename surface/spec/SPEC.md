@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 72.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b5413455ade604132125d76b737c4f16a7c77bea`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 72.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ed3895abf1195c780b08ed4d3b5387dfb9c735dd`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
