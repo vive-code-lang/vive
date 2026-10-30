@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8c23a4997415b62211aed0913bbb2ad9fd9a47e2",
+  "reviewed_commit": "b975ca3210583eb4bd374e3d5321185e549ca709",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1304,7 +1304,46 @@
     },
     {
       "path": "core/bench/slice-edit/ChildClaims.lean"
+    },
+    {
+      "path": "core/Vive/Values/KeyLower/Clone.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/CountedMap.lean"
+    },
+    {
+      "path": "core/bench/word-division/divide.vive"
+    },
+    {
+      "path": "core/bench/word-division/check.py"
+    },
+    {
+      "path": "core/std/deque_iter_mut.vive"
+    },
+    {
+      "path": "core/std/deque_mut_slices.vive"
+    },
+    {
+      "path": "core/std/hash_policy.vive"
+    },
+    {
+      "path": "core/std/slice_chunk_by_mut.vive"
+    },
+    {
+      "path": "core/std/slice_clone.vive"
+    },
+    {
+      "path": "core/std/slice_clone_by.vive"
+    },
+    {
+      "path": "core/std/slice_split_mut.vive"
+    },
+    {
+      "path": "core/std/slice_take_mut.vive"
+    },
+    {
+      "path": "core/std/vector_splice.vive"
     }
   ],
-  "review_reason": "Reviewed the checked sibling origins, whole-owner and same-child exclusions, specialization and exterior-cell proof at the recorded source. VC-007 now admits a read of one split child across bounded work on the other. The two formerly refused examples are positive. The companion Surface language uses its existing custody rules and has no new surface form or connector."
+  "review_reason": "Review the integrated library's mutable deque, slice, splice and policy methods with checked sibling reads, the reachable nonzero literal division successor and the native modular map renderer. The reviewed Core operations implement these library APIs on the existing custody and Surface interface."
 }

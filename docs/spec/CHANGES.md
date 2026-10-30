@@ -2,6 +2,10 @@
 
 ## 0.1-draft.70 - contract revision 72
 
+The standard library uses existing Core resource, storage, method and call rules for mutable deque and slice visitors, clone into a borrowed range, policy-based hashing and vector splicing. Chunk endpoint widths are runtime words. Splice takes a finite replacement vector. A clone visitor can read a checked sibling or a separate owner while it edits the destination. A read of an overlapping child or of the whole backing still prevents that edit. These procedures use the recorded Core/Surface interface.
+
+Core VC-007 accepts an explicit division refusal edge with a known nonzero literal when an already populated result would make a real refusal ill-typed. Dynamic and zero divisors retain their usual failure behavior. Surface uses its existing syntax and scalar boundary. Counting modular word maps changes native loop rendering only.
+
 Surface S-OWNER-012 admits standalone `using keep` and `using replace` bindings
 through ordinary check, API, context and callable emission. Ordinary failures
 settle at most two marked synchronous owners in reverse acquisition order, with
@@ -1363,4 +1367,9 @@ Interface review at `ed3895abf1195c780b08ed4d3b5387dfb9c735dd`: Reviewed the fin
 
 Interface review at `198e36c6ae86d6083e4bd65b2d3548c3024758e7`: Review the joined resident edit, bound mutable-child targets and occupied sparse rotation on the published owner-header and word-update compiler.
 
+
+Interface review at `c9b09ee00c275b90c4168db21409efa1f9c732eb`: Review positive literal divisor successors, Rust refusal labels and the bounded forward word-map renderer against the unchanged Surface interface.
+
 Interface review at `8c23a4997415b62211aed0913bbb2ad9fd9a47e2`: Reviewed the checked sibling origins, whole-owner and same-child exclusions, specialization and exterior-cell proof at the recorded source. VC-007 now admits a read of one split child across bounded work on the other. The two formerly refused examples are positive. The companion Surface language uses its existing custody rules and has no new surface form or connector.
+
+Interface review at `b975ca3210583eb4bd374e3d5321185e549ca709`: Review the integrated library's mutable deque, slice, splice and policy methods with checked sibling reads, the reachable nonzero literal division successor and the native modular map renderer. The reviewed Core operations implement these library APIs on the existing custody and Surface interface.

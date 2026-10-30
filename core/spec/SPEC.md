@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 72.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8c23a4997415b62211aed0913bbb2ad9fd9a47e2`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 72.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b975ca3210583eb4bd374e3d5321185e549ca709`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -333,6 +333,8 @@ split.call forward_siblings<T> root mid li ri first second reverse outcome -> re
 
 The callee MUST take exactly two leading live `mutslice<T>` formals with the same element type and retain both in their own parameters on both ordinary exits. The caller supplies the root, the cut, then the ordinary arguments in declaration order. The cut counts initialized elements. A cut greater than the live length MUST take the refusal edge before entering the callee. Otherwise the first child covers `[0, mid)` and the second covers `[mid, len)`. Either can be empty. Each child uses indices relative to its own start. [Direct caller and callback](../bench/typed-slice-loans/lexical/halves.vive) · [Forwarded caller](../bench/typed-slice-loans/lexical/forward_pair.vive)
 
+The standard library uses these child calls for chunk endpoints and mutable slice visitors. Endpoint widths are checked runtime words. A pair visitor receives its children in source order. An indexed clone can read one checked child while its policy edits the other. The source remains borrowed, the destination retains completed edits on refusal, and a read of the destination still excludes a mutable call on it. [Chunk endpoints](../std/slice_chunks_mut.vive) · [Clone into a mutable child](../std/slice_clone_by.vive)
+
 A callback can lend one of its live children to a second checked callback with `split.call visit child cut ...`. The cut counts from that child's start. If the parent starts at `first` and has length `count`, a valid cut produces the adjacent ranges `[first, first + cut)` and `[first + cut, first + count)` in the original backing. A cut greater than `count` MUST refuse before the second callback starts, even when the same cut fits the root. Zero and `count` are valid. The caller regains the parent on either ordinary exit. Earlier completed edits stay committed. A nested split may lend one child while a shared view of its sibling remains live. It must refuse overlapping mutable access at check time. [Nested caller](examples/storage-nested-split.vive) · [Read across a nested sibling split](examples/storage-nested-live-view.vive) · [Checked span arithmetic](../Vive/Values/ExclusiveSliceBounds.lean)
 
 A callback may pass one child or two distinct children to a statically bound method. Each selected implementation borrows precisely the ranges named in the call and returns those children to its caller on both ordinary exits. The same child cannot fill both arguments. A method cannot acquire the backing buffer by declaring a buffer parameter in place of a child. [Checked single-child binding](examples/storage-bound-child.vive) · [Distinct siblings](../bench/slice-chunks/mutable/pair-binding.vive) · [Resident edits inside two bound chunk visits](examples/storage-chunk-resident-edit.vive)
@@ -464,7 +466,7 @@ The ordinary library helper [`i64_to_f64`](../std/int_float.vive) interprets all
 
 These operations run in the ordinary typed procedure graph with the existing custody, loan, call and refusal rules. `ScalarStep.frame` preserves memory and non-destination slots, and `ScalarStep.bitOnly` relates a bit-only step to the ordinary reference machine. These are model results, not a proof of emitted C, hardware arithmetic or floating-environment refinement. Native admission is described in VC-013.
 
-`divmod quotient remainder dividend divisor else failed` computes unsigned word division and remainder together. The two destinations must differ and can be live or vacant word slots. Both inputs are read before either result is written, so a destination may reuse an input slot. A zero divisor takes the failure edge with both destinations unchanged. Read loans permit a word as input but prevent overwriting it as a result. The explicit two-edge form is `divmod q r a b -> done failed`.
+`divmod quotient remainder dividend divisor else failed` computes unsigned word division and remainder together. The two destinations must differ and can be live or vacant word slots. Both inputs are read before either result is written, so a destination may reuse an input slot. A zero divisor takes the failure edge with both destinations unchanged. For a nonzero literal divisor, slot checking follows only the success edge. The refusal spelling is still required, and a named target must resolve. Read loans permit a word as input but prevent overwriting it as a result. The explicit two-edge form is `divmod q r a b -> done failed`.
 
 `sext dst value width` interprets the low `width` bits as a two's-complement integer and sign-extends it to a 64-bit word. `sar dst value count width` shifts that signed value right by `count % width`, rounding toward negative infinity, and returns its 64-bit encoding. The width must be the literal `8`, `16`, `32` or `64`; values and counts may be word registers or literals. Operands are read before an aliased destination is assigned. These operations belong to typed storage and do not change the ordinary System word operations or choose a Surface numeric default.
 
@@ -1770,4 +1772,17 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/slice-edit/sibling.vive](../bench/slice-edit/sibling.vive) |
 | [core/bench/slice-edit/check_sibling_views.py](../bench/slice-edit/check_sibling_views.py) |
 | [core/bench/slice-edit/ChildClaims.lean](../bench/slice-edit/ChildClaims.lean) |
+| [core/Vive/Values/KeyLower/Clone.lean](../Vive/Values/KeyLower/Clone.lean) |
+| [core/Vive/Values/Native/CountedMap.lean](../Vive/Values/Native/CountedMap.lean) |
+| [core/bench/word-division/divide.vive](../bench/word-division/divide.vive) |
+| [core/bench/word-division/check.py](../bench/word-division/check.py) |
+| [core/std/deque_iter_mut.vive](../std/deque_iter_mut.vive) |
+| [core/std/deque_mut_slices.vive](../std/deque_mut_slices.vive) |
+| [core/std/hash_policy.vive](../std/hash_policy.vive) |
+| [core/std/slice_chunk_by_mut.vive](../std/slice_chunk_by_mut.vive) |
+| [core/std/slice_clone.vive](../std/slice_clone.vive) |
+| [core/std/slice_clone_by.vive](../std/slice_clone_by.vive) |
+| [core/std/slice_split_mut.vive](../std/slice_split_mut.vive) |
+| [core/std/slice_take_mut.vive](../std/slice_take_mut.vive) |
+| [core/std/vector_splice.vive](../std/vector_splice.vive) |
 <!-- sources:end -->
