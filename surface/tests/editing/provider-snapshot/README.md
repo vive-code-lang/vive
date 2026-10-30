@@ -114,3 +114,12 @@ The later [independent physical-file holdout](../physical-files/README.md) adds
 144 real opens and closes with checked contents. It uses the normal emitter and
 actual provider-bound edits. Keep that physical evidence separate from the pure
 record fixture above and from the peer's earlier terminal-optimization review.
+
+The [transaction controls](TRANSACTIONS.md) now pass after the inspection repair:
+imports, concurrent processes, interrupted replacement and uncertain durability
+retain their intended outcomes. A fresh source-closure replay also passes all
+eight controls after the Core import refactors. The
+[post-merge reconciliation](../../../../docs/research/results/provider-bound-edits/import-isolation-reconciliation.json)
+at `107275c2` checks 82 retained admissions and 76 byte-identical C exports with
+tools rebuilt at `e80a884f`. These comparisons do not rerun or relabel earlier
+physical-effect and runtime receipts.

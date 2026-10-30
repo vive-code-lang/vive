@@ -1,0 +1,132 @@
+{
+  "format": "provider-inspection-retarget-v1",
+  "status": "reproduced-and-repaired",
+  "receiver_commit": "1d24c400bad92f3823c63075ab85ca27710ac242",
+  "receiver_author": "Mogball",
+  "baseline_source": "576485cb5f3225b84362727f25cf29048781abb4",
+  "repaired_source": "ceda598c1c5153c6f5c7f4136350ac9d4edc4a9b",
+  "core_tools_built_from": "2247987dc2c9a3b8a8b304416f1cee79a96fb282",
+  "baseline": [
+    {
+      "outcome": "applied exactly once",
+      "case": "control",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 7,
+      "original_root": false
+    },
+    {
+      "outcome": "E_STALE",
+      "reason": "Surface or Core source changed; inspect again",
+      "case": "physical-same-mtime",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 8,
+      "original_root": true
+    },
+    {
+      "outcome": "E_STALE",
+      "reason": "Surface or Core source changed; inspect again",
+      "case": "transitive-equal-target",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 7,
+      "original_root": true
+    },
+    {
+      "outcome": "E_STALE",
+      "reason": "Core provider closure changed; inspect again",
+      "case": "staged-body",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 8,
+      "original_root": true
+    },
+    {
+      "outcome": "E_STALE",
+      "reason": "Core provider closure changed; inspect again",
+      "case": "staged-retarget",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 7,
+      "original_root": true
+    },
+    {
+      "inspection": "returned previous revision",
+      "outcome": "old token refused",
+      "case": "inspection-retarget",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 7,
+      "original_root": true
+    }
+  ],
+  "repaired": [
+    {
+      "outcome": "applied exactly once",
+      "case": "control",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 7,
+      "original_root": false
+    },
+    {
+      "outcome": "E_STALE",
+      "reason": "Surface or Core source changed; inspect again",
+      "case": "physical-same-mtime",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 8,
+      "original_root": true
+    },
+    {
+      "outcome": "E_STALE",
+      "reason": "Surface or Core source changed; inspect again",
+      "case": "transitive-equal-target",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 7,
+      "original_root": true
+    },
+    {
+      "outcome": "E_STALE",
+      "reason": "Core provider closure changed; inspect again",
+      "case": "staged-body",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 8,
+      "original_root": true
+    },
+    {
+      "outcome": "E_STALE",
+      "reason": "Core provider closure changed; inspect again",
+      "case": "staged-retarget",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 7,
+      "original_root": true
+    },
+    {
+      "inspection": "E_STALE",
+      "outcome": "old token refused",
+      "case": "inspection-retarget",
+      "graph_size": 4,
+      "interface_equal": true,
+      "old_leaf_still_exists": true,
+      "value": 7,
+      "original_root": true
+    }
+  ],
+  "scope": "Real Core queries and reference execution; source and mode preservation; an already-stale inspection token was returned before repair, but never authorized stale publication. The final noncooperating race remains."
+}

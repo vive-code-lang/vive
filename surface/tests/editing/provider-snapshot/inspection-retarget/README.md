@@ -23,3 +23,10 @@ run `replay.py stock` for all six controls. The `repair` subset reruns the fresh
 edit and staged inspection and additionally requires the latter to refuse.
 Record the actual local source/tool pins separately; newer local replay must not
 be mislabeled as execution at the peer's original revision.
+
+The [local replay](../../../../../docs/research/results/provider-bound-edits/inspection-retarget.json)
+reproduces the stale inspection on `576485cb` and verifies all six controls after
+the `ceda598c` repair, using Core tools built at `2247987d`. A focused unit test
+also failed before the repair and passes after it. All 749 Surface unit tests
+pass at that repaired checkpoint; the original writer's four stale-update
+refusals and fresh-edit behavior remain unchanged.

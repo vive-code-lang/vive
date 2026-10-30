@@ -26,3 +26,22 @@ Use public `Seed` and `Code` domains in the importing root's public signature,
 as the existing module contract requires. A first fixture sketch omitted these
 modifiers and was correctly rejected with `S_VISIBILITY`; that refusal is not
 an editor defect and must not be relaxed for the new test.
+
+The [real-provider receiver](transactions.py) passes nine controls at clean
+`107275c2`, including both body and unused-domain changes with equal public API,
+equal-byte import retargets, a staged import change, imported-body refusal,
+competing writers, abrupt exit and failed post-publication directory sync.
+[Receipts](../../../../docs/research/results/provider-bound-edits/transactions.json)
+record the winner and each expected boundary. The first development harness
+missed an exception import; that setup failure remains a failed preflight, not
+a changed behavior expectation.
+
+```sh
+.venv/bin/python surface/tests/editing/provider-snapshot/transactions.py \
+  --lake /path/to/pinned/lake --artifacts /tmp/vive-edit-transactions
+```
+
+Use a fresh artifact directory. Core declaration dependencies are refreshed by
+the snapshot query; this test runs no generated native artifact. The repaired
+inspector's separate transitive-provider holdout is documented
+[here](inspection-retarget/README.md).
