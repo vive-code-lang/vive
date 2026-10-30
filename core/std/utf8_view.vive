@@ -81,6 +81,16 @@ refused:
   return err
 end
 
+proc utf8_str_find_byte in text:ref<Utf8String> view:Utf8Str@text val wanted:word val reverse:word at?:word ok = at err =
+  locals first:word stop:word start:word count:word
+  unpack view first stop
+  set start first
+  sub count stop first
+  pack view first stop
+  call utf8_string_find_byte text start count wanted reverse at ?
+  return ok
+end
+
 proc utf8_str_byte in text:ref<Utf8String> view:Utf8Str@text index:word value?:word ok = value err =
   locals first:word stop:word size:word absolute:word
   unpack view first stop

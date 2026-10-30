@@ -1,0 +1,94 @@
+use std::{env,hint::black_box};
+
+type Native = unsafe extern "C" fn(*const u8,usize,*const u8,usize,*mut u8,usize,u64,u64,u64,u64,u64,*mut u64)->bool;
+unsafe extern "C" {
+    fn text_meter(on:u64,sample:u64)->bool;
+    fn vive_search(raw:*const u8,n:usize,other:*const u8,m:usize,out:*mut u8,room:usize,
+                   a:u64,b:u64,c:u64,d:u64,op:u64,sample:*mut u64)->bool;
+    fn cpp_search(raw:*const u8,n:usize,other:*const u8,m:usize,out:*mut u8,room:usize,
+                  a:u64,b:u64,c:u64,d:u64,op:u64,sample:*mut u64)->bool;
+}
+
+fn stock(raw:&[u8],pat:&[u8],bounds:[usize;4],op:usize,out:&mut[u8],marked:bool)->u64 {
+    let [a,b,c,d]=bounds;
+    let text=String::from_utf8(raw.to_vec()).unwrap();
+    let needle=String::from_utf8(pat.to_vec()).unwrap();
+    let text=black_box(&text[a..b]);
+    let needle=black_box(&needle[c..d]);
+    if marked {unsafe{text_meter(1,0);}}
+    let mut parts=None;
+    let sample=match op {
+        0=>text.find(needle).map_or(0,|i|i+1),
+        1=>text.rfind(needle).map_or(0,|i|i+1),
+        2=>usize::from(text.contains(needle)),
+        3|4=>{
+            parts=if op==3{text.split_once(needle)}else{text.rsplit_once(needle)};
+            parts.map_or(0,|(left,_)|left.len()+1)
+        }
+        _=>unreachable!(),
+    } as u64;
+    if marked {unsafe{text_meter(0,sample);}}
+    if let Some((left,right))=parts {
+        out[64..64+left.len()].copy_from_slice(left.as_bytes());
+        out[64+left.len()..64+left.len()+right.len()].copy_from_slice(right.as_bytes());
+    }
+    sample
+}
+
+fn data(kind:&str,n:usize,m:usize)->(Vec<u8>,Vec<u8>) {
+    let mut text=vec![b'a';n];
+    let mut needle=vec![b'a';m];
+    match kind {
+        "empty"=>{}
+        "early"|"late"|"absent"=>{
+            for (i,c) in text.iter_mut().enumerate(){*c=b'A'+((i*31+7)%23) as u8;}
+            for (i,c) in needle.iter_mut().enumerate(){*c=b'0'+(i%10) as u8;}
+            match kind {
+                "early"=>text[..m].copy_from_slice(&needle),
+                "late"=>text[n-m..].copy_from_slice(&needle),
+                _=>{}
+            }
+        }
+        "periodic-miss"=>needle[m-1]=b'b',
+        "periodic-interior-miss"=>needle[m/2]=b'b',
+        "periodic-both-present"=>{
+            for (i,c) in text.iter_mut().enumerate(){*c=b'a'+(i%2) as u8;}
+            for (i,c) in needle.iter_mut().enumerate(){*c=b'a'+(i%2) as u8;}
+            needle[m/2]=needle[m/2-1];
+        }
+        "periodic-hit"=>{},
+        "overlap"=>{
+            for (i,c) in text.iter_mut().enumerate(){*c=b'a'+(i%2) as u8;}
+            for (i,c) in needle.iter_mut().enumerate(){*c=b'a'+(i%2) as u8;}
+        }
+        "unicode-late"=>{
+            needle="é中🙂".as_bytes().to_vec();
+            text[n-needle.len()..].copy_from_slice(&needle);
+        }
+        _=>unreachable!(),
+    }
+    (text,needle)
+}
+
+fn main() {
+    let args:Vec<String>=env::args().collect();
+    let vals:Vec<usize>=args[3..].iter().map(|s|s.parse().unwrap()).collect();
+    let [n,m,h,p,op]=vals[..] else {panic!()};
+    let (body,word)=data(&args[2],n,m);
+    let mut raw=vec![b'#';h];raw.extend_from_slice(&body);
+    let mut pat=vec![b'_';p];pat.extend_from_slice(&word);pat.push(b'!');
+    let bounds=[h,h+n,p,p+word.len()];
+    let mut out=vec![0xa5;raw.len()+65];
+    let sample=if args[1]=="rust" {stock(&raw,&pat,bounds,op,&mut out,true)} else {
+        let mut s=u64::MAX;
+        let provider:Native=if args[1]=="cpp"{cpp_search}else{vive_search};
+        let [a,b,c,d]=bounds;
+        assert!(unsafe{provider(raw.as_ptr(),raw.len(),pat.as_ptr(),pat.len(),out.as_mut_ptr(),out.len(),
+                                a as u64,b as u64,c as u64,d as u64,op as u64,&mut s)});
+        s
+    };
+    let mut gold=vec![0xa5;out.len()];
+    assert_eq!(sample,stock(&raw,&pat,bounds,op,&mut gold,false));
+    assert_eq!(out,gold);
+    println!("{sample} {}",out.iter().fold(sample,|h,&b|h.wrapping_mul(257).wrapping_add(b as u64)));
+}

@@ -1,0 +1,158 @@
+import word_byte_window.vive
+
+# Each low seven-bit sum stays within its own byte. The remaining high bits
+# mark exactly the matching lanes in either scan direction.
+private proc equal_lanes in val value:word val repeated:word mask?:word ok = mask err =
+  locals bits:word low:word
+  xor bits value repeated
+  and low bits 0x7f7f7f7f7f7f7f7f
+  add low low 0x7f7f7f7f7f7f7f7f
+  or low low bits
+  or low low 0x7f7f7f7f7f7f7f7f
+  xor mask low 0xffffffffffffffff
+  return ok
+end
+
+private proc scan_edge in words:slice<word> view:WordByteWindow@words val first:word val count:word val wanted:word val reverse:word at?:word ok = at err =
+  locals i:word index:word value:word
+  set i 0
+next:
+  lt i count else absent
+  sub index count 1
+  sub index index i
+  select.eq index reverse 0 i index
+  add index first index
+  call word_byte_window_get words view index value ?
+  eq value wanted -> found advance
+advance:
+  drop value
+  add i i 1
+  jump next
+found:
+  set at index
+  return ok
+absent:
+  return err
+end
+
+private proc group_has_byte in group:slice<word> val count:word val repeated:word any?:word ok = any err =
+  locals i:word cell:ref<word> value:word mask:word bits:word
+  set i 0
+  set bits 0
+scan:
+  lt i count else done
+  slice.get cell group i ?
+  ref.word value cell
+  drop cell
+  call equal_lanes value repeated mask ?
+  or bits bits mask
+  drop mask
+  drop value
+  add i i 1
+  jump scan
+done:
+  select.eq any bits 0 0 1
+  return ok
+end
+
+private proc group_find_byte in group:slice<word> val repeated:word val reverse:word at?:word ok = at err =
+  locals n:word i:word slot:word cell:ref<word> value:word mask:word bit:word lane:word
+  slice.len n group
+  set i 0
+next:
+  lt i n else absent
+  sub slot n 1
+  sub slot slot i
+  select.eq slot reverse 0 i slot
+  slice.get cell group slot ?
+  ref.word value cell
+  drop cell
+  call equal_lanes value repeated mask ?
+  drop value
+  eq mask 0 -> advance hit
+advance:
+  drop mask
+  add i i 1
+  jump next
+hit:
+  eq reverse 0 -> first last
+first:
+  clz bit mask
+  shr lane bit 3
+  jump found
+last:
+  ctz bit mask
+  shr lane bit 3
+  sub lane 7 lane
+found:
+  shl at slot 3
+  add at at lane
+  return ok
+absent:
+  return err
+end
+
+private proc find_words in words:slice<word> val wanted:word val reverse:word at?:word ok = at err =
+  locals repeated:word size:word used:word remaining:word start:word group:slice<word> any:word index:word
+  mul repeated wanted 0x0101010101010101
+  slice.len size words
+  set used 0
+blocks:
+  sub remaining size used
+  lt remaining 32 -> tail full
+full:
+  sub start remaining 32
+  select.eq start reverse 0 used start
+  slice.open group words start 32 ?
+  call group_has_byte group 32 repeated any else held
+  eq any 1 -> locate advance
+advance:
+  drop any
+  drop group
+  add used used 32
+  jump blocks
+tail:
+  select.eq start reverse 0 used 0
+  slice.open group words start remaining ?
+locate:
+  call group_find_byte group repeated reverse index else held
+  shl at start 3
+  add at at index
+  drop group
+  return ok
+held:
+  drop group
+  return err
+end
+
+# Return the byte index relative to the checked window. Forward and reverse
+# search both return ordinary refusal if the byte is absent.
+proc word_byte_window_find in words:slice<word> view:WordByteWindow@words val wanted:word val reverse:word at?:word ok = at err =
+  locals head:word tail:word middle:slice<word> n:word back:word first:word count:word hit:word
+  lt wanted 256 else absent
+  call word_byte_window_words words view head middle tail ?
+  slice.len n middle
+  shl back n 3
+  add back head back
+  select.eq first reverse 0 0 back
+  select.eq count reverse 0 head tail
+  call scan_edge words view first count wanted reverse hit -> edge_hit scan_words
+scan_words:
+  call find_words middle wanted reverse hit -> center_hit last_edge
+center_hit:
+  add at head hit
+  drop middle
+  return ok
+last_edge:
+  select.eq first reverse 0 back 0
+  select.eq count reverse 0 tail head
+  call scan_edge words view first count wanted reverse hit -> edge_hit held
+edge_hit:
+  set at hit
+  drop middle
+  return ok
+held:
+  drop middle
+absent:
+  return err
+end
