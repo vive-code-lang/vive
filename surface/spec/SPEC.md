@@ -1162,6 +1162,8 @@ A Core provider may compare two shared word slices, including overlapping views.
 
 Core providers can own contiguous octets and borrow a typed slice from that owner. Converting a word into an octet can refuse; widening an octet preserves its value. Ordinary hash and ordered maps accept octet keys. The Surface scalar spelling and general Surface lowering remain open. [Core octet example](../../core/spec/examples/owned-octet-cell.vive)
 
+Core’s owning UTF-8 string exposes a shared octet slice of the whole string or a validated subrange. Each slice keeps its original owner borrowed until its last use. [Checked Core example](../../core/spec/examples/utf8-owned-octets.vive)
+
 Core literal match iterators retain both ordered inputs, while each yielded string view retains only its haystack. A Surface provider for this operation must preserve the two iterator loans and the separate result lifetime. [Core result lifetime](../../core/spec/examples/utf8-match-outlives-pattern.vive)
 
 Core literal split iterators also retain both input views. A yielded segment requires only the haystack. A future Surface provider must preserve these lifetimes for omitted segments, empty patterns and bounded split counts. [Core split example](../../core/spec/examples/utf8-split-outlives-pattern.vive)
