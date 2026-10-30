@@ -1,0 +1,190 @@
+{
+  "status": "passed",
+  "source_revision": "93a52e74381015133616d37853b5c3436258bbde",
+  "core_tools_built_from": "dbc24cc0e6d837b050328457468ffbcdb0ad72fc",
+  "source_dirty": false,
+  "commands": [
+    {
+      "label": "interpreted-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--format",
+        "structured"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"f1bfa1ff39479ae2397ea8ada12ea85c3624ac61\",\"validation\":\"surface-check-passed\",\"module\":\"editing_ticket\",\"entry\":\"choose\",\"domains\":{\"Seed\":[0,9]},\"sums\":{},\"resources\":{},\"functions\":{\"choose\":{\"parameters\":[[\"seed\",\"Seed\"]],\"result\":\"Seed\",\"public\":false,\"body\":\"{ return seed; }\",\"calls\":[]}},\"callers\":[\"run\"],\"omitted_functions\":3,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--format",
+        "source"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"f1bfa1ff39479ae2397ea8ada12ea85c3624ac61\",\"validation\":\"surface-check-passed\",\"module\":\"editing_ticket\",\"entry\":\"choose\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module editing_ticket;\\ndomain Seed = 0..9;\\ndomain Code = 0..9;\\ndomain Done = 0..0;\\nresource Ticket using close_ticket;\\nacquire(seed:Seed) -> Result[Ticket,Code];\\nclose_ticket(take owner:Ticket) -> Result[Done,Code];\\nchoose(seed:Seed) -> Seed { return seed; }\\npub run(seed:Seed) -> Result[Seed,Code] {\\n  match acquire(seed) {\\n    Err(e) => { return Err(e); }\\n    Ok(owner) => {\\n      done := close_ticket(owner)?;\\n      return Ok(choose(seed));\\n    }\\n  }\\n}\\n\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--format",
+        "auto"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"f1bfa1ff39479ae2397ea8ada12ea85c3624ac61\",\"validation\":\"surface-check-passed\",\"module\":\"editing_ticket\",\"entry\":\"choose\",\"domains\":{\"Seed\":[0,9]},\"sums\":{},\"resources\":{},\"functions\":{\"choose\":{\"parameters\":[[\"seed\",\"Seed\"]],\"result\":\"Seed\",\"public\":false,\"body\":\"{ return seed; }\",\"calls\":[]}},\"callers\":[\"run\"],\"omitted_functions\":3,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--format",
+        "structured"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"f1bfa1ff39479ae2397ea8ada12ea85c3624ac61\",\"validation\":\"surface-check-passed\",\"module\":\"editing_ticket\",\"entry\":\"choose\",\"domains\":{\"Seed\":[0,9]},\"sums\":{},\"resources\":{},\"functions\":{\"choose\":{\"parameters\":[[\"seed\",\"Seed\"]],\"result\":\"Seed\",\"public\":false,\"body\":\"{ return seed; }\",\"calls\":[]}},\"callers\":[\"run\"],\"omitted_functions\":3,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--format",
+        "source"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"f1bfa1ff39479ae2397ea8ada12ea85c3624ac61\",\"validation\":\"surface-check-passed\",\"module\":\"editing_ticket\",\"entry\":\"choose\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module editing_ticket;\\ndomain Seed = 0..9;\\ndomain Code = 0..9;\\ndomain Done = 0..0;\\nresource Ticket using close_ticket;\\nacquire(seed:Seed) -> Result[Ticket,Code];\\nclose_ticket(take owner:Ticket) -> Result[Done,Code];\\nchoose(seed:Seed) -> Seed { return seed; }\\npub run(seed:Seed) -> Result[Seed,Code] {\\n  match acquire(seed) {\\n    Err(e) => { return Err(e); }\\n    Ok(owner) => {\\n      done := close_ticket(owner)?;\\n      return Ok(choose(seed));\\n    }\\n  }\\n}\\n\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--format",
+        "auto"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"f1bfa1ff39479ae2397ea8ada12ea85c3624ac61\",\"validation\":\"surface-check-passed\",\"module\":\"editing_ticket\",\"entry\":\"choose\",\"domains\":{\"Seed\":[0,9]},\"sums\":{},\"resources\":{},\"functions\":{\"choose\":{\"parameters\":[[\"seed\",\"Seed\"]],\"result\":\"Seed\",\"public\":false,\"body\":\"{ return seed; }\",\"calls\":[]}},\"callers\":[\"run\"],\"omitted_functions\":3,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "default-interpreted",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/editing/provider-snapshot/fixtures/provider.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"f1bfa1ff39479ae2397ea8ada12ea85c3624ac61\",\"validation\":\"surface-check-passed\",\"module\":\"editing_ticket\",\"entry\":\"choose\",\"domains\":{\"Seed\":[0,9]},\"sums\":{},\"resources\":{},\"functions\":{\"choose\":{\"parameters\":[[\"seed\",\"Seed\"]],\"result\":\"Seed\",\"public\":false,\"body\":\"{ return seed; }\",\"calls\":[]}},\"callers\":[\"run\"],\"omitted_functions\":3,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "closed-module-interpreted",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/modules/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"diagnostic\":{\"code\":\"S_SCOPE\",\"message\":\"failure scopes require standalone private resource bindings\",\"line\":15,\"column\":3,\"source\":\"worker.vive\"}}\n"
+    },
+    {
+      "label": "closed-module-compiled",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/modules/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"diagnostic\":{\"code\":\"S_SCOPE\",\"message\":\"failure scopes require standalone private resource bindings\",\"line\":15,\"column\":3,\"source\":\"worker.vive\"}}\n"
+    }
+  ],
+  "scope": "Nine read-only context CLI invocations. Declaration engines agree; module failure scopes remain closed. No Core/provider execution or timing/token claim."
+}

@@ -74,7 +74,7 @@ class FailureScopeLoader(unittest.TestCase):
             self.assertNotEqual(before['revision'],after['revision'])
             self.assertEqual(first,load(path,lib,experimental_failure_scopes=True).api('run'))
 
-    def test_imported_root_public_and_operation_mixes_refuse_at_the_marker(self):
+    def test_imported_visibility_and_public_resource_operation_misuses_refuse(self):
         original=(HERE/'client.vive.in').read_text()
         for defect in ('imported-marker-body','root-marker-with-import','public-resource-marker','mixed-private-operation'):
             with self.subTest(defect=defect),tempfile.TemporaryDirectory() as directory:
@@ -91,7 +91,10 @@ class FailureScopeLoader(unittest.TestCase):
                 else:
                     path.write_text(original+'\nfinish = core.fixture_choice();\n')
                 with self.assertRaises(Diagnostic) as caught:load(path,library())
-                self.assertEqual(caught.exception.code,'S_SCOPE')
+                # Once module admission is available, private public-signature
+                # domains reach the existing module visibility check.
+                expected='S_VISIBILITY' if defect in ('imported-marker-body','root-marker-with-import') else 'S_SCOPE'
+                self.assertEqual(caught.exception.code,expected)
                 self.assertEqual(caught.exception.token.source,'worker.vive' if defect=='imported-marker-body' else path.name)
 
     def test_source_drift_refuses_and_override_is_only_prospective(self):
@@ -116,7 +119,7 @@ class FailureScopeLoader(unittest.TestCase):
             self.assertEqual(context.inspect(path,'run',library=lib),
                 context.inspect(path,'run',library=lib,experimental_failure_scopes=True))
 
-    def test_unused_imported_private_marker_refuses_between_valid_explicit_snapshots(self):
+    def test_unused_imported_private_marker_is_checked_between_explicit_snapshots(self):
         with tempfile.TemporaryDirectory() as directory:
             path=self.write(directory,'module client; import worker as w; pub run()->Bool { return true; }')
             leaf=Path(directory)/'worker.vive';lib=library()
@@ -127,9 +130,8 @@ class FailureScopeLoader(unittest.TestCase):
             marked=(HERE/'client.vive.in').read_text().replace(
                 'module failure_scope_candidate;','module worker;').replace('pub run(','run(')
             leaf.write_text(marked)
-            with self.assertRaises(Diagnostic) as caught:
-                context.inspect(path,'run',library=lib,experimental_failure_scopes=True)
-            self.assertEqual(caught.exception.code,'S_SCOPE')
-            self.assertEqual(caught.exception.token.source,'worker.vive')
+            after=context.inspect(path,'run',library=lib,experimental_failure_scopes=True)
+            self.assertTrue(after['public_admission']);self.assertFalse(after['experimental'])
+            self.assertNotEqual(before['revision'],after['revision'])
             leaf.write_text(ordinary)
             self.assertEqual(before,context.inspect(path,'run',library=lib,experimental_failure_scopes=True))

@@ -147,8 +147,8 @@ class Graph:
             module, marker = markers[0]
             modular = len(self.modules) != 1 or module is not entry or bool(entry.parser.imports)
             public_owner = any(not m.parser.public.isdisjoint(m.parser.resources) for m in self.modules.values())
-            if public_owner or (modular and not self.experimental_module_failure_scopes):
-                fail('S_SCOPE', 'failure scopes require standalone private resource bindings', marker.token)
+            if public_owner:
+                fail('S_SCOPE', 'failure scopes require private resource bindings throughout the module graph', marker.token)
             if any(selects_provider(m) or has_bodies(m) or has_lexical(m) for m in self.modules.values()):
                 fail('S_SCOPE', 'failure scopes cannot mix with private operation units', marker.token)
             if not modular:
@@ -426,11 +426,11 @@ class Graph:
         provider = ModuleLibrary(library, bindings, core_resources) if library is not None else None
         from .failure_scopes import check_parsed, walk
         if any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
-            if not self.experimental_module_failure_scopes:
-                fail('S_SCOPE', 'module failure scopes require their internal gate', entry.parser.token)
             checked = check_parsed(entry.text, provider, parsed,
                 tokens=(token for module in self.modules.values() for token in module.parser.tokens))
-            checked.failure_scope_report['module_scope'] = True
+            checked.failure_scope_report.update(module_scope=True,
+                experimental=self.experimental_module_failure_scopes,
+                public_admission=not self.experimental_module_failure_scopes)
         else:
             checked = Checked(entry.text, parsed=parsed, library=provider)
         checked.resource_core_names = {**core_resources, **checked.resource_core_names}

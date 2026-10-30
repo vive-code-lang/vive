@@ -66,6 +66,12 @@ remain in their library. Supply the library to validate a resource module; an
 invalid module produces no successful partial context. Use ordinary `inspect`
 for a parseable scalar module that needs semantic repair.
 
+With `--core-library`, use `--core-query compiled` to select Core's existing
+declaration executable; omitted or explicit `interpreted` keeps the default.
+Both engines refresh/check the provider before returning context. Failed refresh
+does not reuse old declarations. Engine selection changes neither module
+admission nor the context revision's source-only scope.
+
 The read-only context command uses the standalone editor’s Surface source
 revision. A change to the compiler or an external Core provider leaves that
 revision unchanged.
