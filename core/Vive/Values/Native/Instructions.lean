@@ -311,12 +311,14 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
       | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
       | _ => precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
-  | .byteLoad dst i idx layout =>
+  | .byteLoad dst i idx layout | .octetLoad dst i idx layout =>
     let src := r i
+    let octets := match op with | .octetLoad .. => true | _ => false
+    let address := if octets then "((const uint8_t *)" ++ src ++ ".data + offset)" else src ++ ".data + offset"
     let some short := shortByteRange src layout idx | return go no
-    let guard := if precheckedByte || e.byteFits pc i idx layout.bytes then [] else ["  if (" ++ short ++ ") " ++ go no]
+    let guard := if !octets && (precheckedByte || e.byteFits pc i idx layout.bytes) then [] else ["  if (" ++ short ++ ") " ++ go no]
     return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";"] : List Statement) ++ guard ++
-      (readElement layout (src ++ ".data + offset")).map Statement.text ++ ["  " ++ success (r dst ++ " = value;"), "}"]
+      (readElement layout address).map Statement.text ++ ["  " ++ success (r dst ++ " = value;"), "}"]
   | .byteStore i idx val .u8 =>
     let inside := precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
     let valueFits := e.storedWords.admits pc val .u8
