@@ -1229,6 +1229,21 @@
     },
     {
       "path": "core/bench/typed-slice-loans/lexical/end_exchanges.vive"
+    },
+    {
+      "path": "core/std/slice_chunks_mut.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/binding.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/left.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/right.vive"
+    },
+    {
+      "path": "core/bench/slice-chunks/mutable/pair-binding.vive"
     }
   ],
   "review_reason": "Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions."
