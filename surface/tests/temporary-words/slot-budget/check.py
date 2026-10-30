@@ -31,7 +31,7 @@ def main():
     corpus=json.loads((HERE/'cases.json').read_text());template=(HERE/'program.vive.in').read_text()
     assert template.count('@MATCHES@')==1
     report=dict(status='running',expectation=args.expect,source_revision=pin,core_tools_built_from=built,
-                oracle_freeze='9997d2ba',commands=[],emissions=[],reference_observations=0,native_observations=0)
+                oracle_freeze='9997d2ba',provider_rejections=corpus['provider_rejections'],commands=[],emissions=[],reference_observations=0,native_observations=0)
     def save():(out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     def norm(s):return s.replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
     def run(label,argv,code=0,emission=False):
@@ -53,6 +53,8 @@ def main():
                     for mode in ('normal','temporary'):
                         label=f'{provider.stem}-{sites}-{strategy}-{mode}';directory=out/label;directory.mkdir();target=directory/'emitted.vive'
                         wanted=case['normal_admits'] if mode=='normal' or args.expect=='fixed' else case['regressed_temporary_admits']
+                        refusal=corpus['provider_rejections'].get(provider_name)
+                        if refusal:wanted=False
                         diagnostic=None
                         if mode=='normal':
                             r=run(label+'-emit',[ROOT/'surface/vive','emit-core-export',source,'--core-library',provider,
@@ -68,7 +70,8 @@ def main():
                         row=dict(provider=provider_name,sites=sites,strategy=strategy,mode=mode,admitted=diagnostic is None)
                         assert row['admitted']==wanted,(label,diagnostic,wanted)
                         if diagnostic is not None:
-                            assert diagnostic['code']=='S_LIMIT' and diagnostic['message']=='generated slot budget exceeded'
+                            expected=refusal or dict(code='S_LIMIT',message='generated slot budget exceeded')
+                            assert {k:diagnostic[k] for k in expected}==expected
                             row['diagnostic']=diagnostic;report['emissions'].append(row);save();continue
                         locals_count=len(next(line for line in target.read_text().splitlines() if line.strip().startswith('locals ')).split())-1
                         row['locals']=locals_count
@@ -88,8 +91,8 @@ def main():
                             assert actual==[c['native'] for c in corpus['cases']],(label,actual);report['native_observations']+=len(actual)
                         save()
         assert len(report['emissions'])==32
-        assert report['reference_observations']==(120 if args.expect=='fixed' else 80)
-        assert report['native_observations']==(360 if args.expect=='fixed' else 240)
+        assert report['reference_observations']==(60 if args.expect=='fixed' else 40)
+        assert report['native_observations']==(180 if args.expect=='fixed' else 120)
         report['status']='fixed-qualified' if args.expect=='fixed' else 'regression-reproduced'
         save();print(report['status'],report['reference_observations'],'Reference',report['native_observations'],'native')
     except BaseException:

@@ -1,20 +1,125 @@
 {
-  "schema_version":1,
-  "status":"Frozen regression and literal behavior expectations before repairing ignored-payload allocation",
-  "match":"  match acquire(tag) { Ok(a) => { closed := close_it(a); } Err(_) => {} }",
-  "programs":[
-    {"sites":31,"normal_admits":true,"normal_locals":218,"regressed_temporary_admits":true},
-    {"sites":32,"normal_admits":true,"normal_locals":225,"regressed_temporary_admits":false},
-    {"sites":36,"normal_admits":true,"normal_locals":253,"regressed_temporary_admits":false},
-    {"sites":37,"normal_admits":false,"regressed_temporary_admits":false}
+  "schema_version": 1,
+  "status": "Frozen regression and literal behavior expectations before repairing ignored-payload allocation",
+  "match": "  match acquire(tag) { Ok(a) => { closed := close_it(a); } Err(_) => {} }",
+  "programs": [
+    {
+      "sites": 31,
+      "normal_admits": true,
+      "normal_locals": 218,
+      "regressed_temporary_admits": true
+    },
+    {
+      "sites": 32,
+      "normal_admits": true,
+      "normal_locals": 225,
+      "regressed_temporary_admits": false
+    },
+    {
+      "sites": 36,
+      "normal_admits": true,
+      "normal_locals": 253,
+      "regressed_temporary_admits": false
+    },
+    {
+      "sites": 37,
+      "normal_admits": false,
+      "regressed_temporary_admits": false
+    }
   ],
-  "cases":[
-    {"input":0,"reference":{"status":"ok","result":0},"native":{"inputs":[0],"ok":true,"words":[0],"fault":null}},
-    {"input":1,"reference":{"status":"ok","result":0},"native":{"inputs":[1],"ok":true,"words":[0],"fault":null}},
-    {"input":4,"reference":{"status":"ok","result":0},"native":{"inputs":[4],"ok":true,"words":[0],"fault":null}},
-    {"input":5,"reference":{"status":"err","result":null},"native":{"inputs":[5],"ok":false,"words":[],"fault":null}},
-    {"input":6,"reference":{"status":"err","result":null},"native":{"inputs":[6],"ok":false,"words":[],"fault":null}}
+  "cases": [
+    {
+      "input": 0,
+      "reference": {
+        "status": "ok",
+        "result": 0
+      },
+      "native": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "input": 1,
+      "reference": {
+        "status": "ok",
+        "result": 0
+      },
+      "native": {
+        "inputs": [
+          1
+        ],
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "input": 4,
+      "reference": {
+        "status": "ok",
+        "result": 0
+      },
+      "native": {
+        "inputs": [
+          4
+        ],
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "input": 5,
+      "reference": {
+        "status": "err",
+        "result": null
+      },
+      "native": {
+        "inputs": [
+          5
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "input": 6,
+      "reference": {
+        "status": "err",
+        "result": null
+      },
+      "native": {
+        "inputs": [
+          6
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    }
   ],
-  "providers":["provider.vive","consumed.vive"],
-  "limits":"The pure resource fixture checks admission, calls and scalar results. Physical owner finalization, older owners and retained transitions require the independent resource receivers. Runtime permits invalid provider output only as a modeled trap, including ignored error payloads."
+  "providers": [
+    "provider.vive",
+    "consumed.vive"
+  ],
+  "limits": "The pure resource fixture checks admission, calls and scalar results. Physical owner finalization, older owners and retained transitions require the independent resource receivers. Runtime permits invalid provider output only as a modeled trap, including ignored error payloads.",
+  "provider_rejections": {
+    "consumed.vive": {
+      "code": "S_LIBRARY",
+      "message": "acquire: each input word must remain present on both exits"
+    }
+  },
+  "provider_scope_note": "The first receiver incorrectly expected consumed acquisition inputs to be admitted. Existing S-OWNER admission requires retention; preserve this provider as a refusal control. Literal behavior expectations are unchanged."
 }
