@@ -110,7 +110,7 @@ programs={}
 for name in ('vive','nativeC'):
     exe=bins/name
     notes=run(['readelf','-n',exe]).splitlines()
-    build_id,=(line.split('Build ID:',1)[1].strip() for line in notes if 'Build ID:' in line)
+    build_id=next((line.split('Build ID:',1)[1].strip() for line in notes if 'Build ID:' in line),None)
     programs[name]=dict(path=str(exe),build_id=build_id,bytes=exe.stat().st_size)
 q=dict(source=run(['git','-C',core,'rev-parse','HEAD']).strip(),issuer_checkout=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),issuer_programs=programs,
        rust=version,checked=checked,stock=stock,native=profiles,reference=reference,refusals=refusals)
