@@ -224,16 +224,21 @@ refused:
 end
 
 # Read one byte without exposing the private packing or an unchecked pointer.
-proc utf8_string_find_byte in text:ref<Utf8String> val first:word val count:word val wanted:word val reverse:word at?:word ok = at err =
+proc utf8_string_find_octets in text:ref<Utf8String> val first:word val count:word val wanted:word val second:word val width:word val reverse:word at?:word ok = at err =
   locals encoded:ref<ByteVector>
   ref.field encoded text encoded
-  call byte_vector_find_byte encoded first count wanted reverse at -> done absent
+  call byte_vector_find_octets encoded first count wanted second width reverse at -> done absent
 done:
   drop encoded
   return ok
 absent:
   drop encoded
   return err
+end
+
+proc utf8_string_find_byte in text:ref<Utf8String> val first:word val count:word val wanted:word val reverse:word at?:word ok = at err =
+  call utf8_string_find_octets text first count wanted 0 1 reverse at ?
+  return ok
 end
 
 proc utf8_string_byte in text:ref<Utf8String> index:word value?:word ok = value err =

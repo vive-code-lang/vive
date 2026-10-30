@@ -81,13 +81,23 @@ refused:
   return err
 end
 
-proc utf8_str_find_byte in text:ref<Utf8String> view:Utf8Str@text val wanted:word val reverse:word at?:word ok = at err =
+private proc find_octets in text:ref<Utf8String> view:Utf8Str@text val wanted:word val second:word val width:word val reverse:word at?:word ok = at err =
   locals first:word stop:word start:word count:word
   unpack view first stop
   set start first
   sub count stop first
   pack view first stop
-  call utf8_string_find_byte text start count wanted reverse at ?
+  call utf8_string_find_octets text start count wanted second width reverse at ?
+  return ok
+end
+
+proc utf8_str_find_byte in text:ref<Utf8String> view:Utf8Str@text val wanted:word val reverse:word at?:word ok = at err =
+  call find_octets text view wanted 0 1 reverse at ?
+  return ok
+end
+
+proc utf8_str_find_pair in text:ref<Utf8String> view:Utf8Str@text val first:word val second:word val reverse:word at?:word ok = at err =
+  call find_octets text view first second 2 reverse at ?
   return ok
 end
 

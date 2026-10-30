@@ -12,6 +12,24 @@ theorem reverse_literal_window (size needle pos i : Nat) (fits : pos + needle �
 theorem first_byte_lower_bound (candidate offset earliest : Nat)
     (occurs : earliest ≤ candidate + offset) : earliest - offset ≤ candidate := by omega
 
+/-- The first required pair and the previously known lower bound can both
+    exclude earlier starts. Neither excludes an actual occurrence. -/
+theorem required_pair_lower_bound (candidate offset earliest lower : Nat)
+    (occurs : earliest ≤ candidate + offset) (prior : lower ≤ candidate) :
+    max lower (earliest - offset) ≤ candidate := by omega
+
+/-- Skipping an unmatched leading anchor and seeking the partner byte leave
+    every possible pair available to the packed lane search. -/
+theorem pair_after_failed_anchor (anchor partner candidate : Nat)
+    (failed : anchor < candidate) (needed : partner ≤ candidate + 1) :
+    max (anchor + 1) (partner - 1) ≤ candidate := by omega
+
+/-- Reverse search numbers a pair from its right edge. Its natural start
+    still lies fully inside the window. -/
+theorem reverse_adjacent_pair (size start : Nat) (inside : start + 2 ≤ size) :
+    size - 1 - (start + 1) = size - 2 - start ∧
+      size - 2 - (size - 2 - start) = start := by omega
+
 /-- A right-half mismatch advances to a larger position within the word-sized
     haystack even if the old candidate was the last one that could fit. -/
 theorem critical_mismatch_step (pos size needle cut i : Nat)

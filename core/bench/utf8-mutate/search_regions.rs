@@ -65,6 +65,10 @@ fn data(kind:&str,n:usize,m:usize)->(Vec<u8>,Vec<u8>) {
             needle="é中🙂".as_bytes().to_vec();
             text[n-needle.len()..].copy_from_slice(&needle);
         }
+        "unicode-two"=>{
+            needle="é".as_bytes().to_vec();
+            text[n-needle.len()..].copy_from_slice(&needle);
+        }
         _=>unreachable!(),
     }
     (text,needle)

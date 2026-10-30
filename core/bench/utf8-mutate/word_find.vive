@@ -1,12 +1,18 @@
 import ../../std/word_byte_search.vive
 import window_fixture.vive
 
-private proc search_subwindow in words:slice<word> val logical:word val first:word val size:word val child:word val child_size:word val wanted:word val reverse:word out?:word ok = out err =
-  locals parent:WordByteWindow@words view:WordByteWindow@words
+private proc search_subwindow in words:slice<word> val logical:word val first:word val size:word val child:word val child_size:word val wanted:word val reverse:word val pair:word out?:word ok = out err =
+  locals parent:WordByteWindow@words view:WordByteWindow@words a:word b:word
   call word_byte_window words logical first size parent ?
   call word_byte_window_sub words parent child child_size view else held_parent
   drop parent
+  eq pair 0 -> single adjacent
+single:
   call word_byte_window_find words view wanted reverse out -> done held
+adjacent:
+  shr a wanted 8
+  and b wanted 255
+  call word_byte_window_find_pair words view a b reverse out -> done held
 done:
   drop view
   return ok
@@ -18,11 +24,11 @@ held_parent:
   return err
 end
 
-proc projected_find in raw:bytes logical:word first:word size:word child:word child_size:word wanted:word reverse:word out?:word ok = out err =
+private proc find_raw in raw:bytes logical:word first:word size:word child:word child_size:word wanted:word reverse:word val pair:word out?:word ok = out err =
   locals data:buffer<word> words:slice<word> n:word
   call initialized_words raw data n ?
   slice.open words data 0 n else held_data
-  call search_subwindow words logical first size child child_size wanted reverse out -> done held_words
+  call search_subwindow words logical first size child child_size wanted reverse pair out -> done held_words
 done:
   drop words
   drop data
@@ -32,4 +38,14 @@ held_words:
 held_data:
   drop data
   return err
+end
+
+proc projected_find in raw:bytes logical:word first:word size:word child:word child_size:word wanted:word reverse:word out?:word ok = out err =
+  call find_raw raw logical first size child child_size wanted reverse 0 out ?
+  return ok
+end
+
+proc projected_pair in raw:bytes logical:word first:word size:word child:word child_size:word wanted:word reverse:word out?:word ok = out err =
+  call find_raw raw logical first size child child_size wanted reverse 1 out ?
+  return ok
 end
