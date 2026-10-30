@@ -11,7 +11,7 @@ namespace Vive.Values.AdmissionInstances
 private abbrev Names := List (ProcInstance × String)
 
 
-private def longest : List String → Nat
+private noncomputable def longest : List String → Nat
   | [] => 0
   | name :: names => max name.length (longest names)
 
