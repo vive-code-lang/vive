@@ -1,0 +1,56 @@
+import payload.vive
+
+private proc fold_empty in list:LinkedList<owner> h:word ok = err =
+  locals root:ref<LinkedList<owner>> empty:word
+  ref.local root list
+  call list_is_empty<owner> root empty -> read invalid
+read:
+  drop root
+  mul h h 33
+  add h h empty
+  return ok
+invalid:
+  drop root
+  return err
+end
+
+# Fill from both ends, open holes, reuse them, clear twice, then reuse the arena.
+proc list_clear_history in n:word mode:word result?:word ok = result err =
+  locals list:LinkedList<owner> cap:word half:word end:word i:word back:word h:word
+  add cap n 2
+  call list_init<owner> list cap else refused
+  set h 7
+  call fold_empty list h else discard
+  call list_fill list 0 n mode else discard
+  shr half n 1
+  set i 0
+remove:
+  lt i half else use_holes
+  xor back i mode
+  and back back 1
+  call list_pop_fold list back h else discard
+  add i i 1
+  jump remove
+use_holes:
+  add end n half
+  call list_fill list n end mode else discard
+  call fold_empty list h else discard
+  call list_clear<owner> list else discard
+  call list_clear<owner> list else discard
+  call fold_empty list h else discard
+  add cap end half
+  add cap cap 1
+  call list_fill list end cap mode else discard
+  call fold_empty list h else discard
+  call list_clear<owner> list else discard
+  call fold_empty list h else discard
+  call list_release_empty<owner> list else discard
+  set result h
+  return ok
+discard:
+  call list_clear<owner> list -> release release
+release:
+  drop list
+refused:
+  return err
+end

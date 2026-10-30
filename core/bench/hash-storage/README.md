@@ -40,3 +40,5 @@ The receiving build at `a9944a03` used the compiler source from public `7bbbf84e
 From `core/`, run `python3 bench/hash-storage/check.py --sanitize` and `python3 bench/hash-storage/owners.py --sanitize` for functional and ownership coverage. Run `python3 bench/hash-storage/measure.py --out PRODUCTS` for native, stock, Reference and allocation controls. Add `--cpu ID` for a new elapsed cohort on an isolated physical core.
 
 Run `python3 bench/hash-storage/replay.py` for the archived repeat counts, admissions and timing table.
+
+The shared `map_is_empty` and `set_is_empty` queries are observed after removal, repeated clear and refill while the table remains owned. On `7fcce6efc` with normal compiler `08a315448`, the map and set matched Rust in 1,200 ordinary histories each. The native allocation tests covered 1,360 map and 1,456 set histories separately in release and fatal sanitizer builds. Reference matched 37 map and 50 set histories. The 16 capacity boundaries and the original resource and loan refusal cases still passed for each table.

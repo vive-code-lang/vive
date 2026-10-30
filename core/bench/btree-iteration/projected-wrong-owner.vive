@@ -1,0 +1,13 @@
+import ../../std/btree.vive
+
+proc wrong in first:ref<BTreeMap<word,word>> other:ref<BTreeMap<word,word>> ok = err =
+  locals iter:BTreeProjection<word,word,BTreeKeys>@first key:ref<word>
+  call btree_keys<word,word> first iter ?
+  call btree_keys_next<word,word> other iter key else held
+  drop key
+  drop iter
+  return ok
+held:
+  drop iter
+  return err
+end

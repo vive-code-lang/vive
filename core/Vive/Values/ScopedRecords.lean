@@ -26,6 +26,14 @@ def Ty.anchorView (root : Ty) : Ty := match root with
 
 def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isSome
 
+/-- A private wrapper may hold one position on its own immutable view. -/
+def Record.hasSameRootMember (r : Record) (records : List Record) : Bool :=
+  match r.anchor, r.anchorField, r.fields with
+  | some root, none, [inner] =>
+      r.isPrivate && !r.isResource && r.readableFields.isEmpty && root != .mutbytes &&
+        inner.ty.scopeRoot? records == some root
+  | _, _, _ => false
+
 /-- Field positions in a paired record retain the roles named in its declaration,
     even if their types and the types of their views are equal. -/
 def Record.pairIndices? (r : Record) : Option (Nat × Nat) := do
@@ -86,6 +94,17 @@ def checkSource (held : SlotState) (root : Nat) : Result Unit :=
 @[simp] theorem checkSource_ok : checkSource held root = .ok () ↔ held = .borrowed root := by
   unfold checkSource
   split <;> simp_all
+
+/-- Moving the nested position preserves its exact owner slot. -/
+theorem same_root_transfer (held : SlotState) (inner outer : Nat) :
+    (checkSource held inner = .ok () ∧ checkSource (.borrowed inner) outer = .ok ()) ↔
+      inner = outer ∧ held = .borrowed outer := by
+  simp only [checkSource_ok, SlotState.borrowed.injEq, and_true]
+  constructor
+  · rintro ⟨h, rfl⟩
+    exact ⟨rfl, h⟩
+  · rintro ⟨rfl, h⟩
+    exact ⟨h, rfl⟩
 
 def onExit (root : Nat) (present : Bool) : SlotState :=
   if present then .borrowed root else .vacant

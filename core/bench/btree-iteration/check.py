@@ -42,7 +42,23 @@ def tape(rows):
                    for mode,fork,deny,keys,ops in rows)
 
 
-def grade(core, out):
+def subjects(out, projections):
+    if not projections:
+        return [HERE/"map.vive", HERE/"set.vive"]
+    template = (HERE/"projection.vive.in").read_text()
+    programs = []
+    for entry, group, marker, shift in [("map_trace","keys","BTreeKeys",16), ("set_trace","values","BTreeValues",32)]:
+        source = out/(group+".vive")
+        body = template
+        for key, value in [("ENTRY",entry),("GROUP",group),("MARKER",marker),("SHIFT",str(shift)),
+                           ("WORD_MAP",os.path.relpath(HERE/"word_map.vive",out))]:
+            body = body.replace("@"+key+"@",value)
+        source.write_text(body)
+        programs.append(source)
+    return programs
+
+
+def grade(core, out, projections=False):
     out.mkdir()
     rust = os.environ["RUSTC"]
     version = run([rust, "--version"]).strip()
@@ -51,8 +67,8 @@ def grade(core, out):
     bins = core/".lake/build/bin"
     units = []
     checks = []
-    for kind in ("map", "set"):
-        source = HERE/(kind+".vive")
+    programs = subjects(out, projections)
+    for kind,source in zip(("map","set"), programs, strict=True):
         checks.append(run([bins/"vive","check",source]).strip())
         entry = kind+"_trace"
         unit = out/(entry+".c")
@@ -74,7 +90,8 @@ def grade(core, out):
     rows = ordinary+refused
     data = tape(rows)
     (out/"cases.txt").write_text(data)
-    stock = run([out/"stock"],data).splitlines()
+    oracle_data = tape([(mode+2,fork,deny,keys,plan) for mode,fork,deny,keys,plan in rows]) if projections else data
+    stock = run([out/"stock"],oracle_data).splitlines()
     native = run([out/"release"],data).splitlines()
     fatal = run([out/"fatal"],data).splitlines()
     assert len(rows) == len(stock) == len(native) and native == fatal
@@ -104,22 +121,23 @@ def grade(core, out):
                 reference += 1
             held_cases += int(fork>0 and len(set(plan[fork:]))>=2)
     assert all(denied_clones) and refused_builds
-    ref = run(["lean","--run",HERE/"Reference.lean",HERE/"map.vive",HERE/"set.vive",out/"reference.tsv"]).strip()
+    ref = run(["lean","--run",HERE/"Reference.lean",*programs,out/"reference.tsv"]).strip()
     assert ref == f"{reference} complete ordered iterator frames", ref
+    invalid = HERE/("projected-wrong-owner.vive" if projections else "incompatible-owner.vive")
     negative = {}
-    for route,args in [("check",[bins/"vive","check",HERE/"incompatible-owner.vive"]),
-                       ("reference",[bins/"nativeC","reference",HERE/"incompatible-owner.vive","wrong"]),
-                       ("export",[bins/"nativeC","export",HERE/"incompatible-owner.vive","wrong","invalid_iter"])]:
+    for route,args in [("check",[bins/"vive","check",invalid]),
+                       ("reference",[bins/"nativeC","reference",invalid,"wrong"]),
+                       ("export",[bins/"nativeC","export",invalid,"wrong","invalid_iter"])]:
         z=subprocess.run(args,text=True,capture_output=True)
         diag=(z.stderr or z.stdout).strip()
         assert z.returncode==1 and "different view" in diag, (route,diag)
         negative[route]=diag
     q=dict(source=run(["git","-C",HERE,"rev-parse","HEAD"]).strip(),issuer=run(["git","-C",core,"rev-parse","HEAD"]).strip(),
-           rust=version,checked=checks,ordinary=len(ordinary),forced=len(refused),refused_before_traversal=refused_builds,
+           surfaces=["keys","values"] if projections else ["map","set"],rust=version,checked=checks,ordinary=len(ordinary),forced=len(refused),refused_before_traversal=refused_builds,
            clone_failure_recovered=denied_clones,reference=ref,mixed_postfork_histories=held_cases,wrong_owner=negative)
     (out/"qualification.json").write_text(json.dumps(q,indent=2)+"\n")
     print(json.dumps(q))
 
 
 if __name__=="__main__":
-    grade(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve())
+    grade(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve(),"--projections" in sys.argv[3:])

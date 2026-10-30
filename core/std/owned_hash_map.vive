@@ -47,6 +47,15 @@ proc map_len<K,V> in map:HashMap<K,V> size?:word ok map size err map
   return ok
 end
 
+proc map_is_empty<K,V> in map:ref<HashMap<K,V>> empty?:word ok = empty err =
+  locals cells:ref<slots<HmBucket<K,V>>> count:word
+  ref.field cells map cells
+  slots.len count cells
+  drop cells
+  select.eq empty count 0 1 0
+  return ok
+end
+
 # The map grows before inserting a new key into a three-quarters-full table.
 proc map_capacity_ref<K,V> in map:ref<HashMap<K,V>> count?:word ok = count err =
   locals cells:ref<slots<HmBucket<K,V>>> cap:word spare:word

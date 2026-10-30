@@ -1,0 +1,11 @@
+import ../../std/linked_list.vive
+
+resource ClearDuty payload:owner
+
+proc forbidden in list:LinkedList<ClearDuty> ok list err list
+  call list_clear<ClearDuty> list -> done failed
+done:
+  return ok
+failed:
+  return err
+end

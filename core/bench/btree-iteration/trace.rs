@@ -26,8 +26,8 @@ where I: ExactSizeIterator + DoubleEndedIterator + Clone, F: Fn(I::Item) -> (u64
     }
 }
 
-pub fn trace(is_set: bool, keys: &[u8], plan: &[u8], fork: usize, clone_ok: bool, output: &mut [u8]) {
-    if is_set {
+pub fn trace(mode: u8, keys: &[u8], plan: &[u8], fork: usize, clone_ok: bool, output: &mut [u8]) {
+    if mode == 1 {
         let mut set = std::collections::BTreeSet::new();
         for &key in keys { set.insert(u64::from(key)); }
         replay(set.iter(), plan, fork, clone_ok, output, |&key|(key,0));
@@ -36,6 +36,11 @@ pub fn trace(is_set: bool, keys: &[u8], plan: &[u8], fork: usize, clone_ok: bool
         for &key in keys {
             map.insert(u64::from(key),u64::from(key^90));
         }
-        replay(map.iter(), plan, fork, clone_ok, output, |(&key,&value)|(key,value));
+        match mode {
+            0 => replay(map.iter(), plan, fork, clone_ok, output, |(&key,&value)|(key,value)),
+            2 => replay(map.keys(), plan, fork, clone_ok, output, |&key|(key,0)),
+            3 => replay(map.values(), plan, fork, clone_ok, output, |&value|(0,value)),
+            _ => unreachable!(),
+        }
     }
 }
