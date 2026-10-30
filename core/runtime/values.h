@@ -521,22 +521,19 @@ static inline bool vv_slots_move_within(vv_slots *s, uint64_t first, uint64_t st
 /* The ranges are disjoint and have equal size. Copying fixed-size blocks
    lets the compiler exchange several opaque residents at a time. */
 static inline void vv_swap_byte_blocks(unsigned char *restrict a, unsigned char *restrict b, size_t n) {
-    while (n >= 256) {
-        for (size_t i = 0; i < 256; i += 32) {
-            unsigned char piece[32];
-            memcpy(piece, a + i, sizeof(piece));
-            memcpy(a + i, b + i, sizeof(piece));
-            memcpy(b + i, piece, sizeof(piece));
-        }
-        a += 256;
-        b += 256;
-        n -= 256;
+    unsigned char temp[256];
+    while (n >= sizeof(temp)) {
+        memcpy(temp, a, sizeof(temp));
+        memcpy(a, b, sizeof(temp));
+        memcpy(b, temp, sizeof(temp));
+        a += sizeof(temp);
+        b += sizeof(temp);
+        n -= sizeof(temp);
     }
     if (n) {
-        unsigned char tail[256];
-        memcpy(tail, a, n);
+        memcpy(temp, a, n);
         memcpy(a, b, n);
-        memcpy(b, tail, n);
+        memcpy(b, temp, n);
     }
 }
 
