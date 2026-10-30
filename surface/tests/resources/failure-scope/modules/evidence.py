@@ -12,7 +12,7 @@ FIELDS=('source_files','api','report','mappings')
 
 
 def expand(data):
-    assert data['format']=='module-failure-scope-receipts-v1'
+    assert data['format'] in ('module-failure-scope-receipts-v1','module-failure-scope-normal-receipts-v1')
     result=deepcopy(data);result.pop('format');pools=result.pop('surface_pool')
     for row in result['surface']:
         for field in FIELDS:
@@ -24,9 +24,9 @@ def expand(data):
     return result
 
 
-def archive(report):
-    validate(report)
-    data=deepcopy(report);data['format']='module-failure-scope-receipts-v1'
+def archive(report, *, normal=False):
+    validate(report,normal=normal)
+    data=deepcopy(report);data['format']='module-failure-scope-normal-receipts-v1' if normal else 'module-failure-scope-receipts-v1'
     data['surface_pool']={field:[] for field in FIELDS}
     for row in data['surface']:
         for field in FIELDS:
@@ -43,17 +43,17 @@ def archive(report):
     return data
 
 
-def validate(record):
+def validate(record, *, normal=False):
     if 'format' in record:record=expand(record)
     assert record['status']=='passed' and record['source_dirty'] is False
-    assert record['public_admission'] is False
-    assert record['qualification_route']=='internal-module-failure-scopes-v1'
+    assert record['public_admission'] is normal
+    assert record['qualification_route']==('normal-module-failure-scopes-v1' if normal else 'internal-module-failure-scopes-v1')
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
     assert record['source_revision']==record['core_tools_built_from']
     commands=standalone.receipts(record)
     for name,row in commands.items():
         assert 'outcome' not in row
-        if name.startswith('public-'):
+        if name.startswith('public-') and not normal:
             assert row['exit_code']==2 and not row['stdout']
             assert json.loads(row['stderr'])['diagnostic']['code']=='S_SCOPE'
         else:assert row['exit_code']==0 and not row['stderr']
@@ -101,17 +101,25 @@ def validate(record):
         assert row['source_files']=={'entry.vive':fixtures.ENTRY,'worker.vive':fixtures.worker(policy),
             'mirror.vive':fixtures.worker('keep' if policy=='replace' else 'replace','mirror')}
         assert row['report']['module_scope'] and row['report']['ordinary_custody_rechecked']
-        assert row['report']['experimental'] and not row['report']['public_admission']
+        assert row['report']['experimental'] is not normal and row['report']['public_admission'] is normal
         assert row['report']['marked_owners']==4
         assert any(m.get('source')=='worker.vive' for m in row['mappings'])
         for mapping in row['mappings']:
             lines=row['source_files'][mapping['source']].splitlines()
             assert 0<mapping['line']<=len(lines) and 0<mapping['column']<=len(lines[mapping['line']-1])
+        if normal:
+            directory=row['path'].removesuffix('/surface/entry.vive')
+            label=directory.rsplit('/',1)[-1]+'-normal-emit'
+            assert commands[label]['argv'][1]=='emit-core-export'
+            assert commands[label]['argv'][-2:]==['--output',directory+'/emitted.vive']
 
 
-def validate_controls(record):
+def validate_controls(record, *, normal=False):
     contract=json.loads((HERE/'cases.json').read_text())['admitted_mutation_controls']
     assert record['status']=='passed' and record['source_dirty'] is False
+    if normal:
+        assert record['public_admission'] is True
+        assert record['qualification_route']=='normal-module-policy-controls-v1'
     for key in ('source_revision','core_tools_built_from'):assert re.fullmatch('[0-9a-f]{40}',record[key])
     receipts=standalone.receipts(record)
     assert all(c['exit_code']==0 and not c['stderr'] for c in receipts.values())
@@ -129,6 +137,7 @@ def validate_controls(record):
         assert row['intended_observations']==observed(intended)
         assert all(a!=b for a,b in zip(row['observations'],row['intended_observations']))
         prefix=intended+'-as-'+authored+'-'+kind
+        if normal:assert receipts[prefix+'-normal-emit']['argv'][1]=='emit-core-export'
         assert receipts[prefix+'-admit']['argv'][1]=='check'
         if kind=='native':
             assert mode in native.MODES
@@ -144,3 +153,43 @@ def validate_controls(record):
     assert seen=={(m['intended'],m['authored'],kind,mode) for m in contract['policies']
         for kind,modes in [('native',native.MODES),('reference',['scripted'])] for mode in modes}
     for kind in totals:assert totals[kind]==record[kind+'_observations']==contract['expected_'+kind+'_observations']
+
+
+def validate_edit_runtime(record):
+    case=json.loads((HERE/'public-cases.json').read_text())['root_edit']
+    assert record['status']=='passed' and record['source_dirty'] is False
+    for key in ('source_revision','core_tools_built_from'):assert re.fullmatch('[0-9a-f]{40}',record[key])
+    receipts=standalone.receipts(record)
+    assert all(c['exit_code']==0 and not c['stderr'] for c in receipts.values())
+    seen=set();totals={'native':0,'reference':0}
+    for row in record['runs']:
+        policy,strategy,kind,stage,mode=(row[k] for k in ('policy','strategy','receiver','stage','mode'))
+        assert row['observations']==[case[kind+'_'+stage]]
+        key=(policy,strategy,kind,stage,mode);assert key not in seen;seen.add(key)
+        label='-'.join((policy,strategy,kind,stage))
+        assert receipts[label+'-emit']['argv'][1]=='emit-core-export'
+        assert receipts[label+'-admit']['argv'][1]=='check'
+        if kind=='native':
+            assert mode in native.MODES
+            assert receipts[label+'-'+mode+'-build']['argv'][:2+len(native.MODES[mode])]==[
+                'clang-18','-std=c11',*native.MODES[mode]]
+            observed=[native.decode(line) for line in receipts[label+'-'+mode+'-run']['stdout'].splitlines()]
+        else:
+            assert kind=='reference' and mode=='scripted'
+            observed=[reference.decode_reference(line) for line in receipts[label+'-run']['stdout'].splitlines()]
+        assert observed==row['observations'];totals[kind]+=len(observed)
+    assert seen=={(p,s,k,t,m) for p in ('replace','keep') for s in ('inline','shared')
+        for t in ('before','after') for k,modes in [('native',native.MODES),('reference',['scripted'])] for m in modes}
+    edits=set()
+    for row in record['edits']:
+        key=(row['policy'],row['strategy'],row['receiver']);assert key not in edits;edits.add(key)
+        label='-'.join((*key,'after'))
+        assert row['one_root_body_only']
+        assert row['inspection']==json.loads(receipts[label+'-inspect']['stdout'])
+        assert row['application']==json.loads(receipts[label+'-apply']['stdout'])
+        assert row['inspection']['validation']=='surface-check-passed'
+        assert row['application']['status']=='applied'
+        assert row['inspection']['core_admission']==row['application']['core_admission']=='not-run'
+        assert row['inspection']['revision']!=row['application']['revision']
+    assert edits=={(p,s,k) for p in ('replace','keep') for s in ('inline','shared') for k in totals}
+    for k in totals:assert totals[k]==record[k+'_observations']==case['execution_counts'][k]

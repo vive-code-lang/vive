@@ -1,0 +1,3088 @@
+{
+  "status": "passed",
+  "source_revision": "78b3d99316bd0252ef415e1d3ea58600b7c90d13",
+  "core_tools_built_from": "70cee17c1b98a5556c3dd24e11d88e973946de5f",
+  "source_dirty": false,
+  "route": "actual normal CLI inspect/apply/export, admitted Core, scripted Reference and native",
+  "scope": "One frozen root-body edit across both policies and emitters. Physical and scripted observations are distinct; no general native proof, async cleanup or token claim.",
+  "commands": [
+    {
+      "label": "replace-inline-native-before-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/replace-inline-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-inline-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/replace-inline-native/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-inline-native-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/replace-inline-native/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "label": "replace-inline-native-before-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/replace-inline-native/before.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/replace-inline-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 29913
+    },
+    {
+      "label": "replace-inline-native-before-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-inline-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-inline-native/before-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-inline-native-before-O0-run",
+      "argv": [
+        "$RUNS/replace-inline-native/before-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "replace-inline-native-before-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-inline-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-inline-native/before-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-inline-native-before-O2-run",
+      "argv": [
+        "$RUNS/replace-inline-native/before-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "replace-inline-native-before-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-inline-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-inline-native/before-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-inline-native-before-sanitized-run",
+      "argv": [
+        "$RUNS/replace-inline-native/before-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "replace-inline-native-after-inspect",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/replace-inline-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-inline-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"entry\":\"run\",\"revision\":\"51bbdd55212bec8e103e4e90bc8914f9deadf5ec\",\"body\":\"{\\n  return w.run(a,b,x,y,flow);\\n}\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"13c0c6153c136cb1fdaba8c784b22a65e4d647a8\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}\n"
+    },
+    {
+      "label": "replace-inline-native-after-apply",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/replace-inline-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-inline-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--expect",
+        "51bbdd55212bec8e103e4e90bc8914f9deadf5ec",
+        "--body-file",
+        "$RUNS/replace-inline-native/body.txt"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"applied\",\"revision\":\"a3623927df4c1ef3813d332d4a289a8c293fb07a\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"13c0c6153c136cb1fdaba8c784b22a65e4d647a8\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}\n"
+    },
+    {
+      "label": "replace-inline-native-after-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/replace-inline-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-inline-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/replace-inline-native/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-inline-native-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/replace-inline-native/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "label": "replace-inline-native-after-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/replace-inline-native/after.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/replace-inline-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 30427
+    },
+    {
+      "label": "replace-inline-native-after-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-inline-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-inline-native/after-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-inline-native-after-O0-run",
+      "argv": [
+        "$RUNS/replace-inline-native/after-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 0 0 0 0 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "replace-inline-native-after-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-inline-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-inline-native/after-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-inline-native-after-O2-run",
+      "argv": [
+        "$RUNS/replace-inline-native/after-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 0 0 0 0 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "replace-inline-native-after-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-inline-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-inline-native/after-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-inline-native-after-sanitized-run",
+      "argv": [
+        "$RUNS/replace-inline-native/after-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 0 0 0 0 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "replace-inline-reference-before-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/replace-inline-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-inline-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/replace-inline-reference/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-inline-reference-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/replace-inline-reference/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 19 typed procedures\n"
+    },
+    {
+      "label": "replace-inline-reference-before-run",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/replace-inline-reference/before.vive",
+        "surface_export"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 none\n"
+    },
+    {
+      "label": "replace-inline-reference-after-inspect",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/replace-inline-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-inline-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"entry\":\"run\",\"revision\":\"e6c7f6664461c8177026a9740f9f606933007de1\",\"body\":\"{\\n  return w.run(a,b,x,y,flow);\\n}\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"174c50e8e95b77bb7c1a94557559f7a60a1f0c24\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}\n"
+    },
+    {
+      "label": "replace-inline-reference-after-apply",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/replace-inline-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-inline-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--expect",
+        "e6c7f6664461c8177026a9740f9f606933007de1",
+        "--body-file",
+        "$RUNS/replace-inline-reference/body.txt"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"applied\",\"revision\":\"1e2b3f8aef5d97b3ed56074e87f8c24da66ce17a\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"174c50e8e95b77bb7c1a94557559f7a60a1f0c24\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}\n"
+    },
+    {
+      "label": "replace-inline-reference-after-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/replace-inline-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-inline-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/replace-inline-reference/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-inline-reference-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/replace-inline-reference/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 19 typed procedures\n"
+    },
+    {
+      "label": "replace-inline-reference-after-run",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/replace-inline-reference/after.vive",
+        "surface_export"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 none\n"
+    },
+    {
+      "label": "replace-shared-native-before-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/replace-shared-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-shared-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/replace-shared-native/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-shared-native-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/replace-shared-native/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 21 typed procedures\n"
+    },
+    {
+      "label": "replace-shared-native-before-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/replace-shared-native/before.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/replace-shared-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 30224
+    },
+    {
+      "label": "replace-shared-native-before-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-shared-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-shared-native/before-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-shared-native-before-O0-run",
+      "argv": [
+        "$RUNS/replace-shared-native/before-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "replace-shared-native-before-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-shared-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-shared-native/before-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-shared-native-before-O2-run",
+      "argv": [
+        "$RUNS/replace-shared-native/before-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "replace-shared-native-before-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-shared-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-shared-native/before-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-shared-native-before-sanitized-run",
+      "argv": [
+        "$RUNS/replace-shared-native/before-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "replace-shared-native-after-inspect",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/replace-shared-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-shared-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"entry\":\"run\",\"revision\":\"f3c10d2e32c74be9eec77a46cf56c77eb4c9d0b1\",\"body\":\"{\\n  return w.run(a,b,x,y,flow);\\n}\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"4aab60dba61993c96b9e1af81c4d73c3e95705c1\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}\n"
+    },
+    {
+      "label": "replace-shared-native-after-apply",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/replace-shared-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-shared-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--expect",
+        "f3c10d2e32c74be9eec77a46cf56c77eb4c9d0b1",
+        "--body-file",
+        "$RUNS/replace-shared-native/body.txt"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"applied\",\"revision\":\"0a5a10a6827d8fdee3b84a9c39e3cf26ffa9d46c\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"4aab60dba61993c96b9e1af81c4d73c3e95705c1\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}\n"
+    },
+    {
+      "label": "replace-shared-native-after-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/replace-shared-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-shared-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/replace-shared-native/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-shared-native-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/replace-shared-native/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 21 typed procedures\n"
+    },
+    {
+      "label": "replace-shared-native-after-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/replace-shared-native/after.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/replace-shared-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 30704
+    },
+    {
+      "label": "replace-shared-native-after-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-shared-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-shared-native/after-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-shared-native-after-O0-run",
+      "argv": [
+        "$RUNS/replace-shared-native/after-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 0 0 0 0 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "replace-shared-native-after-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-shared-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-shared-native/after-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-shared-native-after-O2-run",
+      "argv": [
+        "$RUNS/replace-shared-native/after-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 0 0 0 0 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "replace-shared-native-after-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/replace-shared-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/replace-shared-native/after-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-shared-native-after-sanitized-run",
+      "argv": [
+        "$RUNS/replace-shared-native/after-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 0 0 0 0 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "replace-shared-reference-before-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/replace-shared-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-shared-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/replace-shared-reference/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-shared-reference-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/replace-shared-reference/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "label": "replace-shared-reference-before-run",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/replace-shared-reference/before.vive",
+        "surface_export"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 none\n"
+    },
+    {
+      "label": "replace-shared-reference-after-inspect",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/replace-shared-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-shared-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"entry\":\"run\",\"revision\":\"a9f77f719cf90ce13758e35781676c3951c3608d\",\"body\":\"{\\n  return w.run(a,b,x,y,flow);\\n}\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"0a0637e4ea5b86f9153437c3a8de174a63c94db0\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}\n"
+    },
+    {
+      "label": "replace-shared-reference-after-apply",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/replace-shared-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-shared-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--expect",
+        "a9f77f719cf90ce13758e35781676c3951c3608d",
+        "--body-file",
+        "$RUNS/replace-shared-reference/body.txt"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"applied\",\"revision\":\"57efdb6a8e25cad81ea29bf142091a3f7e841ce2\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"0a0637e4ea5b86f9153437c3a8de174a63c94db0\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}\n"
+    },
+    {
+      "label": "replace-shared-reference-after-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/replace-shared-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/replace-shared-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/replace-shared-reference/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "replace-shared-reference-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/replace-shared-reference/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "label": "replace-shared-reference-after-run",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/replace-shared-reference/after.vive",
+        "surface_export"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 none\n"
+    },
+    {
+      "label": "keep-inline-native-before-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/keep-inline-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-inline-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/keep-inline-native/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-inline-native-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/keep-inline-native/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "label": "keep-inline-native-before-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/keep-inline-native/before.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/keep-inline-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 29513
+    },
+    {
+      "label": "keep-inline-native-before-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-inline-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-inline-native/before-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-inline-native-before-O0-run",
+      "argv": [
+        "$RUNS/keep-inline-native/before-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "keep-inline-native-before-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-inline-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-inline-native/before-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-inline-native-before-O2-run",
+      "argv": [
+        "$RUNS/keep-inline-native/before-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "keep-inline-native-before-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-inline-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-inline-native/before-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-inline-native-before-sanitized-run",
+      "argv": [
+        "$RUNS/keep-inline-native/before-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "keep-inline-native-after-inspect",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/keep-inline-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-inline-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"entry\":\"run\",\"revision\":\"0112f74a85b9a5acb3a6d07254df517af9daab07\",\"body\":\"{\\n  return w.run(a,b,x,y,flow);\\n}\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"05a39f2ceeafe716964c907e9a5a722c1fe551bb\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}\n"
+    },
+    {
+      "label": "keep-inline-native-after-apply",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/keep-inline-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-inline-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--expect",
+        "0112f74a85b9a5acb3a6d07254df517af9daab07",
+        "--body-file",
+        "$RUNS/keep-inline-native/body.txt"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"applied\",\"revision\":\"4e8277bb5b77cd0da5bbc14714ffcd7c9c21ceb4\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"05a39f2ceeafe716964c907e9a5a722c1fe551bb\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}\n"
+    },
+    {
+      "label": "keep-inline-native-after-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/keep-inline-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-inline-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/keep-inline-native/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-inline-native-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/keep-inline-native/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "label": "keep-inline-native-after-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/keep-inline-native/after.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/keep-inline-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 30027
+    },
+    {
+      "label": "keep-inline-native-after-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-inline-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-inline-native/after-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-inline-native-after-O0-run",
+      "argv": [
+        "$RUNS/keep-inline-native/after-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 0 0 0 0 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "keep-inline-native-after-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-inline-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-inline-native/after-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-inline-native-after-O2-run",
+      "argv": [
+        "$RUNS/keep-inline-native/after-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 0 0 0 0 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "keep-inline-native-after-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-inline-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-inline-native/after-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-inline-native-after-sanitized-run",
+      "argv": [
+        "$RUNS/keep-inline-native/after-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 0 0 0 0 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "keep-inline-reference-before-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/keep-inline-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-inline-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/keep-inline-reference/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-inline-reference-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/keep-inline-reference/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 19 typed procedures\n"
+    },
+    {
+      "label": "keep-inline-reference-before-run",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/keep-inline-reference/before.vive",
+        "surface_export"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 none\n"
+    },
+    {
+      "label": "keep-inline-reference-after-inspect",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/keep-inline-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-inline-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"entry\":\"run\",\"revision\":\"91304ca0390b5900d34a5544db342371c25a42d4\",\"body\":\"{\\n  return w.run(a,b,x,y,flow);\\n}\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"a0622f4996637dbbae8ce6abccd1880b1a24472e\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}\n"
+    },
+    {
+      "label": "keep-inline-reference-after-apply",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/keep-inline-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-inline-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--expect",
+        "91304ca0390b5900d34a5544db342371c25a42d4",
+        "--body-file",
+        "$RUNS/keep-inline-reference/body.txt"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"applied\",\"revision\":\"d766f35c1bd8fcb8e83c82f74eae16f86f1d9f83\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"a0622f4996637dbbae8ce6abccd1880b1a24472e\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}\n"
+    },
+    {
+      "label": "keep-inline-reference-after-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/keep-inline-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-inline-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/keep-inline-reference/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-inline-reference-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/keep-inline-reference/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 19 typed procedures\n"
+    },
+    {
+      "label": "keep-inline-reference-after-run",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/keep-inline-reference/after.vive",
+        "surface_export"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 none\n"
+    },
+    {
+      "label": "keep-shared-native-before-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/keep-shared-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-shared-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/keep-shared-native/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-shared-native-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/keep-shared-native/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 21 typed procedures\n"
+    },
+    {
+      "label": "keep-shared-native-before-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/keep-shared-native/before.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/keep-shared-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 29824
+    },
+    {
+      "label": "keep-shared-native-before-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-shared-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-shared-native/before-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-shared-native-before-O0-run",
+      "argv": [
+        "$RUNS/keep-shared-native/before-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "keep-shared-native-before-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-shared-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-shared-native/before-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-shared-native-before-O2-run",
+      "argv": [
+        "$RUNS/keep-shared-native/before-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "keep-shared-native-before-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-shared-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-shared-native/before-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-shared-native-before-sanitized-run",
+      "argv": [
+        "$RUNS/keep-shared-native/before-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "keep-shared-native-after-inspect",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/keep-shared-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-shared-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"entry\":\"run\",\"revision\":\"ea67d9a7a874dd5ceaa04b5381a84b6617051148\",\"body\":\"{\\n  return w.run(a,b,x,y,flow);\\n}\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"c483125f4c23d7bed5a937408fd824c5617bc35e\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}\n"
+    },
+    {
+      "label": "keep-shared-native-after-apply",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/keep-shared-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-shared-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--expect",
+        "ea67d9a7a874dd5ceaa04b5381a84b6617051148",
+        "--body-file",
+        "$RUNS/keep-shared-native/body.txt"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"applied\",\"revision\":\"601657230335dd39ead932df95db61deec148737\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"c483125f4c23d7bed5a937408fd824c5617bc35e\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}\n"
+    },
+    {
+      "label": "keep-shared-native-after-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/keep-shared-native/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-shared-native/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/keep-shared-native/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-shared-native-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/keep-shared-native/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 21 typed procedures\n"
+    },
+    {
+      "label": "keep-shared-native-after-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/keep-shared-native/after.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/keep-shared-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 30304
+    },
+    {
+      "label": "keep-shared-native-after-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-shared-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-shared-native/after-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-shared-native-after-O0-run",
+      "argv": [
+        "$RUNS/keep-shared-native/after-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 0 0 0 0 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "keep-shared-native-after-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-shared-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-shared-native/after-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-shared-native-after-O2-run",
+      "argv": [
+        "$RUNS/keep-shared-native/after-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 0 0 0 0 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "keep-shared-native-after-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice",
+        "-I",
+        "$RUNS/keep-shared-native",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/host.c",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/provider.c",
+        "-o",
+        "$RUNS/keep-shared-native/after-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-shared-native-after-sanitized-run",
+      "argv": [
+        "$RUNS/keep-shared-native/after-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 0 0 0 0 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 -1 0 0 0\n"
+    },
+    {
+      "label": "keep-shared-reference-before-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/keep-shared-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-shared-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/keep-shared-reference/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-shared-reference-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/keep-shared-reference/before.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "label": "keep-shared-reference-before-run",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/keep-shared-reference/before.vive",
+        "surface_export"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 0 65546 2 0 open:1:ok,open:2:ok,release:2:11:ok,release:1:255:ok\n",
+      "stdin": "0 1 255 11 0 none\n"
+    },
+    {
+      "label": "keep-shared-reference-after-inspect",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/keep-shared-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-shared-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"entry\":\"run\",\"revision\":\"4fa93d7ff0433c53914d1840186f3827e8d9dbf5\",\"body\":\"{\\n  return w.run(a,b,x,y,flow);\\n}\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"67f2913503762853df276afeffc381ca34287a58\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}\n"
+    },
+    {
+      "label": "keep-shared-reference-after-apply",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/keep-shared-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-shared-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--expect",
+        "4fa93d7ff0433c53914d1840186f3827e8d9dbf5",
+        "--body-file",
+        "$RUNS/keep-shared-reference/body.txt"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"applied\",\"revision\":\"67efbd42c4cb504e2600e4ef629d99dcb5dd2b00\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"67f2913503762853df276afeffc381ca34287a58\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}\n"
+    },
+    {
+      "label": "keep-shared-reference-after-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/keep-shared-reference/surface/entry.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/keep-shared-reference/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/keep-shared-reference/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "keep-shared-reference-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/keep-shared-reference/after.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "label": "keep-shared-reference-after-run",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/resources/stored-choice/lossless/Trace.lean",
+        "$RUNS/keep-shared-reference/after.vive",
+        "surface_export"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "1 1 0 0 0 -\n",
+      "stdin": "0 1 255 11 0 none\n"
+    }
+  ],
+  "edits": [
+    {
+      "policy": "replace",
+      "strategy": "inline",
+      "receiver": "native",
+      "inspection": {
+        "entry": "run",
+        "revision": "51bbdd55212bec8e103e4e90bc8914f9deadf5ec",
+        "body": "{\n  return w.run(a,b,x,y,flow);\n}",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "13c0c6153c136cb1fdaba8c784b22a65e4d647a8",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "validation": "surface-check-passed"
+      },
+      "application": {
+        "status": "applied",
+        "revision": "a3623927df4c1ef3813d332d4a289a8c293fb07a",
+        "validation": "surface-check-passed",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "13c0c6153c136cb1fdaba8c784b22a65e4d647a8",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "durability": "fsync-completed"
+      },
+      "one_root_body_only": true
+    },
+    {
+      "policy": "replace",
+      "strategy": "inline",
+      "receiver": "reference",
+      "inspection": {
+        "entry": "run",
+        "revision": "e6c7f6664461c8177026a9740f9f606933007de1",
+        "body": "{\n  return w.run(a,b,x,y,flow);\n}",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "174c50e8e95b77bb7c1a94557559f7a60a1f0c24",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "validation": "surface-check-passed"
+      },
+      "application": {
+        "status": "applied",
+        "revision": "1e2b3f8aef5d97b3ed56074e87f8c24da66ce17a",
+        "validation": "surface-check-passed",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "174c50e8e95b77bb7c1a94557559f7a60a1f0c24",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "durability": "fsync-completed"
+      },
+      "one_root_body_only": true
+    },
+    {
+      "policy": "replace",
+      "strategy": "shared",
+      "receiver": "native",
+      "inspection": {
+        "entry": "run",
+        "revision": "f3c10d2e32c74be9eec77a46cf56c77eb4c9d0b1",
+        "body": "{\n  return w.run(a,b,x,y,flow);\n}",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "4aab60dba61993c96b9e1af81c4d73c3e95705c1",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "validation": "surface-check-passed"
+      },
+      "application": {
+        "status": "applied",
+        "revision": "0a5a10a6827d8fdee3b84a9c39e3cf26ffa9d46c",
+        "validation": "surface-check-passed",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "4aab60dba61993c96b9e1af81c4d73c3e95705c1",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "durability": "fsync-completed"
+      },
+      "one_root_body_only": true
+    },
+    {
+      "policy": "replace",
+      "strategy": "shared",
+      "receiver": "reference",
+      "inspection": {
+        "entry": "run",
+        "revision": "a9f77f719cf90ce13758e35781676c3951c3608d",
+        "body": "{\n  return w.run(a,b,x,y,flow);\n}",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "0a0637e4ea5b86f9153437c3a8de174a63c94db0",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "validation": "surface-check-passed"
+      },
+      "application": {
+        "status": "applied",
+        "revision": "57efdb6a8e25cad81ea29bf142091a3f7e841ce2",
+        "validation": "surface-check-passed",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "0a0637e4ea5b86f9153437c3a8de174a63c94db0",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "durability": "fsync-completed"
+      },
+      "one_root_body_only": true
+    },
+    {
+      "policy": "keep",
+      "strategy": "inline",
+      "receiver": "native",
+      "inspection": {
+        "entry": "run",
+        "revision": "0112f74a85b9a5acb3a6d07254df517af9daab07",
+        "body": "{\n  return w.run(a,b,x,y,flow);\n}",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "05a39f2ceeafe716964c907e9a5a722c1fe551bb",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "validation": "surface-check-passed"
+      },
+      "application": {
+        "status": "applied",
+        "revision": "4e8277bb5b77cd0da5bbc14714ffcd7c9c21ceb4",
+        "validation": "surface-check-passed",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "05a39f2ceeafe716964c907e9a5a722c1fe551bb",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "durability": "fsync-completed"
+      },
+      "one_root_body_only": true
+    },
+    {
+      "policy": "keep",
+      "strategy": "inline",
+      "receiver": "reference",
+      "inspection": {
+        "entry": "run",
+        "revision": "91304ca0390b5900d34a5544db342371c25a42d4",
+        "body": "{\n  return w.run(a,b,x,y,flow);\n}",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "a0622f4996637dbbae8ce6abccd1880b1a24472e",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "validation": "surface-check-passed"
+      },
+      "application": {
+        "status": "applied",
+        "revision": "d766f35c1bd8fcb8e83c82f74eae16f86f1d9f83",
+        "validation": "surface-check-passed",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "a0622f4996637dbbae8ce6abccd1880b1a24472e",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "durability": "fsync-completed"
+      },
+      "one_root_body_only": true
+    },
+    {
+      "policy": "keep",
+      "strategy": "shared",
+      "receiver": "native",
+      "inspection": {
+        "entry": "run",
+        "revision": "ea67d9a7a874dd5ceaa04b5381a84b6617051148",
+        "body": "{\n  return w.run(a,b,x,y,flow);\n}",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "c483125f4c23d7bed5a937408fd824c5617bc35e",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "validation": "surface-check-passed"
+      },
+      "application": {
+        "status": "applied",
+        "revision": "601657230335dd39ead932df95db61deec148737",
+        "validation": "surface-check-passed",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "c483125f4c23d7bed5a937408fd824c5617bc35e",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "durability": "fsync-completed"
+      },
+      "one_root_body_only": true
+    },
+    {
+      "policy": "keep",
+      "strategy": "shared",
+      "receiver": "reference",
+      "inspection": {
+        "entry": "run",
+        "revision": "4fa93d7ff0433c53914d1840186f3827e8d9dbf5",
+        "body": "{\n  return w.run(a,b,x,y,flow);\n}",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "67f2913503762853df276afeffc381ca34287a58",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "validation": "surface-check-passed"
+      },
+      "application": {
+        "status": "applied",
+        "revision": "67efbd42c4cb504e2600e4ef629d99dcb5dd2b00",
+        "validation": "surface-check-passed",
+        "profile": "scalar-0",
+        "experiment": "provider-bound-edit-v1",
+        "revision_scope": "surface-source-graph-and-core-provider-closure",
+        "provider_revision": "67f2913503762853df276afeffc381ca34287a58",
+        "core_admission": "not-run",
+        "boundaries": {
+          "public_editor": "unchanged",
+          "source": "one root body only",
+          "provider": "checked source declarations; no provider operation executed",
+          "unbound": "compiler, foreign implementations, tests and intent",
+          "publication": "single-file replace; noncooperating writers may race final checks"
+        },
+        "durability": "fsync-completed"
+      },
+      "one_root_body_only": true
+    }
+  ],
+  "runs": [
+    {
+      "policy": "replace",
+      "strategy": "inline",
+      "receiver": "native",
+      "stage": "before",
+      "mode": "O0",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "inline",
+      "receiver": "native",
+      "stage": "before",
+      "mode": "O2",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "inline",
+      "receiver": "native",
+      "stage": "before",
+      "mode": "sanitized",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "inline",
+      "receiver": "native",
+      "stage": "after",
+      "mode": "O0",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "inline",
+      "receiver": "native",
+      "stage": "after",
+      "mode": "O2",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "inline",
+      "receiver": "native",
+      "stage": "after",
+      "mode": "sanitized",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "inline",
+      "receiver": "reference",
+      "stage": "before",
+      "mode": "scripted",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_attempts": 2,
+          "held_bytes": 0,
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "inline",
+      "receiver": "reference",
+      "stage": "after",
+      "mode": "scripted",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_attempts": 0,
+          "held_bytes": 0,
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "shared",
+      "receiver": "native",
+      "stage": "before",
+      "mode": "O0",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "shared",
+      "receiver": "native",
+      "stage": "before",
+      "mode": "O2",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "shared",
+      "receiver": "native",
+      "stage": "before",
+      "mode": "sanitized",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "shared",
+      "receiver": "native",
+      "stage": "after",
+      "mode": "O0",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "shared",
+      "receiver": "native",
+      "stage": "after",
+      "mode": "O2",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "shared",
+      "receiver": "native",
+      "stage": "after",
+      "mode": "sanitized",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "shared",
+      "receiver": "reference",
+      "stage": "before",
+      "mode": "scripted",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_attempts": 2,
+          "held_bytes": 0,
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "replace",
+      "strategy": "shared",
+      "receiver": "reference",
+      "stage": "after",
+      "mode": "scripted",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_attempts": 0,
+          "held_bytes": 0,
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "inline",
+      "receiver": "native",
+      "stage": "before",
+      "mode": "O0",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "inline",
+      "receiver": "native",
+      "stage": "before",
+      "mode": "O2",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "inline",
+      "receiver": "native",
+      "stage": "before",
+      "mode": "sanitized",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "inline",
+      "receiver": "native",
+      "stage": "after",
+      "mode": "O0",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "inline",
+      "receiver": "native",
+      "stage": "after",
+      "mode": "O2",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "inline",
+      "receiver": "native",
+      "stage": "after",
+      "mode": "sanitized",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "inline",
+      "receiver": "reference",
+      "stage": "before",
+      "mode": "scripted",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_attempts": 2,
+          "held_bytes": 0,
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "inline",
+      "receiver": "reference",
+      "stage": "after",
+      "mode": "scripted",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_attempts": 0,
+          "held_bytes": 0,
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "shared",
+      "receiver": "native",
+      "stage": "before",
+      "mode": "O0",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "shared",
+      "receiver": "native",
+      "stage": "before",
+      "mode": "O2",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "shared",
+      "receiver": "native",
+      "stage": "before",
+      "mode": "sanitized",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_and_io": [
+            2,
+            2,
+            8,
+            16,
+            3,
+            3,
+            231,
+            2,
+            2
+          ],
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "shared",
+      "receiver": "native",
+      "stage": "after",
+      "mode": "O0",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "shared",
+      "receiver": "native",
+      "stage": "after",
+      "mode": "O2",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "shared",
+      "receiver": "native",
+      "stage": "after",
+      "mode": "sanitized",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_and_io": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "shared",
+      "receiver": "reference",
+      "stage": "before",
+      "mode": "scripted",
+      "observations": [
+        {
+          "kind": "ok",
+          "payload": 65546,
+          "allocation_attempts": 2,
+          "held_bytes": 0,
+          "events": [
+            "open:1:ok",
+            "open:2:ok",
+            "release:2:11:ok",
+            "release:1:255:ok"
+          ]
+        }
+      ]
+    },
+    {
+      "policy": "keep",
+      "strategy": "shared",
+      "receiver": "reference",
+      "stage": "after",
+      "mode": "scripted",
+      "observations": [
+        {
+          "kind": "err",
+          "payload": 0,
+          "allocation_attempts": 0,
+          "held_bytes": 0,
+          "events": []
+        }
+      ]
+    }
+  ],
+  "native_observations": 24,
+  "reference_observations": 8
+}

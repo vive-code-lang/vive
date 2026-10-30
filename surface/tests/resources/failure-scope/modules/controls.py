@@ -23,6 +23,7 @@ def main():
     p.add_argument('--artifacts',required=True,type=Path)
     p.add_argument('--lake',required=True,type=Path)
     p.add_argument('--core-tools-built-from',required=True)
+    p.add_argument('--normal',action='store_true',help='emit the admitted mutation through the actual normal command')
     args=p.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute();tools=CORE/'.lake/build/bin'
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
@@ -34,7 +35,8 @@ def main():
     policies,_=scopes.corpus()
     data=dict(status='running',source_revision=pin,core_tools_built_from=built,source_dirty=False,
         scope='Two admitted wrong policies, compared with both independent literal expectations. Finite mutation strength, not public admission or native proof.',
-        commands=[],runs=[],native_observations=0,reference_observations=0)
+        commands=[],runs=[],native_observations=0,reference_observations=0,public_admission=args.normal,
+        qualification_route='normal-module-policy-controls-v1' if args.normal else 'internal-module-policy-controls-v1')
     def save():
         path=out/'report.tmp';path.write_text(json.dumps(data,indent=2)+'\n');path.replace(out/'report.json')
     def norm(s):return str(s).replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
@@ -49,9 +51,14 @@ def main():
     def emit(directory,authored,provider):
         interface=json.loads(run(directory.name+'-query',[tools/'declarations',provider]))
         module=directory/'surface';module.mkdir();entry=fixtures.write(module,authored)
-        checked=load(entry,CoreLibrary(provider,interface,directory),experimental_module_failure_scopes=True)
+        checked=load(entry,CoreLibrary(provider,interface,directory),experimental_module_failure_scopes=not args.normal)
         text,mapping=emit_shared(checked,'run');assert mapping
-        path=directory/'emitted.vive';path.write_text(text)
+        path=directory/'emitted.vive'
+        if args.normal:
+            run(directory.name+'-normal-emit',[ROOT/'surface/vive','emit-core-export',entry,'--entry','run',
+                '--core-library',provider,'--core-query','compiled','--lake',lake,'--calls','shared','--output',path])
+            assert path.read_text()==text
+        else:path.write_text(text)
         run(directory.name+'-admit',[tools/'vive','check',path])
         return path
     def record(intended,authored,kind,mode,rows,actual):

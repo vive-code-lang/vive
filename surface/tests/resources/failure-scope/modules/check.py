@@ -27,6 +27,7 @@ def main():
     p.add_argument('--lake',type=Path,required=True)
     p.add_argument('--core-tools-built-from',required=True)
     p.add_argument('--artifacts',type=Path,required=True)
+    p.add_argument('--normal',action='store_true',help='qualify actual normal CLI emission instead of the internal gate')
     args=p.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     assert pin==subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
@@ -37,7 +38,8 @@ def main():
     frozen=json.loads((HERE/'cases.json').read_text())
     assert {k:len(v) for k,v in policies.items()}==frozen['histories']
     report=dict(status='running',source_revision=pin,core_tools_built_from=pin,source_dirty=False,
-        qualification_route='internal-module-failure-scopes-v1',public_admission=False,
+        qualification_route='normal-module-failure-scopes-v1' if args.normal else 'internal-module-failure-scopes-v1',
+        public_admission=args.normal,
         commands=[],runs=[],surface=[],native_observations=0,reference_observations=0,
         scope='Finite private-module loader/emitter qualification, with actual Core/native paths and scripted Reference leaves. No public module admission, provider equivalence, async cleanup, native proof or token gate.',
         oracle_freezes=dict(original='5372a473',keep='cdf7bb2c',malformed='ca73fe1b',modules='3640551e'))
@@ -68,12 +70,17 @@ def main():
             return path,'observe'
         module_dir=directory/'surface';module_dir.mkdir()
         entry=fixtures.write(module_dir,policy)
-        checked=load(entry,CoreLibrary(provider,interface,directory),experimental_module_failure_scopes=True)
+        checked=load(entry,CoreLibrary(provider,interface,directory),experimental_module_failure_scopes=not args.normal)
         assert checked.failure_scope_report['ordinary_custody_rechecked']
-        assert not checked.failure_scope_report['public_admission']
+        assert checked.failure_scope_report['public_admission'] is args.normal
         text,mapping=(Emitter(checked).program_export('run') if strategy=='inline' else emit_shared(checked,'run'))
         assert any(row.get('source')=='worker.vive' for row in mapping)
-        path=directory/'emitted.vive';path.write_text(text)
+        path=directory/'emitted.vive'
+        if args.normal:
+            run(directory.name+'-normal-emit',[ROOT/'surface/vive','emit-core-export',entry,'--entry','run',
+                '--core-library',provider,'--core-query','compiled','--lake',lake,'--calls',strategy,'--output',path])
+            assert path.read_text()==text, 'normal command differs from the checked emitter'
+        else:path.write_text(text)
         report['surface'].append(dict(path=norm(entry),policy=policy,strategy=strategy,
             source_files=checked.module_graph.source_files(),api=checked.api('run'),
             report=checked.failure_scope_report,mappings=mapping));save()
@@ -94,8 +101,12 @@ def main():
             probe_dir=out/('public-'+policy);probe_dir.mkdir();entry=fixtures.write(probe_dir,policy)
             for command in ('check','api'):
                 reply=run('public-'+policy+'-'+command,[ROOT/'surface/vive',command,entry,
-                    '--core-library',providers['original'][0],'--core-query','compiled','--lake',lake],expected=2)
-                assert reply['diagnostic']['code']=='S_SCOPE'
+                    '--core-library',providers['original'][0],'--core-query','compiled','--lake',lake],expected=0 if args.normal else 2)
+                if args.normal:
+                    reply=json.loads(reply)
+                    if command=='check':assert reply['status']=='checked' and reply['core_admission']=='not-run'
+                    else:assert set(reply['functions'])=={'run','mirrored'}
+                else:assert reply['diagnostic']['code']=='S_SCOPE'
             for strategy in ('inline','shared','core'):
                 subject=policy+'-'+strategy
                 groups=defaultdict(list)
