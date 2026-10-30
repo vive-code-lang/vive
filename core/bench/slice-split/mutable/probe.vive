@@ -1,0 +1,217 @@
+import ../../../std/slice_split_mut.vive
+
+record PredicateTrace history:buffer<word> calls:word mask:word fail:word stateful:word
+record VisitTrace history:buffer<word> calls:word fail:word
+
+private proc mark in state:PredicateTrace item:ref<word> yes?:word ok = yes err =
+  locals tape:buffer<word> calls:word mask:word fail:word stateful:word value:word saved:word shift:word
+  unpack state tape calls mask fail stateful
+  ref.word value item
+  set saved value
+  buffer.put tape saved else refused
+  add calls calls 1
+  eq calls fail -> refused choose
+choose:
+  sub shift value 1
+  eq stateful 0 -> answer alternate
+alternate:
+  add shift shift calls
+answer:
+  and shift shift 7
+  shr yes mask shift
+  and yes yes 1
+  pack state tape calls mask fail stateful
+  return ok
+refused:
+  pack state tape calls mask fail stateful
+  return err
+end
+bind split_mut_separator<PredicateTrace,word> mark
+
+private proc edit in part:mutslice<word> state:VisitTrace ok = err =
+  locals tape:buffer<word> calls:word fail:word n:word saved:word i:word value:word
+  unpack state tape calls fail
+  add calls calls 1
+  slice.len n part
+  set saved n
+  buffer.put tape saved else refused
+  set i 0
+loop:
+  lt i n else done
+  set value 0
+  slice.exchange part i value else refused
+  set saved value
+  buffer.put tape saved else restore
+  add value value calls
+  slice.exchange part i value else refused
+  drop value
+  eq calls fail -> refused advance
+advance:
+  add i i 1
+  jump loop
+done:
+  eq calls fail -> refused success
+restore:
+  slice.exchange part i value else refused
+refused:
+  pack state tape calls fail
+  return err
+success:
+  pack state tape calls fail
+  return ok
+end
+bind visit_mut_chunk<VisitTrace,word> edit
+
+private proc event in out:mutbytes i:word status:word ok = err =
+  locals at:word
+  add at i 3
+  shl at at 3
+  bytes.write out at u64le status ?
+  return ok
+end
+
+private proc both_ends in out:mutbytes data:buffer<word> policy:PredicateTrace visitor:VisitTrace kind:word pattern:word steps:word ok = err =
+  locals iter:SliceSplitMut<PredicateTrace,word,MutableSplitEnds> i:word bit:word
+  eq kind 0 -> forward other
+other:
+  eq kind 1 -> reverse inclusive
+forward:
+  call slice_split_mut data policy iter -> begin failed
+reverse:
+  call slice_rsplit_mut data policy iter -> begin failed
+inclusive:
+  call slice_split_inclusive_mut data policy iter -> begin failed
+begin:
+  set i 0
+loop:
+  lt i steps else close
+  and bit pattern 1
+  shr pattern pattern 1
+  eq bit 0 -> front back
+front:
+  call slice_split_mut_next iter visitor -> yes no
+back:
+  call slice_split_mut_next_back iter visitor -> yes no
+yes:
+  call event out i 1 else release
+  jump advance
+no:
+  call event out i 0 else release
+advance:
+  add i i 1
+  jump loop
+close:
+  call slice_split_mut_close iter data policy else close
+  return ok
+release:
+  call slice_split_mut_close iter data policy else release
+failed:
+  return err
+end
+
+private proc bounded in out:mutbytes data:buffer<word> policy:PredicateTrace visitor:VisitTrace kind:word limit:word steps:word ok = err =
+  locals iter:SliceSplitMut<PredicateTrace,word,MutableSplitLimit> i:word
+  eq kind 3 -> forward reverse
+forward:
+  call slice_splitn_mut data policy limit iter -> begin failed
+reverse:
+  call slice_rsplitn_mut data policy limit iter -> begin failed
+begin:
+  set i 0
+loop:
+  lt i steps else close
+  call slice_split_mut_next iter visitor -> yes no
+yes:
+  call event out i 1 else release
+  jump advance
+no:
+  call event out i 0 else release
+advance:
+  add i i 1
+  jump loop
+close:
+  call slice_split_mut_close iter data policy else close
+  return ok
+release:
+  call slice_split_mut_close iter data policy else release
+failed:
+  return err
+end
+
+private proc emit_buffer in out:mutbytes data:buffer<word> start:word ok out start err out start
+  locals i:word at:word value:word
+next:
+  buffer.take data value else done
+  buffer.len i data
+  add at start i
+  shl at at 3
+  bytes.write out at u64le value else failed
+  drop value
+  jump next
+done:
+  drop data
+  return ok
+failed:
+  drop data
+  return err
+end
+
+proc split_history in out:mutbytes n:word mask:word kind:word limit:word pattern:word steps:word pred_fail:word visit_fail:word stateful:word result?:word ok = result err =
+  locals data:buffer<word> probes:buffer<word> visits:buffer<word> pred:PredicateTrace visitor:VisitTrace i:word value:word pred_cap:word visit_cap:word calls:word m:word f:word toggle:word entries:word trigger:word base:word count:word
+  buffer.init data n ?
+  add pred_cap steps 1
+  mul pred_cap pred_cap n
+  buffer.init probes pred_cap else data_only
+  add visit_cap n 1
+  mul visit_cap visit_cap steps
+  buffer.init visits visit_cap else probes_only
+  set i 0
+fill:
+  lt i n else start
+  add value i 1
+  buffer.put data value else buffers
+  add i i 1
+  jump fill
+start:
+  set calls 0
+  set m mask
+  set f pred_fail
+  set toggle stateful
+  pack pred probes calls m f toggle
+  set entries 0
+  set trigger visit_fail
+  pack visitor visits entries trigger
+  lt kind 3 -> both some
+both:
+  call both_ends out data pred visitor kind pattern steps -> finish finish
+some:
+  call bounded out data pred visitor kind limit steps -> finish finish
+finish:
+  unpack pred probes calls m f toggle
+  unpack visitor visits entries trigger
+  bytes.write out 0 u64le calls else buffers
+  bytes.write out 8 u64le entries else buffers
+  buffer.len count visits
+  bytes.write out 16 u64le count else buffers
+  add base steps 3
+  call emit_buffer out data base else remaining
+  add base base n
+  call emit_buffer out probes base else visit_only
+  add base base pred_cap
+  call emit_buffer out visits base else failed
+  add result entries calls
+  return ok
+buffers:
+  drop visits
+probes_only:
+  drop probes
+data_only:
+  drop data
+  return err
+remaining:
+  drop probes
+visit_only:
+  drop visits
+failed:
+  return err
+end

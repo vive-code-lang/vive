@@ -113,11 +113,16 @@ private proc visit_tail<P,T> in prefix:mutslice<T> tail:mutslice<T> size:word st
   return ok
 end
 
+proc slice_visit_mut_range<P,T> in data:buffer<T> val start:word val size:word state:P ok = err =
+  split.call visit_tail<P,T> data start size state ?
+  return ok
+end
+
 private proc visit_next_chunk<P,T> in iter:SliceChunksMut<T> back:word state:P ok = err =
   locals data:buffer<T> bounds:ChunkBounds start:word size:word
   unpack iter data bounds
   call next_chunk bounds back start size else refused
-  split.call visit_tail<P,T> data start size state else refused
+  call slice_visit_mut_range<P,T> data start size state else refused
   pack iter data bounds
   return ok
 refused:
@@ -201,6 +206,6 @@ proc slice_chunks_exact_mut_remainder<P,T> in iter:SliceChunksExactMut<T> state:
   unpack iter chunks start size
   unpack chunks data bounds
   drop bounds
-  split.call visit_tail<P,T> data start size state ?
+  call slice_visit_mut_range<P,T> data start size state ?
   return ok
 end
