@@ -35,6 +35,15 @@ def cases():
             if i==len(text) or text[i]&192!=128:
                 put(text,(0,len(text)),text,(i,len(text)),True)
                 put(text,(i,len(text)),text,(i,i),True)
+    # The first and second byte alignments of each short-pattern width are
+    # distinct, including under a nonzero parent offset and in reverse.
+    patterns=[bytes(range(65,65+width)) for width in range(3,10)]
+    patterns.extend(x.encode() for x in ['éa','🙂','é中','é🙂','aé🙂','🙂🙂'])
+    for pattern in patterns:
+        for body in (pattern+b'!'+pattern, b'x'+pattern+b'?'+pattern+b'y',
+                     b'q'+pattern[:-1]+b'Z'+pattern+b'q'):
+            text=b'__'+body+b'_'
+            put(text,(2,2+len(body)),b'!'+pattern+b'.',(1,1+len(pattern)))
     for text in [b'\x80',b'\xc2','aé中'.encode(),b'abc']:
         for lo,hi in product([0,1,2,len(text),len(text)+1],repeat=2):
             put(text,(lo,hi),text,(0,len(text)),True)

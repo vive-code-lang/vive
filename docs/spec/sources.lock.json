@@ -1538,6 +1538,9 @@
     },
     {
       "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ShortPattern.lean"
     }
   ],
   "review_reason": "Reviewed the seven literal UTF-8 split iterators, exact two-input loans, haystack-only remainders and three exercised conformance fixtures on current scalar-view and ambient-f32 source. Preserve every one of the 505 predecessor source rows, all 20 contract objects, existing 180 fixtures and both compiler/native trust boundaries. The seven source entries and three fixtures give 512 sources and 183 fixtures; Surface provider lowering remains pending. Original normal6f7 execution and instruction records retain their issuer."
