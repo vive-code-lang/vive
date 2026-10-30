@@ -117,27 +117,6 @@ done:
   return ok
 end
 
-private proc search_one in text:ref<Utf8String> view:Utf8Str@text val size:word val reverse:word val wanted:word result?:word ok = result err =
-  locals i:word at:word value:word
-  set i 0
-next:
-  lt i size else absent
-  sub at size 1
-  sub at at i
-  select.eq at reverse 0 i at
-  call utf8_str_byte text view at value ?
-  eq value wanted -> found advance
-advance:
-  drop value
-  add i i 1
-  jump next
-found:
-  set result at
-  return ok
-absent:
-  return err
-end
-
 private proc literal_search in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val reverse:word result?:word ok = result err =
   locals size:word n:word last:word tail:word pos:word cut:word shift:word saved:word memory:word bits:word bit:word i:word at:word a:word b:word step:word equal:word
   call utf8_str_len text view size ?
@@ -151,7 +130,7 @@ nonempty:
   eq n 1 -> single prepare
 single:
   call utf8_str_byte pattern needle 0 a ?
-  call search_one text view size reverse a result ?
+  call utf8_str_find_byte text view a reverse result ?
   return ok
 prepare:
   sub last size n
