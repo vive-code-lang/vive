@@ -32,3 +32,59 @@ proc rawenc_data_streams in count:word accepted?:word ok = accepted err =
   select.eq accepted count 1 1 0
   return ok
 end
+
+# AV1 requests a temporal delimiter on every stream. H.26x only asks for
+# MP4-to-Annex-B when a first packet of at least five bytes lacks a start code.
+proc rawenc_filter in packet:bytes obu:word install?:word ok = install err =
+  locals n:word code:word
+  eq obu 0 else filter
+  bytes.len n packet
+  lt n 5 -> passthrough prefix
+prefix:
+  bytes.read code packet 0 u32be ?
+  eq code 1 -> passthrough short_code
+short_code:
+  shr code code 8
+  eq code 1 -> passthrough filter
+filter:
+  set install 1
+  return ok
+passthrough:
+  set install 0
+  return ok
+end
+
+# The pinned ADX callback ignores individual seek/patch returns. AVIO updates
+# its own position and latched I/O error at the ordinary libavformat boundary.
+private foreign trusted nounwind proc seek c vive_rawenc_avio_seek in io:word at:word ok = err =
+private foreign trusted nounwind proc wb32 c vive_rawenc_avio_wb32 in io:word value:word ok = err =
+
+proc rawenc_adx_trailer in io:word seekable:word size:word channels:word patched?:word ok = patched err =
+  locals count:word negative:word spare:word at:word
+  eq seekable 0 -> skip delta
+delta:
+  sub count size 36
+  shr negative count 63
+  eq negative 0 -> samples magnitude
+magnitude:
+  sub count 0 count
+samples:
+  divmod count spare count channels ?
+  divmod count spare count 18 ?
+  shl count count 5
+  eq negative 0 -> fits signed
+signed:
+  sub count 0 count
+fits:
+  lt 0xffffffff count -> skip patch
+patch:
+  set at 12
+  call seek io at ?
+  call wb32 io count ?
+  call seek io size ?
+  set patched 1
+  return ok
+skip:
+  set patched 0
+  return ok
+end

@@ -21,7 +21,7 @@
  enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
 --- a/libavformat/rawenc.c
 +++ b/libavformat/rawenc.c
-@@ -29,4 +29,19 @@
+@@ -29,4 +29,20 @@
  #include "mux.h"
  
 +#define RAW_SINGLE_DEFAULT (FF_OFMT_FLAG_MAX_ONE_OF_EACH | FF_OFMT_FLAG_ONLY_DEFAULT_CODECS)
@@ -38,16 +38,17 @@
 +    .p.audio_codec = (audio), .p.video_codec = (video), .p.subtitle_codec = AV_CODEC_ID_NONE, \
 +    .p.flags = AVFMT_NOTIMESTAMPS, .flags_internal = (streams)
 +#endif
++
 +#if !CONFIG_LIBVIVE_RAWENC
  int ff_raw_write_packet(AVFormatContext *s, AVPacket *pkt)
  {
-@@ -34,4 +49,5 @@
+@@ -34,4 +50,5 @@
      return 0;
  }
 +#endif
  
  /* Note: Do not forget to add new entries to the Makefile as well. */
-@@ -39,15 +55,7 @@
+@@ -39,15 +56,7 @@
  #if CONFIG_AC3_MUXER
  const FFOutputFormat ff_ac3_muxer = {
 -    .p.name            = "ac3",
@@ -66,7 +67,16 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -74,15 +82,8 @@
+@@ -55,4 +64,5 @@
+ #if CONFIG_ADX_MUXER
+ 
++#if !CONFIG_LIBVIVE_RAWENC
+ static int adx_write_trailer(AVFormatContext *s)
+ {
+@@ -72,17 +82,11 @@
+     return 0;
+ }
++#endif
  
  const FFOutputFormat ff_adx_muxer = {
 -    .p.name            = "adx",
@@ -84,7 +94,7 @@
 -    .p.flags           = AVFMT_NOTIMESTAMPS,
  };
  #endif
-@@ -90,14 +91,7 @@
+@@ -90,14 +94,7 @@
  #if CONFIG_APTX_MUXER
  const FFOutputFormat ff_aptx_muxer = {
 -    .p.name            = "aptx",
@@ -102,7 +112,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -105,14 +99,7 @@
+@@ -105,14 +102,7 @@
  #if CONFIG_APTX_HD_MUXER
  const FFOutputFormat ff_aptx_hd_muxer = {
 -    .p.name            = "aptx_hd",
@@ -120,7 +130,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -120,14 +107,7 @@
+@@ -120,14 +110,7 @@
  #if CONFIG_AVS2_MUXER
  const FFOutputFormat ff_avs2_muxer = {
 -    .p.name            = "avs2",
@@ -138,7 +148,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -135,14 +115,7 @@
+@@ -135,14 +118,7 @@
  #if CONFIG_AVS3_MUXER
  const FFOutputFormat ff_avs3_muxer = {
 -    .p.name            = "avs3",
@@ -156,7 +166,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -151,14 +124,7 @@
+@@ -151,14 +127,7 @@
  #if CONFIG_CAVSVIDEO_MUXER
  const FFOutputFormat ff_cavsvideo_muxer = {
 -    .p.name            = "cavsvideo",
@@ -174,7 +184,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -166,13 +132,7 @@
+@@ -166,13 +135,7 @@
  #if CONFIG_CODEC2RAW_MUXER
  const FFOutputFormat ff_codec2raw_muxer = {
 -    .p.name            = "codec2raw",
@@ -191,13 +201,13 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -180,4 +140,5 @@
+@@ -180,4 +143,5 @@
  
  #if CONFIG_DATA_MUXER
 +#if !CONFIG_LIBVIVE_RAWENC
  static av_cold int force_one_stream(AVFormatContext *s)
  {
-@@ -188,11 +149,11 @@
+@@ -188,11 +152,11 @@
      return 0;
  }
 +#endif
@@ -212,7 +222,7 @@
 +    RAW_MUXER_FIELDS(data, AV_CODEC_ID_NONE, AV_CODEC_ID_NONE, 0),
  };
  #endif
-@@ -200,14 +161,7 @@
+@@ -200,14 +164,7 @@
  #if CONFIG_DFPWM_MUXER
  const FFOutputFormat ff_dfpwm_muxer = {
 -    .p.name            = "dfpwm",
@@ -230,7 +240,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -215,14 +169,7 @@
+@@ -215,14 +172,7 @@
  #if CONFIG_DIRAC_MUXER
  const FFOutputFormat ff_dirac_muxer = {
 -    .p.name            = "dirac",
@@ -248,7 +258,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -230,14 +177,7 @@
+@@ -230,14 +180,7 @@
  #if CONFIG_DNXHD_MUXER
  const FFOutputFormat ff_dnxhd_muxer = {
 -    .p.name            = "dnxhd",
@@ -266,7 +276,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -245,15 +185,7 @@
+@@ -245,15 +188,7 @@
  #if CONFIG_DTS_MUXER
  const FFOutputFormat ff_dts_muxer = {
 -    .p.name            = "dts",
@@ -285,7 +295,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -261,15 +193,7 @@
+@@ -261,15 +196,7 @@
  #if CONFIG_EAC3_MUXER
  const FFOutputFormat ff_eac3_muxer = {
 -    .p.name            = "eac3",
@@ -304,7 +314,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -277,15 +201,7 @@
+@@ -277,15 +204,7 @@
  #if CONFIG_G722_MUXER
  const FFOutputFormat ff_g722_muxer = {
 -    .p.name            = "g722",
@@ -323,7 +333,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -293,15 +209,7 @@
+@@ -293,15 +212,7 @@
  #if CONFIG_G723_1_MUXER
  const FFOutputFormat ff_g723_1_muxer = {
 -    .p.name            = "g723_1",
@@ -342,7 +352,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -309,13 +217,7 @@
+@@ -309,13 +220,7 @@
  #if CONFIG_G726_MUXER
  const FFOutputFormat ff_g726_muxer = {
 -    .p.name            = "g726",
@@ -359,7 +369,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -323,13 +225,7 @@
+@@ -323,13 +228,7 @@
  #if CONFIG_G726LE_MUXER
  const FFOutputFormat ff_g726le_muxer = {
 -    .p.name            = "g726le",
@@ -376,7 +386,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -337,15 +233,7 @@
+@@ -337,15 +236,7 @@
  #if CONFIG_GSM_MUXER
  const FFOutputFormat ff_gsm_muxer = {
 -    .p.name            = "gsm",
@@ -395,7 +405,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -353,15 +241,7 @@
+@@ -353,15 +244,7 @@
  #if CONFIG_H261_MUXER
  const FFOutputFormat ff_h261_muxer = {
 -    .p.name            = "h261",
@@ -414,7 +424,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -369,15 +249,7 @@
+@@ -369,15 +252,7 @@
  #if CONFIG_H263_MUXER
  const FFOutputFormat ff_h263_muxer = {
 -    .p.name            = "h263",
@@ -433,7 +443,18 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -394,15 +266,8 @@
+@@ -387,22 +262,19 @@
+                                 const AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_RAWENC
++    return rawenc_bitstream(st, pkt, false, "h264_mp4toannexb", NULL);
++#else
+     if (pkt->size >= 5 && AV_RB32(pkt->data) != 0x0000001 &&
+                           AV_RB24(pkt->data) != 0x000001)
+         return ff_stream_add_bitstream_filter(st, "h264_mp4toannexb", NULL);
+     return 1;
++#endif
+ }
  
  const FFOutputFormat ff_h264_muxer = {
 -    .p.name            = "h264",
@@ -451,7 +472,18 @@
 -    .p.flags           = AVFMT_NOTIMESTAMPS,
  };
  #endif
-@@ -419,15 +284,8 @@
+@@ -412,22 +284,19 @@
+                                 const AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_RAWENC
++    return rawenc_bitstream(st, pkt, false, "vvc_mp4toannexb", NULL);
++#else
+     if (pkt->size >= 5 && AV_RB32(pkt->data) != 0x0000001 &&
+                           AV_RB24(pkt->data) != 0x000001)
+         return ff_stream_add_bitstream_filter(st, "vvc_mp4toannexb", NULL);
+     return 1;
++#endif
+ }
  
  const FFOutputFormat ff_vvc_muxer = {
 -    .p.name            = "vvc",
@@ -469,7 +501,18 @@
 -    .p.flags           = AVFMT_NOTIMESTAMPS,
  };
  #endif
-@@ -444,15 +302,8 @@
+@@ -437,22 +306,19 @@
+                                 const AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_RAWENC
++    return rawenc_bitstream(st, pkt, false, "hevc_mp4toannexb", NULL);
++#else
+     if (pkt->size >= 5 && AV_RB32(pkt->data) != 0x0000001 &&
+                           AV_RB24(pkt->data) != 0x000001)
+         return ff_stream_add_bitstream_filter(st, "hevc_mp4toannexb", NULL);
+     return 1;
++#endif
+ }
  
  const FFOutputFormat ff_hevc_muxer = {
 -    .p.name            = "hevc",
@@ -487,7 +530,7 @@
 -    .p.flags           = AVFMT_NOTIMESTAMPS,
  };
  #endif
-@@ -460,14 +311,7 @@
+@@ -460,14 +326,7 @@
  #if CONFIG_EVC_MUXER
  const FFOutputFormat ff_evc_muxer = {
 -    .p.name            = "evc",
@@ -505,7 +548,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -475,14 +319,7 @@
+@@ -475,14 +334,7 @@
  #if CONFIG_M4V_MUXER
  const FFOutputFormat ff_m4v_muxer = {
 -    .p.name            = "m4v",
@@ -523,7 +566,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -490,15 +327,7 @@
+@@ -490,15 +342,7 @@
  #if CONFIG_MJPEG_MUXER
  const FFOutputFormat ff_mjpeg_muxer = {
 -    .p.name            = "mjpeg",
@@ -542,7 +585,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -506,14 +335,7 @@
+@@ -506,14 +350,7 @@
  #if CONFIG_MLP_MUXER
  const FFOutputFormat ff_mlp_muxer = {
 -    .p.name            = "mlp",
@@ -560,7 +603,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -521,15 +343,7 @@
+@@ -521,15 +358,7 @@
  #if CONFIG_MP2_MUXER
  const FFOutputFormat ff_mp2_muxer = {
 -    .p.name            = "mp2",
@@ -579,7 +622,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -537,15 +351,7 @@
+@@ -537,15 +366,7 @@
  #if CONFIG_MPEG1VIDEO_MUXER
  const FFOutputFormat ff_mpeg1video_muxer = {
 -    .p.name            = "mpeg1video",
@@ -598,7 +641,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -553,14 +359,7 @@
+@@ -553,14 +374,7 @@
  #if CONFIG_MPEG2VIDEO_MUXER
  const FFOutputFormat ff_mpeg2video_muxer = {
 -    .p.name            = "mpeg2video",
@@ -616,7 +659,15 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -574,15 +373,8 @@
+@@ -570,19 +384,16 @@
+                                const AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_RAWENC
++    return rawenc_bitstream(st, pkt, true, "av1_metadata", "td=insert");
++#else
+     return ff_stream_add_bitstream_filter(st, "av1_metadata", "td=insert");
++#endif
+ }
  
  const FFOutputFormat ff_obu_muxer = {
 -    .p.name            = "obu",
@@ -634,7 +685,7 @@
 -    .p.flags           = AVFMT_NOTIMESTAMPS,
  };
  #endif
-@@ -590,12 +382,7 @@
+@@ -590,12 +401,7 @@
  #if CONFIG_RAWVIDEO_MUXER
  const FFOutputFormat ff_rawvideo_muxer = {
 -    .p.name            = "rawvideo",
@@ -650,7 +701,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -603,15 +390,7 @@
+@@ -603,15 +409,7 @@
  #if CONFIG_SBC_MUXER
  const FFOutputFormat ff_sbc_muxer = {
 -    .p.name            = "sbc",
@@ -669,7 +720,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -619,14 +398,7 @@
+@@ -619,14 +417,7 @@
  #if CONFIG_TRUEHD_MUXER
  const FFOutputFormat ff_truehd_muxer = {
 -    .p.name            = "truehd",
@@ -687,7 +738,7 @@
 +    .write_packet      = ff_raw_write_packet,
  };
  #endif
-@@ -634,14 +406,7 @@
+@@ -634,14 +425,7 @@
  #if CONFIG_VC1_MUXER
  const FFOutputFormat ff_vc1_muxer = {
 -    .p.name            = "vc1",

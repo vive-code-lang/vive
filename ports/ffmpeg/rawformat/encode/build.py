@@ -29,7 +29,8 @@ def library(out, core, cc, source=None, registration=None):
     for name in ("vive_rawenc.h", "rawenc_vive.h"):
         shutil.copyfile(HERE / name, out / name)
     module = (source or HERE / "write.vive").resolve()
-    names = ("rawenc_packet", "rawenc_write_range", "rawenc_data_streams")
+    names = ("rawenc_packet", "rawenc_write_range", "rawenc_data_streams",
+             "rawenc_filter", "rawenc_adx_trailer")
     exports = [arg for name in names for arg in (name, "vive_" + name)]
     native = core / ".lake/build/bin/nativeC"
     write_fields(out / "vive_raw_fields.h", native, registration or HERE / "registration.vive")
