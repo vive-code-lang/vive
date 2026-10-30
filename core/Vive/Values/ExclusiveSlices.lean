@@ -235,8 +235,8 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
 
 /-- Only freshly generated workers may link across their source modules.
     The caller receives the ordinary source scope separately. -/
-def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope) := do
-  unless p.procs.any (fun d => d.args.any (fun a => (element? a.ty).isSome)) do return (p,[],none)
+def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope × List String) := do
+  unless p.procs.any (fun d => d.args.any (fun a => (element? a.ty).isSome)) do return (p,[],none,[])
   let scope ← ProcedureScope.bind p.procs
   let words := p.procs.flatMap fun d => [d.name] ++ d.slots.map (·.name) ++ d.labels.map Prod.fst ++ d.body.toList.flatMap (·.words)
   let stem := freshPrefix words
@@ -250,6 +250,7 @@ def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope)
     if (children source).isEmpty then [] else group
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
   let operations := exchange n.exchange :: ((if usesSwap then [swap n.swap] else []) ++ editWorkers)
-  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some scope)
+  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some scope,
+    editWorkers.map (·.name))
 
 end Vive.Values.ExclusiveSlices
