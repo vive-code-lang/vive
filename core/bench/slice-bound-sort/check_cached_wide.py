@@ -31,6 +31,7 @@ def check(issuer,out):
                "-l","static=wide","-o",build/"client")
         result[name]=output(build/"client",build/"report").strip()
     assert result["release"]==result["fatal"]
+    assert (out/"release/report.tsv").read_bytes()==(out/"fatal/report.tsv").read_bytes()
     facts=dict(source=output("git","-C",HERE,"rev-parse","HEAD").strip(),
                issuer=output("git","-C",issuer,"rev-parse","HEAD").strip(),rust=version,results=result)
     (out/"qualification.json").write_text(json.dumps(facts,indent=2)+"\n")
