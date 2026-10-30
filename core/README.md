@@ -60,7 +60,24 @@ specialize to Rust helpers. A checked byte window passes a borrowed subslice.
 Both return edges restore the caller's parent view and changed word arguments.
 [Borrowed call examples](bench/read-span/host/calls.vive)
 
+If a branch enters the middle of a loop, the borrowed Rust exporter can emit a
+copy of the first lap for that branch. Subsequent laps use the original loop.
+The compiler checks the resulting control flow before emitting Rust labels.
 Checked comparisons use slice equality when both views cover the span.
+When a loop only validates fields at fixed offsets in each record, the
+exporter can decide whether every read fits from the slice length, loop bound
+and stride. Records can overlap or end before their trailing padding. If a
+short read publishes intermediate values, the original error path computes them.
+If a complete row overwrites its scratch words using only the cursor and
+unchanged inputs, the exporter can skip earlier rows and run the last
+complete or partial record to recover the exact result.
+When the complete exit returns words from that row, the borrowed Rust
+exporter reads only the fields that feed those words. A partial final row
+still runs the original checked reads and preserves the words visible on refusal.
+Native C workers apply the same record analysis to immutable byte views.
+A checked extent covers every fixed-offset read in the final complete row.
+A partial row runs its original instructions so callers see the same word
+changes on success and refusal, including inside joined workers.
 Reads at fixed indices or constant cursor advances can share one bounds
 check. Field comparisons still take their original exit when they fail.
 A short view executes intervening calls and preserves observable partial

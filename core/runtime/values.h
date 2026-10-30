@@ -92,6 +92,33 @@ static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
 #endif
 }
 
+/* If one operand fits, clipping its peer to the lane maximum preserves min. */
+static inline uint64_t vv_word_min(uint64_t x, uint64_t y) {
+#ifdef __clang__
+#if __has_builtin(__builtin_elementwise_min)
+    if (__builtin_constant_p(x <= UINT16_MAX) && x <= UINT16_MAX) {
+        uint16_t right = y < UINT16_MAX ? (uint16_t)y : UINT16_MAX;
+        return __builtin_elementwise_min((uint16_t)x, right);
+    }
+    if (__builtin_constant_p(y <= UINT16_MAX) && y <= UINT16_MAX) {
+        uint16_t left = x < UINT16_MAX ? (uint16_t)x : UINT16_MAX;
+        return __builtin_elementwise_min(left, (uint16_t)y);
+    }
+#endif
+#endif
+    return vv_select(x < y, x, y);
+}
+
+static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
+#ifdef __clang__
+#if __has_builtin(__builtin_elementwise_max)
+    if (__builtin_constant_p((x | y) <= UINT16_MAX) && (x | y) <= UINT16_MAX)
+        return __builtin_elementwise_max((uint16_t)x, (uint16_t)y);
+#endif
+#endif
+    return vv_select(x < y, y, x);
+}
+
 /* Untimed tests can supply allocators with the same signatures as libc. */
 #ifndef VV_MALLOC
 #define VV_MALLOC malloc

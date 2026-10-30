@@ -1,4 +1,5 @@
 import Vive.Values.Check.ChildLoans
+import Vive.Values.Check.Operands
 
 /-! Ownership requirements and outgoing slot states for an instruction or return. -/
 namespace Vive.Values

@@ -1,4 +1,4 @@
-import Vive.Values.Check.Arguments
+import Vive.Values.Check.Operands
 
 /-! Resolve instructions on sparse indexed storage and shared views of its cells. -/
 namespace Vive.Values.Check

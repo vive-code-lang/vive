@@ -152,3 +152,174 @@ marked:
 plain:
   return ok
 end
+
+
+# The two field ends are 2 and 5; a seven-byte row can be missing its padding.
+proc records_fit in data:bytes unused:bytes pos:word limit:word result?:word ok = result err =
+  locals field:word temp:word
+head:
+  lt pos limit else complete
+  bytes.read field data pos u16be else short_first
+  add pos 1 pos
+  bytes.read field data pos u32le else short_second
+  add pos pos 6
+  jump head
+complete:
+  set result 1
+  return ok
+short_first:
+  set result 0
+  return ok
+short_second:
+  set temp 0
+  set result temp
+  return ok
+end
+
+# A failed second read publishes the value from the first read.
+proc last_field in data:bytes unused:bytes pos:word limit:word result?:word ok = result err =
+  locals field:word
+  set field 177
+head:
+  lt pos limit else complete
+  bytes.read field data pos u16be else short
+  add pos pos 2
+  bytes.read field data pos u32le else short
+  add pos pos 4
+  jump head
+complete:
+  set result 1
+  return ok
+short:
+  set result field
+  return ok
+end
+
+private proc checked_rows in data:bytes start:word limit:word answer:word ok = err =
+  locals i:word addr:word field:word
+  set i start
+head:
+  lt i limit else complete
+  bytes.read field data i u16le else refused
+  add addr i 2
+  bytes.read field data addr u32be else refused
+  add i i 6
+  jump head
+complete:
+  set answer limit
+  return ok
+refused:
+  set answer start
+  return err
+end
+
+proc published_rows in data:bytes unused:bytes start:word limit:word result?:word ok = result err =
+  set result 13
+  call checked_rows data start limit result else refused
+  add result result 31
+  return ok
+refused:
+  add result result 13
+  return ok
+end
+
+# Both complete and short inputs return the last successful field.
+proc last_record in data:bytes unused:bytes pos:word limit:word result?:word ok = result err =
+  locals field:word
+  set field 177
+head:
+  lt pos limit else publish
+  bytes.read field data pos u16be else publish
+  add pos pos 2
+  bytes.read field data pos u32le else publish
+  add pos pos 4
+  jump head
+publish:
+  set result field
+  return ok
+end
+
+# A worker exchanges two caller-visible words on either return edge.
+private proc exchange_rows in data:bytes limit:word left:word right:word ok = err =
+  locals pos:word field:word tmp:word
+  set pos 0
+head:
+  lt pos limit else complete
+  bytes.read field data pos u16be else short
+  add pos pos 2
+  jump head
+complete:
+  set tmp left
+  set left right
+  set right tmp
+  return ok
+short:
+  set tmp right
+  set right left
+  set left tmp
+  return err
+end
+
+proc record_swap in data:bytes unused:bytes seed:word limit:word result?:word ok = result err =
+  locals a:word b:word edge:word
+  set a seed
+  xor b seed 123
+  call exchange_rows data limit a b else refused
+  set edge 7
+  jump publish
+refused:
+  set edge 3
+publish:
+  mul result a 31
+  add result result b
+  add result result edge
+  return ok
+end
+
+# The first field is overwritten, but a derived value survives the write.
+proc retained_read in data:bytes unused:bytes start:word limit:word result?:word ok = result err =
+  locals pos:word field:word saved:word
+  set pos start
+  set field 177
+  set saved 91
+head:
+  lt pos limit else publish
+  bytes.read field data pos u16be else publish
+  xor saved field start
+  add pos pos 2
+  bytes.read field data pos u32le else publish
+  add pos pos 4
+  jump head
+publish:
+  add result saved field
+  return ok
+end
+
+# A complete row can terminate on a worker's refusal edge with live writes.
+private proc decline_complete in data:bytes pos:word limit:word field:word ok = err =
+head:
+  lt pos limit else complete
+  bytes.read field data pos u16be else short
+  add pos pos 2
+  bytes.read field data pos u32le else short
+  add pos pos 4
+  jump head
+complete: return err
+short: return ok
+end
+
+proc final_worker_words in data:bytes unused:bytes start:word limit:word result?:word ok = result err =
+  locals pos:word field:word edge:word
+  set pos start
+  set field 177
+  call decline_complete data pos limit field else complete
+  set edge 3
+  jump publish
+complete:
+  set edge 7
+publish:
+  mul result field 31
+  add result result pos
+  add result result edge
+  return ok
+end

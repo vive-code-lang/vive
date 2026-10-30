@@ -1,4 +1,4 @@
-import Vive.Values.LiteralTable
+import Vive.Values.WordLiteral
 import Vive.Values.ByteLiterals
 import Vive.Values.FieldProjection
 import Vive.Values.SourceScope

@@ -139,17 +139,26 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
 private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
   procName e.layout.namePrefix e.names e.proc.decl.name ++ "_joined_" ++ toString pc
 
-private def Emitter.joinActuals (e : Emitter) (arm : Parallel.Arm) : List String :=
-  let values := e.inputsByName[arm.name]?.getD []
-  arm.slots.zipIdx.map fun (i, j) =>
-    if values.contains j then e.place i else "&(" ++ e.place i ++ ")"
+private def readOnlyBytes (parent : String) : String :=
+  "(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }"
 
-def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := do
+private def Emitter.joinActuals (e : Emitter) (p : Checked) (arm : Parallel.Arm) : Result (List String) := do
+  let callee ← lookupProc p arm.name
+  let values := e.inputsByName[arm.name]?.getD []
+  (arm.slots.zip callee.decl.args).zipIdx.mapM fun ((i, formal), j) => do
+    let parent := e.place i
+    if (← e.typeAt i).reborrowsAs formal.ty then
+      return (if values.contains j then "" else "&") ++ readOnlyBytes parent
+    return if values.contains j then parent else "&(" ++ parent ++ ")"
+
+def Emitter.joinTrampoline (e : Emitter) (p : Checked) (s : Parallel.Site) : Result String := do
   let name := e.joinName s.gate
+  let callee ← lookupProc p s.left.name
   let values := e.inputsByName[s.left.name]?.getD []
-  let fields ← s.left.slots.zipIdx.mapM fun (i,j) => do
+  let fields := callee.decl.args.zipIdx.map fun (formal,j) =>
     let field := if values.contains j then " s" else " *s"
-    return "  " ++ e.layout.ctype (← e.typeAt i) ++ field ++ toString j ++ ";"
+    let qual := if !values.contains j && formal.ty.isBorrowed && formal.live then "const " else ""
+    "  " ++ qual ++ e.layout.ctype formal.ty ++ field ++ toString j ++ ";"
   let args := s.left.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
   let invoke := procName e.layout.namePrefix e.names s.left.name ++ "(" ++ String.intercalate ", " args ++ ")"
   return String.intercalate "\n" (["typedef struct {"] ++ fields ++ ["  bool ok;", "} " ++ name ++ "_frame;",
@@ -157,12 +166,12 @@ def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := 
     "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();",
     "  frame->ok = " ++ invoke ++ ";", "  return NULL;", "}"])
 
-def Emitter.joined (e : Emitter) (s : Parallel.Site) : Statement :=
+def Emitter.joined (e : Emitter) (p : Checked) (s : Parallel.Site) : Result Statement := do
   let name := e.joinName s.gate
-  let fields := String.intercalate ", " (e.joinActuals s.left ++ ["false"])
+  let fields := String.intercalate ", " ((← e.joinActuals p s.left) ++ ["false"])
   let right := procName e.layout.namePrefix e.names s.right.name ++ "(" ++
-    String.intercalate ", " (e.joinActuals s.right) ++ ")"
-  Statement.join "\n" ["{", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };", "  pthread_t thread;",
+    String.intercalate ", " (← e.joinActuals p s.right) ++ ")"
+  return Statement.join "\n" ["{", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };", "  pthread_t thread;",
     "  if (pthread_create(&thread, NULL, " ++ name ++ ", &frame)) " ++ go s.unstarted,
     "  bool right_ok = " ++ right ++ ";", "  if (pthread_join(thread, NULL)) abort();",
     "  if (frame.ok) { " ++ cond "right_ok" s.both s.leftOnly ++ " }",
@@ -196,6 +205,12 @@ private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
     s!"  {r run.result} = (rotated | (uint32_t)(high << ({width} - shift))) & {mask};",
     "} else " ++ s!"{r run.result} = (value >> shift) & {mask};"]
   Statement.text (String.intercalate "\n" lines ++ "\n") ++ go run.finish ++ " }\n}\n"
+
+/-- A select that returns the lesser or greater of its two unsigned operands. -/
+def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String :=
+  if StoredWord.selectsMin cmp x y yes no then some "vv_word_min"
+  else if StoredWord.selectsMin cmp x y no yes then some "vv_word_max"
+  else none
 
 def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
@@ -246,7 +261,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     if writes.isEmpty then return guarded (a y ++ " != 0") ""
     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
       guarded "d != 0" (String.intercalate " " writes) ++ " }"
-  | .joinStart => return e.joined (← Parallel.site e.proc pc)
+  | .joinStart => e.joined p (← Parallel.site e.proc pc)
   | .cmp f x y =>
     let test := a x ++ cmpExpr f ++ a y
     if let some choice := LiteralBranches.find? e.proc yes no then
@@ -255,8 +270,12 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
         return r choice.onTrue.dst ++ " = " ++ a (.lit choice.onFalse.value) ++
           " ^ ((UINT64_C(0) - (uint64_t)(" ++ test ++ ")) & " ++ a (.lit mask) ++ "); " ++ go choice.onTrue.finish
     return cond test yes no
-  | .select f dst x y t v => return success (r dst ++ " = vv_select(" ++ a x ++ cmpExpr f ++ a y ++
-      ", " ++ a t ++ ", " ++ a v ++ ");")
+  | .select f dst x y t v =>
+    let symbol := if e.narrowWordExtrema then Instructions.extremumSymbol? f x y t v else none
+    let value := match symbol with
+      | some symbol => symbol ++ "(" ++ a x ++ ", " ++ a y ++ ")"
+      | none => "vv_select(" ++ a x ++ cmpExpr f ++ a y ++ ", " ++ a t ++ ", " ++ a v ++ ")"
+    return success (r dst ++ " = " ++ value ++ ";")
   | .lookup index t =>
     let i := r index
     return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++
@@ -485,7 +504,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
         let data := s!"({count} ? {parent}.data + (size_t){start} : {parent}.data)"
         actuals := actuals.push (address ++ "(" ++ e.layout.ctype formal.ty ++ "){ " ++ data ++ ", (size_t)" ++ count ++ " }")
       else if (← e.typeAt i).reborrowsAs formal.ty then
-        actuals := actuals.push (address ++ "(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }")
+        actuals := actuals.push (address ++ readOnlyBytes parent)
       else if formal.ty.isScalar && !valueInputs.contains pos && args.count i > 1 then
         -- Each read-only scalar actual gets a distinct C object at a restrict boundary.
         actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ parent ++ " }")

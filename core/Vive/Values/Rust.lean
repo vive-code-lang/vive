@@ -5,6 +5,7 @@ import Vive.Values.Optimize.EqualFields
 import Vive.Values.Optimize.ReadWindows
 import Vive.Values.Optimize.TableScans
 import Vive.Values.Optimize.CounterCycles
+import Vive.Values.Optimize.RecordValidation
 
 /-! Safe Rust exports of checked, read-only word and byte procedures. -/
 namespace Vive.Values.Rust
@@ -228,6 +229,104 @@ private inductive Function where
   | entry (outputs : List (Slot × Nat))
   | worker (callee : Worker)
 
+private def Function.observed : Function → Bool → List Nat
+  | .entry outputs, ok => if ok then outputs.map Prod.snd else []
+  | .worker callee, _ => callee.writebacks
+
+private def Function.returnValue : Function → Bool → List String → String
+  | .entry _, true, words => "Some(" ++ tuple words ++ ")"
+  | .entry _, false, _ => "None"
+  | .worker _, ok, words => tuple (toString ok :: words)
+
+private def Function.returnExit (fn : Function) (exit : TerminalWords.Exit) : String :=
+  "return " ++ fn.returnValue exit.ok (exit.words.map arg) ++ ";"
+
+/-- A record can contain padding, overlap its successor, or end at the last
+    field before its padding. The bound and the slice length are independent. -/
+private def validateExtent (plan : RecordValidation.Plan) (fn : Function)
+    (complete : TerminalWords.Exit) (short : Option TerminalWords.Exit) : String :=
+  let pos := s!"v{plan.cursor}"
+  let limit := arg plan.limit
+  let yes := fn.returnExit complete
+  let general := String.intercalate "\n" [
+    s!"let tail = bytes.saturating_sub({pos});",
+    s!"let fitted = if tail < {plan.extent}" ++ " { 0 } else { " ++
+      s!"1 + (tail - {plan.extent}) / {plan.stride}" ++ " };",
+    s!"distance.div_ceil({plan.stride}) <= fitted"]
+  let test := if plan.extent ≤ plan.stride then
+    let last := if plan.extent == plan.stride then "last == 0" else s!"last == 0 || last >= {plan.extent}"
+    s!"if {limit} == bytes" ++ " {\n" ++ s!"let last = distance % {plan.stride};\n{last}" ++
+      "\n} else {\n" ++ general ++ "\n}"
+    else "{\n" ++ general ++ "\n}"
+  String.intercalate "\n" [
+    s!"if {pos} >= {limit}" ++ " { " ++ yes ++ " }", s!"let distance = {limit} - {pos};",
+    s!"let bytes = v{plan.view}.len() as u64;", "let complete = " ++ test ++ ";",
+    "if complete { " ++ yes ++ " }", (short.map fn.returnExit).getD ""]
+
+private def recordOp : RecordValidation.RowOp → String
+  | .copy dst a => s!"v{dst} = {arg a};"
+  | .binary fn dst a b => s!"v{dst} = {binary fn a b};"
+  | .read dst _ offset layout _ =>
+    let b := s!"let b: &[u8; {layout.bytes}] = row[{offset}..{offset+layout.bytes}].try_into().unwrap();"
+    "{ " ++ b ++ s!" v{dst} = {decoded layout};" ++ " }"
+
+private def finishRow (plan : RecordValidation.Plan) (row : RecordValidation.FittedRow plan.cursor plan.extent)
+    (fn : Function) (exit : TerminalWords.Exit) : String :=
+  let ops := row.forWords (RecordReplay.registers exit.words)
+  let borrow := if ops.any (fun | .read .. => true | _ => false) then
+    [s!"let row = &v{plan.view}[start..start + {plan.extent}];"] else []
+  String.intercalate "\n" ([s!"let start = (v{plan.cursor} + skip) as usize;"] ++ borrow ++
+    [s!"v{plan.cursor} = start as u64;"] ++ ops.map recordOp ++ [fn.returnExit exit])
+
+/-- If the last visited row fits, return its live operands directly. A short
+    view enters the original row code with all its observable scratch words. -/
+private def returnLastRow (plan : RecordValidation.Plan) (row : RecordValidation.FittedRow plan.cursor plan.extent)
+    (fn : Function) (finish : TerminalWords.Exit) (short : Option TerminalWords.Exit) : String :=
+  let pos := s!"v{plan.cursor}"
+  let limit := arg plan.limit
+  let minimum := if short.isNone then plan.extent + plan.stride else plan.extent
+  let room := s!"(tail - {plan.extent})"
+  let refuse := short.map fn.returnExit
+  let fallback := refuse.getD s!"{pos} += {room} / {plan.stride} * {plan.stride};"
+  String.intercalate "\n" [
+    s!"if {pos} < {limit}" ++ " {",s!"let tail = (v{plan.view}.len() as u64).saturating_sub({pos});",
+    s!"if tail >= {minimum}" ++ " {",
+    s!"let skip = ({limit} - 1 - {pos}) / {plan.stride} * {plan.stride};",
+    s!"if skip <= {room}" ++ " {",finishRow plan row fn finish,"}",fallback,
+    refuse.elim "}" (fun exit => "} else { " ++ exit ++ " }"),
+    "} else { " ++ fn.returnExit finish ++ " }",""]
+
+/-- When the state after one full row depends only on its cursor and
+    unchanged words, replay the last fitted row to reconstruct that state.
+    A partial row then takes its original checked edge. -/
+private def recordValidation (plan : RecordValidation.Plan) (fn : Function) : String :=
+  match plan.action with
+  | .validate complete short => validateExtent plan fn complete short
+  | .replay (.afterRow exit) short row => returnLastRow plan row fn exit short
+  | .replay completion short _ =>
+    let complete := completion.stable?
+    let pos := s!"v{plan.cursor}"
+    let limit := arg plan.limit
+    let finish := complete.map fn.returnExit
+    let refuse := short.map fn.returnExit
+    -- With two observable exits, skipping pays only once two fitted rows exist.
+    let minimum := if complete.isNone && short.isNone then plan.extent + plan.stride else plan.extent
+    let visit := s!"({limit} - 1 - {pos})"
+    let room := s!"(tail - {plan.extent})"
+    let round (n : String) := s!"{n} / {plan.stride} * {plan.stride}"
+    let advance := s!"{pos} += skip;"
+    let skip := match finish,refuse with
+      | some done,_ => [s!"let skip = {round room};",
+          s!"if {limit} - {pos} <= skip + {plan.stride}" ++ " { " ++ done ++ " }",refuse.getD advance]
+      | none,some fail => [s!"let skip = {round visit};",
+          s!"if skip > {room}" ++ " { " ++ fail ++ " }",advance]
+      | none,none => [s!"let last = {visit}.min(tail - {plan.extent});",s!"let skip = {round "last"};",advance]
+    String.intercalate "\n" ([s!"if {pos} < {limit}" ++ " {",
+      s!"let tail = (v{plan.view}.len() as u64).saturating_sub({pos});",
+      s!"if tail >= {minimum}" ++ " {"] ++ skip ++
+      [refuse.elim "}" (fun exit => "} else { " ++ exit ++ " }"),
+       finish.elim "}" (fun exit => "} else { " ++ exit ++ " }"),""])
+
 private structure Source where
   code : String
   uses : List Reference
@@ -246,13 +345,10 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
     else if let some literal := s.byteLiteral then
       some (s!"let mut v{i}: &[u8] = &[" ++ String.intercalate ", " (literal.data.toList.map toString) ++ "];")
     else some s!"let mut v{i}: u64 = 0;"
-  let (name,ty,result) : String × String × (Bool → String) := match fn with
-    | .entry outputs =>
-      ("pub fn evaluate", "Option<" ++ tuple (outputs.map fun _ => "u64") ++ ">",
-       fun ok => if ok then "Some(" ++ tuple (outputs.map fun (_,i) => s!"v{i}") ++ ")" else "None")
-    | .worker callee =>
-      ("fn " ++ callee.symbol, tuple ("bool" :: callee.writebacks.map fun i => types[i]!),
-       fun ok => tuple (toString ok :: callee.writebacks.map fun i => s!"v{i}"))
+  let (name,ty) : String × String := match fn with
+    | .entry outputs => ("pub fn evaluate", "Option<" ++ tuple (outputs.map fun _ => "u64") ++ ">")
+    | .worker callee => ("fn " ++ callee.symbol, tuple ("bool" :: callee.writebacks.map fun i => types[i]!))
+  let result (ok : Bool) := fn.returnValue ok ((fn.observed ok).map fun i => s!"v{i}")
   let observed := match fn with | .entry _ => [] | .worker callee => callee.writebacks
   let shared := match fn with | .entry _ => none | .worker callee => callee.octets
   let scans := proc.code.mapIdx fun i _ => do
@@ -262,8 +358,18 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
     return (plan,table)
   let windows := ReadWindows.select proc observed
   let cycles := CounterCycles.analyze proc
-  let blocks plans ranges edge := proc.code.toList.zipIdx.mapM fun (ins,i) =>
-    block edge proc workers cycles plans ranges shared observed result i ins
+  let validation := RecordValidation.plans proc fn.observed
+  let blocks plans ranges (edge : Nat → Nat → String) := do
+    let enter := if validation.isEmpty then edge else fun src dst =>
+      match validation[dst]? with
+      | some plan => if !plan.action.total && src != plan.back then
+          recordValidation plan fn ++ edge src dst else edge src dst
+      | none => edge src dst
+    proc.code.toList.zipIdx.mapM fun (ins,i) => do
+      let b ← block enter proc workers cycles plans ranges shared observed result i ins
+      return match validation[i]? with
+        | some plan => if plan.action.total then ⟨recordValidation plan fn,[],[]⟩ else b
+        | none => b
   let structured plans ranges : Result (Option Source) := do
     let labelled ← blocks plans ranges RustControl.edge
     let targets := labelled.map (·.targets)
@@ -282,9 +388,13 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
       let states ← blocks windows scans fun _ dst => s!"pc = {dst}; continue;"
       let targets := states.map (·.targets)
       let live ← RustControl.reachable targets
-      let reordered ← RustControl.emitReordered targets.toArray fun edge => do
-        pure ((← blocks windows scans edge).map (·.code)).toArray
-      let body := match reordered with
+      let render (edge : Nat → Nat → String) : Result (Array String) := do
+        return ((← blocks windows scans edge).map (·.code)).toArray
+      let reordered ← RustControl.emitReordered targets.toArray render
+      let structured ← match reordered with
+        | some _ => pure reordered
+        | none => RustControl.emitSplit targets.toArray live render
+      let body := match structured with
         | some text => text
         | none =>
           let arms := states.zipIdx.filterMap fun (b,i) =>
@@ -299,9 +409,10 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
   let cached ← decl.tabulate.toList.mapM fun spec => do
     let rows ← tabulateWords program decl.name spec.count spec.width.bits
     return lookup ⟨spec.width,rows⟩ "v0" ("v0 = u64::from(value); return " ++ result true ++ ";") ""
+  let rootValidation := (validation[0]?).filter (!·.action.total)
   return ⟨String.intercalate "\n" (["#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
     name ++ "<'call>(" ++ String.intercalate ", " formals ++ ") -> " ++ ty ++ " {"] ++ locals ++ guard ++ cached ++
-    [body.code,"}"]),body.uses⟩
+    rootValidation.toList.map (recordValidation · fn) ++ [body.code,"}"]),body.uses⟩
 
 def emit (program : Checked) (name : String) : Result String := do
   let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"
