@@ -1,5 +1,6 @@
 """Untrusted transport and stale-file boundaries of provider snapshots."""
 from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 import subprocess
 import sys
@@ -129,6 +130,17 @@ class ProviderSnapshots(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.decode().require_current(mode='cached')
             checked.assert_not_called(); sources.assert_not_called()
+
+    def test_final_recheck_compares_exact_closure_beside_revision(self):
+        before = self.decode()
+        for change in (dict(entry=str(self.path.parent/'other.vive')),
+                       dict(sources=before.sources+((str(self.path.parent/'extra.vive'), 'extra'),))):
+            inconsistent = replace(before, **change)  # Same supplied revision, changed closure.
+            for mode, transport in (('checked', 'capture'), ('sources', 'capture_sources')):
+                with self.subTest(change=change, mode=mode), patch.object(snapshot, transport, return_value=inconsistent):
+                    with self.assertRaises(EditError) as error:
+                        before.require_current(mode=mode)
+                    self.assertEqual(error.exception.code, 'E_STALE')
 
 
 if __name__ == '__main__':

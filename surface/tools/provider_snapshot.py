@@ -46,7 +46,8 @@ class ProviderSnapshot(SourceClosure):
             current = capture_sources(self.requested, lake=lake)
         else:
             raise ValueError('provider recheck must be checked or sources')
-        if current.revision != self.revision:
+        if (current.revision != self.revision or current.entry != self.entry
+                or current.sources != self.sources):
             raise EditError('E_STALE', 'Core provider closure changed; inspect again')
         return current
 
