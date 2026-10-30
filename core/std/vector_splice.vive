@@ -1,12 +1,11 @@
 import vector_into_iter.vive
-import vector_transfer.vive
 
-# The removed interval and replacement owners stay in the splice until
-# the caller returns the original vector. Its final length is reserved once.
-resource VectorSplice<T> removed:VectorDrain<T> replacement:Vector<T> first:word
+# Removed owners in the overlapping portion are exchanged into the donor.
+# Only a difference in lengths shifts the original vector's surviving tail.
+resource VectorSplice<T> swapped:compact<T> excess:VectorDrain<T>
 
 proc vector_splice<T> in vec:Vector<T> val first:word val stop:word replacement:Vector<T> splice?:VectorSplice<T> ok splice err vec replacement
-  locals length:word removed:word added:word growth:word begin:word end:word drain:VectorDrain<T>
+  locals length:word removed:word added:word growth:word index:word end:word donor:compact<T> item:T drain:VectorDrain<T>
   buffer.len length vec
   le first stop else refused
   le stop length else refused
@@ -17,20 +16,44 @@ reserve:
   sub growth added removed
   call vector_reserve<T> vec growth else refused
 open:
-  set begin first
-  set end stop
-  call vector_drain<T> vec begin end drain else refused
-  pack splice drain replacement begin
+  set index first
+  compact.open donor replacement
+exchange:
+  lt index stop else extras
+  compact.next donor item else seal
+put:
+  buffer.exchange vec index item else put
+keep:
+  compact.keep donor item else keep
+  add index index 1
+  jump exchange
+extras:
+  compact.next donor item else seal
+append:
+  buffer.put vec item -> extras append
+seal:
+  compact.close replacement donor else seal
+  buffer.len end vec
+rotate:
+  call vector_rotate<T> vec stop length end else rotate
+drain:
+  call vector_drain<T> vec index stop drain else drain
+  compact.open donor replacement
+  pack splice donor drain
   return ok
 refused:
   return err
 end
 
 proc vector_splice_len<T> in splice:ref<VectorSplice<T>> count?:word ok = count err =
-  locals drain:ref<VectorDrain<T>>
-  ref.field drain splice removed
-  call vector_drain_len<T> drain count else refused
+  locals donor:ref<compact<T>> drain:ref<VectorDrain<T>> prefix:word suffix:word
+  ref.field drain splice excess
+  call vector_drain_len<T> drain suffix else refused
   drop drain
+  ref.field donor splice swapped
+  compact.len prefix donor
+  drop donor
+  add count prefix suffix
   return ok
 refused:
   drop drain
@@ -38,44 +61,46 @@ refused:
 end
 
 proc vector_splice_next<T> in splice:VectorSplice<T> item?:T ok splice item err splice
-  locals drain:VectorDrain<T> replacement:Vector<T> first:word
-  unpack splice drain replacement first
+  locals donor:compact<T> drain:VectorDrain<T>
+  unpack splice donor drain
+  compact.next donor item -> ready extra
+extra:
   call vector_drain_next<T> drain item else empty
-  pack splice drain replacement first
+ready:
+  pack splice donor drain
   return ok
 empty:
-  pack splice drain replacement first
+  pack splice donor drain
   return err
 end
 
 proc vector_splice_next_back<T> in splice:VectorSplice<T> item?:T ok splice item err splice
-  locals drain:VectorDrain<T> replacement:Vector<T> first:word
-  unpack splice drain replacement first
-  call vector_drain_next_back<T> drain item else empty
-  pack splice drain replacement first
+  locals donor:compact<T> drain:VectorDrain<T>
+  unpack splice donor drain
+  call vector_drain_next_back<T> drain item -> ready prefix
+prefix:
+  compact.next_back donor item else empty
+ready:
+  pack splice donor drain
   return ok
 empty:
-  pack splice drain replacement first
+  pack splice donor drain
   return err
 end
 
 proc vector_splice_finish_empty<T> in splice:VectorSplice<T> vec?:Vector<T> ok vec err splice
-  locals drain:VectorDrain<T> replacement:Vector<T> first:word middle:word end:word
-  unpack splice drain replacement first
+  locals donor:compact<T> drain:VectorDrain<T> left:word replacement:Vector<T>
+  unpack splice donor drain
+  compact.len left donor
+  eq left 0 else remaining
   call vector_drain_finish_empty<T> drain vec else remaining
-  buffer.len middle vec
-  # All replacements fit the reserved vector. Appending leaves the donor
-  # empty, and rotating its new tail puts the replacements at the original cut.
-append:
-  call vector_append<T> vec replacement else append
-  buffer.len end vec
-rotate:
-  call vector_rotate<T> vec first middle end else rotate
+close:
+  compact.close replacement donor else close
 release:
   buffer.release_empty replacement else release
   return ok
 remaining:
-  pack splice drain replacement first
+  pack splice donor drain
   return err
 end
 
