@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "failure-scope-qualified-costs-recorded-normal-admission-open",
-    "summary": "Both layer plans include the Bend findings. Matching draft.66 merged source/tools at 534f9b25 pass 945 native/315 Reference scope cases, legacy 279/93 controls, and all 72 GCC/Clang plus 36 Reference independent holdouts. All 24 scope and three legacy C artifacts are byte-identical; 689 Surface tests and paired spec checks pass. Complete costs and admission review are retained. Normal syntax and the whole-agent gate remain open.",
+    "status": "admission-neighbor-runtime-receiver-ready",
+    "summary": "Synced public a2a2968b/draft.68. A separate receiver now exercises the six frozen admission neighbors, including all three positive bodies through both strategies and independent manual Core controls. Required 651 native/217 Reference matrix is pending. Original corpus/receipts and normal admission remain unchanged.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -314,7 +314,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "dfebf86f5d324702ca8a5006b6cb354b432c756b",
+    "published_checkpoint": "d2f9d70fc40af69fa1251bff51778b3c6b34c7a2",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1033,7 +1033,16 @@
       "core_work": "Jeff team: obligations, phase costs, retention attribution, refusal-preserving optimization, bounded native disposal and optional runtime trials",
       "surface_work": "Shahzad team: complete independent failure-scope cases, isolated checked implementation, full-flow qualification and complete authoring costs"
     },
-    "previous_admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md"
+    "previous_admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
+    "admission_neighbors": {
+      "status": "receiver-ready-runtime-pending",
+      "cases": "surface/tests/resources/failure-scope/admission-cases.json",
+      "source_cases": 6,
+      "positive_forms": 3,
+      "required_native_observations": 651,
+      "required_reference_observations": 217,
+      "public_admission": false
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

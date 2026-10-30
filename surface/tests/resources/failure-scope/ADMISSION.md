@@ -84,6 +84,11 @@ third-owner refusal, unresolved-import refusal and a pure loop before acquisitio
 They have not been added to the native/Reference matrix. Before normal admission,
 execute the positive bodies and test marker-bearing imported-body refusal and
 unchanged unmarked behavior through the intended loader.
+The test receiver now provides a separate `--source-suite admission-neighbors`
+route for the three positive bodies and three source refusals. Its required
+matrix is 651 native and 217 scripted Reference observations, including the
+unchanged manual controls and malformed-error cases. Execution is pending;
+the original 945/315 corpus, evidence format and expectations remain intact.
 Run normal `check`, API/context and both callable lowerings against the intended
 profile, including stale edits and exact foreign grants. Do not promote an
 experimental result label into admission or silently alter the original closed
