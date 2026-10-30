@@ -23,7 +23,7 @@ private def withExports (path : String) (flags : List String)
       write (← Values.CLI.exporter input.texts flags shareTables)
     else
       unless flags.isEmpty do
-        IO.eprintln "only typed-storage exports accept --trust-foreign-module"
+        IO.eprintln s!"{path}: add `import storage` to use --trust-foreign-module, or omit the flag and its path for a low-level export"
         return 2
       let atPath := fun (msg : String) => s!"{path}: {msg}"
       let p ← IO.ofExcept <| (LowLevel.compileDocument (← readSource path input.texts)).mapError atPath
