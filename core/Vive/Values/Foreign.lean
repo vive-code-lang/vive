@@ -1,4 +1,5 @@
 import Vive.Identifier
+import Vive.Values.Foreign.Parameters
 import Vive.Values.Foreign.SlotEffects
 import Vive.Values.IR
 
@@ -15,19 +16,6 @@ def isCSymbol (name : String) : Bool :=
     "_Alignas", "_Alignof", "_Atomic", "_Bool", "_Complex", "_Generic", "_Imaginary",
     "_Noreturn", "_Static_assert", "_Thread_local"]
   Identifier.valid name && !keywords.contains name
-
-/-- Private providers take live words and whole buffer descriptors by value.
-    Vacant slots point to staged outputs of the declared type. -/
-inductive Param where
-  | wordIn | wordOut | bufferIn | bufferOut | readBytes | writeBytes
-  deriving BEq, Repr
-
-def param (s : Slot) : Param :=
-  match s.ty with
-  | .buf _ => if s.live then .bufferIn else .bufferOut
-  | .bytes => .readBytes
-  | .mutbytes => .writeBytes
-  | _ => if s.live then .wordIn else .wordOut
 
 /-- A foreign byte view borrows the caller's storage for the duration of the call. -/
 def checkedParam (d : Proc) (s : Slot) : Result Param := do

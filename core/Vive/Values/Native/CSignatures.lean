@@ -1,4 +1,4 @@
-import Vive.Values.Foreign
+import Vive.Values.Foreign.Parameters
 
 /-! C parameter lists and declarations shared by native workers and host wrappers. -/
 namespace Vive.Values.Native

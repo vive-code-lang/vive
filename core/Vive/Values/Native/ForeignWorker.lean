@@ -1,3 +1,4 @@
+import Vive.Values.Foreign.SlotEffects
 import Vive.Values.Native.CSignatures
 import Vive.Values.Native.Emitter
 
