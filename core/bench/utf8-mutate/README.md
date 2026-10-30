@@ -127,3 +127,5 @@ On `cb180d953` with the normal `bb4a5909` issuer, all 75 split and 18 match trac
 | Match indices, overlapping three-byte pattern | 1,589,963 | 370,839 | 170,708 | 344,419 |
 
 These are guest instruction counts for the marked traversal. The longest rise across the 75 split cases was 15 instructions. The Rust receiver matched 52,620 ordinary and 7,513 allocation-denial split histories, with 391 full Reference frames. The match receiver matched 18,292 ordinary and 2,871 denial histories, with 139 Reference frames. [Split receiver](check_split_iter.py) · [Match receiver](check_matches.py)
+
+The normal compiler built at public `6f7c5f4a` reproduced all 93 marked rows on `cad4421b4`. Every arm returned the same complete frame and instruction count as its earlier run. It also repeated all 60,133 split histories, 21,163 match histories, and the checked split-item lifetime case.

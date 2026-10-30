@@ -1529,6 +1529,9 @@
     },
     {
       "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ShortPattern.lean"
     }
   ],
   "review_reason": "Preserve both published compiler entries and all seven checked split methods in the paired register."
