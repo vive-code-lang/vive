@@ -1,0 +1,114 @@
+import ../../std/slice_disjoint_mut.vive
+
+resource Ticket box:owner
+resource PairState spare:Ticket calls:word halt:word
+
+private proc flip in child:mutslice<Ticket> state:PairState ok = err =
+  locals spare:Ticket calls:word halt:word len:word
+  unpack state spare calls halt
+  add calls calls 1
+  slice.reverse child else refused
+  slice.len len child
+  eq len 0 -> done exchange
+exchange:
+  slice.exchange child 0 spare else refused
+done:
+  eq calls halt -> refused finished
+finished:
+  pack state spare calls halt
+  return ok
+refused:
+  pack state spare calls halt
+  return err
+end
+
+private proc flip_pair in first:mutslice<Ticket> second:mutslice<Ticket> state:PairState ok = err =
+  call flip first state ?
+  call flip second state ?
+  return ok
+end
+bind visit_disjoint_mut<PairState,Ticket> flip_pair
+
+private proc select_pair in child:mutslice<Ticket> guard:mutslice<Ticket> a:word b:word c:word d:word kind:word state:PairState code:word ok = err =
+  eq kind 0 -> ranges select
+ranges:
+  call slice_get_disjoint_mut child a b c d state -> accepted refused
+select:
+  eq kind 1 -> inclusive indices
+inclusive:
+  call slice_get_disjoint_inclusive_mut child a b c d state -> accepted refused
+indices:
+  call slice_get_disjoint_indices_mut child a c state -> accepted refused
+accepted:
+  set code 1
+  return ok
+refused:
+  set code 2
+  return ok
+end
+
+private proc trim_tail in prefix:mutslice<Ticket> tail:mutslice<Ticket> length:word a:word b:word c:word d:word kind:word state:PairState code:word ok = err =
+  split.call select_pair tail length a b c d kind state code ?
+  return ok
+end
+
+private proc settle in root:buffer<Ticket> ok - err -
+  locals item:Ticket box:owner
+next:
+  buffer.take root item else done
+  unpack item box
+  drop box
+  jump next
+done:
+  buffer.release_empty root -> finished done
+finished:
+  return ok
+end
+
+proc range_case in n:word first:word end:word a:word b:word c:word d:word kind:word halt:word result?:word ok = result err =
+  locals root:buffer<Ticket> item:Ticket box:owner i:word value:word count:word trigger:word code:word span:word state:PairState
+  buffer.init root n ?
+  set i 0
+fill:
+  lt i n else spare
+  and value i 1
+  owner.from box value else cleanup
+  pack item box
+  buffer.put root item else held
+  add i i 1
+  jump fill
+spare:
+  set value 1
+  owner.from box value else cleanup
+  pack item box
+  set count 0
+  set trigger halt
+  pack state item count trigger
+  set code 2
+  eq kind 3 -> root_pair subrange
+root_pair:
+  ranges.call visit_disjoint_mut<PairState,Ticket> root a b c d state -> admitted finish
+admitted:
+  set code 1
+  jump finish
+subrange:
+  le first end else finish
+  sub span end first
+  split.call trim_tail root first span a b c d kind state code -> finish finish
+finish:
+  unpack state item count trigger
+  unpack item box
+  drop box
+  call settle root -> result_done result_done
+result_done:
+  mul result count 4
+  add result result code
+  return ok
+held:
+  unpack item box
+  drop box
+cleanup:
+  call settle root -> failed failed
+failed:
+  return err
+end
