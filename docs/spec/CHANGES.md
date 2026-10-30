@@ -1565,3 +1565,5 @@ Interface review at `54408fcf21d5a2da7fc6a7efb5124b5107301a77`: Review text iter
 Interface review at `1602e5f1175539bc658ec10801620d65de65e1b9`: Review the original R17 indexed-buffer operations, R18 parallel-site metadata and R19 narrow-shift imports together on f434 main; retain the three new source modules, existing admission and ABI behavior, all 20 contracts, revision 77 and the 212 fixture objects.
 
 Interface review at `575a47b22ca935dcd3fe61fa55f94dc5f8bb9323`: Review the checked MSB prefix helper and its AV1 caller with shared OBU selection and FLAC stereo output. Strict reader cursor refusal and the Core admission/transport ABI are preserved; the new adapter export is port-local and Surface remains compatible. Retain all 641 source rows, 212 fixture objects and contract revision 77.
+
+Interface review at `70e77192c5908ecabad4104f9b44b9437f1d183e`: Connect the production generic-call disposal fixed point to concrete specialization. Only actually owned parameters can introduce a resource into the instantiated argument.

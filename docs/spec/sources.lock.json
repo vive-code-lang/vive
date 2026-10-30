@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "575a47b22ca935dcd3fe61fa55f94dc5f8bb9323",
+  "reviewed_commit": "70e77192c5908ecabad4104f9b44b9437f1d183e",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1925,7 +1925,13 @@
     },
     {
       "path": "core/Vive/Values/WordNarrow/Shift.lean"
+    },
+    {
+      "path": "core/Vive/Values/Disposal/Specialization.lean"
+    },
+    {
+      "path": "core/Vive/Values/Disposal/CallHistory.lean"
     }
   ],
-  "review_reason": "Review the checked MSB prefix helper and its AV1 caller with shared OBU selection and FLAC stereo output. Strict reader cursor refusal and the Core admission/transport ABI are preserved; the new adapter export is port-local and Surface remains compatible. Retain all 641 source rows, 212 fixture objects and contract revision 77."
+  "review_reason": "Connect the production generic-call disposal fixed point to concrete specialization. Only actually owned parameters can introduce a resource into the instantiated argument."
 }
