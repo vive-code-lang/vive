@@ -18,6 +18,8 @@ HERE = Path(__file__).resolve().parent
 
 
 def run(args):
+    built = subprocess.check_output(['git', 'rev-parse', args.core_tools_built_from], cwd=ROOT, text=True).strip()
+    assert not subprocess.check_output(['git', 'diff', built, 'HEAD', '--', 'core'], cwd=ROOT, text=True)
     artifacts = args.artifacts.resolve()
     artifacts.mkdir(parents=True, exist_ok=False)
     for source in (HERE/'fixtures').glob('*.vive'):
@@ -116,9 +118,9 @@ def run(args):
     assert capture().revision == base.revision
     report = dict(format='provider-snapshot-v1', source_revision=subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
-        core_tools_built_from=args.core_tools_built_from,
+        core_tools_built_from=built,
         source_dirty=bool(subprocess.check_output(['git', 'status', '--porcelain', '--',
-            'surface/compiler', 'surface/tools', 'surface/tests/editing/provider-snapshot',
+            'core', 'surface/compiler', 'surface/tools', 'surface/tests/editing/provider-snapshot',
             'surface/tests/test_provider_snapshot.py'], cwd=ROOT, text=True).strip()),
         scope='Eight real-loader controls; transport/budget/refresh controls run separately as unit tests',
         cases=records, status='pass', source_identity='Local canonical paths plus exact UTF-8; raw paths excluded from receipt')

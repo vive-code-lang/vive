@@ -54,7 +54,7 @@ def main():
     report = dict(format='provider-edit-transactions-v1', status='running',
         source_revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         source_dirty=bool(subprocess.check_output(['git', 'status', '--porcelain', '--',
-            'surface/compiler', 'surface/tools', str(HERE)], cwd=ROOT, text=True).strip()),
+            'core', 'surface/compiler', 'surface/tools', str(HERE)], cwd=ROOT, text=True).strip()),
         contract_freeze='f0d92767', fixture_freeze='dfe4e0a2', cases=[])
 
     def save():
