@@ -1,8 +1,9 @@
 # Proposal: ordinary private-module failure scopes
 
-**Not admitted.** The internal implementation and exact execution receipts are
-in [README.md](README.md). This proposal does not change the normal loader or
-either language specification. Core retains the shared spec/HTML/manifest paths.
+**Historical proposal, fulfilled in paired `5616ea4a`, contract78.** The text
+below preserves the intended boundary and expectations frozen before the
+normal gate changed. Read [S-OWNER-012](../../../../spec/SPEC.md#s-owner-012)
+for the current rule and [the qualification guide](README.md) for exact receipts.
 
 ## Intended extension
 

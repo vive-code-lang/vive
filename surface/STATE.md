@@ -20,15 +20,16 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Local qualified admission candidate: paired publication pending
+## Private-module admission published; continue with bounded loop cleanup
 
-The local normal module candidate `a812456f` is qualified but **unpublished**.
-Published `a6db753b` still has the internal-only gate. Do not push the normal
-candidate until Core composes the paired references/manifest and affected
-conformance. Core owns those shared paths; the Core instructions/ABI remain
-unchanged. Preserve every original commit and live file when integrating.
+Normal module admission `a812456f` is published in paired `5616ea4a`, draft70 /
+contract78. Merge `52e30419` preserves every local file and original commit;
+only the eight intended paired paths change. Core instructions, ABI and the
+641-entry reviewed source lock remain unchanged. Local paired generation and
+checks pass; fresh conformance at `52e30419` passes 212 fixtures, 23 bounded
+oracle inputs, 43 native storage programs and four Rust-host inputs.
 
-All 818 units pass. Normal CLI emission at `70cee17c` passes 147 Reference/441
+All 821 units pass. Normal CLI emission at `70cee17c` passes 147 Reference/441
 native observations through the original independent policy corpus, both
 emitters and manual Core. Actual provider-bound root edits at `78b3d993` pass
 8 Reference/24 native before/after observations: original result 65,546 with
@@ -51,7 +52,7 @@ OS descriptors. See `normal peer` evidence in
 `docs/research/results/module-failure-scopes/peer-relay.json`.
 
 Latest Core/stdlib/import work through `40b31152` is merged. Shared references
-remain draft70/contract77, with 641 reviewed sources. Rebuilt tools at `941e81a7`
+are draft70/contract78, with 641 reviewed sources. Rebuilt tools at `941e81a7`
 re-admit 144 earlier programs and reproduce 16 retained C exports exactly;
 `core-reconciliation.json` separates that check from old runtime receipts. The
 Surface compiler/tools still match the supplied qualified history. Optional
@@ -62,17 +63,17 @@ qualified guide, future loop proposal and editor readers pass 32 selected
 Chromium light/dark/mobile/desktop layouts, including images, overflow, keyboard
 access and mobile navigation. This is not a complete accessibility audit.
 
-The exact qualified history through `76976476` and proposal `modules/ADMISSION.md`
-are with Core for paired composition. Preserve its current reviewed-source lock,
-compose/generate both specs, run affected conformance and normal reader checks,
-then publish and immediately notify. Continue useful work while
-paired composition is pending. The next retained-owner loop experiment is frozen
-in `tests/resources/failure-scope/loops/PROPOSAL.md`; it is not implemented and
-must preserve the module candidate's public loop refusal. Do not rerun old closed-gate
-receivers as if they described the candidate; 9/36-command records retain their
-pre-admission pins. No token, async or general native-proof claim is added.
+Finish the paired-reader/browser and atlas checks, publish the supplemental
+checkpoint and immediately notify. Then continue the retained-owner loop
+experiment in `tests/resources/failure-scope/loops/PROPOSAL.md`. Its explicit
+ordinary controls already pass 80 Reference/240 native observations at
+`506bcb17`; four malformed-error holdouts separately pass 16/48 at `05acd334`.
+Both use tools built at `941e81a7`. They qualify controls, not loop expansion.
+Implement only behind a separate internal entry and preserve public loop refusal.
+Do not rerun old closed-gate receivers as current behavior; their 9/36-command
+records retain pre-admission pins. No token, async or native-proof claim is added.
 
-## Current checkpoint
+## Historical provider-editor checkpoint
 
 The provider-bound `./surface/vive edit inspect|apply` route is published with
 Core's paired tooling note `f6b89aea` and dispatch repair `12f27b27`.
@@ -93,7 +94,7 @@ including 144 real opens/closes. The later command replay is in
 `docs/research/results/provider-bound-edits/public-cli/reconciled-controls.json`;
 it does not relabel those historical runtime runs.
 
-## Continue from qualified private resource modules
+## Historical internal module qualification
 
 The separate `experimental_module_failure_scopes` loader is implemented at
 `22f91ecb`. Normal and old standalone flags keep imported markers closed. It

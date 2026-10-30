@@ -55,21 +55,22 @@ now qualifies both policies and emitters plus a manual Core control: 147 Referen
 Canonical linking precedes existing scope expansion and ordinary custody recheck.
 Private finalizers, nominal contracts, all-source hygiene, caller custody,
 source maps, budgets and stale/retarget refusals remain checked. Normal imported
-markers stay closed in published `a6db753b`. The local normal candidate is now
-qualified: the actual normal CLI preserves 147/441 observations, provider-bound
+markers were closed in `a6db753b`. Paired `5616ea4a` now admits the bounded
+private-module profile at contract78: normal CLI preserves 147/441 observations, provider-bound
 root edits pass 8/24, and the tool/provider matrices pass 72/87 results. Core's
 independent aliased-relay packet also passes locally without changing its
 sources or raw physical histories. See [the checkpoint](STATE.md) for exact pins.
-Core is composing the paired admission notes; preserve its current source lock
-and complete affected conformance before publishing the candidate. Complete
+The local merge preserves both readers and the 641-entry source lock. Fresh
+broad Core conformance also passes; retain its separate source pin. Complete
 reusable-library/task costs remain unmeasured. This extends S2 coverage; it is
 not a new Core instruction or a token claim. Broader resource, concurrency and
 host profiles remain separate.
 
 The next [retained-owner loop experiment](tests/resources/failure-scope/loops/PROPOSAL.md)
-has twenty independent reader histories frozen before implementation. Prepare
-explicit cleanup controls while paired module composition finishes. Only then
-test the composition behind a separate internal entry; normal marked-function
+has twenty independent reader histories frozen before implementation. Explicit
+controls pass 80 Reference/240 native observations; later malformed-error
+controls add 16/48 separately. After the module checkpoint, test their
+composition behind a separate internal entry; normal marked-function
 loops remain refused. Reuse the existing loop custody checker and ordinary
 recheck rather than inventing another loop syntax or weakening owner obligations.
 

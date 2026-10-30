@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-module-candidate-qualified-paired-handoff-pending",
-    "summary": "UNPUBLISHED normal a812456f candidate passes818 units; normal runtime147/441, root edits8/24, wrong policies4/12, normal tools72 and retaining-provider87. Core reviewed design; exact peer relay now locally matches both8-case native streams and both source refusals. Core40b31152/contract77/641 reviewed sources preserved; fresh144 admissions/16 exact retained C exports pass. Qualified history76976476 handed to Core; paired composition/publication pending.",
+    "status": "module-admission-published-loop-controls-qualified",
+    "summary": "Paired5616ea4a/C78 admits bounded private-module failure scopes, preserving all original history/live files in52e30419. Fresh broad conformance passes212 fixtures/23 oracle inputs/43 native storage/four Rust-host inputs;821 Surface units pass. Explicit retained-reader loop controls qualify80/240 and later malformed holdouts16/48; loop expansion remains unimplemented/publicly refused.",
     "paths": [
       "surface/compiler/modules.py",
       "surface/compiler/failure_scopes.py",
@@ -308,14 +308,14 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Preserve Core paired composition and all original authored history/live files, run affected conformance/readers, then publish and retain the board receipt.",
-      "Retain the locally replayed exact independent relay packet and separate Core import/stdlib reconciliation evidence at actual pins.",
-      "Continue the frozen retained-owner loop proposal only behind a separate internal experiment after module admission; do not relax the public loop gate.",
-      "Measure complete library/task cost without a paid cohort restart, minimum2x claim, async cleanup or general native proof."
+      "Finish paired reader and atlas checks, publish supplemental original commits and immediately retain the board receipt.",
+      "Implement the frozen retained-owner loop composition behind a separate internal entry, preserve normal/module loop refusal and complete ordinary custody rechecking.",
+      "Qualify exact literal behavior through actual Core, scripted Reference and physical O0/O2/fatal sanitizers; preserve all older source/tool pins.",
+      "Continue complete library/task cost work without a paid cohort restart, minimum2x claim, async cleanup or general native proof."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "a6db753be9965f843b90b2a389151af751869421",
+    "published_checkpoint": "5616ea4abc0517d36bb0bfddaf5d8c6fdef90e56",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2988,7 +2988,7 @@
     }
   },
   "module_failure_scopes": {
-    "status": "qualified-internal-normal-gate-closed",
+    "status": "normal-private-module-admission-published",
     "implementation": "22f91ecb",
     "freeze": "3640551e",
     "flag": "experimental_module_failure_scopes",
@@ -3001,18 +3001,18 @@
     "mutations": "docs/research/results/module-failure-scopes/wrong-policies.json",
     "mutation_reference_observations": 4,
     "mutation_native_observations": 12,
-    "normal_admission": false,
-    "full_units": 818,
+    "normal_admission": true,
+    "full_units": 821,
     "later_passing_holdout": "2edfc612",
-    "core_contract": "Existing checked calls, custody and callable word ABI unchanged; paired admission review pending",
+    "core_contract": "Paired5616ea4a/C78; existing Core instructions/calls/custody/word ABI and 641-entry source lock unchanged",
     "opus_review": "Timed out after240s without output; no review evidence",
     "whole_agent_gate": false,
-    "full_unit_source": "3910c057",
+    "full_unit_source": "ccdf03a8",
     "focused_module_tests": 9,
     "atlas_pages": 381,
-    "atlas_links": 66355,
-    "focused_chromium_layouts": 24,
-    "local_normal_candidate": "Qualified locally; unpublished pending paired composition/conformance",
+    "atlas_links": 66885,
+    "focused_chromium_layouts": 32,
+    "local_normal_candidate": "Qualified and published in5616ea4a; supplemental peer/reconciliation receipts retained locally",
     "normal_implementation": "a812456f",
     "normal_qualification": "docs/research/results/module-failure-scopes/normal-qualification.json",
     "normal_source": "70cee17c",
@@ -3042,10 +3042,12 @@
     "current_core_integration": "40b31152",
     "current_reviewed_sources": 641,
     "history_handoff": "76976476a1b365c5e7bb4b0c8a6bfd2fe949680a",
-    "atlas_local_links": 66885
+    "atlas_local_links": 66885,
+    "paired_publication": "5616ea4abc0517d36bb0bfddaf5d8c6fdef90e56",
+    "reconciliation_merge": "52e30419"
   },
   "failure_scope_loop_proposal": {
-    "status": "frozen-not-implemented",
+    "status": "explicit-controls-qualified-expansion-not-implemented",
     "freeze": "170ad41e",
     "proposal": "surface/tests/resources/failure-scope/loops/PROPOSAL.md",
     "baseline": "surface/tests/resources/loops/cases.json",
@@ -3055,6 +3057,15 @@
       "replace"
     ],
     "public_loop_gate": "unchanged-refused",
-    "limits": "Future internal composition of existing loop custody and failure expansion; no new admission/execution or async/token/native proof claim."
+    "limits": "Explicit ordinary cleanup controls only; internal loop failure expansion is next and public marked loops still refuse. No async/token/native-proof claim.",
+    "explicit_controls": "docs/research/results/module-failure-loops/explicit-controls.json",
+    "explicit_source": "506bcb17",
+    "explicit_reference": 80,
+    "explicit_native": 240,
+    "malformed_controls": "docs/research/results/module-failure-loops/malformed-controls.json",
+    "malformed_source": "05acd334",
+    "malformed_reference": 16,
+    "malformed_native": 48,
+    "core_tools": "941e81a7"
   }
 }

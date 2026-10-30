@@ -1,15 +1,14 @@
 # Failure scopes in private resource modules
 
-**Local normal-admission candidate qualified; paired publication pending.**
-The published `a6db753b` checkpoint keeps the internal gate. The local candidate
-extends normal loading under the [explicit admission proposal](ADMISSION.md).
-Do not interpret the historical closed-gate controls below as current candidate
-behavior, or publish the default change before paired composition.
+**Normal admission is published in paired `5616ea4a`, contract78.** Private
+resource implementations may use failure bindings behind closed copyable
+wrappers. The [qualification receipts](#normal-candidate-qualification)
+retain exact commands and source pins. Marked loops remain excluded.
 
-This is a qualified **internal experiment**, not normal module admission. Preserve
-S-OWNER-012's standalone public rule and every existing imported-marker refusal.
-Use a separate `experimental_module_failure_scopes` loader option; the older
-standalone experiment flag must not gain this authority.
+The earlier internal experiment used a separate
+`experimental_module_failure_scopes` loader option. Its standalone-only rule and
+closed-gate receipts below describe those historical pins. Normal admission
+reuses the same checker/expander; an internal profile label does not weaken it.
 
 An imported library may expose a closed scalar wrapper whose private body uses
 `using keep` or `using replace`. Its resources, Core bindings and finalizers
@@ -99,8 +98,8 @@ and 24 focused Chromium theme/viewport layouts. These are selected reader
 checks, not complete accessibility verification.
 
 The optional read-only Opus 5.5 maximum-effort consultation timed out without
-output; it supplies no review evidence. Public admission still needs its own
-paired review and actual normal API/context/CLI qualification. The module
+output; it supplies no review evidence. At that internal checkpoint, public
+admission still needed paired review and actual normal API/context/CLI qualification. The module
 experiment has no token-efficiency, general native-proof or async claim.
 
 ```sh
@@ -118,10 +117,11 @@ keep their original pins; a later rebuild does not refresh their results.
 
 ## Normal candidate qualification
 
-The local normal profile uses the same linked expansion and complete ordinary
+The published normal profile uses the same linked expansion and complete ordinary
 checker as the internal route. No Core instruction, word ABI or foreign grant
 changes. Public-resource graphs, incoming owners, mixed policies and loops remain
-outside this bounded profile. The paired rule/fixture update remains pending.
+outside this bounded profile. Paired `5616ea4a` records the rule and compatibility
+mappings at contract78; no Core source-lock refresh was needed.
 
 | Evidence | Scope |
 | --- | --- |
