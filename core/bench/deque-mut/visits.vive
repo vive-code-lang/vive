@@ -1,0 +1,141 @@
+import ../../std/deque_iter_mut.vive
+
+resource Ticket payload:owner
+
+private proc emit in out:mutbytes pos:word val kind:word val value:word ok = err =
+  locals code:word at:word
+  shl code kind 16
+  or code code value
+  shl at pos 3
+  bytes.write out at u64le code ?
+  add pos pos 1
+  return ok
+end
+
+private proc settle_deque in deq:Deque<Ticket> ok - err -
+  locals item:Ticket box:owner
+next:
+  call deque_pop_front<Ticket> deq item else empty
+  unpack item box
+  drop box
+  jump next
+empty:
+  call deque_release_empty<Ticket> deq -> done next
+done:
+  return ok
+end
+
+private proc build in val n:word val layout:word deq?:Deque<Ticket> ok deq err -
+  locals i:word tag:word odd:word box:owner item:Ticket cap:word
+  set cap n
+  call deque_init<Ticket> deq cap ?
+  set i 0
+fill:
+  lt i n else filled
+  add tag i 1
+  owner.from box tag else refused
+  pack item box
+  eq layout 1 else push_back
+  and odd i 1
+  eq odd 1 else push_back
+  call deque_push_front<Ticket> deq item -> advanced unplaced
+push_back:
+  call deque_push_back<Ticket> deq item else unplaced
+advanced:
+  add i i 1
+  jump fill
+filled:
+  eq layout 2 else ready
+  call deque_pop_front<Ticket> deq item else ready
+  call deque_push_back<Ticket> deq item else unplaced
+ready:
+  return ok
+unplaced:
+  unpack item box
+  drop box
+refused:
+  call settle_deque deq -> failed failed
+failed:
+  return err
+end
+
+# A nibble chooses front/back and in-place edit/replacement. Zero closes the
+# cursor. Every output includes the final residents in logical ring order.
+proc visit_case in out:mutbytes n:word layout:word start:word stop:word tape:word result?:word ok = result err =
+  locals deq:Deque<Ticket> iter:DequeIterMut<Ticket> held:DequeIterMutVisit<Ticket> item:Ticket view:ref<DequeIterMut<Ticket>> box:owner new:owner tag:word value:word i:word len:word left:word pos:word op:word end:word
+  set pos 0
+  set i 0
+  call build n layout deq ?
+  eq start 18446744073709551615 -> whole bounded
+whole:
+  set left n
+  call deque_iter_mut<Ticket> deq iter else broken
+  jump next
+bounded:
+  call deque_range_mut<Ticket> deq start stop iter else invalid
+  sub left stop start
+next:
+  ref.local view iter
+  call deque_iter_mut_len<Ticket> view len else broken
+  drop view
+  eq len left else broken
+  drop len
+  and op tape 15
+  eq op 0 -> close visit
+visit:
+  shr tape tape 4
+  and end op 1
+  eq end 1 -> front back
+front:
+  call deque_iter_mut_next<Ticket> iter held item -> edit exhausted
+back:
+  call deque_iter_mut_next_back<Ticket> iter held item else exhausted
+edit:
+  unpack item box
+  owner.load tag box 0 else broken
+  add value tag 256
+  add value value i
+  le op 2 -> inplace replace
+replace:
+  owner.from new value else restore
+  drop box
+  move new box
+  jump changed
+inplace:
+  owner.store box 0 value else broken
+changed:
+  pack item box
+  call deque_iter_mut_put<Ticket> held item iter else broken
+  call emit out pos 1 tag else broken
+  add i i 1
+  sub left left 1
+  jump next
+restore:
+  pack item box
+  call deque_iter_mut_put<Ticket> held item iter else broken
+  jump close
+exhausted:
+  eq left 0 else broken
+  call deque_iter_mut_next<Ticket> iter held item -> broken another
+another:
+  call deque_iter_mut_next_back<Ticket> iter held item -> broken close
+close:
+  call deque_iter_mut_close<Ticket> iter deq else broken
+  call emit out pos 2 left else broken
+  jump drain
+invalid:
+  call emit out pos 3 0 else broken
+drain:
+  call deque_pop_front<Ticket> deq item else empty
+  unpack item box
+  owner.load tag box 0 else broken
+  call emit out pos 4 tag else broken
+  drop box
+  jump drain
+empty:
+  call deque_release_empty<Ticket> deq else broken
+  set result pos
+  return ok
+broken:
+  fault
+end
