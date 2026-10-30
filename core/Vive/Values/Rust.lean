@@ -8,6 +8,7 @@ import Vive.Values.Optimize.TableScans
 import Vive.Values.Optimize.CounterCycles
 import Vive.Values.Optimize.BytePredicates
 import Vive.Values.Optimize.RecordValidation
+import Vive.Values.RustStridePairs
 
 /-! Safe Rust exports of checked, read-only word and byte procedures. -/
 namespace Vive.Values.Rust
@@ -452,15 +453,24 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
     return (plan,table)
   let windows := ReadWindows.select proc observed
   let cycles := CounterCycles.analyze proc
+  let pairs := (GuardedStrides.pairs proc).map fun _ pair =>
+    (pair, (pair.commonExit proc fn.observed).map fn.returnExit)
+  let paired := pairs.map fun _ (pair, terminal) => (pair, RustStridePairs.enter pair arg terminal)
+  let observeCursors := pairs.toList.any fun (_, _, terminal) => terminal.isNone
   let predicates := BytePredicates.plans proc
   let prefixes := Std.HashMap.ofList <| predicates.toList.filterMap fun (pc,plan) =>
     if plan.rejections == .distinct then some (pc,predicatePrefix pc plan) else none
   let validation := RecordValidation.plans proc fn.observed
   let blocks plans ranges (edge : Nat → Nat → String) := do
-    let prefixEdge := if prefixes.isEmpty then edge else fun src dst =>
-      match (if src < dst then prefixes[dst]? else none) with
-      | some (_,code) => code ++ edge src dst
+    let strideEdge := if paired.isEmpty then edge else fun src dst =>
+      match paired[dst]? with
+      | some (pair, code) =>
+        if src != pair.left.back && src != pair.right.back then code ++ edge src dst else edge src dst
       | none => edge src dst
+    let prefixEdge := if prefixes.isEmpty then strideEdge else fun src dst =>
+      match (if src < dst then prefixes[dst]? else none) with
+      | some (_,code) => code ++ strideEdge src dst
+      | none => strideEdge src dst
     let enter := if validation.isEmpty then prefixEdge else fun src dst =>
       match validation[dst]? with
       | some plan => if !plan.action.total && src != plan.back then
@@ -519,7 +529,9 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
   return ⟨String.intercalate "\n" (["#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
     name ++ "<'call>(" ++ String.intercalate ", " formals ++ ") -> " ++ ty ++ " {"] ++ locals ++ guard ++ cached ++
     prefixes.toList.map (fun (_,helper,_) => helper) ++ rootValidation.toList.map (recordValidation · fn) ++
-    (prefixes[0]?).toList.map Prod.snd ++ [body.code,"}"]),body.uses⟩
+    (prefixes[0]?).toList.map Prod.snd ++ (if paired.isEmpty then [] else [RustStridePairs.helper]) ++
+    (if observeCursors then [RustStridePairs.prefixHelper] else []) ++
+    (paired[0]?).toList.map Prod.snd ++ [body.code,"}"]),body.uses⟩
 
 def emit (program : Checked) (name : String) : Result String := do
   let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"

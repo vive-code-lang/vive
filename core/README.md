@@ -96,6 +96,13 @@ The earlier Vive compiler is available at the [original design snapshot](https:/
 
 ## Borrowed Rust byte scans
 
+For two counted cursors that advance against one another, the Rust exporter
+tests whether their residue classes leave enough space for both widths. It
+can return a common stable exhaustion result immediately or compute the
+cursor positions, counts and last endpoint writes before the first exhausting
+turn. A power-of-two residue also works with wrapping word cursors. Other
+divisors require the last possible starts to fit in a word.
+
 The borrowed Rust exporter groups consecutive byte reads controlled by a loop-invariant predicate. A forward entry can skip matching blocks. On the first differing byte, the checked program chooses its original continuation and retains the cursor and last byte. Short input takes its original refusal. [Checked byte predicates](Vive/Values/Optimize/BytePredicates.lean) · [Executable Rust receiver](bench/read-span/host/rust.py)
 
 A search whose first equality advances on a miss keeps its existing lowering, even when a hit leads to another comparison. The [single-exit study](https://github.com/openai/jeffniu-codex-workdir/blob/9a9e631c07cb43c8e66acce33a617516fd7fb623/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/borrowed-byte-predicates/README.md) and the multiple-exit study used their original compiler revisions.

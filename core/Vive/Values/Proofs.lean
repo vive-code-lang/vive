@@ -37,6 +37,7 @@ import Vive.Values.ByteRanges.NativeWordBounds
 
 import Vive.Values.FloatFamilyProof
 import Vive.Values.Optimize.MaskedRotateProof
+import Vive.Values.StridePhaseBounds
 import Vive.Values.Optimize.BytePredicates
 import Vive.Values.Optimize.StructuredLoop
 import Vive.Values.Optimize.WordCircuit.Proof
