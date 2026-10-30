@@ -39,9 +39,17 @@ fn sorted(input:&[u64],cut:usize,reverse:bool)->Vec<u64> {
     let words=black_box(&mut words);
     unsafe {sort_clock_begin(cut as u64);}
     let child=&mut words[cut..];
-    child.sort_by_cached_key(|&word|key(word,reverse));
+    #[cfg(cached_trace)]
+    let mut calls=0usize;
+    child.sort_by_cached_key(|&word|{
+        #[cfg(cached_trace)]
+        {calls+=1;}
+        key(word,reverse)
+    });
     black_box(child);
     unsafe {sort_clock_end(cut as u64);}
+    #[cfg(cached_trace)]
+    std::fs::write(std::env::var("VIVE_CACHED_COUNT").unwrap(),calls.to_string()).unwrap();
     std::mem::take(words)
 }
 
@@ -53,6 +61,11 @@ pub extern "C" fn vive_sort_case(n:u64,cut:u64,reverse:u64,shape:u64,result:&mut
     let mut expected=input;
     expected[cut..].sort_by_key(|&word|key(word,reverse));
     assert_eq!(actual,expected);
+    #[cfg(cached_trace)]
+    {
+        let bytes:Vec<_>=actual.iter().flat_map(|word|word.to_le_bytes()).collect();
+        std::fs::write(std::env::var("VIVE_CACHED_OUTPUT").unwrap(),bytes).unwrap();
+    }
     *result=actual.into_iter().fold(7u64,|h,v|h.wrapping_mul(33).wrapping_add(v));
     true
 }
