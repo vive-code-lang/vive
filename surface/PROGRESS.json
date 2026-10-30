@@ -295,16 +295,14 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "internal-loop-qualified-core-reconciled-size-investigation",
-    "summary": "Internal loop probe709dc9ed qualifies at matching5a33470d:80/240 original and16/48 malformed Reference/native observations; wrong-breakd037196f detected4/12. Core0213c9b9 preserved at949d8d96; reconciliatione837ac2d passes116 admissions/116 exact declarations/16 exact retained C. All833 units and C78/643-source checks pass. Public marked loops remain refused; next investigate the measured O2 text regression against explicit Surface controls.",
+    "summary": "Internal loops qualify at5a33470d:80/240 original and16/48 malformed Reference/native, wrong-breakd037196f detected4/12. Latest Coredadec057 preserved at06c87849 with645 reviewed sources/1469b92c;116 admissions/116 exact declarations/16 exact retained C still pass. Last full833 units and latest seven evidence groups pass. Size inventory retains main O2 regression; typed terminal-sharing plan is frozen, not implemented.",
     "paths": [
-      "surface/compiler/modules.py",
       "surface/compiler/failure_scopes.py",
-      "surface/tests/test_module_failure_scopes.py",
-      "surface/tests/resources/failure-scope/modules/",
-      "surface/tests/test_module_scope_evidence.py",
-      "docs/research/results/module-failure-scopes/",
+      "surface/tests/resources/failure-scope/loops/",
+      "surface/tests/test_loop_failure_scopes.py",
+      "surface/tests/test_loop_scope_controls.py",
+      "docs/research/results/module-failure-loops/",
       "surface/STATE.md",
-      "surface/PLAN.md",
       "surface/PROGRESS.json"
     ],
     "next": [
@@ -3101,7 +3099,13 @@
       16,
       16
     ],
-    "whole_agent_gate": false
+    "whole_agent_gate": false,
+    "foreign_reconciliation": "docs/research/results/module-failure-loops/foreign-reconciliation.json",
+    "foreign_reconciliation_source": "06c87849",
+    "foreign_core_tools": "06c87849",
+    "latest_core": "dadec057",
+    "latest_reviewed_source": "1469b92c",
+    "latest_reviewed_paths": 645
   },
   "loop_terminal_sharing": {
     "status": "frozen-not-implemented",

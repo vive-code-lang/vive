@@ -161,3 +161,11 @@ byte-identical retained C exports**. The [separate receipt](../../../../../docs/
 joins every original command and source pin. It does not reexecute the original
 runtime observations or replace Core's independent proof audit. All 833 units
 pass, and paired contract78 remains unchanged with 643 reviewed sources.
+
+The later foreign-slot/parameter split and signed-field update through `dadec057`
+are preserved at `06c87849`, with 645 reviewed sources at `1469b92c`. Rebuilt
+tools at that merge repeat all **116 admissions / 116 identical declaration
+snapshots / 16 exact C exports**; the [new receipt](../../../../../docs/research/results/module-failure-loops/foreign-reconciliation.json)
+keeps this source distinct from the earlier proof merge and runtime runs.
+Latest focused evidence checks pass all seven groups; the last full suite has
+833 passing units. Normal marked loops and paired contract78 remain unchanged.

@@ -33,11 +33,14 @@ sentinels match the preimplementation literal expectations.
 The admitted wrong-break holdout at `d037196f` is detected in 4 Reference/12 native
 observations: it returns 5 instead of 2 with the same physical custody. All raw
 fields are retained losslessly in `docs/research/results/module-failure-loops/`.
-Core updates through `0213c9b9` are preserved at `949d8d96`, including the reviewed
-643-source lock at `70e77192`. Fresh reconciliation `e837ac2d` passes 116 admissions,
-116 identical declaration snapshots and 16 byte-identical retained C exports.
-That receiver does not relabel or reexecute the old native/Reference runs.
-All 833 units and paired C78 checks pass.
+Core updates through `dadec057` are preserved at `06c87849`, including foreign
+slot/parameter source splits, signed-field implementation and the reviewed
+645-source lock at `1469b92c`. Fresh tools and reconciliation at that merge pass
+116 admissions, 116 identical declaration snapshots and 16 byte-identical retained
+C exports. Earlier disposal-proof reconciliation `e837ac2d` remains separate.
+Neither receiver relabels or reexecutes the old runtime observations. The last
+full suite passes 833 units; the latest seven evidence groups and paired C78 /
+645-source checks also pass.
 
 The matched source/ELF inventory is retained in
 `docs/research/results/module-failure-loops/size-before.json` at `2a431dbf`: the four main loop entries gain 16–32 O2 text bytes against explicit
