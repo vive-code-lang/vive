@@ -1505,6 +1505,27 @@
     },
     {
       "path": "core/Vive/Values/Optimize/BytePredicates.lean"
+    },
+    {
+      "path": "core/std/utf8_split.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split_iter.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split_iter_case.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_split_iter.py"
+    },
+    {
+      "path": "core/spec/examples/utf8-split-outlives-pattern.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split-iter-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
     }
   ],
   "review_reason": "The borrowed byte scanner keeps an existing first-equality search on its source path when a miss advances, including when a hit tests the byte again. The opposite equality edge remains eligible. The published word-span review, 501 source records, 180 fixtures and original timing issuers carry through."

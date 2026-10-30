@@ -1434,3 +1434,11 @@ Interface review at `e98478b699b1514e399963b67f9c411de7d44f24`: Reviewed the sep
 Interface review at `c9fb9722e8169464269868aa55b605b10098267b`: The borrowed Rust backend groups checked immutable byte scans and preserves short reads and distinct mismatch exits. The public integration reserves plain equality searches and keeps the current library, application sources, Core and Surface contracts. The two original studies retain their measured issuers and adverse short-input rows.
 
 Interface review at `82dfc33202fe54e93eea9f3974e4189d3e99a98a`: The borrowed byte scanner keeps an existing first-equality search on its source path when a miss advances, including when a hit tests the byte again. The opposite equality edge remains eligible. The published word-span review, 501 source records, 180 fixtures and original timing issuers carry through.
+
+Interface review at `3b3d87e4199e8e8f022f1cb5cc186303d55ff2db`: Add checked borrowed literal splits, their bounded remainder and exact haystack-only results. Retain the existing pattern, input, storage and Surface provider boundaries.
+
+Interface review at `78aaf6bc5906269daeb9a4aded1d2e7b959d4228`: Review the seven borrowed split iterators, exact remaining slices, the Rust 1.88 corpus and segment costs on the published 8406416a match-iterator source.
+
+Interface review at `6efd9ef6e846d5383c60a1569cf987d69cdcf69f`: Integrate the seven checked borrowed literal split iterators on public d198 while preserving the VC-005 and VC-008 incoming word-span and byte-view rules, all existing fixtures and the new Rust receiver.
+
+Interface review at `457a9bf0dd0327a9c06229b1f9d1c1bd2ba1238f`: Review seven borrowed split iterators on the published declaration phase, preserving its 500 sources, the word-span rules, earlier fixtures and all independent review documents.
