@@ -42,6 +42,23 @@ int main(int argc, char **argv) {
         }
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "ends")) {
+        int width;
+        uint8_t bytes[4];
+        while ((width = getchar()) != EOF) {
+            if (!width) { putchar(0); continue; }
+            if (width > 4 || fread(bytes, 1, width, stdin) != (size_t)width) abort();
+            length = (size_t)width;
+            uint64_t front, back;
+            if (!vive_trim_span(bytes, length, 0, length, 1, &front) || owner ||
+                !original_slice || last_start + front != length) abort();
+            if (!vive_trim_span(bytes, length, 0, length, 2, &back) || owner ||
+                !original_slice || last_start != 0 || back != front) abort();
+            if (front && front != length) abort();
+            putchar(1 + (front == 0));
+        }
+        return 0;
+    }
     char hex[513];
     uint8_t input[256];
     uint64_t lo, hi, method;

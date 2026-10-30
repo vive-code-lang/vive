@@ -56,6 +56,22 @@ fn domain() {
     std::io::stdout().write_all(&classes).unwrap();
 }
 
+fn encoded() {
+    use std::io::Write;
+    let mut tape=Vec::new();
+    for code in 0..=0x110000 {
+        if let Some(c)=char::from_u32(code) {
+            let mut buffer=[0;4];
+            let bytes=c.encode_utf8(&mut buffer).as_bytes();
+            tape.push(bytes.len() as u8);
+            tape.extend_from_slice(bytes);
+        } else {
+            tape.push(0);
+        }
+    }
+    std::io::stdout().write_all(&tape).unwrap();
+}
+
 fn spans() {
     use std::io::{self,BufRead};
     for row in io::stdin().lock().lines() {
@@ -78,6 +94,7 @@ fn spans() {
 fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("domain")=>domain(),
+        Some("encoded")=>encoded(),
         Some("spans")=>spans(),
         None=>text_cases::run(history),
         _=>unreachable!(),
