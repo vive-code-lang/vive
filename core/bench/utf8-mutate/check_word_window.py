@@ -34,15 +34,37 @@ def cases():
     return sorted(rows)
 
 
-def qualify(issuer,out):
-    out.mkdir();bins=issuer/'.lake/build/bin';src=HERE/'word_window.vive';rust=os.environ['RUSTC']
+def search_cases():
+    rows=set()
+    for n in (0,8,64,256,512,1024):
+        raw=bytes((197*i+73)&255 for i in range(n))
+        for wanted in range(256):
+            for reverse in (0,1):
+                rows.add((n,0,n,0,n,wanted,reverse,raw))
+                if n>=64:
+                    first=wanted%8; child=(wanted//8)%8; logical=n-(wanted//64)
+                    size=logical-first
+                    rows.add((logical,first,size,child,size-child,wanted,reverse,raw))
+        for sample in (raw,b'\x00\x01\xff\x00\x01\x00\xfe\x01'*(n//8),b'\xff'*n):
+            for bound in (0,1,7,8,9,31,32,63,64,127,128,255,256,257,n):
+                for needle in (0,1,73,127,128,254,255,256,MAX):
+                    for direction in (0,1):
+                        rows.add((n,0,n,0,bound,needle,direction,sample))
+    return sorted(rows)
+
+
+def qualify(issuer,out,mode='read'):
+    find=mode=='find'
+    entry='projected_find' if find else 'projected'
+    src=HERE/('word_find.vive' if find else 'word_window.vive')
+    out.mkdir();bins=issuer/'.lake/build/bin';rust=os.environ['RUSTC']
     checked=run([bins/'vive','check',src]).stdout.strip()
     run([rust,'--edition=2021','-O',HERE/'word_window.rs','-o',out/'stock'])
-    rows=cases()
+    rows=search_cases() if find else cases()
     tape=''.join(' '.join(map(str,r[:-1]))+' '+(r[-1].hex() or '-')+'\n' for r in rows)
     (out/'cases.txt').write_text(tape)
-    gold=run([out/'stock'],tape).stdout;(out/'rust.txt').write_text(gold)
-    (out/'unit.c').write_text(run([bins/'nativeC','export',src,'projected','vive_projected']).stdout)
+    gold=run([out/'stock',mode],tape).stdout;(out/'rust.txt').write_text(gold)
+    (out/'unit.c').write_text(run([bins/'nativeC','export',src,entry,'vive_projected']).stdout)
     for name,flags in [('release',['-O3']),('fatal',['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all'])]:
         exe=out/name
         run([os.environ['CC'],*flags,'-std=c11','-I',issuer/'runtime','-I',out,HERE/'word_window.c','-o',exe])
@@ -54,7 +76,7 @@ def qualify(issuer,out):
         for n,(row,line) in enumerate(zip(rows,gold.splitlines(),strict=True)):
             if n%353==0:
                 print(*row[:-1],line,*row[-1],file=file);ref_count+=1
-    ref=run(['lean','--run',HERE/'WordWindow.lean',src,out/'reference.tsv']).stdout.strip()
+    ref=run(['lean','--run',HERE/'WordWindow.lean',src,out/'reference.tsv',entry]).stdout.strip()
     assert ref==f'{ref_count} checked packed byte windows',ref
     diagnostics={}
     for name,entry,expected in [('window-wrong-view','wrong_view','different view'),
@@ -73,4 +95,4 @@ def qualify(issuer,out):
     (out/'qualification.json').write_text(json.dumps(summary,indent=2)+'\n');print(summary)
 
 if __name__=='__main__':
-    qualify(*map(Path,sys.argv[1:]))
+    qualify(Path(sys.argv[1]),Path(sys.argv[2]),*sys.argv[3:])
