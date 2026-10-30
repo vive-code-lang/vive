@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.68 / contract 70.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7f1edb362f24fc654aa6bbd1a6e4de3dcc3df68d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.68 / contract 70.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0b390b71d89507b954f26fabd3c015162931a733`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1363,6 +1363,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/std/owned-collections.md](../std/owned-collections.md) |
 | [core/Vive/Values/KeyLower.lean](../Vive/Values/KeyLower.lean) |
 | [core/Vive/Values/KeyProcedures.lean](../Vive/Values/KeyProcedures.lean) |
+| [core/Vive/Values/Keys/Kind.lean](../Vive/Values/Keys/Kind.lean) |
 | [core/std/structural_keys.vive](../std/structural_keys.vive) |
 | [core/runtime/allocation.h](../runtime/allocation.h) |
 | [core/runtime/runtime.c](../runtime/runtime.c) |

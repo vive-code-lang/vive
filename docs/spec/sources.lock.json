@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7f1edb362f24fc654aa6bbd1a6e4de3dcc3df68d",
+  "reviewed_commit": "0b390b71d89507b954f26fabd3c015162931a733",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -158,6 +158,9 @@
     },
     {
       "path": "core/Vive/Values/KeyProcedures.lean"
+    },
+    {
+      "path": "core/Vive/Values/Keys/Kind.lean"
     },
     {
       "path": "core/std/structural_keys.vive"
@@ -1207,5 +1210,5 @@
       "path": "core/Vive/Values/ScalarInputs/Preservation.lean"
     }
   ],
-  "review_reason": "Reviewed the scoped child read-view lowering, root-backed loan lifetime, callback boundary and unchanged Surface scalar profile on the joined compiler and library source."
+  "review_reason": "Reviewed the literal relocation of eight key kinds, derived instances and both RefRelation cases into Keys.Kind. Core and Surface syntax, admission, custody and ABI are unchanged. Runtime validation and timing remain the original 16c0/0ecd observations."
 }

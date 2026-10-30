@@ -1298,3 +1298,5 @@ Interface review at `0473353f693749db00d5016f54981a09fd0615f9`: Reviewed concret
 Interface review at `2f342e31daba3517105e5716a06c772a11ed2f4b`: Reviewed the private Ordering result, structural and word constructors, external module boundary and migration of the slice comparator on the issued Core compiler.
 
 Interface review at `7f1edb362f24fc654aa6bbd1a6e4de3dcc3df68d`: Reviewed the scoped child read-view lowering, root-backed loan lifetime, callback boundary and unchanged Surface scalar profile on the joined compiler and library source.
+
+Interface review at `0b390b71d89507b954f26fabd3c015162931a733`: Reviewed the literal relocation of eight key kinds, derived instances and both RefRelation cases into Keys.Kind. Core and Surface syntax, admission, custody and ABI are unchanged. Runtime validation and timing remain the original 16c0/0ecd observations.
