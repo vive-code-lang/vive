@@ -6,14 +6,31 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#ifdef CLONE_INSTRUCTIONS
+#include <valgrind/callgrind.h>
+#endif
 
 static uint64_t start, elapsed;
 static uint64_t now(void) {
     struct timespec t; assert(clock_gettime(CLOCK_MONOTONIC_RAW,&t)==0);
     return (uint64_t)t.tv_sec*1000000000+t.tv_nsec;
 }
-bool clone_clock_start(uint64_t mode) { (void)mode; start=now(); return true; }
-bool clone_clock_stop(uint64_t mode) { (void)mode; elapsed+=now()-start; return true; }
+bool clone_clock_start(uint64_t mode) {
+    (void)mode;
+    start=now();
+#ifdef CLONE_INSTRUCTIONS
+    CALLGRIND_START_INSTRUMENTATION;
+#endif
+    return true;
+}
+bool clone_clock_stop(uint64_t mode) {
+    (void)mode;
+#ifdef CLONE_INSTRUCTIONS
+    CALLGRIND_STOP_INSTRUMENTATION;
+#endif
+    elapsed+=now()-start;
+    return true;
+}
 #ifdef VIVE_CLONE
 typedef bool (*Clone)(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 extern bool vive_clone_word(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);

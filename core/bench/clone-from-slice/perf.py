@@ -1,12 +1,18 @@
 """Compare copying an existing range across checked Vive, Rust clone_from_slice and Clang++."""
+import argparse
 import json
 import os
 from pathlib import Path
 import subprocess
-import sys
+import re
 
 here=Path(__file__).resolve().parent
-issuer,out=map(Path,sys.argv[1:])
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('issuer',type=Path)
+parser.add_argument('out',type=Path)
+parser.add_argument('--instructions',action='store_true')
+options=parser.parse_args()
+issuer,out=options.issuer,options.out
 out.mkdir()
 cc=os.environ['CC']
 cxx=os.environ.get('CXX','clang++-18')
@@ -66,9 +72,11 @@ gold={str(i):digest(*args) for i,args in enumerate(cases.values())}
 (out/'padding.S').write_text('.text\n.balign 64\n.fill 521,1,0x90\n.section .note.GNU-stack,"",@progbits\n')
 run([cc,'-c',out/'padding.S','-o',out/'padding.o'])
 subjects,bindings,controls={},{},{}
+costs={}
+meter_flags=['-DCLONE_INSTRUCTIONS'] if options.instructions else []
 for role in ('vive','rust','cpp'):
     folder=out/role;folder.mkdir()
-    run([cc,*flags,*(['-DVIVE_CLONE'] if role=='vive' else []),'-std=c11','-c',here/'cost.c','-o',folder/'driver.o'])
+    run([cc,*flags,*meter_flags,*(['-DVIVE_CLONE'] if role=='vive' else []),'-std=c11','-c',here/'cost.c','-o',folder/'driver.o'])
     if role=='vive':body=objects
     elif role=='rust':
         body=[folder/'body.a']
@@ -85,6 +93,19 @@ for role in ('vive','rust','cpp'):
             result,elapsed=map(int,run([exe,*map(str,args),'1']).split())
             assert result==gold[str(i)] and elapsed>0,(key,case,result,gold[str(i)])
             controls[key+'/'+case]=[result,elapsed]
+            if options.instructions and layout=='clock-first':
+                trace=folder/(case+'.callgrind')
+                counted=subprocess.run(['valgrind','--tool=callgrind','--instr-atstart=no',
+                    '--callgrind-out-file='+str(trace),exe,*map(str,args),'1'],
+                    capture_output=True,text=True,check=True)
+                (folder/(case+'.stdout')).write_text(counted.stdout)
+                (folder/(case+'.stderr')).write_text(counted.stderr)
+                digest,elapsed=map(int,counted.stdout.split())
+                assert digest==result and elapsed>0
+                row=costs.setdefault(case,dict(args=args,digest=digest))
+                row[role]=int(re.search(r'^totals: (\d+)',trace.read_text(),re.M)[1])
+if options.instructions:
+    write('instructions',costs)
 config=dict(candidate='vive',baselines=['rust','cpp'],layouts=['clock-first','clock-padded'],labels=list(cases),case_sizes=[v[0] for v in cases.values()],
             case_args=list(cases.values()),seed=71902,min_pilot_service_ns=30000000,
             stage='range-clone-clock',samples='range-clone-samples',region='Clone every element of a preexisting equal-length range, including any replacements. Source/destination construction, complete return digest and destruction are outside.')
