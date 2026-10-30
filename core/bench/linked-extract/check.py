@@ -12,18 +12,7 @@ bins = issuer / ".lake/build/bin"
 src = here / "held.vive"
 forever = (1 << 64) - 1
 
-def run(argv, stdin=None):
-    p = subprocess.run(argv, input=stdin, text=True, capture_output=True)
-    if p.returncode:
-        raise RuntimeError((list(map(str, argv)), p.returncode, p.stdout[-350:], p.stderr[-2000:]))
-    return p.stdout
-
-def tape(rows):
-    return "".join(" ".join(map(str, row))+"\n" for row in rows)
-
-def unpack(line):
-    left, right = line.split("|")
-    return list(map(int, left.split())), [tuple(map(int, item.split(":"))) for item in right.split()]
+from replay import run, tape, unpack
 
 rust = run([os.environ["RUSTC"], "--version"]).strip()
 assert rust.startswith("rustc 1.88.0 ")

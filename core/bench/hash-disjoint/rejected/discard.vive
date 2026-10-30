@@ -1,0 +1,6 @@
+import ../../../std/owned_hash_map.vive
+
+proc bad in held:MapDisjoint<word,owner> ok - err held
+  drop held
+  return ok
+end

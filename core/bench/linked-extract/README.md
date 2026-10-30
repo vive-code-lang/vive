@@ -13,3 +13,11 @@ With 65,536 nodes, extracting half took 3,145,766 instructions against 3,506,221
 On a dedicated Xeon Platinum 8573C, extracting half of 65,536 entries took 164–171 µs in Vive and 685–687 µs in Rust 1.88. Keeping every entry took 121–122 µs versus 125–126 µs. Extracting all entries took 228–240 µs versus 432 µs. Stopping after eight visits took 83–86 ns versus 140–149 ns. The two values in each range come from two executable layouts. Timing included predicate mutation, transfers and folding extracted values. Constructing the input and draining survivors were outside the measured interval.
 
 The source was `1883e4d5`, issued with `1edbd3ab`. There were eight admitted pairs per cell across 42 cells and 930 fresh subjects. The minimum accepted CPU-to-wall ratio was 0.9978, with zero parked-sibling ticks. The full table includes the existing Vive cursor and Clang++ controls. [Paired elapsed times](results/elapsed.tsv)
+
+## Double-ended mutable iteration
+
+A mutable walk consumes the list and tracks both endpoints and an exact remaining length. A visit owns one element. The caller can edit it or supply a replacement, then restore it to the vacated slot before advancing from either end. Closing early returns the whole list. Rust permits several distinct mutable references to remain live at once. [Checked operations](../../std/linked_list.vive) · [Vive caller](mut_walk.vive.in) · [Rust caller](mut_stock.rs)
+
+Source `76dd2220` and compiler `36fcf7a4` agree with Rust 1.88 in 840 histories, observing 12,024 final residents and 3,060 distinct, byte-identical replacements. All 198 denied replacements return exactly the original identities and image of stopping before that visit. Another 90 setup denials release the live prefix. The reference interpreter matched 74 complete frames. The checker and native exporter both reject losing an unsettled visit, advancing the suspended iterator twice and moving a shared list. The original extraction suite also passes with the shared replay helpers. [Qualification](check_mut.py)
+
+From `core/`, run `python3 bench/linked-extract/check_mut.py /path/to/built/core /tmp/vive-list-mut` with Clang in `CC` and Rust 1.88 in `RUSTC`.

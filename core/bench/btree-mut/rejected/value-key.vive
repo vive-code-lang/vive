@@ -1,0 +1,6 @@
+import ../../../std/btree.vive
+
+proc bad in entry:ref<BTreeMutEntry<word,owner,BTreeValues,BTreeFull>> key?:ref<word>@entry ok = key err =
+  call btree_iter_mut_key<word,owner,BTreeFull> entry key ?
+  return ok
+end
