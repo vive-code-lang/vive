@@ -37,8 +37,20 @@ original execution fixture has pure record owners. The later independent
 72 Reference/216 native observations and 144 real opens/closes with checked
 contents, using the normal emitter. Keep those scopes separate. Next measure
 complete edit/context/validation cost and add imported-source/concurrency
-controls before public-tool review. Core has been asked for a negative review
-of public `fb8a6548`.
+controls before public-tool review. That negative review found an already-stale
+inspection after a transitive provider symlink retarget. It is reproduced and
+repaired at `ceda598c`: final inspection now reloads the closure, while writers
+continue refusing stale tokens. All 749 units pass. See the retained
+[regression](tests/editing/provider-snapshot/inspection-retarget/README.md).
+
+Clean `107275c2` passes all nine real-provider transaction controls and eight
+source-closure controls using rebuilt `e80a884f` tools after Core import
+separation. Another 82 admissions and 76 C exports remain identical. These are
+new admission/artifact checks, not refreshed historical runtime receipts.
+Next implement the [complete edit-cost protocol](authoring/provider-edits/PROTOCOL.md),
+which must charge all four provider queries in inspect/apply. The initial child
+recorder/tasks are in `surface/authoring/provider-edits/`; no timing or token
+result exists yet. Continue after publication.
 
 Core `f8cba68e` is merged at `2247987d`. Its prepared disposal-site refactor was
 reviewed; 64 existing resource/peer admissions still emit byte-identical C.

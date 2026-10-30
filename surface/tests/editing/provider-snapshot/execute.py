@@ -31,7 +31,7 @@ def main():
     assert not git('diff', built, 'HEAD', '--', 'core')
     report = dict(format='provider-bound-edit-v1', status='running', source_revision=git('rev-parse', 'HEAD'),
         core_tools_built_from=built, cases_freeze='ae9c9a09',
-        source_dirty=bool(git('status', '--porcelain', '--', 'surface/tools', 'surface/compiler', str(HERE))),
+        source_dirty=bool(git('status', '--porcelain', '--', 'core', 'surface/tools', 'surface/compiler', str(HERE))),
         commands=[], edits=[], reference_observations=0, native_observations=0)
 
     def save():

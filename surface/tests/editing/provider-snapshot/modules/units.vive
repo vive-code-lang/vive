@@ -1,0 +1,4 @@
+module units;
+pub domain Digit = 0..9;
+step(n:Digit) -> Digit { return n; }
+pub select(n:Digit) -> Digit { return step(n); }

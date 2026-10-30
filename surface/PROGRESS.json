@@ -45,7 +45,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "198e36c6ae86d6083e4bd65b2d3548c3024758e7",
+  "reviewed_core_revision": "4d83e9475cbd3e96e8b65e49fdc7192ddcf78a75",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Experimental ordinary opaque synchronous owners support explicit finalization and modeled Surface-trap cleanup. Core owning-host, richer typed storage, Rust-host views and traversal retain separate profiles; their Surface connectors remain pending. No general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
@@ -216,14 +216,14 @@
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
     "edition": "0.1-draft.70",
-    "contract_revision": 72,
+    "contract_revision": 73,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage",
-    "reviewed_core_revision": "198e36c6ae86d6083e4bd65b2d3548c3024758e7",
+    "reviewed_core_revision": "4d83e9475cbd3e96e8b65e49fdc7192ddcf78a75",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "provider-bound-edit-qualified-internal",
-    "summary": "Provider-bound edit qualification now includes independent physical file controls:72 Reference/216 native observations,144 successful file opens/closes with intact contents at99db18f3. Earlier pure-record48/144 and snapshot8 controls retain their pins; all748 unit tests passed before this receiver addition. Normal editor remains unchanged; continue complete-cost study and negative review.",
+    "status": "provider-inspection-repaired-cost-study-next",
+    "summary": "Independent Core review found an already-stale inspection token after an equal-byte transitive symlink retarget. Reproduced locally and fixed at ceda598c with a final provider closure query; all749 units pass. Clean107275c2 passes9 transaction and8 snapshot controls after Core import separation.82 retained admissions/76 C outputs match; normal editor/emitter unchanged.",
     "paths": [
       "surface/tools/provider_snapshot.py",
       "surface/tools/provider_snapshot.lean",
@@ -305,13 +305,13 @@
       "docs/research/results/provider-bound-edits/"
     ],
     "next": [
-      "Measure complete edit/context/provider-validation cost with matched transactions; preserve normal editor.",
-      "Add independent imported-source and concurrent-writer controls; Core negative review requested at public fb8a6548.",
-      "Retain physical-file results separately from pure Reference effects and the earlier terminal review."
+      "Publish the inspection repair and source-pinned receipts, then continue the complete provider edit cost protocol.",
+      "Implement and run surface/authoring/provider-edits measurement without unrelated builds during timing; four provider captures belong to inspect/apply.",
+      "Review concise context/public-tool options against measured costs and independent review; no default caching or editor promotion implied."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "fb8a65488851243af8fb3d976a30228040e322d0",
+    "published_checkpoint": "54e91e70581ccab672a6f7edb3d0ce06c9406ea5",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1295,7 +1295,29 @@
         "guide": "surface/tests/editing/physical-files/README.md",
         "report": "docs/research/results/provider-bound-edits/physical-files.json",
         "normal_emitter": true
-      }
+      },
+      "inspection_repair": {
+        "commit": "ceda598c",
+        "regression": "1d24c400",
+        "receiver": "surface/tests/editing/provider-snapshot/inspection-retarget/peer.py",
+        "baseline_source": "576485cb",
+        "cases": 6,
+        "unit_tests": 749,
+        "report": "docs/research/results/provider-bound-edits/inspection-retarget.json"
+      },
+      "transactions": {
+        "source": "107275c2",
+        "cases": 9,
+        "guide": "surface/tests/editing/provider-snapshot/TRANSACTIONS.md",
+        "report": "docs/research/results/provider-bound-edits/transactions.json"
+      },
+      "postmerge_snapshots": {
+        "source": "107275c2",
+        "core_tools_built_from": "e80a884f",
+        "cases": 8,
+        "report": "docs/research/results/provider-bound-edits/snapshots-postmerge.json"
+      },
+      "cost_protocol": "surface/authoring/provider-edits/PROTOCOL.md"
     },
     "disposal_reconciliation": {
       "source": "19296510",
@@ -1305,6 +1327,18 @@
       "core_admissions": 64,
       "byte_identical_c_exports": 64,
       "report": "docs/research/results/provider-bound-edits/disposal-reconciliation.json"
+    },
+    "core_import_reconciliation": {
+      "source": "107275c2",
+      "core_tools_built_from": "e80a884f",
+      "incoming": [
+        "9851be82",
+        "3b8caf05"
+      ],
+      "admissions": 82,
+      "byte_identical_c_exports": 76,
+      "report": "docs/research/results/provider-bound-edits/import-isolation-reconciliation.json",
+      "specs": "D70/C72 static checks pass; public meanings unchanged, source review pin remains historical b69890b9"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

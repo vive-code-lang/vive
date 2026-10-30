@@ -108,6 +108,49 @@
 +#endif
  
      p->pitch_lag_int = pitch_lag_int; // store previous lag in a uint8_t
+@@ -439,4 +457,5 @@
+ /// @{
+ 
++#if !CONFIG_LIBVIVE_AMR_BITS
+ /**
+  * Decode a 10-bit algebraic codebook index from a 10.2 kbit/s frame.
+@@ -491,4 +510,6 @@
+ }
+ 
++#endif
++
+ /**
+  * Decode the algebraic codebook index to pulse positions and signs,
+@@ -512,8 +533,23 @@
+ 
+     if (mode == MODE_12k2) {
++#if CONFIG_LIBVIVE_AMR_BITS
++        fixed_sparse->no_repeat_mask = 0;
++        fixed_sparse->n = 10;
++        ff_vive_amrnb_five_tracks(pulses, gray_decode, fixed_sparse->x, fixed_sparse->y);
++#else
+         ff_decode_10_pulses_35bits(pulses, fixed_sparse, gray_decode, 5, 3);
++#endif
+     } else if (mode == MODE_10k2) {
++#if CONFIG_LIBVIVE_AMR_BITS
++        fixed_sparse->n = 8;
++        ff_vive_amrnb_eight_pulses(pulses, fixed_sparse->x, fixed_sparse->y);
++#else
+         decode_8_pulses_31bits(pulses, fixed_sparse);
++#endif
+     } else {
++#if CONFIG_LIBVIVE_AMR_BITS
++        fixed_sparse->n = ff_vive_amrnb_sparse_low(mode, subframe, pulses,
++                                                   fixed_sparse->x, fixed_sparse->y);
++#else
+         int *pulse_position = fixed_sparse->x;
+         int i, pulse_subset;
+@@ -548,4 +584,5 @@
+         for (i = 0; i < fixed_sparse->n; i++)
+             fixed_sparse->y[i] = (pulses[1] >> i) & 1 ? 1.0 : -1.0;
++#endif
+     }
+ }
 --- a/libavcodec/amrwbdata.h
 +++ b/libavcodec/amrwbdata.h
 @@ -674,15 +674,25 @@

@@ -43,7 +43,7 @@ def main():
     assert not git('diff', built, 'HEAD', '--', 'core')
     report = dict(format='physical-resource-edits-v1', status='running',
         source_revision=git('rev-parse', 'HEAD'), core_tools_built_from=built,
-        source_dirty=bool(git('status', '--porcelain', '--', 'surface/compiler', 'surface/tools', str(HERE))),
+        source_dirty=bool(git('status', '--porcelain', '--', 'core', 'surface/compiler', 'surface/tools', str(HERE))),
         cases_freeze='dd3f5969', normal_emitter=True, commands=[], edits=[],
         reference_observations=0, native_observations=0, physical_opens=0, physical_closes=0)
 

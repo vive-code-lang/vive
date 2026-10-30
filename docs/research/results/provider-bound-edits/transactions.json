@@ -1,0 +1,59 @@
+{
+  "format": "provider-edit-transactions-v1",
+  "status": "passed",
+  "source_revision": "107275c276994d185a045e8819b13791ba75d535",
+  "source_dirty": false,
+  "contract_freeze": "f0d92767",
+  "fixture_freeze": "dfe4e0a2",
+  "cases": [
+    {
+      "id": "root-only-publication",
+      "status": "passed",
+      "dependencies_unchanged": true
+    },
+    {
+      "id": "stale-units.vive",
+      "status": "passed",
+      "public_api_equal": true
+    },
+    {
+      "id": "stale-extra.vive",
+      "status": "passed",
+      "public_api_equal": true
+    },
+    {
+      "id": "equal-byte-import-retarget",
+      "status": "passed",
+      "stale_rejected": true
+    },
+    {
+      "id": "import-change-during-validation",
+      "status": "passed",
+      "temporary_removed": true
+    },
+    {
+      "id": "imported-body-refusal",
+      "status": "passed"
+    },
+    {
+      "id": "two-writers-one-revision",
+      "status": "passed",
+      "successes": 1,
+      "stale_refusals": 1,
+      "winner_body": "{ return Seed(4); }"
+    },
+    {
+      "id": "process-exit-before-replace",
+      "status": "passed",
+      "exit_code": 79,
+      "original_preserved": true,
+      "abandoned_temporaries": 1
+    },
+    {
+      "id": "directory-sync-after-publication",
+      "status": "passed",
+      "status_reply": "applied",
+      "durability": "unconfirmed"
+    }
+  ]
+}

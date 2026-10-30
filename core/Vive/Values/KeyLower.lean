@@ -1,6 +1,4 @@
 import Vive.Values.Check
-import Vive.Values.KeyProcedures
-import Vive.Values.KeyLower.Clone
 import Vive.Values.KeyLower.SourceGraph
 
 /-! Resolve finite generic instances and derive key operations before either
@@ -8,7 +6,7 @@ import Vive.Values.KeyLower.SourceGraph
     procedure bodies with the same instruction and ownership rules as source. -/
 namespace Vive.Values
 
-open KeyLower (clone procedure instances keyOperand? concreteInstances sourceGraph?)
+open KeyLower (procedure instances keyOperand? concreteInstances sourceGraph?)
 
 private partial def request (p : Checked) (seen : List (Keys.Kind × Ty)) (kind : Keys.Kind) (t : Ty) :
     Result (List (Keys.Kind × Ty)) := do
@@ -24,15 +22,6 @@ private partial def request (p : Checked) (seen : List (Keys.Kind × Ty)) (kind 
         fields.foldlM (fun found f => request p found kind f.ty) seen
       | _ => throw s!"unresolved key type '{t.spelling}'"
   return found ++ [(kind,t)]
-
-private def freshPrefix (entry : String) : String := Id.run do
-  let mut stem := "__vive_"
-  while entry.startsWith stem do stem := stem ++ "_"
-  return stem
-
-private def kindName : Keys.Kind → String
-  | .foldRef => "fold_ref" | .hashRef => "hash_ref"
-  | .fold => "fold" | .hash => "hash" | .equal => "equal" | .compare => "compare" | .compareRef => "compare_ref" | .equalRef => "equal_ref"
 
 private def Keys.Kind.isBorrowedOp : Keys.Kind → Bool
   | .hashRef | .equalRef | .compareRef => true
@@ -55,22 +44,11 @@ private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstan
         else pure ty
         requests ← request p requests kind t
   if keepConcrete && p.methods.isEmpty && requests.isEmpty && all.all (·.types.isEmpty) then return p
-  let stem := freshPrefix entry
-  let nameAt := fun (index : Nat) => stem ++ "proc_" ++ toString index
-  let named := all.mapIdx fun index inst =>
-    (inst, if inst == ⟨entry, []⟩ then entry else nameAt index)
-  let types := (requests.map Prod.snd).eraseDups
-  let keyName := fun kind t => stem ++ kindName kind ++ "_" ++ toString (types.idxOf t)
-  let procs ← named.mapM fun (inst, symbol) => clone p named nameAt inst symbol keyName
-  let derived ← Keys.generate p.records requests keyName (fun n => stem ++ "lib_" ++ n)
-  -- Each cloned call already names its checked target. Its fresh concrete
-  -- symbol must link even when its private implementation came from another
-  -- module. Keep lexical origins for field access and private foreign grants.
-  let privateNames : _root_.Std.HashSet String := procs.foldl (fun names d =>
-    if d.isPrivate && d.foreignSymbol.isNone then names.insert d.name else names) {}
-  let linked := procs.map fun d =>
-    if d.isPrivate && d.foreignSymbol.isNone then {d with isPrivate := false} else d
-  let checked ← check { records := p.records, procs := linked ++ derived }
+  let image ← KeyLower.ConcreteImage.build p entry all requests
+  let named := image.named
+  let privateNames := image.privateNames
+  let keyName := image.keyName
+  let checked ← image.recheck
   let checked := if p.residentEdits.isEmpty then checked else
     {checked with residentEdits := named.filterMap fun (inst, symbol) => do
       let edit ← p.residentEdits.lookup inst.name

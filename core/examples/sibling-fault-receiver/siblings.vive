@@ -1,0 +1,62 @@
+import callback.vive
+
+private proc paired in left:mutslice<owner> right:mutslice<owner> policy:Cloner trace:mutbytes ok = err =
+  locals src:slice<owner> status:word
+  slice.view src left ?
+  call slice_clone_from_by<Cloner,owner> right src policy trace else refused
+  set status 1
+  jump observe
+refused:
+  set status 2
+observe:
+  call observe_left src trace status else lost
+  drop src
+  eq status 1 -> complete declined
+complete:
+  return ok
+declined:
+  return err
+lost:
+  drop src
+  return err
+end
+
+proc run in mode:word trace:mutbytes answer?:word ok = answer err =
+  locals data:buffer<owner> policy:Cloner selected:word value:owner last:owner a:word b:word
+  buffer.init data 4 ?
+  set a 9
+  call append_owner data a else release_data
+  set a 11
+  call append_owner data a else release_data
+  set a 3
+  call append_owner data a else release_data
+  set a 4
+  call append_owner data a else release_data
+  set selected mode
+  pack policy selected
+  split.call paired data 2 policy trace else held_policy
+  drop policy
+  bytes.store trace 3 201 else release_data
+  buffer.take data last else release_data
+  buffer.take data value else release_last
+  owner.load a value 0 else release_values
+  owner.load b last 0 else release_values
+  mul a a 100
+  add answer a b
+  drop value
+  drop last
+  drop data
+  return ok
+release_values:
+  drop value
+release_last:
+  drop last
+  drop data
+  return err
+held_policy:
+  drop policy
+  bytes.store trace 3 202 else release_data
+release_data:
+  drop data
+  return err
+end

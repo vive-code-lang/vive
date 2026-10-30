@@ -42,7 +42,7 @@ class ResourceEdits(unittest.TestCase):
             # This test double supplies explicit custody metadata, not real Core
             # admission. The separate receiver exercises Core's actual snapshot.
             return provider_snapshot.decode(path, dict(version=1, entry=str(self.provider),
-                sources=[[str(self.root/name), (self.root/name).read_text()]
+                sources=[[str((self.root/name).resolve()), (self.root/name).read_text()]
                     for name in ('provider.vive', 'number.vive', 'unused.vive')],
                 interface=deepcopy(self.metadata)))
         capture_patch = patch.object(provider_snapshot, 'capture', side_effect=capture)
@@ -118,6 +118,22 @@ class ResourceEdits(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:
             self.apply()
         self.assertEqual(caught.exception.code, 'S_LIBRARY')
+        self.assertEqual(self.path.read_bytes(), self.original)
+
+    def test_inspection_reloads_provider_import_targets_before_returning(self):
+        route = self.root/'number.vive'
+        first, second = self.root/'first.vive', self.root/'second.vive'
+        first.write_bytes(route.read_bytes()); second.write_bytes(route.read_bytes())
+        route.unlink(); route.symlink_to(first.name)
+        check = Graph.check
+        def retarget(graph, entry, library=None):
+            checked = check(graph, entry, library)
+            route.unlink(); route.symlink_to(second.name)
+            return checked
+        with patch.object(Graph, 'check', retarget):
+            with self.assertRaises(edit.EditError) as caught:
+                self.inspect()
+            self.assertEqual(caught.exception.code, 'E_STALE')
         self.assertEqual(self.path.read_bytes(), self.original)
 
     def test_provider_or_source_change_during_check_leaves_no_temporary(self):

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "198e36c6ae86d6083e4bd65b2d3548c3024758e7",
+  "reviewed_commit": "4d83e9475cbd3e96e8b65e49fdc7192ddcf78a75",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1289,7 +1289,28 @@
     },
     {
       "path": "core/spec/examples/storage-chunk-resident-edit.vive"
+    },
+    {
+      "path": "core/Vive/Values/Check/ChildLoans.lean"
+    },
+    {
+      "path": "core/Vive/Values/KeyLower/Concrete.lean"
+    },
+    {
+      "path": "core/bench/slice-edit/sibling.vive"
+    },
+    {
+      "path": "core/bench/slice-edit/check_sibling_views.py"
+    },
+    {
+      "path": "core/bench/slice-edit/ChildClaims.lean"
+    },
+    {
+      "path": "core/std/slice_disjoint_mut.vive"
+    },
+    {
+      "path": "core/bench/slice-disjoint/Bounds.lean"
     }
   ],
-  "review_reason": "Review the joined resident edit, bound mutable-child targets and occupied sparse rotation on the published owner-header and word-update compiler."
+  "review_reason": "Review VC-005 and VC-007 for two checked mutable windows, refusal, preserved edits, and the live sibling boundary."
 }

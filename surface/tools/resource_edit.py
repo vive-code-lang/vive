@@ -45,7 +45,7 @@ def inspect(path, entry, provider, *, lake=None):
         result['validation'] = 'surface-check-passed'
     except Diagnostic as error:
         result.update(validation='surface-check-failed', diagnostic=error.record())
-    captured.check_bytes()
+    captured.require_current(lake=lake)
     if not graph.unchanged():
         raise edit.EditError('E_STALE', 'Surface source changed during inspection')
     return result

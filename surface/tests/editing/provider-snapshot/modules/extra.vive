@@ -1,0 +1,2 @@
+module extra;
+pub domain Spare = 0..1;
