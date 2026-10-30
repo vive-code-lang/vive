@@ -1571,3 +1571,5 @@ Interface review at `70e77192c5908ecabad4104f9b44b9437f1d183e`: Connect the prod
 Interface review at `d88d0b627ae774c027820a776d4458cad42682f2`: The ordinary checker produces the disposal and parallel admission graph. Concrete method targets preserve the checked slots and fault obligations. Register the nested resource caller.
 
 Interface review at `576fd48f647525a36d3a245b2d239da65b371da3`: Method-name allocation preserves original procedures and resolves each enumerated default to its specialized body, including colliding type spellings and repeated tuples.
+
+Interface review at `109f6001439c29eb6e4a2b5aff6217e6f3d1c9c7`: Successful method traversal returns exactly the instances reachable from its source roots. This supplies the actual selected default to the checked disposal proof, including across cycles.
