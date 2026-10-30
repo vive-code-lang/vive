@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b8d5f5ddda7eaf8cdee28b7c1027b3c813cfd755`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fe361843c24e49f1be0ec68382dcb1259055db25`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1899,4 +1899,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/Optimize/ReadWindows.lean](../Vive/Values/Optimize/ReadWindows.lean) |
 | [core/Vive/Values/ScalarInputs/Forwarding.lean](../Vive/Values/ScalarInputs/Forwarding.lean) |
 | [core/Vive/Values/ScalarInputs/Plan.lean](../Vive/Values/ScalarInputs/Plan.lean) |
+| [core/Vive/Values/Native/Emitter.lean](../Vive/Values/Native/Emitter.lean) |
+| [core/bench/byte-map/host.c](../bench/byte-map/host.c) |
+| [core/bench/byte-map/native.py](../bench/byte-map/native.py) |
 <!-- sources:end -->

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b8d5f5ddda7eaf8cdee28b7c1027b3c813cfd755",
+  "reviewed_commit": "fe361843c24e49f1be0ec68382dcb1259055db25",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1571,7 +1571,16 @@
     },
     {
       "path": "core/Vive/Values/ScalarInputs/Plan.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/Emitter.lean"
+    },
+    {
+      "path": "core/bench/byte-map/host.c"
+    },
+    {
+      "path": "core/bench/byte-map/native.py"
     }
   ],
-  "review_reason": "Review the exact Rust result-retention/ordinary scalar-forwarding module split. Preserve the established ScalarInputs.Preservation import and retainsFormal_slot theorem, default specialization guard, existing lookup order and runtime policy. Register three changed source modules after all 520 predecessor rows; all 20 contract objects and 183 fixtures remain literal. Both Surface/Core language interfaces and host ABI are unchanged. Original b2d6/9dac edit-to-Clang observations, ordinary525/527 facets, Rust cases and compiler instruction/image tradeoffs retain their issuers; no result from the failed two-site historical reversal is claimed."
+  "review_reason": "Review captured modular word bounds before counted native loops; preserve exact fallback/call order and original-study attribution, with unchanged Surface and host ABI."
 }
