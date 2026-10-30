@@ -1,5 +1,4 @@
 import Vive.Values.IR
-import Vive.Optimize.Flow
 
 namespace Vive.Values.CursorBounds
 
