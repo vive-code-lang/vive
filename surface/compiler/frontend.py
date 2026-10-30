@@ -1202,7 +1202,14 @@ class Emitter:
         elif node.kind == 'convert':
             value = self.expression(node.children[0], env)
             self.emit(f'set {result} {value}', token)
-            self.guard(result, node.type.root().name, token)
+            source_bounds = self.checked.domains.get(node.children[0].type.root().name)
+            target = node.type.root().name
+            low, high = self.checked.domains[target]
+            # The operand has already run, including its entry/provider,
+            # arithmetic and narrowing guards. Containment proves only this
+            # final conversion; it must never bypass evaluation of the operand.
+            if source_bounds is None or not (low <= source_bounds[0] and source_bounds[1] <= high):
+                self.guard(result, target, token)
         elif node.kind == 'not':
             value = self.expression(node.children[0], env)
             self.emit(f'xor {result} {value} 1', token)

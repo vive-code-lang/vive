@@ -1063,6 +1063,15 @@
       "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
       "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
       "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
+    },
+    "conversion_guard_pilot": {
+      "status": "implementation-awaits-clean-source-runtime-qualification",
+      "oracle_freeze": "e1bb6ae1",
+      "baseline_source": "29b461a9",
+      "baseline_reference": 58,
+      "baseline_native": 174,
+      "guide": "surface/tests/conversions/README.md",
+      "next": "Repeat scalar receiver and both normal resource matrices, compare emitted/native sizes, preserve all provider and arithmetic guards"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
