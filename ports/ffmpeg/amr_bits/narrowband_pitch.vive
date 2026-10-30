@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AMR-NB adaptive codebook lag from FFmpeg amrnbdec.c and acelp_pitch_delay.c.
+# Copyright (c) 2006–2007 Robert Swain, 2008 Vladimir Voroshilov, 2009 Colin McQuillan.
+import ../../../core/std/signed_arithmetic.vive
+
+# Both grids use sixths of a sample. Dividing sixths + 2 yields the integer
+# lag and the signed interpolation fraction biased by two.
+proc amrnb_pitch in mode:word subframe:word index:word previous:word lag?:word fraction_plus_two?:word ok = lag fraction_plus_two err =
+  locals sixths:word base:word offset:word low:word high:word delta:word
+  eq subframe 0 -> absolute later
+later:
+  eq subframe 2 -> third relative
+third:
+  le mode 1 -> relative absolute
+absolute:
+  eq mode 7 -> absolute_sixth absolute_third
+absolute_sixth:
+  lt index 463 -> sixth whole_sixth
+sixth:
+  add sixths index 105
+  jump finish
+whole_sixth:
+  sub sixths index 368
+  jump whole
+absolute_third:
+  lt index 197 -> third_step whole_third
+third_step:
+  add sixths index 58
+  shl sixths sixths 1
+  jump finish
+whole_third:
+  sub sixths index 112
+whole:
+  mul sixths sixths 6
+  jump finish
+relative:
+  set low 20
+  set high 134
+  set offset 5
+  eq mode 7 -> sixth_window other_window
+sixth_window:
+  set low 18
+  jump window
+other_window:
+  eq mode 5 -> wide_window window
+wide_window:
+  set offset 10
+  set high 124
+window:
+  sub delta previous offset
+  call i64_clamp delta low high base ?
+  mul sixths base 6
+  eq mode 7 -> relative_sixth lower_modes
+relative_sixth:
+  sub delta index 3
+  jump add_delta
+lower_modes:
+  le mode 3 -> short_index long_index
+long_index:
+  shl delta index 1
+  sub delta delta 4
+  jump add_delta
+short_index:
+  lt index 4 -> first_integer short_later
+short_later:
+  lt index 12 -> middle_third last_integer
+middle_third:
+  shl delta index 1
+  add delta delta 12
+  jump add_delta
+last_integer:
+  sub delta index 6
+  jump integer
+first_integer:
+  set delta index
+integer:
+  mul delta delta 6
+add_delta:
+  add sixths sixths delta
+finish:
+  add sixths sixths 2
+  divmod lag fraction_plus_two sixths 6 ?
+  return ok
+end
