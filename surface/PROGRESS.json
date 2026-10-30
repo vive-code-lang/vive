@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "admission-neighbors-qualified-loader-path-next",
-    "summary": "The three frozen positive neighbors and independent controls pass 651 native/217 Reference observations at matching 0e946b28 tools. All six source cases also pass their closed-normal/isolated admission gates. Original 945/315 receiver repeats unchanged on draft.68. Next qualify an internal standalone loader/API/context path, preserving imported-marker refusal, staleness, scopes and existing limits.",
+    "status": "internal-scope-loader-unit-qualified",
+    "summary": "The additional bodies pass 651/217 and the original matrix 945/315 at 0e946b28. An internal standalone loader path now preserves accepted source spans, closed APIs, context formats, imported-marker refusal and staleness. All 699 tests pass; actual declaration-backed helper commands and provider-mask snapshot checks are next. Normal admission stays closed.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",

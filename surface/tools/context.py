@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from surface.compiler.frontend import Diagnostic, Node, OutcomeType, SumType, PROFILE
 from surface.compiler.core_interface import CoreSourceRejected
-from surface.tools.edit import EditError, body_span, read_source, source_graph, source_revision, revision_scope
+from surface.tools.edit import EditError, body_span, read_source, source_graph, source_revision, revision_scope, span_offsets
 
 
 def nodes(value):
@@ -133,7 +133,11 @@ def describe(checked, entry, expand=(), dependencies=False):
                 record['bound_literals'] = [[formal.text,value.value]
                                             for formal,value in declaration.bindings]
             else:
-                start, end = body_span(source, fn.token.text)
+                if fn.body_span is not None:
+                    start, end = span_offsets(source, fn.body_span)
+                else:
+                    start, end = body_span(source, fn.token.text,
+                        experimental_failure_scopes=hasattr(checked, 'failure_scope_report'))
                 record['body'] = source[start:end]
             record['calls'] = sorted(checked.calls[name])
         else:
@@ -153,14 +157,18 @@ def serialized(value):
     return json.dumps(value, separators=(',', ':'), ensure_ascii=False)
 
 
-def inspect(path, entry, expand=(), library=None, dependencies=False, output_format='structured', *, experimental_lexical=False):
+def inspect(path, entry, expand=(), library=None, dependencies=False, output_format='structured', *,
+            experimental_lexical=False, experimental_failure_scopes=False):
     if output_format not in ('structured', 'source', 'auto'):
         raise EditError('E_ARGUMENT', 'context format must be structured, source or auto')
     data, _ = read_source(path)
-    graph, root = source_graph(path, data, experimental_lexical=experimental_lexical)
+    graph, root = source_graph(path, data, experimental_lexical=experimental_lexical,
+                               experimental_failure_scopes=experimental_failure_scopes)
     checked = graph.check(root, library)
     result = dict(profile=PROFILE, revision=source_revision(graph, root), validation='surface-check-passed',
                   **revision_scope(root), **describe(checked, entry, expand, dependencies))
+    if hasattr(checked, 'failure_scope_report'):
+        result.update(experimental=True, public_admission=False)
     if root.parser.imports:
         result['boundaries']['revision'] = 'complete module source graph; compiler and libraries unbound'
     if output_format == 'structured':
@@ -169,6 +177,8 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     # when returning every source file; a size fallback cannot conceal an error.
     source = {key: result[key] for key in ('profile', 'revision', 'validation', 'module', 'entry', 'boundaries')}
     source.update(format='source', files=graph.source_files(), **revision_scope(root))
+    if hasattr(checked, 'failure_scope_report'):
+        source.update(experimental=True, public_admission=False)
     if hasattr(checked, 'operation_unit_names'):
         # Every alias visible in a full-source reply needs its owning contract,
         # even when the selected structured reply would omit that declaration.

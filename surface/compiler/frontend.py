@@ -185,6 +185,7 @@ class Function:
     core_target: CoreTarget | None = None
     module_only: bool = False
     lexical: object | None = None
+    body_span: tuple[Token, Token] | None = None
 
 
 RESERVED = set('module import pub domain type record sum resource interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
@@ -361,6 +362,7 @@ class Parser:
                         fail('S_UNSUPPORTED', 'an explicit return contract is required', self.token)
                     self.take('->'); result = self.type_name()
                     core_target = None
+                    body_span = None
                     if self.accept('='):
                         target = self.name(); arguments = []
                         if self.accept('['):
@@ -372,11 +374,17 @@ class Parser:
                         core_target = CoreTarget(target, tuple(arguments))
                         body = None
                     else:
-                        body = None if self.accept(';') else self.block()
+                        if self.accept(';'):
+                            body = None
+                        else:
+                            opening = self.token
+                            body = self.block()
+                            body_span = (opening, self.tokens[self.pos-1])
                     obj = Function(name.text, name, public, params, result, body)
                     obj.modes = modes
                     obj.annotations = annotations
                     obj.core_target = core_target
+                    obj.body_span = body_span
                 target = functions
             if name.text in declared:
                 fail('S_DUPLICATE', f'duplicate declaration {name.text}', name)
