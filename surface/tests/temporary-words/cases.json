@@ -1,0 +1,33 @@
+{
+  "schema_version":1,
+  "status":"Frozen literal loop, branch and call histories before emitter changes",
+  "dimensions":{"repeat":[3,2],"choose":[3,2],"interleaved":[2,2],"faulted":[1,2]},
+  "cases":[
+    {"entry":"repeat","inputs":[7,0,2],"ok":true,"words":[0,0],"fault":false},
+    {"entry":"repeat","inputs":[0,3,0],"ok":true,"words":[0,3],"fault":false},
+    {"entry":"repeat","inputs":[4,3,0],"ok":true,"words":[0,27],"fault":false},
+    {"entry":"repeat","inputs":[5,3,0],"ok":false,"words":[],"fault":false},
+    {"entry":"repeat","inputs":[7,2,0],"ok":true,"words":[0,30],"fault":false},
+    {"entry":"repeat","inputs":[7,3,0],"ok":false,"words":[],"fault":false},
+    {"entry":"repeat","inputs":[4,3,1],"ok":true,"words":[1,9],"fault":false},
+    {"entry":"repeat","inputs":[4,3,2],"ok":false,"words":[],"fault":false},
+    {"entry":"repeat","inputs":[8,0,0],"ok":false,"words":[],"fault":false},
+    {"entry":"choose","inputs":[2,0,1],"ok":true,"words":[0,5],"fault":false},
+    {"entry":"choose","inputs":[2,1,1],"ok":true,"words":[1,5],"fault":false},
+    {"entry":"choose","inputs":[2,2,1],"ok":false,"words":[],"fault":false},
+    {"entry":"choose","inputs":[2,2,0],"ok":true,"words":[0,7],"fault":false},
+    {"entry":"choose","inputs":[7,0,0],"ok":true,"words":[0,22],"fault":false},
+    {"entry":"choose","inputs":[2,0,2],"ok":false,"words":[],"fault":false},
+    {"entry":"interleaved","inputs":[0,0],"ok":true,"words":[0,2],"fault":false},
+    {"entry":"interleaved","inputs":[5,0],"ok":true,"words":[0,27],"fault":false},
+    {"entry":"interleaved","inputs":[6,0],"ok":false,"words":[],"fault":false},
+    {"entry":"interleaved","inputs":[5,1],"ok":true,"words":[1,11],"fault":false},
+    {"entry":"interleaved","inputs":[5,2],"ok":false,"words":[],"fault":false},
+    {"entry":"faulted","inputs":[0],"ok":true,"words":[1,0],"fault":false},
+    {"entry":"faulted","inputs":[1],"ok":true,"words":[0,1],"fault":false},
+    {"entry":"faulted","inputs":[2],"ok":false,"words":[],"fault":true},
+    {"entry":"faulted","inputs":[7],"ok":true,"words":[0,7],"fault":false},
+    {"entry":"faulted","inputs":[8],"ok":false,"words":[],"fault":false}
+  ],
+  "transport":"Reference reports Core Fault separately from ordinary modeled traps. Native transports either as false with both output sentinels untouched. Preserve this distinction; no native exception recovery is implied."
+}
