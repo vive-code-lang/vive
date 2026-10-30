@@ -17,6 +17,33 @@ fn edge<const N: usize>(words: &mut [Ticket], kind: u64, visit: &mut impl FnMut(
     if accepted { 1 } else { 2 }
 }
 
+fn partition<const N: usize>(words: &mut [Ticket], kind: u64, visit: &mut impl FnMut(&mut [Ticket]) -> bool) -> u64 {
+    let (rows, rest) = if kind & 1 == 1 {
+        let (rest, rows) = words.as_rchunks_mut::<N>();
+        (rows, rest)
+    } else {
+        words.as_chunks_mut::<N>()
+    };
+    let choice = (kind - 8) / 2;
+    let index = match choice {
+        1 => rows.len().wrapping_sub(1),
+        2 => rows.len()/2,
+        3 => rows.len(),
+        _ => 0,
+    };
+    let accepted = (choice == 4 || rows.get_mut(index).is_some_and(|row| visit(row)))
+        && (choice != 5 || rows.get_mut(index).is_some_and(|row| visit(row)))
+        && visit(rest);
+    if accepted { 1 } else { 2 }
+}
+
+fn chunk<const N: usize>(words: &mut [Ticket], kind: u64, visit: &mut impl FnMut(&mut [Ticket]) -> bool) -> u64 {
+    if kind < 8 {
+        return edge::<N>(words, kind, visit);
+    }
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| partition::<N>(words, kind, visit))).unwrap_or(2)
+}
+
 fn compare(n:usize, width:usize, kind:u64, back:bool, rest:bool, halt:u64, denied:u64)
     -> (bool,u64,u64,Vec<(u64,u64)>)
 {
@@ -48,16 +75,16 @@ fn compare(n:usize, width:usize, kind:u64, back:bool, rest:bool, halt:u64, denie
             let end = n - usize::from(rest && n > start);
             let child = &mut words[start..end];
             match width {
-                0 => edge::<0>(child, kind, &mut visit),
-                1 => edge::<1>(child, kind, &mut visit),
-                2 => edge::<2>(child, kind, &mut visit),
-                3 => edge::<3>(child, kind, &mut visit),
-                5 => edge::<5>(child, kind, &mut visit),
-                6 => edge::<6>(child, kind, &mut visit),
-                9 => edge::<9>(child, kind, &mut visit),
-                10 => edge::<10>(child, kind, &mut visit),
-                16 => edge::<16>(child, kind, &mut visit),
-                17 => edge::<17>(child, kind, &mut visit),
+                0 => chunk::<0>(child, kind, &mut visit),
+                1 => chunk::<1>(child, kind, &mut visit),
+                2 => chunk::<2>(child, kind, &mut visit),
+                3 => chunk::<3>(child, kind, &mut visit),
+                5 => chunk::<5>(child, kind, &mut visit),
+                6 => chunk::<6>(child, kind, &mut visit),
+                9 => chunk::<9>(child, kind, &mut visit),
+                10 => chunk::<10>(child, kind, &mut visit),
+                16 => chunk::<16>(child, kind, &mut visit),
+                17 => chunk::<17>(child, kind, &mut visit),
                 _ => unreachable!(),
             }
         } else if width==0 {3} else {
@@ -92,6 +119,7 @@ fn compare(n:usize, width:usize, kind:u64, back:bool, rest:bool, halt:u64, denie
 }
 
 fn main() {
+    std::panic::set_hook(Box::new(|_| {}));
     for line in io::stdin().lock().lines() {
         let line=line.unwrap();
         let args:Vec<u64>=line.split_whitespace().map(|s|s.parse().unwrap()).collect();
