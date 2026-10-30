@@ -23,6 +23,9 @@ end
 # both complete planes before publishing a byte to the borrowed destination.
 private proc flac_stereo in a:owner b:owner count:word assignment:word bps:word ok = err =
   locals i:word left:word right:word half:word biased:word bias:word span:word
+  # The two independent subframes already fit their coded precision.
+  eq assignment 1 -> done correlated
+correlated:
   shl span 1 bps
   shr bias span 1
   set i 0
@@ -31,8 +34,6 @@ next:
 load:
   owner.load left a i ?
   owner.load right b i ?
-  eq assignment 1 -> range left_side
-left_side:
   eq assignment 8 -> from_left right_side
 from_left:
   sub right left right
