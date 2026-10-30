@@ -75,7 +75,8 @@ private def checkRecords (p : Program) : Result (List Record) := do
         throw "a paired record requires two distinct fields with single scoped roots"
     for f in r.fields do
       let role := r.pairedFields.any (fun (a,b) => f.name == a || f.name == b)
-      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params (r.anchorField.isSome || role) f.ty)
+      let position := r.anchorField.isSome || role || r.hasSameRootMember p.records
+      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params position f.ty)
   -- Keep ordinary declarations in their existing dependency order. Only an
   -- ownership cycle needs separate layout and specialization checks.
   let fullOrder := orderRecords p.records fun (known : List (String × Unit)) r =>

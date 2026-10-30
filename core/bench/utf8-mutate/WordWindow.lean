@@ -158,3 +158,87 @@ theorem line_reverse_lane (word : BitVec 64) (count width fromBack : Nat)
 
 #print axioms line_forward_lane
 #print axioms line_reverse_lane
+
+private def unicodeAsciiWhite (word : BitVec 64) : BitVec 64 :=
+  asciiSpaceLanes word ||| equalLanes word 11
+
+private def unicodeAsciiWhiteByte (b : BitVec 8) : Prop :=
+  (b = 9 ∨ b = 10 ∨ b = 12 ∨ b = 13 ∨ b = 32) ∨ b = 11
+
+private abbrev byteHighs : BitVec 64 := 0x8080808080808080
+
+private theorem byteHighs_lane : ∀ (k : Fin 8),
+    byteHighs.extractLsb' (8*k.val+7) 1 = 1 := by decide
+
+private theorem singleXorOne : ∀ (x : BitVec 1), x ^^^ 1 = 1 ↔ ¬ x = 1 := by decide
+
+private theorem unicode_ascii_white_lane (word : BitVec 64) (k : Fin 8) :
+    (unicodeAsciiWhite word).extractLsb' (8*k.val+7) 1 = 1 ↔
+    unicodeAsciiWhiteByte (word.extractLsb' (8*k.val) 8) := by
+  simp only [unicodeAsciiWhite, unicodeAsciiWhiteByte, BitVec.extractLsb'_or, bitOrOne,
+    ascii_space_lane _ _ k.isLt, window_equal_lane _ _ _ k.isLt]
+
+/-- The scan must stop on every byte except the six ASCII Unicode whitespace bytes. -/
+theorem unicode_trim_stop_lane (word : BitVec 64) (k : Fin 8) :
+    (unicodeAsciiWhite word ^^^ byteHighs).extractLsb' (8*k.val+7) 1 = 1 ↔
+    ¬ unicodeAsciiWhiteByte (word.extractLsb' (8*k.val) 8) := by
+  rw [BitVec.extractLsb'_xor, byteHighs_lane, singleXorOne]
+  exact not_congr (unicode_ascii_white_lane word k)
+
+/-- Every byte of a multibyte UTF-8 scalar stays on the scalar decoding path. -/
+theorem unicode_trim_stops_on_non_ascii (word : BitVec 64) (k : Fin 8)
+    (nonAscii : 128 ≤ (word.extractLsb' (8*k.val) 8).toNat) :
+    (unicodeAsciiWhite word ^^^ byteHighs).extractLsb' (8*k.val+7) 1 = 1 := by
+  apply (unicode_trim_stop_lane word k).mpr
+  have ascii : ∀ b : BitVec 8, unicodeAsciiWhiteByte b → b.toNat < 128 := by
+    intro b h
+    rcases h with (h | h | h | h | h) | h <;> subst b <;> decide
+  exact fun hit => (Nat.not_lt_of_ge nonAscii) (ascii _ hit)
+
+#print axioms unicode_trim_stop_lane
+#print axioms unicode_trim_stops_on_non_ascii
+
+private abbrev splitLane (lane : Nat) : Nat := 8 * (7-lane) + 7
+
+private theorem one_bit_set : ∀ (v : BitVec 1), v = 1 ↔ v.getLsbD 0 = true := by decide
+
+/-- After a separator in byte used, a pending bit belongs to the same
+    original byte as it did before the two shifts. -/
+theorem split_buffer_keeps_lane (mask : BitVec 64) (used lane : Nat) (fits : used+1+lane < 8) :
+    (((mask <<< (8*used)) <<< 8).getLsbD (splitLane lane)) =
+      mask.getLsbD (splitLane (used+1+lane)) := by
+  let i := splitLane lane
+  change ((mask <<< (8*used)) <<< 8).getLsbD i = _
+  have first : i < 64 := by dsimp [i,splitLane]; omega
+  have whole : ¬ i < 8 := by dsimp [i,splitLane]; omega
+  have rest : i-8 < 64 := by omega
+  have consumed : ¬ i-8 < 8*used := by dsimp [i,splitLane]; omega
+  have original : i-8-8*used = splitLane (used+1+lane) := by dsimp [i,splitLane]; omega
+  have bounded : splitLane (used+1+lane) < 64 := by dsimp [splitLane]; omega
+  simp [BitVec.getLsbD_shiftLeft,first,whole,rest,consumed,original,bounded]
+
+/-- No bit from beyond the original eight-byte window can become a hit. -/
+theorem split_buffer_drops_lane (mask : BitVec 64) (used lane : Nat)
+    (inWord : lane < 8) (outside : 8 ≤ used+1+lane) :
+    (((mask <<< (8*used)) <<< 8).getLsbD (splitLane lane)) = false := by
+  let i := splitLane lane
+  change ((mask <<< (8*used)) <<< 8).getLsbD i = false
+  have first : i < 64 := by dsimp [i,splitLane]; omega
+  by_cases short : i < 8
+  · simp [BitVec.getLsbD_shiftLeft,first,short]
+  · have finished : i-8 < 8*used := by dsimp [i,splitLane] at *; omega
+    simp [BitVec.getLsbD_shiftLeft,first,short,finished]
+
+/-- A surviving delimiter bit identifies the byte in the original word. -/
+theorem split_buffer_match (word : BitVec 64) (needle : BitVec 8) (used lane : Nat)
+    (fits : used+1+lane < 8) :
+    (((equalLanes word needle <<< (8*used)) <<< 8).getLsbD (splitLane lane) = true) ↔
+      word.extractLsb' (8*(7-(used+1+lane))) 8 = needle := by
+  rw [split_buffer_keeps_lane _ _ _ fits,
+      ← window_equal_lane word needle (7-(used+1+lane)) (by omega),
+      one_bit_set, BitVec.getLsbD_extractLsb']
+  simp [splitLane]
+
+#print axioms split_buffer_keeps_lane
+#print axioms split_buffer_drops_lane
+#print axioms split_buffer_match

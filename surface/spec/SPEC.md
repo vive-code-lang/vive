@@ -1162,6 +1162,10 @@ A Core provider may compare two shared word slices, including overlapping views.
 
 Core ordered map and set iterators borrow one tree across reads from either end and across a checked clone. A Surface provider that exposes these iterators must retain the tree with every yielded key or pair, even after the iterator closes. [Core bounded set clone](../../core/spec/examples/ordered-iterator-clone.vive)
 
+Core can split and trim a string using Unicode whitespace. A provider that exposes one of the resulting words or trimmed ranges must retain the original string, including when the byte range is empty. [Core Unicode example](../../core/spec/examples/unicode-whitespace.vive)
+
+A Core provider can wrap an existing scoped position on the same immutable view without changing its owner. The wrapper retains that exact view, and packing or unpacking against another view is rejected. Ordered map key and value iterators use this rule. A returned reference keeps the map alive after either cursor closes. [Core adapter](../../core/spec/examples/same-owner-adapter.vive) · [Borrowed map value](../../core/spec/examples/projected-owned-value.vive)
+
 A Core line iterator can be cloned and read from either end. Each yielded line retains the original string independently of both iterators. A Surface provider exposing a line must preserve that owner. [Core line example](../../core/spec/examples/utf8-lines.vive)
 
 Core binary heap iterators retain the original heap independently of their positions. A provider exposing a yielded item must retain that same heap after the iterator closes. [Core heap item](../../core/spec/examples/shared-heap-resident.vive)
@@ -1183,6 +1187,8 @@ A library caller can also lend a logical byte range from initialized words. The 
 A provider can also append an original scalar range into that buffer’s reserved tail. The Core operation requires exclusive access and checks the source bounds and spare capacity before extending the initialized prefix. Surface reaches it through a checked provider. [Core scalar buffer append](../../core/spec/SPEC.md#scalar-buffer-extend)
 
 A Core provider can retain a pair of immutable typed slice descriptors during a generic join. The caller must keep those particular descriptor slots live in order. Surface's current external-binding transport accepts words. Passing a Surface slice or container to this provider requires a connector that preserves its roots. [Core VC-005](../../core/spec/SPEC.md#vc-005)
+
+Core can query list and hash-table emptiness through a shared reference. Clearing a list requires disposable elements and preserves the list for later pushes. [Core ownership history](../../core/bench/linked-list/clear.vive)
 
 Core's B-tree ordering operations admit `K:ord` projections while preserving payload duties. Duplicate `try_insert` calls return the incoming key, but occupied `btree_entry` disposes of it and requires a separate implicit disposer. On a hit, `btree_entry_recover_key` returns the incoming key and resident value while the occupied ticket keeps the resident key. On a miss the vacant ticket owns the incoming key. The hit can return three owners in Core. The experimental Surface binding still permits at most one owner result from a selected call. Ordering does not grant hashing or disposal. These are Core library contracts, not an implemented Surface collection connector. [Core VC-007](../../core/spec/SPEC.md#vc-007)
 

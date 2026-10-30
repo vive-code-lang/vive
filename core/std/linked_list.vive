@@ -31,6 +31,19 @@ proc list_len<T> in list:LinkedList<T> count?:word ok list count err list
   return ok
 end
 
+# Pop in logical list order so owning elements are released in that order.
+# The list keeps its existing arena and free slots for subsequent pushes.
+proc list_clear<T> in list:LinkedList<T> ok = err =
+  locals item:T
+next:
+  call list_pop_front<T> list item -> release done
+release:
+  drop item
+  jump next
+done:
+  return ok
+end
+
 proc list_drop<T> in list:LinkedList<T> ok - err -
   drop list
   return ok
@@ -567,6 +580,13 @@ proc list_len_ref<T> in list:ref<LinkedList<T>> len?:word ok list len err list
   ref.field entries list entries
   slots.len len entries
   drop entries
+  return ok
+end
+
+proc list_is_empty<T> in list:ref<LinkedList<T>> empty?:word ok = empty err =
+  locals count:word
+  call list_len_ref<T> list count ?
+  select.eq empty count 0 1 0
   return ok
 end
 
