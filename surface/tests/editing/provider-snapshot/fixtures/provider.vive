@@ -1,0 +1,35 @@
+import storage
+import number.vive
+import unused.vive
+
+resource Ticket value:word
+
+private proc zero in value?:word ok value err value
+  set value 0
+  return ok
+end
+
+proc acquire in seed:word owner?:Ticket code?:word ok seed owner code err seed code
+  locals value:word
+  call number value -> acquired acquired
+acquired:
+  pack owner value
+  call zero code -> opened opened
+opened:
+  return ok
+end
+
+proc close_ticket in owner:Ticket code?:word ok code err code
+  locals value:word
+  unpack owner value
+  drop value
+  call zero code -> closed closed
+closed:
+  return ok
+end
+
+proc observe in result?:word ok result err result
+  call number result -> observed observed
+observed:
+  return ok
+end

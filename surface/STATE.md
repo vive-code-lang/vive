@@ -20,6 +20,31 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
+## Active provider-bound edit experiment
+
+The internal writer is implemented at `c384836c`. Clean receiver `19296510`
+passes 48 Reference/144 native before/after observations using Core tools rebuilt
+at `2247987d`. Eight real-loader snapshot controls pass at `15742687`; all 748
+Surface unit tests pass. Read the [guide](tests/editing/provider-snapshot/README.md)
+and `docs/research/results/provider-bound-edits/`. The ordinary editor and compiler
+emitter remain unchanged; this is not public resource-edit admission.
+
+Private provider body changes, unused loaded imports and symlink retargets
+invalidate the combined source revision. The single-file writer keeps its
+cooperative-lock, final-check and noncooperating-writer limits. The finite
+original execution fixture has pure record owners. The later independent
+[physical-file holdout](tests/editing/physical-files/README.md) at `99db18f3` passes
+72 Reference/216 native observations and 144 real opens/closes with checked
+contents, using the normal emitter. Keep those scopes separate. Next measure
+complete edit/context/validation cost and add imported-source/concurrency
+controls before public-tool review. Core has been asked for a negative review
+of public `fb8a6548`.
+
+Core `f8cba68e` is merged at `2247987d`. Its prepared disposal-site refactor was
+reviewed; 64 existing resource/peer admissions still emit byte-identical C.
+Paired draft.70/contract72 static checks pass; no interface/source-lock refresh
+is implied by this internal optimization. Earlier runtime pins remain intact.
+
 ## Active terminal-drop qualification
 
 The normal emitter is still unchanged. `7423dca6` retains the actual-Core word
@@ -36,8 +61,11 @@ Public results and nested caller frames agree; leaf opaque frames and minimum
 interpreter fuel intentionally differ. Do not normalize those away. Proof scope,
 negative controls and runtime qualification are separate evidence. The matched C is 2,268 bytes shorter per fixture; O2 text and ELF sizes
 remain unchanged. See `tests/temporary-words/terminal-drops/README.md`.
-Next publish the finite evidence for independent review and continue broader
-authoring/language work; the normal emitter remains unchanged.
+Core independently reviewed public `dc33cc70`: it reports 176 Reference/448
+native calls, including 64 physical file opens/closes, and preserved formal
+projections/source maps. These are peer-reported results; replay sources were
+requested. The bounded review is complete, while the candidate remains unselected.
+Broader authoring work is active above; the normal emitter remains unchanged.
 
 ## Current optimization checkpoint
 

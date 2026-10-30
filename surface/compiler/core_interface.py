@@ -90,7 +90,8 @@ def select_declarations(interface, names):
     return result
 
 
-def query(source, *, within=False, lake=None, engine='interpreted'):
+def _run_query(source, *, within=False, lake=None, engine='interpreted', script=None):
+    """Refresh and serialize one query; callers validate their own reply schema."""
     if engine not in ('interpreted', 'compiled'):
         raise ValueError('Core declaration engine must be interpreted or compiled')
     source = Path(source).resolve(strict=True)
@@ -100,7 +101,9 @@ def query(source, *, within=False, lake=None, engine='interpreted'):
         raise RuntimeError('Core declaration query requires pinned Lake; use --lake or LAKE')
     # Keep a Lake shim's basename: resolving an elan symlink invokes elan itself.
     executable = Path(resolved).absolute()
-    script = CORE / 'tools/declarations.lean'
+    if script is not None and (within or engine != 'interpreted'):
+        raise ValueError('a source query script requires the ordinary interpreted route')
+    script = Path(script) if script is not None else CORE / 'tools/declarations.lean'
     if not script.is_file():
         raise RuntimeError('Core checked declaration query is unavailable in this checkout')
     arguments = [executable, 'env', 'lean', '--run', script]
@@ -138,9 +141,12 @@ def query(source, *, within=False, lake=None, engine='interpreted'):
                     raise CoreSourceRejected(source, diagnostic)
                 raise RuntimeError(f'Core declaration query {failure}:\n{diagnostic}')
     try:
-        interface = json.loads(result.stdout)
+        return json.loads(result.stdout)
     except (ValueError, RecursionError) as error:
         raise RuntimeError('Core declaration query returned malformed JSON') from error
+
+
+def _validate_interface(interface):
     if not isinstance(interface, dict) or any(
         not isinstance(interface.get(key), list) or any(
             not isinstance(item, dict) or not isinstance(item.get('name'), str)
@@ -148,3 +154,7 @@ def query(source, *, within=False, lake=None, engine='interpreted'):
         raise RuntimeError('Core declaration query returned an unsupported envelope')
     # Preserve every field, nested type and list order. Core owns their meaning.
     return interface
+
+
+def query(source, *, within=False, lake=None, engine='interpreted'):
+    return _validate_interface(_run_query(source, within=within, lake=lake, engine=engine))

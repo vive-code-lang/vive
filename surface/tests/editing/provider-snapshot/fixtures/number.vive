@@ -1,0 +1,6 @@
+import storage
+
+proc number in value?:word ok value err value
+  set value 7
+  return ok
+end

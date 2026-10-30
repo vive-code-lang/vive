@@ -1,0 +1,1899 @@
+{
+  "status": "passed",
+  "source_revision": "1929651096862d08bb50b5b8ead39fb659c20d3c",
+  "core_tools_built_from": "2247987dc2c9a3b8a8b304416f1cee79a96fb282",
+  "incoming_core": "f8cba68e",
+  "scope": "Post-merge admission and exact C equality against retained repaired fixtures; earlier execution/timing receipts retain their pins.",
+  "commands": [
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-replacement-inline-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-replacement-inline-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-replacement-inline-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-replacement-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26412,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-replacement-inline-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-replacement-inline-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-replacement-inline-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-replacement-inline-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26509,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-replacement-shared-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-replacement-shared-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-replacement-shared-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-replacement-shared-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26412,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-replacement-shared-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-replacement-shared-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-replacement-shared-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-replacement-shared-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26509,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-preservation-inline-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-preservation-inline-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-preservation-inline-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-preservation-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26012,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-preservation-inline-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-preservation-inline-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-preservation-inline-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-preservation-inline-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26109,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-preservation-shared-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-preservation-shared-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-preservation-shared-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-preservation-shared-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26012,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-preservation-shared-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-preservation-shared-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-preservation-shared-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-preservation-shared-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26109,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "authored-temporary-name-inline-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/authored-temporary-name-inline-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "authored-temporary-name-inline-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/authored-temporary-name-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26890,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "authored-temporary-name-inline-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/authored-temporary-name-inline-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "authored-temporary-name-inline-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/authored-temporary-name-inline-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26987,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "authored-temporary-name-shared-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/authored-temporary-name-shared-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "authored-temporary-name-shared-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/authored-temporary-name-shared-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26890,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "authored-temporary-name-shared-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/authored-temporary-name-shared-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "authored-temporary-name-shared-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/authored-temporary-name-shared-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26987,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-replace-inline-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-return-replace-inline-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-replace-inline-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-return-replace-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26580,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-replace-inline-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-return-replace-inline-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-replace-inline-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-return-replace-inline-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26677,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-replace-shared-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-return-replace-shared-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-replace-shared-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-return-replace-shared-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26580,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-replace-shared-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-return-replace-shared-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-replace-shared-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-return-replace-shared-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26677,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-keep-inline-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-return-keep-inline-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-keep-inline-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-return-keep-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26180,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-keep-inline-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-return-keep-inline-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-keep-inline-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-return-keep-inline-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26277,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-keep-shared-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-return-keep-shared-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-keep-shared-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-return-keep-shared-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26180,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-keep-shared-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/explicit-return-keep-shared-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "explicit-return-keep-shared-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/explicit-return-keep-shared-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26277,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "manual-replace-core-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/manual-replace-core-original/control.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "manual-replace-core-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/manual-replace-core-original/control.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 12625,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "manual-replace-core-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/manual-replace-core-second-finalizer-error-5/control.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "manual-replace-core-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/manual-replace-core-second-finalizer-error-5/control.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 12722,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "manual-keep-core-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/manual-keep-core-original/control.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "manual-keep-core-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/manual-keep-core-original/control.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 12701,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "manual-keep-core-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/manual-keep-core-second-finalizer-error-5/control.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-resources",
+      "label": "manual-keep-core-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/manual-keep-core-second-finalizer-error-5/control.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 12798,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "contextual-policy-identifiers-inline-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/contextual-policy-identifiers-inline-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "contextual-policy-identifiers-inline-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/contextual-policy-identifiers-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27374,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "contextual-policy-identifiers-inline-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/contextual-policy-identifiers-inline-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "contextual-policy-identifiers-inline-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/contextual-policy-identifiers-inline-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27471,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "contextual-policy-identifiers-shared-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/contextual-policy-identifiers-shared-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "contextual-policy-identifiers-shared-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/contextual-policy-identifiers-shared-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27374,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "contextual-policy-identifiers-shared-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/contextual-policy-identifiers-shared-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "contextual-policy-identifiers-shared-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/contextual-policy-identifiers-shared-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27471,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-replace-inline-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/scalar-shadow-replace-inline-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-replace-inline-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/scalar-shadow-replace-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26748,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-replace-inline-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/scalar-shadow-replace-inline-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-replace-inline-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/scalar-shadow-replace-inline-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26845,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-replace-shared-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/scalar-shadow-replace-shared-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-replace-shared-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/scalar-shadow-replace-shared-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26748,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-replace-shared-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/scalar-shadow-replace-shared-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-replace-shared-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/scalar-shadow-replace-shared-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26845,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-keep-inline-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/scalar-shadow-keep-inline-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-keep-inline-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/scalar-shadow-keep-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26348,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-keep-inline-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/scalar-shadow-keep-inline-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-keep-inline-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/scalar-shadow-keep-inline-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26445,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-keep-shared-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/scalar-shadow-keep-shared-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-keep-shared-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/scalar-shadow-keep-shared-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26348,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-keep-shared-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/scalar-shadow-keep-shared-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "scalar-shadow-keep-shared-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/scalar-shadow-keep-shared-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 26445,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "manual-replace-core-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/manual-replace-core-original/control.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "manual-replace-core-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/manual-replace-core-original/control.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 12625,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "manual-replace-core-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/manual-replace-core-second-finalizer-error-5/control.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "manual-replace-core-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/manual-replace-core-second-finalizer-error-5/control.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 12722,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "manual-keep-core-original-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/manual-keep-core-original/control.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "manual-keep-core-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/manual-keep-core-original/control.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 12701,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "manual-keep-core-second-finalizer-error-5-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/manual-keep-core-second-finalizer-error-5/control.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 20 typed procedures\n"
+    },
+    {
+      "suite": "repaired-neighbors",
+      "label": "manual-keep-core-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/manual-keep-core-second-finalizer-error-5/control.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$RUNS/native-providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 12798,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-14-inline-normal-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-14-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-14-inline-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-14-inline-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 39680,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-14-inline-temporary-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-14-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-14-inline-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-14-inline-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 36507,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-14-inline-lazy-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-14-inline-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-14-inline-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-14-inline-lazy/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 28702,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-14-shared-normal-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-14-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-14-shared-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-14-shared-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 39680,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-14-shared-temporary-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-14-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-14-shared-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-14-shared-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 36507,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-14-shared-lazy-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-14-shared-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-14-shared-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-14-shared-lazy/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 28702,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-15-inline-normal-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-15-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-15-inline-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-15-inline-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 42589,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-15-inline-temporary-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-15-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-15-inline-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-15-inline-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 39080,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-15-inline-lazy-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-15-inline-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-15-inline-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-15-inline-lazy/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 30584,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-15-shared-normal-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-15-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-15-shared-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-15-shared-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 42589,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-15-shared-temporary-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-15-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-15-shared-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-15-shared-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 39080,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-15-shared-lazy-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/retained-15-shared-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "retained-15-shared-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/retained-15-shared-lazy/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 30584,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "client-inline-normal-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/client-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "client-inline-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/client-inline-normal/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8707,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "client-inline-temporary-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/client-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "client-inline-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/client-inline-temporary/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8294,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "client-inline-lazy-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/client-inline-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "client-inline-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/client-inline-lazy/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6929,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "client-shared-normal-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/client-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "client-shared-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/client-shared-normal/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8707,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "client-shared-temporary-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/client-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "client-shared-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/client-shared-temporary/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8294,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "client-shared-lazy-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/client-shared-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "client-shared-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/client-shared-lazy/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6929,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "discarded-inline-normal-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/discarded-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "discarded-inline-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/discarded-inline-normal/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8408,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "discarded-inline-temporary-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/discarded-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "discarded-inline-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/discarded-inline-temporary/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8238,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "discarded-inline-lazy-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/discarded-inline-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "discarded-inline-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/discarded-inline-lazy/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6981,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "discarded-shared-normal-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/discarded-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "discarded-shared-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/discarded-shared-normal/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8408,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "discarded-shared-temporary-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/discarded-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "discarded-shared-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/discarded-shared-temporary/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 8238,
+      "byte_identical_c": true
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "discarded-shared-lazy-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/discarded-shared-lazy/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 5 typed procedures\n"
+    },
+    {
+      "suite": "repaired-peer",
+      "label": "discarded-shared-lazy-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/discarded-shared-lazy/emitted.vive",
+        "surface_export",
+        "vive_result"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6981,
+      "byte_identical_c": true
+    }
+  ],
+  "core_admissions": 64,
+  "byte_identical_c_exports": 64
+}

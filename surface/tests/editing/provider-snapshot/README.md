@@ -1,0 +1,110 @@
+# Checked provider snapshots
+
+This internal experiment is the prerequisite for provider-bound resource edits.
+It captures Core's checked declaration projection and exact loaded source texts
+in one invocation of the existing Core loader/checker. No provider operation is
+executed, no Core API is changed, and the normal editor is unchanged.
+
+[`provider_snapshot.lean`](../../../tools/provider_snapshot.lean) calls
+`readInput`, then `Declarations.ofSource` on those same texts. The Python adapter
+reuses the normal Lake refresh and advisory query lock. It retains all declaration
+fields, checks the captured UTF-8 bytes against disk, and identifies the complete
+ordered source manifest with Git's ordinary blob identity. Private bodies and
+unused loaded imports count. Canonical paths count too; this local identity is
+not a portable package identity or a semantic equivalence test.
+
+`require_current` repeats the actual Core load/check. Merely re-reading the old
+canonical files misses an imported symlink retarget while its old target still
+exists. Core owns import resolution; no second import parser is introduced here.
+The experimental snapshot budget is 128 files and 4 MiB of UTF-8 text. These are
+tool limits, not new Core language limits. Build, I/O and malformed-reply failures
+cannot fall back to old facts; explicit Core source refusal retains its existing
+`S_CORE_REJECTED` category.
+
+Read the [frozen contract](CONTRACT.md) for concurrent-writer, compiler-version,
+foreign-code and behavior limits. This is not an atomic filesystem snapshot.
+Exact changes and restorations between observations can escape detection, and
+uncooperative writers can race a final check. A checked interface never certifies
+unchanged provider behavior. The paired specifications remain draft.70/contract72:
+neither grammar, custody, ABI nor public editor admission changes in this slice.
+
+The seven unit tests cover malformed/duplicate records, bounds, exact CRLF bytes,
+entry and dependency retargeting, stale files and failed dependency refresh.
+The existing query transport tests preserve interpreted/compiled behavior and
+serialization. Run them with:
+
+```sh
+.venv/bin/python -m unittest surface.tests.test_provider_snapshot \
+  surface.tests.test_core_interface surface.tests.test_core_rejections
+```
+
+The separate receiver exercises PS01–PS08 through actual Core tools, including
+an identical-interface body mutation whose independently expected result changes
+from 7 to 8. PS09–PS10 are transport/refusal unit controls. Use a new artifact
+directory and the actual Core executable build revision:
+
+```sh
+.venv/bin/python surface/tests/editing/provider-snapshot/check.py \
+  --lake /path/to/pinned/lake --core-tools-built-from REVISION \
+  --artifacts /tmp/vive-provider-snapshot --report /tmp/vive-provider-snapshot.json
+```
+
+The receiver records dirty source honestly. It is source-closure qualification,
+not native execution of a resource edit, proof of behavior preservation, a
+performance measurement or an agent-token result.
+
+## Isolated resource writer
+
+[`resource_edit.py`](../../../tools/resource_edit.py) is an internal experiment,
+not a flag on the public editor. `inspect(path, entry, provider, lake=...)` returns
+a revision over both source closures and the authored body. `apply` accepts that
+revision and exactly one replacement block. It checks the complete new Surface
+graph against the captured Core interface, reloads the provider closure, rechecks
+Surface files, then uses the ordinary editor's single-file atomic publication.
+The shared lock, fsync behavior and noncooperating-writer limits remain intact.
+
+The internal writer can inspect a syntactically valid Surface module with a
+semantic error for repair. A rejected Core provider produces no valid snapshot.
+Source-only revisions from the ordinary tool cannot authorize a resource edit.
+Bodyless bindings and imported-body selections reject with `E_ENTRY`.
+
+Nine focused transaction tests cover valid/repaired bodies, exact next revisions,
+failure-scope source preservation, same-interface provider changes, changed
+cleanup exit contracts, stale retries, owner leaks, malformed/injected bodies and
+changes during validation. Their provider projection is a disclosed test double;
+the separate execution receiver must use actual Core tools. Both specs retain
+their current public admission boundary; promoting this writer is a later gate.
+
+## Recorded qualification
+
+The [source-closure replay](../../../../docs/research/results/provider-bound-edits/snapshots.json)
+passes all eight real-loader controls at `15742687`. The
+[edit execution replay](../../../../docs/research/results/provider-bound-edits/edits.json)
+uses clean `19296510` source and Core tools rebuilt at `2247987d`: 48 Reference
+and 144 native observations pass across inline/shared emission and O0/O2/fatal
+ASan/UBSan. Two accepted edits preserve expected success, ordinary-error and
+modeled-trap results. Stale retries, an unused provider change and a live-owner
+leak refuse without changing the target. Frozen expectations are `ae9c9a09`.
+
+The original client fixture used an unsupported bare call statement; `7a662c42`
+corrected it to bind the cleanup result before the execution expectations were
+frozen. No failing behavior expectation was changed to accept implementation
+output. The fixture uses pure record owners; physical resource release remains
+outside this experiment. All 748 Surface unit tests pass at this checkpoint.
+
+```sh
+.venv/bin/python surface/tests/editing/provider-snapshot/execute.py \
+  --lake /path/to/pinned/lake --core-tools-built-from REVISION \
+  --artifacts /tmp/vive-resource-edit
+```
+
+After merging Core's disposal-demand optimization `f8cba68e`, the separate
+[reconciliation](../../../../docs/research/results/provider-bound-edits/disposal-reconciliation.json)
+rechecks 64 retained resource/peer exports and finds byte-identical C. It does
+not relabel their older runtime receipts or prove general backend equivalence.
+
+The later [independent physical-file holdout](../physical-files/README.md) adds
+72 scripted Reference observations and 216 native calls at `99db18f3`, including
+144 real opens and closes with checked contents. It uses the normal emitter and
+actual provider-bound edits. Keep that physical evidence separate from the pure
+record fixture above and from the peer's earlier terminal-optimization review.
