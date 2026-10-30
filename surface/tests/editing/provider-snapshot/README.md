@@ -74,3 +74,31 @@ cleanup exit contracts, stale retries, owner leaks, malformed/injected bodies an
 changes during validation. Their provider projection is a disclosed test double;
 the separate execution receiver must use actual Core tools. Both specs retain
 their current public admission boundary; promoting this writer is a later gate.
+
+## Recorded qualification
+
+The [source-closure replay](../../../../docs/research/results/provider-bound-edits/snapshots.json)
+passes all eight real-loader controls at `15742687`. The
+[edit execution replay](../../../../docs/research/results/provider-bound-edits/edits.json)
+uses clean `19296510` source and Core tools rebuilt at `2247987d`: 48 Reference
+and 144 native observations pass across inline/shared emission and O0/O2/fatal
+ASan/UBSan. Two accepted edits preserve expected success, ordinary-error and
+modeled-trap results. Stale retries, an unused provider change and a live-owner
+leak refuse without changing the target. Frozen expectations are `ae9c9a09`.
+
+The original client fixture used an unsupported bare call statement; `7a662c42`
+corrected it to bind the cleanup result before the execution expectations were
+frozen. No failing behavior expectation was changed to accept implementation
+output. The fixture uses pure record owners; physical resource release remains
+outside this experiment. All 748 Surface unit tests pass at this checkpoint.
+
+```sh
+.venv/bin/python surface/tests/editing/provider-snapshot/execute.py \
+  --lake /path/to/pinned/lake --core-tools-built-from REVISION \
+  --artifacts /tmp/vive-resource-edit
+```
+
+After merging Core's disposal-demand optimization `f8cba68e`, the separate
+[reconciliation](../../../../docs/research/results/provider-bound-edits/disposal-reconciliation.json)
+rechecks 64 retained resource/peer exports and finds byte-identical C. It does
+not relabel their older runtime receipts or prove general backend equivalence.
