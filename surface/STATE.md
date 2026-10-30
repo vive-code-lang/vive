@@ -20,6 +20,25 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
+## Active terminal-drop qualification
+
+The normal emitter is still unchanged. `7423dca6` retains the actual-Core word
+primitive and parent-aware return-prefix proof, checked with `propext` and
+`Quot.sound`. `33c16de9` adds a terminal-only replay of the independent peer
+holdouts: 100 Reference/300 native observations pass on rebuilt matching tools.
+The larger resource matrices at that source also pass 532 Reference/1,596
+native observations. Retained reports are in
+`docs/research/results/terminal-scalar-drops/`; all 732 unit tests pass.
+
+The exact public/opaque observer sources are frozen at `06cafc43`; receiver
+`c8cd2cee` passes eight observations in `.local/terminal-proof/observer-replay.json`.
+Public results and nested caller frames agree; leaf opaque frames and minimum
+interpreter fuel intentionally differ. Do not normalize those away. Proof scope,
+negative controls and runtime qualification are separate evidence. The matched C is 2,268 bytes shorter per fixture; O2 text and ELF sizes
+remain unchanged. See `tests/temporary-words/terminal-drops/README.md`.
+Next publish the finite evidence for independent review and continue broader
+authoring/language work; the normal emitter remains unchanged.
+
 ## Current optimization checkpoint
 
 The ignored-output slot-budget repair at `11bdac21` is independently reviewed

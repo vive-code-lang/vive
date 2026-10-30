@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "reviewed-output-repair-and-cost-followup",
-    "summary": "Independent Core review closed the opt-in repair at public d2feda4b. Local full scalar, failure-scope, retained-owner and peer holdouts all pass with exact budgets/guards; normal emitter remains unchanged. New warm object-pipeline timing confirms the earlier declaration-query tradeoff on scalar/owner clients; retain the existing interpreted default and explicit compiled option, including the prior cold-build evidence. Resume the separate terminal-drop screen and broader authoring work.",
+    "status": "terminal-experiment-qualified-awaiting-review",
+    "summary": "Repaired terminal-drop experiment passes532 Reference/1596 native resource observations,100/300 peer holdouts and8 raw-frame/fuel boundary observations. Actual-Core prefix/parent proof is checked. Generated Core/C is shorter; O2 text and ELF sizes unchanged. Normal emitter stays unchanged; request independent projected-boundary review and continue broader authoring/language work.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -309,13 +309,13 @@
       "surface/tests/temporary-words"
     ],
     "next": [
-      "Retain the current owner/peer receipts and the object-pipeline timing as an extension of the earlier query study, not a new discovery or default change",
-      "Resume terminal word-drop screen after reviewing the repaired wildcard path; keep normal emitter off until any public-route qualification",
-      "Continue closed-interface authoring/resource work and preserve the minimum whole-agent gate"
+      "Publish terminal evidence and request independent review of its projected-observation scope",
+      "Keep normal emission unchanged; resume broader closed-interface authoring/language work",
+      "Do not promote shorter intermediate text or warm fixture timings into deployment or whole-agent claims"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "d2feda4bc212bf142763601b2333eb480ddaa71c",
+    "published_checkpoint": "b1d2f872882fa002db1540cf9e30e8f9aa87e7ea",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1233,14 +1233,37 @@
       "prior_cold_evidence": "surface/authoring/declaration-query/README.md"
     },
     "terminal_drop_scope": {
-      "status": "test-only-receiver-and-bounded-proof-next",
+      "status": "finite-qualification-complete-independent-candidate-review-pending",
       "preserved": "completed typed-export/caller formal projection, memory and resource events",
       "non_equivalences": [
         "Machine.exec full returned frame",
         "runOpaqueObserved complete slots",
         "equal finite interpreter fuel"
       ],
-      "peer_review": "Core identified the callable raw-frame observer and fuel distinction; tiny negative controls pending handoff"
+      "peer_review": "Parent-aware return proof and exact observer controls received, checked and replayed locally; larger terminal candidate not yet independently reviewed",
+      "proof": "surface/tests/temporary-words/terminal-drops/PROOF.md",
+      "proof_commit": "7423dca6",
+      "peer_holdouts": {
+        "source": "33c16de9",
+        "reference": 100,
+        "native": 300,
+        "normal_default_changed": false
+      },
+      "observer_boundary": {
+        "source": "c8cd2cee",
+        "freeze": "06cafc43",
+        "cases": 8,
+        "source_dir": "surface/tests/temporary-words/terminal-drops/observers"
+      },
+      "resources": {
+        "source_and_tools": "33c16de9",
+        "reference": 532,
+        "native": 1596
+      },
+      "report_dir": "docs/research/results/terminal-scalar-drops",
+      "guide": "surface/tests/temporary-words/terminal-drops/README.md",
+      "unit_tests": 732,
+      "o2_fixture_size_changed": false
     },
     "worker_site_reconciliation": {
       "source_and_tools": "2457b5b4",
