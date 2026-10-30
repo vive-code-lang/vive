@@ -1,6 +1,6 @@
 import ../../std/utf8_view.vive
 
-private proc subview in text:ref<Utf8String> val first:word val stop:word part?:Utf8Str@text ok = part err =
+proc edge_subview in text:ref<Utf8String> val first:word val stop:word part?:Utf8Str@text ok = part err =
   locals whole:Utf8Str@text
   call utf8_as_str text whole ?
   call utf8_str_get text whole first stop part -> found absent
@@ -12,7 +12,7 @@ absent:
   return err
 end
 
-private proc emit_view in text:ref<Utf8String> view:Utf8Str@text out:mutbytes n?:word ok = n err =
+proc edge_emit_view in text:ref<Utf8String> view:Utf8Str@text out:mutbytes n?:word ok = n err =
   locals i:word pos:word octet:word
   call utf8_str_len text view n ?
   set i 0
@@ -37,11 +37,11 @@ private proc measure_edges in text:ref<Utf8String> pattern:ref<Utf8String> out:m
   and first packed 65535
   shr stop packed 16
   and stop stop 65535
-  call subview text first stop view ?
+  call edge_subview text first stop view ?
   shr first packed 32
   and first first 65535
   shr stop packed 48
-  call subview pattern first stop needle else held_view
+  call edge_subview pattern first stop needle else held_view
   call utf8_str_starts_with text view pattern needle prefix else held_both
   call utf8_str_ends_with text view pattern needle suffix else held_both
   and side mode 1
@@ -51,7 +51,7 @@ beginning:
 ending:
   call utf8_str_strip_suffix text view pattern needle rest -> match absent
 match:
-  call emit_view text rest out used else held_rest
+  call edge_emit_view text rest out used else held_rest
   drop rest
   set tag 0
   jump write
