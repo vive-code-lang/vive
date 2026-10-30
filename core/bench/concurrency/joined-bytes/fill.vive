@@ -1,0 +1,43 @@
+import storage
+
+private proc paint in lane:mutbytes value:word ok = err =
+  locals i:word n:word
+  bytes.len n lane
+  set i 0
+loop:
+  lt i n else done
+  bytes.store lane i value ?
+  add i i 1
+  jump loop
+done:
+  return ok
+end
+
+private proc paint_halves in left:mutbytes right:mutbytes a:word b:word ok = err =
+  parallel paint left a | paint right b -> done failed failed failed unstarted
+done: return ok
+failed: return err
+unstarted: return err
+end
+
+proc paint_split in pixels:mutbytes pivot:word a:word b:word ok = err =
+  locals n:word tail:word
+  bytes.len n pixels
+  sub tail n pivot
+  call paint_halves pixels[0,pivot] pixels[pivot,tail] a b ?
+  return ok
+end
+
+private proc starts_with in lane:bytes value:word ok = err =
+  locals first:word
+  bytes.load first lane 0 ?
+  eq first value ?
+  return ok
+end
+
+proc read_split in left:mutbytes right:mutbytes a:word b:word ok = err =
+  parallel starts_with left a | starts_with right b -> done failed failed failed unstarted
+done: return ok
+failed: return err
+unstarted: return err
+end

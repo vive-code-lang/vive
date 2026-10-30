@@ -571,7 +571,7 @@ def WorkerBody.render (p : Checked) (emitters : List Emitter) (inlineRoot : Opti
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
     let (body,products) ← e.emit p read prepared prototype sites
     if sites.isEmpty then return (body,products)
-    let helpers ← sites.mapM e.joinTrampoline
+    let helpers ← sites.mapM (e.joinTrampoline p)
     return (String.intercalate "\n\n" (helpers ++ [body]),products)
   let helpers := (emitters.find? (fun e => !e.boundedCopies.isEmpty)).toList.map fun e => boundedCopyHelper e.copySymbol
   let headers := if emitters.any (·.finiteRow.isSome) then
