@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "source-only-recheck-qualified-full-check-default-retained",
-    "summary": "Both recheck modes pass frozen source/transaction/peer/native controls at f6d33b76. Matched44-sample cost run finds about2% lower elapsed medians and no token savings; full checked default retained. Core octet query repair and canonical review7470562f merged preserving original Mogball commit; executable-source trees match testedf6. Next coordinate snapshot/source envelope support on existing optional compiled query route and measure complete costs before selection.",
+    "status": "compiled-snapshots-qualified-public-editor-review-next",
+    "summary": "Compiled source-bound queries qualify at a7983413 with2ff9ccb2 tools:44 balanced samples, about2.40x faster complete warm workflows, identical artifacts/replies/context. Interpreted/full checked defaults retained. All777 units and53 focused transport tests passed; later byte-budget/evidence controls pass separately. Atlas registration fixed:375 pages/65826 links pass,16 focused Chromium layouts pass. Incoming Rust companion C refactor merged/rebuilt at7e4c1843;20 admissions/14 exact C exports match. Public provider edit CLI proposal frozen; shared spec slot requested from Core.",
     "paths": [
       "surface/tools/provider_snapshot.py",
       "surface/tools/provider_snapshot.lean",
@@ -307,14 +307,14 @@
       "surface/authoring/provider-edits/"
     ],
     "next": [
-      "Publish the qualification receipts/decision and continue after checkpoint.",
-      "Coordinate --snapshot/--sources envelopes with Core on its existing declaration tools; preserve exact source identity, query statuses, refresh and both engines.",
-      "Prepare bounded Surface transport/negative controls, then compare complete workflows on one matching source/tool base without another compiled binary or hidden first-build/disk cost.",
-      "Return to larger useful clients and complete context/repair costs; minimum whole-agent and deployment gates remain open."
+      "Publish compiled qualification and reader/reconciliation checkpoint, then continue after publication.",
+      "Preserve canonical Core snapshot-mode and named-library build-graph fixes when handed off; initial duplicate Projection write failures remain recorded, with no stale fallback.",
+      "Implement the proposed explicit provider-bound edit command behind a local/unpublished route, with frozen subprocess and end-to-end controls; coordinate paired spec notes before public entry admission.",
+      "Add complete selected contract context separately using the existing checker and measure whole-task context/repair costs; whole-agent minimum gate remains open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "3e21f8caf486e4d5d3e743c4c9c64f465ef6a085",
+    "published_checkpoint": "8e8037181147bd2054a5e430616ca45f59fc1ef5",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -324,10 +324,11 @@
       "chromium_layouts": 16,
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
-      "atlas_html_pages": 309,
-      "atlas_local_links": 54260,
+      "atlas_html_pages": 375,
+      "atlas_local_links": 65826,
       "atlas_browser_pages": 299,
-      "atlas_theme_viewports": 48
+      "atlas_theme_viewports": 48,
+      "focused_chromium_layouts": 16
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -1378,6 +1379,24 @@
       "source_only_selected_default": false,
       "opus_consultation": "Timed out without output; no review evidence",
       "canonical_core_repair": "7470562f382f6a048a9538ba6585659201fe0122"
+    },
+    "compiled_snapshots": {
+      "implementation": "41d853c3",
+      "source": "a798341306207444bb741b81e1ac20c0f52ad707",
+      "core_tools": "2ff9ccb29a08845bc88cd768e491eed3b8800f2d",
+      "report": "docs/research/results/provider-bound-edits/compiled/compiled-matched.json",
+      "samples": 44,
+      "median_elapsed_ns": {
+        "ticket-interpreted": 2227462655,
+        "ticket-compiled": 927940938,
+        "file-interpreted": 2228778724,
+        "file-compiled": 930087042
+      },
+      "default_changed": false,
+      "additional_executable": false,
+      "binary_delta_bytes": 34040,
+      "public_resource_editor_admitted": false,
+      "public_route_proposal": "surface/tests/editing/provider-snapshot/PUBLIC.md"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

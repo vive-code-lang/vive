@@ -20,36 +20,44 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Active query-cost follow-up
+## Active public-editor review
 
-The [source-only final recheck experiment](authoring/provider-edits/README.md#qualified-source-only-recheck-modest-benefit)
-is qualified at `f6d33b76` with matching Core tools. Both modes pass nine real
-transaction controls, six exact peer cases, 48 Reference/144 native pure-owner
-observations and 72 Reference/216 native physical-file observations, with 144
-real opens/closes per mode. Eight extra loader controls pass. Retained reports
-are under `docs/research/results/provider-bound-edits/rechecks/`.
+The [compiled snapshot workflow](authoring/provider-edits/COMPILED.md#qualified-warm-result)
+is qualified at `a7983413` with `2ff9ccb2` Core tools. All 44 balanced samples
+pass identical Core/maps/C/object bytes, actual replies and disclosed context.
+Complete warm medians are 2,227→928 ms Ticket and 2,229→930 ms File: about 2.40×
+faster. Interpreted/full checked defaults stay. The existing developer executable
+adds 34,040 bytes; prior cold/disk evidence remains at its historical pins.
+No minimum whole-agent or application deployment gate is claimed.
 
-The 44-sample matched run preserves all Core/map/C/object bytes, actual replies
-and disclosed context. Complete medians are 2,297→2,250 ms in both small tasks:
-about 2%, with slower candidate samples too. No token saving. Keep the full
-checked default; source-only remains an internal control. Recompute claims with
-`authoring/provider-edits/validate.py`. The earlier absolute baseline retains
-its `e3607870` source / `9a912b54` tool pins and is not a cross-revision comparison.
+The compiled route passes eight source controls, nine transaction controls,
+six exact peer cases, 48 Reference/144 native pure-owner observations and
+72 Reference/216 native physical-file observations with 144 real opens/closes.
+All 777 units and 53 focused transport tests passed before later byte-budget/
+evidence tests, which pass separately. The lexer already rejects oversized
+complete UTF-8 source with `S_LIMIT`; new controls retain that existing behavior.
+The optional Opus consultation timed out and supplies no review evidence.
 
-Mogball's exact octet query repair was applied at `f6d33b76`; the original commit
-and canonical review `7470562f` are now merged at `b6a6adc0`. Executable sources
-match the tested tree. Both real query engines retain `u8` and `slice<u8>`;
-Surface word bindings reject both. Paired D70/C74 static checks pass. The last
-full suite passed 768 units before the final two evidence/octet tests, which
-pass separately. The optional Opus consultation timed out and supplies no advice.
+Nested Surface guides now register in the local atlas. Static checks pass
+375 HTML pages and 65,826 links; 16 focused Chromium light/dark/mobile/desktop
+layouts, images, overflow, keyboard and menu checks pass. These are selected
+reader checks, not complete WCAG or Safari verification. The site needs another
+build after subsequent authored documentation changes; never delete it during
+browser checks.
 
-Next coordinate `--snapshot` and `--sources` envelopes on Core's existing
-optional declaration executable/script. No second binary or Python import parser
-is selected. Core owns those paths; prepare the Surface receiver boundary while
-awaiting its response. Preserve refresh, exact loaded closure identity, source
-rejection versus tool failure and prior cold-build/disk evidence. No persistent
-cache, public resource editor admission or ABI change is implied. Continue after
-publication and keep broader client/context and whole-agent gates open.
+Core's generated Rust-companion host refactor is merged/rebuilt at `7e4c1843`.
+Its 20 retained admissions and 14 C exports match byte for byte; prior native
+runtime/timing receipts retain their original bases. Core owns canonical
+snapshot-mode publication and the reproduced duplicate Projection build/write
+race. Completed targeted rebuilds pass; no failed refresh reuses old metadata.
+
+Next execute [the frozen public-route proposal](tests/editing/provider-snapshot/PUBLIC.md):
+explicit provider/library/engine options, old scalar compatibility, strict error
+categories and real CLI→Surface→Core→native controls. Shared spec/lock paths stay
+with Core until its note-slot handoff. Implement behind an unpublished route
+while coordinating. Selected context is a separate follow-up using the existing
+checker, not a flow-sensitive effect summary. Continue after publishing each
+focused tested checkpoint.
 
 ## Active provider-bound edit experiment
 
