@@ -2,7 +2,7 @@ import Vive.Values.CallEffects
 
 namespace Vive.Values
 
-private abbrev Requirements := List (String × List String)
+abbrev Disposal.Requirements := List (String × List String)
 
 namespace Disposal
 
@@ -79,48 +79,65 @@ private def demandSite? (p : Checked) (faulty : CallRestrictions) (ins : Instr) 
       some {pc, instruction := ins, transferred}
     else none
 
+namespace Disposal.Analysis
+
+noncomputable abbrev Site := DemandSite
+@[inline] abbrev pc (s : Site) := s.pc
+@[inline] abbrev instruction (s : Site) := s.instruction
+@[inline] abbrev transferred (s : Site) := s.transferred
+@[inline] abbrev bindings (s : Site) := s.calleeBindings
+noncomputable abbrev select := demandSite?
+
+/-- A direct drop and the caller slots retained at a fault site. -/
+def localTypes (proc : CheckedProc) (site : Site) : List Ty :=
+  let slotType := fun i => proc.decl.slots[i]!.ty
+  let direct := match instruction site with
+    | .step (.drop i) .. => [slotType i]
+    | _ => []
+  match transferred site with
+  | some passed => direct ++ ((proc.unwind[pc site]!).filter (fun i => !passed.contains i)).map slotType
+  | none => direct
+
+/-- A call adds the actual types bound to its callee's disposal requirements. -/
+def requiredTypes (known : Requirements) (proc : CheckedProc) (site : Site) : Result (List Ty) := do
+  let here := localTypes proc site
+  match instruction site with
+  | .step (.call name ..) .. =>
+    let some bindings := bindings site | throw s!"unknown procedure '{name}'"
+    let required := (known.lookup name).getD []
+    return here ++ bindings.filterMap fun (n,t) =>
+      if required.contains n then some t else none
+  | _ => return here
+
+end Disposal.Analysis
+
 /-- Determine which type parameters a procedure can dispose, directly or in
     a callee. Keep this permission separate from moving a generic value. -/
-private def demands (records : List Record) (known : Requirements)
+private def demands (records : List Record) (known : Disposal.Requirements)
     (proc : CheckedProc) (code : List DemandSite) : Result (List String) := do
   let mut sites := #[]
   for site in code do
-    let slotType := fun i => proc.decl.slots[i]!.ty
-    let mut types := match site.instruction with
-      | .step (.drop i) .. => [slotType i]
-      | _ => []
-    if let some passed := site.transferred then
-      types := types ++ ((proc.unwind[site.pc]!).filter (fun i => !passed.contains i)).map slotType
-    if let .step (.call name ..) .. := site.instruction then
-      let some bindings := site.calleeBindings | throw s!"unknown procedure '{name}'"
-      let required := (known.lookup name).getD []
-      types := types ++ bindings.filterMap fun (n,t) =>
-        if required.contains n then some t else none
-    for t in types do
+    for t in ← Disposal.Analysis.requiredTypes known proc site do
       sites := sites.push (proc.decl.body[site.pc]!.location, t)
   let needed ← Disposal.requirements records sites.toList
   return proc.decl.params.filter needed.contains
 
-/-- Each pass can only add formal parameters to the finite set of requirements.
-    The fixed point checks concrete uses through recursive and generic calls. -/
-def checkDisposal (p : Checked) (instances : List ProcInstance := []) : Result Unit := do
-  unless p.records.any (fun r => r.isResource || r.isHostOwned) do return ()
-  let faulty ← p.callRestrictions instances false
+/-- Infer the requirements checked at recursive and generic calls. -/
+def Disposal.Analysis.summaries (p : Checked) (faulty : CallRestrictions) : Result Disposal.Requirements := do
   let bodies ← p.procs.mapM fun proc => do return (proc, ← proc.filterMapReachable (demandSite? p faulty))
-  let step := fun (known : Requirements) =>
+  let step := fun (known : Disposal.Requirements) =>
     bodies.mapM fun (proc,code) => do
       return (proc.decl.name, ← demands p.records known proc code)
   let size := p.procs.foldl (fun n proc => n + proc.decl.params.length) 1
-  discard <| Disposal.close step size (p.procs.map fun proc => (proc.decl.name, []))
+  Disposal.close step size (p.procs.map fun proc => (proc.decl.name, []))
+
+def checkDisposal (p : Checked) (instances : List ProcInstance := []) : Result Unit := do
+  unless p.records.any (fun r => r.isResource || r.isHostOwned) do return ()
+  let faulty ← p.callRestrictions instances false
+  discard <| Disposal.Analysis.summaries p faulty
 
 namespace Disposal.Analysis
 
-/-- Compile-time access to the checked disposal sites and their actual inference step. -/
-noncomputable abbrev Site := DemandSite
-noncomputable abbrev pc (s : Site) := s.pc
-noncomputable abbrev instruction (s : Site) := s.instruction
-noncomputable abbrev transferred (s : Site) := s.transferred
-noncomputable abbrev select := demandSite?
 noncomputable abbrev infer := demands
 
 end Disposal.Analysis
