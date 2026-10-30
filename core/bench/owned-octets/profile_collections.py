@@ -36,7 +36,10 @@ def profile(issuer, out, compiled):
             result=sp.run(cmd,capture_output=True,text=True,check=True)
             (out/f'{case}-{role}.frame').write_text(result.stdout)
             (out/f'{case}-{role}.stderr').write_text(result.stderr)
-            row[role]=int(re.search(r'^summary: (\d+)$',trace.read_text(),re.M).group(1))
+            total = int(re.search(r'^totals: (\d+)$',trace.read_text(),re.M).group(1))
+            collected = int(re.search(r'Collected\s*:\s*(\d+)',result.stderr).group(1))
+            assert total == collected and total > 0
+            row[role] = total
         assert (out/f'{case}-rust.frame').read_bytes()==(out/f'{case}-vive.frame').read_bytes()
         row['output_bytes']=int((out/f'{case}-rust.frame').read_text().split(' ',1)[0])
         rows.append(row)
