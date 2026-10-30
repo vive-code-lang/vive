@@ -216,7 +216,7 @@
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
     "edition": "0.1-draft.70",
-    "contract_revision": 72,
+    "contract_revision": 73,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -456,7 +456,7 @@
         },
         "full_unit_tests": 499,
         "source_costs": "docs/spec/results/surface-settlement-source-counts.json",
-        "source_cost_gate": "Local factors1.94\u20132.45x; provider/context savings much smaller; aggregate and whole-agent gates open.",
+        "source_cost_gate": "Local factors1.94–2.45x; provider/context savings much smaller; aggregate and whole-agent gates open.",
         "admission_constraint": "Legacy S-OWNER-009 return lists assert membership, whereas the isolated positional candidate can reorder the same source. Counterexample frozen2e5aca25; preserve public behavior and require an explicit result-frame/named-value design before admission.",
         "legacy_ordering_report": "docs/spec/results/surface-legacy-return-order.json",
         "d56_replay": "docs/spec/results/surface-operation-d56-replay.json",
@@ -1114,7 +1114,7 @@
       "owner_native": 300,
       "mutations": "Both strategies: two Core refusals, two admitted wrong-code detections, one equivalent guard-order boundary control",
       "unit_tests": 715,
-      "measurement": "Resource O2 text replace 4553\u21924505, keep 4569\u21924537; both ELF files remain 21680 B. Four scalar O2 text/file sizes unchanged. Remaining text gaps 112/128 B versus manual Core.",
+      "measurement": "Resource O2 text replace 4553→4505, keep 4569→4537; both ELF files remain 21680 B. Four scalar O2 text/file sizes unchanged. Remaining text gaps 112/128 B versus manual Core.",
       "postmerge": "Tools rebuilt at4bbdcf56 after Core structured-loop extraction:40 resource Core rechecks and identical C exports; fresh50 Reference/150 native scalar loop observations pass. Historical results retain their actual revisions."
     },
     "lazy_scalar_locals": {
@@ -1136,7 +1136,7 @@
       "owner_reference": 100,
       "owner_native": 300,
       "mutation_result": "Core rejects two missing-definition controls; premature result zero remains admitted but loses tag/payload in three cases and is detected by Reference/all native profiles",
-      "measurement": "Eight helper exports: Core 7789\u21925947 B and C 16905\u219213121 B; O0 text 80\u2013192 B smaller, O2 text and ELF unchanged. Resource C loses 4531 B but O2 is unchanged. Warm 21-round compilation results are mixed; no overall speed claim.",
+      "measurement": "Eight helper exports: Core 7789→5947 B and C 16905→13121 B; O0 text 80–192 B smaller, O2 text and ELF unchanged. Resource C loses 4531 B but O2 is unchanged. Warm 21-round compilation results are mixed; no overall speed claim.",
       "unit_tests": 719
     },
     "slot_budget_regression": {
@@ -1153,7 +1153,7 @@
       "source": "d49f9eaa",
       "contract": "surface/tests/temporary-words/terminal-drops/CONTRACT.md",
       "behavior": "80 Reference/240 native helper-loop and532 Reference/1596 native resource observations pass; not full qualification",
-      "timing": "Warm21-round replacement Core-to-C13.009\u219211.512ms and preservation14.048\u219212.578ms; optimized text/files unchanged. Local receipts not yet archived.",
+      "timing": "Warm21-round replacement Core-to-C13.009→11.512ms and preservation14.048→12.578ms; optimized text/files unchanged. Local receipts not yet archived.",
       "next": "Resume review/qualification only after repairing the earlier output-only slot regression"
     },
     "output_slot_budget_repair": {
@@ -1520,7 +1520,7 @@
     "native_strategy_cases": 64,
     "core_admission": "separate runner; not performed by editor",
     "source_revision": "Git blob bytes; compiler/dependency context not bound",
-    "concurrency": "advisory lock among this checkout\u2019s editor instances",
+    "concurrency": "advisory lock among this checkout’s editor instances",
     "implementation_commit": "d0bc24ca1997da4ac5adab5bc555489de76e59d0",
     "native_evidence": "docs/spec/results/surface-edits.json",
     "format_evidence": "docs/spec/results/surface-edit-cost.json",

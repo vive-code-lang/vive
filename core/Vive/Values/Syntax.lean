@@ -173,7 +173,7 @@ private def appendInstruction (resolve : Resolve) (records : List Record) (p : P
     if let some (root, fields) := FieldProjection.path? src then
       FieldProjection.read records p ln root fields dst
     else pure { p with body := p.body.push ln }
-  | "split.call" :: target :: _ | "edit.call" :: target :: _ =>
+  | "split.call" :: target :: _ | "ranges.call" :: target :: _ | "edit.call" :: target :: _ =>
     return { p with body := p.body.push (← resolveCall resolve p.params ln target) }
   | _ => return { p with body := p.body.push ln }
 

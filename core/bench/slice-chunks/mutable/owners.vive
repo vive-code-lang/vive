@@ -1,4 +1,4 @@
-import ../../../std/slice_chunks_mut.vive
+import ../../../std/slice_chunk_rows.vive
 
 resource Ticket box:owner
 resource ChunkSwap spare:Ticket entries:word halt:word
@@ -30,7 +30,76 @@ private proc exchange_pair in first:mutslice<Ticket> second:mutslice<Ticket> sta
 end
 bind visit_mut_chunk_pair<ChunkSwap,Ticket> exchange_pair
 
+resource RowProbe state:ChunkSwap choice:word
+
+private proc visit_owned_rows in rows:mutslice<Ticket> rest:mutslice<Ticket> shape:ChunkRowShape probe:RowProbe ok = err =
+  locals state:ChunkSwap choice:word meta:ref<ChunkRowShape> count:word index:word
+  unpack probe state choice
+  ref.local meta shape
+  call chunk_row_count meta count else declined
+  eq choice 4 -> remainder select
+select:
+  eq choice 1 -> last check_middle
+last:
+  sub index count 1
+  jump edit
+check_middle:
+  eq choice 2 -> middle check_invalid
+middle:
+  shr index count 1
+  jump edit
+check_invalid:
+  eq choice 3 -> missing first
+missing:
+  set index count
+  jump edit
+first:
+  set index 0
+edit:
+  call slice_mut_chunk_row<ChunkSwap,Ticket> rows meta index state else declined
+  eq choice 5 -> again remainder
+again:
+  call slice_mut_chunk_row<ChunkSwap,Ticket> rows meta index state else declined
+remainder:
+  drop meta
+  call exchange_first rest state else closed
+  pack probe state choice
+  return ok
+declined:
+  drop meta
+closed:
+  pack probe state choice
+  return err
+end
+bind visit_mut_chunk_rows<RowProbe,Ticket> visit_owned_rows
+
+private proc owner_rows in child:mutslice<Ticket> state:ChunkSwap kind:word width:word code:word ok = err =
+  locals mode:word choice:word reverse:word probe:RowProbe
+  sub mode kind 8
+  shr choice mode 1
+  and reverse mode 1
+  pack probe state choice
+  eq reverse 0 -> forward backward
+forward:
+  call slice_as_chunks_mut child width probe -> admitted refused
+backward:
+  call slice_as_rchunks_mut child width probe -> admitted refused
+admitted:
+  set code 1
+  jump finish
+refused:
+  set code 2
+finish:
+  unpack probe state choice
+  return ok
+end
+
 private proc owner_edges in child:mutslice<Ticket> suffix:mutslice<Ticket> state:ChunkSwap width:word kind:word code:word ok = err =
+  lt kind 8 -> endpoint rows
+rows:
+  call owner_rows child state kind width code ?
+  return ok
+endpoint:
   eq kind 4 -> first check_last
 first:
   call slice_first_chunk_mut child width state -> admitted refused

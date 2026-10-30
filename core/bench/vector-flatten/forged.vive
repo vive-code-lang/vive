@@ -1,0 +1,6 @@
+import ../../std/fixed_rows.vive
+
+proc forge in data:Vector<word> row?:FixedArray<WidthOne,word> ok row err data
+  pack row data
+  return ok
+end

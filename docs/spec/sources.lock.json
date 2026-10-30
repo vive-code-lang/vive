@@ -1343,6 +1343,18 @@
     },
     {
       "path": "core/std/vector_splice.vive"
+    },
+    {
+      "path": "core/std/slice_disjoint_mut.vive"
+    },
+    {
+      "path": "core/bench/slice-disjoint/Bounds.lean"
+    },
+    {
+      "path": "core/std/slice_chunk_rows.vive"
+    },
+    {
+      "path": "core/std/fixed_rows.vive"
     }
   ],
   "review_reason": "Review the integrated library's mutable deque, slice, splice and policy methods with checked sibling reads, the reachable nonzero literal division successor and the native modular map renderer. The reviewed Core operations implement these library APIs on the existing custody and Surface interface."
