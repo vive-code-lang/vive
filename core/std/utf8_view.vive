@@ -125,11 +125,18 @@ proc utf8_str_get in text:ref<Utf8String> view:Utf8Str@text lo:word hi:word part
   le hi size else refused
   add start first lo
   add end first hi
+  eq lo 0 -> upper check_start
+check_start:
+  eq lo size -> build boundary_start
+boundary_start:
   call utf8_string_is_char_boundary text start boundary else refused
   eq boundary 1 else refused
-  eq hi size -> build check_end
-check_end:
   drop boundary
+upper:
+  eq hi size -> build distinct
+distinct:
+  eq hi lo -> build check_end
+check_end:
   call utf8_string_is_char_boundary text end boundary else refused
   eq boundary 1 else refused
 build:
@@ -139,6 +146,20 @@ build:
 refused:
   pack view first stop
   return err
+end
+
+# Return a checked range and advance the original view past it in the
+# requested direction. A refusal leaves the original view unchanged.
+proc utf8_str_take_range in text:ref<Utf8String> view:Utf8Str@text val lo:word val hi:word val reverse:word part?:Utf8Str@text ok = part err =
+  locals first:word stop:word start:word end:word
+  call utf8_str_get text view lo hi part ?
+  unpack view first stop
+  unpack part start end
+  select.eq first reverse 0 end first
+  select.eq stop reverse 0 stop start
+  pack part start end
+  pack view first stop
+  return ok
 end
 
 private proc strip_literal_edge in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val suffix:word part?:Utf8Str@text ok = part err =
