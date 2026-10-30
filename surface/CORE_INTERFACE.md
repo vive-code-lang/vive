@@ -451,3 +451,29 @@ now passes 31 Core/Surface/context receipts at matching `a2b606b8` tools,
 including the unsafe pre-settlement LateAck provider, both query engines,
 missing input/import and preservation of previous output/map artifacts.
 The unit failure controls remain separate from those process observations.
+
+### Current Core targets for later Surface admission
+
+The public Core handoffs through `a4ee85ad` add targets below. Their availability
+does not admit Surface source or change the existing tag/payload pointer ABI.
+Read the current paired Core rules and inspect the provider before lowering a
+new connector. Peer performance reports retain their own source/tool pins.
+
+| Core target | Surface obligation and phase |
+| --- | --- |
+| Exact implementations of ordinary generics | S2: emit the generic call and let Core select its defining-module binding. Preserve the selected route's custody/effects. Do not add runtime type tags or duplicate this selection in Surface. |
+| Two checked child ranges, resident edits and sibling reads | S2/S5: preserve parent identity, endpoint order, child-relative bounds, completed writes on refusal and the original owner on return. Derived views must end before conflicting access. General source connectors remain pending. |
+| Joined incoming `span`, `slice<T>` and `ref<T>` readers | S4/S5: retain backing through synchronous joins, ordinary refusal and launch denial. Use actual Core inference for scalar requirements, including recursive forwarding; owning payloads and worker effects need their own checks. General Surface worker syntax remains pending. |
+| Octet buffers and original-string byte views | S2: consider typed storage only with bounded construction/widening and exact owner ties. This does not narrow existing word ABI transport or implement general Surface byte collections. |
+| Ordinary checked byte scans and map loops | S2/S6: emit their original instructions and exits; Core recognizes supported shapes. Preserve first refusal, completed stores and final observed byte. Avoid source annotations solely to request a backend optimization. |
+| Optional C11 value-result carrier (`--value-root`) | S5/S6: compare through a separate ABI experiment. False results zero the value carrier; existing Surface trap output pointers keep their sentinels. Caller wrappers, linking, complete size and error observations must count before any ABI selection. |
+
+Core's new proofs of least generic worker requirements, read-chain exclusion
+and defined disposal summaries apply to their modeled conditions. They do not
+prove foreign completion, physical resource release or native renderer
+correctness. Keep those independent histories and real adapter tests.
+
+The fresh local `declarations` build at `3df39c64` exposed a missing `Ty.octet`
+case in the projection encoder. That is a tool failure and blocks new checked
+metadata until repaired; it must not be translated into a source rejection,
+hidden behind cached declarations or treated as new Surface octet support.

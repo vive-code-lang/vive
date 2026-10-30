@@ -938,3 +938,30 @@ Core already has checked custody/worker-return work and direct CFG fault-root
 collection; build on that rather than duplicating analyses or scanning emitted C.
 The study's C-output size control is not a Vive or feature-parity benchmark.
 The minimum 2x whole-agent gate and application deployment goals remain open.
+
+### Current Core handoffs and complete authoring cost
+
+The [current target map](CORE_INTERFACE.md#current-core-targets-for-later-surface-admission)
+records ordinary generic bindings, child/resident loans, joined scalar reads,
+octet/original-byte storage, ordinary scan optimization and optional C value
+results. Reuse Core's checked mechanisms when admitting the corresponding
+Surface connectors; do not add speculative syntax or mirror Core analyses.
+The existing S1–S6 order and independent resource histories remain in force.
+
+The [complete provider edit study](authoring/provider-edits/README.md) now charges
+all inspect/apply queries, normal export, Core admission, C emission and the O2
+object, plus actual tool messages and disclosed contexts. It identifies repeated
+provider queries as the main cost in its two small clients. The bounded next
+experiment is [source-only final revalidation](authoring/provider-edits/RECHECK.md):
+Core's own loader must reproduce the entire already-checked closure before any
+facts are reused. Keep the full checked default until actual stale/transaction/
+native controls and matched complete timing qualify a change. No persistent
+cache or large compiled-query binary is selected by this absolute baseline.
+
+Then return to useful larger clients and complete context/repair costs. Local
+source compression, backend loop improvements and provider-query speed each
+address a different part of the objective. None establishes the minimum
+whole-agent gate or full deployment parity. An optional value-result ABI trial
+belongs after compatibility controls, including preserved pointer sentinels and
+the value carrier's zero-on-false behavior; it must not silently replace the
+current Surface host convention.
