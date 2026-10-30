@@ -1454,3 +1454,5 @@ Interface review at `d8009a0a90c2dab926a754fd26eb6d442472f312`: Preserve the pub
 Interface review at `942f91fd0584dc645354d8a25c9cd680e0d032eb`: Preserve both published compiler entries and all seven checked split methods in the paired register.
 
 Interface review at `8c999a5e77c6a1d126e6155bc04aa2d67769d667`: Preserve public scalar sharing, the Vector fixture, byte-scan planner, line matcher and seven checked split entries.
+
+Interface review at `1da326074477f6ef9740ba5e04acd2c948ff4582`: Reviewed the seven literal UTF-8 split iterators, exact two-input loans, haystack-only remainders and three exercised conformance fixtures on current scalar-view and ambient-f32 source. Preserve every one of the 505 predecessor source rows, all 20 contract objects, existing 180 fixtures and both compiler/native trust boundaries. The seven source entries and three fixtures give 512 sources and 183 fixtures; Surface provider lowering remains pending. Original normal6f7 execution and instruction records retain their issuer.

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d6ecebdbc477372247f53c6bb70cbf62faeb5497`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1da326074477f6ef9740ba5e04acd2c948ff4582`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1879,4 +1879,11 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/concurrency/joined-scalar-views/vector.vive](../bench/concurrency/joined-scalar-views/vector.vive) |
 | [core/runtime/ambient_f32.h](../runtime/ambient_f32.h) |
 | [core/std/ambient_f32.vive](../std/ambient_f32.vive) |
+| [core/std/utf8_split.vive](../std/utf8_split.vive) |
+| [core/bench/utf8-mutate/split_iter.rs](../bench/utf8-mutate/split_iter.rs) |
+| [core/bench/utf8-mutate/split_iter_case.vive](../bench/utf8-mutate/split_iter_case.vive) |
+| [core/bench/utf8-mutate/check_split_iter.py](../bench/utf8-mutate/check_split_iter.py) |
+| [core/spec/examples/utf8-split-outlives-pattern.vive](examples/utf8-split-outlives-pattern.vive) |
+| [core/bench/utf8-mutate/split-iter-wrong-owner.vive](../bench/utf8-mutate/split-iter-wrong-owner.vive) |
+| [core/bench/utf8-mutate/split-limit-live-pattern.vive](../bench/utf8-mutate/split-limit-live-pattern.vive) |
 <!-- sources:end -->

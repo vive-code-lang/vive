@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d6ecebdbc477372247f53c6bb70cbf62faeb5497",
+  "reviewed_commit": "1da326074477f6ef9740ba5e04acd2c948ff4582",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1517,7 +1517,28 @@
     },
     {
       "path": "core/std/ambient_f32.vive"
+    },
+    {
+      "path": "core/std/utf8_split.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split_iter.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split_iter_case.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_split_iter.py"
+    },
+    {
+      "path": "core/spec/examples/utf8-split-outlives-pattern.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split-iter-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
     }
   ],
-  "review_reason": "Reviewed the typed ambient binary32 library and private word-ABI runtime leaves, including signed conversion and unit-scale bounds, sticky flags and host-controlled traps. Core arithmetic admission and exported host types are unchanged. Surface scalar lowering remains unchanged; all 503 predecessor sources, existing contract fields and 180 fixtures remain compatible. The runtime header and library append two reviewed entries."
+  "review_reason": "Reviewed the seven literal UTF-8 split iterators, exact two-input loans, haystack-only remainders and three exercised conformance fixtures on current scalar-view and ambient-f32 source. Preserve every one of the 505 predecessor source rows, all 20 contract objects, existing 180 fixtures and both compiler/native trust boundaries. The seven source entries and three fixtures give 512 sources and 183 fixtures; Surface provider lowering remains pending. Original normal6f7 execution and instruction records retain their issuer."
 }
