@@ -14,14 +14,18 @@ private proc geometry in deq:ref<Deque<Ticket>> out:mutbytes pos:word ok = err =
   locals first:DequeRun<Ticket>@deq second:DequeRun<Ticket>@deq cap:word a:word b:word
   call deque_capacity_ref<Ticket> deq cap ?
   call deque_runs<Ticket> deq first second ?
-  call deque_run_len<Ticket> deq first a ?
-  call deque_run_len<Ticket> deq second b ?
+  call deque_run_len<Ticket> deq first a else failed_runs
+  call deque_run_len<Ticket> deq second b else failed_runs
   drop first
   drop second
   call emit out pos cap ?
   call emit out pos a ?
   call emit out pos b ?
   return ok
+failed_runs:
+  drop first
+  drop second
+  return err
 end
 
 private proc settle in deq:Deque<Ticket> ok - err -
