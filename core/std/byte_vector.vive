@@ -1,4 +1,4 @@
-import storage
+import word_byte_window.vive
 
 # Capacity is in bytes. The buffer owns only initialized words in its live
 # prefix. A shorter logical string may retain previously written words.
@@ -108,39 +108,29 @@ absent:
   return err
 end
 
-# Read at most eight logical bytes, left-aligned. Mask any retained suffix.
+# Read at most eight logical bytes, left-aligned. The checked projection
+# carries this byte range even when the backing retains a longer live prefix.
 proc byte_vector_prefix_word in vec:ref<ByteVector> index:word window?:word ok = window err =
-  locals limit:word data:ref<buffer<word>> slot:word skip:word shift:word value:word next:word room:word part:word
+  locals limit:word data:ref<buffer<word>> words:slice<word> part:WordByteWindow@words live:word room:word width:word
   call byte_vector_len vec limit ?
   lt index limit else refused
-  ref.field data vec data
-  shr slot index 3
-  call read_word data slot value else invalid
   sub room limit index
-  and skip index 7
-  eq skip 0 -> mask shifted
-shifted:
-  shl shift skip 3
-  shl value value shift
-  sub part 8 skip
-  le room part -> mask second
-second:
-  add slot slot 1
-  call read_word data slot next else invalid
-  sub shift 64 shift
-  shr next next shift
-  or value value next
-mask:
-  lt room 8 else done
-  sub shift 8 room
-  shl shift shift 3
-  shr value value shift
-  shl value value shift
+  select.lt width room 8 room 8
+  ref.field data vec data
+  buffer.len live data
+  slice.open words data 0 live else held_data
+  call word_byte_window words limit index width part else held_words
+  call word_byte_window_prefix words part 0 width window -> done held_part
 done:
+  drop part
+  drop words
   drop data
-  set window value
   return ok
-invalid:
+held_part:
+  drop part
+held_words:
+  drop words
+held_data:
   drop data
 refused:
   return err
