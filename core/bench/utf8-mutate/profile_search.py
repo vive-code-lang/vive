@@ -14,6 +14,7 @@ def cases():
         ('empty',4096,0,3,1),('early',65536,32,0,0),('late',65536,32,3,1),('absent',65536,32,5,2),
         ('late',65536,1,7,4),('absent',65536,1,1,6),('late',65536,127,3,1),
         ('periodic-miss',8192,127,0,0),('periodic-miss',16384,127,3,1),
+        ('periodic-interior-miss',16384,127,4,1),('periodic-both-present',16384,127,1,5),
         ('periodic-hit',65536,127,3,1),('overlap',65536,129,3,1),('unicode-late',65536,9,5,2),
     ]
     for op,method in enumerate(('find','rfind','contains','split-once','rsplit-once')):

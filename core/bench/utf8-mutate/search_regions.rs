@@ -50,6 +50,12 @@ fn data(kind:&str,n:usize,m:usize)->(Vec<u8>,Vec<u8>) {
             }
         }
         "periodic-miss"=>needle[m-1]=b'b',
+        "periodic-interior-miss"=>needle[m/2]=b'b',
+        "periodic-both-present"=>{
+            for (i,c) in text.iter_mut().enumerate(){*c=b'a'+(i%2) as u8;}
+            for (i,c) in needle.iter_mut().enumerate(){*c=b'a'+(i%2) as u8;}
+            needle[m/2]=needle[m/2-1];
+        }
         "periodic-hit"=>{},
         "overlap"=>{
             for (i,c) in text.iter_mut().enumerate(){*c=b'a'+(i%2) as u8;}

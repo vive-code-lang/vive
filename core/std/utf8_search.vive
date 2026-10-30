@@ -117,6 +117,46 @@ done:
   return ok
 end
 
+# A match must contain the first pattern byte and every other pattern byte
+# at its own offset. If the first byte is already at the edge, try a different
+# one from the far side. Its first occurrence bounds the earliest possible
+# start without assuming anything about byte frequencies.
+private proc first_possible in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val size:word val n:word val reverse:word pos?:word ok = pos err =
+  locals first:word other:word at:word rank:word index:word
+  call search_byte pattern needle n reverse 0 first ?
+  call utf8_str_find_byte text view first reverse at ?
+  sub rank size 1
+  sub rank rank at
+  select.eq rank reverse 0 at rank
+  eq rank 0 -> probe found
+found:
+  set pos rank
+  return ok
+probe:
+  drop at
+  sub index n 1
+distinct:
+  eq index 0 -> edge check
+check:
+  call search_byte pattern needle n reverse index other ?
+  eq other first -> earlier locate
+earlier:
+  drop other
+  sub index index 1
+  jump distinct
+locate:
+  call utf8_str_find_byte text view other reverse at ?
+  sub rank size 1
+  sub rank rank at
+  select.eq rank reverse 0 at rank
+  le index rank else edge
+  sub pos rank index
+  return ok
+edge:
+  set pos 0
+  return ok
+end
+
 private proc literal_search in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val reverse:word result?:word ok = result err =
   locals size:word n:word last:word tail:word pos:word cut:word shift:word saved:word memory:word bits:word bit:word i:word at:word a:word b:word step:word equal:word start:word stop:word trial:Utf8Str@text
   call utf8_str_len text view size ?
@@ -147,12 +187,7 @@ at_edge:
   return ok
 first_byte:
   drop equal
-  call search_byte pattern needle n reverse 0 a ?
-  call utf8_str_find_byte text view a reverse at ?
-  drop a
-  sub pos size 1
-  sub pos pos at
-  select.eq pos reverse 0 at pos
+  call first_possible text view pattern needle size n reverse pos ?
   le pos last else absent
   eq pos 0 -> next_candidate try_first
 try_first:
