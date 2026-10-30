@@ -129,12 +129,20 @@ def main():
             result = invoke('arguments-'+operation, operation, options=options, expected=2)
             assert result['code'] == 'E_ARGUMENT'
         passed('invalid-edit-arguments-refused')
+        good = source.read_bytes()
+        source.write_bytes(good.replace(b'{ return Seed(3); }', b'{ return missing; }'))
+        broken = invoke('inspect-semantic-error')
+        assert broken['validation'] == 'surface-check-failed' and 'diagnostic' in broken
+        repaired = invoke('repair-semantic-error', 'apply', options=[
+            '--expect', broken['revision'], '--body-file', body])
+        assert repaired['validation'] == 'surface-check-passed' and source.read_bytes() == good
+        passed('parseable-semantic-error-inspected-and-repaired')
         assert source.read_bytes() == original.replace(b'{ return seed; }', b'{ return Seed(3); }')
-        assert len(report['cases']) == 13
+        assert len(report['cases']) == 14
         report.update(status='passed', public_admission='awaiting-paired-note',
             limitations=['Finite command transport; independent runtime histories are separate.',
                          'No native admission, whole-agent token or noncooperating-writer guarantee.'])
-        save(); print('PASS: 13 actual public-command controls')
+        save(); print('PASS: 14 actual public-command controls')
     except BaseException:
         report['status'] = 'failed'; save(); raise
 
