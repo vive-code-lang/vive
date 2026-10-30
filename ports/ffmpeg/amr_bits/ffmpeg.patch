@@ -128,7 +128,35 @@
 +#endif
  #if ARCH_MIPS
  #include "mips/amrwbdec_mips.h"
-@@ -1170,6 +1173,13 @@
+@@ -258,4 +261,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_AMR_BITS
+ /**
+  * Decode an adaptive codebook index into pitch lag (except 6k60, 8k85 modes).
+@@ -323,4 +327,6 @@
+ }
+ 
++#endif
++
+ /**
+  * Find the pitch vector by interpolating the past excitation at the
+@@ -340,4 +346,8 @@
+     enum Mode mode = ctx->fr_cur_mode;
+ 
++#if CONFIG_LIBVIVE_AMR_BITS
++    ff_vive_amrwb_pitch(&pitch_lag_int, &pitch_lag_frac, &ctx->base_pitch_lag,
++                        mode, subframe, amr_subframe->adap);
++#else
+     if (mode <= MODE_8k85) {
+         decode_pitch_lag_low(&pitch_lag_int, &pitch_lag_frac, amr_subframe->adap,
+@@ -346,4 +356,5 @@
+         decode_pitch_lag_high(&pitch_lag_int, &pitch_lag_frac, amr_subframe->adap,
+                               &ctx->base_pitch_lag, subframe);
++#endif
+ 
+     ctx->pitch_lag_int = pitch_lag_int;
+@@ -1170,6 +1181,13 @@
          }
  
 +#if CONFIG_LIBVIVE_AMR_BITS
