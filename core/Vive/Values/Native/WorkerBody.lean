@@ -9,6 +9,7 @@ import Vive.Values.Native.Target
 import Vive.Values.Native.Statement
 import Vive.Values.Native.ForeignWorker
 import Vive.Values.PackedLane
+import Vive.Values.Native.CountedMap
 import Vive.Values.BytePrefix
 import Vive.Values.Check.CallAccess
 import Vive.Values.WindowBounds
@@ -365,6 +366,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       entry ++ ["  " ++ test ++ go fields.failure]
   let identity := IdentityMap.analyze p e.proc
   let packed := PackedLane.analyze p e.proc
+  let captured := if identity.isSome || packed.isSome then none else
+    CountedMap.render? p e plans window ranges hot
   let byteRuns := code.filterMap fun (ins,pc) => match ins with
     | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. => BytePredicateRun.find? e.proc pc
     | _ => none
@@ -465,6 +468,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       | .jump _ =>
         (structured.find? (fun l => l.finish-1 == i)).elim text fun l => loopBack l text
       | _ => text
+    let text := captured.elim text fun (head, fast) =>
+      if head == i then Statement.whenTarget countedSpeed fast ++ "\n" ++ text else text
     let text := (counted.find? (fun l => l.finish-1 == i)).elim text fun l =>
       .target countedSpeed (text.retarget (label l.head) (countedScalar l.head)) text
     let text := (counted.find? (·.head == i)).elim text fun l =>
