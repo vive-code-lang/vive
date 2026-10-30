@@ -33,24 +33,6 @@ private proc flac_rice_value in src:bytes pos:word param:word value?:word ok = v
   return ok
 end
 
-private proc flac_leading_zeroes8 in value:word ok = err =
-  tabulate u8 256
-  locals count:word
-  set count 0
-  eq value 0 -> empty next
-next:
-  le 128 value -> done more
-more:
-  shl value value 1
-  add count count 1
-  jump next
-empty:
-  set count 8
-done:
-  set value count
-  return ok
-end
-
 # A checked MSB-first cache is shared by every Rice codeword in the partition.
 # next is the index of the first byte outside the cache. held counts valid high
 # bits, so next * 8 - held is always the position of the next encoded bit.
@@ -98,15 +80,7 @@ refill:
   add cache cache word4
   add held held 32
 symbol:
-  shr q cache 56
-  le 128 q -> no_zero lookup
-no_zero:
-  set q 0
-  jump short
-lookup:
-  call flac_leading_zeroes8 q ?
-  lt q 8 else long
-short:
+  clz q cache
   add length q 1
   add length length param
   le length held else long
