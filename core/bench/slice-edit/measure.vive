@@ -1,0 +1,143 @@
+import ../../std/slice_edit.vive
+
+private foreign trusted nounwind proc mark c rotation_meter in active:word ok = err =
+private record Counter visits:word
+private record Layout
+
+private proc add_word in state:Counter item:word ok = err =
+  locals i:word
+  unpack state i
+  add i i 1
+  add item item i
+  pack state i
+  return ok
+end
+bind edit_mut_item<Counter,word> add_word
+
+private proc add_owner in state:Counter item:owner ok = err =
+  locals i:word value:word
+  unpack state i
+  add i i 1
+  owner.load value item 0 else restore
+  add value value i
+  owner.store item 0 value else restore
+  pack state i
+  return ok
+restore:
+  pack state i
+  return err
+end
+bind edit_mut_item<Counter,owner> add_owner
+
+method measured_make<P,T> in policy:ref<P> i:word item?:T ok = item err =
+method measured_read<P,T> in policy:ref<P> item:T value?:word ok policy value err policy item
+
+private proc make_word in policy:ref<Layout> i:word item?:word ok = item err =
+  set item i
+  return ok
+end
+private proc make_owner in policy:ref<Layout> i:word item?:owner ok = item err =
+  owner.from item i ?
+  return ok
+end
+private proc read_word in policy:ref<Layout> item:word value?:word ok policy value err policy item
+  move item value
+  return ok
+end
+private proc read_owner in policy:ref<Layout> item:owner value?:word ok policy value err policy item
+  owner.load value item 0 ?
+  drop item
+  return ok
+end
+bind measured_make<Layout,word> make_word
+bind measured_make<Layout,owner> make_owner
+bind measured_read<Layout,word> read_word
+bind measured_read<Layout,owner> read_owner
+
+private proc edits<T> in left:mutslice<T> right:mutslice<T> dir:word state:Counter ok = err =
+  locals i:word n:word mask:word pos:word
+  eq dir 0 -> front choose
+front:
+  call slice_iter_mut<Counter,T> right state ?
+  return ok
+choose:
+  eq dir 1 -> back stride
+back:
+  call slice_iter_mut_rev<Counter,T> right state ?
+  return ok
+stride:
+  slice.len n right
+  sub mask n 1
+  set i 0
+  set pos 0
+step:
+  lt i n else done
+  call slice_get_mut<Counter,T> right pos state ?
+  add pos pos 17
+  and pos pos mask
+  add i i 1
+  jump step
+done:
+  return ok
+end
+
+private proc measured<T> in n:word cut:word dir:word result?:word ok = result err =
+  locals vec:buffer<T> item:T state:Counter layout:Layout policy:ref<Layout> i:word gate:word h:word value:word
+  buffer.init vec n ?
+  pack layout
+  ref.local policy layout
+  set i 0
+fill:
+  lt i n else begin
+  add i i 1
+  call measured_make<Layout,T> policy i item else failed
+  buffer.put vec item else unplaced
+  jump fill
+begin:
+  set gate 0
+  pack state gate
+  set gate 1
+  call mark gate -> window window
+window:
+  split.call edits<T> vec cut dir state else failed_running
+  set gate 0
+  call mark gate -> fold fold
+fold:
+  drop state
+  set h 7
+pop:
+  buffer.take vec item else empty
+  call measured_read<Layout,T> policy item value else unplaced
+  mul h h 33
+  add h h value
+  drop value
+  jump pop
+empty:
+  drop policy
+  drop layout
+  drop vec
+  move h result
+  return ok
+failed_running:
+  set gate 0
+  call mark gate -> failed_state failed_state
+failed_state:
+  drop state
+  jump failed
+unplaced:
+  drop item
+failed:
+  drop policy
+  drop layout
+  drop vec
+  return err
+end
+
+proc edit_words in n:word cut:word dir:word result?:word ok = result err =
+  call measured<word> n cut dir result ?
+  return ok
+end
+proc edit_boxes in n:word cut:word dir:word result?:word ok = result err =
+  call measured<owner> n cut dir result ?
+  return ok
+end

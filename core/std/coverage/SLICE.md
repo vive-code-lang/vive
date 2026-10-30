@@ -5,11 +5,13 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 48 |
+| Limited by input type, output type or failure behavior | 52 |
 | Composable from existing operations | 6 |
-| Missing | 27 |
+| Missing | 23 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
+
+A mutable child can lend its first, last or indexed resident to a checked visitor. Forward and reverse walks restore the current resident before stopping on a refusal. These four rows use a scoped visitor; Rust returns exclusive references or an iterator. [Mutable resident visits](../../bench/slice-edit/README.md)
 
 An immutable slice of owned vectors can produce a concatenated vector, or a vector with a borrowed separator inserted between adjacent rows. Empty rows still have boundaries. Generic callers supply one clone for each borrowed item and can recover their completed prefix on interruption. A word provider supplies those copies directly. Arbitrary `Borrow` receivers and string joins remain outside this entry. [Provider](../slice_join.vive) · [Rust and custody comparison](../../bench/slice-join/README.md)
 
