@@ -18,4 +18,8 @@ The measured region includes the outer split and the visits. Setup and the final
 
 The original cursor lowering took 589,846 instructions for reverse words and 1,048,602 for reverse owning elements. Changing the loop counter made both slower. Passing the selected slot directly recovered the word result. Vive owning descriptors still cost more than Rust's boxes on all three measured walks.
 
+The checker resolves the generated worker and its callback in the final module scope. This matters when two modules use the same private procedure name. In the dynamic word visitor at 65,536 elements and a half split, the intermediate compiler took 294,933 guest instructions in reverse order and 426,007 at stride 17. The corrected compiler and its original control took 131,107 and 327,705 respectively. Renaming the unused sibling changed the intermediate object and restored the original counts. All recorded digests agreed. These counts cover the marked visitor, independently of the table above.
+
+The ordinary Rust owning client calls the generated `Words` handle. Each of its Clang release and fatal ASan/UBSan builds checked 672 calls on the baseline receiver, including 277 handler refusals with committed edits and 72 invalid cuts. The same handle accepts another push after a refusal and can release its contents normally. [Rust client](host_client.rs) · [Owning API](host.api) · [Receiver](check_owning.py)
+
 [Library](../../std/slice_edit.vive) · [Bounds and restoration proofs](../../Vive/Values/ExclusiveSliceBounds.lean) · [Owning replacement visitor](owners.vive) · [Faulting visitor](exception.vive) · [Checked fault cleanup](Fault.lean) · [Rust ownership replay](check.py) · [Counted comparison](profile.py)
