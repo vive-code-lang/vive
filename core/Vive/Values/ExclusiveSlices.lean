@@ -30,7 +30,7 @@ private def childWorker (name operation : String) (args locals : List Slot)
   let frame := args.map (·.name)
   {name, params := ["T"], args, locals, yes := frame, no := frame,
    labels := [("refused",steps.size-1)], body := steps.map fun words => {location := site,words},
-   location := site,origin := "<mutslice>",isPrivate := true}
+   location := site,origin := "<mutslice>",isPrivate := true,childWindows := [⟨1,2⟩]}
 
 private def childArgs : List Slot :=
   [slot "root" (.buf (.var "T")), slot "first" .word, slot "count" .word]
@@ -93,7 +93,7 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Resul
   return ({d with
     name, args, locals := [{name := pos, ty := .word}, {name := cur, ty := .compact item.ty},
       {item with live := false}], yes := args.map (·.name), no := args.map (·.name),
-    isPrivate := true, tabulate := none, byteMap := none, valueInputs := [],
+    isPrivate := true, tabulate := none, byteMap := none, valueInputs := [], childWindows := [⟨1,2⟩],
     labels := [("keep_yes",5),("close_yes",6),("keep_no",8),("close_no",9),("restore",11),(n.refusal,12)],
     body := #[loc d ["lt",n.cut,n.count,"else",n.refusal],
       loc d ["add",pos,n.first,n.cut], loc d ["compact.open",cur,n.root,pos,"else",n.refusal],
@@ -218,6 +218,12 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
   let worker ← if d.isMethod || bound.contains linked.name then
     ValueInputs.addGenerated worker (spans.flatMap fun c => [c.first, c.count])
     else pure worker
+  let body := (ValueInputs.bodyScope worker).slots
+  let windows ← spans.mapM fun c => do
+    let some first := body.findIdx? (·.name == c.first) | throw "missing child start"
+    let some count := body.findIdx? (·.name == c.count) | throw "missing child count"
+    pure (⟨first,count⟩ : ChildWindow)
+  let worker := {worker with childWindows := windows}
   if cs.length == 1 then return [worker]
   let splitHead := [root,slot n.cut .word]
   let call := {loc d (["call",name,n.root,"0",n.cut,n.cut,n.right] ++ ordinary.map (·.name) ++ ["else",n.refusal]) with
@@ -236,6 +242,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
   let invoke := {call with words := ["call",name,n.root,n.first,n.cut,boundary,n.right] ++ tail}
   let reborrow := {wrapper with
     name := name++"_split_child", args := rangeHead++ordinary
+    childWindows := [⟨1,2⟩]
     locals := [{name := boundary, ty := .word},{name := n.right, ty := .word}]
     yes := outputs rangeHead d.yes, no := outputs rangeHead d.no
     body := #[loc d ["le",n.cut,n.count,"else",n.refusal],loc d ["add",boundary,n.first,n.cut],

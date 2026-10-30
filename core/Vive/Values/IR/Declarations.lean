@@ -289,6 +289,13 @@ def MapSpec.inPlace (s : MapSpec) := s.separateOutput.isNone
 inductive ForeignMode where | localCall | threadSafe | transport | noescape
   deriving Repr, Inhabited, BEq
 
+/-- Private bounds slots for a child of the backing in slot zero. Only
+    exclusive-slice lowering installs these on a bounded worker. -/
+structure ChildWindow where
+  first : Nat
+  count : Nat
+  deriving Repr, Inhabited
+
 structure Proc where
   name : String
   params : List String
@@ -315,6 +322,7 @@ structure Proc where
   floatFamily : Bool := false
   /-- A source signature whose implementation is selected by concrete type arguments. -/
   isMethod : Bool := false
+  childWindows : List ChildWindow := []
   deriving Repr, Inhabited
 
 def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .transport

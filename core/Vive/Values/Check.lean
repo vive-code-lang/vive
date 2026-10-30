@@ -6,6 +6,7 @@ import Vive.Values.ScalarInputs
 import Vive.Values.Parallel
 import Vive.Values.TableCheck
 import Vive.Values.Methods
+import Vive.Values.KeyLower.Concrete
 import Vive.Values.AdmissionInstances
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
@@ -15,10 +16,13 @@ namespace Vive.Values
 
 open Check
 
-/-- Keep the method table of the source declarations alongside the checked worker program. -/
-def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable → Checked → α) : Result α := do
-  -- A map's definition is its canonical loop, even for programmatic clients.
-  let sources ← p.procs.mapM fun d => match d.byteMap with
+private def checkBindings (p : Program) (rechecking : Bool)
+    (finish : ProcedureScope → MethodTable → Checked → α) : Result α := do
+  -- Child windows come only from checked split lowering, including for
+  -- programmatic input. A map's definition is its canonical loop.
+  let sources ← p.procs.mapM fun source => do
+    let d := if rechecking then source else {source with childWindows := []}
+    match d.byteMap with
     | some spec =>
       if d.floatFamily then pure d
       else pure (spec.elaborate d.name d.origin d.location d.isPrivate)
@@ -75,6 +79,15 @@ def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable �
   Parallel.check safety instances
   checkTables checked
   return finish sourceScope sourceMethods checked
+
+/-- A source program earns all child bounds during exclusive-slice lowering. -/
+def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable → Checked → α) : Result α :=
+  checkBindings p false finish
+
+/-- Concrete instances retain the certified bounds of the checked bodies from
+    which their instructions were rebuilt. User input cannot construct an image. -/
+def KeyLower.ConcreteImage.recheck (image : KeyLower.ConcreteImage) : Result Checked :=
+  checkBindings image.program true fun _ _ checked => checked
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=
