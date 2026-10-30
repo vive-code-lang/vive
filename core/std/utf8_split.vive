@@ -69,7 +69,7 @@ end
 # A high bit identifies a separator in this exact eight-byte window. After
 # yielding it, shift the remaining hits to the beginning of the next view.
 private proc front_ascii_hits in text:ref<Utf8String> hay:Utf8Str@text val key:word val pending:word at?:word rest?:word ok = at rest err =
-  locals octets:slice<u8>@text value:word repeated:word mask:word shift:word
+  locals octets:slice<u8> value:word repeated:word mask:word shift:word
   eq pending 0 -> refill cached
 cached:
   set mask pending
