@@ -18,4 +18,4 @@ The measured region includes the outer split and the visits. Setup and the final
 
 The original cursor lowering took 589,846 instructions for reverse words and 1,048,602 for reverse owning elements. Changing the loop counter made both slower. Passing the selected slot directly recovered the word result. Vive owning descriptors still cost more than Rust's boxes on all three measured walks.
 
-[Library](../../std/slice_edit.vive) · [Bounds and restoration proofs](../../Vive/Values/ExclusiveSliceBounds.lean) · [Rust ownership replay](check.py) · [Counted comparison](profile.py)
+[Library](../../std/slice_edit.vive) · [Bounds and restoration proofs](../../Vive/Values/ExclusiveSliceBounds.lean) · [Owning replacement visitor](owners.vive) · [Faulting visitor](exception.vive) · [Checked fault cleanup](Fault.lean) · [Rust ownership replay](check.py) · [Counted comparison](profile.py)

@@ -1331,3 +1331,5 @@ Interface review at `49c518b3e164d6d39df6b1287327f590ad218f78`: Reviewed the lit
 
 
 Interface review at `b69890b9c212fb784ec9e9aca221b25a079d8784`: Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions.
+
+Interface review at `7ba5dc344177db41d8127839142e9de8503b7a91`: Reviewed scoped resident edits on the published Surface 70 source, including the child-relative bound, both ordinary exits, checked-only native dispatch, the separate faulting owner path and the four scoped library operations. The existing Surface failure-scope admission and its seven contract mappings retain their original evidence.
