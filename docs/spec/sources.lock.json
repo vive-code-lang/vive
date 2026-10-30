@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "5ff05323ecc02d2b2d42a734b806dca6381a90a6",
+  "reviewed_commit": "8f6d23ce424ea68bbd0d31e53f00e0c46923c3a1",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1918,5 +1918,5 @@
       "path": "core/spec/examples/projected-owned-value.vive"
     }
   ],
-  "review_reason": "Review shared checked-source and name-independent literal-table preparation for Rust export-many; preserve root diagnostics, output order and write-after-all-roots behavior. No language, ownership or ABI admission change."
+  "review_reason": "Review the VC-005 identical immutable owner rule, ordered projections, split and trim traversal, list clearing and shared emptiness while retaining the public VC-012 and VC-013 interfaces."
 }
