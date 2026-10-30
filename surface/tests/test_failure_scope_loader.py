@@ -109,3 +109,21 @@ class FailureScopeLoader(unittest.TestCase):
             self.assertEqual(Emitter(old).program_export('run'),Emitter(new).program_export('run'))
             self.assertEqual(context.inspect(path,'run',library=lib),
                 context.inspect(path,'run',library=lib,experimental_failure_scopes=True))
+
+    def test_unused_imported_private_marker_refuses_between_valid_explicit_snapshots(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=self.write(directory,'module client; import worker as w; pub run()->Bool { return true; }')
+            leaf=Path(directory)/'worker.vive';lib=library()
+            ordinary=(PROVIDER.parent/'client.vive').read_text().replace('pub run(','run(')
+            ordinary='module worker;'+ordinary.split(';',1)[1]
+            leaf.write_text(ordinary)
+            before=context.inspect(path,'run',library=lib,experimental_failure_scopes=True)
+            marked=(HERE/'client.vive.in').read_text().replace(
+                'module failure_scope_candidate;','module worker;').replace('pub run(','run(')
+            leaf.write_text(marked)
+            with self.assertRaises(Diagnostic) as caught:
+                context.inspect(path,'run',library=lib,experimental_failure_scopes=True)
+            self.assertEqual(caught.exception.code,'S_SCOPE')
+            self.assertEqual(caught.exception.token.source,'worker.vive')
+            leaf.write_text(ordinary)
+            self.assertEqual(before,context.inspect(path,'run',library=lib,experimental_failure_scopes=True))
