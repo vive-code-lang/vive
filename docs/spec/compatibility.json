@@ -59,7 +59,10 @@
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
-      "failure_scope_qualification": "Normal CLI switch implemented; new clean-source normal receiver run pending. Historical isolated and internal-loader evidence remains separate."
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-004",
@@ -117,7 +120,10 @@
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
-      "failure_scope_qualification": "Normal CLI switch implemented; new clean-source normal receiver run pending. Historical isolated and internal-loader evidence remains separate."
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-005",
@@ -312,7 +318,10 @@
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
-      "failure_scope_qualification": "Normal CLI switch implemented; new clean-source normal receiver run pending. Historical isolated and internal-loader evidence remains separate."
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-012",
@@ -369,7 +378,10 @@
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
-      "failure_scope_qualification": "Normal CLI switch implemented; new clean-source normal receiver run pending. Historical isolated and internal-loader evidence remains separate."
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-013",
@@ -459,7 +471,10 @@
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
-      "failure_scope_qualification": "Normal CLI switch implemented; new clean-source normal receiver run pending. Historical isolated and internal-loader evidence remains separate."
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-016",
@@ -510,7 +525,10 @@
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
-      "failure_scope_qualification": "Normal CLI switch implemented; new clean-source normal receiver run pending. Historical isolated and internal-loader evidence remains separate."
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-019",
@@ -529,7 +547,10 @@
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
-      "failure_scope_qualification": "Normal CLI switch implemented; new clean-source normal receiver run pending. Historical isolated and internal-loader evidence remains separate."
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-020",
@@ -2806,6 +2827,9 @@
     "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
     "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
     "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
-    "failure_scope_qualification": "Normal CLI switch implemented; new clean-source normal receiver run pending. Historical isolated and internal-loader evidence remains separate."
+    "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+    "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+    "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+    "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
   }
 }
