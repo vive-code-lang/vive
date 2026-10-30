@@ -24,6 +24,7 @@ def main():
     parser.add_argument('--core-tools-built-from', required=True)
     parser.add_argument('--recheck', choices=('checked', 'sources'), default='checked')
     parser.add_argument('--core-query', choices=('interpreted', 'compiled'), default='interpreted')
+    parser.add_argument('--via-cli', action='store_true', help='accepted edits use the actual Surface edit command')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute()
@@ -32,7 +33,8 @@ def main():
     built = git('rev-parse', args.core_tools_built_from)
     assert not git('diff', built, 'HEAD', '--', 'core')
     report = dict(format='provider-bound-edit-v1', status='running', source_revision=git('rev-parse', 'HEAD'),
-        core_tools_built_from=built, recheck=args.recheck, core_query=args.core_query, cases_freeze='ae9c9a09',
+        core_tools_built_from=built, recheck=args.recheck, core_query=args.core_query,
+        accepted_edits_via_cli=args.via_cli, cases_freeze='ae9c9a09',
         source_dirty=bool(git('status', '--porcelain', '--', 'core', 'surface/tools', 'surface/compiler', str(HERE))),
         commands=[], edits=[], reference_observations=0, native_observations=0)
 
@@ -54,6 +56,23 @@ def main():
         assert result.returncode == 0 and not result.stderr, (label, result.stdout, result.stderr)
         return result.stdout
 
+    def inspect(source, entry, provider):
+        if not args.via_cli:
+            return resource_edit.inspect(source, entry, provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
+        return json.loads(run('cli-inspect-'+entry, [sys.executable, ROOT/'surface/vive', 'edit',
+            'inspect', source, '--entry', entry, '--core-library', provider, '--lake', lake,
+            '--core-query', args.core_query]))
+
+    def apply(source, entry, revision, body, provider):
+        if not args.via_cli:
+            return resource_edit.apply(source, entry, revision, body, provider,
+                                      lake=lake, recheck=args.recheck, core_query=args.core_query)
+        fragment = out/'cli-body.txt'; fragment.write_text(body)
+        return json.loads(run('cli-apply-'+entry, [sys.executable, ROOT/'surface/vive', 'edit',
+            'apply', source, '--entry', entry, '--core-library', provider, '--lake', lake,
+            '--core-query', args.core_query, '--expect', revision, '--body-file', fragment]))
+
+    assert not args.via_cli or args.recheck == 'checked', 'public CLI retains full checked rechecks'
     save()
     try:
         for source in (HERE/'fixtures').glob('*.vive'):
@@ -66,11 +85,11 @@ def main():
         for stage in cases['stages']:
             change = stage['edit']
             if change is not None:
-                before = resource_edit.inspect(source, change['entry'], provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
-                reply = resource_edit.apply(source, change['entry'], before['revision'], change['body'], provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
+                before = inspect(source, change['entry'], provider)
+                reply = apply(source, change['entry'], before['revision'], change['body'], provider)
                 assert reply['status'] == 'applied' and reply['core_admission'] == 'not-run'
                 after = source.read_bytes()
-                current = resource_edit.inspect(source, change['entry'], provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
+                current = inspect(source, change['entry'], provider)
                 assert current['revision'] == reply['revision'] and current['body'] == change['body']
                 try:
                     resource_edit.apply(source, change['entry'], before['revision'], change['body'], provider, lake=lake, recheck=args.recheck, core_query=args.core_query)

@@ -38,7 +38,9 @@ def main():
     def invoke(label, operation='inspect', entry='choose', options=(), expected=0, provider_path=provider,
                engine='compiled', lake_path=lake, source_path=source):
         cmd = [sys.executable, ROOT/'surface/vive', 'edit', operation, source_path, '--entry', entry]
-        if provider_path is not None: cmd += ['--core-library', provider_path, '--lake', lake_path, '--core-query', engine]
+        if provider_path is not None:
+            cmd += ['--core-library', provider_path, '--lake', lake_path]
+            if engine is not None: cmd += ['--core-query', engine]
         cmd += list(options)
         result = subprocess.run(list(map(str, cmd)), cwd=ROOT, capture_output=True, text=True, timeout=120)
         report['commands'].append(dict(label=label, argv=[norm(c) for c in cmd],
@@ -65,7 +67,7 @@ def main():
         old = edit.inspect(scalar, 'choose')
         assert invoke('scalar-profile', provider_path=None, source_path=scalar) == old
         passed('ordinary-scalar-profile-unchanged')
-        before = invoke('provider-inspect-interpreted', engine='interpreted')
+        before = invoke('provider-inspect-interpreted', engine=None)
         compiled = invoke('provider-inspect-compiled')
         assert before == compiled and before['validation'] == 'surface-check-passed'
         assert before['revision_scope'] == 'surface-source-graph-and-core-provider-closure'
