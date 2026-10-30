@@ -1,0 +1,35 @@
+import ../slice-bound-sort/host.vive
+import ../../std/slice_edit.vive
+
+private record HostEdit visits:word stop:word
+private proc change_word in state:HostEdit item:word ok = err =
+  locals visits:word stop:word
+  unpack state visits stop
+  add visits visits 1
+  add item item visits
+  pack state visits stop
+  eq visits stop -> refused accepted
+accepted:
+  return ok
+refused:
+  return err
+end
+bind edit_mut_item<HostEdit,word> change_word
+
+private proc visit_right in left:mutslice<word> right:mutslice<word> state:HostEdit ok = err =
+  call slice_iter_mut<HostEdit,word> right state ?
+  return ok
+end
+
+proc words_edit_child in data:Vector<word> cut:word stop:word ok = err =
+  locals state:HostEdit count:word halted:word
+  set count 0
+  set halted stop
+  pack state count halted
+  split.call visit_right data cut state else refused
+  drop state
+  return ok
+refused:
+  drop state
+  return err
+end
