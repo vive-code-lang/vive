@@ -1,0 +1,132 @@
+{
+  "status": "passed",
+  "source_revision": "f6d33b76dc40e813a66fa8d11d2948b9dbd874ba",
+  "core_tools_built_from": "f6d33b76dc40e813a66fa8d11d2948b9dbd874ba",
+  "peer_receiver": "surface/tests/editing/provider-snapshot/inspection-retarget/peer.py",
+  "receiver_freeze": "1d24c400",
+  "mode_selection": "Private runpy wrapper selects only recheck keyword using functools.partial; frozen peer source unchanged.",
+  "profiles": {
+    "checked": [
+      {
+        "outcome": "applied exactly once",
+        "case": "control",
+        "graph_size": 4,
+        "interface_equal": true,
+        "old_leaf_still_exists": true,
+        "value": 7,
+        "original_root": false
+      },
+      {
+        "outcome": "E_STALE",
+        "reason": "Surface or Core source changed; inspect again",
+        "case": "physical-same-mtime",
+        "graph_size": 4,
+        "interface_equal": true,
+        "old_leaf_still_exists": true,
+        "value": 8,
+        "original_root": true
+      },
+      {
+        "outcome": "E_STALE",
+        "reason": "Surface or Core source changed; inspect again",
+        "case": "transitive-equal-target",
+        "graph_size": 4,
+        "interface_equal": true,
+        "old_leaf_still_exists": true,
+        "value": 7,
+        "original_root": true
+      },
+      {
+        "outcome": "E_STALE",
+        "reason": "Core provider closure changed; inspect again",
+        "case": "staged-body",
+        "graph_size": 4,
+        "interface_equal": true,
+        "old_leaf_still_exists": true,
+        "value": 8,
+        "original_root": true
+      },
+      {
+        "outcome": "E_STALE",
+        "reason": "Core provider closure changed; inspect again",
+        "case": "staged-retarget",
+        "graph_size": 4,
+        "interface_equal": true,
+        "old_leaf_still_exists": true,
+        "value": 7,
+        "original_root": true
+      },
+      {
+        "inspection": "E_STALE",
+        "outcome": "old token refused",
+        "case": "inspection-retarget",
+        "graph_size": 4,
+        "interface_equal": true,
+        "old_leaf_still_exists": true,
+        "value": 7,
+        "original_root": true
+      }
+    ],
+    "sources": [
+      {
+        "outcome": "applied exactly once",
+        "case": "control",
+        "graph_size": 4,
+        "interface_equal": true,
+        "old_leaf_still_exists": true,
+        "value": 7,
+        "original_root": false
+      },
+      {
+        "outcome": "E_STALE",
+        "reason": "Surface or Core source changed; inspect again",
+        "case": "physical-same-mtime",
+        "graph_size": 4,
+        "interface_equal": true,
+        "old_leaf_still_exists": true,
+        "value": 8,
+        "original_root": true
+      },
+      {
+        "outcome": "E_STALE",
+        "reason": "Surface or Core source changed; inspect again",
+        "case": "transitive-equal-target",
+        "graph_size": 4,
+        "interface_equal": true,
+        "old_leaf_still_exists": true,
+        "value": 7,
+        "original_root": true
+      },
+      {
+        "outcome": "E_STALE",
+        "reason": "Core provider closure changed; inspect again",
+        "case": "staged-body",
+        "graph_size": 4,
+        "interface_equal": true,
+        "old_leaf_still_exists": true,
+        "value": 8,
+        "original_root": true
+      },
+      {
+        "outcome": "E_STALE",
+        "reason": "Core provider closure changed; inspect again",
+        "case": "staged-retarget",
+        "graph_size": 4,
+        "interface_equal": true,
+        "old_leaf_still_exists": true,
+        "value": 7,
+        "original_root": true
+      },
+      {
+        "inspection": "E_STALE",
+        "outcome": "old token refused",
+        "case": "inspection-retarget",
+        "graph_size": 4,
+        "interface_equal": true,
+        "old_leaf_still_exists": true,
+        "value": 7,
+        "original_root": true
+      }
+    ]
+  }
+}
