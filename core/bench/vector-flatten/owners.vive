@@ -65,7 +65,7 @@ private proc append_one<W> in table:RowVector<W,Ticket> index:word bad:word why:
   return ok
 denied:
   set why 4
-  call fixed_array_into_vector<W,Ticket> row vec else broken
+  call fixed_array_into_vector<W,Ticket> row vec else refused
   call settle vec -> refused refused
 declined:
   drop width
@@ -73,8 +73,6 @@ held:
   drop borrow
 refused:
   return err
-broken:
-  fault
 end
 
 private proc report_rows<W> in table:ref<RowVector<W,Ticket>> out:mutbytes ok = err =
