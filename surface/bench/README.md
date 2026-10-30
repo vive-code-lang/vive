@@ -1,5 +1,11 @@
 # Measure the complete development command
 
+This extends the earlier [declaration-query workflow study](../authoring/declaration-query/README.md),
+which already measured a warm win, a much slower first compiled build and a
+large optional development executable. Retain that study's interpreted-default
+decision. The new contribution is matched scalar/resource clients and the
+complete native object pipeline, not rediscovery of the warm-query tradeoff.
+
 `provider_queries.py` compares the existing interpreted and compiled declaration
 engines on two independently exercised clients: consumed scalar calls and an
 ignored retained-owner outcome with an older live owner. It changes no language
@@ -46,3 +52,30 @@ Run after the pinned Core dependencies are available:
   --lake /path/to/core/lake --core-tools-built-from REV \
   --artifacts .local/provider-query-timing
 ```
+
+## Object-pipeline extension
+
+The run at `1f86e7db` retains 132 measured samples after twelve preflight jobs,
+using eleven balanced randomized rounds on one allowed CPU. Actual Core tools
+were built at `11bdac21`; their Core source is unchanged at the measurement pin.
+[Raw samples and commands](../../docs/research/results/provider-query-object-timing.json)
+are validated by `evidence.py`, including complete stage inventories and
+recomputed medians. Failed setup attempts are not included as successful samples.
+
+| Warm command median | Words: interpreted / compiled | Owners: interpreted / compiled |
+| --- | ---: | ---: |
+| Public query | 507 / 228 ms | 527 / 230 ms |
+| Surface export | 567 / 251 ms | 568 / 254 ms |
+| Complete object pipeline | 635 / 321 ms | 632 / 323 ms |
+
+Both engines return the same declarations and byte-identical Core, source maps
+and C. Object sizes are unchanged (1,080 bytes for words; 1,128 for owners).
+Median maximum stage RSS is about 445–446 MiB interpreted versus 96–97 MiB
+compiled for these pipelines. This is the reported maximum stage value, not
+simultaneous process-tree memory or application RSS.
+
+The approximately 1.96–1.98x warm pipeline speed agrees with the earlier query
+study; its much larger first compiled build and development executable remain
+real costs. Keep interpreted queries as the default and use the existing
+`--core-query compiled` option deliberately for prepared development workflows.
+This is neither a token-efficiency result nor a change to deployed binaries.
