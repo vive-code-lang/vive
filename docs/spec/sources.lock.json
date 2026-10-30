@@ -1808,6 +1808,51 @@
     },
     {
       "path": "core/spec/examples/shared-heap-resident.vive"
+    },
+    {
+      "path": "core/bench/linked-list/clear.vive"
+    },
+    {
+      "path": "core/bench/linked-list/clear.rs"
+    },
+    {
+      "path": "core/bench/linked-list/clear-mandatory.vive"
+    },
+    {
+      "path": "core/bench/linked-list/check_clear.py"
+    },
+    {
+      "path": "core/bench/linked-list/clear_cost.vive"
+    },
+    {
+      "path": "core/bench/linked-list/clear_cost.rs"
+    },
+    {
+      "path": "core/bench/linked-list/profile_clear.py"
+    },
+    {
+      "path": "core/bench/linked-list/payload.vive"
+    },
+    {
+      "path": "core/bench/hash-storage/words.vive.in"
+    },
+    {
+      "path": "core/bench/hash-storage/client.py"
+    },
+    {
+      "path": "core/bench/hash-storage/stock.rs"
+    },
+    {
+      "path": "core/bench/hash-storage/check.py"
+    },
+    {
+      "path": "core/bench/hash-storage/audit.c"
+    },
+    {
+      "path": "core/bench/owned-vector/owner_trace.h"
+    },
+    {
+      "path": "core/bench/utf8-owned-bytes/meter.c"
     }
   ],
   "review_reason": "Review cloned double-ended line cursors and heap iterators that retain their original owners. LF/CRLF clipping, exact remaining lengths, retained residents and owner-origin refusals use the existing storage contract. Preserve the original 58d98/600bb runtime and marked-cost evidence; Core native interfaces and the pending Surface connectors remain unchanged."
