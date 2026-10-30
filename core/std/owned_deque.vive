@@ -515,6 +515,8 @@ at_low:
   set head low
   jump done
 dense:
+  eq free 0 -> dense_front choose_run
+choose_run:
   lt low high -> move_low move_high
 move_low:
   slots.move_within cells 0 low free -> at_free at_free
