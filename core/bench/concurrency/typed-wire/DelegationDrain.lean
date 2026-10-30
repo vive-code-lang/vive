@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Values.Reference.Machine
+import Vive.Values.Reference.WordDrain
 import Vive.Values.Syntax
 import Vive.Values.KeyLower
 import Vive.Values.Parallel
@@ -27,9 +27,12 @@ private def step (p : Checked) (s : State) : IO State := do
     | throw <| IO.userError "unexpected machine return"
   return (f, mem)
 
-private def runTo (p : Checked) (pc : Nat) : Nat → State → IO State
+private def runTo (p : Checked) (pc : Nat) : Nat → State → IO (Nat × State)
   | 0, _ => throw <| IO.userError "loop did not return to its take instruction"
-  | n+1, s => if s.1.pc == pc then pure s else do runTo p pc n (← step p s)
+  | n+1, s =>
+    if s.1.pc == pc then pure (0, s) else do
+      let (steps, next) ← runTo p pc n (← step p s)
+      return (steps + 1, next)
 
 private def checkWord (slots : Slots) (index : Nat) (expected : UInt64) : IO Unit := do
   let .word value ← IO.ofExcept (liveAt slots index) | throw <| IO.userError "missing word"
@@ -39,30 +42,40 @@ private def checkBatch (slots : Slots) (index capacity count : Nat) : IO Unit :=
   let .buffer cap values ← IO.ofExcept (liveAt slots index) | throw <| IO.userError "missing batch"
   unless cap == capacity && values.size == count do throw <| IO.userError "wrong retained batch"
 
-private def dataDrain (p : Checked) (q : CheckedProc) (words : List UInt64) (spare : Nat) : IO Unit := do
-  let buf ← slot q "data"
-  let result ← slot q "result"
-  let (pc, item, yes, no) ← takeSite q buf
+private def dataDrain (p : Checked) (q : CheckedProc) (plan : FiniteWorker.WordDrain.Plan q pc)
+    (words : List UInt64) (spare : Nat) : IO Unit := do
+  let buf := plan.buf
+  let result := plan.acc
   let cap := words.length + spare
   let cells := (words.map Value.word).toArray
-  let initial := (Array.replicate q.decl.slots.length none).set! buf (some (.buffer cap cells))
+  let handle ← slot q "rxDone"
+  let identity := UInt64.ofNat (cap+17)
+  let initial := (Array.replicate q.decl.slots.length none).set! handle (some (.record [.word identity]))
+  let initial := initial.set! buf (some (.buffer cap cells))
   let mut value : UInt64 := 17
   let mut s : State := (⟨q, pc, initial.set! result (some (.word value))⟩, {held := cap})
   let mut count := words.length
+  let mut steps := 0
   for w in words.reverse do
     s ← step p s
     count := count - 1
-    unless s.1.pc == yes do throw <| IO.userError "refused a live word"
+    unless s.1.pc == plan.foldPC do throw <| IO.userError "refused a live word"
     checkBatch s.1.slots buf cap count
-    checkWord s.1.slots item w
-    s ← runTo p pc q.code.size s
-    value := value ^^^ w
+    checkWord s.1.slots plan.item w
+    let (bodySteps, after) ← runTo p pc q.code.size s
+    s := after
+    steps := steps + bodySteps + 1
+    value := plan.op.eval value w
     checkWord s.1.slots result value
-    unless s.1.pc == pc && s.1.slots[item]!.isNone do throw <| IO.userError "wrong loop continuation"
+    unless s.1.pc == pc && s.1.slots[plan.item]!.isNone do throw <| IO.userError "wrong loop continuation"
   s ← step p s
-  unless s.1.pc == no && s.2.held == cap && s.2.attempts == 0 do throw <| IO.userError "empty take did not exit"
+  unless steps + 1 == 4 * words.length + 1 do throw <| IO.userError "wrong machine step count"
+  unless s.1.pc == plan.exitPC && s.2.held == cap && s.2.attempts == 0 do throw <| IO.userError "empty take did not exit"
   checkBatch s.1.slots buf cap 0
   checkWord s.1.slots result value
+  let .record [.word original] ← IO.ofExcept (liveAt s.1.slots handle)
+    | throw <| IO.userError "lost the live endpoint during the word fold"
+  unless original == identity do throw <| IO.userError "changed the live endpoint during the word fold"
 
 private def grantDrain (p : Checked) (q : CheckedProc) (id : UInt64) (cap : Nat) : IO Unit := do
   let buf ← slot q "batch"
@@ -90,9 +103,16 @@ def main (args : List String) : IO Unit := do
   let [gate] := Parallel.gates root | throw <| IO.userError "expected one dispatch"
   let site ← IO.ofExcept <| Parallel.site root gate
   let some q := p.findProc? site.right.name | throw <| IO.userError "missing receiver"
+  let (wordPC, _, _, _) ← takeSite q (← slot q "data")
+  let some plan := FiniteWorker.WordDrain.recognize q wordPC
+    | throw <| IO.userError "no certified local word fold at the data take"
+  let (grantPC, _, _, _) ← takeSite q (← slot q "batch")
+  unless (FiniteWorker.WordDrain.recognize q grantPC).isNone do
+    throw <| IO.userError "the communicating receiver loop was classified as local"
   for spare in [0, 1, 8] do
     for words in [[], [0], [17], [UInt64.ofNat (2^64-1)], [1,7,9], [1,3,7,15,31]] do
-      dataDrain p q words spare
+      dataDrain p q plan words spare
+  dataDrain p q plan ((List.range 257).map UInt64.ofNat) 0
   for cap in [1, 2, 9] do
     for id in [0, 17, UInt64.ofNat (2^64-1)] do grantDrain p q id cap
-  IO.println "18 word drains and 9 receiver batches ran in the checked worker"
+  IO.println "19 certified word drains and 9 receiver batches ran in the checked worker"
