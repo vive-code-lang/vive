@@ -541,6 +541,7 @@ identity:
   owner.store p i i else release
   call cached_word_at keys i key else release
   xor differing key seed
+  drop key
   or variation variation differing
   add i i 1
   jump identity
@@ -566,6 +567,7 @@ frequency:
   lt i n else offsets
   call cached_word_at keys i key else release
   shr digit key shift
+  drop key
   and digit digit 255
   add bucket bins digit
   owner.load count p bucket else release
@@ -591,6 +593,7 @@ place:
   owner.load index p at else release
   call cached_word_at keys index key else release
   shr digit key shift
+  drop key
   and digit digit 255
   add bucket bins digit
   owner.load prefix p bucket else release
