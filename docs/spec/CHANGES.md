@@ -1516,3 +1516,17 @@ Interface review at `8f579a5bfa87684662c201562ae4bb2b1ae81c71`: Prove that selec
 Interface review at `3f39c43b55a4be2f6a0e37c6f6000c3c3badd0e2`: Define the compiled and interpreted provider snapshot and source-only modes. Use one Core loader pass for the returned texts and checked public interface.
 
 Interface review at `5ff05323ecc02d2b2d42a734b806dca6381a90a6`: Review shared checked-source and name-independent literal-table preparation for Rust export-many; preserve root diagnostics, output order and write-after-all-roots behavior. No language, ownership or ABI admission change.
+
+Interface review at `06bbbe12a45612af14ef9ee16517a8dbfbc38386`: Review Unicode whitespace splitting, both-ended trimming, original owner bounds, scalar and range comparisons, and measured text coverage.
+
+Interface review at `4f7f835dbf4a0ae35bd6e93123349206a6769d3b`: Review Unicode whitespace splitting and trim ranges on the published line and heap sources, including all scalar and original range comparisons.
+
+Interface review at `bc696ba9d69b2db92b7a757bf9f5e407fcfd7e15`: Review the buffered delimiter scan, the closed original-byte range and actual paired performance while keeping every published API and fixture.
+
+Interface review at `6c65765d717ed9c8aa23f551963a2cf174eb9edc`: Review the checked buffered delimiter mask and measured split traversal while retaining the full public line, heap and Surface records.
+
+Interface review at `a5015d37abcf50b755526dd22ab87adae4e128f8`: Review the combined checked Unicode and buffered delimiter paths with all public source and fixture records.
+
+Interface review at `e087d87e5a8432b0b8378ab936a630609ea32ee6`: Review buffered splits and Unicode text on public VC-013 revision 75 and preserve the two Rust source records.
+
+Interface review at `432f8d66253c0f78bccd2f12bb33dea51efdf596`: Review buffered splits and Unicode traversal with the published resource-path proofs and Rust-binding interface.

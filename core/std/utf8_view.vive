@@ -953,3 +953,223 @@ proc utf8_lines_next_back in text:ref<Utf8String> iter:Utf8Lines@text item?:Utf8
   call line_step text iter 1 item ?
   return ok
 end
+
+# Scan complete scalars from the selected end. A mismatch leaves that
+# scalar in the range. Both edges are absolute boundaries of this owner.
+private proc unicode_space_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word val spaces:word edge?:word ok = edge err =
+  locals first:word stop:word pos:word byte:word distance:word space:word next:word chars:Utf8Chars@text base:word front:word back:word index:word scalar:Utf8Scalar
+  set first lo
+  set stop hi
+scan:
+  lt first stop -> inspect done
+inspect:
+  sub pos stop 1
+  select.eq pos reverse 0 first pos
+  call utf8_string_byte text pos byte ?
+  lt byte 128 -> ascii multibyte
+ascii:
+  sub distance byte 9
+  select.lt space distance 5 1 0
+  select.eq space byte 32 1 space
+  add next pos 1
+  select.eq next reverse 0 next pos
+  drop byte
+  jump classify
+multibyte:
+  drop byte
+  set base first
+  set front first
+  set back stop
+  pack chars base front back
+  eq reverse 0 -> forward backward
+forward:
+  call utf8_char_indices_next text chars index scalar -> decoded held
+backward:
+  call utf8_char_indices_next_back text chars index scalar -> decoded held
+decoded:
+  call utf8_scalar_is_whitespace scalar space else held_scalar
+  drop scalar
+  drop index
+  unpack chars base front back
+  select.eq next reverse 0 front back
+classify:
+  eq space spaces -> advance done
+advance:
+  drop space
+  select.eq first reverse 0 next first
+  select.eq stop reverse 0 stop next
+  jump scan
+done:
+  select.eq edge reverse 0 first stop
+  return ok
+held_scalar:
+  drop scalar
+held:
+  drop chars
+  return err
+end
+
+# Eight high bits mark ASCII whitespace in this bounded word. Stop at the
+# first other byte, including the boundary byte of a non-ASCII scalar.
+private proc unicode_trim_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word edge?:word ok = edge err =
+  locals first:word stop:word room:word pos:word block:word white:word vertical:word run:word byte:word distance:word
+  set first lo
+  set stop hi
+  sub room stop first
+  lt room 8 -> scalar initial
+initial:
+  sub pos stop 1
+  select.eq pos reverse 0 first pos
+  call utf8_string_byte text pos byte ?
+  lt byte 128 -> inspect scalar
+inspect:
+  sub distance byte 9
+  lt distance 5 -> consume blank
+blank:
+  eq byte 32 -> consume unchanged
+consume:
+  add first first 1
+  sub stop stop 1
+  select.eq first reverse 0 first lo
+  select.eq stop reverse 0 hi stop
+  drop byte
+  sub pos stop 1
+  select.eq pos reverse 0 first pos
+  call utf8_string_byte text pos byte ?
+  lt byte 128 -> following scalar
+following:
+  sub distance byte 9
+  lt distance 5 -> scan space
+space:
+  eq byte 32 -> scan unchanged
+unchanged:
+  select.eq edge reverse 0 first stop
+  return ok
+scan:
+  sub room stop first
+  lt room 8 -> scalar block
+block:
+  sub pos stop 8
+  select.eq pos reverse 0 first pos
+  call utf8_string_prefix_word text pos block ?
+  call word_ascii_space_lanes block white ?
+  call word_byte_equal_lanes block 0x0b0b0b0b0b0b0b0b vertical ?
+  drop block
+  or white white vertical
+  drop vertical
+  xor white white 0x8080808080808080
+  eq reverse 0 -> forward backward
+forward:
+  clz run white
+  shr run run 3
+  add first first run
+  jump passed
+backward:
+  ctz run white
+  shr run run 3
+  sub stop stop run
+passed:
+  drop white
+  eq run 8 -> scan scalar
+scalar:
+  call unicode_space_edge text first stop reverse 1 edge ?
+  return ok
+end
+
+
+private proc unicode_trim in text:ref<Utf8String> view:Utf8Str@text val left:word val right:word part?:Utf8Str@text ok = part err =
+  locals first:word stop:word lo:word hi:word
+  unpack view first stop
+  set lo first
+  set hi stop
+  pack view first stop
+  eq right 0 -> left_trim trim_end
+trim_end:
+  call unicode_trim_edge text lo hi 1 stop ?
+  set hi stop
+left_trim:
+  eq left 0 -> finish trim_start
+trim_start:
+  call unicode_trim_edge text lo hi 0 first ?
+  set lo first
+finish:
+  pack part lo hi
+  return ok
+end
+
+proc utf8_str_trim_start in text:ref<Utf8String> view:Utf8Str@text part?:Utf8Str@text ok = part err =
+  call unicode_trim text view 1 0 part ?
+  return ok
+end
+
+proc utf8_str_trim_end in text:ref<Utf8String> view:Utf8Str@text part?:Utf8Str@text ok = part err =
+  call unicode_trim text view 0 1 part ?
+  return ok
+end
+
+proc utf8_str_trim in text:ref<Utf8String> view:Utf8Str@text part?:Utf8Str@text ok = part err =
+  call unicode_trim text view 1 1 part ?
+  return ok
+end
+
+proc utf8_str_trim_left in text:ref<Utf8String> view:Utf8Str@text part?:Utf8Str@text ok = part err =
+  call utf8_str_trim_start text view part ?
+  return ok
+end
+
+proc utf8_str_trim_right in text:ref<Utf8String> view:Utf8Str@text part?:Utf8Str@text ok = part err =
+  call utf8_str_trim_end text view part ?
+  return ok
+end
+
+private record Utf8Whitespace anchored Utf8String front:word back:word
+
+proc utf8_str_split_whitespace in text:ref<Utf8String> view:Utf8Str@text iter?:Utf8Whitespace@text ok = iter err =
+  locals first:word stop:word front:word back:word
+  unpack view first stop
+  set front first
+  set back stop
+  pack view first stop
+  pack iter front back
+  return ok
+end
+
+proc utf8_whitespace_clone in text:ref<Utf8String> iter:Utf8Whitespace@text copy?:Utf8Whitespace@text ok = copy err =
+  locals front:word back:word first:word stop:word
+  unpack iter front back
+  set first front
+  set stop back
+  pack copy first stop
+  pack iter front back
+  return ok
+end
+
+private proc unicode_word in text:ref<Utf8String> iter:Utf8Whitespace@text val reverse:word item?:Utf8Str@text ok = item err =
+  locals front:word back:word edge:word inner:word first:word stop:word
+  unpack iter front back
+  call unicode_space_edge text front back reverse 1 edge else empty
+  select.eq front reverse 0 edge front
+  select.eq back reverse 0 back edge
+  lt front back else empty
+  call unicode_space_edge text front back reverse 0 inner else empty
+  select.eq first reverse 0 front inner
+  select.eq stop reverse 0 inner back
+  select.eq front reverse 0 inner front
+  select.eq back reverse 0 back inner
+  pack item first stop
+  pack iter front back
+  return ok
+empty:
+  pack iter front back
+  return err
+end
+
+proc utf8_whitespace_next in text:ref<Utf8String> iter:Utf8Whitespace@text item?:Utf8Str@text ok = item err =
+  call unicode_word text iter 0 item ?
+  return ok
+end
+
+proc utf8_whitespace_next_back in text:ref<Utf8String> iter:Utf8Whitespace@text item?:Utf8Str@text ok = item err =
+  call unicode_word text iter 1 item ?
+  return ok
+end

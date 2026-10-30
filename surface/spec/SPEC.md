@@ -1162,6 +1162,8 @@ A Core provider may compare two shared word slices, including overlapping views.
 
 Core ordered map and set iterators borrow one tree across reads from either end and across a checked clone. A Surface provider that exposes these iterators must retain the tree with every yielded key or pair, even after the iterator closes. [Core bounded set clone](../../core/spec/examples/ordered-iterator-clone.vive)
 
+Core can split and trim a string using Unicode whitespace. A provider that exposes one of the resulting words or trimmed ranges must retain the original string, including when the byte range is empty. [Core Unicode example](../../core/spec/examples/unicode-whitespace.vive)
+
 A Core line iterator can be cloned and read from either end. Each yielded line retains the original string independently of both iterators. A Surface provider exposing a line must preserve that owner. [Core line example](../../core/spec/examples/utf8-lines.vive)
 
 Core binary heap iterators retain the original heap independently of their positions. A provider exposing a yielded item must retain that same heap after the iterator closes. [Core heap item](../../core/spec/examples/shared-heap-resident.vive)

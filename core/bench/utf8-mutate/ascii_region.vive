@@ -122,13 +122,83 @@ done:
   return ok
 end
 
-private proc visit_text in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val op:word val emit:word sample?:word ok = sample err =
-  lt op 6 -> words lines
+private proc visit_unicode in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val op:word val emit:word sample?:word ok = sample err =
+  locals iter:Utf8Whitespace@text item:Utf8Str@text pos:word n:word count:word total:word backwards:word
+  set pos 0
+  set total 0
+  lt op 3 -> words trims
 words:
+  call utf8_str_split_whitespace text view iter ?
+  set count 0
+next:
+  and backwards count 1
+  select.eq backwards op 2 backwards op
+  eq backwards 0 -> front back
+front:
+  call utf8_whitespace_next text iter item -> yielded ended
+back:
+  call utf8_whitespace_next_back text iter item -> yielded ended
+yielded:
+  call utf8_str_len text item n else held_item
+  mul total total 257
+  add total total n
+  add total total 1
+  eq emit 0 -> advance write
+write:
+  call write_ascii_item text item out pos n else held_item
+advance:
+  drop n
+  drop item
+  add count count 1
+  jump next
+ended:
+  drop iter
+  set sample total
+  return ok
+held_item:
+  drop item
+  drop iter
+  return err
+trims:
+  eq op 3 -> left other
+left:
+  call utf8_str_trim_start text view item ?
+  jump single
+other:
+  eq op 4 -> right both
+right:
+  call utf8_str_trim_end text view item ?
+  jump single
+both:
+  call utf8_str_trim text view item ?
+single:
+  call utf8_str_len text item n else held_single
+  eq emit 0 -> finish record
+record:
+  call write_ascii_item text item out pos n else held_single
+finish:
+  add sample n 1
+  drop item
+  return ok
+held_single:
+  drop item
+  return err
+end
+
+private proc visit_text in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val op:word val emit:word sample?:word ok = sample err =
+  locals method:word
+  lt op 6 -> ascii extended
+ascii:
   call visit_ascii text view out op emit sample ?
   return ok
+extended:
+  lt op 9 -> lines unicode
 lines:
   call visit_lines text view out op emit sample ?
+  return ok
+unicode:
+  sub method op 9
+  call visit_unicode text view out method emit sample ?
   return ok
 end
 
