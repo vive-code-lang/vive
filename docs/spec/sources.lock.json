@@ -1820,6 +1820,51 @@
     },
     {
       "path": "core/bench/resource/escaping-choice/Nested.lean"
+    },
+    {
+      "path": "core/bench/linked-list/clear.vive"
+    },
+    {
+      "path": "core/bench/linked-list/clear.rs"
+    },
+    {
+      "path": "core/bench/linked-list/clear-mandatory.vive"
+    },
+    {
+      "path": "core/bench/linked-list/check_clear.py"
+    },
+    {
+      "path": "core/bench/linked-list/clear_cost.vive"
+    },
+    {
+      "path": "core/bench/linked-list/clear_cost.rs"
+    },
+    {
+      "path": "core/bench/linked-list/profile_clear.py"
+    },
+    {
+      "path": "core/bench/linked-list/payload.vive"
+    },
+    {
+      "path": "core/bench/hash-storage/words.vive.in"
+    },
+    {
+      "path": "core/bench/hash-storage/client.py"
+    },
+    {
+      "path": "core/bench/hash-storage/stock.rs"
+    },
+    {
+      "path": "core/bench/hash-storage/check.py"
+    },
+    {
+      "path": "core/bench/hash-storage/audit.c"
+    },
+    {
+      "path": "core/bench/owned-vector/owner_trace.h"
+    },
+    {
+      "path": "core/bench/utf8-owned-bytes/meter.c"
     }
   ],
   "review_reason": "Prove that selected drop and fault-unwind slots have no finite owned path to a declared resource. Check actual type substitution on recursive and phantom resource arguments."

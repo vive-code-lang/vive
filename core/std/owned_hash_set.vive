@@ -60,6 +60,15 @@ proc set_len<K> in set:HashSet<K> n?:word ok set n err set
   return ok
 end
 
+proc set_is_empty<K> in set:ref<HashSet<K>> empty?:word ok = empty err =
+  locals cells:ref<slots<K>> count:word
+  ref.field cells set cells
+  slots.len count cells
+  drop cells
+  select.eq empty count 0 1 0
+  return ok
+end
+
 proc set_capacity_ref<K> in set:ref<HashSet<K>> count?:word ok = count err =
   locals cells:ref<slots<K>>
   ref.field cells set cells

@@ -1512,3 +1512,9 @@ Interface review at `f2afbac826b82304c5de78ad7e7293d812d802c0`: Document opt-in 
 Interface review at `2eb1fb19f76f2a6e87c1f2b6c3b090a652d640b6`: Review generated Rust bindings for checked C value results: call-scoped byte/word slices, fresh word outputs, unsafe reachable-provider calls and required module grants. Preserve octet declaration projections, shared line/heap traversal, existing pointer exports and Surface scalar lowering.
 
 Interface review at `8f579a5bfa87684662c201562ae4bb2b1ae81c71`: Prove that selected drop and fault-unwind slots have no finite owned path to a declared resource. Check actual type substitution on recursive and phantom resource arguments.
+
+Interface review at `c06dab8d7e936c5d078ffc2809f238d3ae334471`: Review original list clear and reuse, shared list and hash emptiness, and mandatory disposal refusal.
+
+Interface review at `a019ff0c5f6b31972bff684673b830bf8b37ea68`: Review list clearing and shared emptiness with the published line, heap and Surface records.
+
+Interface review at `0f5384d2cd80a4e7c57c6c27b0e2d9610ac61e5e`: Review ordered list disposal and shared collection emptiness on public VC-013 revision 75.

@@ -3252,6 +3252,28 @@
       "contracts": [
         "VC-005"
       ]
+    },
+    {
+      "id": "list-clear-original-owners",
+      "path": "core/bench/linked-list/clear.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-004",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "list-clear-mandatory-disposal",
+      "path": "core/bench/linked-list/clear-mandatory.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "no implicit disposer",
+      "contracts": [
+        "VC-007"
+      ]
     }
   ],
   "surface_development_profile": {
