@@ -1,24 +1,26 @@
 import ../../../std/slice.vive
 
-private proc cell_is in cell:ref<word> wanted:word ok = err =
-  locals value:word
-  ref.word value cell
-  eq value wanted ?
+private proc cell_is<T:key> in cell:ref<T> wanted:T ok = err =
+  locals needle:ref<T> equal:word
+  ref.local needle wanted
+  ref.eq equal cell needle
+  drop needle
+  eq equal 1 ?
   return ok
 end
 
-private proc first_is in view:slice<word> wanted:word ok = err =
-  locals cell:ref<word>
+private proc first_is<T:key> in view:slice<T> wanted:T ok = err =
+  locals cell:ref<T>
   slice.get cell view 0 ?
-  call cell_is cell wanted else refused
+  call cell_is<T> cell wanted else refused
   drop cell
   return ok
 refused: drop cell
   return err
 end
 
-private proc read_pair in view:slice<word> cell:ref<word> a:word b:word code?:word ok = code err =
-  parallel first_is view a | cell_is cell b -> both left_only right_only neither unstarted
+private proc read_pair<T:key> in view:slice<T> cell:ref<T> a:T b:T code?:word ok = code err =
+  parallel first_is<T> view a | cell_is<T> cell b -> both left_only right_only neither unstarted
 both: set code 3
   return ok
 left_only: set code 1
@@ -41,7 +43,7 @@ proc joined_vector in x:word y:word index:word a:word b:word code?:word ok = cod
   ref.local root values
   call vector_slice<word> root 0 2 view else release_root
   slice.get cell view index else release_view
-  call read_pair view cell a b code else release_cell
+  call read_pair<word> view cell a b code else release_cell
   drop cell
   drop view
   drop root
