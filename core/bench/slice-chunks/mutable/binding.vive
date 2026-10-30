@@ -32,7 +32,7 @@ restore:
   eq calls 1 else bad
   set calls 0
   pack reverse calls
-  split.call edit_right<ReverseChunk> data 1 reverse else bad
+  split.call edit_right<ReverseChunk> data 1 reverse else held_reverse
   unpack reverse calls
   eq calls 1 else bad
 fold:
@@ -46,6 +46,8 @@ done:
   set result h
   drop data
   return ok
+held_reverse:
+  drop reverse
 bad:
   drop data
   return err

@@ -1,5 +1,6 @@
 import Vive.Values.SourceScope
 import Vive.Values.Aliases
+import Vive.Values.ValueInputs
 
 /-! A synchronous split lends two disjoint mutable slices to a checked callee.
     The callee has no source name for the parked owner. Lower each child to its
@@ -131,7 +132,7 @@ private def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (
   | _ => return line
 
 private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (n : Names)
-    (nested : List String) (d : Proc) :
+    (nested bound : List String) (d : Proc) :
     Result (List Proc) := do
   let cs := children d
   let ordinary := d.args.drop cs.length
@@ -159,6 +160,9 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
   let worker := {d with
     name := name, isPrivate := true, args := head++ordinary
     yes := outputs head d.yes, no := outputs head d.no, body := ← rewrite spans}
+  let worker ← if d.isMethod || bound.contains linked.name then
+    ValueInputs.addGenerated worker (spans.flatMap fun c => [c.first, c.count])
+    else pure worker
   if cs.length == 1 then return [worker]
   let splitHead := [root,slot n.cut .word]
   let call := {loc d (["call",name,n.root,"0",n.cut,n.cut,n.right] ++ ordinary.map (·.name) ++ ["else",n.refusal]) with
@@ -209,7 +213,11 @@ def lower (p : Program) : Result (Program × List Proc × Option Authored) := do
   let ids := scope.procs.zipIdx.filterMap fun (d,i) =>
     if (children d).isEmpty then none else some (d.name,stem++"callee_"++toString i)
   let nested ← nestedSplitTargets scope p.procs
-  let ps ← p.procs.mapM fun d => (lowerProc scope ids n nested d).mapError fun e => s!"{d.location}: {e}"
+  let bound ← p.bindings.filterMapM fun b => do
+    let method ← scope.resolve b.origin b.method "method"
+    if (children method).isEmpty then return none
+    return some (← scope.resolve b.origin b.target).name
+  let ps ← p.procs.mapM fun d => (lowerProc scope ids n nested bound d).mapError fun e => s!"{d.location}: {e}"
   let workers := (p.procs.zip ps).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
