@@ -1664,6 +1664,39 @@
     },
     {
       "path": "core/bench/owned-octets/view_fixture.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/FieldReference.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/check_fields.py"
+    },
+    {
+      "path": "core/bench/owned-octets/field.c"
+    },
+    {
+      "path": "core/bench/owned-octets/field.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/fields.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/word-slice-field.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/seek.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/seek.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/non-octet-search.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/word-needle.vive"
+    },
+    {
+      "path": "core/spec/examples/utf8-octet-search.vive"
     }
   ],
   "review_reason": "Review proof-only scalar demand paths at a successful fixed point, preserving declared represented-path hypotheses and separate fuel/elaboration/native limits; no executable or Surface admission change."

@@ -397,6 +397,15 @@ theorem fixed_path_concrete_form {nodes : List DemandNode} {rs : List Record} {s
   apply resolved_scalar_forms
   cases t <;> simp_all [scalarParams]
 
+/-- An octet binding on a grounded generic joined-reader path cannot pass the solver. -/
+theorem fixed_path_octet_refused {nodes : List DemandNode} {rs : List Record} {seed final : Requirements}
+    (settled : Disposal.close (fun known => nodes.mapM (forward rs known)) fuel seed = .ok final)
+    (caller : n ∈ nodes) (called : c ∈ n.calls) (binding : (formal, Ty.octet) ∈ c.bindings)
+    (path : ScalarPath nodes c.name formal) : False := by
+  obtain h | ⟨_, h⟩ := fixed_path_concrete_form settled caller called binding path (by intro name; simp)
+  · cases h
+  · cases h
+
 /-- A custody transfer requires a mobile actual. A joined shared reference or slice
     requires a scalar element. Ordinary calls propagate the requirements they use. -/
 def check (p : Checked) (instances : List ProcInstance := []) : Result Unit := do

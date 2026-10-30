@@ -1,6 +1,6 @@
 # Owning octet storage
 
-`OctetText` validates UTF-8 and owns a contiguous `buffer<u8>`. Its checked string range returns a shared `slice<u8>` into that allocation. The split endpoints are byte offsets into the original owner, and an empty slice still keeps the owner borrowed. This benchmark exercises a candidate representation for the library. The public `Utf8String` uses packed words. [Checked consumer](text.vive) · [Rust comparison](check.py)
+`OctetText` validates UTF-8 and owns a contiguous `buffer<u8>`. Its checked string range returns a shared `slice<u8>` into that allocation. The split endpoints are byte offsets into the original owner, and an empty slice still keeps the owner borrowed. This benchmark exercises a candidate representation for the library. The public `Utf8String` still used packed words when this prototype was measured, including at `6f5511d9`. [Checked consumer](text.vive) · [Rust comparison](check.py)
 
 The normal issuer at `22cb32b56` compiled the original consumer at `d207d3b11`. All 6,782 Rust comparisons agreed, including 118 injected allocation failures and 478 Reference frames. An independent native observer inspected 1,619 slices, including 322 empty slices. Each nonempty view started at the owner base plus the checked offset. Its stride and capacity were in physical bytes. The test covered all 256 octets. [Native observer](observer.h) · [Reference replay](Reference.lean)
 
@@ -36,3 +36,11 @@ The whole-history Callgrind marker includes map construction, inserts, queries, 
 The gap changes with insertion order and duplicates. The whole history does not separate hash probing, tree insertion, removal and construction.
 
 The combined compiler at `e1b33184` preserves the published scalar-sharing boundary. The Lean statement `joinedScalarElement_iff` names word, binary32 and binary64 exactly. It prints only `propext`. On that issuer both joined octet readers were refused by the checker, Reference and native export. The ordinary joined word-vector example returned 0, 1, 2 and 3 in Reference, Clang O3 and the fatal sanitizer build. [Joined octet cell](joined-ref.vive) · [Joined octet slice](joined-slice.vive) · [Shared element admission](../../Vive/Values/Parallel.lean)
+
+## Searching the original octets
+
+`slice.read` reads one of the eleven existing byte layouts from a shared `slice<u8>`. The index is relative to the slice. A field that would cross either end takes the refusal edge. `slice.find_byte` and `slice.rfind_byte` search the same borrowed allocation and take the refusal edge when the octet is absent. The checker requires an actual `u8` needle. [Independent Rust field and search replay](check_fields.py) · [Checked string subrange](../../spec/examples/utf8-octet-search.vive)
+
+The existing `Utf8String` at `a669c13c`, using ordinary compiler `e1b33184`, took 1,504 and 1,510 ns to append 64 KiB from a shifted source into reserved space. The matched Clang++ `std::string` medians were 1,631 and 1,639 ns. Growth took 1,642/1,856 ns in Vive and 1,751/1,818 ns in Clang++. These are two link layouts on Xeon Platinum 8573C, with eight admitted pairs per cell. The earlier `OctetText` table measures a separate program.
+
+On `0ee5cebe` and compiler `3120fa8c`, the 64 KiB late and absent two-byte full split took 7,242 and 7,069 marked guest instructions. The scalar contiguous baseline took 393,609 and 393,474. In the dense one-byte case Vive took 884,953, compared with 876,757 for the published packed short-pattern study and 893,178 for Rust. The program compares the full output separately from the marked traversal. [Measurement and stock controls](../utf8-mutate/profile_search.py)

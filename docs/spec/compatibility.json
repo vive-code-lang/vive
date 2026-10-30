@@ -3115,6 +3115,51 @@
       "contracts": [
         "VC-005"
       ]
+    },
+    {
+      "id": "utf8-octet-field-and-search",
+      "path": "core/spec/examples/utf8-octet-search.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 30843,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-search-typed-needle",
+      "path": "core/bench/owned-octets/word-needle.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected u8",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-search-typed-view",
+      "path": "core/bench/owned-octets/non-octet-search.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected slice<u8>",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "octet-field-typed-view",
+      "path": "core/bench/owned-octets/word-slice-field.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected slice<u8>",
+      "contracts": [
+        "VC-005"
+      ]
     }
   ],
   "surface_development_profile": {
