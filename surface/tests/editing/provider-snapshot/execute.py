@@ -22,6 +22,7 @@ def main():
     parser.add_argument('--artifacts', required=True, type=Path)
     parser.add_argument('--lake', required=True, type=Path)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--recheck', choices=('checked', 'sources'), default='checked')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute()
@@ -30,7 +31,7 @@ def main():
     built = git('rev-parse', args.core_tools_built_from)
     assert not git('diff', built, 'HEAD', '--', 'core')
     report = dict(format='provider-bound-edit-v1', status='running', source_revision=git('rev-parse', 'HEAD'),
-        core_tools_built_from=built, cases_freeze='ae9c9a09',
+        core_tools_built_from=built, recheck=args.recheck, cases_freeze='ae9c9a09',
         source_dirty=bool(git('status', '--porcelain', '--', 'core', 'surface/tools', 'surface/compiler', str(HERE))),
         commands=[], edits=[], reference_observations=0, native_observations=0)
 
@@ -64,14 +65,14 @@ def main():
         for stage in cases['stages']:
             change = stage['edit']
             if change is not None:
-                before = resource_edit.inspect(source, change['entry'], provider, lake=lake)
-                reply = resource_edit.apply(source, change['entry'], before['revision'], change['body'], provider, lake=lake)
+                before = resource_edit.inspect(source, change['entry'], provider, lake=lake, recheck=args.recheck)
+                reply = resource_edit.apply(source, change['entry'], before['revision'], change['body'], provider, lake=lake, recheck=args.recheck)
                 assert reply['status'] == 'applied' and reply['core_admission'] == 'not-run'
                 after = source.read_bytes()
-                current = resource_edit.inspect(source, change['entry'], provider, lake=lake)
+                current = resource_edit.inspect(source, change['entry'], provider, lake=lake, recheck=args.recheck)
                 assert current['revision'] == reply['revision'] and current['body'] == change['body']
                 try:
-                    resource_edit.apply(source, change['entry'], before['revision'], change['body'], provider, lake=lake)
+                    resource_edit.apply(source, change['entry'], before['revision'], change['body'], provider, lake=lake, recheck=args.recheck)
                 except EditError as error:
                     assert error.code == 'E_STALE'
                 else:
@@ -103,21 +104,21 @@ def main():
                     assert [json.loads(line) for line in native.splitlines()] == expected_native
                     report['native_observations'] += len(inputs)
                 save()
-        before = resource_edit.inspect(source, 'run', provider, lake=lake)
+        before = resource_edit.inspect(source, 'run', provider, lake=lake, recheck=args.recheck)
         original = source.read_bytes()
         dependency = out/'unused.vive'; dependency.write_bytes(dependency.read_bytes()+b'\n# outside edit\n')
         try:
-            resource_edit.apply(source, 'run', before['revision'], before['body'], provider, lake=lake)
+            resource_edit.apply(source, 'run', before['revision'], before['body'], provider, lake=lake, recheck=args.recheck)
         except EditError as error:
             assert error.code == 'E_STALE'
         else:
             raise AssertionError('changed provider accepted')
         assert source.read_bytes() == original
         report['stale_provider'] = 'rejected-unchanged'
-        before = resource_edit.inspect(source, 'run', provider, lake=lake)
+        before = resource_edit.inspect(source, 'run', provider, lake=lake, recheck=args.recheck)
         leaked = '{ using keep owner := acquire(seed); return Ok(seed); }'
         try:
-            resource_edit.apply(source, 'run', before['revision'], leaked, provider, lake=lake)
+            resource_edit.apply(source, 'run', before['revision'], leaked, provider, lake=lake, recheck=args.recheck)
         except Diagnostic as error:
             report['owner_leak'] = error.record()
         else:

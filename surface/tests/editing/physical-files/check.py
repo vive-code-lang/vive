@@ -35,6 +35,7 @@ def main():
     parser.add_argument('--artifacts', required=True, type=Path)
     parser.add_argument('--lake', required=True, type=Path)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--recheck', choices=('checked', 'sources'), default='checked')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute(); tools = ROOT/'core/.lake/build/bin'
@@ -44,7 +45,7 @@ def main():
     report = dict(format='physical-resource-edits-v1', status='running',
         source_revision=git('rev-parse', 'HEAD'), core_tools_built_from=built,
         source_dirty=bool(git('status', '--porcelain', '--', 'core', 'surface/compiler', 'surface/tools', str(HERE))),
-        cases_freeze='dd3f5969', normal_emitter=True, commands=[], edits=[],
+        recheck=args.recheck, cases_freeze='dd3f5969', normal_emitter=True, commands=[], edits=[],
         reference_observations=0, native_observations=0, physical_opens=0, physical_closes=0)
 
     def save():
@@ -76,18 +77,18 @@ def main():
             for stage in ('original', 'helper', 'resource'):
                 if stage != 'original':
                     entry = 'choose' if stage == 'helper' else 'run'
-                    before = resource_edit.inspect(source, entry, provider, lake=lake)
+                    before = resource_edit.inspect(source, entry, provider, lake=lake, recheck=args.recheck)
                     if stage == 'helper':
                         assert before['body'].count('return Err(0);') == 1
                         body = before['body'].replace('return Err(0);', 'return Err(3);')
                     else:
                         body = (HERE/'run-body.txt').read_text().strip()
-                    reply = resource_edit.apply(source, entry, before['revision'], body, provider, lake=lake)
+                    reply = resource_edit.apply(source, entry, before['revision'], body, provider, lake=lake, recheck=args.recheck)
                     assert reply['status'] == 'applied' and reply['core_admission'] == 'not-run'
                     after = source.read_bytes()
-                    assert resource_edit.inspect(source, entry, provider, lake=lake)['body'] == body
+                    assert resource_edit.inspect(source, entry, provider, lake=lake, recheck=args.recheck)['body'] == body
                     try:
-                        resource_edit.apply(source, entry, before['revision'], body, provider, lake=lake)
+                        resource_edit.apply(source, entry, before['revision'], body, provider, lake=lake, recheck=args.recheck)
                     except EditError as error:
                         assert error.code == 'E_STALE'
                     else:
