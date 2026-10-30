@@ -1,0 +1,49 @@
+import storage
+
+private proc exchange_from_view in first:mutslice<word> second:mutslice<word> source:slice<word> ok = err =
+  locals item:ref<word> value:word
+  slice.get item source 0 ?
+  ref.word value item
+  drop item
+  slice.exchange first 0 value ?
+  slice.exchange second 0 value ?
+  return ok
+end
+
+private proc nested_with_view in left:mutslice<word> right:mutslice<word> ok = err =
+  locals source:slice<word>
+  slice.view source left ?
+  ranges.call exchange_from_view right 0 1 2 3 source else stopped
+  drop source
+  return ok
+stopped:
+  drop source
+  return err
+end
+
+proc sibling_ranges in result?:word ok result err -
+  locals data:buffer<word> value:word i:word
+  buffer.init data 5 ?
+  set i 0
+fill:
+  lt i 5 else test
+  add value i 1
+  buffer.put data value else held
+  add i i 1
+  jump fill
+test:
+  split.call nested_with_view data 2 else held
+  set result 0
+drain:
+  buffer.take data value else done
+  mul result result 10
+  add result result value
+  drop value
+  jump drain
+done:
+  drop data
+  return ok
+held:
+  drop data
+  return err
+end
