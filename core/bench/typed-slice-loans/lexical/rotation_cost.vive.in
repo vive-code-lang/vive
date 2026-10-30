@@ -1,5 +1,5 @@
 proc rotate_KIND in n:word outer:word amount:word direction:word result?:word ok = result err =
-  locals root:buffer<TYPE> i:word item:TYPE value:word h:word
+  locals root:buffer<TYPE> i:word item:TYPE value:word h:word gate:word
   buffer.init root n ?
   set i 0
 fill:
@@ -9,10 +9,12 @@ fill:
   buffer.put root item else failed_item
   jump fill
 start:
-  call mark 1 -> run run
+  set gate 1
+  call mark gate -> run run
 run:
   split.call rotate_suffix<TYPE> root outer amount direction else failed_running
-  call mark 0 -> drain drain
+  set gate 0
+  call mark gate -> drain drain
 drain:
   set h 7
 read:
@@ -27,7 +29,8 @@ done:
   move h result
   return ok
 failed_running:
-  call mark 0 -> failed failed
+  set gate 0
+  call mark gate -> failed failed
 failed_item:
   drop item
 failed:

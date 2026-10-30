@@ -21,7 +21,7 @@ def profile(out):
     assert version.startswith('rustc 1.88.0 ')
     template=(HERE/'rotation_cost.vive.in').read_text()
     program='import '+os.path.relpath(CORE/'std/slice_rotate.vive',out)+'\n'
-    program+='''private foreign trusted nounwind proc mark c rotation_meter in val active:word ok = err =
+    program+='''private foreign trusted nounwind proc mark c rotation_meter in active:word ok = err =
 private proc rotate_suffix<T> in left:mutslice<T> right:mutslice<T> amount:word direction:word ok = err =
   eq direction 0 -> forward backward
 forward:
