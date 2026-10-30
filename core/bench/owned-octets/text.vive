@@ -87,7 +87,7 @@ held:
 end
 
 proc octet_text_append in dest:OctetText text:ref<OctetText> view:OctetStr@text ok = err =
-  locals part:slice<u8>@text data:buffer<u8> count:word
+  locals part:slice<u8> data:buffer<u8> count:word
   call octet_str_as_bytes text view part ?
   slice.len count part
   unpack dest data
@@ -125,7 +125,7 @@ refused:
 end
 
 proc project in input:bytes val lo:word val hi:word out:mutbytes written?:word ok = written err =
-  locals owner:OctetText text:ref<OctetText> view:OctetStr@text part:slice<u8>@text
+  locals owner:OctetText text:ref<OctetText> view:OctetStr@text part:slice<u8>
   call octet_text_new input 0 owner ?
   ref.local text owner
   call octet_text_range text lo hi view else held_root

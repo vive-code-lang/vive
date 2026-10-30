@@ -1,7 +1,7 @@
 import text.vive
 
 proc wrong in input:bytes ok = err =
-  locals owner:OctetText root:ref<OctetText> view:OctetStr@root part:slice<u8>@root
+  locals owner:OctetText root:ref<OctetText> view:OctetStr@root part:slice<u8>
   call octet_text_new input 0 owner ?
   ref.local root owner
   call octet_text_range root 0 0 view else held
