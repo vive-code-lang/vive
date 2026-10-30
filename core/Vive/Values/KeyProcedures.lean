@@ -1,16 +1,9 @@
+import Vive.Values.Keys.Kind
 import Vive.Values.Syntax
 
 /-! Specialize the Vive key library and derive concrete record traversal.
     Every resulting body uses ordinary instructions and the usual checker. -/
 namespace Vive.Values.Keys
-
-inductive Kind where
-  | fold | hash | foldRef | hashRef | equal | compare | compareRef | equalRef
-  deriving BEq, Repr
-
-def Kind.ofRef : RefRelation → Kind
-  | .compare => .compareRef
-  | .equal => .equalRef
 
 private abbrev Block := String × List (List String)
 
