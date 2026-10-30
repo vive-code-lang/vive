@@ -54,7 +54,8 @@ def main():
     if not args.stock:
         run('borrowed-export', [args.bin / 'nativeC', 'export-many', borrowed / 'fill.vive', args.work,
                                 'paint_split', 'vive_paint_split', 'read_split', 'vive_read_split',
-                                'joined_tail', 'vive_joined_tail'])
+                                'joined_tail', 'vive_joined_tail', 'read_word_pair', 'vive_read_word_pair',
+                                'read_and_paint', 'vive_read_and_paint'])
     for name, options in [('optimized', ['-O3']), ('sanitized', ['-O1', '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])]:
         exe = args.work / name
         cmd = [args.clang, '-std=c11', *options, '-pthread', '-I', CORE / 'runtime', '-include', HERE / 'audit.h']
@@ -75,7 +76,8 @@ def main():
             print(name, both.strip(), flush=True)
             fill = args.work / (name + '-borrowed')
             run(name + '-borrowed-link', [args.clang, '-std=c11', *options, '-pthread', '-I', CORE / 'runtime',
-                args.work / 'vive_paint_split.c', args.work / 'vive_read_split.c', args.work / 'vive_joined_tail.c', borrowed / 'host.c',
+                args.work / 'vive_paint_split.c', args.work / 'vive_read_split.c', args.work / 'vive_joined_tail.c',
+                args.work / 'vive_read_word_pair.c', args.work / 'vive_read_and_paint.c', borrowed / 'host.c',
                 '-Wl,--wrap=pthread_create', '-o', fill])
             run(name + '-borrowed-run', [fill])
 

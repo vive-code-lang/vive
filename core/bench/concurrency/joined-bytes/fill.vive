@@ -74,3 +74,30 @@ done:
   set last value
   return ok
 end
+
+private proc first_word_is in view:span expected:word ok = err =
+  locals actual:word
+  span.load actual view 0 ?
+  eq actual expected ?
+  return ok
+end
+
+proc read_word_pair in left:span right:span a:word b:word code?:word ok = code err =
+  parallel first_word_is left a | first_word_is right b -> both left_only right_only neither unstarted
+both: set code 3
+  return ok
+left_only: set code 1
+  return ok
+right_only: set code 2
+  return ok
+neither: set code 0
+  return ok
+unstarted: set code 255
+  return ok
+end
+
+proc read_and_paint in view:span dest:mutbytes expected:word value:word ok = err =
+  parallel first_word_is view expected | paint dest value -> done failed failed failed failed
+done: return ok
+failed: return err
+end

@@ -255,6 +255,19 @@ theorem Check.held_view_excludes_transfer (p : Program) (d : Proc) (s : Array Sl
     cases lo : SlotState.hasLoan s other <;>
     simp [effect, hr, ho, retained, lo, bind, Except.bind, pure, Except.pure, throw]
 
+/--Any nested path of live word views keeps its owner unavailable for a
+    write, transfer or drop. The guard is the ordinary machine admission
+    used before a checked call or either arm of a join. -/
+theorem Check.borrowed_word_backing (p : Program) (d : Proc) (s : Check.Live)
+    (root child other : Nat) (path : BorrowPath s root child) (index value : Arg)
+    (edges : Check.Live × Check.Live) :
+    Check.effect p d s (.store root index value) ≠ .ok edges ∧
+    Check.effect p d s (.move root other) ≠ .ok edges ∧
+    Check.effect p d s (.drop root) ≠ .ok edges := by
+  have held := path.protects_root
+  cases read : requireState d s root true <;>
+    simp [Check.effect, read, held, bind, Except.bind, pure, Except.pure, throw]
+
 def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
   let mut i := 0
   for arg in d.args do
