@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "cceffbcb2f3007041e852f33fbb501764c1a7aac",
+  "reviewed_commit": "4c001d097b566ca933eb919a1d0440d91e5642a9",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1810,5 +1810,5 @@
       "path": "core/spec/examples/shared-heap-resident.vive"
     }
   ],
-  "review_reason": "Review cloned double-ended line cursors and heap iterators that retain their original owners. LF/CRLF clipping, exact remaining lengths, retained residents and owner-origin refusals use the existing storage contract. Preserve the original 58d98/600bb runtime and marked-cost evidence; Core native interfaces and the pending Surface connectors remain unchanged."
+  "review_reason": "Review exhaustive octet declaration-type projections and the scalar/nested-slice regression. This restores u8 metadata already defined by Core while preserving Surface word-only admission, host transport, all contracts and fixtures."
 }
