@@ -1408,3 +1408,5 @@ Interface review at `3f3cbb85da313c48d7b0f742b6201354c1f98afd`: Review the share
 Interface review at `1046e9e7845b4bb8222ce5a81076ceee05cf9578`: Review nativeC public literal and computed table listings, existing private-table visibility, unsigned widths and whole-output initializer refusal. Surface scalar-0 lowering and existing ABI remain compatible.
 
 Interface review at `2666e185ff73583bdf90098a5c7dfcc8c2cc2b3c`: Reviewed direct closed-callee custody, fault versus ordinary or preflight refusal, joined incoming byte reborrows, bounded stored minima, final-record observations and the preserved parser/operand interfaces. Surface retains its existing source grammar and connector scope.
+
+Interface review at `00080fe0656f652f347be2c4a211a4fa802b4aa7`: Review nested typed packed-word byte windows, complete-word origin and byte bounds, scalar mask and reverse search, literal substring methods and their checked fixtures.

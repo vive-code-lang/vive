@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.70 / contract 73<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/2666e185ff73583bdf90098a5c7dfcc8c2cc2b3c">2666e18</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.70 / contract 73<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/00080fe0656f652f347be2c4a211a4fa802b4aa7">00080fe</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the <a href="../../surface/spec/SPEC.html">Surface specification</a>. Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.</p>
 <p>The scalar-0 connector uses existing public <code>check-exe</code>, reference execution and <code>nativeC</code> entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the <a href="../../surface/spec/SPEC.html#implemented-scalar-development-profile">implemented profile</a> and <a href="../../docs/spec/results/surface-scalar.json">independent integration evidence</a>.</p>
 <p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
@@ -513,6 +513,9 @@ storage-edges = &quot;else&quot;, NAME | &quot;-&gt;&quot;, NAME, NAME | &quot;?
 <p><a id="shared-word-slice-equality"></a></p>
 <h4 id="comparing-two-shared-word-slices">Comparing two shared word slices</h4>
 <p><code>slice.eq_words out left right</code> reads two <code>slice&lt;word&gt;</code> descriptors and writes one word to a vacant output. It returns 1 if their lengths and every corresponding word agree, otherwise 0. Two empty slices compare equal. The views may overlap or refer to the same buffer. The operation preserves both input loans, their backing storage and allocator state. Subsequent mutation of either borrowed owner still requires its loan to end. The native renderer compares only initialized words and skips the memory read for an empty comparison. <a href="../bench/utf8-mutate/word_equal.vive">Nested shared and independent views</a></p>
+<p><a id="packed-word-byte-windows"></a></p>
+<h4 id="reading-logical-bytes-of-initialized-words">Reading logical bytes of initialized words</h4>
+<p>The <code>WordByteWindow</code> library record is anchored to an exact shared <code>slice&lt;word&gt;</code>. Construction checks the logical byte length against its initialized words, then checks the requested start and count against that logical length. A child window narrows the range and retains the same source, including when empty. A read beyond the child takes the ordinary failure exit even if neighboring bytes are initialized. The first byte of a word occupies its most significant bits. Only complete words wholly inside the window can be lent as a typed slice. Prefix, byte and eight-byte reads, and forward or reverse byte search use the existing typed storage and anchored-record rules. <a href="examples/packed-word-window.vive">Runnable nested window</a> · <a href="../bench/utf8-mutate/README.md">Rust and Reference checks</a></p>
 <p><a id="scalar-buffer-slice-append"></a></p>
 <h4 id="appending-a-borrowed-scalar-slice">Appending a borrowed scalar slice</h4>
 <p><code>buffer.extend_from_slice dst src</code> appends the complete immutable <code>slice&lt;T&gt;</code> to the live prefix of an exclusive <code>buffer&lt;T&gt;</code> when its spare capacity suffices. Both operands must have the same scalar element type (<code>word</code>, <code>f32</code> or <code>f64</code>). Success copies the original bits in order, including floating-point payloads. A short destination refuses with its complete original contents. Neither outcome allocates or changes the source. A view of the destination keeps its root borrowed, so the checker rejects that destination even for an empty view. Owned elements and records use the library's element-wise cloning or transfer operations. <a href="examples/storage-scalar-slice-append.vive">Executable example</a> · <a href="examples/storage-slice-append-alias.vive">Borrowed-root refusal</a> · <a href="../Vive/Values/Reference/Primitive.lean">Reference frame theorem</a> · <a href="../bench/slice-join/bulk/check.py">Scalar and loan probes</a></p>
@@ -2614,9 +2617,51 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <tr>
 <td><a href="../Vive/ControlFlow/LoopEntry.lean">core/Vive/ControlFlow/LoopEntry.lean</a></td>
 </tr>
+<tr>
+<td><a href="../std/word_byte_window.vive">core/std/word_byte_window.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/word_byte_search.vive">core/std/word_byte_search.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/utf8_search.vive">core/std/utf8_search.vive</a></td>
+</tr>
+<tr>
+<td><a href="examples/packed-word-window.vive">core/spec/examples/packed-word-window.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/WordWindow.lean">core/bench/utf8-mutate/WordWindow.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/LiteralSearch.lean">core/bench/utf8-mutate/LiteralSearch.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/window-wrong-view.vive">core/bench/utf8-mutate/window-wrong-view.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/window-live-root.vive">core/bench/utf8-mutate/window-live-root.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/search-wrong-owner.vive">core/bench/utf8-mutate/search-wrong-owner.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/word_window.vive">core/bench/utf8-mutate/word_window.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/word_find.vive">core/bench/utf8-mutate/word_find.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/search_case.vive">core/bench/utf8-mutate/search_case.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/view_fixture.vive">core/bench/utf8-mutate/view_fixture.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/utf8-mutate/window_fixture.vive">core/bench/utf8-mutate/window_fixture.vive</a></td>
+</tr>
 </tbody>
 </table></div>
 <!-- sources:end --></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 2666e185ff73583bdf90098a5c7dfcc8c2cc2b3c -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 00080fe0656f652f347be2c4a211a4fa802b4aa7 -->
 </body></html>

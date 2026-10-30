@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2666e185ff73583bdf90098a5c7dfcc8c2cc2b3c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `00080fe0656f652f347be2c4a211a4fa802b4aa7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1841,4 +1841,18 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/concurrency/joined-bytes/fill.vive](../bench/concurrency/joined-bytes/fill.vive) |
 | [core/bench/optimizer/byte-equality/cases.vive](../bench/optimizer/byte-equality/cases.vive) |
 | [core/Vive/ControlFlow/LoopEntry.lean](../Vive/ControlFlow/LoopEntry.lean) |
+| [core/std/word_byte_window.vive](../std/word_byte_window.vive) |
+| [core/std/word_byte_search.vive](../std/word_byte_search.vive) |
+| [core/std/utf8_search.vive](../std/utf8_search.vive) |
+| [core/spec/examples/packed-word-window.vive](examples/packed-word-window.vive) |
+| [core/bench/utf8-mutate/WordWindow.lean](../bench/utf8-mutate/WordWindow.lean) |
+| [core/bench/utf8-mutate/LiteralSearch.lean](../bench/utf8-mutate/LiteralSearch.lean) |
+| [core/bench/utf8-mutate/window-wrong-view.vive](../bench/utf8-mutate/window-wrong-view.vive) |
+| [core/bench/utf8-mutate/window-live-root.vive](../bench/utf8-mutate/window-live-root.vive) |
+| [core/bench/utf8-mutate/search-wrong-owner.vive](../bench/utf8-mutate/search-wrong-owner.vive) |
+| [core/bench/utf8-mutate/word_window.vive](../bench/utf8-mutate/word_window.vive) |
+| [core/bench/utf8-mutate/word_find.vive](../bench/utf8-mutate/word_find.vive) |
+| [core/bench/utf8-mutate/search_case.vive](../bench/utf8-mutate/search_case.vive) |
+| [core/bench/utf8-mutate/view_fixture.vive](../bench/utf8-mutate/view_fixture.vive) |
+| [core/bench/utf8-mutate/window_fixture.vive](../bench/utf8-mutate/window_fixture.vive) |
 <!-- sources:end -->
