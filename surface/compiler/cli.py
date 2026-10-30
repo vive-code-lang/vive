@@ -52,8 +52,9 @@ def main(argv=None):
         sys.path.insert(0, str(ROOT))
         from surface.tools.edit_command import main as edit_main
         return edit_main(arguments[1:])
-    parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend')
-    parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'emit-core-unit', 'run', 'build', 'edit'])
+    parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend',
+                                     epilog="For body edits, use 'edit inspect' or 'edit apply'.")
+    parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'emit-core-unit', 'run', 'build'])
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', help='public function, or private typed-unit body; defaults to main for execution, all exports for api')
     parser.add_argument('--export-name', help='emit-core-export: opt-in public Core name with private shared helpers')

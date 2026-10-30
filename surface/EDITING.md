@@ -117,8 +117,10 @@ Multi-file capture is not atomic; noncooperating writers can race final checks.
 The new route writes successful JSON to stdout. Source/edit refusals write
 `status: rejected` to stderr and exit 2; Core rejection retains `S_CORE_REJECTED`
 and the dependency path. Refresh, I/O, UTF-8, malformed-envelope and old-tool
-failures write `status: tool-error` and exit 3, without stale fallback. The old
-standalone `surface/tools/edit.py` command keeps its historical exit convention.
+failures write `status: tool-error` and exit 3, without stale fallback. If the
+response fails after replacement, the file can already contain the edit. Inspect
+the current source before retrying. The standalone `surface/tools/edit.py`
+command keeps its historical exit convention.
 
 The [frozen command contract](tests/editing/provider-snapshot/PUBLIC.md) and its
 actual subprocess/native receivers qualify this bounded route. Complete selected

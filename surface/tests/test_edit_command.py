@@ -41,6 +41,17 @@ class BodyEditCommand(unittest.TestCase):
         self.assertEqual(reply['revision'], edit.inspect(self.source, 'choose')['revision'])
         self.assertEqual(self.source.read_text(), SOURCE.replace('{ return n; }', '{ return 3; }'))
 
+    def test_build_options_cannot_route_edit_to_native_compilation(self):
+        self.source.write_text('module command; domain Count = 0..9; pub main() -> Count { return 3; }\n')
+        output = self.root/'program'
+        mapping = self.root/'mapping.json'
+        result = subprocess.run([sys.executable, edit_command.ROOT/'surface/vive', '--entry', 'main',
+                                 'edit', self.source, '--output', output, '--map', mapping],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertFalse(output.exists())
+        self.assertFalse(mapping.exists())
+
     def test_frontend_dispatch_keeps_json_success_and_rejection_channels(self):
         command = [sys.executable, str(edit_command.ROOT/'surface/vive'), 'edit']
         result = subprocess.run([*command, 'inspect', str(self.source), '--entry', 'choose'],
