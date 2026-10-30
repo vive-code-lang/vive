@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "fb6fc864d72a3e762b003f9893b1bf7cf29c4f2f",
+  "reviewed_commit": "f3b1fa3fc3f37e79067e19f8033fe8eb27791802",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1604,7 +1604,13 @@
     },
     {
       "path": "core/bench/utf8-mutate/ascii-words-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/host-results/check.py"
+    },
+    {
+      "path": "core/bench/host-results/host.c"
     }
   ],
-  "review_reason": "Review four Rust ASCII whitespace methods, mixed cursor directions, exact original string ownership and the lane proof."
+  "review_reason": "Review opt-in C11 checked-word result transport, generated-header regeneration and preserved view/exit rules; Surface scalar and Result pointer conventions remain unchanged."
 }

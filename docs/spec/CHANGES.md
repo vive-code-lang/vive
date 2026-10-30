@@ -1482,3 +1482,5 @@ Interface review at `af48b7b15c560f1d05925131fbbed84ffa89bae6`: The joined reade
 Interface review at `d7b0b3545a6e8bf0d5d6afc4327c8aef9b09052a`: Review proof-only scalar demand paths at a successful fixed point, preserving declared represented-path hypotheses and separate fuel/elaboration/native limits; no executable or Surface admission change.
 
 Interface review at `fb6fc864d72a3e762b003f9893b1bf7cf29c4f2f`: Review four Rust ASCII whitespace methods, mixed cursor directions, exact original string ownership and the lane proof.
+
+Interface review at `f3b1fa3fc3f37e79067e19f8033fe8eb27791802`: Review opt-in C11 checked-word result transport, generated-header regeneration and preserved view/exit rules; Surface scalar and Result pointer conventions remain unchanged.
