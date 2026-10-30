@@ -527,21 +527,18 @@ private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFol
 -- the other parked owners, so faulting workers retain the cursor/unwind body.
 private def Emitter.residentBody? (e : Emitter) (p : Checked) (prototype : String) :
     Result (Option String) := do
-  unless p.residentEdits.contains e.proc.decl.name && !e.faulty.contains e.proc.decl.name do return none
-  let some (target, args) := e.proc.code.findSome? (fun
-    | .step (.call name _ args []) _ _ => some (name, args)
-    | _ => none) | return none
-  let _ :: extra := args | return none
-  let .buf elem ← e.typeAt 0 | return none
-  let root := e.place 0
-  let first := e.place 1
-  let count := e.place 2
-  let index := e.place 3
+  let some edit := p.residentEdits.lookup e.proc.decl.name | return none
+  if e.faulty.contains e.proc.decl.name then return none
+  let .buf elem ← e.typeAt edit.root | return none
+  let root := e.place edit.root
+  let first := e.place edit.first
+  let count := e.place edit.count
+  let index := e.place edit.index
   let cell := e.layout.typedCell elem root (first ++ " + " ++ index)
-  let values := e.inputsByName[target]?.getD []
+  let values := e.inputsByName[edit.target]?.getD []
   let actual := fun pos value => (if values.contains pos then "" else "&") ++ value
-  let arguments := actual 0 cell :: extra.zipIdx.map (fun (i,j) => actual (j+1) (e.place i))
-  let symbol := procName e.layout.namePrefix e.names target
+  let arguments := actual 0 cell :: edit.stateArgs.zipIdx.map (fun (i,j) => actual (j+1) (e.place i))
+  let symbol := procName e.layout.namePrefix e.names edit.target
   return some (prototype ++ " {\n  if (" ++ first ++ " > " ++ root ++ ".len || " ++ count ++
     " > " ++ root ++ ".len - " ++ first ++ " || " ++ index ++ " >= " ++ count ++
     ") return false;\n  return " ++ symbol ++ "(" ++ String.intercalate ", " arguments ++ ");\n}")

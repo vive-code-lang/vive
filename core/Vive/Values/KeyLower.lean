@@ -72,8 +72,11 @@ private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstan
     if d.isPrivate && d.foreignSymbol.isNone then {d with isPrivate := false} else d
   let checked ← check { records := p.records, procs := linked ++ derived }
   let checked := if p.residentEdits.isEmpty then checked else
-    {checked with residentEdits := named.filterMap fun (inst, symbol) =>
-      if p.residentEdits.contains inst.name then some symbol else none}
+    {checked with residentEdits := named.filterMap fun (inst, symbol) => do
+      let edit ← p.residentEdits.lookup inst.name
+      -- The generated worker forwards its own type arguments to the callback.
+      let target ← named.lookup {inst with name := edit.target}
+      return (symbol, {edit with target})}
   -- Borrowed key operations can run while an unrelated resource is unsettled.
   -- Each checked expansion must preserve that non-faulting effect.
   let readOps := requests.filterMap fun (kind,t) =>

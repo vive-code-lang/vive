@@ -1,5 +1,6 @@
 import Vive.Values.SourceScope
 import Vive.Values.Aliases
+import Vive.Values.IR.ResidentCall
 
 /-! A synchronous split lends two disjoint mutable slices to a checked callee.
     The callee has no source name for the parked owner. Lower each child to its
@@ -73,18 +74,22 @@ private def calleeName (target name : String) : String :=
 -- Park the owner in a compaction cursor while the checked callee edits its
 -- resident. Keeping the item refills exactly the slot that was taken. The
 -- next unread position and the retained prefix coincide again on either exit.
-private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Result Proc := do
+private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Result (Proc × ResidentCall) := do
   let item :: extra := d.args | throw "edit.call requires a resident parameter"
   unless d.foreignSymbol.isNone && !d.isMethod && (children d).isEmpty do
     throw "edit.call requires an ordinary checked resident procedure"
   unless d.args.all (fun a => a.live && d.yes.contains a.name && d.no.contains a.name) do
     throw "edit.call requires its resident and state to stay live on both exits"
-  let args := [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word, slot n.cut .word] ++ extra
+  let window := [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word, slot n.cut .word]
+  let args := window ++ extra
+  let resident : ResidentCall := {
+    target := d.name, root := 0, first := 1, count := 2, index := 3
+    stateArgs := List.range' window.length extra.length }
   let cur := n.root ++ "_cursor"
   let pos := n.root ++ "_position"
   let invoke := {loc d (["call", sourceName, item.name] ++ extra.map (·.name) ++ ["->","keep_yes","keep_no"]) with
     resolvedCall := some (d.params.map Ty.var)}
-  return {d with
+  return ({d with
     name, args, locals := [{name := pos, ty := .word}, {name := cur, ty := .compact item.ty},
       {item with live := false}], yes := args.map (·.name), no := args.map (·.name),
     isPrivate := true, tabulate := none, byteMap := none, valueInputs := [],
@@ -96,10 +101,10 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Resul
       loc d ["compact.close",n.root,cur,"else","close_yes"], loc d ["return","ok"],
       loc d ["compact.keep",cur,item.name,"else","keep_no"],
       loc d ["compact.close",n.root,cur,"else","close_no"], loc d ["return","err"],
-      loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}
+      loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}, resident)
 
 private def editTargets (scope : ProcedureScope) (n : Names) (stem : String)
-    (procs : List Proc) : Result (List (String × String) × List Proc) := do
+    (procs : List Proc) : Result (List (String × String) × List (Proc × ResidentCall)) := do
   let mut ids := []
   let mut workers := []
   for d in procs do
@@ -235,7 +240,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
 
 /-- Only freshly generated workers may link across their source modules.
     The caller receives the ordinary source scope separately. -/
-def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope × List String) := do
+def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope × List (String × ResidentCall)) := do
   unless p.procs.any (fun d => d.args.any (fun a => (element? a.ty).isSome)) do return (p,[],none,[])
   let scope ← ProcedureScope.bind p.procs
   let words := p.procs.flatMap fun d => [d.name] ++ d.slots.map (·.name) ++ d.labels.map Prod.fst ++ d.body.toList.flatMap (·.words)
@@ -249,8 +254,8 @@ def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope 
   let workers := (p.procs.zip ps).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
-  let operations := exchange n.exchange :: ((if usesSwap then [swap n.swap] else []) ++ editWorkers)
+  let operations := exchange n.exchange :: ((if usesSwap then [swap n.swap] else []) ++ editWorkers.map Prod.fst)
   return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some scope,
-    editWorkers.map (·.name))
+    editWorkers.map fun (worker, resident) => (worker.name, resident))
 
 end Vive.Values.ExclusiveSlices
