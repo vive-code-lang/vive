@@ -99,6 +99,32 @@ proc row_vector_len<W,T> in table:ref<RowVector<W,T>> n?:word ok = n err =
   return ok
 end
 
+proc row_vector_width<W,T> in table:ref<RowVector<W,T>> width?:ref<FixedWidth<W>>@table ok = width err =
+  ref.field width table width
+  return ok
+end
+
+proc row_vector_row<W,T> in table:ref<RowVector<W,T>> val index:word view?:slice<T>@table ok = view err =
+  locals count:word width:ref<FixedWidth<W>> size:word offset:word data:ref<Vector<T>>
+  call row_vector_len<W,T> table count ?
+  lt index count else invalid
+  call row_vector_width<W,T> table width ?
+  call fixed_width<W> width size else held
+  drop width
+  mul offset index size
+  ref.field data table storage
+  slice.open view data offset size else no_view
+  drop data
+  return ok
+no_view:
+  drop data
+  return err
+held:
+  drop width
+invalid:
+  return err
+end
+
 proc row_vector_capacity<W,T> in table:ref<RowVector<W,T>> n?:word ok = n err =
   locals width:ref<FixedWidth<W>> size:word storage:ref<Vector<T>> cap:word unused:word
   ref.field width table width
