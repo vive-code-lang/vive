@@ -1,0 +1,56 @@
+{
+  "status": "frozen-before-loop-scope-implementation",
+  "baseline": "surface/tests/resources/loops/cases.json",
+  "scope": "Four later explicit-control holdouts. Code admits 0..63; the provider returns 64. Expectations are literal, identical for both policies and independent of emitted code.",
+  "cases": [
+    {
+      "id": "ignored-cleanup-error-64",
+      "baseline_id": "read-and-close-errors",
+      "provider_changes": {"close_code": 64},
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": ["open:ok", "read:ok:2", "read:err:0", "close:err:64"],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "zero-iteration-cleanup-error-64",
+      "baseline_id": "zero-iterations",
+      "provider_changes": {"close_refused": true, "close_code": 64},
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": ["open:ok", "close:err:64"],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "body-trap-and-cleanup-error-64",
+      "baseline_id": "body-trap-third-read",
+      "provider_changes": {"close_refused": true, "close_code": 64},
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": ["open:ok", "read:ok:2", "read:ok:3", "read:ok:5", "close:err:64"],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "acquisition-error-64",
+      "baseline_id": "acquisition-error-zero",
+      "provider_changes": {"open_code": 64},
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": ["open:err:64"],
+        "finalizations": 0,
+        "live": 0
+      }
+    }
+  ],
+  "limits": "A modeled source trap must preserve output sentinels and exactly once physical settlement. No native-fault recovery, retry of OS close or proof of every provider."
+}

@@ -84,3 +84,11 @@ Missing histories, changed events/results, erased admission/emission and weakene
 sanitizers fail their independent evidence checks. Reference models read positions;
 the native observer separately checks physical file identity and settlement.
 This qualifies the controls, not the proposed failure-scope loop implementation.
+
+Four [malformed-error holdouts](malformed-cleanup.json) are frozen separately
+before loop expansion: ignored cleanup error 64 beside primary error zero,
+zero-iteration cleanup, a body trap followed by malformed cleanup and an invalid
+acquisition error. Code permits only 0..63. Both policies must trap, preserve
+caller output sentinels and retain exact physical settlement; acquisition refusal
+still finalizes nothing. These are later explicit-control holdouts, not part of
+the original twenty reader histories or the 80/240 qualification above.
