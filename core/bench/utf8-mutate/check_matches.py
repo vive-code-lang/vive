@@ -52,7 +52,7 @@ def qualify(issuer, out):
              same_owner=sum(bool(word(f,6)&2) for f in frames))
     q['rejections'] = {}
     for name, message in [('matches-wrong-owner','different view'),
-                          ('matches-reversed-roots','different view')]:
+                          ('matches-reversed-roots','different ordered pair of views')]:
         src = HERE/(name+'.vive')
         routes = [('check', ['vive','check',src]),
                   ('reference',['nativeC','reference',src,'wrong']),
