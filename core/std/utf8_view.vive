@@ -604,51 +604,70 @@ end
 
 # Rust's ASCII whitespace is space, tab, LF, form feed and CR.
 # Vertical tab and every byte of a non-ASCII scalar stay in a word.
-private proc ascii_run_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word val spaces:word edge?:word ok = edge err =
-  locals first:word stop:word index:word octet:word control:word probe:word room:word block:word mask:word edges:word step:word
+private proc ascii_space in val octet:word yes?:word ok = yes err =
+  locals control:word
+  eq octet 32 -> space classify
+classify:
+  sub control octet 9
+  lt control 5 -> within ordinary
+within:
+  select.eq yes octet 11 0 1
+  return ok
+space:
+  set yes 1
+  return ok
+ordinary:
+  set yes 0
+  return ok
+end
+
+# Scan at most the requested number of bytes. The caller can distinguish
+# reaching that limit from finding the first byte of the other class.
+private proc ascii_scalar_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word val spaces:word val limit:word edge?:word ok = edge err =
+  locals first:word stop:word index:word octet:word matched:word left:word
   set first lo
   set stop hi
-  set probe 2
-scan:
-  lt first stop else finished
+  set left limit
+next:
+  lt first stop else finish
+  eq left 0 -> finish read
+read:
   sub index stop 1
   select.eq index reverse 0 first index
   call utf8_string_byte text index octet ?
-  eq octet 32 -> space classify_control
-classify_control:
-  sub control octet 9
-  lt control 5 -> ascii_control ordinary
-ascii_control:
-  eq octet 11 -> ordinary space
-space:
-  eq spaces 1 -> advance finished
-ordinary:
-  eq spaces 0 -> advance finished
-advance:
+  call ascii_space octet matched ?
+  eq matched spaces else finish
   drop octet
+  drop matched
+  sub left left 1
   eq reverse 0 -> front back
 front:
   add first first 1
-  jump after_byte
+  jump next
 back:
   sub stop stop 1
-after_byte:
-  sub probe probe 1
-  eq probe 0 -> wide scan
-wide:
+  jump next
+finish:
+  select.eq edge reverse 0 first stop
+  return ok
+end
+
+private proc ascii_wide_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word val spaces:word edge?:word ok = edge err =
+  locals first:word stop:word room:word index:word block:word mask:word edges:word step:word
+  set first lo
+  set stop hi
+next:
   sub room stop first
-  lt room 8 -> tail read_word
+  lt room 8 -> tail full
 tail:
-  set probe 8
-  jump scan
-read_word:
+  call ascii_scalar_edge text first stop reverse spaces room edge ?
+  return ok
+full:
   sub index stop 8
   select.eq index reverse 0 first index
   call utf8_string_prefix_word text index block ?
   call word_ascii_space_lanes block mask ?
   drop block
-  # A mismatch is whitespace when scanning a token, and ordinary text when
-  # scanning whitespace. The first set lane tells us where the run stops.
   select.eq edges spaces 0 0 0x8080808080808080
   xor edges edges mask
   drop mask
@@ -657,10 +676,10 @@ whole:
   eq reverse 0 -> wide_front wide_back
 wide_front:
   add first first 8
-  jump wide
+  jump next
 wide_back:
   sub stop stop 8
-  jump wide
+  jump next
 mismatch:
   eq reverse 0 -> leading trailing
 leading:
@@ -673,8 +692,22 @@ trailing:
   shr step step 3
   sub edge stop step
   return ok
-finished:
-  select.eq edge reverse 0 first stop
+end
+
+private proc ascii_run_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word val spaces:word edge?:word ok = edge err =
+  locals prefix:word progressed:word first:word stop:word
+  call ascii_scalar_edge text lo hi reverse spaces 2 prefix ?
+  sub progressed prefix lo
+  sub stop hi prefix
+  select.eq progressed reverse 0 progressed stop
+  eq progressed 2 -> wide short
+short:
+  set edge prefix
+  return ok
+wide:
+  select.eq first reverse 0 prefix lo
+  select.eq stop reverse 0 hi prefix
+  call ascii_wide_edge text first stop reverse spaces edge ?
   return ok
 end
 
@@ -726,20 +759,24 @@ proc utf8_str_split_ascii_whitespace in text:ref<Utf8String> view:Utf8Str@text i
 end
 
 private proc ascii_words_step in text:ref<Utf8String> iter:Utf8AsciiWords@text val reverse:word item?:Utf8Str@text ok = item err =
-  locals front:word back:word start:word stop:word
+  locals front:word back:word start:word stop:word inner:word
   unpack iter front back
   eq reverse 0 -> forward backward
 forward:
   call ascii_run_edge text front back 0 1 start else held
   lt start back else empty
-  call ascii_run_edge text start back 0 0 stop else held
-  set front stop
+  add inner start 1
+  call ascii_run_edge text inner back 0 0 stop else held
+  add inner stop 1
+  select.lt front stop back inner stop
   jump found
 backward:
   call ascii_run_edge text front back 1 1 stop else held
   lt front stop else empty
-  call ascii_run_edge text front stop 1 0 start else held
-  set back start
+  sub inner stop 1
+  call ascii_run_edge text front inner 1 0 start else held
+  sub inner start 1
+  select.lt back front start inner start
 found:
   pack item start stop
   pack iter front back
