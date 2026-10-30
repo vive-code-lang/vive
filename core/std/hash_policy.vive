@@ -204,15 +204,15 @@ probe:
 candidate:
   sub i link 1
   slots.borrow cell cells i else broken
-  ref.field tag cell hash
-  ref.word stored tag
-  drop tag
-  eq stored hash -> compare skip
-compare:
   ref.field key cell key
   ref.eq equal key query
   drop key
-  eq equal 1 -> found skip
+  eq equal 1 -> verify skip
+verify:
+  ref.field tag cell hash
+  ref.word stored tag
+  drop tag
+  eq stored hash -> found skip
 skip:
   add pred dirs i
   drop cell
