@@ -109,3 +109,25 @@ proc word_byte_window_read_be64 in words:slice<word> view:WordByteWindow@words v
   call word_byte_window_prefix words view index 8 value ?
   return ok
 end
+
+# The middle contains only whole words inside the logical window. The two
+# counts locate the edge bytes that remain accessible through the window.
+proc word_byte_window_words in words:slice<word> view:WordByteWindow@words head?:word middle?:slice<word>@words tail?:word ok = head middle tail err =
+  locals first:word count:word base:word size:word offset:word n:word lead:word rest:word
+  unpack view first count
+  set base first
+  set size count
+  pack view first count
+  and offset base 7
+  sub lead 8 offset
+  and lead lead 7
+  select.lt lead size lead size lead
+  sub rest size lead
+  shr n rest 3
+  add base base lead
+  shr base base 3
+  slice.open middle words base n ?
+  set head lead
+  and tail rest 7
+  return ok
+end

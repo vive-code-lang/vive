@@ -1,4 +1,4 @@
-import word_byte_window.vive
+import word_byte_search.vive
 
 # Capacity is in bytes. The buffer owns only initialized words in its live
 # prefix. A shorter logical string may retain previously written words.
@@ -133,6 +133,28 @@ held_words:
 held_data:
   drop data
 refused:
+  return err
+end
+
+proc byte_vector_find_byte in vec:ref<ByteVector> val first:word val count:word val wanted:word val reverse:word at?:word ok = at err =
+  locals logical:word live:word data:ref<buffer<word>> words:slice<word> view:WordByteWindow@words
+  call byte_vector_len vec logical ?
+  ref.field data vec data
+  buffer.len live data
+  slice.open words data 0 live else held_data
+  call word_byte_window words logical first count view else held_words
+  call word_byte_window_find words view wanted reverse at -> done held_view
+done:
+  drop view
+  drop words
+  drop data
+  return ok
+held_view:
+  drop view
+held_words:
+  drop words
+held_data:
+  drop data
   return err
 end
 
