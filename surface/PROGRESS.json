@@ -313,7 +313,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "d2f9d70fc40af69fa1251bff51778b3c6b34c7a2",
+    "published_checkpoint": "7956a363",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1083,6 +1083,12 @@
       "c_bytes_after": 17114,
       "optimized_text": "unchanged",
       "evidence": "docs/research/results/conversion-guards"
+    },
+    "native_followup": {
+      "status": "inspection-only",
+      "source_and_tools": "11389f23",
+      "observation": "O2 replace entry symbol: Surface828 bytes versus manual660; whole fixture text gap160 includes layout effects. Surface entry retains four zero stores absent from the manual entry, plus different control flow. Causality and removable bytes are unproved.",
+      "next": "Study ordinary scalar temporary lifetimes and joining cleanup paths; freeze branch/loop/call-fault/provider-output controls before changing slot initialization. Do not remove resource/domain guards or edit Core without coordination."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
