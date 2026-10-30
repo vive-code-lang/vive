@@ -38,6 +38,8 @@ import Vive.Values.FloatFamilyProof
 import Vive.Values.Optimize.MaskedRotateProof
 import Vive.Values.Optimize.StructuredLoop
 import Vive.Values.Optimize.WordCircuit.Proof
+import Vive.Values.RecordReplayBounds
+import Vive.Values.RecordAddressBounds
 import Vive.Values.Reference.ReleaseProof
 import Vive.Values.Reference.ReturnInventory
 import Vive.Values.Reference.WorkerExecution

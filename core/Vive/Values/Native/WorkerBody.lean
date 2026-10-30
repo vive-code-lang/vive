@@ -3,6 +3,7 @@ import Vive.Values.CLayout.Types
 import Vive.Values.Native.Emitter
 import Vive.Values.Parallel
 import Vive.Values.Native.Instructions
+import Vive.Values.Native.RecordValidation
 import Vive.Values.Native.LinearByteFold
 import Vive.Values.Native.WorkerPrototype
 import Vive.Values.Native.Target
@@ -371,6 +372,11 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
   let byteRuns := code.filterMap fun (ins,pc) => match ins with
     | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. => BytePredicateRun.find? e.proc pc
     | _ => none
+  let recordWords := e.recordWords
+  -- The joined site's reserved PCs are calls. A record lap only reads bytes,
+  -- assigns words and jumps, so it never consumes a worker call or dispatch.
+  let records := if e.recordFields.isEmpty then
+    RecordValidation.plans e.proc (fun _ => recordWords) else {}
   let cycles := CounterCycles.analyze e.proc
   let counted := (CountedAccess.select e.proc e.storedWords).filter fun loop =>
     loop.fields.any fun field =>
@@ -478,6 +484,11 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       if row.head == i then e.finiteLoop row text
       else if row.back == i then text.retarget (label row.head) (label row.head ++ "_scalar")
       else text) else text
+    let text := match ins with
+      | .jump dst => if (records[dst]?).any (·.back == i) then text.retarget (label dst) (recordScalar dst) else text
+      | _ => text
+    let text := (records[i]?).elim text fun plan =>
+      Statement.text (e.recordGate recordWords plan) ++ .mark (recordScalar i) ++ " " ++ text
     body := body.push (Statement.mark (label i) ++ " " ++ text)
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
@@ -576,7 +587,7 @@ def WorkerBody.render (p : Checked) (emitters : List Emitter) (inlineRoot : Opti
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
     let (body,products) ← e.emit p read prepared prototype sites
     if sites.isEmpty then return (body,products)
-    let helpers ← sites.mapM e.joinTrampoline
+    let helpers ← sites.mapM (e.joinTrampoline p)
     return (String.intercalate "\n\n" (helpers ++ [body]),products)
   let helpers := (emitters.find? (fun e => !e.boundedCopies.isEmpty)).toList.map fun e => boundedCopyHelper e.copySymbol
   let headers := if emitters.any (·.finiteRow.isSome) then
