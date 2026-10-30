@@ -75,6 +75,12 @@ changes during validation. Their provider projection is a disclosed test double;
 the separate execution receiver must use actual Core tools. Both specs retain
 their current public admission boundary; promoting this writer is a later gate.
 
+Inspection also reloads the provider closure after Surface checking. A staged
+transitive symlink retarget could previously return an already-stale token even
+though the writer refused it. The [independent regression](inspection-retarget/README.md)
+preserves that distinction; byte checks alone cannot detect changed resolution
+while the old canonical target remains intact.
+
 ## Recorded qualification
 
 The [source-closure replay](../../../../docs/research/results/provider-bound-edits/snapshots.json)

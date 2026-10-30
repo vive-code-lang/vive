@@ -29,7 +29,7 @@ Keep revision strings and trust/durability fields; do not replace real hashes
 with short fictitious handles. There is no competing-language ratio in this
 diagnostic and no inference about model reasoning or success.
 
-Instrument only phase boundaries: provider capture (three calls in inspect/apply),
+Instrument only phase boundaries: provider capture (four calls in inspect/apply),
 remaining editor work, export, Core admission, C emission and object compilation.
 The export's own fresh provider query remains inside its public-command time.
 Verify one and only one body changed, source revision/stale behavior is already
