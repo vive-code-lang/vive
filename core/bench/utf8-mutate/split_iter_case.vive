@@ -1,7 +1,7 @@
 import view_fixture.vive
 import ../../std/utf8_split.vive
 
-private proc select_split in text:ref<Utf8String> hay:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat val method:word val limit:word iter?:Utf8Split@text&pat ok = iter err =
+proc select_split in text:ref<Utf8String> hay:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat val method:word val limit:word iter?:Utf8Split@text&pat ok = iter err =
   eq method 0 -> split not_split
 split:
   call utf8_str_split text hay pat needle iter ?
@@ -34,6 +34,58 @@ reverse_term:
 inclusive:
   call utf8_str_split_inclusive text hay pat needle iter ?
   return ok
+end
+
+# The unmarked replay writes each segment's length and complete contents.
+private proc write_segment in text:ref<Utf8String> item:Utf8Str@text out:mutbytes pos:word val n:word ok = err =
+  locals i:word byte:word
+  bytes.write out pos u64le n ?
+  add pos pos 8
+  set i 0
+next:
+  eq i n -> done copy
+copy:
+  call utf8_str_byte text item i byte ?
+  bytes.store out pos byte ?
+  drop byte
+  add pos pos 1
+  add i i 1
+  jump next
+done:
+  return ok
+end
+
+proc visit_segments in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat out:mutbytes val op:word val emit:word sample?:word ok = sample err =
+  locals iter:Utf8Split@text&pat item:Utf8Str@text method:word limit:word pos:word n:word total:word
+  sub method op 7
+  shr limit method 3
+  and method method 7
+  select.eq limit limit 255 18446744073709551615 limit
+  call select_split text view pat needle method limit iter ?
+  set total 0
+  set pos 0
+next:
+  call utf8_split_next text pat iter item -> hit done
+hit:
+  call utf8_str_len text item n else held
+  mul total total 257
+  add total total n
+  add total total 1
+  eq emit 0 -> advance write
+write:
+  call write_segment text item out pos n else held
+advance:
+  drop n
+  drop item
+  jump next
+done:
+  drop iter
+  set sample total
+  return ok
+held:
+  drop item
+  drop iter
+  return err
 end
 
 proc measure_split_iter in text:ref<Utf8String> pat:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =

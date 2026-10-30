@@ -30,6 +30,37 @@ fn match_visit(text: &str, needle: &str, op: usize, out: Option<&mut [u8]>) -> u
     else { visit(text.rmatch_indices(needle),out) }
 }
 
+fn segment_visit<'a>(parts: impl Iterator<Item=&'a str>, mut out: Option<&mut [u8]>) -> u64 {
+    let mut sample: u64 = 0;
+    let mut pos = 0;
+    for part in parts {
+        let n = part.len();
+        sample = sample.wrapping_mul(257).wrapping_add(n as u64).wrapping_add(1);
+        if let Some(frame) = out.as_deref_mut() {
+            frame[pos..pos+8].copy_from_slice(&(n as u64).to_le_bytes());
+            pos += 8;
+            frame[pos..pos+n].copy_from_slice(part.as_bytes());
+            pos += n;
+        }
+    }
+    sample
+}
+
+fn split_visit(text: &str, needle: &str, op: usize, out: Option<&mut [u8]>) -> u64 {
+    let encoded = op - 7;
+    let limit = match encoded >> 3 { 255 => usize::MAX, n => n };
+    match encoded & 7 {
+        0 => segment_visit(text.split(needle),out),
+        1 => segment_visit(text.rsplit(needle),out),
+        2 => segment_visit(text.splitn(limit,needle),out),
+        3 => segment_visit(text.rsplitn(limit,needle),out),
+        4 => segment_visit(text.split_terminator(needle),out),
+        5 => segment_visit(text.rsplit_terminator(needle),out),
+        6 => segment_visit(text.split_inclusive(needle),out),
+        _ => unreachable!(),
+    }
+}
+
 fn stock(raw:&[u8],pat:&[u8],bounds:[usize;4],op:usize,out:&mut[u8],marked:bool)->u64 {
     let [a,b,c,d]=bounds;
     let text=String::from_utf8(raw.to_vec()).unwrap();
@@ -37,6 +68,12 @@ fn stock(raw:&[u8],pat:&[u8],bounds:[usize;4],op:usize,out:&mut[u8],marked:bool)
     let text=black_box(&text[a..b]);
     let needle=black_box(&needle[c..d]);
     if marked {unsafe{text_meter(1,0);}}
+    if op >= 7 {
+        let sample = split_visit(text,needle,op,None);
+        if marked {unsafe{text_meter(0,sample);}}
+        assert_eq!(split_visit(text,needle,op,Some(out)),sample);
+        return sample;
+    }
     if op >= 5 {
         let sample = match_visit(text,needle,op,None);
         if marked {unsafe{text_meter(0,sample);}}

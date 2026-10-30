@@ -1,7 +1,20 @@
 import search_case.vive
 import ../../std/utf8_matches.vive
+import split_iter_case.vive
 
 private foreign trusted nounwind proc search_meter c text_meter in active:word sample:word ok = err =
+
+private proc marked_segments in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word sample?:word ok = sample err =
+  locals replay:word
+  call search_meter 1 0 ?
+  call visit_segments text view pattern needle out op 0 sample ?
+  call search_meter 0 sample else failed
+  call visit_segments text view pattern needle out op 1 replay else failed
+  return ok
+failed:
+  drop sample
+  return err
+end
 
 # A second pass outside the marker writes every index and length so the
 # caller can compare the complete sequence and its untouched output tail.
@@ -120,7 +133,11 @@ proc search_region in raw:bytes other:bytes out:mutbytes first:word stop:word fr
   ref.local b pattern
   call edge_subview a first stop view else held
   call edge_subview b from last needle else held_view
-  lt op 5 -> ordinary matches
+  lt op 5 -> ordinary iterator
+iterator:
+  lt op 7 -> matches segments
+segments:
+  call marked_segments a view b needle out op result -> done held_both
 matches:
   call marked_matches a view b needle out op result -> done held_both
 ordinary:
