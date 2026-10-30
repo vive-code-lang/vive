@@ -1,4 +1,6 @@
 import Vive.Identifier
+import Vive.Values.Foreign.Parameters
+import Vive.Values.Foreign.SlotEffects
 import Vive.Values.IR
 
 namespace Vive.Values
@@ -14,19 +16,6 @@ def isCSymbol (name : String) : Bool :=
     "_Alignas", "_Alignof", "_Atomic", "_Bool", "_Complex", "_Generic", "_Imaginary",
     "_Noreturn", "_Static_assert", "_Thread_local"]
   Identifier.valid name && !keywords.contains name
-
-/-- Private providers take live words and whole buffer descriptors by value.
-    Vacant slots point to staged outputs of the declared type. -/
-inductive Param where
-  | wordIn | wordOut | bufferIn | bufferOut | readBytes | writeBytes
-  deriving BEq, Repr
-
-def param (s : Slot) : Param :=
-  match s.ty with
-  | .buf _ => if s.live then .bufferIn else .bufferOut
-  | .bytes => .readBytes
-  | .mutbytes => .writeBytes
-  | _ => if s.live then .wordIn else .wordOut
 
 /-- A foreign byte view borrows the caller's storage for the duration of the call. -/
 def checkedParam (d : Proc) (s : Slot) : Result Param := do
@@ -96,17 +85,6 @@ theorem word_buffer_exits (d : Proc) (s : Slot) (h : s.ty = .buf .word) :
     d.liveOnExit true s = !s.live ∧ d.liveOnExit false s = s.live := by
   exact descriptor_exits d s h
 
-/-- The C wrapper stages every vacant output and copies only values promised on
-    the exit the provider actually takes. -/
-def exitWrites (d : Proc) (staged : List (Slot × Nat)) (ok : Bool) :=
-  staged.filter fun (s, _) => d.liveOnExit ok s
-
-theorem mem_exitWrites {d : Proc} {ok : Bool} {s : Slot} {i : Nat} :
-    (s, i) ∈ exitWrites d (vacantParams d.args.zipIdx) ok ↔
-    d.args[i]? = some s ∧ s.live = false ∧ s.name ∈ (if ok then d.yes else d.no) := by
-  simp [exitWrites, vacantParams, Proc.liveOnExit, List.mem_filter, List.mk_mem_zipIdx_iff_getElem?,
-    and_assoc, and_left_comm, and_comm]
-
 /-- A vacant buffer output is copied from staging exactly on the successful
 foreign exit. A refusing provider cannot publish its staged descriptor. -/
 theorem descriptor_output_publication {d : Proc} {s : Slot} {i : Nat}
@@ -134,11 +112,6 @@ theorem writeIndices_sublist (d : Proc) (ok : Bool) :
 theorem writeIndices_nodup (d : Proc) (ok : Bool) :
     ((exitWrites d (vacantParams d.args.zipIdx) ok).map Prod.snd).Nodup :=
   (writeIndices_sublist d ok).nodup List.nodup_range
-
-/-- A word passed to a trusted leaf by value and kept live on either ordinary exit. -/
-def retainedInput (d : Proc) (i : Nat) : Bool :=
-  d.foreignSymbol.isSome && (d.args[i]?).any fun s =>
-    s.live && s.ty == .word && d.liveOnExit true s && d.liveOnExit false s
 
 end Foreign
 

@@ -1567,3 +1567,7 @@ Interface review at `1602e5f1175539bc658ec10801620d65de65e1b9`: Review the origi
 Interface review at `575a47b22ca935dcd3fe61fa55f94dc5f8bb9323`: Review the checked MSB prefix helper and its AV1 caller with shared OBU selection and FLAC stereo output. Strict reader cursor refusal and the Core admission/transport ABI are preserved; the new adapter export is port-local and Surface remains compatible. Retain all 641 source rows, 212 fixture objects and contract revision 77.
 
 Interface review at `70e77192c5908ecabad4104f9b44b9437f1d183e`: Connect the production generic-call disposal fixed point to concrete specialization. Only actually owned parameters can introduce a resource into the instantiated argument.
+
+Interface review at `3de03e3fc358f81571e2cdc8897330ffb8d64f7c`: Separate unchanged foreign output-slot effects and parameter shapes into declaration-only modules. Public names, custody/admission, renderer bodies and ABI remain unchanged; both C78 specifications and the Surface companion stay compatible.
+
+Interface review at `1469b92c73c6bdd6b87e8b4c1de74320fc3a3ae8`: Review the checked signed-field library spelling using existing word shifts. Values, cursor/refusal paths and native ABI are preserved. Reference success fuel is one step higher at zero width and three lower for nonempty fields; C78 and the Surface companion remain compatible without a fixed library instruction-budget promise.

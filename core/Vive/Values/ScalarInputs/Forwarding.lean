@@ -1,5 +1,5 @@
 import Vive.Values.WrittenSlots
-import Vive.Values.Foreign
+import Vive.Values.Foreign.SlotEffects
 import Vive.Values.SlotUse
 
 namespace Vive.Values.ScalarInputs
