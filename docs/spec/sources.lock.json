@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "82dfc33202fe54e93eea9f3974e4189d3e99a98a",
+  "reviewed_commit": "d8009a0a90c2dab926a754fd26eb6d442472f312",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1528,5 +1528,5 @@
       "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
     }
   ],
-  "review_reason": "The borrowed byte scanner keeps an existing first-equality search on its source path when a miss advances, including when a hit tests the byte again. The opposite equality edge remains eligible. The published word-span review, 501 source records, 180 fixtures and original timing issuers carry through."
+  "review_reason": "Preserve the public checked byte-scan planner and all seven checked literal split entries."
 }
