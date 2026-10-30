@@ -230,15 +230,24 @@ absent:
   return err
 end
 
+# Keep unconsumed bytes in the checked word. Only a scalar spanning the
+# window boundary needs a second load before the current word is exhausted.
 private proc validate_byte_vector in vec:ref<ByteVector> valid?:word error?:word ok = valid err = valid error
-  locals size:word window:word byte:word width:word low:word high:word room:word mask:word step:word next:word
+  locals size:word window:word remaining:word room:word byte:word width:word low:word high:word mask:word step:word shift:word next:word needed:word
   set valid 0
+  set remaining 0
+  set window 0
   call byte_vector_len vec size else truncated
 scan:
-  eq valid size -> done inspect
-inspect:
-  call byte_vector_prefix_word vec valid window else truncated
+  eq valid size -> done more
+more:
   sub room size valid
+  eq remaining 0 -> refill inspect
+refill:
+  drop window
+  call byte_vector_prefix_word vec valid window else truncated
+  select.lt remaining room 8 room 8
+inspect:
   shr byte window 56
   lt byte 128 -> ascii nonascii
 ascii:
@@ -247,30 +256,39 @@ ascii:
 ascii_prefix:
   clz step mask
   shr step step 3
-  jump ascii_advance
+  jump advance
 ascii_word:
   le 32 room -> ascii_run tail
 tail:
-  select.lt step room 8 room 8
-ascii_advance:
-  add valid valid step
-  drop window
-  jump scan
+  set step remaining
+  jump advance
 ascii_run:
   call byte_vector_ascii_end vec valid next else truncated
   set valid next
   drop next
-  drop window
+  set remaining 0
   jump scan
 nonascii:
+  lt byte 194 -> bad_one classified
+classified:
+  lt byte 224 -> pair wider
+pair:
+  lt 1 room else truncated
+  lt 1 remaining else refill
+  shr byte window 48
+  and byte byte 192
+  eq byte 128 else bad_one
+  set step 2
+  jump advance
+wider:
   call utf8_multibyte byte width low high else bad_one
+  select.lt needed room width room width
+  le needed remaining else cross
   lt 1 room else truncated
   shr byte window 48
   and byte byte 255
   le low byte else bad_one
   le byte high else bad_one
-  eq width 2 -> complete third
-third:
   lt 2 room else truncated
   shr byte window 40
   and byte byte 192
@@ -282,12 +300,21 @@ fourth:
   and byte byte 192
   eq byte 128 else bad_three
 complete:
-  add valid valid width
+  set step width
   drop width
   drop low
   drop high
-  drop window
+advance:
+  shl shift step 3
+  shl window window shift
+  sub remaining remaining step
+  add valid valid step
   jump scan
+cross:
+  drop width
+  drop low
+  drop high
+  jump refill
 bad_one:
   set error 1
   return err
