@@ -1,0 +1,6 @@
+import ../../std/word_byte_window.vive
+
+proc wrong_view in words:slice<word> other:slice<word> view:WordByteWindow@words out?:word ok = out err =
+  call word_byte_window_get other view 0 out ?
+  return ok
+end
