@@ -1530,3 +1530,11 @@ Interface review at `a5015d37abcf50b755526dd22ab87adae4e128f8`: Review the combi
 Interface review at `e087d87e5a8432b0b8378ab936a630609ea32ee6`: Review buffered splits and Unicode text on public VC-013 revision 75 and preserve the two Rust source records.
 
 Interface review at `432f8d66253c0f78bccd2f12bb33dea51efdf596`: Review buffered splits and Unicode traversal with the published resource-path proofs and Rust-binding interface.
+
+Interface review at `c06dab8d7e936c5d078ffc2809f238d3ae334471`: Review original list clear and reuse, shared list and hash emptiness, and mandatory disposal refusal.
+
+Interface review at `a019ff0c5f6b31972bff684673b830bf8b37ea68`: Review list clearing and shared emptiness with the published line, heap and Surface records.
+
+Interface review at `0f5384d2cd80a4e7c57c6c27b0e2d9610ac61e5e`: Review ordered list disposal and shared collection emptiness on public VC-013 revision 75.
+
+Interface review at `64e6d915e6cf5e9b91f5492f476d358fafca9e15`: Review list clearing and shared collection emptiness while preserving all public resource-path and Rust-binding records.
