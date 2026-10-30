@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 78.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1469b92c73c6bdd6b87e8b4c1de74320fc3a3ae8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 78.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ec25cfa72c76d78bf5d9f5e8517e93a2b370c6c6`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -2061,4 +2061,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/Disposal/CallHistory.lean](../Vive/Values/Disposal/CallHistory.lean) |
 | [core/Vive/Values/Foreign/SlotEffects.lean](../Vive/Values/Foreign/SlotEffects.lean) |
 | [core/Vive/Values/Foreign/Parameters.lean](../Vive/Values/Foreign/Parameters.lean) |
+| [core/Vive/Values/Optimize/GuardedStrides.lean](../Vive/Values/Optimize/GuardedStrides.lean) |
+| [core/Vive/Values/RustStridePairs.lean](../Vive/Values/RustStridePairs.lean) |
+| [core/Vive/Values/StridePairBounds.lean](../Vive/Values/StridePairBounds.lean) |
+| [core/Vive/Values/StridePhaseBounds.lean](../Vive/Values/StridePhaseBounds.lean) |
 <!-- sources:end -->

@@ -1571,3 +1571,5 @@ Interface review at `70e77192c5908ecabad4104f9b44b9437f1d183e`: Connect the prod
 Interface review at `3de03e3fc358f81571e2cdc8897330ffb8d64f7c`: Separate unchanged foreign output-slot effects and parameter shapes into declaration-only modules. Public names, custody/admission, renderer bodies and ABI remain unchanged; both C78 specifications and the Surface companion stay compatible.
 
 Interface review at `1469b92c73c6bdd6b87e8b4c1de74320fc3a3ae8`: Review the checked signed-field library spelling using existing word shifts. Values, cursor/refusal paths and native ABI are preserved. Reference success fuel is one step higher at zero width and three lower for nonempty fields; C78 and the Surface companion remain compatible without a fixed library instruction-budget promise.
+
+Interface review at `ec25cfa72c76d78bf5d9f5e8517e93a2b370c6c6`: Review the Rust-only separated-cursor selection, scalar fallbacks and exact cursor/count/endpoint exits, with kernel-proved mask and finite-word lemmas. Public admission, custody, ABI and C78 remain unchanged; Surface stays compatible and generated Rust/host refinement remains a separate trust boundary.

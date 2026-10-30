@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1469b92c73c6bdd6b87e8b4c1de74320fc3a3ae8",
+  "reviewed_commit": "ec25cfa72c76d78bf5d9f5e8517e93a2b370c6c6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1937,7 +1937,19 @@
     },
     {
       "path": "core/Vive/Values/Foreign/Parameters.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/GuardedStrides.lean"
+    },
+    {
+      "path": "core/Vive/Values/RustStridePairs.lean"
+    },
+    {
+      "path": "core/Vive/Values/StridePairBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/StridePhaseBounds.lean"
     }
   ],
-  "review_reason": "Review the checked signed-field library spelling using existing word shifts. Values, cursor/refusal paths and native ABI are preserved. Reference success fuel is one step higher at zero width and three lower for nonempty fields; C78 and the Surface companion remain compatible without a fixed library instruction-budget promise."
+  "review_reason": "Review the Rust-only separated-cursor selection, scalar fallbacks and exact cursor/count/endpoint exits, with kernel-proved mask and finite-word lemmas. Public admission, custody, ABI and C78 remain unchanged; Surface stays compatible and generated Rust/host refinement remains a separate trust boundary."
 }
