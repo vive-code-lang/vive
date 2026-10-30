@@ -1,5 +1,6 @@
 """Validate retained admission/runtime receipts against the frozen source budget."""
 import json
+import importlib
 from pathlib import Path
 import re
 
@@ -98,3 +99,77 @@ def validate(data, *, expectation, lazy=False):
     assert used == set(rows)
     assert reference == data['reference_observations'] == (60 if fixed else 40)
     assert native == data['native_observations'] == (180 if fixed else 120)
+
+
+def validate_peer(data):
+    peer = importlib.import_module('surface.tests.temporary-words.slot-budget.peer.check')
+    ordinary, owners = peer.literal_cases()
+    assert data['status'] == 'passed' and data['holdout_commit'] == '1d750856'
+    assert all(re.fullmatch('[0-9a-f]{40}', data[k]) for k in ('source_revision', 'core_tools_built_from'))
+    rows = {r['label']: r for r in data['commands']}
+    emissions = {(r['case'], r['strategy'], r['mode']):r for r in data['emissions']}
+    assert len(rows) == len(data['commands'])
+    assert len(emissions) == len(data['emissions']) == 30
+    used, reference, native = set(), 0, 0
+
+    def receipt(label, code=0, prefix=None):
+        row = rows[label]; used.add(label)
+        assert row['exit_code'] == code and bool(row['stderr']) == bool(code)
+        if prefix is not None: assert row['argv'][:len(prefix)] == prefix
+        return row
+
+    receipt('declarations', prefix=['$VIVE_ROOT/core/.lake/build/bin/declarations',
+        '$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive'])
+    for case in ('retained-14', 'retained-15', 'retained-16', 'client', 'discarded'):
+        sequential = case.startswith('retained-')
+        for strategy in ('inline', 'shared'):
+            for mode in ('normal', 'temporary', 'lazy'):
+                label = f'{case}-{strategy}-{mode}'; row = emissions[case, strategy, mode]
+                admitted = case != 'retained-16'
+                assert row['admitted'] == admitted
+                if mode == 'normal':
+                    emitted = receipt(label + '-emit', 0 if admitted else 2,
+                                      ['$VIVE_ROOT/surface/vive', 'emit-core-export'])
+                    assert emitted['argv'][emitted['argv'].index('--calls') + 1] == strategy
+                    if not admitted: assert json.loads(emitted['stderr'])['diagnostic'] == row['diagnostic']
+                if not admitted:
+                    assert row['diagnostic']['code'] == 'S_LIMIT'
+                    assert row['diagnostic']['message'] == 'generated slot budget exceeded'
+                    continue
+                if sequential: assert row['locals'] == {'retained-14':226, 'retained-15':242}[case]
+                target = f'$RUNS/{label}/emitted.vive'
+                receipt(label + '-admit', prefix=['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', target])
+                ref = receipt(label + '-reference', prefix=['$LAKE', 'env', 'lean', '--run'])
+                assert ref['argv'][4] == ('$VIVE_ROOT/surface/tests/results/Reference.lean' if sequential else
+                    '$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/Trace.lean')
+                if sequential:
+                    assert [json.loads(s) for s in ref['stdout'].splitlines()] == ordinary
+                    count = len(ordinary)
+                else:
+                    words = [list(c['words']) for c in owners]
+                    if case == 'discarded':
+                        for w in words:
+                            if w[:2] == [1, 1]: w[2] = 3
+                    expected = [' '.join(map(str, w)) for w in words]
+                    stdin = ''.join(' '.join(map(str, c['inputs'])) + '\n' for c in owners)
+                    assert ref['stdin'] == stdin
+                    assert ref['stdout'].splitlines() == [w + ' 0 ' + c['events'] for w, c in zip(expected, owners)]
+                    count = len(owners)
+                reference += count
+                export = receipt(label + '-export', prefix=['$VIVE_ROOT/core/.lake/build/bin/nativeC',
+                    'export', target, 'surface_export', 'vive_outcome' if sequential else 'vive_result'])
+                assert export['stdout_bytes'] > 0
+                for profile in ('O0', 'O2', 'sanitized'):
+                    build = receipt(label + '-' + profile + '-build', prefix=['clang-18', '-std=c11'])
+                    if profile == 'sanitized':
+                        assert '-fsanitize=address,undefined' in build['argv'] and '-fno-sanitize-recover=all' in build['argv']
+                    else: assert '-' + profile in build['argv']
+                    actual = receipt(label + '-' + profile + '-run', prefix=[f'$RUNS/{label}/{profile}'])
+                    if sequential: assert [json.loads(s) for s in actual['stdout'].splitlines()] == ordinary
+                    else:
+                        assert actual['stdin'] == stdin
+                        assert actual['stdout'].splitlines() == expected
+                    native += count
+    assert used == set(rows)
+    assert reference == data['reference_observations'] == 300
+    assert native == data['native_observations'] == 900

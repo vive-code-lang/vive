@@ -1,0 +1,3729 @@
+{
+  "status": "passed",
+  "core_tools_built_from": "11bdac21b8a6ffd50438cacf419f456265acde77",
+  "source_revision": "1f86e7db46e458ac0e641da3191b23d5f3d5f5b0",
+  "cpu": 0,
+  "rounds": 11,
+  "ordering_seed": 7319,
+  "fixtures": {
+    "words": {
+      "source": "surface/tests/libraries/writeback/program.vive",
+      "entry": "nested",
+      "provider": "surface/tests/libraries/consumed-words/both.vive"
+    },
+    "owners": {
+      "source": "surface/tests/temporary-words/slot-budget/peer/two-owner/discarded.vive",
+      "entry": "run",
+      "provider": "surface/tests/temporary-words/slot-budget/peer/provider.vive"
+    }
+  },
+  "treatments": {
+    "words-interpreted-query": [
+      [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/libraries/consumed-words/both.vive",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE"
+      ]
+    ],
+    "words-interpreted-emit": [
+      [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/libraries/writeback/program.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/libraries/consumed-words/both.vive",
+        "--entry",
+        "nested",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/words-interpreted/emitted.vive",
+        "--map",
+        "$RUNS/words-interpreted/emitted.map.json",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE"
+      ]
+    ],
+    "words-interpreted-pipeline": [
+      [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/libraries/writeback/program.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/libraries/consumed-words/both.vive",
+        "--entry",
+        "nested",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/words-interpreted/emitted.vive",
+        "--map",
+        "$RUNS/words-interpreted/emitted.map.json",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/words-interpreted/emitted.vive"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/words-interpreted/emitted.vive",
+        "surface_export",
+        "vive_timed"
+      ],
+      [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-c",
+        "$RUNS/words-interpreted/generated.c",
+        "-o",
+        "$RUNS/words-interpreted/generated.o"
+      ]
+    ],
+    "words-compiled-query": [
+      [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/libraries/consumed-words/both.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ]
+    ],
+    "words-compiled-emit": [
+      [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/libraries/writeback/program.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/libraries/consumed-words/both.vive",
+        "--entry",
+        "nested",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/words-compiled/emitted.vive",
+        "--map",
+        "$RUNS/words-compiled/emitted.map.json",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ]
+    ],
+    "words-compiled-pipeline": [
+      [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/libraries/writeback/program.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/libraries/consumed-words/both.vive",
+        "--entry",
+        "nested",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/words-compiled/emitted.vive",
+        "--map",
+        "$RUNS/words-compiled/emitted.map.json",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/words-compiled/emitted.vive"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/words-compiled/emitted.vive",
+        "surface_export",
+        "vive_timed"
+      ],
+      [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-c",
+        "$RUNS/words-compiled/generated.c",
+        "-o",
+        "$RUNS/words-compiled/generated.o"
+      ]
+    ],
+    "owners-interpreted-query": [
+      [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE"
+      ]
+    ],
+    "owners-interpreted-emit": [
+      [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/discarded.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/owners-interpreted/emitted.vive",
+        "--map",
+        "$RUNS/owners-interpreted/emitted.map.json",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE"
+      ]
+    ],
+    "owners-interpreted-pipeline": [
+      [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/discarded.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/owners-interpreted/emitted.vive",
+        "--map",
+        "$RUNS/owners-interpreted/emitted.map.json",
+        "--core-query",
+        "interpreted",
+        "--lake",
+        "$LAKE"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/owners-interpreted/emitted.vive"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/owners-interpreted/emitted.vive",
+        "surface_export",
+        "vive_timed"
+      ],
+      [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-c",
+        "$RUNS/owners-interpreted/generated.c",
+        "-o",
+        "$RUNS/owners-interpreted/generated.o"
+      ]
+    ],
+    "owners-compiled-query": [
+      [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ]
+    ],
+    "owners-compiled-emit": [
+      [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/discarded.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/owners-compiled/emitted.vive",
+        "--map",
+        "$RUNS/owners-compiled/emitted.map.json",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ]
+    ],
+    "owners-compiled-pipeline": [
+      [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/two-owner/discarded.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/peer/provider.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/owners-compiled/emitted.vive",
+        "--map",
+        "$RUNS/owners-compiled/emitted.map.json",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/owners-compiled/emitted.vive"
+      ],
+      [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/owners-compiled/emitted.vive",
+        "surface_export",
+        "vive_timed"
+      ],
+      [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-c",
+        "$RUNS/owners-compiled/generated.c",
+        "-o",
+        "$RUNS/owners-compiled/generated.o"
+      ]
+    ]
+  },
+  "preflight": [
+    {
+      "id": "words-interpreted-query",
+      "round": -1,
+      "elapsed_ns": 538492881,
+      "child_cpu_seconds": 0.44246899999999995,
+      "max_stage_rss_kib": 453692,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 538477348,
+          "peak_rss_kib": 453692,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-emit",
+      "round": -1,
+      "elapsed_ns": 587352454,
+      "child_cpu_seconds": 0.45335200000000003,
+      "max_stage_rss_kib": 455644,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 587341454,
+          "peak_rss_kib": 455644,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-pipeline",
+      "round": -1,
+      "elapsed_ns": 593396874,
+      "child_cpu_seconds": 0.504385,
+      "max_stage_rss_kib": 459952,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 532018808,
+          "peak_rss_kib": 459952,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5491866,
+          "peak_rss_kib": 19456,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 5351625,
+          "peak_rss_kib": 23712,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 50418757,
+          "peak_rss_kib": 96428,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-query",
+      "round": -1,
+      "elapsed_ns": 233275566,
+      "child_cpu_seconds": 0.16293800000000008,
+      "max_stage_rss_kib": 96316,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 233264238,
+          "peak_rss_kib": 96316,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-emit",
+      "round": -1,
+      "elapsed_ns": 251688797,
+      "child_cpu_seconds": 0.16946600000000006,
+      "max_stage_rss_kib": 102640,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 251681537,
+          "peak_rss_kib": 102640,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-pipeline",
+      "round": -1,
+      "elapsed_ns": 297353068,
+      "child_cpu_seconds": 0.21793599999999996,
+      "max_stage_rss_kib": 98224,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 227394915,
+          "peak_rss_kib": 98224,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 9696690,
+          "peak_rss_kib": 19244,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 12987049,
+          "peak_rss_kib": 23524,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 47038494,
+          "peak_rss_kib": 96276,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-query",
+      "round": -1,
+      "elapsed_ns": 579984126,
+      "child_cpu_seconds": 0.4884759999999999,
+      "max_stage_rss_kib": 456540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 579975604,
+          "peak_rss_kib": 456540,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-emit",
+      "round": -1,
+      "elapsed_ns": 576338626,
+      "child_cpu_seconds": 0.4611890000000002,
+      "max_stage_rss_kib": 456544,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 576326711,
+          "peak_rss_kib": 456544,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-pipeline",
+      "round": -1,
+      "elapsed_ns": 626451188,
+      "child_cpu_seconds": 0.5395809999999996,
+      "max_stage_rss_kib": 460700,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 541472490,
+          "peak_rss_kib": 460700,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6351451,
+          "peak_rss_kib": 19652,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 9742358,
+          "peak_rss_kib": 24064,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 68544152,
+          "peak_rss_kib": 96532,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-query",
+      "round": -1,
+      "elapsed_ns": 208440409,
+      "child_cpu_seconds": 0.13381500000000002,
+      "max_stage_rss_kib": 94380,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 208431306,
+          "peak_rss_kib": 94380,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-emit",
+      "round": -1,
+      "elapsed_ns": 254905650,
+      "child_cpu_seconds": 0.1679529999999998,
+      "max_stage_rss_kib": 100412,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 254897866,
+          "peak_rss_kib": 100412,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-pipeline",
+      "round": -1,
+      "elapsed_ns": 321326051,
+      "child_cpu_seconds": 0.24940399999999996,
+      "max_stage_rss_kib": 98352,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 247272283,
+          "peak_rss_kib": 98352,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6816141,
+          "peak_rss_kib": 19580,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 16879313,
+          "peak_rss_kib": 24064,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 50210667,
+          "peak_rss_kib": 96508,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "id": "owners-interpreted-pipeline",
+      "round": 0,
+      "elapsed_ns": 623775547,
+      "child_cpu_seconds": 0.5065939999999995,
+      "max_stage_rss_kib": 456612,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 548859964,
+          "peak_rss_kib": 456612,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5893402,
+          "peak_rss_kib": 19440,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 18226559,
+          "peak_rss_kib": 23768,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 50335865,
+          "peak_rss_kib": 96500,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-emit",
+      "round": 0,
+      "elapsed_ns": 549613923,
+      "child_cpu_seconds": 0.44286500000000006,
+      "max_stage_rss_kib": 455716,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 549604607,
+          "peak_rss_kib": 455716,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-emit",
+      "round": 0,
+      "elapsed_ns": 574587268,
+      "child_cpu_seconds": 0.4572220000000007,
+      "max_stage_rss_kib": 452396,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 574576834,
+          "peak_rss_kib": 452396,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-pipeline",
+      "round": 0,
+      "elapsed_ns": 322355078,
+      "child_cpu_seconds": 0.24577999999999922,
+      "max_stage_rss_kib": 100400,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 251411753,
+          "peak_rss_kib": 100400,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5623662,
+          "peak_rss_kib": 19664,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 5661166,
+          "peak_rss_kib": 23940,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 59499832,
+          "peak_rss_kib": 96408,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-query",
+      "round": 0,
+      "elapsed_ns": 486274646,
+      "child_cpu_seconds": 0.38412700000000033,
+      "max_stage_rss_kib": 453804,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 486264418,
+          "peak_rss_kib": 453804,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-query",
+      "round": 0,
+      "elapsed_ns": 525595162,
+      "child_cpu_seconds": 0.39960100000000076,
+      "max_stage_rss_kib": 456536,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 525585703,
+          "peak_rss_kib": 456536,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-pipeline",
+      "round": 0,
+      "elapsed_ns": 297038789,
+      "child_cpu_seconds": 0.21952199999999977,
+      "max_stage_rss_kib": 102452,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 228716560,
+          "peak_rss_kib": 102452,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 13105897,
+          "peak_rss_kib": 19768,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 7080833,
+          "peak_rss_kib": 23972,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 47966820,
+          "peak_rss_kib": 96464,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-query",
+      "round": 0,
+      "elapsed_ns": 210672648,
+      "child_cpu_seconds": 0.1343329999999998,
+      "max_stage_rss_kib": 98348,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 210664745,
+          "peak_rss_kib": 98348,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-emit",
+      "round": 0,
+      "elapsed_ns": 272744360,
+      "child_cpu_seconds": 0.18147800000000025,
+      "max_stage_rss_kib": 96360,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 272733505,
+          "peak_rss_kib": 96360,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-query",
+      "round": 0,
+      "elapsed_ns": 229100906,
+      "child_cpu_seconds": 0.14736100000000052,
+      "max_stage_rss_kib": 100400,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 229092369,
+          "peak_rss_kib": 100400,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-pipeline",
+      "round": 0,
+      "elapsed_ns": 714975277,
+      "child_cpu_seconds": 0.5947009999999988,
+      "max_stage_rss_kib": 459952,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 621359826,
+          "peak_rss_kib": 459952,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 14571610,
+          "peak_rss_kib": 19600,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 10213091,
+          "peak_rss_kib": 23716,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 68605006,
+          "peak_rss_kib": 96440,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-emit",
+      "round": 0,
+      "elapsed_ns": 285390474,
+      "child_cpu_seconds": 0.2082280000000014,
+      "max_stage_rss_kib": 100468,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 285380135,
+          "peak_rss_kib": 100468,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-pipeline",
+      "round": 1,
+      "elapsed_ns": 724203672,
+      "child_cpu_seconds": 0.6122629999999993,
+      "max_stage_rss_kib": 456540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 644396726,
+          "peak_rss_kib": 456540,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 7259630,
+          "peak_rss_kib": 19496,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 7344419,
+          "peak_rss_kib": 23576,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 65039051,
+          "peak_rss_kib": 96560,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-query",
+      "round": 1,
+      "elapsed_ns": 228251107,
+      "child_cpu_seconds": 0.159177000000001,
+      "max_stage_rss_kib": 98540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 228241270,
+          "peak_rss_kib": 98540,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-emit",
+      "round": 1,
+      "elapsed_ns": 587187188,
+      "child_cpu_seconds": 0.48139900000000013,
+      "max_stage_rss_kib": 455896,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 587178171,
+          "peak_rss_kib": 455896,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-query",
+      "round": 1,
+      "elapsed_ns": 235171043,
+      "child_cpu_seconds": 0.15143299999999948,
+      "max_stage_rss_kib": 96300,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 235161000,
+          "peak_rss_kib": 96300,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-pipeline",
+      "round": 1,
+      "elapsed_ns": 656685508,
+      "child_cpu_seconds": 0.545491999999999,
+      "max_stage_rss_kib": 455880,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 582282467,
+          "peak_rss_kib": 455880,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5983937,
+          "peak_rss_kib": 19524,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 5324393,
+          "peak_rss_kib": 24016,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 62930456,
+          "peak_rss_kib": 96252,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-emit",
+      "round": 1,
+      "elapsed_ns": 597655814,
+      "child_cpu_seconds": 0.48173900000000014,
+      "max_stage_rss_kib": 456540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 597645653,
+          "peak_rss_kib": 456540,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-pipeline",
+      "round": 1,
+      "elapsed_ns": 323866416,
+      "child_cpu_seconds": 0.24091599999999858,
+      "max_stage_rss_kib": 100464,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 254373101,
+          "peak_rss_kib": 100464,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 15053074,
+          "peak_rss_kib": 19360,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 12424627,
+          "peak_rss_kib": 23976,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 41834831,
+          "peak_rss_kib": 96308,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-emit",
+      "round": 1,
+      "elapsed_ns": 243975945,
+      "child_cpu_seconds": 0.16750300000000085,
+      "max_stage_rss_kib": 94188,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 243965558,
+          "peak_rss_kib": 94188,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-emit",
+      "round": 1,
+      "elapsed_ns": 260042692,
+      "child_cpu_seconds": 0.17901099999999914,
+      "max_stage_rss_kib": 100580,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 260031857,
+          "peak_rss_kib": 100580,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-query",
+      "round": 1,
+      "elapsed_ns": 552360535,
+      "child_cpu_seconds": 0.4420870000000008,
+      "max_stage_rss_kib": 455644,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 552348994,
+          "peak_rss_kib": 455644,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-pipeline",
+      "round": 1,
+      "elapsed_ns": 351736563,
+      "child_cpu_seconds": 0.26902199999999965,
+      "max_stage_rss_kib": 100528,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 276587223,
+          "peak_rss_kib": 100528,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5438757,
+          "peak_rss_kib": 19488,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 6696146,
+          "peak_rss_kib": 23924,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 62791107,
+          "peak_rss_kib": 96564,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-query",
+      "round": 1,
+      "elapsed_ns": 526843309,
+      "child_cpu_seconds": 0.4261479999999991,
+      "max_stage_rss_kib": 456540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 526832338,
+          "peak_rss_kib": 456540,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-emit",
+      "round": 2,
+      "elapsed_ns": 584599202,
+      "child_cpu_seconds": 0.4582820000000005,
+      "max_stage_rss_kib": 455652,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 584581390,
+          "peak_rss_kib": 455652,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-query",
+      "round": 2,
+      "elapsed_ns": 231118273,
+      "child_cpu_seconds": 0.15989899999999935,
+      "max_stage_rss_kib": 97428,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 231108745,
+          "peak_rss_kib": 97428,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-pipeline",
+      "round": 2,
+      "elapsed_ns": 609278416,
+      "child_cpu_seconds": 0.5308480000000007,
+      "max_stage_rss_kib": 456548,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 533163496,
+          "peak_rss_kib": 456548,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6776297,
+          "peak_rss_kib": 19520,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 8469145,
+          "peak_rss_kib": 24052,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 60561933,
+          "peak_rss_kib": 96584,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-emit",
+      "round": 2,
+      "elapsed_ns": 266354810,
+      "child_cpu_seconds": 0.1889810000000005,
+      "max_stage_rss_kib": 102444,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 266300139,
+          "peak_rss_kib": 102444,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-pipeline",
+      "round": 2,
+      "elapsed_ns": 660227448,
+      "child_cpu_seconds": 0.5440810000000011,
+      "max_stage_rss_kib": 455648,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 600215553,
+          "peak_rss_kib": 455648,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 11892020,
+          "peak_rss_kib": 19492,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 6095434,
+          "peak_rss_kib": 23948,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 41843516,
+          "peak_rss_kib": 96308,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-emit",
+      "round": 2,
+      "elapsed_ns": 570001156,
+      "child_cpu_seconds": 0.4589260000000004,
+      "max_stage_rss_kib": 456536,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 569991390,
+          "peak_rss_kib": 456536,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-emit",
+      "round": 2,
+      "elapsed_ns": 254240559,
+      "child_cpu_seconds": 0.17205099999999973,
+      "max_stage_rss_kib": 102516,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 254231508,
+          "peak_rss_kib": 102516,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-query",
+      "round": 2,
+      "elapsed_ns": 220718356,
+      "child_cpu_seconds": 0.14329500000000106,
+      "max_stage_rss_kib": 98352,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 220708788,
+          "peak_rss_kib": 98352,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-pipeline",
+      "round": 2,
+      "elapsed_ns": 323136059,
+      "child_cpu_seconds": 0.24759700000000118,
+      "max_stage_rss_kib": 96516,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 249409743,
+          "peak_rss_kib": 96368,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 7154445,
+          "peak_rss_kib": 19612,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 15184008,
+          "peak_rss_kib": 24016,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 51162915,
+          "peak_rss_kib": 96516,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-query",
+      "round": 2,
+      "elapsed_ns": 536537687,
+      "child_cpu_seconds": 0.4420450000000007,
+      "max_stage_rss_kib": 455832,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 536529555,
+          "peak_rss_kib": 455832,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-pipeline",
+      "round": 2,
+      "elapsed_ns": 365673463,
+      "child_cpu_seconds": 0.2666000000000013,
+      "max_stage_rss_kib": 96416,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 268189354,
+          "peak_rss_kib": 96296,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 16278149,
+          "peak_rss_kib": 19412,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 8791066,
+          "peak_rss_kib": 23892,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 72186856,
+          "peak_rss_kib": 96416,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-query",
+      "round": 2,
+      "elapsed_ns": 547499403,
+      "child_cpu_seconds": 0.4558679999999997,
+      "max_stage_rss_kib": 456540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 547487694,
+          "peak_rss_kib": 456540,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-query",
+      "round": 3,
+      "elapsed_ns": 218735758,
+      "child_cpu_seconds": 0.13444600000000184,
+      "max_stage_rss_kib": 100412,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 218727422,
+          "peak_rss_kib": 100412,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-pipeline",
+      "round": 3,
+      "elapsed_ns": 316457353,
+      "child_cpu_seconds": 0.23207700000000164,
+      "max_stage_rss_kib": 98416,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 245720128,
+          "peak_rss_kib": 98416,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5464402,
+          "peak_rss_kib": 19344,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 8432459,
+          "peak_rss_kib": 23788,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 56205907,
+          "peak_rss_kib": 96308,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-emit",
+      "round": 3,
+      "elapsed_ns": 251077622,
+      "child_cpu_seconds": 0.16353299999999837,
+      "max_stage_rss_kib": 96312,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 251069857,
+          "peak_rss_kib": 96312,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-pipeline",
+      "round": 3,
+      "elapsed_ns": 631832515,
+      "child_cpu_seconds": 0.5475470000000011,
+      "max_stage_rss_kib": 456540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 552754695,
+          "peak_rss_kib": 456540,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 7854959,
+          "peak_rss_kib": 19676,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 24528134,
+          "peak_rss_kib": 24012,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 46503638,
+          "peak_rss_kib": 96520,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-pipeline",
+      "round": 3,
+      "elapsed_ns": 619054635,
+      "child_cpu_seconds": 0.5004980000000003,
+      "max_stage_rss_kib": 455644,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 550118203,
+          "peak_rss_kib": 455644,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5526246,
+          "peak_rss_kib": 19596,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 7338211,
+          "peak_rss_kib": 23672,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 55865252,
+          "peak_rss_kib": 96284,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-emit",
+      "round": 3,
+      "elapsed_ns": 542986830,
+      "child_cpu_seconds": 0.45097399999999954,
+      "max_stage_rss_kib": 456548,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 542980073,
+          "peak_rss_kib": 456548,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-query",
+      "round": 3,
+      "elapsed_ns": 489979743,
+      "child_cpu_seconds": 0.39769000000000077,
+      "max_stage_rss_kib": 453692,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 489969183,
+          "peak_rss_kib": 453692,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-emit",
+      "round": 3,
+      "elapsed_ns": 557053754,
+      "child_cpu_seconds": 0.42535799999999924,
+      "max_stage_rss_kib": 455644,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 557044991,
+          "peak_rss_kib": 455644,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-emit",
+      "round": 3,
+      "elapsed_ns": 253864800,
+      "child_cpu_seconds": 0.17305100000000095,
+      "max_stage_rss_kib": 98340,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 253851940,
+          "peak_rss_kib": 98340,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-query",
+      "round": 3,
+      "elapsed_ns": 526864469,
+      "child_cpu_seconds": 0.43508800000000036,
+      "max_stage_rss_kib": 456548,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 526852403,
+          "peak_rss_kib": 456548,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-pipeline",
+      "round": 3,
+      "elapsed_ns": 304294518,
+      "child_cpu_seconds": 0.22318099999999763,
+      "max_stage_rss_kib": 97956,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 240501635,
+          "peak_rss_kib": 97956,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5588160,
+          "peak_rss_kib": 19516,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 7927627,
+          "peak_rss_kib": 23816,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 50094990,
+          "peak_rss_kib": 96528,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-query",
+      "round": 3,
+      "elapsed_ns": 208023005,
+      "child_cpu_seconds": 0.12342699999999773,
+      "max_stage_rss_kib": 102460,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 208007935,
+          "peak_rss_kib": 102460,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-query",
+      "round": 4,
+      "elapsed_ns": 507852621,
+      "child_cpu_seconds": 0.405088000000001,
+      "max_stage_rss_kib": 456548,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 507837434,
+          "peak_rss_kib": 456548,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-emit",
+      "round": 4,
+      "elapsed_ns": 549059119,
+      "child_cpu_seconds": 0.4195210000000005,
+      "max_stage_rss_kib": 455716,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 549048224,
+          "peak_rss_kib": 455716,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-emit",
+      "round": 4,
+      "elapsed_ns": 231583188,
+      "child_cpu_seconds": 0.15194799999999997,
+      "max_stage_rss_kib": 96432,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 231573209,
+          "peak_rss_kib": 96432,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-pipeline",
+      "round": 4,
+      "elapsed_ns": 590981398,
+      "child_cpu_seconds": 0.4743549999999992,
+      "max_stage_rss_kib": 455772,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 516224365,
+          "peak_rss_kib": 455772,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5320801,
+          "peak_rss_kib": 19476,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 6166465,
+          "peak_rss_kib": 23708,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 63106381,
+          "peak_rss_kib": 96356,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-pipeline",
+      "round": 4,
+      "elapsed_ns": 297977478,
+      "child_cpu_seconds": 0.22378499999999946,
+      "max_stage_rss_kib": 102332,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 230379042,
+          "peak_rss_kib": 102332,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 10607574,
+          "peak_rss_kib": 19676,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 6691866,
+          "peak_rss_kib": 23812,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 50132730,
+          "peak_rss_kib": 96520,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-emit",
+      "round": 4,
+      "elapsed_ns": 246590602,
+      "child_cpu_seconds": 0.16286000000000111,
+      "max_stage_rss_kib": 96488,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 246582071,
+          "peak_rss_kib": 96488,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-emit",
+      "round": 4,
+      "elapsed_ns": 538557552,
+      "child_cpu_seconds": 0.4453400000000025,
+      "max_stage_rss_kib": 456548,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 538547869,
+          "peak_rss_kib": 456548,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-query",
+      "round": 4,
+      "elapsed_ns": 507474863,
+      "child_cpu_seconds": 0.4047539999999987,
+      "max_stage_rss_kib": 455652,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 507349614,
+          "peak_rss_kib": 455652,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-pipeline",
+      "round": 4,
+      "elapsed_ns": 323004785,
+      "child_cpu_seconds": 0.23770600000000197,
+      "max_stage_rss_kib": 100408,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 262079970,
+          "peak_rss_kib": 100408,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6811028,
+          "peak_rss_kib": 19828,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 5404397,
+          "peak_rss_kib": 23656,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 48459685,
+          "peak_rss_kib": 96236,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-pipeline",
+      "round": 4,
+      "elapsed_ns": 595573203,
+      "child_cpu_seconds": 0.4798669999999996,
+      "max_stage_rss_kib": 458896,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 534637664,
+          "peak_rss_kib": 458896,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5376726,
+          "peak_rss_kib": 19596,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 6549195,
+          "peak_rss_kib": 24112,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 48863037,
+          "peak_rss_kib": 96488,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-query",
+      "round": 4,
+      "elapsed_ns": 236360620,
+      "child_cpu_seconds": 0.1621560000000013,
+      "max_stage_rss_kib": 100468,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 236352616,
+          "peak_rss_kib": 100468,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-query",
+      "round": 4,
+      "elapsed_ns": 220783611,
+      "child_cpu_seconds": 0.13921299999999714,
+      "max_stage_rss_kib": 98340,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 220773780,
+          "peak_rss_kib": 98340,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-pipeline",
+      "round": 5,
+      "elapsed_ns": 318494462,
+      "child_cpu_seconds": 0.23785700000000176,
+      "max_stage_rss_kib": 98412,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 237809284,
+          "peak_rss_kib": 98412,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6167532,
+          "peak_rss_kib": 19732,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 16521281,
+          "peak_rss_kib": 24076,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 57538579,
+          "peak_rss_kib": 96512,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-query",
+      "round": 5,
+      "elapsed_ns": 214871649,
+      "child_cpu_seconds": 0.13224699999999867,
+      "max_stage_rss_kib": 100404,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 214863257,
+          "peak_rss_kib": 100404,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-emit",
+      "round": 5,
+      "elapsed_ns": 537439394,
+      "child_cpu_seconds": 0.4209500000000004,
+      "max_stage_rss_kib": 456548,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 537430483,
+          "peak_rss_kib": 456548,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-emit",
+      "round": 5,
+      "elapsed_ns": 573827494,
+      "child_cpu_seconds": 0.45792900000000003,
+      "max_stage_rss_kib": 462016,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 573815952,
+          "peak_rss_kib": 462016,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-emit",
+      "round": 5,
+      "elapsed_ns": 250075605,
+      "child_cpu_seconds": 0.16468100000000252,
+      "max_stage_rss_kib": 96300,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 250067791,
+          "peak_rss_kib": 96300,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-pipeline",
+      "round": 5,
+      "elapsed_ns": 302659999,
+      "child_cpu_seconds": 0.22215799999999764,
+      "max_stage_rss_kib": 98364,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 243073886,
+          "peak_rss_kib": 98364,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6075926,
+          "peak_rss_kib": 19668,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 5086702,
+          "peak_rss_kib": 23440,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 48265575,
+          "peak_rss_kib": 96364,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-pipeline",
+      "round": 5,
+      "elapsed_ns": 645763909,
+      "child_cpu_seconds": 0.5316599999999969,
+      "max_stage_rss_kib": 456436,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 569066901,
+          "peak_rss_kib": 456436,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6183560,
+          "peak_rss_kib": 19524,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 7592601,
+          "peak_rss_kib": 23752,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 62724318,
+          "peak_rss_kib": 96592,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-query",
+      "round": 5,
+      "elapsed_ns": 223418873,
+      "child_cpu_seconds": 0.14890600000000287,
+      "max_stage_rss_kib": 95824,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 223408804,
+          "peak_rss_kib": 95824,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-query",
+      "round": 5,
+      "elapsed_ns": 522433064,
+      "child_cpu_seconds": 0.42106099999999813,
+      "max_stage_rss_kib": 462788,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 522424091,
+          "peak_rss_kib": 462788,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-pipeline",
+      "round": 5,
+      "elapsed_ns": 632469703,
+      "child_cpu_seconds": 0.5076760000000018,
+      "max_stage_rss_kib": 455644,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 571061865,
+          "peak_rss_kib": 455644,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5730172,
+          "peak_rss_kib": 19312,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 5661544,
+          "peak_rss_kib": 23576,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 49848903,
+          "peak_rss_kib": 96412,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-query",
+      "round": 5,
+      "elapsed_ns": 515519866,
+      "child_cpu_seconds": 0.41919500000000287,
+      "max_stage_rss_kib": 455820,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 515505142,
+          "peak_rss_kib": 455820,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-emit",
+      "round": 5,
+      "elapsed_ns": 254580876,
+      "child_cpu_seconds": 0.1746509999999981,
+      "max_stage_rss_kib": 98356,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 254569780,
+          "peak_rss_kib": 98356,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-query",
+      "round": 6,
+      "elapsed_ns": 229996881,
+      "child_cpu_seconds": 0.14546100000000095,
+      "max_stage_rss_kib": 98536,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 229274469,
+          "peak_rss_kib": 98536,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-pipeline",
+      "round": 6,
+      "elapsed_ns": 319717251,
+      "child_cpu_seconds": 0.23536999999999964,
+      "max_stage_rss_kib": 102460,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 251021374,
+          "peak_rss_kib": 102460,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5521799,
+          "peak_rss_kib": 19424,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 5711289,
+          "peak_rss_kib": 23548,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 57317097,
+          "peak_rss_kib": 96420,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-emit",
+      "round": 6,
+      "elapsed_ns": 555727593,
+      "child_cpu_seconds": 0.43263699999999883,
+      "max_stage_rss_kib": 456540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 555716613,
+          "peak_rss_kib": 456540,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-emit",
+      "round": 6,
+      "elapsed_ns": 232921736,
+      "child_cpu_seconds": 0.15568700000000124,
+      "max_stage_rss_kib": 100468,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 232909794,
+          "peak_rss_kib": 100468,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-emit",
+      "round": 6,
+      "elapsed_ns": 231846335,
+      "child_cpu_seconds": 0.15556899999999985,
+      "max_stage_rss_kib": 96300,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 231837597,
+          "peak_rss_kib": 96300,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-query",
+      "round": 6,
+      "elapsed_ns": 488901847,
+      "child_cpu_seconds": 0.3954319999999987,
+      "max_stage_rss_kib": 455652,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 488892759,
+          "peak_rss_kib": 455652,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-query",
+      "round": 6,
+      "elapsed_ns": 231209241,
+      "child_cpu_seconds": 0.14479200000000159,
+      "max_stage_rss_kib": 98348,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 231198075,
+          "peak_rss_kib": 98348,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-query",
+      "round": 6,
+      "elapsed_ns": 517390066,
+      "child_cpu_seconds": 0.4009819999999964,
+      "max_stage_rss_kib": 458660,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 517377790,
+          "peak_rss_kib": 458660,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-pipeline",
+      "round": 6,
+      "elapsed_ns": 292508816,
+      "child_cpu_seconds": 0.2081720000000029,
+      "max_stage_rss_kib": 98484,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 231419425,
+          "peak_rss_kib": 98484,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5257026,
+          "peak_rss_kib": 19944,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 6272978,
+          "peak_rss_kib": 24068,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 49415418,
+          "peak_rss_kib": 96628,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-pipeline",
+      "round": 6,
+      "elapsed_ns": 638043998,
+      "child_cpu_seconds": 0.5181200000000015,
+      "max_stage_rss_kib": 456540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 555905744,
+          "peak_rss_kib": 456540,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 7023076,
+          "peak_rss_kib": 19424,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 8129407,
+          "peak_rss_kib": 23840,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 66742763,
+          "peak_rss_kib": 96428,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-emit",
+      "round": 6,
+      "elapsed_ns": 544960978,
+      "child_cpu_seconds": 0.4263979999999963,
+      "max_stage_rss_kib": 455652,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 544949378,
+          "peak_rss_kib": 455652,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-pipeline",
+      "round": 6,
+      "elapsed_ns": 634621075,
+      "child_cpu_seconds": 0.5324580000000001,
+      "max_stage_rss_kib": 455708,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 558420894,
+          "peak_rss_kib": 455708,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5930220,
+          "peak_rss_kib": 19620,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 10242232,
+          "peak_rss_kib": 23540,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 59787417,
+          "peak_rss_kib": 96372,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-pipeline",
+      "round": 7,
+      "elapsed_ns": 630798279,
+      "child_cpu_seconds": 0.5068600000000032,
+      "max_stage_rss_kib": 457892,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 564457035,
+          "peak_rss_kib": 457892,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5375928,
+          "peak_rss_kib": 19524,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 6297766,
+          "peak_rss_kib": 23812,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 54506530,
+          "peak_rss_kib": 96248,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-query",
+      "round": 7,
+      "elapsed_ns": 243565490,
+      "child_cpu_seconds": 0.15972600000000003,
+      "max_stage_rss_kib": 102460,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 243556373,
+          "peak_rss_kib": 102460,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-pipeline",
+      "round": 7,
+      "elapsed_ns": 327209145,
+      "child_cpu_seconds": 0.24419000000000057,
+      "max_stage_rss_kib": 98340,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 248916622,
+          "peak_rss_kib": 98340,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5534076,
+          "peak_rss_kib": 19484,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 6883533,
+          "peak_rss_kib": 23876,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 65709498,
+          "peak_rss_kib": 96708,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-pipeline",
+      "round": 7,
+      "elapsed_ns": 622315997,
+      "child_cpu_seconds": 0.5405940000000005,
+      "max_stage_rss_kib": 456540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 541178950,
+          "peak_rss_kib": 456540,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5960471,
+          "peak_rss_kib": 19956,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 7478742,
+          "peak_rss_kib": 23728,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 67459737,
+          "peak_rss_kib": 96624,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-emit",
+      "round": 7,
+      "elapsed_ns": 516412574,
+      "child_cpu_seconds": 0.4127769999999966,
+      "max_stage_rss_kib": 462016,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 516403019,
+          "peak_rss_kib": 462016,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-query",
+      "round": 7,
+      "elapsed_ns": 537205557,
+      "child_cpu_seconds": 0.44489299999999865,
+      "max_stage_rss_kib": 456616,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 537194057,
+          "peak_rss_kib": 456616,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-query",
+      "round": 7,
+      "elapsed_ns": 534786618,
+      "child_cpu_seconds": 0.4172690000000019,
+      "max_stage_rss_kib": 455716,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 534706584,
+          "peak_rss_kib": 455716,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-emit",
+      "round": 7,
+      "elapsed_ns": 245436206,
+      "child_cpu_seconds": 0.16049200000000052,
+      "max_stage_rss_kib": 102456,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 245428021,
+          "peak_rss_kib": 102456,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-query",
+      "round": 7,
+      "elapsed_ns": 236280686,
+      "child_cpu_seconds": 0.16363099999999697,
+      "max_stage_rss_kib": 100408,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 236270295,
+          "peak_rss_kib": 100408,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-emit",
+      "round": 7,
+      "elapsed_ns": 550165158,
+      "child_cpu_seconds": 0.46312000000000175,
+      "max_stage_rss_kib": 454468,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 550155227,
+          "peak_rss_kib": 454468,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-emit",
+      "round": 7,
+      "elapsed_ns": 274154850,
+      "child_cpu_seconds": 0.20791799999999938,
+      "max_stage_rss_kib": 96300,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 274138816,
+          "peak_rss_kib": 96300,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-pipeline",
+      "round": 7,
+      "elapsed_ns": 343813098,
+      "child_cpu_seconds": 0.27061700000000144,
+      "max_stage_rss_kib": 99560,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 269964038,
+          "peak_rss_kib": 99560,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 12545823,
+          "peak_rss_kib": 19468,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 7170134,
+          "peak_rss_kib": 23660,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 53945640,
+          "peak_rss_kib": 96240,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-emit",
+      "round": 8,
+      "elapsed_ns": 257420963,
+      "child_cpu_seconds": 0.18124800000000363,
+      "max_stage_rss_kib": 98348,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 257412558,
+          "peak_rss_kib": 98348,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-query",
+      "round": 8,
+      "elapsed_ns": 560981474,
+      "child_cpu_seconds": 0.4667819999999985,
+      "max_stage_rss_kib": 456540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 560967056,
+          "peak_rss_kib": 456540,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-emit",
+      "round": 8,
+      "elapsed_ns": 568052165,
+      "child_cpu_seconds": 0.4541859999999982,
+      "max_stage_rss_kib": 456588,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 568040001,
+          "peak_rss_kib": 456588,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-emit",
+      "round": 8,
+      "elapsed_ns": 578239913,
+      "child_cpu_seconds": 0.46143599999999907,
+      "max_stage_rss_kib": 460012,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 578228321,
+          "peak_rss_kib": 460012,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-emit",
+      "round": 8,
+      "elapsed_ns": 228965614,
+      "child_cpu_seconds": 0.14720699999999987,
+      "max_stage_rss_kib": 100404,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 228954239,
+          "peak_rss_kib": 100404,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-pipeline",
+      "round": 8,
+      "elapsed_ns": 627242877,
+      "child_cpu_seconds": 0.5328830000000053,
+      "max_stage_rss_kib": 456544,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 561263117,
+          "peak_rss_kib": 456544,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6392868,
+          "peak_rss_kib": 19760,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 8251549,
+          "peak_rss_kib": 23864,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 50909170,
+          "peak_rss_kib": 96516,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-pipeline",
+      "round": 8,
+      "elapsed_ns": 321084454,
+      "child_cpu_seconds": 0.23448499999999584,
+      "max_stage_rss_kib": 100404,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 248641069,
+          "peak_rss_kib": 100404,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6318418,
+          "peak_rss_kib": 19456,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 15396819,
+          "peak_rss_kib": 23508,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 50479889,
+          "peak_rss_kib": 96304,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-query",
+      "round": 8,
+      "elapsed_ns": 490640998,
+      "child_cpu_seconds": 0.40515100000000004,
+      "max_stage_rss_kib": 455772,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 490621337,
+          "peak_rss_kib": 455772,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-pipeline",
+      "round": 8,
+      "elapsed_ns": 624929428,
+      "child_cpu_seconds": 0.49085400000000234,
+      "max_stage_rss_kib": 455836,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 557596379,
+          "peak_rss_kib": 455836,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5044323,
+          "peak_rss_kib": 19548,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 5630620,
+          "peak_rss_kib": 23568,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 56468346,
+          "peak_rss_kib": 96256,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-query",
+      "round": 8,
+      "elapsed_ns": 220845501,
+      "child_cpu_seconds": 0.13833300000000293,
+      "max_stage_rss_kib": 94316,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 220837302,
+          "peak_rss_kib": 94316,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-pipeline",
+      "round": 8,
+      "elapsed_ns": 322838331,
+      "child_cpu_seconds": 0.23945700000000336,
+      "max_stage_rss_kib": 96628,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 253952158,
+          "peak_rss_kib": 96300,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 7681285,
+          "peak_rss_kib": 19388,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 8488756,
+          "peak_rss_kib": 23868,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 52523591,
+          "peak_rss_kib": 96628,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-query",
+      "round": 8,
+      "elapsed_ns": 216844272,
+      "child_cpu_seconds": 0.14280499999999918,
+      "max_stage_rss_kib": 98420,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 216828527,
+          "peak_rss_kib": 98420,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-query",
+      "round": 9,
+      "elapsed_ns": 249984285,
+      "child_cpu_seconds": 0.1675899999999988,
+      "max_stage_rss_kib": 98532,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 249975510,
+          "peak_rss_kib": 98532,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-pipeline",
+      "round": 9,
+      "elapsed_ns": 329156118,
+      "child_cpu_seconds": 0.24540000000000184,
+      "max_stage_rss_kib": 100404,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 252396860,
+          "peak_rss_kib": 100404,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 15892420,
+          "peak_rss_kib": 19544,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 16064148,
+          "peak_rss_kib": 23804,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 44558295,
+          "peak_rss_kib": 96564,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-emit",
+      "round": 9,
+      "elapsed_ns": 566695685,
+      "child_cpu_seconds": 0.4542810000000017,
+      "max_stage_rss_kib": 455644,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 566684797,
+          "peak_rss_kib": 455644,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-query",
+      "round": 9,
+      "elapsed_ns": 500049577,
+      "child_cpu_seconds": 0.3969340000000017,
+      "max_stage_rss_kib": 455652,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 500039228,
+          "peak_rss_kib": 455652,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-emit",
+      "round": 9,
+      "elapsed_ns": 271870683,
+      "child_cpu_seconds": 0.18322699999999692,
+      "max_stage_rss_kib": 102524,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 271860470,
+          "peak_rss_kib": 102524,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-emit",
+      "round": 9,
+      "elapsed_ns": 267849588,
+      "child_cpu_seconds": 0.18765100000000245,
+      "max_stage_rss_kib": 98420,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 267837742,
+          "peak_rss_kib": 98420,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-pipeline",
+      "round": 9,
+      "elapsed_ns": 998343576,
+      "child_cpu_seconds": 0.9206879999999984,
+      "max_stage_rss_kib": 453800,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 879789119,
+          "peak_rss_kib": 453800,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 15738815,
+          "peak_rss_kib": 19360,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 14854311,
+          "peak_rss_kib": 23880,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 87489297,
+          "peak_rss_kib": 96260,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-pipeline",
+      "round": 9,
+      "elapsed_ns": 701602703,
+      "child_cpu_seconds": 0.6083539999999985,
+      "max_stage_rss_kib": 456540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 626651059,
+          "peak_rss_kib": 456540,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6846658,
+          "peak_rss_kib": 19624,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 9731860,
+          "peak_rss_kib": 23896,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 58177065,
+          "peak_rss_kib": 96528,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-emit",
+      "round": 9,
+      "elapsed_ns": 570867472,
+      "child_cpu_seconds": 0.4889519999999976,
+      "max_stage_rss_kib": 456544,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 570854778,
+          "peak_rss_kib": 456544,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-query",
+      "round": 9,
+      "elapsed_ns": 229801992,
+      "child_cpu_seconds": 0.14896700000000251,
+      "max_stage_rss_kib": 100584,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 229791061,
+          "peak_rss_kib": 100584,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-query",
+      "round": 9,
+      "elapsed_ns": 562347348,
+      "child_cpu_seconds": 0.44950000000000223,
+      "max_stage_rss_kib": 456540,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 562327168,
+          "peak_rss_kib": 456540,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-pipeline",
+      "round": 9,
+      "elapsed_ns": 318482762,
+      "child_cpu_seconds": 0.234204999999994,
+      "max_stage_rss_kib": 96308,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 252335856,
+          "peak_rss_kib": 96308,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6704880,
+          "peak_rss_kib": 19480,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 8046299,
+          "peak_rss_kib": 23968,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 50904746,
+          "peak_rss_kib": 96272,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-pipeline",
+      "round": 10,
+      "elapsed_ns": 301831719,
+      "child_cpu_seconds": 0.22949799999999954,
+      "max_stage_rss_kib": 96476,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 242174874,
+          "peak_rss_kib": 96476,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5589629,
+          "peak_rss_kib": 19508,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 5913139,
+          "peak_rss_kib": 23936,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 47985950,
+          "peak_rss_kib": 96256,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-query",
+      "round": 10,
+      "elapsed_ns": 507200395,
+      "child_cpu_seconds": 0.40016700000000327,
+      "max_stage_rss_kib": 455772,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 507189995,
+          "peak_rss_kib": 455772,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-emit",
+      "round": 10,
+      "elapsed_ns": 611152597,
+      "child_cpu_seconds": 0.5137760000000018,
+      "max_stage_rss_kib": 455832,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 611136896,
+          "peak_rss_kib": 455832,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-pipeline",
+      "round": 10,
+      "elapsed_ns": 632919213,
+      "child_cpu_seconds": 0.5399329999999978,
+      "max_stage_rss_kib": 456608,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 565964517,
+          "peak_rss_kib": 456608,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6454592,
+          "peak_rss_kib": 19572,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 8041199,
+          "peak_rss_kib": 23808,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 52283240,
+          "peak_rss_kib": 96520,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-query",
+      "round": 10,
+      "elapsed_ns": 233659110,
+      "child_cpu_seconds": 0.15264100000000447,
+      "max_stage_rss_kib": 96280,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 233648185,
+          "peak_rss_kib": 96280,
+          "stdout_bytes": 799,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-emit",
+      "round": 10,
+      "elapsed_ns": 247184247,
+      "child_cpu_seconds": 0.1642870000000034,
+      "max_stage_rss_kib": 102464,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 247175827,
+          "peak_rss_kib": 102464,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-query",
+      "round": 10,
+      "elapsed_ns": 548451038,
+      "child_cpu_seconds": 0.43698800000000304,
+      "max_stage_rss_kib": 460720,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 548439459,
+          "peak_rss_kib": 460720,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-compiled-emit",
+      "round": 10,
+      "elapsed_ns": 272778746,
+      "child_cpu_seconds": 0.20731399999999667,
+      "max_stage_rss_kib": 93704,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 272768167,
+          "peak_rss_kib": 93704,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "words-interpreted-pipeline",
+      "round": 10,
+      "elapsed_ns": 636608469,
+      "child_cpu_seconds": 0.5196179999999977,
+      "max_stage_rss_kib": 455652,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 577577655,
+          "peak_rss_kib": 455652,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 5019415,
+          "peak_rss_kib": 19240,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 5655728,
+          "peak_rss_kib": 23856,
+          "stdout_bytes": 4402,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 48193425,
+          "peak_rss_kib": 96252,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-interpreted-emit",
+      "round": 10,
+      "elapsed_ns": 573854800,
+      "child_cpu_seconds": 0.47912600000000083,
+      "max_stage_rss_kib": 456596,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 573843717,
+          "peak_rss_kib": 456596,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-query",
+      "round": 10,
+      "elapsed_ns": 249534916,
+      "child_cpu_seconds": 0.16607299999999547,
+      "max_stage_rss_kib": 104508,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 249526612,
+          "peak_rss_kib": 104508,
+          "stdout_bytes": 1919,
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "id": "owners-compiled-pipeline",
+      "round": 10,
+      "elapsed_ns": 329091396,
+      "child_cpu_seconds": 0.24600299999999997,
+      "max_stage_rss_kib": 98264,
+      "stages": [
+        {
+          "stage": 0,
+          "elapsed_ns": 253261372,
+          "peak_rss_kib": 98264,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        },
+        {
+          "stage": 1,
+          "elapsed_ns": 6833295,
+          "peak_rss_kib": 19592,
+          "stdout_bytes": 27,
+          "exit_code": 0
+        },
+        {
+          "stage": 2,
+          "elapsed_ns": 16595022,
+          "peak_rss_kib": 24092,
+          "stdout_bytes": 8407,
+          "exit_code": 0
+        },
+        {
+          "stage": 3,
+          "elapsed_ns": 52206875,
+          "peak_rss_kib": 96524,
+          "stdout_bytes": 0,
+          "exit_code": 0
+        }
+      ]
+    }
+  ],
+  "scope": "Warm-dependency fresh-process public commands and object pipeline; no clean-toolchain, cold-cache, whole-agent or deployment claim.",
+  "tools": {
+    "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+    "clang": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin"
+  },
+  "matched_outputs": {
+    "words": {
+      "emitted.vive": 1636,
+      "emitted.map.json": 3403,
+      "generated.c": 4402,
+      "object_bytes": [
+        1080,
+        1080
+      ]
+    },
+    "owners": {
+      "emitted.vive": 3281,
+      "emitted.map.json": 7530,
+      "generated.c": 8407,
+      "object_bytes": [
+        1128,
+        1128
+      ]
+    }
+  },
+  "summary": {
+    "words-interpreted-query": {
+      "elapsed_ns": 507200395,
+      "child_cpu_seconds": 0.4047539999999987,
+      "max_stage_rss_kib": 455652
+    },
+    "words-interpreted-emit": {
+      "elapsed_ns": 566695685,
+      "child_cpu_seconds": 0.4542810000000017,
+      "max_stage_rss_kib": 455716
+    },
+    "words-interpreted-pipeline": {
+      "elapsed_ns": 634621075,
+      "child_cpu_seconds": 0.5196179999999977,
+      "max_stage_rss_kib": 455708
+    },
+    "words-compiled-query": {
+      "elapsed_ns": 228251107,
+      "child_cpu_seconds": 0.14890600000000287,
+      "max_stage_rss_kib": 98348
+    },
+    "words-compiled-emit": {
+      "elapsed_ns": 251077622,
+      "child_cpu_seconds": 0.16750300000000085,
+      "max_stage_rss_kib": 98356
+    },
+    "words-compiled-pipeline": {
+      "elapsed_ns": 321084454,
+      "child_cpu_seconds": 0.23536999999999964,
+      "max_stage_rss_kib": 99560
+    },
+    "owners-interpreted-query": {
+      "elapsed_ns": 526864469,
+      "child_cpu_seconds": 0.43508800000000036,
+      "max_stage_rss_kib": 456548
+    },
+    "owners-interpreted-emit": {
+      "elapsed_ns": 568052165,
+      "child_cpu_seconds": 0.4572220000000007,
+      "max_stage_rss_kib": 456544
+    },
+    "owners-interpreted-pipeline": {
+      "elapsed_ns": 631832515,
+      "child_cpu_seconds": 0.5328830000000053,
+      "max_stage_rss_kib": 456540
+    },
+    "owners-compiled-query": {
+      "elapsed_ns": 229996881,
+      "child_cpu_seconds": 0.14736100000000052,
+      "max_stage_rss_kib": 100400
+    },
+    "owners-compiled-emit": {
+      "elapsed_ns": 254240559,
+      "child_cpu_seconds": 0.17305100000000095,
+      "max_stage_rss_kib": 98348
+    },
+    "owners-compiled-pipeline": {
+      "elapsed_ns": 322838331,
+      "child_cpu_seconds": 0.23945700000000336,
+      "max_stage_rss_kib": 98412
+    }
+  }
+}

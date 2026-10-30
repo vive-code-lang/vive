@@ -20,38 +20,53 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Immediate priority: qualify the output slot-budget repair
+## Current optimization checkpoint
 
-Core independently found an admission regression in the opt-in candidate at
-`5dcdcdfe`: 32 sequential acquisition/close matches fit the normal 225-local
-budget but both temporary strategies fail `S_LIMIT`. The corrected frozen
-receiver reproduces this at `ea6d26e3` with 40 Reference/120 native observations.
-Its initial consumed-input acquisition expectation was a harness error: that
-provider remains an `S_LIBRARY` refusal; literal runtime expectations did not
-change.
+The ignored-output slot-budget repair at `11bdac21` is independently reviewed
+on public `d2feda4b`. The normal CLI emitter remains unchanged. Frozen controls
+preserve 31/32/36 acquisitions (218/225/253 locals), rejecting 37, and 14/15
+retained transitions (226/242 locals), rejecting 16. Domain guards and the
+256-slot budget remain intact. The initial consumed-input acquisition harness
+expectation was wrong; that provider remains an `S_LIBRARY` refusal.
 
-Jeff handed back a reviewed ordinary-storage fallback. It is integrated at
-`11bdac21`: ignored guarded payloads reuse their existing output word; named
-payloads require an existing destination. Lazy locals explicitly initialize
-wildcard storage before its pre-call drop. Both repaired combinations pass
-60 Reference/180 native observations each at 31/32/36/37 acquisition sites,
-including malformed ignored payloads. The 256-slot limit is unchanged.
+Local receipts in `docs/research/results/output-slot-budget/` retain exact pins:
+266 scalar Reference/798 native, 532 failure-scope Reference/1,596 native,
+100 retained-owner Reference/300 native and 300 peer-holdout Reference/900 native
+observations. The latter includes normal/output-only/lazy treatments, not just
+optimized runs. The standalone acquisition matrix adds 60/180 per combination.
+Seven slot-budget evidence tests reject lost cases, altered budgets, missing
+cleanup, modified sentinels and weakened sanitizers. Two timing-evidence tests
+check full stage coverage and summaries. All 728 Surface unit tests pass.
 
-**Normal CLI emission stays unchanged.** Repaired full replay at `11bdac21`
-passes 266 scalar Reference/798 native and 532 failure-scope resource
-Reference/1,596 native observations. Receipts are in
-`docs/research/results/output-slot-budget/`; five evidence tests pass. Independent
-review of the integrated pin and fresh retained-owner replay remain pending. Keep the literal
-boundary receiver in `tests/temporary-words/slot-budget/`; retained-transition
-limits and physical older-owner cleanup remain separate obligations. Jeff's
-actual-Core word-copy/drop lemma checked locally with `propext` and `Quot.sound`;
-its assumptions and narrower proof scope are retained in
-`tests/temporary-words/PROOF.md`. It does not certify Surface emission or native
-behavior.
+Jeff independently checked both limits, named/wildcard histories and unchanged
+normal artifacts, then closed his opt-in review. His first-use/guard mutation
+results remain peer-reported evidence. Actual-Core copy/drop lemmas are in
+`tests/temporary-words/PROOF.md`; their `propext`/`Quot.sound` footprint and slot
+assumptions do not prove Python lowering or native refinement.
 
-Lazy locals remain experimental with mixed timings. The terminal-drop screen
-is parked with local successful behavior/timing data; preserve it for later
-review. Continue development after publishing this checkpoint.
+A warm public-command/object-pipeline comparison at `1f86e7db` passes output
+identity and 132 measured samples. It extends the earlier
+`authoring/declaration-query/README.md` study to scalar/owner clients and native
+object stages; it is not a new discovery of compiled-query benefits. Retain the
+prior cold-build/disk cost evidence and existing interpreted default. Failed
+initial harness attempts collected no qualifying timing samples. The raw
+record is retained at `docs/research/results/provider-query-object-timing.json`.
+
+Next publish the remaining receipts/checkpoint, then resume the parked terminal
+word-drop screen with the repaired wildcard path. Historical terminal timing and
+behavior data remain private in `.local/temporary-words/terminal-*`; don't
+silently relabel them after the repair. Lazy locals remain a separate unselected
+experiment with mixed Core timing. Continue broader closed-interface authoring
+work rather than treating tiny fixture wins as the whole-agent goal.
+
+Core `57119319` is merged and tools rebuilt at `2457b5b4`: 64 repaired
+resource/peer sources still pass admission and emit byte-identical C. The paired
+static check and word-custody lemmas pass; earlier runtime pins are unchanged.
+The terminal-drop relation must exclude complete returned frames and equal
+finite interpreter fuel. Core review identified `runOpaqueObserved` as a real
+callable full-frame observer. Retain its distinction and a fuel-exhaustion
+counterexample when the peer supplies the tiny control; only declared-output,
+memory/event projections after completed runs are intended to agree.
 
 ## Current continuation
 

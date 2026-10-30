@@ -1,0 +1,10 @@
+# tag mode | transport | returned tag,payload (false leaves both host words untouched)
+11 0 | true | 0,0
+11 1 | true | 0,0
+11 2 | true | 0,0
+11 3 | false |
+11 4 | false |
+249 1 | true | 0,0
+250 1 | false |
+99 0 | false |
+11 5 | false |
