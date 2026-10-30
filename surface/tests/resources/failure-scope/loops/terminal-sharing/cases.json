@@ -1,0 +1,18 @@
+{
+  "status": "frozen-before-terminal-sharing-implementation",
+  "provider_baseline": "surface/tests/resources/loops/cases.json:three-reads",
+  "policy": "Both keep and replace use each literal expectation below.",
+  "forms": {
+    "narrow-after-close": "Replace both return Ok(total); occurrences in reader.vive.in with return Ok(Total(Small(value))); without moving close.",
+    "shadowed-total": "In the mode4 early-return branch, insert total:Total:=7; before close; keep the outer total binding and post-loop tail.",
+    "nested-return": "Use nested.vive.in; an inner return cannot be changed to a break of the inner loop."
+  },
+  "cases": [
+    {"id":"narrow-after-close-success","form":"narrow-after-close","inputs":[3,4,7],"provider_changes":{},"expected":{"status":"trap","output_unchanged":true,"events":["open:ok","read:ok:2","read:ok:3","close:ok"],"finalizations":1,"live":0}},
+    {"id":"close-error-zero-skips-narrowing","form":"narrow-after-close","inputs":[3,4,7],"provider_changes":{"close_refused":true,"close_code":0},"expected":{"status":"returned","variant":"Err","error":0,"events":["open:ok","read:ok:2","read:ok:3","close:err:0"],"finalizations":1,"live":0}},
+    {"id":"invalid-close-error-skips-narrowing","form":"narrow-after-close","inputs":[3,4,7],"provider_changes":{"close_refused":true,"close_code":64},"expected":{"status":"trap","output_unchanged":true,"events":["open:ok","read:ok:2","read:ok:3","close:err:64"],"finalizations":1,"live":0}},
+    {"id":"shadow-is-a-different-binding","form":"shadowed-total","inputs":[3,4,0],"provider_changes":{},"expected":{"status":"returned","variant":"Ok","value":7,"events":["open:ok","read:ok:2","read:ok:3","close:ok"],"finalizations":1,"live":0}},
+    {"id":"nested-return-is-not-inner-break","form":"nested-return","inputs":[1,0,0],"provider_changes":{},"expected":{"status":"returned","variant":"Ok","value":0,"events":["open:ok","close:ok"],"finalizations":1,"live":0}}
+  ],
+  "limits": "Prospective same-tail experiment; no new execution, normal gate change, native proof, timing or token result."
+}

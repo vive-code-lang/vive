@@ -67,12 +67,16 @@ not a new Core instruction or a token claim. Broader resource, concurrency and
 host profiles remain separate.
 
 The next [retained-owner loop experiment](tests/resources/failure-scope/loops/PROPOSAL.md)
-has twenty independent reader histories frozen before implementation. Explicit
-controls pass 80 Reference/240 native observations; later malformed-error
-controls add 16/48 separately. After the module checkpoint, test their
-composition behind a separate internal entry; normal marked-function
-loops remain refused. Reuse the existing loop custody checker and ordinary
-recheck rather than inventing another loop syntax or weakening owner obligations.
+now qualifies the internal standalone probe: 80 Reference/240 native original
+histories, 16/48 malformed-error holdouts and a detected admitted break mutation
+at 4/12. Normal marked-function loops remain refused. The
+[matched cost inventory](tests/resources/failure-scope/loops/COSTS.md) retains a
+16–32-byte O2 text regression in the main loop entries against explicit Surface
+cleanup, despite smaller generated C. The next
+[frozen terminal-sharing experiment](tests/resources/failure-scope/loops/terminal-sharing/PLAN.md)
+tests a typed same-tail-to-break rewrite with five independent holdouts. Keep it
+opt-in, preserve evaluation order/origins and repeat complete ordinary checking.
+Do not substitute smaller intermediate code for measured native improvement.
 
 Next attack those total costs with matched closed-interface retrieval and one
 small interval-fact translation pilot. Preserve foreign/output guards and use

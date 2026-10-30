@@ -27,6 +27,11 @@ def corpus(suite='baseline'):
     assert len(original) == len(projection) == 20
     assert [c['id'] for c in original] == [c['id'] for c in projection]
     assert len({c['id'] for c in original}) == 20
+    if suite == 'wrong-break':
+        row = deepcopy(next(c for c in original if c['id'] == 'break-preserves-reader'))
+        row['intended'] = deepcopy(row['expected'])
+        row['expected']['value'] = 5  # Older admitted wrong-break control, not an observed answer.
+        return {policy: [deepcopy(row)] for policy in ('keep', 'replace')}
     if suite != 'baseline':
         assert suite == 'malformed-cleanup'
         indexed = {c['id']: c for c in original}
@@ -75,14 +80,26 @@ def inputs(case):
         len(p['bytes']), *(p['bytes'] + [0] * (3 - len(p['bytes'])))]
 
 
+def scope_source(policy, suite):
+    text = (HERE / 'reader.vive.in').read_text().replace('@POLICY@', policy)
+    if suite == 'wrong-break':
+        old = 'if mode==3 && i==2 { break; }'
+        assert text.count(old) == 1
+        text = text.replace(old, 'if mode==3 && i==2 { total=total+Total(v); break; }')
+    return text
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--lake', type=Path, required=True)
     p.add_argument('--core-tools-built-from', required=True)
     p.add_argument('--artifacts', type=Path, required=True)
     p.add_argument('--cc', default='clang-18')
-    p.add_argument('--source-suite', choices=('baseline', 'malformed-cleanup'), default='baseline')
+    p.add_argument('--source-suite', choices=('baseline', 'malformed-cleanup', 'wrong-break'), default='baseline')
+    p.add_argument('--experimental-scope', action='store_true', help='qualify the separate internal loop probe')
     args = p.parse_args()
+    if args.source_suite == 'wrong-break' and not args.experimental_scope:
+        p.error('the later wrong-break holdout requires --experimental-scope')
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute()
@@ -99,7 +116,11 @@ def main():
         scope='Ordinary explicit cleanup controls before loop failure expansion; actual CLI/Core and separate scripted Reference/real-file native execution. No new loop admission, OS-fault cleanup, async or token result.')
     if args.source_suite != 'baseline':
         data['source_suite'] = args.source_suite
+    if args.source_suite == 'malformed-cleanup':
         data['oracle_freezes']['malformed_cleanup'] = '6f107211'
+    if args.experimental_scope:
+        data.update(route='internal-retained-reader-loop-scope-v1', surface=[],
+            scope='Internal standalone scope expansion through a separate process, actual Core admission, scripted Reference and real-file native execution. Normal marked loops still refuse; no public loop, OS-fault cleanup, async or token claim.')
     def norm(s):
         return str(s).replace(str(out), '$RUNS').replace(str(lake), '$LAKE').replace(str(ROOT), '$VIVE_ROOT')
     def save():
@@ -125,9 +146,25 @@ def main():
         return observed.stdout if expected == 0 else observed.stderr
     def emit(label, source, provider, strategy, entry, directory):
         program = directory / (label + '.vive')
-        run(label + '-emit', [ROOT / 'surface/vive', 'emit-core-export', source,
-            '--core-library', provider, '--core-query', 'compiled', '--lake', lake,
-            '--calls', strategy, '--entry', entry, '--output', program])
+        if args.experimental_scope:
+            interface = directory / (label + '.interface.json')
+            interface.write_text(run(label + '-declarations', [CORE / '.lake/build/bin/declarations', provider]))
+            reply = json.loads(run(label + '-emit', [sys.executable, HERE / 'emit.py', source,
+                '--provider', provider, '--interface', interface,
+                '--calls', strategy, '--entry', entry, '--output', program]))
+            assert reply['status'] == 'experimental-loop-emission'
+            assert reply['report']['loop_scope'] and not reply['report']['public_admission']
+            assert reply['report']['ordinary_custody_rechecked']
+            assert reply['source'] == source.read_text()
+            assert json.loads(program.with_suffix('.map.json').read_text()) == reply['mappings']
+            assert reply['mappings'] and all(m['source'] == source.name for m in reply['mappings'])
+            data['surface'].append(dict(label=label, strategy=strategy, entry=entry,
+                                       path=norm(source), **reply))
+            save()
+        else:
+            run(label + '-emit', [ROOT / 'surface/vive', 'emit-core-export', source,
+                '--core-library', provider, '--core-query', 'compiled', '--lake', lake,
+                '--calls', strategy, '--entry', entry, '--output', program])
         run(label + '-check', [CORE / '.lake/build/bin/vive', 'check', program])
         return program
     save()
@@ -138,13 +175,15 @@ def main():
         # The future source is still refused by the normal loader, before emission.
         for policy in cases:
             source = out / ('marked-' + policy + '.surface.vive')
-            source.write_text((HERE / 'reader.vive.in').read_text().replace('@POLICY@', policy))
+            source.write_text(scope_source(policy, args.source_suite))
             diagnostic = json.loads(run('normal-closed-' + policy, [ROOT / 'surface/vive',
                 'check', source, '--core-library', BASE / 'provider.vive', '--core-query',
                 'compiled', '--lake', lake], expected=2))['diagnostic']
             assert diagnostic['code'] == 'S_SCOPE' and 'loops' in diagnostic['message']
         for policy, rows in cases.items():
             source = HERE / ('manual-' + policy + '.vive')
+            if args.experimental_scope:
+                source = out / ('marked-' + policy + '.surface.vive')
             for strategy in ('inline', 'shared'):
                 prefix = policy + '-' + strategy
                 for case in rows:
@@ -204,10 +243,22 @@ def main():
                 data['controls'].append(dict(strategy=strategy, mode=mode,
                     id='opposite-policy', admitted=True, detected=True, keep=keep, replace=replace))
         total = sum(map(len, cases.values())) * 2
+        if args.source_suite == 'wrong-break':
+            for row in data['runs']:
+                if row['receiver'] != 'native':
+                    continue
+                intended = cases[row['policy']][0]['intended']
+                assert row['observed']['value'] == 5 and intended['value'] == 2
+                assert {k:v for k,v in row['observed'].items() if k != 'value'} == {
+                    k:v for k,v in intended.items() if k != 'value'}
+                data['controls'].append(dict(id='include-value-after-break', policy=row['policy'],
+                    strategy=row['strategy'], mode=row['mode'], admitted=True, detected=True,
+                    intended=intended, observed=row['observed']))
         assert data['reference_observations'] == total and data['native_observations'] == total * 3
         data['status'] = 'passed'
         save()
-        print(f'PASS: explicit {args.source_suite} controls {total} Reference / {total * 3} native observations; normal loops refused')
+        subject = 'internal scope' if args.experimental_scope else 'explicit'
+        print(f'PASS: {subject} {args.source_suite} controls {total} Reference / {total * 3} native observations; normal loops refused')
     except BaseException:
         data['status'] = 'failed'
         save()

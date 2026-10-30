@@ -1,20 +1,64 @@
 """Keep explicit loop controls tied to literal histories and actual processes."""
 import json
 import re
+from copy import deepcopy
+from pathlib import Path
 
-from .controls import MODES, corpus, reference_expected
+from .controls import MODES, corpus, reference_expected, scope_source
+
+
+def expand(data):
+    if 'format' not in data:
+        return deepcopy(data)
+    assert data['format'] == 'reader-loop-scope-receipts-v1'
+    result = deepcopy(data)
+    result.pop('format')
+    pools = result.pop('receipt_pools')
+    def fetch(name, index):
+        assert type(index) is int and 0 <= index < len(pools[name])
+        return deepcopy(pools[name][index])
+    for row in result['commands']:
+        if 'stdout_receipt' in row:
+            row['stdout'] = fetch('stdout', row.pop('stdout_receipt'))
+    for row in result.get('surface', []):
+        for name in ('source', 'report', 'mappings'):
+            row[name] = fetch(name, row.pop(name + '_receipt'))
+    return result
+
+
+def archive(data):
+    """Intern exact repeated fields; never summarize commands or observations."""
+    validate(data)
+    result = deepcopy(data)
+    result['format'] = 'reader-loop-scope-receipts-v1'
+    pools = result['receipt_pools'] = {key: [] for key in ('stdout', 'source', 'report', 'mappings')}
+    def intern(name, value):
+        if value not in pools[name]:
+            pools[name].append(value)
+        return pools[name].index(value)
+    for row in result['commands']:
+        if 'stdout' in row:
+            row['stdout_receipt'] = intern('stdout', row.pop('stdout'))
+    for row in result.get('surface', []):
+        for name in ('source', 'report', 'mappings'):
+            row[name + '_receipt'] = intern(name, row.pop(name))
+    assert expand(result) == data
+    return result
 
 
 def validate(data):
+    data = expand(data)
     assert data['status'] == 'passed' and data['source_dirty'] is False
-    assert data['route'] == 'ordinary-explicit-reader-policy-controls-v1'
+    assert data['route'] in ('ordinary-explicit-reader-policy-controls-v1', 'internal-retained-reader-loop-scope-v1')
+    internal = data['route'] == 'internal-retained-reader-loop-scope-v1'
     for name in ('source_revision', 'core_tools_built_from'):
         assert re.fullmatch('[0-9a-f]{40}', data[name])
     suite = data.get('source_suite', 'baseline')
     freezes = dict(reader='bc8d751', scalar_policies='170ad41e', explicit_sources='a03c7cd6')
     if suite != 'baseline':
-        assert suite == 'malformed-cleanup'
-        freezes['malformed_cleanup'] = '6f107211'
+        assert suite in ('malformed-cleanup', 'wrong-break')
+        if suite == 'malformed-cleanup':
+            freezes['malformed_cleanup'] = '6f107211'
     assert data['oracle_freezes'] == freezes
     commands = {c['label']: c for c in data['commands']}
     assert len(commands) == len(data['commands'])
@@ -29,7 +73,7 @@ def validate(data):
     assert {k for k in commands if k.startswith('normal-closed-')} == {
         'normal-closed-keep', 'normal-closed-replace'}
     cases = {policy: {c['id']: c for c in rows} for policy, rows in corpus(suite).items()}
-    seen = set()
+    seen, emitted = set(), set()
     for row in data['runs']:
         receiver, policy, strategy, name = (row[k] for k in ('receiver', 'policy', 'strategy', 'case'))
         assert strategy in ('inline', 'shared')
@@ -58,8 +102,17 @@ def validate(data):
             wanted = case['expected']
         assert row['observed'] == actual == wanted
         emission = commands[label + '-emit']['argv']
-        assert emission[:3] == ['$VIVE_ROOT/surface/vive', 'emit-core-export',
-            '$VIVE_ROOT/surface/tests/resources/failure-scope/loops/manual-' + policy + '.vive']
+        if internal:
+            assert emission[1:3] == ['$VIVE_ROOT/surface/tests/resources/failure-scope/loops/emit.py',
+                                    '$RUNS/marked-' + policy + '.surface.vive']
+            declaration = commands[label + '-declarations']
+            assert declaration['argv'] == ['$VIVE_ROOT/core/.lake/build/bin/declarations',
+                                          emission[emission.index('--provider')+1]]
+            interface = json.loads(declaration['stdout'])
+            assert {p['name'] for p in interface['procedures']} >= {'open_reader', 'read_reader', 'close_reader'}
+        else:
+            assert emission[:3] == ['$VIVE_ROOT/surface/vive', 'emit-core-export',
+                '$VIVE_ROOT/surface/tests/resources/failure-scope/loops/manual-' + policy + '.vive']
         assert emission[emission.index('--calls')+1] == strategy
         assert emission[emission.index('--entry')+1] == case['entry']
         assert commands[label + '-check']['argv'] == [
@@ -67,6 +120,7 @@ def validate(data):
         key = (receiver, policy, strategy, mode, name)
         assert key not in seen
         seen.add(key)
+        emitted.add(label)
     wanted = {(receiver, policy, strategy, mode, name) for policy, rows in cases.items()
         for strategy in ('inline', 'shared') for name in rows
         for receiver, modes in [('reference', ['reference']), ('native', MODES)] for mode in modes}
@@ -75,12 +129,98 @@ def validate(data):
     assert data['reference_observations'] == total and data['native_observations'] == total * 3
     controls = set()
     for row in data['controls']:
-        assert row['id'] == 'opposite-policy' and row['admitted'] and row['detected']
+        assert row['admitted'] and row['detected']
         strategy, mode = row['strategy'], row['mode']
+        if suite == 'wrong-break':
+            assert internal and row['id'] == 'include-value-after-break'
+            policy = row['policy']
+            case = cases[policy]['break-preserves-reader']
+            assert row['intended'] == case['intended']
+            assert row['observed'] == case['expected']
+            assert row['intended']['value'] == 2 and row['observed']['value'] == 5
+            key = (strategy, mode, policy)
+            assert key not in controls
+            controls.add(key)
+            continue
+        assert row['id'] == 'opposite-policy'
         for policy in ('keep', 'replace'):
             actual = json.loads(commands[policy + '-' + strategy + '-' + mode + '-read-and-close-errors']['stdout'])
             assert row[policy] == actual == cases[policy]['read-and-close-errors']['expected']
         key = (strategy, mode)
         assert key not in controls
         controls.add(key)
-    assert controls == ({(s, m) for s in ('inline', 'shared') for m in MODES} if suite == 'baseline' else set())
+    wanted_controls = ({(s, m) for s in ('inline', 'shared') for m in MODES} if suite == 'baseline'
+        else {(s, m, p) for s in ('inline', 'shared') for m in MODES for p in cases} if suite == 'wrong-break' else set())
+    assert controls == wanted_controls
+    if internal:
+        captured = set()
+        for row in data['surface']:
+            label = row['label']
+            assert label not in captured
+            captured.add(label)
+            policy = label.split('-', 1)[0]
+            source = scope_source(policy, suite)
+            assert row['source'] == source
+            assert row['path'] == '$RUNS/marked-' + policy + '.surface.vive'
+            reply = json.loads(commands[label + '-emit']['stdout'])
+            emission = commands[label + '-emit']['argv']
+            assert row['strategy'] == emission[emission.index('--calls')+1]
+            assert row['entry'] == emission[emission.index('--entry')+1]
+            for field in ('status', 'source', 'report', 'mappings'):
+                assert row[field] == reply[field]
+            assert row['status'] == 'experimental-loop-emission'
+            report = row['report']
+            assert report['experimental'] is True and report['public_admission'] is False
+            assert report['ordinary_custody_rechecked'] is True and report['loop_scope'] is True
+            assert report['marked_owners'] == 2 and report['failure_sites'] >= 1
+            assert 0 < report['expanded_syntax_nodes'] <= 8192
+            assert row['mappings']
+            lines = source.splitlines()
+            for mapping in row['mappings']:
+                assert mapping['source'] == 'marked-' + policy + '.surface.vive'
+                assert 0 < mapping['line'] <= len(lines)
+                assert 0 < mapping['column'] <= len(lines[mapping['line']-1])
+        assert captured == emitted
+
+
+def validate_reconciliation(data):
+    assert data['status'] == 'passed' and data['source_dirty'] is False
+    assert data['route'] == 'loop-core-reconciliation-v1'
+    for key in ('source_revision', 'core_tools_built_from'):
+        assert re.fullmatch('[0-9a-f]{40}', data[key])
+    directory = Path(__file__).resolve().parents[5] / 'docs/research/results/module-failure-loops'
+    commands = {row['label']: row for row in data['commands']}
+    assert len(commands) == len(data['commands'])
+    wanted, priors = set(), []
+    counts = dict(admissions=0, declaration_snapshots=0, exact_c=0)
+    for kind, filename in [('baseline', 'internal-scope'), ('malformed', 'internal-malformed'), ('mutation', 'wrong-break')]:
+        old = expand(json.loads((directory / (filename + '.json')).read_text()))
+        validate(old)
+        priors.append(dict(kind=kind, source=old['source_revision'], core_tools=old['core_tools_built_from']))
+        for prior in old['commands']:
+            argv = prior['argv']
+            if argv[:2] == ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check']:
+                category = 'admissions'
+            elif argv[0] == '$VIVE_ROOT/core/.lake/build/bin/declarations':
+                category = 'declaration_snapshots'
+            elif argv[0] == '$VIVE_ROOT/core/.lake/build/bin/nativeC':
+                category = 'exact_c'
+            else:
+                continue
+            label = kind + '-' + prior['label']
+            wanted.add(label)
+            current = commands[label]
+            assert current['exit_code'] == 0 and not current['stderr'] and 'outcome' not in current
+            placeholder = '$' + kind.upper() + '_RUNS'
+            assert current['argv'] == [value.replace('$RUNS', placeholder) for value in argv]
+            if category == 'declaration_snapshots':
+                index = current['stdout_receipt']
+                assert type(index) is int and 0 <= index < len(data['stdout_pool'])
+                assert json.loads(data['stdout_pool'][index]) == json.loads(prior['stdout'].replace('$RUNS', placeholder))
+            elif category == 'exact_c':
+                assert current['stdout_bytes'] == prior['stdout_bytes']
+            counts[category] += 1
+    assert data['prior'] == priors
+    assert set(commands) == wanted
+    assert counts == dict(admissions=116, declaration_snapshots=116, exact_c=16)
+    assert all(data[key] == value for key, value in counts.items())

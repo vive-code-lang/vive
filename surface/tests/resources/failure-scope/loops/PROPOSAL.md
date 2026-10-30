@@ -1,8 +1,9 @@
 # Failure cleanup across a custody-preserving loop
 
-**Prospective experiment.** The normal module admission candidate still rejects
-loops in marked functions. Finish that paired release first; this proposal does
-not change its source, specification, default gate or qualified observations.
+**Qualified internal experiment; normal admission unchanged.** Paired contract78 admits
+private-module failure scopes and still rejects marked loops. The internal
+standalone `probe(..., experimental_loops=True)` composes existing scope
+expansion with ordinary loop custody checking; no CLI/module gate changes.
 
 The existing [retained-reader loop corpus](../../loops/README.md) already admits
 ordinary loops whose continuing edges preserve the same live owner bindings.
@@ -63,6 +64,20 @@ ordinary typing/custody again. Preserve per-iteration scalar lifetimes, each
 branch's original owner stack, evaluation order and zero-iteration trap cleanup.
 Do not derive expectations from emitted code or change an oracle to fit it.
 
+The first implementation allows one marked acquisition per loop-bearing
+function, outside loops. The qualified client acquires before entering its loop.
+Markers inside loops remain refused. Both parsed
+planning and complete ordinary rechecking use the existing custody walk; no
+planning callback survives in the result. Public resources and imports are
+outside this standalone probe. This deliberately narrow experiment leaves the
+existing two-owner non-loop profile and all module admission unchanged.
+
+Review conclusion for paired contract78: Surface S-OWNER-012 continues to
+exclude marked loops in normal loading, and Core's existing calls/control flow
+carry the experimental emission without new instructions or ABI changes. No
+normative spec/manifest/source-lock change is justified by this internal probe;
+public promotion still requires the paired review and execution gates below.
+
 Both paired specifications and VC-003/004/011/015/018/019 need review before
 public admission. Existing Core calls/control flow should suffice; an apparent
 need to erase a duty is a rejected design, not a backend shortcut. Measure
@@ -97,4 +112,60 @@ The explicit sources also pass these holdouts: receiver `05acd334`, unchanged
 Core tools `941e81a7`, **16 Reference / 48 native observations**. The separate
 [complete receipts](../../../../../docs/research/results/module-failure-loops/malformed-controls.json)
 preserve all four traps for both policies/emitters and all native modes. These
-results still exercise explicit cleanup; failure-scope loops remain unimplemented.
+results exercise explicit cleanup before the expansion qualification below.
+
+## Internal expansion qualification
+
+Receiver and rebuilt Core tools `5a33470d` pass the same **80 Reference / 240
+native observations** for the new scope expansion. The later malformed-error
+suite independently adds **16 / 48**. Both policies, both emitters and all native
+O0/O2/fatal sanitizer modes preserve the original literal values, error zero,
+events, exact finalization and untouched trap outputs. Two actual normal commands
+in each suite still reject the marked-loop sources.
+
+| Record | What actually ran |
+| --- | --- |
+| [Original histories](../../../../../docs/research/results/module-failure-loops/internal-scope.json) | Separate experimental source process, actual Core declarations/checker/export, scripted Reference and physical files |
+| [Malformed errors](../../../../../docs/research/results/module-failure-loops/internal-malformed.json) | Invalid error 64 still traps under both policies, including when `keep` would discard an ordinary cleanup error |
+
+The records intern repeated declaration replies, captured source, maps and
+metadata losslessly. Expanding them reconstructs every command and observation:
+3,565,288 → 627,215 bytes and 896,731 → 250,875 bytes. Missing source, ordinary
+rechecking, required queries, runtime observations, source maps, fatal sanitizers
+or default-gate refusals fail evidence validation. This is record compaction,
+not a compiler or deployment-size result.
+
+The first preflight refused the old `941e81a7` Core-tree pin after the paired
+spec files changed; no program execution was counted. Core tools were rebuilt
+at `5a33470d` before these fresh qualified runs. Historical explicit controls
+keep their own pins. All 829 existing units pass at the implementation step;
+the new receipts have separate corruption/roundtrip checks. General imports,
+two marked owners across a loop, native faults and async cleanup remain excluded.
+
+At `d037196f`, the older admitted wrong-break edit is applied to this new source.
+It passes actual Core admission and produces 5 rather than the independently
+intended 2 in **4 Reference / 12 native observations**. Both policies and
+emitters retain exactly the intended read/close events, one finalization and no
+live handle. The [separate mutation record](../../../../../docs/research/results/module-failure-loops/wrong-break.json)
+therefore detects a value error that type/cleanup checks alone cannot reject.
+These are deliberately wrong-program observations, not additional correct-client
+cases. Existing native faults, async, token and public-admission limits remain.
+
+## Reconciliation after Core disposal proofs
+
+Core integration `0213c9b9` is preserved at `949d8d96`, including the generic
+disposal proofs and reviewed 643-source lock at `70e77192`. Surface/compiler/tool
+sources are unchanged. Rebuilt Core tools at that merge and receiver `e837ac2d`
+pass **116 actual admissions, 116 identical declaration snapshots and 16
+byte-identical retained C exports**. The [separate receipt](../../../../../docs/research/results/module-failure-loops/core-reconciliation.json)
+joins every original command and source pin. It does not reexecute the original
+runtime observations or replace Core's independent proof audit. All 833 units
+pass, and paired contract78 remains unchanged with 643 reviewed sources.
+
+The later foreign-slot/parameter split and signed-field update through `dadec057`
+are preserved at `06c87849`, with 645 reviewed sources at `1469b92c`. Rebuilt
+tools at that merge repeat all **116 admissions / 116 identical declaration
+snapshots / 16 exact C exports**; the [new receipt](../../../../../docs/research/results/module-failure-loops/foreign-reconciliation.json)
+keeps this source distinct from the earlier proof merge and runtime runs.
+Latest focused evidence checks pass all seven groups; the last full suite has
+833 passing units. Normal marked loops and paired contract78 remain unchanged.

@@ -1,0 +1,2709 @@
+{
+  "status": "passed",
+  "source_revision": "06c878496c1b4e92fa44fd3a53ba592c5838ce80",
+  "core_tools_built_from": "06c878496c1b4e92fa44fd3a53ba592c5838ce80",
+  "source_dirty": false,
+  "route": "loop-core-reconciliation-v1",
+  "prior": [
+    {
+      "kind": "baseline",
+      "source": "5a33470dcaf755634e13533773a1a90b8f4e90ca",
+      "core_tools": "5a33470dcaf755634e13533773a1a90b8f4e90ca"
+    },
+    {
+      "kind": "malformed",
+      "source": "5a33470dcaf755634e13533773a1a90b8f4e90ca",
+      "core_tools": "5a33470dcaf755634e13533773a1a90b8f4e90ca"
+    },
+    {
+      "kind": "mutation",
+      "source": "d037196f14db08dd023be2c68c14dc8dbdb4d759",
+      "core_tools": "5a33470dcaf755634e13533773a1a90b8f4e90ca"
+    }
+  ],
+  "commands": [
+    {
+      "label": "baseline-keep-inline-zero-iterations-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-zero-iterations/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-zero-iterations-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-zero-iterations/keep-inline-zero-iterations.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-three-reads-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-three-reads/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-three-reads-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-three-reads/keep-inline-three-reads.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-continue-preserves-reader-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-continue-preserves-reader/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-continue-preserves-reader-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-continue-preserves-reader/keep-inline-continue-preserves-reader.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-break-preserves-reader-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-break-preserves-reader/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-break-preserves-reader-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-break-preserves-reader/keep-inline-break-preserves-reader.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-helper-early-return-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-helper-early-return/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-helper-early-return-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-helper-early-return/keep-inline-helper-early-return.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-eof-zero-after-one-read-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-eof-zero-after-one-read/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-eof-zero-after-one-read-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-eof-zero-after-one-read/keep-inline-eof-zero-after-one-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-read-error-zero-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-read-error-zero/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-read-error-zero-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-read-error-zero/keep-inline-read-error-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-read-and-close-errors-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-read-and-close-errors/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-read-and-close-errors-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-read-and-close-errors/keep-inline-read-and-close-errors.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-close-error-zero-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-close-error-zero/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-close-error-zero-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-close-error-zero/keep-inline-close-error-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-body-trap-third-read-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-body-trap-third-read/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-body-trap-third-read-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-body-trap-third-read/keep-inline-body-trap-third-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-condition-trap-before-read-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-condition-trap-before-read/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-condition-trap-before-read-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-condition-trap-before-read/keep-inline-condition-trap-before-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-zero-iterations-short-circuit-condition-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-zero-iterations-short-circuit-condition/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-zero-iterations-short-circuit-condition-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-zero-iterations-short-circuit-condition/keep-inline-zero-iterations-short-circuit-condition.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-checked-condition-and-body-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-checked-condition-and-body/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-checked-condition-and-body-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-checked-condition-and-body/keep-inline-checked-condition-and-body.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-invalid-read-payload-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-invalid-read-payload/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-invalid-read-payload-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-invalid-read-payload/keep-inline-invalid-read-payload.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-trap-with-close-refusal-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-trap-with-close-refusal/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-trap-with-close-refusal-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-trap-with-close-refusal/keep-inline-trap-with-close-refusal.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-acquisition-error-zero-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-acquisition-error-zero/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-acquisition-error-zero-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-acquisition-error-zero/keep-inline-acquisition-error-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-caller-early-return-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-caller-early-return/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-caller-early-return-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-caller-early-return/keep-inline-caller-early-return.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-zero-exit-retains-trap-cleanup-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-zero-exit-retains-trap-cleanup/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-zero-exit-retains-trap-cleanup-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-zero-exit-retains-trap-cleanup/keep-inline-zero-exit-retains-trap-cleanup.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-zero-exit-normal-cleanup-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-zero-exit-normal-cleanup/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-zero-exit-normal-cleanup-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-zero-exit-normal-cleanup/keep-inline-zero-exit-normal-cleanup.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-zero-exit-cleanup-refuses-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-inline-zero-exit-cleanup-refuses/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-zero-exit-cleanup-refuses-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-inline-zero-exit-cleanup-refuses/keep-inline-zero-exit-cleanup-refuses.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/native/keep-inline-run/keep-inline-run.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/native/keep-inline-run/keep-inline-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15063
+    },
+    {
+      "label": "baseline-keep-inline-early-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-inline-early-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/native/keep-inline-early/keep-inline-early.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-inline-early-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/native/keep-inline-early/keep-inline-early.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6774
+    },
+    {
+      "label": "baseline-keep-shared-zero-iterations-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-zero-iterations/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-zero-iterations-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-zero-iterations/keep-shared-zero-iterations.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-three-reads-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-three-reads/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-three-reads-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-three-reads/keep-shared-three-reads.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-continue-preserves-reader-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-continue-preserves-reader/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-continue-preserves-reader-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-continue-preserves-reader/keep-shared-continue-preserves-reader.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-break-preserves-reader-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-break-preserves-reader/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-break-preserves-reader-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-break-preserves-reader/keep-shared-break-preserves-reader.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-helper-early-return-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-helper-early-return/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-helper-early-return-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-helper-early-return/keep-shared-helper-early-return.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-eof-zero-after-one-read-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-eof-zero-after-one-read/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-eof-zero-after-one-read-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-eof-zero-after-one-read/keep-shared-eof-zero-after-one-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-read-error-zero-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-read-error-zero/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-read-error-zero-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-read-error-zero/keep-shared-read-error-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-read-and-close-errors-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-read-and-close-errors/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-read-and-close-errors-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-read-and-close-errors/keep-shared-read-and-close-errors.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-close-error-zero-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-close-error-zero/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-close-error-zero-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-close-error-zero/keep-shared-close-error-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-body-trap-third-read-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-body-trap-third-read/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-body-trap-third-read-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-body-trap-third-read/keep-shared-body-trap-third-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-condition-trap-before-read-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-condition-trap-before-read/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-condition-trap-before-read-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-condition-trap-before-read/keep-shared-condition-trap-before-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-zero-iterations-short-circuit-condition-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-zero-iterations-short-circuit-condition/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-zero-iterations-short-circuit-condition-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-zero-iterations-short-circuit-condition/keep-shared-zero-iterations-short-circuit-condition.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-checked-condition-and-body-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-checked-condition-and-body/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-checked-condition-and-body-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-checked-condition-and-body/keep-shared-checked-condition-and-body.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-invalid-read-payload-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-invalid-read-payload/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-invalid-read-payload-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-invalid-read-payload/keep-shared-invalid-read-payload.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-trap-with-close-refusal-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-trap-with-close-refusal/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-trap-with-close-refusal-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-trap-with-close-refusal/keep-shared-trap-with-close-refusal.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-acquisition-error-zero-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-acquisition-error-zero/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-acquisition-error-zero-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-acquisition-error-zero/keep-shared-acquisition-error-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-caller-early-return-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-caller-early-return/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-caller-early-return-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-caller-early-return/keep-shared-caller-early-return.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-zero-exit-retains-trap-cleanup-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-zero-exit-retains-trap-cleanup/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-zero-exit-retains-trap-cleanup-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-zero-exit-retains-trap-cleanup/keep-shared-zero-exit-retains-trap-cleanup.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-zero-exit-normal-cleanup-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-zero-exit-normal-cleanup/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-zero-exit-normal-cleanup-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-zero-exit-normal-cleanup/keep-shared-zero-exit-normal-cleanup.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-zero-exit-cleanup-refuses-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/keep-shared-zero-exit-cleanup-refuses/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-zero-exit-cleanup-refuses-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/keep-shared-zero-exit-cleanup-refuses/keep-shared-zero-exit-cleanup-refuses.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/native/keep-shared-run/keep-shared-run.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/native/keep-shared-run/keep-shared-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15244
+    },
+    {
+      "label": "baseline-keep-shared-early-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-keep-shared-early-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/native/keep-shared-early/keep-shared-early.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-keep-shared-early-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/native/keep-shared-early/keep-shared-early.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6774
+    },
+    {
+      "label": "baseline-replace-inline-zero-iterations-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-zero-iterations/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-zero-iterations-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-zero-iterations/replace-inline-zero-iterations.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-three-reads-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-three-reads/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-three-reads-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-three-reads/replace-inline-three-reads.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-continue-preserves-reader-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-continue-preserves-reader/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-continue-preserves-reader-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-continue-preserves-reader/replace-inline-continue-preserves-reader.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-break-preserves-reader-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-break-preserves-reader/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-break-preserves-reader-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-break-preserves-reader/replace-inline-break-preserves-reader.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-helper-early-return-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-helper-early-return/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-helper-early-return-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-helper-early-return/replace-inline-helper-early-return.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-eof-zero-after-one-read-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-eof-zero-after-one-read/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-eof-zero-after-one-read-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-eof-zero-after-one-read/replace-inline-eof-zero-after-one-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-read-error-zero-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-read-error-zero/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-read-error-zero-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-read-error-zero/replace-inline-read-error-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-read-and-close-errors-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-read-and-close-errors/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-read-and-close-errors-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-read-and-close-errors/replace-inline-read-and-close-errors.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-close-error-zero-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-close-error-zero/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-close-error-zero-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-close-error-zero/replace-inline-close-error-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-body-trap-third-read-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-body-trap-third-read/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-body-trap-third-read-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-body-trap-third-read/replace-inline-body-trap-third-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-condition-trap-before-read-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-condition-trap-before-read/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-condition-trap-before-read-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-condition-trap-before-read/replace-inline-condition-trap-before-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-zero-iterations-short-circuit-condition-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-zero-iterations-short-circuit-condition/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-zero-iterations-short-circuit-condition-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-zero-iterations-short-circuit-condition/replace-inline-zero-iterations-short-circuit-condition.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-checked-condition-and-body-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-checked-condition-and-body/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-checked-condition-and-body-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-checked-condition-and-body/replace-inline-checked-condition-and-body.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-invalid-read-payload-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-invalid-read-payload/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-invalid-read-payload-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-invalid-read-payload/replace-inline-invalid-read-payload.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-trap-with-close-refusal-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-trap-with-close-refusal/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-trap-with-close-refusal-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-trap-with-close-refusal/replace-inline-trap-with-close-refusal.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-acquisition-error-zero-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-acquisition-error-zero/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-acquisition-error-zero-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-acquisition-error-zero/replace-inline-acquisition-error-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-caller-early-return-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-caller-early-return/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-caller-early-return-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-caller-early-return/replace-inline-caller-early-return.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-zero-exit-retains-trap-cleanup-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-zero-exit-retains-trap-cleanup/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-zero-exit-retains-trap-cleanup-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-zero-exit-retains-trap-cleanup/replace-inline-zero-exit-retains-trap-cleanup.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-zero-exit-normal-cleanup-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-zero-exit-normal-cleanup/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-zero-exit-normal-cleanup-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-zero-exit-normal-cleanup/replace-inline-zero-exit-normal-cleanup.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-zero-exit-cleanup-refuses-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-inline-zero-exit-cleanup-refuses/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-zero-exit-cleanup-refuses-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-inline-zero-exit-cleanup-refuses/replace-inline-zero-exit-cleanup-refuses.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/native/replace-inline-run/replace-inline-run.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/native/replace-inline-run/replace-inline-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15144
+    },
+    {
+      "label": "baseline-replace-inline-early-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-inline-early-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/native/replace-inline-early/replace-inline-early.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-inline-early-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/native/replace-inline-early/replace-inline-early.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6774
+    },
+    {
+      "label": "baseline-replace-shared-zero-iterations-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-zero-iterations/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-zero-iterations-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-zero-iterations/replace-shared-zero-iterations.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-three-reads-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-three-reads/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-three-reads-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-three-reads/replace-shared-three-reads.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-continue-preserves-reader-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-continue-preserves-reader/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-continue-preserves-reader-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-continue-preserves-reader/replace-shared-continue-preserves-reader.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-break-preserves-reader-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-break-preserves-reader/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-break-preserves-reader-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-break-preserves-reader/replace-shared-break-preserves-reader.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-helper-early-return-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-helper-early-return/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-helper-early-return-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-helper-early-return/replace-shared-helper-early-return.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-eof-zero-after-one-read-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-eof-zero-after-one-read/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-eof-zero-after-one-read-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-eof-zero-after-one-read/replace-shared-eof-zero-after-one-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-read-error-zero-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-read-error-zero/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-read-error-zero-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-read-error-zero/replace-shared-read-error-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-read-and-close-errors-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-read-and-close-errors/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-read-and-close-errors-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-read-and-close-errors/replace-shared-read-and-close-errors.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-close-error-zero-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-close-error-zero/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-close-error-zero-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-close-error-zero/replace-shared-close-error-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-body-trap-third-read-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-body-trap-third-read/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-body-trap-third-read-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-body-trap-third-read/replace-shared-body-trap-third-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-condition-trap-before-read-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-condition-trap-before-read/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-condition-trap-before-read-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-condition-trap-before-read/replace-shared-condition-trap-before-read.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-zero-iterations-short-circuit-condition-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-zero-iterations-short-circuit-condition/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-zero-iterations-short-circuit-condition-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-zero-iterations-short-circuit-condition/replace-shared-zero-iterations-short-circuit-condition.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-checked-condition-and-body-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-checked-condition-and-body/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-checked-condition-and-body-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-checked-condition-and-body/replace-shared-checked-condition-and-body.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-invalid-read-payload-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-invalid-read-payload/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-invalid-read-payload-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-invalid-read-payload/replace-shared-invalid-read-payload.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-trap-with-close-refusal-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-trap-with-close-refusal/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-trap-with-close-refusal-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-trap-with-close-refusal/replace-shared-trap-with-close-refusal.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-acquisition-error-zero-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-acquisition-error-zero/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-acquisition-error-zero-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-acquisition-error-zero/replace-shared-acquisition-error-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-caller-early-return-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-caller-early-return/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-caller-early-return-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-caller-early-return/replace-shared-caller-early-return.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-zero-exit-retains-trap-cleanup-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-zero-exit-retains-trap-cleanup/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-zero-exit-retains-trap-cleanup-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-zero-exit-retains-trap-cleanup/replace-shared-zero-exit-retains-trap-cleanup.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-zero-exit-normal-cleanup-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-zero-exit-normal-cleanup/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-zero-exit-normal-cleanup-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-zero-exit-normal-cleanup/replace-shared-zero-exit-normal-cleanup.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-zero-exit-cleanup-refuses-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$BASELINE_RUNS/reference/replace-shared-zero-exit-cleanup-refuses/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-zero-exit-cleanup-refuses-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/reference/replace-shared-zero-exit-cleanup-refuses/replace-shared-zero-exit-cleanup-refuses.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/native/replace-shared-run/replace-shared-run.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/native/replace-shared-run/replace-shared-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15325
+    },
+    {
+      "label": "baseline-replace-shared-early-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "baseline-replace-shared-early-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/native/replace-shared-early/replace-shared-early.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "baseline-replace-shared-early-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/native/replace-shared-early/replace-shared-early.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6774
+    },
+    {
+      "label": "malformed-keep-inline-ignored-cleanup-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/keep-inline-ignored-cleanup-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-keep-inline-ignored-cleanup-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/keep-inline-ignored-cleanup-error-64/keep-inline-ignored-cleanup-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-keep-inline-zero-iteration-cleanup-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/keep-inline-zero-iteration-cleanup-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-keep-inline-zero-iteration-cleanup-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/keep-inline-zero-iteration-cleanup-error-64/keep-inline-zero-iteration-cleanup-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-keep-inline-body-trap-and-cleanup-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/keep-inline-body-trap-and-cleanup-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-keep-inline-body-trap-and-cleanup-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/keep-inline-body-trap-and-cleanup-error-64/keep-inline-body-trap-and-cleanup-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-keep-inline-acquisition-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/keep-inline-acquisition-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-keep-inline-acquisition-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/keep-inline-acquisition-error-64/keep-inline-acquisition-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-keep-inline-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-keep-inline-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/native/keep-inline-run/keep-inline-run.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-keep-inline-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MALFORMED_RUNS/native/keep-inline-run/keep-inline-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15063
+    },
+    {
+      "label": "malformed-keep-shared-ignored-cleanup-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/keep-shared-ignored-cleanup-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-keep-shared-ignored-cleanup-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/keep-shared-ignored-cleanup-error-64/keep-shared-ignored-cleanup-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-keep-shared-zero-iteration-cleanup-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/keep-shared-zero-iteration-cleanup-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-keep-shared-zero-iteration-cleanup-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/keep-shared-zero-iteration-cleanup-error-64/keep-shared-zero-iteration-cleanup-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-keep-shared-body-trap-and-cleanup-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/keep-shared-body-trap-and-cleanup-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-keep-shared-body-trap-and-cleanup-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/keep-shared-body-trap-and-cleanup-error-64/keep-shared-body-trap-and-cleanup-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-keep-shared-acquisition-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/keep-shared-acquisition-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-keep-shared-acquisition-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/keep-shared-acquisition-error-64/keep-shared-acquisition-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-keep-shared-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-keep-shared-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/native/keep-shared-run/keep-shared-run.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-keep-shared-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MALFORMED_RUNS/native/keep-shared-run/keep-shared-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15244
+    },
+    {
+      "label": "malformed-replace-inline-ignored-cleanup-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/replace-inline-ignored-cleanup-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-replace-inline-ignored-cleanup-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/replace-inline-ignored-cleanup-error-64/replace-inline-ignored-cleanup-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-replace-inline-zero-iteration-cleanup-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/replace-inline-zero-iteration-cleanup-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-replace-inline-zero-iteration-cleanup-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/replace-inline-zero-iteration-cleanup-error-64/replace-inline-zero-iteration-cleanup-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-replace-inline-body-trap-and-cleanup-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/replace-inline-body-trap-and-cleanup-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-replace-inline-body-trap-and-cleanup-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/replace-inline-body-trap-and-cleanup-error-64/replace-inline-body-trap-and-cleanup-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-replace-inline-acquisition-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/replace-inline-acquisition-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-replace-inline-acquisition-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/replace-inline-acquisition-error-64/replace-inline-acquisition-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-replace-inline-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-replace-inline-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/native/replace-inline-run/replace-inline-run.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-replace-inline-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MALFORMED_RUNS/native/replace-inline-run/replace-inline-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15144
+    },
+    {
+      "label": "malformed-replace-shared-ignored-cleanup-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/replace-shared-ignored-cleanup-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-replace-shared-ignored-cleanup-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/replace-shared-ignored-cleanup-error-64/replace-shared-ignored-cleanup-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-replace-shared-zero-iteration-cleanup-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/replace-shared-zero-iteration-cleanup-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-replace-shared-zero-iteration-cleanup-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/replace-shared-zero-iteration-cleanup-error-64/replace-shared-zero-iteration-cleanup-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-replace-shared-body-trap-and-cleanup-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/replace-shared-body-trap-and-cleanup-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-replace-shared-body-trap-and-cleanup-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/replace-shared-body-trap-and-cleanup-error-64/replace-shared-body-trap-and-cleanup-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-replace-shared-acquisition-error-64-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MALFORMED_RUNS/reference/replace-shared-acquisition-error-64/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-replace-shared-acquisition-error-64-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/reference/replace-shared-acquisition-error-64/replace-shared-acquisition-error-64.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-replace-shared-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "malformed-replace-shared-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MALFORMED_RUNS/native/replace-shared-run/replace-shared-run.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "malformed-replace-shared-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MALFORMED_RUNS/native/replace-shared-run/replace-shared-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15325
+    },
+    {
+      "label": "mutation-keep-inline-break-preserves-reader-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MUTATION_RUNS/reference/keep-inline-break-preserves-reader/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "mutation-keep-inline-break-preserves-reader-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATION_RUNS/reference/keep-inline-break-preserves-reader/keep-inline-break-preserves-reader.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "mutation-keep-inline-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "mutation-keep-inline-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATION_RUNS/native/keep-inline-run/keep-inline-run.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "mutation-keep-inline-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATION_RUNS/native/keep-inline-run/keep-inline-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15438
+    },
+    {
+      "label": "mutation-keep-shared-break-preserves-reader-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MUTATION_RUNS/reference/keep-shared-break-preserves-reader/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "mutation-keep-shared-break-preserves-reader-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATION_RUNS/reference/keep-shared-break-preserves-reader/keep-shared-break-preserves-reader.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "mutation-keep-shared-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "mutation-keep-shared-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATION_RUNS/native/keep-shared-run/keep-shared-run.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "mutation-keep-shared-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATION_RUNS/native/keep-shared-run/keep-shared-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15619
+    },
+    {
+      "label": "mutation-replace-inline-break-preserves-reader-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MUTATION_RUNS/reference/replace-inline-break-preserves-reader/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "mutation-replace-inline-break-preserves-reader-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATION_RUNS/reference/replace-inline-break-preserves-reader/replace-inline-break-preserves-reader.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "mutation-replace-inline-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "mutation-replace-inline-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATION_RUNS/native/replace-inline-run/replace-inline-run.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "mutation-replace-inline-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATION_RUNS/native/replace-inline-run/replace-inline-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15519
+    },
+    {
+      "label": "mutation-replace-shared-break-preserves-reader-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$MUTATION_RUNS/reference/replace-shared-break-preserves-reader/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "mutation-replace-shared-break-preserves-reader-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATION_RUNS/reference/replace-shared-break-preserves-reader/replace-shared-break-preserves-reader.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "mutation-replace-shared-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "mutation-replace-shared-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATION_RUNS/native/replace-shared-run/replace-shared-run.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27
+    },
+    {
+      "label": "mutation-replace-shared-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATION_RUNS/native/replace-shared-run/replace-shared-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15700
+    }
+  ],
+  "stdout_pool": [
+    "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"open_reader\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Reader\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"resource\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"read_reader\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Reader\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"resource\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_reader\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Reader\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"resource\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"Reader\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n"
+  ],
+  "admissions": 116,
+  "exact_c": 16,
+  "declaration_snapshots": 116,
+  "scope": "Fresh Core admission, unchanged declaration snapshots and byte-identical retained C after reviewed disposal proof/factoring. No runtime reexecution; original native/Reference results keep their own source pins."
+}
