@@ -16,6 +16,10 @@ source lock and all 409 entries remain unchanged, including nested child views,
 Native.Operands and cached-key notes. Historical experiment/internal-loader
 records retain their actual source pins; normal CLI qualification is separate.
 
+### Core occupied sparse rotation
+
+Core can rotate adjacent occupied runs on exclusive sparse storage. The deque library uses this operation to make its physical storage contiguous in place. The Surface grammar and its implemented lowering have no new operation in this revision. Existing programs need no migration. [Core operation](../../core/spec/SPEC.md#typed-records-and-storage) · [Deque qualification](../../core/bench/deque-contiguous/README.md)
+
 ## 0.1-draft.69 - contract revision 71
 
 Core storage can split a checked mutable child again with the existing `split.call` form. Both descendants stay within the parent. A cut outside the parent refuses before callback entry. A live shared view still prevents a mutable call on the same backing. Surface scalar-0 retains its current grammar. [Core rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Owning endpoint examples](../../core/bench/typed-slice-loans/lexical/end_exchanges.vive)

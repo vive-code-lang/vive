@@ -1012,6 +1012,9 @@
       "path": "core/Vive/Values/Check/Effects.lean"
     },
     {
+      "path": "core/Vive/Values/Check/SparseOps.lean"
+    },
+    {
       "path": "core/Vive/Values/Native/Instructions.lean"
     },
     {

@@ -482,8 +482,6 @@ refused:
   return err
 end
 
-# Two contiguous runs cover the logical ring. Their positions are tied to
-# this deque, so it cannot be changed while either run or an element is live.
 # Preserve logical order and capacity. Afterwards the first physical run
 # contains every resident and the second is empty.
 proc deque_make_contiguous<T> in deq:Deque<T> ok = err =
@@ -536,6 +534,8 @@ done:
   return ok
 end
 
+# Two contiguous runs cover the logical ring. Their positions are tied to
+# this deque, so it cannot be changed while either run or an element is live.
 private record DequeRun<T> anchored Deque<T> start:word length:word
 
 proc deque_runs<T> in deq:ref<Deque<T>> first?:DequeRun<T>@deq second?:DequeRun<T>@deq ok = first second err =
