@@ -138,3 +138,59 @@ declined:
 done:
   return ok
 end
+
+private proc prefix_worker in data:bytes pos:word endpos:word bound:word last:word reason?:word ok = reason err = reason
+loop:
+  lt pos endpos else done
+  bytes.load last data pos else short
+  eq last 255 -> advance ordinary
+ordinary:
+  eq last 13 -> carriage test
+test:
+  lt last bound else mismatch
+advance:
+  add pos pos 1
+  jump loop
+done:
+  set reason 0
+  return ok
+mismatch:
+  set reason 1
+  return err
+carriage:
+  set reason 3
+  return err
+short:
+  set reason 2
+  return err
+end
+
+proc byte_prefix in data:bytes start:word endpos:word bound:word cursor?:word octet?:word reason?:word ok = cursor octet reason err =
+  locals pos:word last:word code:word
+  set pos start
+  set last 999
+  call prefix_worker data pos endpos bound last code -> publish publish
+publish:
+  set cursor pos
+  set octet last
+  set reason code
+  return ok
+end
+
+# Finding key transfers control to a second comparison, including when that
+# comparison advances on the same byte. The false equality edge is the search.
+proc search_then_test in data:bytes start:word stop:word key:word cap:word result?:word ok = result err =
+  locals pos:word value:word
+  set pos start
+head: lt pos stop else done
+  bytes.load value data pos else short
+  eq value key -> compare advance
+compare: lt value cap -> advance hit
+advance: add pos pos 1
+  jump head
+hit: set result pos
+  return ok
+done: set result stop
+  return ok
+short: return err
+end
