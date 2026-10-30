@@ -47,11 +47,14 @@ new:
   set ordered 1
   jump record
 duplicate:
+  drop key
+  drop value
   set ordered 0
 record:
   bytes.store out offset inserted else held
   add offset offset 1
   bytes.store out offset ordered else held
+  drop inserted
   add offset offset 1
   add i i 1
   jump insert
@@ -71,7 +74,9 @@ lookup:
   drop value
   call tree_value sorted query value else held_query
   drop query
+  drop key
   bytes.write out offset u64le value else held_roots
+  drop value
   add offset offset 8
   add i i 1
   jump lookup
@@ -86,6 +91,8 @@ emit:
   bytes.store out offset raw else held
   add offset offset 1
   bytes.write out offset u64le value else held
+  drop key
+  drop value
   add offset offset 8
   jump next
 done:
