@@ -26,7 +26,9 @@ def main():
     parser.add_argument('--artifacts', required=True, type=Path)
     parser.add_argument('--rounds', default=11, type=int)
     parser.add_argument('--preflight-only', action='store_true')
-    parser.add_argument('--compare-rechecks', action='store_true')
+    comparison = parser.add_mutually_exclusive_group()
+    comparison.add_argument('--compare-rechecks', action='store_true')
+    comparison.add_argument('--compare-engines', action='store_true')
     args = parser.parse_args(); assert args.rounds == 11
     import tiktoken
     assert tiktoken.__version__ == '0.12.0'
@@ -46,6 +48,7 @@ def main():
         source_revision=git('rev-parse', 'HEAD'), core_tools_built_from=built,
         tokenizer='tiktoken '+tiktoken.__version__, cpu=cpu, rounds=args.rounds,
         ordering_seed=48107, tasks=tasks, compare_rechecks=args.compare_rechecks,
+        compare_engines=args.compare_engines,
         commands={}, payloads={}, output_sizes={},
         preflight=[], samples=[], summary={}, conditions=[
             'Warm dependencies; fresh Python editor/export processes; one allowed CPU.',
@@ -77,10 +80,14 @@ def main():
             ['clang-18', '-std=c11', '-O2', '-I', ROOT/'core/runtime', '-c', c, '-o', obj]]
         if task['trusted_foreign']:
             commands[3] += ['--trust-foreign-module', directory/'provider.vive']
-        for mode in (('checked', 'sources') if args.compare_rechecks else ('checked',)):
-            key = name+'-'+mode if args.compare_rechecks else name
-            selected = [commands[0]+[mode], *commands[1:]]
-            jobs[key] = name, mode, directory, selected
+        profiles = [('checked', engine) for engine in ('interpreted', 'compiled')] if args.compare_engines else [
+            (mode, 'interpreted') for mode in (('checked', 'sources') if args.compare_rechecks else ('checked',))]
+        for mode, engine in profiles:
+            suffix = engine if args.compare_engines else mode
+            key = name+'-'+suffix if args.compare_rechecks or args.compare_engines else name
+            selected = [commands[0]+[mode, engine],
+                        commands[1]+['--core-query', engine], *commands[2:]]
+            jobs[key] = name, mode, engine, directory, selected
             report['commands'][key] = [[norm(a) for a in cmd] for cmd in selected]
 
     def count_payload(data):
@@ -104,7 +111,7 @@ def main():
 
     baseline = {}
     def execute(name, round_index):
-        fixture, mode, directory, commands = jobs[name]; task = tasks[fixture]
+        fixture, mode, engine, directory, commands = jobs[name]; task = tasks[fixture]
         for source, destination in task['files'].items():
             shutil.copyfile(ROOT/task['directory']/source, directory/destination)
         row = dict(id=name, round=round_index, stages=[])
@@ -149,12 +156,14 @@ def main():
         report['tools'] = {name:subprocess.check_output(cmd, text=True).strip() for name, cmd in {
             'lake':[str(lake), '--version'], 'clang':['clang-18', '--version']}.items()}
         for name in jobs: execute(name, -1)
-        if args.compare_rechecks:
+        if args.compare_rechecks or args.compare_engines:
+            variants = ('interpreted', 'compiled') if args.compare_engines else ('checked', 'sources')
             for fixture in tasks:
-                left, right = [report['payloads'][fixture+'-'+m]['parts'] for m in ('checked', 'sources')]
+                left, right = [report['payloads'][fixture+'-'+m]['parts'] for m in variants]
                 for field in ('replies', 'surface_source', 'provider_source', 'foreign_test_adapter'):
                     assert left[field] == right[field], (fixture, field, 'recheck payload difference')
-            report['recheck_public_replies_and_context_equal'] = True
+            marker = 'query_engine' if args.compare_engines else 'recheck'
+            report[marker+'_public_replies_and_context_equal'] = True
         if args.preflight_only:
             report['status'] = 'preflight-passed'; save(); return
         rng = random.Random(48107)

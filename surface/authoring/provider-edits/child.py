@@ -20,7 +20,8 @@ def cpu():
 
 def main():
     name, directory = sys.argv[1:3]
-    recheck = sys.argv[3] if len(sys.argv) == 4 else 'checked'
+    recheck = sys.argv[3] if len(sys.argv) >= 4 else 'checked'
+    engine = sys.argv[4] if len(sys.argv) == 5 else 'interpreted'
     tasks = json.loads(Path(__file__).with_name('tasks.json').read_text())
     task = tasks[name]
     os.chdir(directory)
@@ -31,26 +32,30 @@ def main():
         def run(*args, **kwargs):
             started = time.perf_counter_ns(); used = cpu()
             result = capture(*args, **kwargs)
-            captures.append(dict(kind=kind, wall_ns=time.perf_counter_ns()-started, cpu_seconds=cpu()-used))
+            captures.append(dict(kind=kind, engine=kwargs.get('engine', 'interpreted'),
+                wall_ns=time.perf_counter_ns()-started, cpu_seconds=cpu()-used))
             snapshots.append(result)
             return result
         return run
 
     inspection_request = dict(operation='inspect', source='client.vive', entry=task['entry'],
-                              provider='provider.vive', recheck=recheck)
+                              provider='provider.vive', recheck=recheck, core_query=engine)
     started = time.perf_counter_ns(); used = cpu()
     with patch.object(provider_snapshot, 'capture', timed(provider_snapshot.capture, 'checked')), \
          patch.object(provider_snapshot, 'capture_sources', timed(provider_snapshot.capture_sources, 'sources')):
-        before = resource_edit.inspect(source, task['entry'], provider, recheck=recheck)
+        before = resource_edit.inspect(source, task['entry'], provider, recheck=recheck, core_query=engine)
         assert before['validation'] == 'surface-check-passed'
         assert before['body'].count(task['old']) == 1
         body = before['body'].replace(task['old'], task['new'])
         application_request = dict(operation='apply', source='client.vive', entry=task['entry'],
-                                   expected=before['revision'], body=body, provider='provider.vive', recheck=recheck)
-        reply = resource_edit.apply(source, task['entry'], before['revision'], body, provider, recheck=recheck)
+                                   expected=before['revision'], body=body, provider='provider.vive',
+                                   recheck=recheck, core_query=engine)
+        reply = resource_edit.apply(source, task['entry'], before['revision'], body, provider,
+                                    recheck=recheck, core_query=engine)
     elapsed, used = time.perf_counter_ns()-started, cpu()-used
     assert len(captures) == 4
     assert [c['kind'] for c in captures] == ['checked', recheck, 'checked', recheck]
+    assert all(c['engine'] == engine for c in captures)
     assert reply['status'] == 'applied' and reply['core_admission'] == 'not-run'
     assert source.read_text() == original.replace(before['body'], body, 1)
     assert all(s.revision == snapshots[0].revision for s in snapshots)
