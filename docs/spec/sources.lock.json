@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e98478b699b1514e399963b67f9c411de7d44f24",
+  "reviewed_commit": "70f3943863523da73b6797ca7c42ebd404004ce1",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1502,7 +1502,10 @@
     },
     {
       "path": "core/bench/utf8-mutate/matches-live-pattern.vive"
+    },
+    {
+      "path": "core/bench/concurrency/joined-scalar-views/vector.vive"
     }
   ],
-  "review_reason": "Reviewed the separate Check.Declarations module and unchanged instruction resolver on current joined word spans and literal match iterators. Declaration and slot checks keep their bodies and public names; Surface contracts and all 180 fixtures remain compatible. Original 503/8b0a qualification is retained."
+  "review_reason": "VC-005 and VC-008 cover joined shared references and slices of word, f32 and f64. The normal Vector example borrows a slice and one of its cells. The actual checker proof excludes backing reallocation, replacement and a copying into the backing buffer from a read-only slice while a loan is retained. The Surface connector and raw host interface keep their existing scope."
 }
