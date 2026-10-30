@@ -1,30 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# AVC and HEVC share the Annex B prefix and the 1- to 4-byte MP4 NAL length.
-import ../../../core/std/byte_io.vive
-
-private map byte_copy_bulk u8 u8 word_identity
-
-# Copy into the destination prefix. A short destination keeps every byte.
-proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
-  locals size:word value:word
-  bytes.len size src
-  eq size 8 -> word check_four
-check_four:
-  eq size 4 -> half bulk
-word:
-  bytes.read value src 0 u64le ?
-  bytes.write dst 0 u64le value ?
-  set count 8
-  return ok
-half:
-  bytes.read value src 0 u32le ?
-  bytes.write dst 0 u32le value ?
-  set count 4
-  return ok
-bulk:
-  call byte_copy_bulk src dst count ?
-  return ok
-end
+# Annex B converters share the Annex B prefix and the 1- to 4-byte MP4 NAL length.
+import ../../../core/std/byte_copy.vive
 
 proc nal_start_coded in src:bytes existing?:word ok = existing err =
   locals n:word value:word tail:word
