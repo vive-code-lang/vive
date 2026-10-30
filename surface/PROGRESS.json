@@ -308,7 +308,7 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Finish paired reader and atlas checks, publish supplemental original commits and immediately retain the board receipt.",
+      "Publish the checked supplemental commits and retain the board receipt; continue the internal loop experiment after that checkpoint.",
       "Implement the frozen retained-owner loop composition behind a separate internal entry, preserve normal/module loop refusal and complete ordinary custody rechecking.",
       "Qualify exact literal behavior through actual Core, scripted Reference and physical O0/O2/fatal sanitizers; preserve all older source/tool pins.",
       "Continue complete library/task cost work without a paid cohort restart, minimum2x claim, async cleanup or general native proof."
@@ -326,11 +326,14 @@
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
       "atlas_html_pages": 381,
-      "atlas_local_links": 66885,
+      "atlas_local_links": 66895,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
       "focused_chromium_layouts": 24,
-      "module_candidate_layouts": 32
+      "module_candidate_layouts": 32,
+      "module_release_spec_layouts": 16,
+      "module_release_doc_layouts": 32,
+      "module_release_source": "6c4b8879"
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -3010,7 +3013,7 @@
     "full_unit_source": "ccdf03a8",
     "focused_module_tests": 9,
     "atlas_pages": 381,
-    "atlas_links": 66885,
+    "atlas_links": 66895,
     "focused_chromium_layouts": 32,
     "local_normal_candidate": "Qualified and published in5616ea4a; supplemental peer/reconciliation receipts retained locally",
     "normal_implementation": "a812456f",
@@ -3042,7 +3045,7 @@
     "current_core_integration": "40b31152",
     "current_reviewed_sources": 641,
     "history_handoff": "76976476a1b365c5e7bb4b0c8a6bfd2fe949680a",
-    "atlas_local_links": 66885,
+    "atlas_local_links": 66895,
     "paired_publication": "5616ea4abc0517d36bb0bfddaf5d8c6fdef90e56",
     "reconciliation_merge": "52e30419"
   },

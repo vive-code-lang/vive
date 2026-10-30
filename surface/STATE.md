@@ -58,13 +58,14 @@ re-admit 144 earlier programs and reproduce 16 retained C exports exactly;
 Surface compiler/tools still match the supplied qualified history. Optional
 Opus timed out without output and supplies no review evidence.
 
-The latest atlas check passes 381 pages / 66,885 local links. The module proposal,
+The latest atlas check passes 381 pages / 66,895 local links. The module proposal,
 qualified guide, future loop proposal and editor readers pass 32 selected
 Chromium light/dark/mobile/desktop layouts, including images, overflow, keyboard
 access and mobile navigation. This is not a complete accessibility audit.
 
-Finish the paired-reader/browser and atlas checks, publish the supplemental
-checkpoint and immediately notify. Then continue the retained-owner loop
+Both paired readers pass 16 Chromium theme/viewport cases plus motion, offline
+and keyboard flows at `6c4b8879`. Publish the supplemental checkpoint and
+immediately notify. Then continue the retained-owner loop
 experiment in `tests/resources/failure-scope/loops/PROPOSAL.md`. Its explicit
 ordinary controls already pass 80 Reference/240 native observations at
 `506bcb17`; four malformed-error holdouts separately pass 16/48 at `05acd334`.
