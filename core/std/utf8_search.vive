@@ -1,0 +1,267 @@
+import utf8_view.vive
+
+# Index into a view in search order. Reverse search uses the same factorization
+# and matcher over the reversed byte sequence, without allocating a reversal.
+private proc search_byte in text:ref<Utf8String> view:Utf8Str@text val size:word val reverse:word val index:word value?:word ok = value err =
+  locals last:word at:word
+  sub last size 1
+  sub at last index
+  select.eq at reverse 0 index at
+  call utf8_str_byte text view at value ?
+  return ok
+end
+
+# Compute a maximal suffix in one lexical order. The larger of the two
+# suffix starts gives a critical factorization of the literal.
+private proc maximal_suffix in text:ref<Utf8String> view:Utf8Str@text val n:word val reverse:word val greater:word cut?:word period?:word ok = cut period err =
+  locals left:word right:word offset:word p:word at:word a:word b:word step:word
+  set left 0
+  set right 1
+  set offset 0
+  set p 1
+next:
+  add at right offset
+  lt at n else done
+  call search_byte text view n reverse at a ?
+  add at left offset
+  call search_byte text view n reverse at b ?
+  add step offset 1
+  eq a b -> equal unequal
+unequal:
+  lt a b -> smaller larger
+smaller:
+  eq greater 0 -> discard replace
+larger:
+  eq greater 0 -> replace discard
+discard:
+  add right right step
+  set offset 0
+  sub p right left
+  jump release
+replace:
+  set left right
+  add right right 1
+  set offset 0
+  set p 1
+  jump release
+equal:
+  eq step p -> skip advance
+skip:
+  add right right step
+  set offset 0
+  jump release
+advance:
+  set offset step
+release:
+  drop b
+  drop a
+  jump next
+done:
+  set cut left
+  set period p
+  return ok
+end
+
+# A short period lets the scan remember an already matched prefix when it
+# shifts. For a long period, the two sides determine a safe lower bound.
+private proc search_factor in pattern:ref<Utf8String> needle:Utf8Str@pattern val n:word val reverse:word cut?:word shift?:word memory?:word ok = cut shift memory err =
+  locals a:word ap:word b:word bp:word split:word period:word tail:word i:word j:word left:word right:word
+  call maximal_suffix pattern needle n reverse 0 a ap ?
+  call maximal_suffix pattern needle n reverse 1 b bp ?
+  select.lt split b a a b
+  select.lt period b a ap bp
+  sub tail n split
+  le period tail else long
+  set i 0
+check:
+  lt i split else short
+  add j period i
+  call search_byte pattern needle n reverse i left ?
+  call search_byte pattern needle n reverse j right ?
+  eq left right -> same long
+same:
+  drop left
+  drop right
+  add i i 1
+  jump check
+short:
+  set cut split
+  set shift period
+  sub memory n period
+  return ok
+long:
+  set cut split
+  select.lt shift split tail tail split
+  add shift shift 1
+  set memory 0
+  return ok
+end
+
+# The 64-bit filter may have collisions. A clear bit proves the byte is
+# absent from the entire needle, so the next possible start is one needle away.
+private proc search_byte_set in pattern:ref<Utf8String> needle:Utf8Str@pattern val n:word bits?:word ok = bits err =
+  locals i:word value:word bit:word set_bits:word
+  set set_bits 0
+  set i 0
+scan:
+  lt i n else done
+  call utf8_str_byte pattern needle i value ?
+  and value value 63
+  shl bit 1 value
+  or set_bits set_bits bit
+  drop value
+  add i i 1
+  jump scan
+done:
+  set bits set_bits
+  return ok
+end
+
+private proc search_one in text:ref<Utf8String> view:Utf8Str@text val size:word val reverse:word val wanted:word result?:word ok = result err =
+  locals i:word at:word value:word
+  set i 0
+next:
+  lt i size else absent
+  sub at size 1
+  sub at at i
+  select.eq at reverse 0 i at
+  call utf8_str_byte text view at value ?
+  eq value wanted -> found advance
+advance:
+  drop value
+  add i i 1
+  jump next
+found:
+  set result at
+  return ok
+absent:
+  return err
+end
+
+private proc literal_search in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val reverse:word result?:word ok = result err =
+  locals size:word n:word last:word tail:word pos:word cut:word shift:word saved:word memory:word bits:word bit:word i:word at:word a:word b:word step:word
+  call utf8_str_len text view size ?
+  call utf8_str_len pattern needle n ?
+  le n size else absent
+  eq n 0 -> empty nonempty
+empty:
+  select.eq result reverse 0 0 size
+  return ok
+nonempty:
+  eq n 1 -> single prepare
+single:
+  call utf8_str_byte pattern needle 0 a ?
+  call search_one text view size reverse a result ?
+  return ok
+prepare:
+  call search_factor pattern needle n reverse cut shift saved ?
+  call search_byte_set pattern needle n bits ?
+  sub last size n
+  sub tail n 1
+  set pos 0
+  set memory 0
+candidate:
+  le pos last else absent
+  add at pos tail
+  call search_byte text view size reverse at a ?
+  and a a 63
+  shl bit 1 a
+  and bit bits bit
+  drop a
+  eq bit 0 -> skip compare
+skip:
+  add pos pos n
+  set memory 0
+  jump candidate
+compare:
+  select.lt i cut memory memory cut
+right:
+  lt i n else check_left
+  add at pos i
+  call search_byte text view size reverse at a ?
+  call search_byte pattern needle n reverse i b ?
+  eq a b -> right_equal right_miss
+right_equal:
+  drop a
+  drop b
+  add i i 1
+  jump right
+right_miss:
+  drop a
+  drop b
+  sub step i cut
+  add step step 1
+  add pos pos step
+  set memory 0
+  jump candidate
+check_left:
+  set i cut
+left:
+  lt memory i else found
+  sub i i 1
+  add at pos i
+  call search_byte text view size reverse at a ?
+  call search_byte pattern needle n reverse i b ?
+  eq a b -> left_equal left_miss
+left_equal:
+  drop a
+  drop b
+  jump left
+left_miss:
+  drop a
+  drop b
+  add pos pos shift
+  set memory saved
+  jump candidate
+found:
+  sub at last pos
+  select.eq result reverse 0 pos at
+  return ok
+absent:
+  return err
+end
+
+proc utf8_str_find in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern at?:word ok = at err =
+  call literal_search text view pattern needle 0 at ?
+  return ok
+end
+
+proc utf8_str_rfind in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern at?:word ok = at err =
+  call literal_search text view pattern needle 1 at ?
+  return ok
+end
+
+proc utf8_str_contains in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern found?:word ok = found err =
+  locals at:word
+  call utf8_str_find text view pattern needle at -> present absent
+present:
+  set found 1
+  return ok
+absent:
+  set found 0
+  return ok
+end
+
+private proc split_literal_once in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val reverse:word left?:Utf8Str@text right?:Utf8Str@text ok = left right err =
+  locals at:word n:word size:word after:word
+  call literal_search text view pattern needle reverse at ?
+  call utf8_str_len pattern needle n ?
+  call utf8_str_len text view size ?
+  add after at n
+  call utf8_str_get text view 0 at left ?
+  call utf8_str_get text view after size right else held
+  return ok
+held:
+  drop left
+  return err
+end
+
+proc utf8_str_split_once in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern left?:Utf8Str@text right?:Utf8Str@text ok = left right err =
+  call split_literal_once text view pattern needle 0 left right ?
+  return ok
+end
+
+proc utf8_str_rsplit_once in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern left?:Utf8Str@text right?:Utf8Str@text ok = left right err =
+  call split_literal_once text view pattern needle 1 left right ?
+  return ok
+end
