@@ -81,6 +81,8 @@ inductive Op where
   | store (owner : Nat) (index val : Arg)
   | load (dst owner : Nat) (index : Arg)
   | byteLoad (dst view : Nat) (index : Arg) (layout : ByteLayout)
+  /-- Read a field of an owned, shared octet slice without reinterpreting its allocation. -/
+  | octetLoad (dst view : Nat) (index : Arg) (layout : ByteLayout)
   | byteStore (view : Nat) (index value : Arg) (layout : ByteLayout)
   | openSpan (dst source : Nat) (start count : Arg)
   | openSlice (dst source : Nat) (start count : Arg)
@@ -124,7 +126,7 @@ def Op.mayFail : Op → Bool
   | .compactOpen _ _ (.lit n) => n != 0
   | .compactOpen _ _ (.reg _) => true
   | .scalar _ (.octetOfWord _) | .scalar _ (.fromBits .binary32 _) => true
-  | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
+  | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .octetLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
   | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .srotate .. | .equal .. | .call .. => true

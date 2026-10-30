@@ -23,7 +23,7 @@ def footprint (i : Nat) : Op → Option Bool
   | .alloc d a | .init d a | .reserve d a | .shrinkTo d a | .sinit d a => some (d == i || argUses i a)
   | .fromWords d values => some (d == i || values.any (argUses i))
   | .store d a b | .byteStore d a b _ => some (d == i || argUses i a || argUses i b)
-  | .load d s a | .byteLoad d s a _ | .borrowCell d s a => some (d == i || s == i || argUses i a)
+  | .load d s a | .byteLoad d s a _ | .octetLoad d s a _ | .borrowCell d s a => some (d == i || s == i || argUses i a)
   | .openSpan d s a b | .openSlice d s a b => some (d == i || s == i || argUses i a || argUses i b)
   | .equalWordSlices d a b => some (d == i || a == i || b == i)
   | .exchange s a e => some (s == i || e == i || argUses i a)

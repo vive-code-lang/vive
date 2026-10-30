@@ -23,7 +23,7 @@ def reads : Op → Option (List (Arg × Need))
       | _ => some [(a, .full), (b, .full)]
   | .cmp _ a b => some [(a, .full), (b, .full)]
   | .select _ dst a b yes no => some [(a, .full), (b, .full), (yes, .result dst), (no, .result dst)]
-  | .byteLoad _ _ index _ => some [(index, .full)]
+  | .byteLoad _ _ index _ | .octetLoad _ _ index _ => some [(index, .full)]
   | .byteStore _ index value _ => some [(index, .full), (value, .full)]
   | .countZeros _ _ a => some [(a, .full)]
   | .len .. => some []

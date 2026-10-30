@@ -2,7 +2,7 @@ import word_byte_window.vive
 
 # Each low seven-bit sum stays within its own byte. The remaining high bits
 # mark exactly the matching lanes in either scan direction.
-private proc equal_lanes in val value:word val repeated:word mask?:word ok = mask err =
+proc word_byte_equal_lanes in val value:word val repeated:word mask?:word ok = mask err =
   locals bits:word low:word
   xor bits value repeated
   and low bits 0x7f7f7f7f7f7f7f7f
@@ -44,7 +44,7 @@ scan:
   slice.get cell group i ?
   ref.word value cell
   drop cell
-  call equal_lanes value repeated mask ?
+  call word_byte_equal_lanes value repeated mask ?
   or bits bits mask
   drop mask
   drop value
@@ -55,7 +55,7 @@ done:
   return ok
 end
 
-private proc matching_lane in val mask:word val reverse:word lane?:word ok = lane err =
+proc word_byte_matching_lane in val mask:word val reverse:word lane?:word ok = lane err =
   locals bit:word
   eq reverse 0 -> first last
 first:
@@ -81,7 +81,7 @@ next:
   slice.get cell group slot ?
   ref.word value cell
   drop cell
-  call equal_lanes value repeated mask ?
+  call word_byte_equal_lanes value repeated mask ?
   drop value
   eq mask 0 -> advance hit
 advance:
@@ -89,7 +89,7 @@ advance:
   add i i 1
   jump next
 hit:
-  call matching_lane mask reverse lane ?
+  call word_byte_matching_lane mask reverse lane ?
   shl at slot 3
   add at at lane
   return ok
@@ -223,8 +223,8 @@ compare:
   add next start 1
   call word_byte_window_prefix words view start width x ?
   call word_byte_window_prefix words view next width y ?
-  call equal_lanes x left a ?
-  call equal_lanes y right b ?
+  call word_byte_equal_lanes x left a ?
+  call word_byte_equal_lanes y right b ?
   and mask a b
   sub pad 8 width
   shl pad pad 3
@@ -239,7 +239,7 @@ advance:
   add used used width
   jump group
 hit:
-  call matching_lane mask reverse lane ?
+  call word_byte_matching_lane mask reverse lane ?
   add at start lane
   return ok
 absent:

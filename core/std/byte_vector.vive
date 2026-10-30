@@ -74,11 +74,7 @@ refused:
 end
 
 private proc octet_at in part:slice<u8> val index:word value?:word ok = value err =
-  locals cell:ref<u8> byte:u8
-  slice.get cell part index ?
-  ref.u8 byte cell
-  drop cell
-  u8.to_word value byte
+  slice.read value part index u8 ?
   return ok
 end
 
@@ -105,6 +101,12 @@ proc byte_vector_prefix_word in vec:ref<ByteVector> index:word window?:word ok =
   sub width size index
   select.lt width width 8 width 8
   call byte_vector_slice vec index width part ?
+  eq width 8 -> full partial
+full:
+  slice.read window part 0 u64be else held
+  drop part
+  return ok
+partial:
   set value 0
   set i 0
   set shift 56
@@ -127,8 +129,50 @@ refused:
   return err
 end
 
+# The high bits in mask mark the eight candidate starts. A two-byte search
+# reads the adjacent window only when all nine octets belong to this slice.
+private proc octet_window_mask in part:slice<u8> val pos:word val left:word val right:word val width:word mask?:word ok = mask err =
+  locals x:word a:word next:word y:word b:word
+  slice.read x part pos u64be ?
+  call word_byte_equal_lanes x left a ?
+  eq width 1 -> single pair
+single:
+  set mask a
+  return ok
+pair:
+  add next pos 1
+  slice.read y part next u64be ?
+  call word_byte_equal_lanes y right b ?
+  and mask a b
+  return ok
+end
+
+# Test 128 possible starts without branching on individual lane hits. The
+# last byte of a paired block is the partner of its last candidate.
+private proc octet_block_has in part:slice<u8> val pos:word val left:word val right:word val width:word any?:word ok = any err =
+  locals span:word block:slice<u8> i:word mask:word bits:word
+  add span 127 width
+  slice.open block part pos span ?
+  set i 0
+  set bits 0
+next:
+  lt i 128 else ready
+  call octet_window_mask block i left right width mask else held
+  or bits bits mask
+  drop mask
+  add i i 8
+  jump next
+ready:
+  drop block
+  select.eq any bits 0 0 1
+  return ok
+held:
+  drop block
+  return err
+end
+
 proc byte_vector_find_octets in vec:ref<ByteVector> val first:word val count:word val wanted:word val second:word val width:word val reverse:word at?:word ok = at err =
-  locals part:slice<u8> last:word pos:word i:word value:word
+  locals part:slice<u8> total:word used:word remaining:word pos:word next:word value:word left:word right:word mask:word lane:word any:word expected:word
   le wanted 255 else refused
   eq width 1 -> range pair
 pair:
@@ -137,33 +181,76 @@ pair:
 range:
   le width count else refused
   call byte_vector_slice vec first count part ?
-  sub last count width
-  select.eq pos reverse 0 0 last
-next:
-  call octet_at part pos value else held
-  eq value wanted -> matched advance
+  sub total count width
+  add total total 1
+  mul left wanted 0x0101010101010101
+  mul right second 0x0101010101010101
+  sub pos total 1
+  select.eq pos reverse 0 0 pos
+  eq width 1 -> first_byte first_pair
+first_byte:
+  slice.read value part pos u8 else held
+  set expected wanted
+  jump edge
+first_pair:
+  slice.read value part pos u16be else held
+  shl expected wanted 8
+  or expected expected second
+edge:
+  eq value expected -> found begin_scan
+begin_scan:
+  drop value
+  set used 1
+scan:
+  sub remaining total used
+  lt remaining 128 -> piece batch
+batch:
+  sub pos remaining 128
+  select.eq pos reverse 0 used pos
+  call octet_block_has part pos left right width any else held
+  eq any 0 -> skip locate
+skip:
+  drop any
+  add used used 128
+  jump scan
+locate:
+  drop any
+piece:
+  lt remaining 8 -> tail full
+full:
+  sub pos remaining 8
+  select.eq pos reverse 0 used pos
+  call octet_window_mask part pos left right width mask else held
+  eq mask 0 -> advance hit
+advance:
+  drop mask
+  add used used 8
+  jump scan
+hit:
+  call word_byte_matching_lane mask reverse lane else held
+  add at pos lane
+  jump ready
+tail:
+  eq remaining 0 -> held scalar
+scalar:
+  sub pos remaining 1
+  select.eq pos reverse 0 used pos
+  slice.read value part pos u8 else held
+  eq value wanted -> matched step
 matched:
   eq width 1 -> found check_second
 check_second:
   drop value
-  add i pos 1
-  call octet_at part i value else held
-  eq value second -> found advance
-advance:
+  add next pos 1
+  slice.read value part next u8 else held
+  eq value second -> found step
+step:
   drop value
-  eq reverse 0 -> forward backward
-forward:
-  eq pos last -> held increment
-increment:
-  add pos pos 1
-  jump next
-backward:
-  eq pos 0 -> held decrement
-decrement:
-  sub pos pos 1
-  jump next
+  add used used 1
+  jump scan
 found:
   set at pos
+ready:
   drop part
   return ok
 held:
@@ -178,15 +265,32 @@ proc byte_vector_find_byte in vec:ref<ByteVector> val first:word val count:word 
 end
 
 proc byte_vector_ascii_end in vec:ref<ByteVector> start:word next?:word ok = next err =
-  locals size:word count:word i:word value:word part:slice<u8>
+  locals size:word count:word i:word remaining:word value:word high:word lane:word part:slice<u8>
   call byte_vector_len vec size ?
   le start size else refused
   sub count size start
   call byte_vector_slice vec start count part ?
   set i 0
 scan:
-  lt i count else found
-  call octet_at part i value else held
+  sub remaining count i
+  lt remaining 8 -> tail full
+full:
+  slice.read value part i u64be else held
+  and high value 0x8080808080808080
+  drop value
+  eq high 0 -> advance boundary
+advance:
+  add i i 8
+  jump scan
+boundary:
+  clz lane high
+  shr lane lane 3
+  add i i lane
+  jump found
+tail:
+  eq remaining 0 -> found scalar
+scalar:
+  slice.read value part i u8 else held
   lt value 128 else found
   drop value
   add i i 1
@@ -202,7 +306,7 @@ refused:
 end
 
 proc byte_vector_write in vec:ref<ByteVector> out:mutbytes offset:word ok = err =
-  locals size:word cap:word room:word part:slice<u8> i:word pos:word byte:word
+  locals size:word cap:word room:word part:slice<u8> i:word pos:word byte:word remaining:word
   call byte_vector_len vec size ?
   bytes.len cap out
   le offset cap else refused
@@ -211,8 +315,19 @@ proc byte_vector_write in vec:ref<ByteVector> out:mutbytes offset:word ok = err 
   call byte_vector_slice vec 0 size part ?
   set i 0
 copy:
-  lt i size else ready
-  call octet_at part i byte else held
+  sub remaining size i
+  lt remaining 8 -> tail full
+full:
+  slice.read byte part i u64be else held
+  add pos offset i
+  bytes.write out pos u64be byte else held
+  drop byte
+  add i i 8
+  jump copy
+tail:
+  eq remaining 0 -> ready scalar
+scalar:
+  slice.read byte part i u8 else held
   add pos offset i
   bytes.store out pos byte else held
   drop byte
@@ -332,14 +447,26 @@ held:
 end
 
 proc byte_vector_equal_range in left:ref<ByteVector> val start:word right:ref<ByteVector> val from:word val count:word equal?:word ok = equal err =
-  locals a:slice<u8> b:slice<u8> i:word x:word y:word
+  locals a:slice<u8> b:slice<u8> i:word x:word y:word remaining:word
   call byte_vector_slice left start count a ?
   call byte_vector_slice right from count b else held_left
   set i 0
 next:
-  lt i count else same
-  call octet_at a i x else held
-  call octet_at b i y else held
+  sub remaining count i
+  lt remaining 8 -> tail full
+full:
+  slice.read x a i u64be else held
+  slice.read y b i u64be else held
+  eq x y else different
+  drop x
+  drop y
+  add i i 8
+  jump next
+tail:
+  eq remaining 0 -> same scalar
+scalar:
+  slice.read x a i u8 else held
+  slice.read y b i u8 else held
   eq x y else different
   drop x
   drop y

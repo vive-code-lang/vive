@@ -287,6 +287,15 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let i := (← readArg slots index).toNat
     if i + layout.bytes > view.length then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.word (view.wordAt mem i layout))), mem⟩
+  | .octetLoad dst source index layout => do
+    let .slice cells first stop ← liveAt slots source | throw "reference: expected an octet slice"
+    let i := (← readArg slots index).toNat
+    if i + layout.bytes > stop - first then return ⟨false, slots, mem⟩
+    let mut word : UInt64 := 0
+    for lane in [:layout.bytes] do
+      let some (.octet octet) := cells[first + i + lane]? | throw "reference: expected an initialized octet"
+      word := word ||| (octet.toUInt64 <<< (layout.shiftAt lane).toUInt64)
+    return ⟨true, slots.set! dst (.some (.word word)), mem⟩
   | .byteStore target index value layout => do
     let view ← readByteView slots target
     let i := (← readArg slots index).toNat
@@ -636,6 +645,14 @@ theorem literalByteRefusal (policy : RunPolicy) (slots : Slots) (mem : Memory)
   · simp [runOp, source, index, bind, Except.bind, pure, Except.pure, past]
   · intro arg value read
     simp [runOp, source, index, read, bind, Except.bind, pure, Except.pure, past]
+
+/-- A refused octet field read keeps both the owner and destination state. -/
+theorem octetLoad_refuses_past_slice (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (dst src first stop : Nat) (cells : Array Value) (offset : UInt64) (layout : ByteLayout)
+    (live : liveAt slots src = .ok (.slice cells first stop))
+    (past : offset.toNat + layout.bytes > stop - first) :
+    runOp policy slots mem (.octetLoad dst src (.lit offset) layout) = .ok ⟨false, slots, mem⟩ := by
+  simp [runOp, live, readArg, past, bind, Except.bind, pure, Except.pure]
 
 end Reference
 
