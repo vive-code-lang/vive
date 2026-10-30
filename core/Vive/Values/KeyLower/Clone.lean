@@ -1,4 +1,4 @@
-import Vive.Values.Check.Arguments
+import Vive.Values.Check.Operands
 import Vive.Values.KeyLower.SourceGraph
 import Vive.Values.ValueInputs
 

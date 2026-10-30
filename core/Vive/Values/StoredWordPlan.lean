@@ -47,6 +47,13 @@ def binBound (facts : Bounds) (fn : Bin) (a b : Arg) : Nat :=
   | .order => 2
   | _ => wordMax
 
+/-- The two result arms are the operands of an unsigned minimum. Exchanging
+    only those arms recognizes the corresponding maximum. -/
+def selectsMin (cmp : Cmp) (x y yes no : Arg) : Bool :=
+  match cmp with
+  | .lt | .le => yes == x && no == y
+  | _ => false
+
 /-- Compute the changed word once. Unlisted words keep their bounds exactly
     when the instruction's write summary says they survive that edge. -/
 def learned (facts : Bounds) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
@@ -55,7 +62,10 @@ def learned (facts : Bounds) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
   | .cmp cmp (.reg j) (.lit k) => some (j,min (argBound facts (.reg j)) (upper cmp false ok k.toNat))
   | .set d a => some (d,argBound facts a)
   | .bin fn d a b => some (d,binBound facts fn a b)
-  | .select _ d _ _ a b => some (d,max (argBound facts a) (argBound facts b))
+  | .select cmp d x y yes no =>
+    let a := argBound facts yes
+    let b := argBound facts no
+    some (d, if selectsMin cmp x y yes no then min a b else max a b)
   | .byteLoad d _ _ layout => if ok then some (d,layout.maxValue.toNat) else none
   | _ => none
 

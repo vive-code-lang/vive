@@ -1,4 +1,5 @@
-import Vive.Values.Check.Arguments
+import Vive.Values.Check.Operands
+import Vive.Values.SourceScope
 
 /-! Link concrete implementations owned by a nominal policy or by the author
     of an ordinary generic procedure. Their bodies and calls use ordinary checking. -/
