@@ -7,7 +7,7 @@ private def number (s : String) : IO Nat :=
 
 def main (args : List String) : IO Unit := do
   let [mapSrc, setSrc, tape] := args | throw (IO.userError "expected sources and replay tape")
-  let programs ← [mapSrc,setSrc].mapM fun file => do IO.ofExcept (check (← readProgram file))
+  let programs ← [mapSrc,setSrc].mapM fun (file : String) => do IO.ofExcept (check (← readProgram file))
   let mut total := 0
   for line in (← IO.FS.readFile tape).trim.splitOn "\n" do
     let mode :: fork :: denial :: success :: written :: attempts :: n :: k :: rest ← (line.splitOn " ").mapM number
