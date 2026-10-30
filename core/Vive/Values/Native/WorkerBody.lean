@@ -540,6 +540,11 @@ private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.Read
 
 def WorkerBody.render (p : Checked) (emitters : List Emitter) (inlineRoot : Option String)
     (tableWords : TableWords) (prepared : LinearByteFold.PreparedKernels) : Result (List String) := do
+  let wordMaps := CountedMap.plan p
+  let emitters := if wordMaps.isEmpty then emitters else emitters.map fun e =>
+    { e with
+      countedWordMap := wordMaps.any (fun row => row.1 == e.proc.decl.name)
+      narrowWordExtrema := wordMaps.any (fun row => row.2 == some e.proc.decl.name) }
   let signatures := workerPrototypes p emitters inlineRoot
   let declarations := signatures.flatMap fun (e, prototype) =>
     [prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else []) ++

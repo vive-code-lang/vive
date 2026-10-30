@@ -197,6 +197,15 @@ private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
     "} else " ++ s!"{r run.result} = (value >> shift) & {mask};"]
   Statement.text (String.intercalate "\n" lines ++ "\n") ++ go run.finish ++ " }\n}\n"
 
+/-- A select that returns the lesser or greater of its two unsigned operands. -/
+def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String := do
+  match cmp with
+  | .lt | .le => pure ()
+  | _ => none
+  if yes == x && no == y then return "vv_word_min"
+  guard (yes == y && no == x)
+  return "vv_word_max"
+
 def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
     (precheckedByte : Bool := false) : Result Statement := do
@@ -255,8 +264,12 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
         return r choice.onTrue.dst ++ " = " ++ a (.lit choice.onFalse.value) ++
           " ^ ((UINT64_C(0) - (uint64_t)(" ++ test ++ ")) & " ++ a (.lit mask) ++ "); " ++ go choice.onTrue.finish
     return cond test yes no
-  | .select f dst x y t v => return success (r dst ++ " = vv_select(" ++ a x ++ cmpExpr f ++ a y ++
-      ", " ++ a t ++ ", " ++ a v ++ ");")
+  | .select f dst x y t v =>
+    let symbol := if e.narrowWordExtrema then Instructions.extremumSymbol? f x y t v else none
+    let value := match symbol with
+      | some symbol => symbol ++ "(" ++ a x ++ ", " ++ a y ++ ")"
+      | none => "vv_select(" ++ a x ++ cmpExpr f ++ a y ++ ", " ++ a t ++ ", " ++ a v ++ ")"
+    return success (r dst ++ " = " ++ value ++ ";")
   | .lookup index t =>
     let i := r index
     return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++

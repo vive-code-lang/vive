@@ -51,6 +51,60 @@ private def fitsLane (mapper : CheckedProc) (output : ByteLayout) : Bool := Id.r
     | _ => return false
   return false
 
+/-- Compare only width-bounded values in an ordered mapper. A scalar tail call
+    forwards bounds into its helper without changing the real call or its ABI. -/
+private def orderedLane (program : Checked) (width : Nat) :
+    Nat → CheckedProc → StoredWord.Bounds → Option String
+  | 0, _, _ => none
+  | fuel + 1, mapper, initial => Id.run do
+    if mapper.decl.foreignSymbol.isSome then return none
+    let mut bounds := initial
+    let mut movesOnly := true
+    let mut ordered := false
+    let fits := fun facts arg => StoredWord.argBound facts arg ≤ width
+    for pc in [:mapper.code.size] do
+      match mapper.code[pc]! with
+      | .ret ok => return if ok && ordered && fits bounds (.reg 0) then some mapper.decl.name else none
+      | .step op next _ =>
+        if next != pc + 1 then return none
+        match op with
+        | .set .. => pure ()
+        | .bin .shr _ _ (.lit _) => movesOnly := false
+        | .bin fn .. =>
+          if !LowWord.modular fn then return none
+          movesOnly := false
+        | .select cmp _ x y t v =>
+          if (Instructions.extremumSymbol? cmp x y t v).isNone ||
+              !fits bounds x || !fits bounds y then return none
+          movesOnly := false
+          ordered := true
+        | .call name [] args [] =>
+          if !movesOnly || args.head? != some 0 then return none
+          let some (.ret true) := mapper.code[next]? | return none
+          let some callee := program.findProc? name | return none
+          if callee.decl.args.length != args.length ||
+              !callee.decl.args.all (fun slot => slot.ty == .word && slot.live &&
+                callee.decl.yes.contains slot.name) then return none
+          let mut entry := StoredWord.entry callee
+          for (slot, i) in args.zipIdx do
+            entry := entry.setIfInBounds i (bounds[slot]?.getD 0)
+          return orderedLane program width fuel callee entry
+        | _ => return none
+        bounds := StoredWord.transfer bounds op true
+      | _ => return none
+    return none
+
+/-- Record each accepted map once. Only its proved comparison body needs the
+    narrow C operation; every other worker retains ordinary scalar selection. -/
+def plan (program : Checked) : List (String × Option String) := program.procs.filterMap fun row => do
+  let spec ← row.decl.byteMap
+  guard (!spec.reverseInput && spec.capture == some .word)
+  let mapper ← program.findProc? spec.mapper
+  if fitsLane mapper spec.output then return (row.decl.name, none)
+  let initial := (StoredWord.entry mapper).setIfInBounds 0 (StoredWord.encode spec.input.maxValue.toNat)
+  let helper ← orderedLane program (min spec.output.maxValue.toNat 65535) program.procs.length mapper initial
+  return (row.decl.name, some helper)
+
 open Instructions
 
 /-- Keep the scalar CFG for unmatched shapes and ranges. Inside the counted
@@ -59,9 +113,7 @@ def render? (p : Checked) (e : Emitter) (plans : List (List Nat))
     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool) :
     Option (Nat × Statement) := do
   let spec ← e.proc.decl.byteMap
-  guard (!spec.reverseInput && spec.capture == some .word)
-  let mapper ← p.findProc? spec.mapper
-  guard (fitsLane mapper spec.output)
+  guard e.countedWordMap
   let args : List Ty := if spec.inPlace then [.mutbytes,.word,.word] else [.bytes,.mutbytes,.word,.word]
   guard (e.proc.decl.args.map (·.ty) == args)
   let (head,b) ← (List.range e.proc.code.size).findSome? fun pc =>
