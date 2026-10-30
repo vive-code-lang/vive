@@ -1143,12 +1143,14 @@ class Checked:
 
 
 class Emitter:
-    def __init__(self, checked):
+    def __init__(self, checked, *, temporary_outputs=False):
         if getattr(checked, '_ownership_validated', True) is False:
             raise ValueError('incomplete typed preparation cannot be emitted')
         self.checked = checked
         self.slots, self.lines, self.maps = [], [], []
         self.slot_types, self.owner_traps = {}, {}
+        self.temporary_outputs = temporary_outputs
+        self.temporary_words = set()
         self.labels, self.expansions = 0, 0
         self.result = self.slot()
         self.trap = self.label()
@@ -1160,6 +1162,34 @@ class Emitter:
         name = f'v{len(self.slots)}'; self.slots.append(name)
         self.slot_types[name] = getattr(self.checked, 'resource_core_names', {}).get(kind, kind)
         return name
+
+    def output_word(self, token):
+        slot = self.slot()
+        if self.temporary_outputs:
+            self.temporary_words.add(slot)
+        else:
+            self.emit(f'drop {slot}', token)
+        return slot
+
+    def persistent_word(self, slot):
+        return self.slot_types[slot] == 'word' and slot not in self.temporary_words
+
+    def call_word_exit(self, plan, actuals, edge, token, value=None, destination=None):
+        # Snapshot a selected output before ending its call-local lifetime.
+        # Do this before any guard can branch to a common trap continuation.
+        if value in self.temporary_words:
+            destination = destination if destination is not None else self.slot()
+            self.emit(f'set {destination} {value}', token)
+            value = destination
+        for name, occupancy in zip(plan.formals, plan.occupancy):
+            slot = actuals[name]
+            if slot in self.temporary_words:
+                if occupancy[edge]:
+                    self.emit(f'drop {slot}', token)
+            elif not occupancy[edge] and name not in (
+                    getattr(plan, 'owner', None), getattr(plan, 'output_owner', None)):
+                self.emit(f'set {slot} 0', token)
+        return value
 
     def label(self):
         self.labels += 1
@@ -1268,8 +1298,7 @@ class Emitter:
                 self.guard(value, kind.root().name, token)
         for name, occupancy in zip(plan.formals, plan.occupancy):
             if not occupancy[0]:
-                actuals[name] = self.slot()
-                self.emit(f'drop {actuals[name]}', token)
+                actuals[name] = self.output_word(token)
         good, bad, done = self.label(), self.label(), self.label()
         self.emit(f'call {plan.procedure} {" ".join(actuals[name] for name in plan.formals)} -> {good} {bad}', token)
         if getattr(plan, 'mode', None) == 'take':
@@ -1278,11 +1307,8 @@ class Emitter:
         for tag, label, field, kind in ((0, good, plan.success, fn.result.ok),
                                        (1, bad, plan.error, fn.result.err)):
             self.mark(label)
-            # Normalize vacant scalar slots before a guard can take the trap path.
-            for name, occupancy in zip(plan.formals, plan.occupancy):
-                if not occupancy[tag + 1] and name != getattr(plan, 'owner', None):
-                    self.emit(f'set {actuals[name]} 0', token)
             value = actuals[field] if field is not None else str(plan.constants[tag])
+            value = self.call_word_exit(plan, actuals, tag + 1, token, value, result[1])
             self.guard(value, kind, token)
             self.copy_result(result, (str(tag), value), token)
             self.emit(f'jump {done}', token)
@@ -1301,7 +1327,7 @@ class Emitter:
             actuals[name] = snapshot
         for name, occupancy in zip(plan.formals, plan.occupancy):
             if not occupancy[0] and name != plan.owner:
-                actuals[name] = self.slot(); self.emit(f'drop {actuals[name]}', node.token)
+                actuals[name] = self.output_word(node.token)
         labels = {'Ok': self.label(), 'Err': self.label()}
         outer, cleanup, done = self.trap, self.label(), self.label()
         self.owner_traps[owner] = (cleanup, outer)
@@ -1310,11 +1336,10 @@ class Emitter:
         for arm in node.value:
             good = arm.token.text == 'Ok'; tag = 0 if good else 1
             self.mark(labels[arm.token.text]); self.trap = cleanup if good else outer
-            for name, occupancy in zip(plan.formals, plan.occupancy):
-                if name != plan.owner and not occupancy[tag + 1]:
-                    self.emit(f'set {actuals[name]} 0', node.token)
+            value = (actuals[plan.error] if plan.error else str(plan.constants[1])) if not good else None
+            destination = env[arm.binding[0]] if not good and arm.binding[0] is not None else None
+            value = self.call_word_exit(plan, actuals, tag + 1, node.token, value, destination)
             if not good:
-                value = actuals[plan.error] if plan.error else str(plan.constants[1])
                 self.guard(value, fn.result.err, arm.token)
                 if arm.binding[0] is not None:
                     self.emit(f'set {env[arm.binding[0]]} {value}', arm.token)
@@ -1336,14 +1361,12 @@ class Emitter:
         args = {finish.owner: owner}
         for name in finish.formals:
             if name != finish.owner:
-                args[name] = self.slot(); self.emit(f'drop {args[name]}', token)
+                args[name] = self.output_word(token)
         yes, no = self.label(), self.label()
         self.emit(f'call {finish.procedure} {" ".join(args[n] for n in finish.formals)} -> {yes} {no}', token)
         for index, label in ((1, yes), (2, no)):
             self.mark(label)
-            for name, occupancy in zip(finish.formals, finish.occupancy):
-                if name != finish.owner and not occupancy[index]:
-                    self.emit(f'set {args[name]} 0', token)
+            self.call_word_exit(finish, args, index, token)
             self.emit(f'jump {outer}', token)
 
     def transition_match(self, node, env, result, returned, loop):
@@ -1365,7 +1388,7 @@ class Emitter:
         actuals[plan.output_owner] = owner
         for name, occupancy in zip(plan.formals, plan.occupancy):
             if not occupancy[0] and name != plan.output_owner:
-                actuals[name] = self.slot(); self.emit(f'drop {actuals[name]}', node.token)
+                actuals[name] = self.output_word(node.token)
         labels = {'Ok': self.label(), 'Err': self.label()}
         cleanup, done = self.label(), self.label()
         self.owner_traps[owner] = (cleanup, outer)
@@ -1380,14 +1403,15 @@ class Emitter:
             self.trap = input_cleanup if retained else cleanup
             selected_owner = actuals[plan.owner] if retained else owner
             branch_env = {**env, bindings[arm.token.text]: selected_owner}
-            for name, occupancy in zip(plan.formals, plan.occupancy):
-                if name not in (plan.owner, plan.output_owner) and not occupancy[tag + 1]:
-                    self.emit(f'set {actuals[name]} 0', node.token)
             field = plan.success if tag == 0 else plan.error
+            value = actuals[field] if field is not None else str(plan.constants[tag])
+            destination = next((branch_env[binding] for binding, kind in
+                zip(arm.binding, fn.result.payloads(arm.token.text))
+                if binding is not None and kind not in self.checked.resources), None)
+            value = self.call_word_exit(plan, actuals, tag + 1, node.token, value, destination)
             for binding, kind in zip(arm.binding, fn.result.payloads(arm.token.text)):
                 if kind in self.checked.resources:
                     continue
-                value = actuals[field] if field is not None else str(plan.constants[tag])
                 self.guard(value, kind, arm.token)
                 if binding is not None:
                     self.emit(f'set {branch_env[binding]} {value}', arm.token)
@@ -1608,12 +1632,12 @@ class Emitter:
         self.function(fn, arguments, outputs if isinstance(fn.result, OutcomeType) else self.result)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
-            if self.slot_types[slot] == 'word':
+            if self.persistent_word(slot):
                 self.emit(f'drop {slot}')
         self.emit('return ok')
         self.mark(self.trap)
         for slot in scratch:
-            if self.slot_types[slot] == 'word':
+            if self.persistent_word(slot):
                 self.emit(f'drop {slot}')
         for slot in outputs:
             self.emit(f'drop {slot}')
@@ -1626,7 +1650,7 @@ class Emitter:
                   f'proc {target} in {inputs} ok {success} err {failure}']
         if scratch:
             prefix.append('  locals ' + ' '.join(f'{slot}:{self.slot_types[slot]}' for slot in scratch))
-        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.slot_types[slot] == 'word']
+        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.persistent_word(slot)]
         body = [line if line.endswith(':') else '  ' + line for line in self.lines]
         source = '\n'.join(prefix + body + ['end', ''])
         mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1],
