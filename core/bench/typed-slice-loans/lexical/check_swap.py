@@ -50,7 +50,7 @@ rejected = {}
 for name, args in (("check", [bins/"vive","check",negative]),
                    ("export", [bins/"nativeC","export",negative,"wrong_" + operation,"rejected"])):
     proc = subprocess.run(args, text=True, capture_output=True)
-    assert proc.returncode == 1 and diagnostic in proc.stderr
+    assert proc.returncode == 1 and diagnostic in proc.stderr, (negative,proc.stderr)
     rejected[name] = proc.stderr.strip()
 (out/"rejections.json").write_text(json.dumps(rejected,indent=2)+"\n")
 (out/"unit.c").write_text(run([bins/"nativeC","export",source,entry,"vive_shift"]))
@@ -68,8 +68,9 @@ if options.range:
     positions = (0,1,2,3,4,5,maximum-1,maximum)
     cases = [(first,count,0,ordinal) for first,count,ordinal in product(positions,positions,range(5))]
 else:
+    indices=(0,1,2,3,4,5,maximum) if options.nested else (0,1,3,4,maximum)
     cases = [(cut,i,j,8*mode+ordinal) for cut,i,j,mode,ordinal in
-             product((0,1,2,3,4,5,maximum),(0,1,3,4,maximum),(0,1,3,4,maximum),range(14 if options.nested else 4),range(5))]
+             product((0,1,2,3,4,5,maximum),indices,indices,range(14 if options.nested else 4),range(5))]
 stock = run([out/"stock",operation], encode(cases)).splitlines()
 native = run([out/"fatal"], encode([(*c,-1) for c in cases])).splitlines()
 if options.nested:
