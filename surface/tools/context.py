@@ -203,15 +203,20 @@ def main(argv=None):
                         help='source returns all checked files; auto chooses the shorter UTF-8 reply')
     parser.add_argument('--core-library', type=Path)
     parser.add_argument('--lake')
+    parser.add_argument('--core-query', choices=('interpreted', 'compiled'),
+                        help='select the checked declaration engine; default: interpreted')
     args = parser.parse_args(argv)
     try:
         if args.lake and not args.core_library:
             raise EditError('E_ARGUMENT', '--lake requires --core-library')
+        if args.core_query and not args.core_library:
+            raise EditError('E_ARGUMENT', '--core-query requires --core-library')
         library = None
         if args.core_library:
             from surface.compiler.core_interface import query
             from surface.compiler.core_calls import CoreLibrary
-            library = CoreLibrary(args.core_library, query(args.core_library, lake=args.lake))
+            library = CoreLibrary(args.core_library, query(args.core_library, lake=args.lake,
+                                                          engine=args.core_query or 'interpreted'))
         result = inspect(args.source, args.entry, args.expand, library, args.dependencies, args.format)
         print(serialized(result))
         return 0
