@@ -41,6 +41,10 @@ fn main() {
             2 => both(data.split_inclusive_mut(pred), alternate!=0),
             3 => bounded(data.splitn_mut(limit as usize, pred)),
             4 => bounded(data.rsplitn_mut(limit as usize, pred)),
+            5 => both(data.chunk_by_mut(|left, right| {
+                probes += 1;
+                left + 1 == *right && left & mask != 0
+            }), alternate != 0),
             _ => unreachable!(),
         };
         black_box(&*data);

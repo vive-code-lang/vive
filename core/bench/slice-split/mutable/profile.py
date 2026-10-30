@@ -1,15 +1,15 @@
 """Count guest instructions while the same Rust and Vive callers split and reverse."""
+import argparse
 from pathlib import Path
 import json
 import os
 import re
 import subprocess
-import sys
 
 from check import HERE, MAX, run
 
 
-def profile(core, out):
+def profile(core, out, groups):
     out.mkdir()
     source = HERE/'measure.vive'
     cpp = out/'split.c'
@@ -24,6 +24,8 @@ def profile(core, out):
          HERE/'measure.rs','-L',out,'-l','static=split','-o',out/'client'])
     shapes = [(0,0,0,MAX), (7,0,0,MAX), (7,0,1,MAX), (127,1,1,MAX),
               (7,2,0,MAX), (7,2,1,MAX), (MAX,0,0,MAX), (7,3,0,1), (7,4,0,7)]
+    if groups:
+        shapes = [(mask, 5, alternate, MAX) for mask in (0, 7, 127, MAX) for alternate in (0, 1)]
     rows = []
     for n in (4096,65536):
         for mask,kind,alternate,limit in shapes:
@@ -51,4 +53,9 @@ def profile(core, out):
 
 
 if __name__=='__main__':
-    profile(*map(Path,sys.argv[1:]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('core', type=Path)
+    parser.add_argument('out', type=Path)
+    parser.add_argument('--groups', action='store_true')
+    args = parser.parse_args()
+    profile(args.core, args.out, args.groups)

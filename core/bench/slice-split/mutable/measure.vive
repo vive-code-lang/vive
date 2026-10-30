@@ -1,4 +1,5 @@
 import ../../../std/slice_split_mut.vive
+import ../../../std/slice_chunk_by_mut.vive
 
 private foreign trusted nounwind proc meter c rotation_meter in active:word ok = err =
 private record Every mask:word probes:word
@@ -15,6 +16,21 @@ private proc match_word in policy:Every item:ref<word> yes?:word ok = yes err =
   return ok
 end
 bind split_mut_separator<Every,word> match_word
+
+private proc adjacent_word in policy:Every left:ref<word> right:ref<word> yes?:word ok = yes err =
+  locals mask:word probes:word lhs:word rhs:word next:word bits:word keep:word
+  unpack policy mask probes
+  ref.word lhs left
+  ref.word rhs right
+  add next lhs 1
+  and bits lhs mask
+  select.eq keep bits 0 0 1
+  select.eq yes next rhs keep 0
+  add probes probes 1
+  pack policy mask probes
+  return ok
+end
+bind chunk_mut_together<Every,word> adjacent_word
 
 private proc reverse_part in child:mutslice<word> state:Counter ok = err =
   locals visits:word
@@ -55,6 +71,26 @@ refused:
   return err
 end
 
+private proc walk_groups in data:buffer<word> policy:Every state:Counter alternate:word ok = err =
+  locals iter:SliceChunkByMut<Every,word> back:word
+  call slice_chunk_by_mut data policy iter else refused
+  set back 0
+loop:
+  eq back 0 -> next prev
+next:
+  call slice_chunk_by_mut_next iter state -> advanced close
+prev:
+  call slice_chunk_by_mut_next_back iter state -> advanced close
+advanced:
+  xor back back alternate
+  jump loop
+close:
+  call slice_chunk_by_mut_close iter data policy else close
+  return ok
+refused:
+  return err
+end
+
 private proc walk_bounded in data:buffer<word> policy:Every state:Counter kind:word limit:word ok = err =
   locals iter:SliceSplitMut<Every,word,MutableSplitLimit>
   eq kind 3 -> forward reverse
@@ -88,6 +124,10 @@ start:
   set visits 0
   pack state visits
   call meter 1 else both
+  eq kind 5 -> groups split
+groups:
+  call walk_groups data policy state alternate -> complete stopped
+split:
   lt kind 3 -> unlimited bounded
 unlimited:
   call walk_both data policy state kind alternate -> complete stopped
