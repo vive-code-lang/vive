@@ -1,0 +1,145 @@
+import ../../../std/slice_chunks_mut.vive
+
+resource Ticket box:owner
+resource ChunkSwap spare:Ticket entries:word halt:word
+
+private proc exchange_first in child:mutslice<Ticket> state:ChunkSwap ok = err =
+  locals spare:Ticket entries:word halt:word n:word
+  unpack state spare entries halt
+  add entries entries 1
+  slice.reverse child else refused
+  slice.len n child
+  eq n 0 -> outcome exchange
+exchange:
+  slice.exchange child 0 spare else refused
+outcome:
+  eq entries halt -> refused success
+success:
+  pack state spare entries halt
+  return ok
+refused:
+  pack state spare entries halt
+  return err
+end
+bind visit_mut_chunk<ChunkSwap,Ticket> exchange_first
+
+private proc settle in data:buffer<Ticket> ok - err -
+  locals item:Ticket box:owner
+next:
+  buffer.take data item else done
+  unpack item box
+  drop box
+  jump next
+done:
+  buffer.release_empty data -> released done
+released:
+  return ok
+end
+
+private proc owner_short in data:buffer<Ticket> state:ChunkSwap width:word reverse:word back:word rest:word code:word ok = err =
+  locals iter:SliceChunksMut<Ticket>
+  eq reverse 0 -> forward reversed
+forward:
+  call slice_chunks_mut<Ticket> data width iter -> ready zero
+reversed:
+  call slice_rchunks_mut<Ticket> data width iter -> ready zero
+ready:
+  eq back 0 -> next prev
+next:
+  call slice_chunks_mut_next<ChunkSwap,Ticket> iter state -> admitted declined
+prev:
+  call slice_chunks_mut_next_back<ChunkSwap,Ticket> iter state -> admitted declined
+admitted:
+  set code 1
+  jump finish
+declined:
+  set code 2
+finish:
+  call slice_chunks_mut_close<Ticket> iter data -> done finish
+done:
+  return ok
+zero:
+  set code 3
+  return err
+end
+
+private proc owner_fixed in data:buffer<Ticket> state:ChunkSwap width:word reverse:word back:word rest:word code:word ok = err =
+  locals iter:SliceChunksExactMut<Ticket>
+  eq reverse 0 -> forward reversed
+forward:
+  call slice_chunks_exact_mut<Ticket> data width iter -> ready zero
+reversed:
+  call slice_rchunks_exact_mut<Ticket> data width iter -> ready zero
+ready:
+  eq back 0 -> next prev
+next:
+  call slice_chunks_exact_mut_next<ChunkSwap,Ticket> iter state -> admitted declined
+prev:
+  call slice_chunks_exact_mut_next_back<ChunkSwap,Ticket> iter state -> admitted declined
+admitted:
+  set code 1
+  jump finish
+declined:
+  set code 2
+finish:
+  eq rest 0 -> close remainder
+remainder:
+  call slice_chunks_exact_mut_remainder<ChunkSwap,Ticket> iter state data -> accepted_rest refused_rest
+accepted_rest:
+  add code code 4
+  return ok
+refused_rest:
+  add code code 8
+  return ok
+close:
+  call slice_chunks_exact_mut_close<Ticket> iter data -> done finish
+done:
+  return ok
+zero:
+  set code 3
+  return err
+end
+
+proc owner_chunks in n:word width:word kind:word back:word rest:word halt:word result?:word ok = result err =
+  locals data:buffer<Ticket> box:owner item:Ticket state:ChunkSwap i:word tag:word entries:word trigger:word code:word reverse:word
+  buffer.init data n ?
+  set i 0
+fill:
+  lt i n else spare
+  and tag i 1
+  owner.from box tag else failed
+  pack item box
+  buffer.put data item else failed_item
+  add i i 1
+  jump fill
+spare:
+  set tag 1
+  owner.from box tag else failed
+  pack item box
+  set entries 0
+  set trigger halt
+  pack state item entries trigger
+  and reverse kind 1
+  set code 0
+  lt kind 2 -> short exact
+short:
+  call owner_short data state width reverse back rest code -> finish finish
+exact:
+  call owner_fixed data state width reverse back rest code -> finish finish
+finish:
+  unpack state item entries trigger
+  unpack item box
+  drop box
+  call settle data else settled
+settled:
+  mul result entries 16
+  add result result code
+  return ok
+failed_item:
+  unpack item box
+  drop box
+failed:
+  call settle data else failed_empty
+failed_empty:
+  return err
+end
