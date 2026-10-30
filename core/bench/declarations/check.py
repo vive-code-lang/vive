@@ -42,6 +42,12 @@ def main():
     assert family["params"] == ["T"] and family["finiteDomains"] == {"T": ["f32", "f64"]}
     assert all(s["ty"] == {"kind": "parameter", "name": "T"} for s in family["formals"])
 
+    octet = {"kind": "u8"}
+    keys = by_name(query(CORE / "std/structural_keys.vive")["procedures"])
+    assert by_name(keys["fold_u8"]["formals"])["key"]["ty"] == octet
+    vector = by_name(query(CORE / "std/byte_vector.vive")["procedures"])
+    assert by_name(vector["byte_vector_slice"]["formals"])["part"]["ty"] == {"kind": "slice", "element": octet}
+
     surface = CORE.parent / "surface/tests/resources"
     facts = json.loads((surface / "interface-facts.json").read_text())
     cursor = query(CORE.parent / facts["source"])
