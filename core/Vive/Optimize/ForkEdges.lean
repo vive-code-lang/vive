@@ -1,8 +1,9 @@
-import Vive.Optimize.Constants
+import Vive.Std.Model
 
 namespace Vive.Optimize.ForkEdges
 
 open Language
+open Standard (Op Cut)
 
 /-- Both children run. An immediate failure determines the join even when
     the other child's result and effects are unknown. -/
@@ -13,7 +14,7 @@ private def joined? : Option Bool → Option Bool → Option Bool
 
 /-- Keep the cut and both children so the original fork still performs their
     effects. Only a change to the continuation needs another reachability pass. -/
-def rewrite? (entryReturns : Array (Option Bool)) : Constants.Statement → Option Constants.Statement
+def rewrite? (entryReturns : Array (Option Bool)) : Instr Op Cut → Option (Instr Op Cut)
   | .fork cut l r yes no =>
     if yes == no then none else
       (joined? (entryReturns[l]?).join (entryReturns[r]?).join).map fun result =>
