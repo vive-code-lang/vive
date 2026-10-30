@@ -830,6 +830,54 @@ proc utf8_lines_clone in text:ref<Utf8String> iter:Utf8Lines@text copy?:Utf8Line
   return ok
 end
 
+# Probe the nearest eight bytes before invoking the long-range search. The
+# loaded word may extend beyond the selected string view, so only lanes
+# inside its width can produce a line ending.
+private proc line_feed in text:ref<Utf8String> val start:word val count:word val reverse:word offset?:word ok = offset err =
+  locals width:word base:word word:word mask:word lane:word shift:word rest:word
+  eq count 0 -> missing probe
+probe:
+  select.lt width count 8 count 8
+  sub rest count width
+  add base start rest
+  select.eq base reverse 0 start base
+  call utf8_string_prefix_word text base word ?
+  call word_byte_equal_lanes word 0x0a0a0a0a0a0a0a0a mask ?
+  eq reverse 0 -> front back
+front:
+  clz lane mask
+  shr lane lane 3
+  lt lane width -> matched forward_scan
+forward_scan:
+  eq rest 0 -> missing distant_right
+distant_right:
+  add base start width
+  call utf8_string_find_byte text base rest 10 0 lane ?
+  add offset width lane
+  return ok
+back:
+  sub shift 8 width
+  shl shift shift 3
+  shr mask mask shift
+  eq mask 0 -> backward_scan reverse_match
+reverse_match:
+  ctz lane mask
+  shr lane lane 3
+  sub offset count 1
+  sub offset offset lane
+  return ok
+backward_scan:
+  eq rest 0 -> missing distant_left
+distant_left:
+  call utf8_string_find_byte text start rest 10 1 offset ?
+  return ok
+matched:
+  set offset lane
+  return ok
+missing:
+  return err
+end
+
 private proc line_step in text:ref<Utf8String> iter:Utf8Lines@text val reverse:word item?:Utf8Str@text ok = item err =
   locals front:word back:word next_front:word next_back:word first:word end:word count:word offset:word last:word byte:word terminated:word
   unpack iter front back
@@ -840,7 +888,7 @@ private proc line_step in text:ref<Utf8String> iter:Utf8Lines@text val reverse:w
 forward:
   set first front
   sub count back front
-  call utf8_string_find_byte text front count 10 0 offset -> newline final
+  call line_feed text front count 0 offset -> newline final
 newline:
   add end front offset
   add next_front end 1
@@ -857,7 +905,7 @@ backward:
   select.eq end byte 10 last back
   drop byte
   sub count end front
-  call utf8_string_find_byte text front count 10 1 offset -> previous only
+  call line_feed text front count 1 offset -> previous only
 previous:
   add first front offset
   add first first 1
