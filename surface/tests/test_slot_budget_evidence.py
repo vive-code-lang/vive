@@ -4,7 +4,7 @@ import importlib
 from pathlib import Path
 import unittest
 
-from slot_budget_evidence import validate
+from slot_budget_evidence import validate, validate_peer
 
 REPORTS = Path(__file__).resolve().parents[2] / 'docs/research/results/output-slot-budget'
 
@@ -14,6 +14,24 @@ def read(name):
 
 
 class SlotBudgetEvidence(unittest.TestCase):
+    def test_peer_budget_and_older_owner_histories(self):
+        validate_peer(read('peer'))
+
+    def test_peer_missing_cleanup_and_modified_sentinels_fail(self):
+        for defect in ('cleanup', 'sentinel', 'missing', 'budget'):
+            data = read('peer'); rows = {r['label']:r for r in data['commands']}
+            if defect == 'cleanup':
+                row = rows['discarded-inline-temporary-reference']
+                row['stdout'] = row['stdout'].replace(',C11', '', 1)
+            elif defect == 'sentinel':
+                row = rows['discarded-shared-lazy-O2-run']
+                row['stdout'] = row['stdout'].replace('0 111 222', '0 111 0', 1)
+            elif defect == 'missing': data['commands'].pop()
+            else:
+                next(r for r in data['emissions'] if r['case'] == 'retained-15')['locals'] += 1
+            with self.subTest(defect=defect), self.assertRaises((AssertionError, KeyError)):
+                validate_peer(data)
+
     def test_repaired_full_scalar_and_resource_receipts(self):
         scalar = importlib.import_module('surface.tests.temporary-words.evidence')
         resources = importlib.import_module('surface.tests.resources.failure-scope.evidence')
@@ -22,6 +40,7 @@ class SlotBudgetEvidence(unittest.TestCase):
         for name in ('resources', 'neighbors'):
             resources.validate_temporary(read('repaired-' + name))
         scalar.validate_owners(read('repaired-owners'))
+        scalar.validate_mutations(read('repaired-mutations'))
 
     def test_retained_boundaries_and_behavior(self):
         validate(read('regression'), expectation='regression')
