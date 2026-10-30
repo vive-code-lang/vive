@@ -19,4 +19,5 @@ def library(out, core, native, cc, cflags=(), local_exports=False):
 
 if __name__ == '__main__':
     opts = annexb_build.options(HERE, __doc__)
-    annexb_build.registered(opts, HERE, FLAGS, library, version3=False)
+    # The standalone comparison feeds a PCM stream to the AMR muxer.
+    annexb_build.registered(opts, HERE, [*FLAGS, '--enable-demuxer=pcm_s16le'], library, version3=False)

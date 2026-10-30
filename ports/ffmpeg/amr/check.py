@@ -92,7 +92,10 @@ def run(stock, selected, out):
             rows.append(row)
     args = ['-hide_banner', '-v', 'error', '-nostdin', '-f', 's16le', '-ar', '8000', '-ac', '1',
             '-i', 'audio.pcm', '-c:a', 'copy', '-f', 'amr', 'pipe:1']
-    rows.append(compare(bins, media, out, 'ffmpeg', 'mux-unsupported', args))
+    rejected = compare(bins, media, out, 'ffmpeg', 'mux-unsupported', args)
+    assert rejected['status'] != 0
+    assert b'Could not write header' in (out / 'mux-unsupported/stock.stderr').read_bytes()
+    rows.append(rejected)
     (out / 'result.json').write_text(json.dumps({'inputs': len(cases), 'commands': rows}, indent=2) + '\n')
     print(f'{len(rows)} complete commands matched on {len(cases)} inputs')
 
