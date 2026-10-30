@@ -1012,9 +1012,22 @@ end
 # Eight high bits mark ASCII whitespace in this bounded word. Stop at the
 # first other byte, including the boundary byte of a non-ASCII scalar.
 private proc unicode_trim_edge in text:ref<Utf8String> val lo:word val hi:word val reverse:word edge?:word ok = edge err =
-  locals first:word stop:word room:word pos:word block:word white:word vertical:word run:word
+  locals first:word stop:word room:word pos:word block:word white:word vertical:word run:word byte:word distance:word
   set first lo
   set stop hi
+  lt first stop else unchanged
+  sub pos stop 1
+  select.eq pos reverse 0 first pos
+  call utf8_string_byte text pos byte ?
+  lt byte 128 -> inspect scalar
+inspect:
+  sub distance byte 9
+  lt distance 5 -> scan blank
+blank:
+  eq byte 32 -> scan unchanged
+unchanged:
+  select.eq edge reverse 0 first stop
+  return ok
 scan:
   sub room stop first
   lt room 8 -> scalar block
