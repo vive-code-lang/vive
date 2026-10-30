@@ -1,11 +1,18 @@
 {
   "schema_version": 1,
   "edition": "0.1-draft.70",
-  "contract_revision": 72,
+  "contract_revision": 77,
   "passed": true,
-  "git_base": "2d304fab8a7915f3b093618b7868e34a757e9795",
-  "reviewed_core_revision": "b69890b9c212fb784ec9e9aca221b25a079d8784",
+  "git_base": "204fa282d6968281cf9cc8e38cc580e69e8bfdc8",
+  "reviewed_core_revision": "54408fcf21d5a2da7fc6a7efb5124b5107301a77",
   "fixture_paths": [
+    "core/spec/examples/packed-word-window.vive",
+    "core/bench/utf8-mutate/window-wrong-view.vive",
+    "core/bench/utf8-mutate/window-live-root.vive",
+    "core/bench/utf8-mutate/search-wrong-owner.vive",
+    "core/bench/utf8-mutate/word_equal.vive",
+    "core/bench/utf8-mutate/word-equal-float.vive",
+    "core/bench/utf8-mutate/word-equal-loan.vive",
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
     "core/spec/examples/wide-word.vive",
@@ -151,6 +158,11 @@
     "core/spec/examples/storage-nested-split.vive",
     "core/spec/examples/storage-nested-live-view.vive",
     "core/bench/typed-slice-loans/lexical/nested_alias.vive",
+    "core/spec/examples/storage-resident-edit.vive",
+    "core/bench/slice-edit/rejected/discard.vive",
+    "core/bench/slice-edit/rejected/outside.vive",
+    "core/bench/slice-edit/rejected/shared.vive",
+    "core/bench/slice-edit/rejected/foreign.vive",
     "core/bench/typed-slice-loans/lexical/shared_swap.vive",
     "core/spec/examples/storage-reverse-range.vive",
     "core/spec/examples/storage-reverse-shared.vive",
@@ -159,9 +171,97 @@
     "core/spec/examples/recursive-expanding-record.vive",
     "core/spec/examples/static-order-policy.vive",
     "core/spec/examples/static-missing-policy.vive",
-    "core/spec/examples/ordering-private.vive"
+    "core/spec/examples/ordering-private.vive",
+    "core/spec/examples/storage-bound-child.vive",
+    "core/spec/examples/storage-chunk-resident-edit.vive",
+    "core/bench/slice-chunks/mutable/forged-root.vive",
+    "core/bench/slice-chunks/mutable/repeated-child.vive",
+    "core/spec/examples/storage-sparse-rotate.vive",
+    "core/bench/deque-contiguous/borrowed.vive",
+    "core/examples/checked-range-pairs/words.vive",
+    "core/examples/checked-range-pairs/borrowed-sibling.vive",
+    "core/examples/checked-range-pairs/overlapping-view.vive",
+    "core/examples/checked-range-pairs/escaping-child.vive",
+    "core/spec/examples/utf8-match-outlives-pattern.vive",
+    "core/bench/utf8-mutate/matches-wrong-owner.vive",
+    "core/bench/utf8-mutate/matches-reversed-roots.vive",
+    "core/bench/utf8-mutate/matches-live-pattern.vive",
+    "core/spec/examples/utf8-split-outlives-pattern.vive",
+    "core/bench/utf8-mutate/split-iter-wrong-owner.vive",
+    "core/bench/utf8-mutate/split-limit-live-pattern.vive",
+    "core/spec/examples/utf8-ascii-whitespace.vive",
+    "core/bench/utf8-mutate/ascii-words-wrong-owner.vive",
+    "core/spec/examples/ordered-iterator-clone.vive",
+    "core/bench/btree-iteration/incompatible-owner.vive",
+    "core/spec/examples/owned-octet-cell.vive",
+    "core/bench/owned-octets/empty-owner.vive",
+    "core/bench/owned-octets/word-is-not-u8.vive",
+    "core/bench/owned-octets/joined-ref.vive",
+    "core/bench/owned-octets/joined-slice.vive",
+    "core/spec/examples/utf8-owned-octets.vive",
+    "core/bench/owned-octets/empty-string-owner.vive",
+    "core/spec/examples/utf8-octet-search.vive",
+    "core/bench/owned-octets/word-needle.vive",
+    "core/bench/owned-octets/non-octet-search.vive",
+    "core/bench/owned-octets/word-slice-field.vive",
+    "core/spec/examples/utf8-lines.vive",
+    "core/bench/utf8-mutate/lines-wrong-owner.vive",
+    "core/spec/examples/shared-heap-resident.vive",
+    "core/bench/heap-storage/iterator-owner.vive",
+    "core/spec/examples/unicode-whitespace.vive",
+    "core/bench/utf8-mutate/unicode-space-wrong-owner.vive",
+    "core/bench/linked-list/clear.vive",
+    "core/bench/linked-list/clear-mandatory.vive",
+    "core/spec/examples/same-owner-adapter.vive",
+    "core/spec/examples/projected-owned-value.vive",
+    "core/bench/btree-iteration/wrong-owner-pack.vive",
+    "core/bench/btree-iteration/wrong-owner-unpack.vive",
+    "core/bench/btree-iteration/projected-wrong-owner.vive",
+    "core/bench/btree-iteration/projected-wrong-kind.vive"
   ],
   "fixtures": [
+    {
+      "id": "packed-word-byte-window",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "packed-word-window-wrong-view",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "packed-word-window-live-root",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "string-search-result-wrong-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "shared-word-slice-equality",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "shared-word-slice-equality-float",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "shared-word-slice-equality-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
     {
       "id": "sum",
       "profile": "system",
@@ -1006,7 +1106,7 @@
       "id": "mutable-child-view-sibling",
       "profile": "storage",
       "outcome": "passed",
-      "expected": "negative"
+      "expected": "positive"
     },
     {
       "id": "mutable-child-view-return",
@@ -1024,10 +1124,40 @@
       "id": "nested-child-split-live-view",
       "profile": "storage",
       "outcome": "passed",
-      "expected": "negative"
+      "expected": "positive"
     },
     {
       "id": "nested-child-split-repeated",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "resident-edit-exits",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "resident-edit-discard",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "resident-edit-outside",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "resident-edit-shared",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "resident-edit-foreign",
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
@@ -1085,6 +1215,282 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "mutable-bound-child",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "mutable-chunk-resident-edit",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "mutable-bound-root",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "mutable-bound-repeated-child",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "storage-sparse-rotate",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "sparse-rotate-held-reference",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "gapped-pair",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "gapped-pair-sibling",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "gapped-pair-overlap",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "gapped-pair-escape",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "utf8-match-outlives-pattern",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "utf8-match-wrong-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "utf8-match-reversed-roots",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "utf8-match-live-pattern",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "utf8-split-outlives-pattern",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "utf8-split-wrong-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "utf8-split-zero-limit-pattern",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "utf8-ascii-words",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "utf8-ascii-word-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "ordered-bounded-clone",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "ordered-iterator-root",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "owned-octet-cell",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "octet-empty-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "octet-distinct-from-word",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "octet-joined-cell",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "octet-joined-slice",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "utf8-owned-octets",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "utf8-empty-octet-slice",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "utf8-octet-field-and-search",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "octet-search-typed-needle",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "octet-search-typed-view",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "octet-field-typed-view",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "utf8-lines-clone",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "utf8-lines-origin",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "heap-retained-resident",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "heap-iterator-origin",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "unicode-whitespace-clone",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "unicode-whitespace-origin",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "list-clear-original-owners",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "list-clear-mandatory-disposal",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "same-owner-adapter",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "ordered-value-after-cursors",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "same-owner-pack-origin",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "same-owner-unpack-origin",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "ordered-key-projection-origin",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "ordered-key-projection-role",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1113,6 +1519,8 @@
     18446744073709551615
   ],
   "native_storage_examples": [
+    "packed-word-window",
+    "word_equal",
     "owned-records",
     "owned-collections",
     "storage-table-arithmetic",
@@ -1133,9 +1541,27 @@
     "storage-mutable-child-swap",
     "storage-mutable-child-view",
     "storage-nested-split",
+    "storage-resident-edit",
     "storage-reverse-range",
     "recursive-stored-record",
-    "static-order-policy"
+    "static-order-policy",
+    "storage-bound-child",
+    "storage-chunk-resident-edit",
+    "storage-sparse-rotate",
+    "words",
+    "borrowed-sibling",
+    "utf8-match-outlives-pattern",
+    "utf8-split-outlives-pattern",
+    "utf8-ascii-whitespace",
+    "ordered-iterator-clone",
+    "owned-octet-cell",
+    "utf8-owned-octets",
+    "utf8-octet-search",
+    "utf8-lines",
+    "shared-heap-resident",
+    "unicode-whitespace",
+    "same-owner-adapter",
+    "projected-owned-value"
   ],
   "native_rust_host_inputs": [
     "0",
@@ -1145,11 +1571,11 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "cc (GCC) 14.2.1 20240910",
-    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
+    "c": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",
-  "borrowed_rust_reference": "271 borrowed Rust frames\n271 reference frames\n2 full-width Rust and 3 native C counter frames",
+  "borrowed_rust_reference": "936 borrowed Rust frames\n936 reference frames\n665 native C record frames\n2 full-width Rust and 3 native C counter frames",
   "storage_boundary_cases": {
     "scalar": 1,
     "maps": 15,
