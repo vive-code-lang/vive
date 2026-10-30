@@ -1,0 +1,124 @@
+import ../../std/slice_unstable_by.vive
+import ../../std/owned_vector.vive
+
+private record Ascending
+private record Descending
+
+private proc word_asc in policy:ref<Ascending> left:ref<word> right:ref<word> order?:Ordering ok = order err =
+  call order_refs<word> left right order ?
+  return ok
+end
+bind compare_by<Ascending,word> word_asc
+
+private proc word_desc in policy:ref<Descending> left:ref<word> right:ref<word> order?:Ordering ok = order err =
+  call order_refs<word> right left order ?
+  return ok
+end
+bind compare_by<Descending,word> word_desc
+
+private proc sort_half<P> in left:mutslice<word> right:mutslice<word> policy:ref<P> which:word ok = err =
+  eq which 0 -> first second
+first:
+  call slice_sort_unstable_by<P,word> left policy ?
+  return ok
+second:
+  call slice_sort_unstable_by<P,word> right policy ?
+  return ok
+end
+
+private proc words_case<P> in n:word cut:word which:word shape:word policy:ref<P> result?:word ok = result err =
+  locals vec:Vector<word> i:word value:word h:word rem:word raw:word t:word
+  call vector_init<word> vec n ?
+  set i 0
+fill:
+  lt i n else sort
+  eq shape 0 -> ascending want_desc
+ascending:
+  set value i
+  jump store
+want_desc:
+  eq shape 1 -> descending permute
+descending:
+  sub value n i
+  jump store
+permute:
+  eq shape 2 -> ties pattern
+pattern:
+  eq shape 3 -> scattered nearly
+scattered:
+  shr t i 30
+  xor raw i t
+  mul raw raw 13787848793156543929
+  shr t raw 27
+  xor raw raw t
+  mul raw raw 10723151780598845931
+  shr t raw 31
+  xor value raw t
+  jump store
+nearly:
+  and t i 31
+  eq t 0 -> neighbor second
+neighbor:
+  add value i 1
+  lt value n -> store same
+second:
+  eq t 1 -> previous same
+previous:
+  sub value i 1
+  jump store
+same:
+  set value i
+  jump store
+ties:
+  mul raw i 11939
+  add raw raw 17
+  divmod rem value raw 97 else failed
+store:
+  call vector_push<word> vec value else failed
+  add i i 1
+  jump fill
+sort:
+  split.call sort_half<P> vec cut policy which else failed
+  set h 7
+read:
+  call vector_pop<word> vec value else done
+  mul h h 33
+  add h h value
+  drop value
+  jump read
+done:
+  drop vec
+  set result h
+  return ok
+failed:
+  drop vec
+  return err
+end
+
+proc words_ascending in n:word cut:word which:word shape:word result?:word ok = result err =
+  locals builder:Ascending policy:ref<Ascending>
+  pack builder
+  ref.local policy builder
+  call words_case<Ascending> n cut which shape policy result else failed
+  drop policy
+  drop builder
+  return ok
+failed:
+  drop policy
+  drop builder
+  return err
+end
+
+proc words_descending in n:word cut:word which:word shape:word result?:word ok = result err =
+  locals builder:Descending policy:ref<Descending>
+  pack builder
+  ref.local policy builder
+  call words_case<Descending> n cut which shape policy result else failed
+  drop policy
+  drop builder
+  return ok
+failed:
+  drop policy
+  drop builder
+  return err
+end
