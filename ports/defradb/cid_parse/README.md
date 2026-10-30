@@ -12,12 +12,13 @@
 | 5 | Invalid multihash code, size, or digest extent. `ParsingError` |
 | 6 | The implicit CIDv0 digest ended before 32 bytes. `Io(UnexpectedEof)`, “failed to fill whole buffer” |
 
-The C entry returns true for all seven semantic statuses. Metadata is zero on a nonzero status. A false C return means the supplied regions or result pointers were inadmissible, with no output publication. All seven word destinations must be disjoint from each other and from the immutable input.
+The C entry returns a record by value. Its `ok` field is true for all seven semantic statuses. Metadata is zero on a nonzero status. An inadmissible input region returns a record with `ok` false. The digest stays in the input slice until Rust constructs the multihash.
 
 The reader decodes the first two numeric varints before testing for implicit CIDv0 or interpreting the version. It follows the pinned unsigned-varint decoder's 64-bit shift behavior even for a nonzero terminating tenth octet whose upper bits are discarded. The borrowed offset and consumed extent therefore refer to the bytes actually read, which can exceed the canonical header size.
 
 ```sh
-core/.lake/build/bin/nativeC export ports/defradb/cid_parse/decode.vive decode vive_cid_parse > cid-parse.c
+core/.lake/build/bin/nativeC export-many ports/defradb/cid_parse/decode.vive out \
+    decode vive_cid_parse --value-root vive_cid_parse
 ```
 
-[C declaration](cid_parse.h)
+The compiler writes the C unit and its declaration to `out/vive_cid_parse.{c,h}`. The [status names](cid_parse.h) include that generated header.
