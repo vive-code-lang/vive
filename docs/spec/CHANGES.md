@@ -1510,3 +1510,9 @@ Interface review at `4c001d097b566ca933eb919a1d0440d91e5642a9`: Review exhaustiv
 Interface review at `f2afbac826b82304c5de78ad7e7293d812d802c0`: Document opt-in Rust bindings for typed C value results, call-scoped slice inputs and the unsafe boundary for reachable foreign providers. Existing pointer exports and Surface lowering retain their interfaces.
 
 Interface review at `2eb1fb19f76f2a6e87c1f2b6c3b090a652d640b6`: Review generated Rust bindings for checked C value results: call-scoped byte/word slices, fresh word outputs, unsafe reachable-provider calls and required module grants. Preserve octet declaration projections, shared line/heap traversal, existing pointer exports and Surface scalar lowering.
+
+Interface review at `8f579a5bfa87684662c201562ae4bb2b1ae81c71`: Prove that selected drop and fault-unwind slots have no finite owned path to a declared resource. Check actual type substitution on recursive and phantom resource arguments.
+
+Interface review at `3f39c43b55a4be2f6a0e37c6f6000c3c3badd0e2`: Define the compiled and interpreted provider snapshot and source-only modes. Use one Core loader pass for the returned texts and checked public interface.
+
+Interface review at `5ff05323ecc02d2b2d42a734b806dca6381a90a6`: Review shared checked-source and name-independent literal-table preparation for Rust export-many; preserve root diagnostics, output order and write-after-all-roots behavior. No language, ownership or ABI admission change.
