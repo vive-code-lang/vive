@@ -1,0 +1,58 @@
+import storage
+
+private proc inspect_grandchildren in near:mutslice<word> far:mutslice<word> incoming:word seen:word entries:word ok = err =
+  locals data:slice<word> first:ref<word>
+  add entries entries 1
+  slice.view data far ?
+  slice.get first data 0 else refused
+  ref.word seen first
+  drop first
+  drop data
+  slice.exchange far 0 incoming ?
+  return ok
+refused:
+  drop data
+  return err
+end
+
+private proc split_right in left:mutslice<word> right:mutslice<word> incoming:word seen:word entries:word ok = err =
+  # Five fits the root but exceeds the four-element right child.
+  split.call inspect_grandchildren right 5 incoming seen entries -> failed valid
+valid:
+  eq entries 0 else failed
+  split.call inspect_grandchildren right 2 incoming seen entries ?
+  eq entries 1 else failed
+  return ok
+failed:
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals root:buffer<word> item:word incoming:word seen:word entries:word
+  buffer.init root 5 ?
+  set item 7
+  buffer.put root item else failed
+  set item 11
+  buffer.put root item else failed
+  set item 13
+  buffer.put root item else failed
+  set item 17
+  buffer.put root item else failed
+  set item 19
+  buffer.put root item else failed
+  set incoming 31
+  set seen 0
+  set entries 0
+  split.call split_right root 1 incoming seen entries else failed
+  buffer.take root item else failed
+  add seen seen item
+  drop item
+  buffer.take root item else failed
+  add seen seen item
+  add result seen incoming
+  drop root
+  return ok
+failed:
+  drop root
+  return err
+end
