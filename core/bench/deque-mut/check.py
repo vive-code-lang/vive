@@ -1,6 +1,5 @@
 """Compare mutable deque visits with Rust, including original allocation identity."""
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -9,7 +8,8 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 SHARED = HERE.parent / 'linked-extract'
 sys.path.insert(0, str(SHARED))
-from replay import run, tape, unpack
+from replay import run, tape
+from support import receivers
 
 WHOLE = (1 << 64) - 1
 
@@ -22,24 +22,7 @@ def check(issuer, out):
     out.mkdir()
     src = HERE / 'visits.vive'
     bins = issuer / '.lake/build/bin'
-    checked = run([bins/'vive', 'check', src]).strip()
-    (out/'unit.c').write_text(run([bins/'nativeC', 'export', src, 'visit_case', 'vive_deque_visit']))
-    programs = []
-    for name, flags in [('release', ['-O3']), ('fatal', ['-O2', '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])]:
-        program = out/name
-        run([os.environ['CC'], *flags, '-std=c11', '-DVIVE_OWNER_TRACE_CAPACITY=128',
-             '-Dvive_extract_case=vive_deque_visit', '-I', issuer/'runtime', '-I', out, SHARED/'native.c', '-o', program])
-        programs.append(program)
-    rust = run([os.environ['RUSTC'], '--version']).strip()
-    assert rust.startswith('rustc 1.88.0 ')
-    stock = out/'stock'
-    run([os.environ['RUSTC'], '--edition=2021', '-O', HERE/'stock.rs', '-o', stock])
-
-    def native(rows):
-        data = tape(rows)
-        normal, fatal = [run([program], data) for program in programs]
-        assert normal == fatal
-        return [unpack(line) for line in normal.splitlines()]
+    native,stock,checked,rust = receivers(issuer,out,src,'visit_case','vive_deque_visit',HERE/'stock.rs')
 
     shapes = [(n, layout) for n in (0, 1, 2, 5, 8, 13, 16, 31) for layout in range(3)]
     base = dict(zip(shapes, native([(*s, WHOLE, 0, 0, -1) for s in shapes]), strict=True))

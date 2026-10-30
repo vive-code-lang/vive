@@ -1,0 +1,83 @@
+import owned_deque.vive
+
+# The two run lengths stay fixed while this pair owns the ring. An open
+# visit holds both the unique empty slot and the duty to refill it.
+resource DequeMutSlices<T> deq:Deque<T> first:word second:word
+resource DequeMutSliceVisit<T> entry:DequeEntry<T> first:word second:word
+
+proc deque_as_mut_slices<T> in deq:Deque<T> pair?:DequeMutSlices<T> ok pair err deq
+  locals view:ref<Deque<T>> a:DequeRun<T>@view b:DequeRun<T>@view first:word second:word
+  ref.local view deq
+  call deque_runs<T> view a b else refused
+  call deque_run_len<T> view a first else failed
+  call deque_run_len<T> view b second else failed
+  drop a
+  drop b
+  drop view
+  pack pair deq first second
+  return ok
+failed:
+  drop a
+  drop b
+refused:
+  drop view
+  return err
+end
+
+proc deque_mut_slices_lengths<T> in pair:ref<DequeMutSlices<T>> first?:word second?:word ok = first second err =
+  locals field:ref<word>
+  ref.field field pair first
+  ref.word first field
+  drop field
+  ref.field field pair second
+  ref.word second field
+  drop field
+  return ok
+end
+
+private proc deque_mut_slice_open<T> in pair:DequeMutSlices<T> val side:word val index:word held?:DequeMutSliceVisit<T> item?:T ok held item err pair
+  locals deq:Deque<T> first:word second:word pos:word entry:DequeEntry<T>
+  unpack pair deq first second
+  eq side 0 -> left right
+left:
+  lt index first else refused
+  set pos index
+  jump open
+right:
+  lt index second else refused
+  add pos first index
+open:
+  call deque_open<T> deq pos entry item else refused
+  pack held entry first second
+  return ok
+refused:
+  pack pair deq first second
+  return err
+end
+
+proc deque_mut_first_open<T> in pair:DequeMutSlices<T> val index:word held?:DequeMutSliceVisit<T> item?:T ok held item err pair
+  call deque_mut_slice_open<T> pair 0 index held item ?
+  return ok
+end
+
+proc deque_mut_second_open<T> in pair:DequeMutSlices<T> val index:word held?:DequeMutSliceVisit<T> item?:T ok held item err pair
+  call deque_mut_slice_open<T> pair 1 index held item ?
+  return ok
+end
+
+proc deque_mut_slices_put<T> in held:DequeMutSliceVisit<T> item:T pair?:DequeMutSlices<T> ok pair err held item
+  locals entry:DequeEntry<T> deq:Deque<T> first:word second:word
+  unpack held entry first second
+  call deque_close<T> entry item deq else refused
+  pack pair deq first second
+  return ok
+refused:
+  pack held entry first second
+  return err
+end
+
+proc deque_mut_slices_close<T> in pair:DequeMutSlices<T> deq?:Deque<T> ok deq err pair
+  locals first:word second:word
+  unpack pair deq first second
+  return ok
+end

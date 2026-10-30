@@ -1,4 +1,5 @@
 import ../../std/deque_iter_mut.vive
+import ../../std/deque_mut_slices.vive
 
 resource Ticket payload:owner
 
@@ -149,5 +150,86 @@ bad_drain_box:
 bad_deq:
   call settle_deque deq -> failed failed
 failed:
+  return err
+end
+
+proc runs_case in out:mutbytes n:word layout:word a:word b:word mode:word result?:word ok = result err =
+  locals deq:Deque<Ticket> pair:DequeMutSlices<Ticket> view:ref<DequeMutSlices<Ticket>> held:DequeMutSliceVisit<Ticket> item:Ticket box:owner new:owner i:word side:word order:word replace:word first:word second:word pos:word tag:word value:word kind:word
+  call build n layout deq ?
+  call deque_as_mut_slices<Ticket> deq pair else failed_deq
+  ref.local view pair
+  call deque_mut_slices_lengths<Ticket> view first second else failed_view
+  drop view
+  set pos 0
+  call emit out pos 1 first else failed_pair
+  call emit out pos 2 second else failed_pair
+  and order mode 1
+  and replace mode 2
+  set i 0
+visit:
+  lt i 3 else close
+  and side i 1
+  xor side side order
+  eq side 0 -> left right
+left:
+  call deque_mut_first_open<Ticket> pair a held item -> edit outside
+right:
+  call deque_mut_second_open<Ticket> pair b held item -> edit outside
+outside:
+  call emit out pos 4 side else failed_pair
+  jump next
+edit:
+  unpack item box
+  owner.load tag box 0 else restore_error
+  add value tag 32
+  add value value i
+  set kind 3
+  eq replace 0 -> inplace replace_item
+inplace:
+  owner.store box 0 value else restore_error
+  jump restore
+replace_item:
+  owner.from new value else denied
+  drop box
+  move new box
+  jump restore
+denied:
+  set kind 5
+restore:
+  pack item box
+put:
+  call deque_mut_slices_put<Ticket> held item pair -> observed put
+observed:
+  call emit out pos kind tag else failed_pair
+next:
+  add i i 1
+  jump visit
+close:
+  call deque_mut_slices_close<Ticket> pair deq else failed_pair
+drain:
+  call deque_pop_front<Ticket> deq item else empty
+  unpack item box
+  owner.load tag box 0 else failed_box
+  call emit out pos 6 tag else failed_box
+  drop box
+  jump drain
+empty:
+  call deque_release_empty<Ticket> deq else failed_deq
+  set result pos
+  return ok
+restore_error:
+  pack item box
+put_error:
+  call deque_mut_slices_put<Ticket> held item pair -> failed_pair put_error
+failed_box:
+  drop box
+  jump failed_deq
+failed_view:
+  drop view
+failed_pair:
+  call deque_mut_slices_close<Ticket> pair deq -> failed_deq failed_pair
+failed_deq:
+  call settle_deque deq -> refused refused
+refused:
   return err
 end

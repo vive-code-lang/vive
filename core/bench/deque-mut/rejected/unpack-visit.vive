@@ -1,0 +1,8 @@
+import ../../../std/deque_mut_slices.vive
+
+proc wrong in held:DequeMutSliceVisit<word> ok = err =
+  locals entry:DequeEntry<word> first:word second:word
+  unpack held entry first second
+  pack held entry second first
+  return ok
+end

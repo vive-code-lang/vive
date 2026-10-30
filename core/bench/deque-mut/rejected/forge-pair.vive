@@ -1,0 +1,9 @@
+import ../../../std/deque_mut_slices.vive
+
+proc wrong in deq:Deque<word> pair?:DequeMutSlices<word> ok pair err deq
+  locals huge:word zero:word
+  set huge 18446744073709551615
+  set zero 0
+  pack pair deq huge zero
+  return ok
+end
