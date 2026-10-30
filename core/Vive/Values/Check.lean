@@ -3,6 +3,7 @@ import Vive.Values.Check.Flow
 import Vive.Values.Check.Resolve
 import Vive.Values.ExclusiveSlices
 import Vive.Values.ScalarInputs
+import Vive.Values.ScalarOutputs
 import Vive.Values.Parallel
 import Vive.Values.TableCheck
 import Vive.Values.Methods
@@ -58,6 +59,7 @@ private def checkBindings (p : Program) (rechecking : Bool)
     if d.foreignSymbol.isSome || d.isMethod then
       return ({ decl := d, code := #[] }, d)
     let d ← ScalarInputs.expandLiterals d
+    let d ← ScalarOutputs.expand bodyCalls d
     let sourceSize := d.body.size -- success cannot fall through into an appended refusal
     let d := Check.expandRefusals d
     let body := ValueInputs.bodyScope d
