@@ -34,3 +34,5 @@ The whole-history Callgrind marker includes map construction, inserts, queries, 
 | 4,096 inserts across eight keys | 934,779 | 731,655 |
 
 The gap changes with insertion order and duplicates. The whole history does not separate hash probing, tree insertion, removal and construction.
+
+The combined compiler at `e1b33184` preserves the published scalar-sharing boundary. The Lean statement `joinedScalarElement_iff` names word, binary32 and binary64 exactly. It prints only `propext`. On that issuer both joined octet readers were refused by the checker, Reference and native export. The ordinary joined word-vector example returned 0, 1, 2 and 3 in Reference, Clang O3 and the fatal sanitizer build. [Joined octet cell](joined-ref.vive) · [Joined octet slice](joined-slice.vive) · [Shared element admission](../../Vive/Values/Parallel.lean)
