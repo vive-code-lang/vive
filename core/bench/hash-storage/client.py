@@ -16,7 +16,8 @@ def prepare(tmp, kind):
     tokens = dict(MODULE="owned_hash_"+kind,TABLE=table,CAP=kind+"_capacity_ref"+types,
                   PUT=put,RETURNED="drop key\n  drop value" if is_map else "drop key",
                   TAKE=("map_remove" if is_map else "set_take")+types,INIT=kind+"_init"+types,
-                  LEN=kind+"_len"+types,CLEAR=kind+"_clear"+types,CONTAINS=kind+"_contains"+types)
+                  LEN=kind+"_len"+types,EMPTY=kind+"_is_empty"+types,
+                  CLEAR=kind+"_clear"+types,CONTAINS=kind+"_contains"+types)
     source=(HERE/"words.vive.in").read_text()
     for key,val in tokens.items():
         source=source.replace("@"+key+"@",val)
