@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+record Input
+record Output
+record Config
+resource Held<Phase> job:word
+type Detached = Held<Input>
+type Staged = Held<Output>
+type Header = Held<Config>
+
+private foreign trusted nounwind proc parse c ff_vive_vvc_parse in job:word width?:word size?:word failure?:word ok = width size err = failure
+private foreign trusted nounwind proc install c ff_vive_vvc_install in job:word width:word size:word ok = err =
+private foreign trusted nounwind proc free_header c ff_vive_vvc_free_header in job:word ok = err =
+
+private proc accept_header in header:Header width:word size:word ok width size err width size
+  locals h:word
+  unpack header h
+  call install h width size ?
+  return ok
+end
+
+private proc discard_header in header:Header ok - err -
+  locals h:word
+  unpack header h
+  call free_header h ?
+  return ok
+end
+
+proc vvc_annexb_install in job:word status?:word ok = status err =
+  locals h:word header:Header width?:word size?:word
+  set h job
+  pack header h
+  call parse job width size status -> accept refuse
+accept: call accept_header header width size ?
+  set status 0
+  return ok
+refuse: call discard_header header -> failed failed
+failed: return ok
+end
+
+private foreign trusted nounwind proc receive c ff_vive_vvc_receive in job:word failure?:word ok = err = failure
+private foreign trusted nounwind proc forward c ff_vive_vvc_forward in job:word ok = err =
+private foreign trusted nounwind proc rewrite c ff_vive_vvc_rewrite in job:word failure?:word ok = err = failure
+private foreign trusted nounwind proc properties c ff_vive_vvc_props in job:word failure?:word ok = err = failure
+private foreign trusted nounwind proc free_input c ff_vive_vvc_free_input in job:word ok = err =
+private foreign trusted nounwind proc discard c ff_vive_vvc_discard in job:word ok = err =
+
+private proc release_input in input:Detached ok - err -
+  locals h:word
+  unpack input h
+  call free_input h ?
+  return ok
+end
+
+private proc pass_input in input:Detached ok - err -
+  locals h:word
+  unpack input h
+  call forward h ?
+  call free_input h ?
+  return ok
+end
+
+private proc release_output in out:Staged ok - err -
+  locals h:word
+  unpack out h
+  call discard h ?
+  return ok
+end
+
+# The output can own several grown NALs before a later length or allocation is
+# refused. Publication consumes the staged reference only after property copy.
+private proc finish in out:Staged rc?:word ok - err out rc
+  locals h:word
+  unpack out h
+  call rewrite h rc -> props retained
+props: call properties h rc -> done retained
+done: return ok
+retained: pack out h
+  return err
+end
+
+proc vvc_annexb_filter in job:word parsed:word status?:word ok = status err =
+  locals h:word input:Detached out:Staged
+  call receive job status -> owner refused
+owner: set h job
+  pack input h
+  eq parsed 0 -> pass convert
+pass: call pass_input input ?
+  set status 0
+  return ok
+convert: set h job
+  pack out h
+  call finish out status -> publish failed
+publish: call release_input input ?
+  set status 0
+  return ok
+failed: call release_output out -> discard_in discard_in
+discard_in: call release_input input -> refused refused
+refused: return ok
+end

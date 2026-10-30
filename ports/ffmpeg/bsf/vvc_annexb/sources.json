@@ -1,0 +1,285 @@
+{
+  "providers": {
+    "ffvvc": {
+      "repository": "https://github.com/ffvvc/tests",
+      "commit": "d635dc51df10349662572aaa9952d1a5ab47ca3f",
+      "transport": "git"
+    },
+    "vvceasy": {
+      "repository": "https://github.com/MartinEesmaa/VVCEasy",
+      "commit": "9d343076b7d32e7becc7af61d2da211772578b30",
+      "transport": "git"
+    },
+    "mpeg": {
+      "repository": "https://github.com/MPEGGroup/FileFormatConformance",
+      "commit": "767a5bcb9fa4841d1b3bb0ca112a6e7d4c6bf067",
+      "transport": "git-lfs"
+    }
+  },
+  "files": [
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/RA_BodeMuseum_dcfi_1920x1080_qp37.mp4",
+      "local": "mpeg/RA_BodeMuseum_dcfi_1920x1080_qp37.mp4",
+      "bytes": 1019831
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/RA_BodeMuseum_inband_ps_1280x720_qp37.mp4",
+      "local": "mpeg/RA_BodeMuseum_inband_ps_1280x720_qp37.mp4",
+      "bytes": 354013
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/RA_BodeMuseum_mixed_res_qp37.mp4",
+      "local": "mpeg/RA_BodeMuseum_mixed_res_qp37.mp4",
+      "bytes": 937459
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/RA_BodeMuseum_outband_ps_1920x1080_qp37.mp4",
+      "local": "mpeg/RA_BodeMuseum_outband_ps_1920x1080_qp37.mp4",
+      "bytes": 666283
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/RA_BodeMuseum_pase_unused_1280x720_qp37.mp4",
+      "local": "mpeg/RA_BodeMuseum_pase_unused_1280x720_qp37.mp4",
+      "bytes": 356647
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/RA_BodeMuseum_pase_used_1920x1080_and_1280x720_qp37.mp4",
+      "local": "mpeg/RA_BodeMuseum_pase_used_1920x1080_and_1280x720_qp37.mp4",
+      "bytes": 528331
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/vvc_basic_track.mp4",
+      "local": "mpeg/vvc_basic_track.mp4",
+      "bytes": 71989
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/vvc_mixed_nal_subpicture_tracks.mp4",
+      "local": "mpeg/vvc_mixed_nal_subpicture_tracks.mp4",
+      "bytes": 91078
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/vvc_subpicture_tracks.mp4",
+      "local": "mpeg/vvc_subpicture_tracks.mp4",
+      "bytes": 148935
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/vvc_subpicture_tracks_spor_ordered.mp4",
+      "local": "mpeg/vvc_subpicture_tracks_spor_ordered.mp4",
+      "bytes": 66547
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/vvc_substitute_subpicture_single_sample_track.mp4",
+      "local": "mpeg/vvc_substitute_subpicture_single_sample_track.mp4",
+      "bytes": 69203
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/vvc_substitute_subpictures_all_frames.mp4",
+      "local": "mpeg/vvc_substitute_subpictures_all_frames.mp4",
+      "bytes": 69530
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/vvc_substitute_subpictures_single_sample_track.mp4",
+      "local": "mpeg/vvc_substitute_subpictures_single_sample_track.mp4",
+      "bytes": 69396
+    },
+    {
+      "source": "mpeg",
+      "file": "data/file_features/under_consideration/vvc/vvc_substitute_subpictures_track.mp4",
+      "local": "mpeg/vvc_substitute_subpictures_track.mp4",
+      "bytes": 70267
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/10b422_L_Sony_5.bit",
+      "local": "vvc-conformance/10b422_L_5.bit",
+      "bytes": 89839
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/ACT_A_Kwai_3.bit",
+      "local": "vvc-conformance/ACT_A_3.bit",
+      "bytes": 109271
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/APSALF_A_Qualcomm_2.bit",
+      "local": "vvc-conformance/APSALF_A_2.bit",
+      "bytes": 57740
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/APSLMCS_D_Dolby_1.bit",
+      "local": "vvc-conformance/APSLMCS_D_1.bit",
+      "bytes": 31383
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/APSMULT_A_MediaTek_4.bit",
+      "local": "vvc-conformance/APSMULT_A_4.bit",
+      "bytes": 46951
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/AUD_A_Broadcom_3.bit",
+      "local": "vvc-conformance/AUD_A_3.bit",
+      "bytes": 313621
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/BUMP_A_LGE_2.bit",
+      "local": "vvc-conformance/BUMP_A_2.bit",
+      "bytes": 14263
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/CROP_B_Panasonic_4.bit",
+      "local": "vvc-conformance/CROP_B_4.bit",
+      "bytes": 651115
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/CodingToolsSets_A_Tencent_2.bit",
+      "local": "vvc-conformance/CodingToolsSets_A_2.bit",
+      "bytes": 7369
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/DCI_A_Tencent_3.bit",
+      "local": "vvc-conformance/DCI_A_3.bit",
+      "bytes": 11815
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/FIELD_A_Panasonic_4.bit",
+      "local": "vvc-conformance/FIELD_A_4.bit",
+      "bytes": 43234
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/HRD_A_Fujitsu_3.bit",
+      "local": "vvc-conformance/HRD_A_3.bit",
+      "bytes": 70682
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/IBC_B_Tencent_2.bit",
+      "local": "vvc-conformance/IBC_B_Tencent_2.bit",
+      "bytes": 9620
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/PHSH_B_Sharp_1.bit",
+      "local": "vvc-conformance/PHSH_B_1.bit",
+      "bytes": 19581
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/POC_A_Nokia_1.bit",
+      "local": "vvc-conformance/POC_A_1.bit",
+      "bytes": 201056
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/PPS_B_Bytedance_1.bit",
+      "local": "vvc-conformance/PPS_B_1.bit",
+      "bytes": 79016
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/RAP_A_HHI_1.bit",
+      "local": "vvc-conformance/RAP_A_1.bit",
+      "bytes": 1957
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/RPR_A_Alibaba_4.bit",
+      "local": "vvc-conformance/RPR_A_4.bit",
+      "bytes": 22396
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/SAO_A_SAMSUNG_3.bit",
+      "local": "vvc-conformance/SAO_A_3.bit",
+      "bytes": 97233
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/SCALING_A_InterDigital_1.bit",
+      "local": "vvc-conformance/SCALING_A_1.bit",
+      "bytes": 78714
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/SLICES_A_HUAWEI_3.bit",
+      "local": "vvc-conformance/SLICES_A_3.bit",
+      "bytes": 134610
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/SPS_B_Bytedance_1.bit",
+      "local": "vvc-conformance/SPS_B_1.bit",
+      "bytes": 148836
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/STILL_B_ERICSSON_1.bit",
+      "local": "vvc-conformance/STILL_B_1.bit",
+      "bytes": 13919
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/SUBPIC_A_HUAWEI_3.bit",
+      "local": "vvc-conformance/SUBPIC_A_3.bit",
+      "bytes": 136011
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/SUBPIC_C_ERICSSON_1.bit",
+      "local": "vvc-conformance/SUBPIC_C_ERICSSON_1.bit",
+      "bytes": 24516
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/TILE_A_Nokia_2.bit",
+      "local": "vvc-conformance/TILE_A_2.bit",
+      "bytes": 675775
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/WPP_A_Sharp_3.bit",
+      "local": "vvc-conformance/WPP_A_3.bit",
+      "bytes": 259089
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/WP_A_InterDigital_3.bit",
+      "local": "vvc-conformance/WP_A_3.bit",
+      "bytes": 23493
+    },
+    {
+      "source": "ffvvc",
+      "file": "conformance/passed/v1/WRAP_A_InterDigital_4.bit",
+      "local": "vvc-conformance/WRAP_A_4.bit",
+      "bytes": 75073
+    },
+    {
+      "source": "vvceasy",
+      "file": "VVCEasy.266",
+      "local": "vvc/VVCEasy.266",
+      "bytes": 81604
+    }
+  ]
+}

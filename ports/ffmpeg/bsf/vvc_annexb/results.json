@@ -1,0 +1,927 @@
+{
+  "production": "39bfc57d670a6954a11874728009c935a09a2a65",
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "public_grader": "ff762beacc5c24adb90759c6c3c9530c420f9b9d",
+  "media_grader": "4568692a1273c7e7845b1e9207e1799a73d4682a",
+  "real_picture_header_grader": "75c20761d5215b0cd1fc564ff98aa7a2e5d3d1d1",
+  "toolchains": {
+    "ordinary": "Clang 18.1.3",
+    "sanitized": "GCC 13.3.0 ASan/UBSan",
+    "external_core": "c76fe1936fa62cfc2afb73cec57b3ce470f4cc57",
+    "local_core": "4b93b7f536a16396243dd18c6e22e56a8309a9c6"
+  },
+  "native_sources": {
+    "mpeg_group": 14,
+    "ffvvc_original_fate": 29,
+    "vvceasy": 1
+  },
+  "nal_kinds": {
+    "0": 188,
+    "1": 3168,
+    "2": 68,
+    "3": 1895,
+    "7": 4,
+    "8": 157,
+    "9": 68,
+    "10": 1,
+    "13": 1,
+    "15": 72,
+    "16": 149,
+    "17": 545,
+    "19": 114,
+    "20": 58,
+    "23": 144,
+    "24": 1233
+  },
+  "actual_irap_first_non_aud": {
+    "13": 1,
+    "15": 67,
+    "16": 18,
+    "17": 30
+  },
+  "originals_starting_with_aud": 58,
+  "authoring": {
+    "original": {
+      "lines": 328,
+      "bytes": 11169,
+      "o200k_base": 3208,
+      "cl100k_base": 3188
+    },
+    "wire": {
+      "lines": 219,
+      "bytes": 6446,
+      "o200k_base": 1926,
+      "cl100k_base": 1922
+    },
+    "owned_dispatch": {
+      "lines": 101,
+      "bytes": 3178,
+      "o200k_base": 823,
+      "cl100k_base": 824
+    },
+    "shared_framing": {
+      "lines": 55,
+      "bytes": 1497,
+      "o200k_base": 470,
+      "cl100k_base": 469
+    },
+    "adapter": {
+      "lines": 177,
+      "bytes": 5966,
+      "o200k_base": 1868,
+      "cl100k_base": 1868
+    },
+    "declarations": {
+      "lines": 35,
+      "bytes": 1755,
+      "o200k_base": 545,
+      "cl100k_base": 544
+    },
+    "upstream_patch": {
+      "lines": 31,
+      "bytes": 1077,
+      "o200k_base": 357,
+      "cl100k_base": 359
+    }
+  },
+  "timing": [
+    {
+      "file": "vvc_basic_track.mp4",
+      "mode": "api",
+      "cpu": 4,
+      "sibling": 5,
+      "rounds": 42,
+      "quiet_rounds": 35,
+      "witness": [
+        954,
+        60,
+        70370,
+        57240,
+        67548924,
+        7326720
+      ],
+      "quiet": {
+        "stock": {
+          "cpu_ns": 18153500,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 18430800,
+          "ratio": 1.0138174718075872,
+          "quartiles": [
+            0.9782009110596592,
+            1.0138174718075872,
+            1.0412126894153135
+          ]
+        },
+        "external": {
+          "cpu_ns": 19442800,
+          "ratio": 1.0770361495237937,
+          "quartiles": [
+            1.0493205707017268,
+            1.0770361495237937,
+            1.0921036781101563
+          ]
+        }
+      },
+      "all": {
+        "stock": {
+          "cpu_ns": 18192250.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 18464250.0,
+          "ratio": 1.012879267186484,
+          "quartiles": [
+            0.9730389095620557,
+            1.012879267186484,
+            1.0524703147278927
+          ]
+        },
+        "external": {
+          "cpu_ns": 19440800.0,
+          "ratio": 1.0766441330454724,
+          "quartiles": [
+            1.0302803315464566,
+            1.0766441330454724,
+            1.0916936328039255
+          ]
+        }
+      }
+    },
+    {
+      "file": "vvc_basic_track.mp4",
+      "mode": "command",
+      "cpu": 4,
+      "sibling": 5,
+      "rounds": 36,
+      "quiet_rounds": 32,
+      "witness": [],
+      "quiet": {
+        "stock": {
+          "cpu_ns": 15800500.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 15846000.0,
+          "ratio": 1.000476464133936,
+          "quartiles": [
+            0.9849010666152751,
+            1.000476464133936,
+            1.0244363896929625
+          ]
+        },
+        "external": {
+          "cpu_ns": 15755500.0,
+          "ratio": 0.9964559086463023,
+          "quartiles": [
+            0.983786763152191,
+            0.9964559086463023,
+            1.0114425010947656
+          ]
+        }
+      },
+      "all": {
+        "stock": {
+          "cpu_ns": 15853000.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 15882000.0,
+          "ratio": 1.000476464133936,
+          "quartiles": [
+            0.9849010666152751,
+            1.000476464133936,
+            1.028574674139299
+          ]
+        },
+        "external": {
+          "cpu_ns": 15755500.0,
+          "ratio": 0.9964559086463023,
+          "quartiles": [
+            0.983786763152191,
+            0.9964559086463023,
+            1.0132272416480972
+          ]
+        }
+      }
+    },
+    {
+      "file": "RA_BodeMuseum_inband_ps_1280x720_qp37.mp4",
+      "mode": "api",
+      "cpu": 4,
+      "sibling": 5,
+      "rounds": 36,
+      "quiet_rounds": 34,
+      "witness": [
+        194,
+        545,
+        347686,
+        105730,
+        67901552,
+        12193288
+      ],
+      "quiet": {
+        "stock": {
+          "cpu_ns": 27431200.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 27781000.0,
+          "ratio": 1.013613427178306,
+          "quartiles": [
+            0.9912034710857025,
+            1.013613427178306,
+            1.0235615940877643
+          ]
+        },
+        "external": {
+          "cpu_ns": 30096050.0,
+          "ratio": 1.1020358999181883,
+          "quartiles": [
+            1.0748227175930052,
+            1.1020358999181883,
+            1.115591844446088
+          ]
+        }
+      },
+      "all": {
+        "stock": {
+          "cpu_ns": 27463200.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 27781000.0,
+          "ratio": 1.013613427178306,
+          "quartiles": [
+            0.9934731216461599,
+            1.013613427178306,
+            1.022919805983716
+          ]
+        },
+        "external": {
+          "cpu_ns": 30125850.0,
+          "ratio": 1.1051641667669028,
+          "quartiles": [
+            1.0785892897728755,
+            1.1051641667669028,
+            1.118417176934834
+          ]
+        }
+      }
+    },
+    {
+      "file": "RA_BodeMuseum_inband_ps_1280x720_qp37.mp4",
+      "mode": "command",
+      "cpu": 4,
+      "sibling": 5,
+      "rounds": 36,
+      "quiet_rounds": 32,
+      "witness": [],
+      "quiet": {
+        "stock": {
+          "cpu_ns": 47202500.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 47367000.0,
+          "ratio": 0.9975555932066347,
+          "quartiles": [
+            0.9867581025949976,
+            0.9975555932066347,
+            1.013471026947275
+          ]
+        },
+        "external": {
+          "cpu_ns": 47663000.0,
+          "ratio": 1.007308233079487,
+          "quartiles": [
+            0.9917906620707638,
+            1.007308233079487,
+            1.0315469603399958
+          ]
+        }
+      },
+      "all": {
+        "stock": {
+          "cpu_ns": 47202500.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 47390500.0,
+          "ratio": 0.9975555932066347,
+          "quartiles": [
+            0.9858511663163629,
+            0.9975555932066347,
+            1.013471026947275
+          ]
+        },
+        "external": {
+          "cpu_ns": 47707500.0,
+          "ratio": 1.007308233079487,
+          "quartiles": [
+            0.9917906620707638,
+            1.007308233079487,
+            1.0333848430663466
+          ]
+        }
+      }
+    }
+  ],
+  "activation_receipt": "14b57933ea4ea09144e34a9d73d65443526b2122",
+  "programs": [
+    {
+      "compiler": "ordinary",
+      "lowering": "external",
+      "original_fate_decoders": 29
+    },
+    {
+      "compiler": "ordinary",
+      "lowering": "local",
+      "original_fate_decoders": 29
+    },
+    {
+      "compiler": "sanitized",
+      "lowering": "external",
+      "original_fate_decoders": 29
+    },
+    {
+      "compiler": "sanitized",
+      "lowering": "local",
+      "original_fate_decoders": 29
+    }
+  ],
+  "equal_per_program_pair": {
+    "containers": 44,
+    "mpeg_originals": 14,
+    "public_packets": 4948,
+    "annex_bytes": 7415146,
+    "custom_retained_packets": 44,
+    "retained_bytes": 1516029,
+    "original_container_decode": {
+      "frames": 3996,
+      "bytes": 19087122240,
+      "terminal_nonzero": {
+        "RA_BodeMuseum_dcfi_1920x1080_qp37.mp4": 3,
+        "RA_BodeMuseum_pase_used_1920x1080_and_1280x720_qp37.mp4": 3,
+        "vvc_substitute_subpictures_single_sample_track.mp4": 3,
+        "vvc_substitute_subpictures_track.mp4": 3
+      },
+      "errors": {
+        "RA_BodeMuseum_dcfi_1920x1080_qp37.mp4": {
+          "send -1094995529": 530,
+          "flush -1094995529": 1
+        },
+        "RA_BodeMuseum_pase_used_1920x1080_and_1280x720_qp37.mp4": {
+          "send -1094995529": 256
+        },
+        "vvc_substitute_subpictures_single_sample_track.mp4": {
+          "send -22": 9
+        },
+        "vvc_substitute_subpictures_track.mp4": {
+          "send -22": 9
+        }
+      }
+    },
+    "filtered_elementary_decode": {
+      "frames": 4022,
+      "bytes": 19147153920,
+      "terminal_nonzero": {
+        "RA_BodeMuseum_dcfi_1920x1080_qp37.mp4": 3,
+        "RA_BodeMuseum_pase_used_1920x1080_and_1280x720_qp37.mp4": 3
+      },
+      "errors": {
+        "RA_BodeMuseum_dcfi_1920x1080_qp37.mp4": {
+          "send -1094995529": 530,
+          "flush -1094995529": 1
+        },
+        "RA_BodeMuseum_pase_used_1920x1080_and_1280x720_qp37.mp4": {
+          "send -1094995529": 256
+        }
+      }
+    }
+  },
+  "original_fate": [
+    "fate-vvc-conformance-10b422_L_5",
+    "fate-vvc-conformance-ACT_A_3",
+    "fate-vvc-conformance-APSALF_A_2",
+    "fate-vvc-conformance-APSLMCS_D_1",
+    "fate-vvc-conformance-APSMULT_A_4",
+    "fate-vvc-conformance-AUD_A_3",
+    "fate-vvc-conformance-BUMP_A_2",
+    "fate-vvc-conformance-CROP_B_4",
+    "fate-vvc-conformance-CodingToolsSets_A_2",
+    "fate-vvc-conformance-DCI_A_3",
+    "fate-vvc-conformance-FIELD_A_4",
+    "fate-vvc-conformance-HRD_A_3",
+    "fate-vvc-conformance-IBC_B_Tencent_2",
+    "fate-vvc-conformance-PHSH_B_1",
+    "fate-vvc-conformance-POC_A_1",
+    "fate-vvc-conformance-PPS_B_1",
+    "fate-vvc-conformance-RAP_A_1",
+    "fate-vvc-conformance-RPR_A_4",
+    "fate-vvc-conformance-SAO_A_3",
+    "fate-vvc-conformance-SCALING_A_1",
+    "fate-vvc-conformance-SLICES_A_3",
+    "fate-vvc-conformance-SPS_B_1",
+    "fate-vvc-conformance-STILL_B_1",
+    "fate-vvc-conformance-SUBPIC_A_3",
+    "fate-vvc-conformance-SUBPIC_C_ERICSSON_1",
+    "fate-vvc-conformance-TILE_A_2",
+    "fate-vvc-conformance-WPP_A_3",
+    "fate-vvc-conformance-WP_A_3",
+    "fate-vvc-conformance-WRAP_A_4"
+  ],
+  "media": [
+    {
+      "file": "RA_BodeMuseum_dcfi_1920x1080_qp37.mp4",
+      "origin": "mpeg_group",
+      "packets": 1090,
+      "annex_bytes": 1012124,
+      "container_frames": 540,
+      "elementary_frames": 540,
+      "container_bytes": 3359232000,
+      "elementary_bytes": 3359232000
+    },
+    {
+      "file": "RA_BodeMuseum_inband_ps_1280x720_qp37.mp4",
+      "origin": "mpeg_group",
+      "packets": 545,
+      "annex_bytes": 350008,
+      "container_frames": 545,
+      "elementary_frames": 545,
+      "container_bytes": 1506816000,
+      "elementary_bytes": 1506816000
+    },
+    {
+      "file": "RA_BodeMuseum_mixed_res_qp37.mp4",
+      "origin": "mpeg_group",
+      "packets": 545,
+      "annex_bytes": 933618,
+      "container_frames": 545,
+      "elementary_frames": 545,
+      "container_bytes": 5222707200,
+      "elementary_bytes": 5222707200
+    },
+    {
+      "file": "RA_BodeMuseum_outband_ps_1920x1080_qp37.mp4",
+      "origin": "mpeg_group",
+      "packets": 545,
+      "annex_bytes": 662278,
+      "container_frames": 545,
+      "elementary_frames": 545,
+      "container_bytes": 3390336000,
+      "elementary_bytes": 3390336000
+    },
+    {
+      "file": "RA_BodeMuseum_pase_unused_1280x720_qp37.mp4",
+      "origin": "mpeg_group",
+      "packets": 545,
+      "annex_bytes": 352168,
+      "container_frames": 545,
+      "elementary_frames": 545,
+      "container_bytes": 1506816000,
+      "elementary_bytes": 1506816000
+    },
+    {
+      "file": "RA_BodeMuseum_pase_used_1920x1080_and_1280x720_qp37.mp4",
+      "origin": "mpeg_group",
+      "packets": 545,
+      "annex_bytes": 523852,
+      "container_frames": 289,
+      "elementary_frames": 289,
+      "container_bytes": 1797811200,
+      "elementary_bytes": 1797811200
+    },
+    {
+      "file": "vvc_basic_track.mp4",
+      "origin": "mpeg_group",
+      "packets": 60,
+      "annex_bytes": 70806,
+      "container_frames": 60,
+      "elementary_frames": 60,
+      "container_bytes": 17971200,
+      "elementary_bytes": 17971200
+    },
+    {
+      "file": "vvc_mixed_nal_subpicture_tracks.mp4",
+      "origin": "mpeg_group",
+      "packets": 20,
+      "annex_bytes": 5181,
+      "container_frames": 0,
+      "elementary_frames": 0,
+      "container_bytes": 0,
+      "elementary_bytes": 0
+    },
+    {
+      "file": "vvc_subpicture_tracks.mp4",
+      "origin": "mpeg_group",
+      "packets": 9,
+      "annex_bytes": 2331,
+      "container_frames": 0,
+      "elementary_frames": 0,
+      "container_bytes": 0,
+      "elementary_bytes": 0
+    },
+    {
+      "file": "vvc_subpicture_tracks_spor_ordered.mp4",
+      "origin": "mpeg_group",
+      "packets": 9,
+      "annex_bytes": 2331,
+      "container_frames": 0,
+      "elementary_frames": 0,
+      "container_bytes": 0,
+      "elementary_bytes": 0
+    },
+    {
+      "file": "vvc_substitute_subpicture_single_sample_track.mp4",
+      "origin": "mpeg_group",
+      "packets": 9,
+      "annex_bytes": 2331,
+      "container_frames": 0,
+      "elementary_frames": 0,
+      "container_bytes": 0,
+      "elementary_bytes": 0
+    },
+    {
+      "file": "vvc_substitute_subpictures_all_frames.mp4",
+      "origin": "mpeg_group",
+      "packets": 9,
+      "annex_bytes": 2331,
+      "container_frames": 0,
+      "elementary_frames": 0,
+      "container_bytes": 0,
+      "elementary_bytes": 0
+    },
+    {
+      "file": "vvc_substitute_subpictures_single_sample_track.mp4",
+      "origin": "mpeg_group",
+      "packets": 9,
+      "annex_bytes": 0,
+      "container_frames": 0,
+      "elementary_frames": 0,
+      "container_bytes": 0,
+      "elementary_bytes": 0
+    },
+    {
+      "file": "vvc_substitute_subpictures_track.mp4",
+      "origin": "mpeg_group",
+      "packets": 9,
+      "annex_bytes": 0,
+      "container_frames": 0,
+      "elementary_frames": 0,
+      "container_bytes": 0,
+      "elementary_bytes": 0
+    },
+    {
+      "file": "10b422_L_5.mp4",
+      "origin": "native_remux",
+      "packets": 17,
+      "annex_bytes": 90001,
+      "container_frames": 16,
+      "elementary_frames": 17,
+      "container_bytes": 132710400,
+      "elementary_bytes": 141004800
+    },
+    {
+      "file": "ACT_A_3.mp4",
+      "origin": "native_remux",
+      "packets": 65,
+      "annex_bytes": 109632,
+      "container_frames": 64,
+      "elementary_frames": 65,
+      "container_bytes": 353894400,
+      "elementary_bytes": 359424000
+    },
+    {
+      "file": "APSALF_A_2.mp4",
+      "origin": "native_remux",
+      "packets": 8,
+      "annex_bytes": 57880,
+      "container_frames": 7,
+      "elementary_frames": 8,
+      "container_bytes": 19353600,
+      "elementary_bytes": 22118400
+    },
+    {
+      "file": "APSLMCS_D_1.mp4",
+      "origin": "native_remux",
+      "packets": 32,
+      "annex_bytes": 31697,
+      "container_frames": 31,
+      "elementary_frames": 32,
+      "container_bytes": 192844800,
+      "elementary_bytes": 199065600
+    },
+    {
+      "file": "APSMULT_A_4.mp4",
+      "origin": "native_remux",
+      "packets": 47,
+      "annex_bytes": 36034,
+      "container_frames": 16,
+      "elementary_frames": 16,
+      "container_bytes": 4792320,
+      "elementary_bytes": 4792320
+    },
+    {
+      "file": "AUD_A_3.mp4",
+      "origin": "native_remux",
+      "packets": 30,
+      "annex_bytes": 313869,
+      "container_frames": 29,
+      "elementary_frames": 30,
+      "container_bytes": 34744320,
+      "elementary_bytes": 35942400
+    },
+    {
+      "file": "BUMP_A_2.mp4",
+      "origin": "native_remux",
+      "packets": 40,
+      "annex_bytes": 14601,
+      "container_frames": 39,
+      "elementary_frames": 40,
+      "container_bytes": 11681280,
+      "elementary_bytes": 11980800
+    },
+    {
+      "file": "CROP_B_4.mp4",
+      "origin": "native_remux",
+      "packets": 100,
+      "annex_bytes": 651555,
+      "container_frames": 99,
+      "elementary_frames": 100,
+      "container_bytes": 547430400,
+      "elementary_bytes": 552960000
+    },
+    {
+      "file": "CodingToolsSets_A_2.mp4",
+      "origin": "native_remux",
+      "packets": 2,
+      "annex_bytes": 7477,
+      "container_frames": 2,
+      "elementary_frames": 2,
+      "container_bytes": 299520,
+      "elementary_bytes": 299520
+    },
+    {
+      "file": "DCI_A_3.mp4",
+      "origin": "native_remux",
+      "packets": 2,
+      "annex_bytes": 11964,
+      "container_frames": 1,
+      "elementary_frames": 2,
+      "container_bytes": 299520,
+      "elementary_bytes": 599040
+    },
+    {
+      "file": "FIELD_A_4.mp4",
+      "origin": "native_remux",
+      "packets": 20,
+      "annex_bytes": 43599,
+      "container_frames": 19,
+      "elementary_frames": 20,
+      "container_bytes": 9849600,
+      "elementary_bytes": 10368000
+    },
+    {
+      "file": "HRD_A_3.mp4",
+      "origin": "native_remux",
+      "packets": 60,
+      "annex_bytes": 71242,
+      "container_frames": 58,
+      "elementary_frames": 60,
+      "container_bytes": 17372160,
+      "elementary_bytes": 17971200
+    },
+    {
+      "file": "IBC_B_Tencent_2.mp4",
+      "origin": "native_remux",
+      "packets": 17,
+      "annex_bytes": 9786,
+      "container_frames": 16,
+      "elementary_frames": 17,
+      "container_bytes": 4792320,
+      "elementary_bytes": 5091840
+    },
+    {
+      "file": "PHSH_B_1.mp4",
+      "origin": "native_remux",
+      "packets": 6,
+      "annex_bytes": 19852,
+      "container_frames": 6,
+      "elementary_frames": 6,
+      "container_bytes": 1797120,
+      "elementary_bytes": 1797120
+    },
+    {
+      "file": "POC_A_1.mp4",
+      "origin": "native_remux",
+      "packets": 20,
+      "annex_bytes": 201356,
+      "container_frames": 20,
+      "elementary_frames": 20,
+      "container_bytes": 124416000,
+      "elementary_bytes": 124416000
+    },
+    {
+      "file": "PPS_B_1.mp4",
+      "origin": "native_remux",
+      "packets": 64,
+      "annex_bytes": 79438,
+      "container_frames": 63,
+      "elementary_frames": 64,
+      "container_bytes": 18869760,
+      "elementary_bytes": 19169280
+    },
+    {
+      "file": "RAP_A_1.mp4",
+      "origin": "native_remux",
+      "packets": 16,
+      "annex_bytes": 2121,
+      "container_frames": 0,
+      "elementary_frames": 1,
+      "container_bytes": 0,
+      "elementary_bytes": 299520
+    },
+    {
+      "file": "RPR_A_4.mp4",
+      "origin": "native_remux",
+      "packets": 4,
+      "annex_bytes": 22529,
+      "container_frames": 3,
+      "elementary_frames": 4,
+      "container_bytes": 10782720,
+      "elementary_bytes": 11980800
+    },
+    {
+      "file": "SAO_A_3.mp4",
+      "origin": "native_remux",
+      "packets": 60,
+      "annex_bytes": 97443,
+      "container_frames": 59,
+      "elementary_frames": 60,
+      "container_bytes": 367027200,
+      "elementary_bytes": 373248000
+    },
+    {
+      "file": "SCALING_A_1.mp4",
+      "origin": "native_remux",
+      "packets": 64,
+      "annex_bytes": 79065,
+      "container_frames": 63,
+      "elementary_frames": 64,
+      "container_bytes": 12579840,
+      "elementary_bytes": 12779520
+    },
+    {
+      "file": "SLICES_A_3.mp4",
+      "origin": "native_remux",
+      "packets": 25,
+      "annex_bytes": 136436,
+      "container_frames": 24,
+      "elementary_frames": 25,
+      "container_bytes": 149299200,
+      "elementary_bytes": 155520000
+    },
+    {
+      "file": "SPS_B_1.mp4",
+      "origin": "native_remux",
+      "packets": 128,
+      "annex_bytes": 150189,
+      "container_frames": 127,
+      "elementary_frames": 128,
+      "container_bytes": 38039040,
+      "elementary_bytes": 38338560
+    },
+    {
+      "file": "STILL_B_1.mp4",
+      "origin": "native_remux",
+      "packets": 5,
+      "annex_bytes": 14072,
+      "container_frames": 4,
+      "elementary_frames": 5,
+      "container_bytes": 1198080,
+      "elementary_bytes": 1497600
+    },
+    {
+      "file": "SUBPIC_A_3.mp4",
+      "origin": "native_remux",
+      "packets": 3,
+      "annex_bytes": 102586,
+      "container_frames": 3,
+      "elementary_frames": 3,
+      "container_bytes": 18662400,
+      "elementary_bytes": 18662400
+    },
+    {
+      "file": "SUBPIC_C_ERICSSON_1.mp4",
+      "origin": "native_remux",
+      "packets": 32,
+      "annex_bytes": 25069,
+      "container_frames": 31,
+      "elementary_frames": 32,
+      "container_bytes": 9285120,
+      "elementary_bytes": 9584640
+    },
+    {
+      "file": "TILE_A_2.mp4",
+      "origin": "native_remux",
+      "packets": 9,
+      "annex_bytes": 675942,
+      "container_frames": 8,
+      "elementary_frames": 9,
+      "container_bytes": 49766400,
+      "elementary_bytes": 55987200
+    },
+    {
+      "file": "WPP_A_3.mp4",
+      "origin": "native_remux",
+      "packets": 49,
+      "annex_bytes": 259451,
+      "container_frames": 48,
+      "elementary_frames": 49,
+      "container_bytes": 57507840,
+      "elementary_bytes": 58705920
+    },
+    {
+      "file": "WP_A_3.mp4",
+      "origin": "native_remux",
+      "packets": 17,
+      "annex_bytes": 23660,
+      "container_frames": 16,
+      "elementary_frames": 17,
+      "container_bytes": 4792320,
+      "elementary_bytes": 5091840
+    },
+    {
+      "file": "WRAP_A_4.mp4",
+      "origin": "native_remux",
+      "packets": 9,
+      "annex_bytes": 75235,
+      "container_frames": 8,
+      "elementary_frames": 9,
+      "container_bytes": 33546240,
+      "elementary_bytes": 37739520
+    },
+    {
+      "file": "VVCEasy.mp4",
+      "origin": "native_remux",
+      "packets": 48,
+      "annex_bytes": 82006,
+      "container_frames": 47,
+      "elementary_frames": 48,
+      "container_bytes": 57798720,
+      "elementary_bytes": 59028480
+    }
+  ],
+  "mpeg_group_mixed_resolution": {
+    "1280x720": 161,
+    "1920x1080": 256,
+    "3840x2160": 128
+  },
+  "patch_composition": {
+    "initial": 12,
+    "hevc": 12,
+    "combined": 12
+  }
+}
