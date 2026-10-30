@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/bsf/hevc_mp4toannexb.c, Copyright (c) 2015 Anton Khirnov.
+import ../nal_framing.vive
+
+# The HEVC registry forwards every header shorter than the 23-byte hvcC prefix.
+proc hevc_annexb_existing in src:bytes pass?:word ok = pass err =
+  locals n:word
+  bytes.len n src
+  lt n 23 -> short prefix
+short: set pass 1
+  return ok
+prefix: call nal_start_coded src pass ?
+  return ok
+end
+
+private foreign trusted nounwind proc grow_header c ff_vive_hevc_grow_header in job:word at:word size:word used:word failure?:word ok = err = failure
+private foreign trusted nounwind proc bad_type c ff_vive_hevc_bad_type in job:word kind:word ok = err =
+
+# FFmpeg's bounded byte cursor returns zero and consumes the remaining tail for
+# a truncated count. A truncated NAL length cannot denote an empty unit.
+proc hevc_annexb_config in src:bytes job:word width?:word total?:word status?:word ok = width total status err =
+  locals n:word pos:word arrays:word kind:word count:word size:word room:word
+  locals length:word used:word rc?:word space:word
+  bytes.len n src
+  bytes.load length src 21 ?
+  and length length 3
+  add length length 1
+  bytes.load arrays src 22 ?
+  set used 0
+  set pos 23
+array: eq arrays 0 -> done read_type
+read_type: bytes.load kind src pos -> have_type missing_type
+missing_type: set kind 0
+  jump invalid_type
+have_type: add pos pos 1
+  and kind kind 63
+  lt kind 32 -> invalid_type ps
+ps: le kind 34 -> read_count sei
+sei: eq kind 39 -> read_count suffix
+suffix: eq kind 40 -> read_count invalid_type
+invalid_type: call bad_type job kind ?
+  return err
+read_count: bytes.read count src pos u16be -> count_ok short_count
+short_count: set count 0
+  set pos n
+  jump next_array
+count_ok: add pos pos 2
+unit: eq count 0 -> next_array read_size
+read_size: bytes.read size src pos u16be ?
+  lt 0 size ?
+  add pos pos 2
+  sub room n pos
+  le size room ?
+  add space size 68
+  sub room 0xffffffffffffffff used
+  le space room ?
+  call grow_header job pos size used rc -> append failed
+append: add pos pos size
+  add used used size
+  add used used 4
+  sub count count 1
+  jump unit
+next_array: sub arrays arrays 1
+  jump array
+done: set width length
+  set total used
+  set status 0
+  return ok
+failed: set width 0
+  set total 0
+  set status rc
+  return ok
+end
+
+private proc hevc_span in src:bytes pos:word width:word body:word size:word kind:word ok = err =
+  call nal_length_span src pos width body size ?
+  le 2 size ?
+  bytes.load kind src body ?
+  shr kind kind 1
+  and kind kind 63
+  return ok
+end
+
+private proc ps in kind:word ok = err =
+  le 32 kind ?
+  le kind 34 ?
+  return ok
+end
+
+private proc irap in kind:word ok = err =
+  le 16 kind ?
+  le kind 23 ?
+  return ok
+end
+
+# The first pass stops at the first IRAP. A preceding VPS, SPS or PPS moves
+# the insertion point to the first such set in this packet.
+private proc hevc_irap_ps in src:bytes width:word seen?:word ok = seen err =
+  locals n:word pos:word body:word size:word kind:word prior:word
+  bytes.len n src
+  set pos 0
+  set prior 0
+  set body 0
+  set size 0
+  set kind 0
+unit: lt pos n -> read no_irap
+read: call hevc_span src pos width body size kind ?
+  call irap kind -> found check_ps
+check_ps: call ps kind -> note next
+note: set prior 1
+next: add pos body size
+  jump unit
+found: set seen prior
+  return ok
+no_irap: set seen 0
+  return ok
+end
+
+private foreign trusted nounwind proc grow_packet c ff_vive_hevc_grow_packet in job:word at:word size:word extra:word failure?:word ok = err = failure
+
+proc hevc_annexb_packet in src:bytes width:word extra_size:word job:word status?:word ok = status err =
+  locals n:word pos:word body:word size:word kind:word seen?:word injected:word extra:word add_size:word rc?:word
+  call hevc_irap_ps src width seen ?
+  bytes.len n src
+  set pos 0
+  set body 0
+  set size 0
+  set kind 0
+  set injected 0
+unit: lt pos n -> read done
+read: call hevc_span src pos width body size kind ?
+  set extra 0
+  eq injected 0 -> candidate grow
+candidate: call irap kind -> insert check_ps
+check_ps: eq seen 0 -> grow could_insert
+could_insert: call ps kind -> insert grow
+insert: set extra extra_size
+  set injected 1
+grow: add add_size size 4
+  add add_size add_size extra
+  le add_size 0x7fffffff ?
+  call grow_packet job body size extra rc -> next failed
+next: add pos body size
+  jump unit
+done: set status 0
+  return ok
+failed: set status rc
+  return ok
+end
+
+proc hevc_annexb_emit in src:bytes extra:bytes dst:mutbytes used?:word ok = used err =
+  locals prefix:word size:word n:word copied?:word written?:word
+  bytes.len prefix extra
+  bytes.len size src
+  add n size 4
+  call byte_copy extra dst[0,prefix] copied ?
+  call nal_copy_start4 src dst[prefix,n] written ?
+  add used prefix written
+  return ok
+end
