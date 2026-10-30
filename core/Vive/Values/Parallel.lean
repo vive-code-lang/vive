@@ -235,17 +235,43 @@ private def forward (rs : List Record) (known : Requirements) (n : DemandNode) :
   let required ← propagate rs known n.direct n.calls
   return (n.proc.name, required.parameters n.proc.params)
 
-private theorem selected_call (accepted : propagate rs known initial calls = .ok final) (member : c ∈ calls) :
-    ∃ d, callNeeds rs known c = .ok d := by
+private theorem call_scalar_result (ok : callNeeds rs known c = .ok d) :
+    collectScalar (calledDemands (s!"{c.location}: '{c.name}' requires" ++ " scalar type argument")
+      ((known.lookup c.name).getD {}).scalar c.bindings) = .ok d.scalar := by
+  let wanted := (known.lookup c.name).getD {}
+  let label := s!"{c.location}: '{c.name}' requires"
+  cases moved : collectMobile rs (calledDemands (label ++ " mobile type argument") wanted.mobile c.bindings) with
+  | error msg =>
+    dsimp only [wanted, label] at moved
+    simp [callNeeds, moved, Bind.bind, Except.bind] at ok
+  | ok mobile =>
+    cases shared : collectScalar (calledDemands (label ++ " scalar type argument") wanted.scalar c.bindings) with
+    | error msg =>
+      dsimp only [wanted, label] at moved shared
+      simp [callNeeds, moved, shared, Bind.bind, Except.bind] at ok
+    | ok vars =>
+      dsimp only [wanted, label] at moved shared
+      simp [callNeeds, moved, shared, Bind.bind, Except.bind, pure, Except.pure] at ok
+      subst d
+      rfl
+
+private theorem propagated_scalars (accepted : propagate rs known initial calls = .ok final) :
+    (∀ name ∈ initial.scalar, name ∈ final.scalar) ∧
+    ∀ c ∈ calls, ∃ d, callNeeds rs known c = .ok d ∧ ∀ name ∈ d.scalar, name ∈ final.scalar := by
   induction calls generalizing initial with
-  | nil => simp at member
-  | cons head tail ih =>
-    cases step : callNeeds rs known head with
+  | nil =>
+    have eq : initial = final := by simpa [propagate] using accepted
+    simp [eq]
+  | cons c cs ih =>
+    cases step : callNeeds rs known c with
     | error msg => simp [propagate, step, Bind.bind, Except.bind] at accepted
     | ok d =>
-      rcases List.mem_cons.mp member with rfl | later
-      · exact ⟨d,step⟩
-      · exact ih (by simpa [propagate, step, Bind.bind, Except.bind] using accepted) later
+      obtain ⟨retained, later⟩ := ih (by simpa [propagate, step, Bind.bind, Except.bind] using accepted)
+      refine ⟨fun name h => retained name (List.mem_append.mpr (.inl h)), ?_⟩
+      intro call mem
+      rcases List.mem_cons.mp mem with rfl | tail
+      · exact ⟨d, step, fun name h => retained name (List.mem_append.mpr (.inr h))⟩
+      · exact later call tail
 
 private theorem selected_map {nodes : List α} {f : α → Result β} {values : List β}
     (accepted : nodes.mapM f = .ok values) (member : n ∈ nodes) :
@@ -262,6 +288,19 @@ private theorem selected_map {nodes : List α} {f : α → Result β} {values : 
         | error msg => simp [List.mapM_cons, step, rest, Bind.bind, Except.bind] at accepted
         | ok vs => exact ih rest later
 
+private theorem fixed_argument_params {nodes : List DemandNode} {rs : List Record} {seed final : Requirements}
+    (settled : Disposal.close (fun known => nodes.mapM (forward rs known)) fuel seed = .ok final)
+    (caller : n ∈ nodes) (called : c ∈ n.calls) (binding : (formal,t) ∈ c.bindings)
+    (used : formal ∈ ((final.lookup c.name).getD {}).scalar) : ∃ needed, scalarParams t = some needed := by
+  have closed := Disposal.close_fixed (step := fun known => nodes.mapM (forward rs known)) settled
+  obtain ⟨_,checked⟩ := selected_map (f := forward rs final) closed caller
+  cases step : propagate rs final n.direct n.calls with
+  | error msg => simp [forward, step, Bind.bind, Except.bind] at checked
+  | ok d =>
+    obtain ⟨added,valid,_⟩ := (propagated_scalars step).2 c called
+    obtain ⟨needed,scalar,_⟩ := required_actual_scalar (call_scalar_result valid) binding used
+    exact ⟨needed,scalar⟩
+
 /-- At the fixed point returned by the checker, every concrete caller satisfies each
     scalar requirement of its callee. This includes edges within recursive components. -/
 theorem fixed_call_scalar {nodes : List DemandNode} {rs : List Record} {seed final : Requirements}
@@ -270,25 +309,81 @@ theorem fixed_call_scalar {nodes : List DemandNode} {rs : List Record} {seed fin
     (caller : n ∈ nodes) (called : c ∈ n.calls) (binding : (param,t) ∈ c.bindings)
     (used : param ∈ ((final.lookup c.name).getD {}).scalar) (concrete : ∀ name, t ≠ .var name) :
     t.isScalar = true := by
-  have closed : nodes.mapM (forward rs final) = .ok final :=
-    Disposal.close_fixed (step := fun known => nodes.mapM (forward rs known)) settled
-  obtain ⟨value,checked⟩ := selected_map (f := forward rs final) closed caller
-  cases requests : propagate rs final n.direct n.calls with
-  | error msg => simp [forward, requests, Bind.bind, Except.bind] at checked
-  | ok d =>
-    obtain ⟨_,admitted⟩ := selected_call requests called
-    let wanted := (final.lookup c.name).getD {}
-    let label := s!"{c.location}: '{c.name}' requires"
-    cases moved : collectMobile rs (calledDemands (label ++ " mobile type argument") wanted.mobile c.bindings) with
-    | error msg =>
-      dsimp only [wanted, label] at moved
-      simp [callNeeds, moved, Bind.bind, Except.bind] at admitted
-    | ok movedVars =>
-      cases shared : collectScalar (calledDemands (label ++ " scalar type argument") wanted.scalar c.bindings) with
-      | error msg =>
-        dsimp only [wanted, label] at moved shared
-        simp [callNeeds, moved, shared, Bind.bind, Except.bind] at admitted
-      | ok sharedVars => exact required_concrete_scalar shared binding used concrete
+  obtain ⟨_,scalar⟩ := fixed_argument_params settled caller called binding used
+  exact concrete_scalar scalar concrete
+
+/-- A name lookup in the pass result selects the requirements of the same procedure
+    as the first source node with that name. -/
+private theorem forwarded_lookup {nodes : List DemandNode} {values : Requirements}
+    (accepted : nodes.mapM (forward rs known) = .ok values)
+    (selected : nodes.find? (fun x => x.proc.name == key) = some n) :
+    ∃ d, propagate rs known n.direct n.calls = .ok d ∧
+      values.lookup key = some (d.parameters n.proc.params) := by
+  induction nodes generalizing values with
+  | nil => simp at selected
+  | cons head tail ih =>
+    cases visit : propagate rs known head.direct head.calls with
+    | error msg => simp [List.mapM_cons, forward, visit, Bind.bind, Except.bind] at accepted
+    | ok d =>
+      cases rest : tail.mapM (forward rs known) with
+      | error msg => simp [List.mapM_cons, forward, visit, rest, Bind.bind, Except.bind, pure, Except.pure] at accepted
+      | ok ds =>
+        have out : (head.proc.name, d.parameters head.proc.params) :: ds = values := by
+          simpa [List.mapM_cons, forward, visit, rest, Bind.bind, Except.bind, pure, Except.pure] using accepted
+        subst values
+        by_cases same : head.proc.name = key
+        · have heq : head = n := by simpa [List.find?_cons, same] using selected
+          subst n
+          exact ⟨d, visit, by simp [same]⟩
+        · have later : tail.find? (fun x => x.proc.name == key) = some n := by
+            simpa [List.find?_cons, same] using selected
+          obtain ⟨d',valid,found⟩ := ih rest later
+          have ne : (key == head.proc.name) = false := beq_eq_false_iff_ne.mpr (Ne.symm same)
+          exact ⟨d', valid, by simpa [List.lookup_cons, ne] using found⟩
+
+/-- A declared scalar demand can begin at a direct use or arrive from an ordinary call
+    forwarding the procedure's own type parameter. The path is finite even if an edge is recursive. -/
+inductive ScalarPath (nodes : List DemandNode) : String → String → Prop
+  | direct {n : DemandNode} {name : String}
+    (selected : nodes.find? (fun x => x.proc.name == n.proc.name) = some n)
+    (declared : name ∈ n.proc.params) (used : name ∈ n.direct.scalar) :
+    ScalarPath nodes n.proc.name name
+  | forward {n : DemandNode} {c : DemandCall} {formal name : String}
+    (selected : nodes.find? (fun x => x.proc.name == n.proc.name) = some n)
+    (declared : name ∈ n.proc.params) (call : c ∈ n.calls)
+    (binding : (formal, .var name) ∈ c.bindings) (child : ScalarPath nodes c.name formal) :
+    ScalarPath nodes n.proc.name name
+
+/-- A direct joined demand survives every ordinary forwarding edge on its path in the
+    actual fixed point. No final demand membership is assumed. -/
+theorem fixed_scalar_path {nodes : List DemandNode} {rs : List Record} {seed final : Requirements}
+    (settled : Disposal.close (fun known => nodes.mapM (forward rs known)) fuel seed = .ok final)
+    (path : ScalarPath nodes procName param) : param ∈ ((final.lookup procName).getD {}).scalar := by
+  have closed := Disposal.close_fixed (step := fun known => nodes.mapM (forward rs known)) settled
+  induction path with
+  | direct selected declared used =>
+    obtain ⟨d,accepted,found⟩ := forwarded_lookup closed selected
+    rw [found]
+    apply List.mem_filter.mpr
+    exact ⟨declared, List.contains_iff_mem.mpr ((propagated_scalars accepted).1 _ used)⟩
+  | forward selected declared call binding _ child =>
+    obtain ⟨d,accepted,found⟩ := forwarded_lookup closed selected
+    obtain ⟨added,checked,kept⟩ := (propagated_scalars accepted).2 _ call
+    have used := required_forwarded_scalar (call_scalar_result checked) binding child
+    rw [found]
+    apply List.mem_filter.mpr
+    exact ⟨declared, List.contains_iff_mem.mpr (kept _ used)⟩
+
+/-- A concrete call into such a path can instantiate its element only with a word or an
+    IEEE scalar, regardless of how many generic forwarding calls separate it from the reader. -/
+theorem fixed_path_concrete_form {nodes : List DemandNode} {rs : List Record} {seed final : Requirements}
+    (settled : Disposal.close (fun known => nodes.mapM (forward rs known)) fuel seed = .ok final)
+    (caller : n ∈ nodes) (called : c ∈ n.calls) (binding : (formal,t) ∈ c.bindings)
+    (path : ScalarPath nodes c.name formal) (concrete : ∀ name, t ≠ .var name) :
+    t = .word ∨ ∃ precision, t = .fp precision := by
+  obtain ⟨_,scalar⟩ := fixed_argument_params settled caller called binding (fixed_scalar_path settled path)
+  apply resolved_scalar_forms
+  cases t <;> simp_all [scalarParams]
 
 /-- A custody transfer requires a mobile actual. A joined shared reference or slice
     requires a scalar element. Ordinary calls propagate the requirements they use. -/
