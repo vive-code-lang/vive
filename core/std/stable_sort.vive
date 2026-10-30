@@ -4,7 +4,7 @@ import key_value.vive
 # The key may own storage. Payloads need no ordering and may require explicit
 # settlement. Only keys are borrowed while the permutation is computed.
 
-private proc sort_compare<K:ord,V> in vec:Vector<KeyValue<K,V>> i:word j:word order:word ok = err =
+private proc sort_compare<K:ord,V> in vec:Vector<KeyValue<K,V>> val i:word val j:word order:word ok = err =
   locals left:ref<KeyValue<K,V>> right:ref<KeyValue<K,V>> a:ref<K> b:ref<K>
   buffer.borrow left vec i else invalid
   buffer.borrow right vec j else close
@@ -178,11 +178,19 @@ end
 # Both scratch allocations precede all payload moves. Allocation refusal
 # preserves the original vector in its original order.
 proc vector_stable_sort_by_key<K:ord,V> in vec:Vector<KeyValue<K,V>> ok vec err vec
-  locals direction:word n:word p:owner
-  call vector_key_run_direction<K,V> vec direction ?
-  eq direction 0 -> done plan
-plan:
+  locals n:word i:word prev:word order:word p:owner
   buffer.len n vec
+  set i 1
+  set order 1
+ordered:
+  lt i n else done
+  sub prev i 1
+  call sort_compare<K,V> vec prev i order ?
+  eq order 2 -> plan advance
+advance:
+  add i i 1
+  jump ordered
+plan:
   call vector_key_permutation<K,V> vec p ?
   call sort_permute<K,V> vec p n else release
   drop p
