@@ -1,4 +1,5 @@
 import Vive.Identifier
+import Vive.Values.Foreign.SlotEffects
 import Vive.Values.IR
 
 namespace Vive.Values
@@ -96,17 +97,6 @@ theorem word_buffer_exits (d : Proc) (s : Slot) (h : s.ty = .buf .word) :
     d.liveOnExit true s = !s.live ∧ d.liveOnExit false s = s.live := by
   exact descriptor_exits d s h
 
-/-- The C wrapper stages every vacant output and copies only values promised on
-    the exit the provider actually takes. -/
-def exitWrites (d : Proc) (staged : List (Slot × Nat)) (ok : Bool) :=
-  staged.filter fun (s, _) => d.liveOnExit ok s
-
-theorem mem_exitWrites {d : Proc} {ok : Bool} {s : Slot} {i : Nat} :
-    (s, i) ∈ exitWrites d (vacantParams d.args.zipIdx) ok ↔
-    d.args[i]? = some s ∧ s.live = false ∧ s.name ∈ (if ok then d.yes else d.no) := by
-  simp [exitWrites, vacantParams, Proc.liveOnExit, List.mem_filter, List.mk_mem_zipIdx_iff_getElem?,
-    and_assoc, and_left_comm, and_comm]
-
 /-- A vacant buffer output is copied from staging exactly on the successful
 foreign exit. A refusing provider cannot publish its staged descriptor. -/
 theorem descriptor_output_publication {d : Proc} {s : Slot} {i : Nat}
@@ -134,11 +124,6 @@ theorem writeIndices_sublist (d : Proc) (ok : Bool) :
 theorem writeIndices_nodup (d : Proc) (ok : Bool) :
     ((exitWrites d (vacantParams d.args.zipIdx) ok).map Prod.snd).Nodup :=
   (writeIndices_sublist d ok).nodup List.nodup_range
-
-/-- A word passed to a trusted leaf by value and kept live on either ordinary exit. -/
-def retainedInput (d : Proc) (i : Nat) : Bool :=
-  d.foreignSymbol.isSome && (d.args[i]?).any fun s =>
-    s.live && s.ty == .word && d.liveOnExit true s && d.liveOnExit false s
 
 end Foreign
 
