@@ -10,6 +10,8 @@ For the six narrowband modes through 7.95 kbit/s, `narrowband_pulses.vive` decod
 
 At 12.2 kbit/s, `acelp_pulses.vive` decodes five track pairs from checked views of the input indices and Gray table, writing the pulse positions and floating-point signs into FFmpeg’s fixed codebook.
 
+At 10.2 kbit/s, two base-five triplets and a final pulse pair select eight positions. The narrowband path shares signed-pair placement with the five-track decoder.
+
 Build stock and Vive from the same FFmpeg 8.1.1 archive. The Vive build enables `--enable-libvive-amr-bits`. Pass `--local-exports` to compile the checked routine inside the decoder translation units.
 
 ```sh
