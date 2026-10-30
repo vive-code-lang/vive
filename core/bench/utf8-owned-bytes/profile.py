@@ -28,7 +28,6 @@ def measure(issuer,baseline,out):
     for n in (0,4096,65536):
         for shape in (('ascii',) if n==0 else ('ascii','two','mixed','invalid-last','invalid-first','truncated')):
             for action in (range(6) if shape in ('ascii','mixed') else (0,5)):
-                if shape in ('two',) and action==5 and n==0:continue
                 outcomes=set();row=dict(n=n,shape=shape,action=['from-bytes','into-bytes','truncate','pop','clear','raw-scan'][action])
                 arms=('vive','rust','previous') if action==5 else ('vive','rust')
                 for arm in arms:
