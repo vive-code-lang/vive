@@ -110,6 +110,7 @@ inductive Op where
   | stake (table : Nat) (index : Arg) (elem : Nat)
   | smove (source : Nat) (fromIndex : Arg) (target : Nat) (toIndex : Arg)
   | smoveWithin (table : Nat) (first stop dest : Arg)
+  | srotate (table : Nat) (first cut stop : Arg)
   | hash (dst key : Nat) | hashRef (dst key : Nat) | equal (a b : Nat) | compareKeys (dst a b : Nat)
   | call (name : String) (types : List Ty) (args : List Nat) (windows : List CallWindow := [])
   deriving Repr, Inhabited
@@ -122,7 +123,7 @@ def Op.mayFail : Op → Bool
   | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
   | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
-  | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .equal .. | .call .. => true
+  | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .srotate .. | .equal .. | .call .. => true
   | _ => false
 
 /-- A reflexive key comparison lowers directly to its success edge. The

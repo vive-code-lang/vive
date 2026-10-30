@@ -174,6 +174,27 @@ theorem reverseRange_perm {cells updated : Array α} {first count : Nat}
     simpa [tail, List.append_assoc, -List.drop_drop] using perm
   · contradiction
 
+/-- Exchange adjacent occupied runs without changing either run's internal order. -/
+def rotateOccupied (cells : Array (Option α)) (first cut stop : Nat) : Option (Array (Option α)) :=
+  let tail := cells.toList.drop first
+  let region := tail.take (stop-first)
+  if first ≤ cut ∧ cut ≤ stop ∧ stop ≤ cells.size ∧ region.all Option.isSome then
+    let k := cut-first
+    some ((cells.toList.take first ++ (region.drop k ++ region.take k) ++ tail.drop (stop-first)).toArray)
+  else none
+
+theorem rotateOccupied_perm {cells moved : Array (Option α)} {first cut stop : Nat}
+    (ok : rotateOccupied cells first cut stop = some moved) : moved.toList.Perm cells.toList := by
+  dsimp only [rotateOccupied] at ok
+  split at ok
+  · cases ok
+    let tail := cells.toList.drop first
+    let region := tail.take (stop-first)
+    have swapped := ((List.perm_append_comm (l₁ := region.drop (cut-first)) (l₂ := region.take (cut-first))).append_left
+      (cells.toList.take first)).append_right (tail.drop (stop-first))
+    simpa [region, tail, List.append_assoc, -List.drop_drop] using swapped
+  · contradiction
+
 /-- The source slice is read from the original array in either overlap direction. -/
 def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
   if first ≤ stop ∧ stop ≤ live.size ∧ dest ≤ live.size ∧ stop-first ≤ live.size-dest then

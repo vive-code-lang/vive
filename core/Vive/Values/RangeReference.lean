@@ -297,6 +297,15 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
       simp [found, pure, Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
+  case srotate d first cut stop =>
+    obtain ⟨⟨_, cells⟩, _, next⟩ := bind_ok raw
+    obtain ⟨a, _, next⟩ := bind_ok next
+    obtain ⟨b, _, next⟩ := bind_ok next
+    obtain ⟨c, _, done⟩ := bind_ok next
+    cases found : IndexedBuffer.rotateOccupied cells a.toNat b.toNat c.toNat <;>
+      simp [found, pure, Except.pure] at done <;> subst out <;> cases known
+    · exact fun _ _ => rfl
+    · exact set_other d _
   case extendWithin d first stop =>
     obtain ⟨⟨cap, live⟩, _, next⟩ := bind_ok raw
     obtain ⟨a, _, next⟩ := bind_ok next
