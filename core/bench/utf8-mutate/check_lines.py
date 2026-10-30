@@ -26,6 +26,16 @@ def cases():
         for lo, hi in product(range(len(text)+1), repeat=2):
             add(text, lo, hi, (1,), (0, 1, 3), (85,))
         add(text, 1, len(text)-1, range(4), range(12), (0, 85, 170, 255))
+    # The nearest word may include a delimiter outside the requested view.
+    # Exercise each alignment with a hit at, before and beyond eight bytes.
+    for pad, width, newline in product(range(8), (1,2,7,8,9,15,16,17,31), (0,6,7,8,9,14,16)):
+        raw = bytearray(b'X'*pad + b'\n' + b'q'*width + b'\nZ')
+        first = pad+1
+        if newline < width:
+            raw[first+newline] = 10
+            if newline:
+                raw[first+newline-1] = 13
+        add(bytes(raw), first, first+width, (0,1), (0,1,2), (0,85,255))
     for text in (b'\x80', b'\xc2\n', b'\xf0\x90\x80', b'\r\n\xff'):
         add(text, 0, len(text), (0,), (0,), (0, 255))
     return sorted(rows)
