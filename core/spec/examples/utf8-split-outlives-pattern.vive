@@ -1,0 +1,46 @@
+import ../../std/utf8_split.vive
+
+# The last result of splitn(2) keeps the second separator in its text.
+proc main in result?:word ok result err -
+  locals body:Utf8String sep:Utf8String text:ref<Utf8String> pat:ref<Utf8String> view:Utf8Str@text needle:Utf8Str@pat iter:Utf8Split@text&pat item:Utf8Str@text size:word byte:word
+  call utf8_string_from_bytes "x|é|z" body ?
+  call utf8_string_from_bytes "|" sep else held_body
+  ref.local text body
+  ref.local pat sep
+  call utf8_as_str text view else held_roots
+  call utf8_as_str pat needle else held_view
+  call utf8_str_splitn text view pat needle 2 iter else held_both
+  drop needle
+  drop view
+  call utf8_split_next text pat iter item else held_iter
+  drop item
+  call utf8_split_next text pat iter item else held_iter
+  drop iter
+  drop pat
+  drop sep
+  call utf8_str_len text item size else held_item
+  call utf8_str_byte text item 2 byte else held_item
+  add result size byte
+  drop item
+  drop text
+  drop body
+  return ok
+held_item:
+  drop item
+  drop text
+  jump held_body
+held_iter:
+  drop iter
+  jump held_roots
+held_both:
+  drop needle
+held_view:
+  drop view
+held_roots:
+  drop pat
+  drop text
+  drop sep
+held_body:
+  drop body
+  return err
+end
