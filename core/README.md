@@ -59,6 +59,17 @@ Both return edges restore the caller's parent view and changed word arguments.
 [Borrowed call examples](bench/read-span/host/calls.vive)
 
 Checked comparisons use slice equality when both views cover the span.
+When a loop only validates fields at fixed offsets in each record, the
+exporter can decide whether every read fits from the slice length, loop bound
+and stride. Records can overlap or end before their trailing padding. If a
+short read publishes intermediate values, the original error path computes them.
+If a complete row overwrites its scratch words using only the cursor and
+unchanged inputs, the exporter can skip earlier rows and run the last
+complete or partial record to recover the exact result.
+Native C workers apply the same record analysis to immutable byte views.
+A checked extent covers every fixed-offset read in the final complete row.
+A partial row runs its original instructions so callers see the same word
+changes on success and refusal, including inside joined workers.
 Reads at fixed indices or constant cursor advances can share one bounds
 check. Field comparisons still take their original exit when they fail.
 A short view executes intervening calls and preserves observable partial
