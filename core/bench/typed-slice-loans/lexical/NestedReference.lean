@@ -2,9 +2,12 @@ import Vive.Values.Run
 open Vive.Values
 
 def main (args : List String) : IO Unit := do
-  let [source,rows] := args | throw (IO.userError "expected nested source and cases")
+  let (source,rows,name) ← match args with
+    | [s,r] => pure (s,r,"nested_witness")
+    | [s,r,n] => pure (s,r,n)
+    | _ => throw (IO.userError "expected source, cases and optional entry")
   let p ← IO.ofExcept (check (← readProgram source))
-  let entry ← IO.ofExcept (prepareHostEntry p "nested_witness")
+  let entry ← IO.ofExcept (prepareHostEntry p name)
   let mut count := 0
   for line in (← IO.FS.readFile rows).trim.splitOn "\n" do
     let nums ← (line.splitOn " ").mapM fun s => IO.ofExcept (s.toNat?.elim (.error s) Except.ok)
