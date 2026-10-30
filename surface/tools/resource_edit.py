@@ -32,7 +32,9 @@ def boundary(provider):
             publication='single-file replace; noncooperating writers may race final checks'))
 
 
-def inspect(path, entry, provider, *, lake=None):
+def inspect(path, entry, provider, *, lake=None, recheck='checked'):
+    if recheck not in ('checked', 'sources'):
+        raise ValueError('provider recheck must be checked or sources')
     path = Path(path)
     data, _ = edit.read_source(path)
     graph, root = edit.source_graph(path, data)
@@ -45,13 +47,15 @@ def inspect(path, entry, provider, *, lake=None):
         result['validation'] = 'surface-check-passed'
     except Diagnostic as error:
         result.update(validation='surface-check-failed', diagnostic=error.record())
-    captured.require_current(lake=lake)
+    captured.require_current(lake=lake, mode=recheck)
     if not graph.unchanged():
         raise edit.EditError('E_STALE', 'Surface source changed during inspection')
     return result
 
 
-def apply(path, entry, expected, body, provider, *, lake=None):
+def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'):
+    if recheck not in ('checked', 'sources'):
+        raise ValueError('provider recheck must be checked or sources')
     path = Path(path)
     fragment = _Parser(body, allow_imports=True)
     fragment.block()
@@ -70,7 +74,7 @@ def apply(path, entry, expected, body, provider, *, lake=None):
         next_revision = bound_revision(new_graph, new_root, captured)
 
         def verify():
-            captured.require_current(lake=lake)
+            captured.require_current(lake=lake, mode=recheck)
             current, current_info = edit.read_source(path)
             if (current != data or (current_info.st_dev, current_info.st_ino, current_info.st_mtime_ns)
                     != (info.st_dev, info.st_ino, info.st_mtime_ns)

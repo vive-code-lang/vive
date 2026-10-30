@@ -294,24 +294,27 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "provider-inspection-repaired-cost-study-next",
-    "summary": "Independent Core review found an already-stale inspection token after an equal-byte transitive symlink retarget. Reproduced locally and fixed at ceda598c with a final provider closure query; all749 units pass. Clean107275c2 passes9 transaction and8 snapshot controls after Core import separation.82 retained admissions/76 C outputs match; normal editor/emitter unchanged.",
+    "status": "source-only-recheck-experiment-core-query-repair-pending",
+    "summary": "Complete provider edit costs qualified at e3607870 with9a912b54 tools: Ticket2.422s/file2.390s medians, real tokens/context retained. Current Core main merged at3df39c64; fresh native tools build but declaration projection misses Ty.octet. Core owner notified. Opt-in source-only final recheck implemented35c214e0;32 focused tests and764 full units pass; real loader-only query passes. Ordinary editor/default full recheck remain unchanged.",
     "paths": [
       "surface/tools/provider_snapshot.py",
       "surface/tools/provider_snapshot.lean",
       "surface/tools/resource_edit.py",
       "surface/tools/edit.py",
       "surface/tests/editing/provider-snapshot/",
-      "docs/research/results/provider-bound-edits/"
+      "docs/research/results/provider-bound-edits/",
+      "surface/tools/provider_sources.lean",
+      "surface/authoring/provider-edits/"
     ],
     "next": [
-      "Publish the inspection repair and source-pinned receipts, then continue the complete provider edit cost protocol.",
-      "Implement and run surface/authoring/provider-edits measurement without unrelated builds during timing; four provider captures belong to inspect/apply.",
-      "Review concise context/public-tool options against measured costs and independent review; no default caching or editor promotion implied."
+      "Receive Core declaration octet projection repair, rebuild fresh query tools and replay the real-loader source-only controls.",
+      "Run both recheck modes through frozen transaction/inspection/native resource histories on matching tools.",
+      "Run matched complete edit-to-object timing with all four loader captures and real payload/context accounting; select only after correctness and actual benefit.",
+      "Publish small tested commits and retained evidence; continue broader authoring work after checkpoint."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "54e91e70581ccab672a6f7edb3d0ce06c9406ea5",
+    "published_checkpoint": "9a912b54e07d6d6bf7a95bc5b4f95947c59ba884",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1339,6 +1342,17 @@
       "byte_identical_c_exports": 76,
       "report": "docs/research/results/provider-bound-edits/import-isolation-reconciliation.json",
       "specs": "D70/C72 static checks pass; public meanings unchanged, source review pin remains historical b69890b9"
+    },
+    "provider_edit_costs": {
+      "source": "e3607870",
+      "core_tools": "9a912b54",
+      "report": "docs/research/results/provider-bound-edits/costs.json",
+      "rounds_per_fixture": 11,
+      "median_elapsed_ns": {
+        "ticket": 2422184365,
+        "file": 2389956267
+      },
+      "whole_agent_gate": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

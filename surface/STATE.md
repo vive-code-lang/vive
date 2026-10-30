@@ -20,6 +20,27 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
+## Active source-only recheck qualification
+
+Complete edit-to-object costs are qualified at `e3607870` with `9a912b54` tools:
+11 rounds per fixture, 2.422 s Ticket / 2.390 s file medians. All Core/maps/C/object
+bytes match across rounds. Read [the cost record](authoring/provider-edits/README.md).
+Real serialized tool messages and full disclosed source/observer contexts are
+charged; no whole-agent efficiency gate is claimed.
+
+Current Core is merged at `3df39c64` (through public `a4ee85ad`). Paired D70/C74
+static checks and all 764 Surface units pass. Fresh `vive`/`nativeC` build, but
+`declarations` fails in `Vive/Values/Declarations/Projection.lean:14` because its
+type projection lacks `Ty.octet`. Core owner notified; do not use stale metadata.
+
+The opt-in [source-only recheck candidate](authoring/provider-edits/RECHECK.md)
+is implemented at `35c214e0`. Its actual Core loader query passes; 32 focused
+transport/editor tests pass. It reloads Core's complete source closure and reuses
+checked facts only after exact identity comparison. Default remains `checked`.
+Frozen receiver extensions are at `f5f1cecd` / `4f11911e`; real transaction/native
+qualification and matched timing await the query repair. Continue useful Surface
+work while Core owns that repair; after publication continue the next slice.
+
 ## Active provider-bound edit experiment
 
 The internal writer is implemented at `c384836c`. Clean receiver `19296510`
@@ -35,9 +56,8 @@ cooperative-lock, final-check and noncooperating-writer limits. The finite
 original execution fixture has pure record owners. The later independent
 [physical-file holdout](tests/editing/physical-files/README.md) at `99db18f3` passes
 72 Reference/216 native observations and 144 real opens/closes with checked
-contents, using the normal emitter. Keep those scopes separate. Next measure
-complete edit/context/validation cost and add imported-source/concurrency
-controls before public-tool review. That negative review found an already-stale
+contents, using the normal emitter. Keep those scopes separate. Imported-source/concurrency
+controls and complete costs are qualified below. Independent review found an already-stale
 inspection after a transitive provider symlink retarget. It is reproduced and
 repaired at `ceda598c`: final inspection now reloads the closure, while writers
 continue refusing stale tokens. All 749 units pass. See the retained
