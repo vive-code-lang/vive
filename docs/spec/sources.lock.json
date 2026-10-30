@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3f39c43b55a4be2f6a0e37c6f6000c3c3badd0e2",
+  "reviewed_commit": "5ff05323ecc02d2b2d42a734b806dca6381a90a6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1825,5 +1825,5 @@
       "path": "core/bench/declarations/check.py"
     }
   ],
-  "review_reason": "Define the compiled and interpreted provider snapshot and source-only modes. Use one Core loader pass for the returned texts and checked public interface."
+  "review_reason": "Review shared checked-source and name-independent literal-table preparation for Rust export-many; preserve root diagnostics, output order and write-after-all-roots behavior. No language, ownership or ABI admission change."
 }
