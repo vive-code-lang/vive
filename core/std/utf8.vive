@@ -1,4 +1,5 @@
 import byte_vector.vive
+import utf8_scalar.vive
 
 # Return the first non-ASCII byte or the end. The caller has already read an
 # ASCII lead. Checked word loads never cross the end of the byte view.
@@ -146,6 +147,18 @@ end
 
 # Only validated byte vectors enter this private representation.
 private record Utf8String encoded:ByteVector
+
+proc utf8_string_with_capacity in val capacity:word text?:Utf8String ok = text err =
+  locals encoded:ByteVector
+  call byte_vector_with_capacity capacity encoded ?
+  pack text encoded
+  return ok
+end
+
+proc utf8_string_new in text?:Utf8String ok text err -
+  call utf8_string_with_capacity 0 text ?
+  return ok
+end
 
 proc utf8_string_from_bytes in src:bytes text?:Utf8String ok = text err =
   locals size:word error:word encoded:ByteVector
@@ -391,5 +404,65 @@ unchanged:
   return ok
 failed:
   drop view
+  return err
+end
+
+proc utf8_string_reserve in text:Utf8String val additional:word ok = err =
+  locals encoded:ByteVector
+  unpack text encoded
+  call byte_vector_reserve encoded additional -> done refused
+done:
+  pack text encoded
+  return ok
+refused:
+  pack text encoded
+  return err
+end
+
+proc utf8_string_reserve_exact in text:Utf8String val additional:word ok = err =
+  locals encoded:ByteVector
+  unpack text encoded
+  call byte_vector_reserve_exact encoded additional -> done refused
+done:
+  pack text encoded
+  return ok
+refused:
+  pack text encoded
+  return err
+end
+
+proc utf8_string_push in text:Utf8String scalar:Utf8Scalar ok = err =
+  locals wire:word width:word encoded:ByteVector
+  call utf8_scalar_encode scalar wire width ?
+  unpack text encoded
+  call byte_vector_append_word encoded wire width -> done refused
+done:
+  pack text encoded
+  return ok
+refused:
+  pack text encoded
+  return err
+end
+
+proc utf8_string_append_range in text:Utf8String source:ref<Utf8String> val first:word val stop:word ok = err =
+  locals boundary:word input:ref<ByteVector> encoded:ByteVector count:word
+  le first stop else invalid
+  call utf8_string_is_char_boundary source first boundary ?
+  eq boundary 1 else invalid
+  drop boundary
+  call utf8_string_is_char_boundary source stop boundary ?
+  eq boundary 1 else invalid
+  sub count stop first
+  ref.field input source encoded
+  unpack text encoded
+  call byte_vector_extend_range encoded input first count -> done refused
+done:
+  pack text encoded
+  drop input
+  return ok
+refused:
+  pack text encoded
+  drop input
+invalid:
   return err
 end

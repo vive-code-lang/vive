@@ -106,17 +106,7 @@ refused:
   return err
 end
 
-# Values enter this type only through the decoder of an already validated string.
-private record Utf8Scalar value:word
 private record Utf8Chars anchored Utf8String start:word front:word back:word
-
-proc utf8_scalar_value in scalar:Utf8Scalar value?:word ok = value err =
-  locals code:word
-  unpack scalar code
-  set value code
-  pack scalar code
-  return ok
-end
 
 proc utf8_str_chars in text:ref<Utf8String> view:Utf8Str@text chars?:Utf8Chars@text ok = chars err =
   locals first:word stop:word base:word front:word back:word
@@ -174,8 +164,8 @@ continuation:
   sub tails tails 1
   jump tail
 done:
+  call utf8_scalar_from_word code scalar else empty
   sub index front start
-  pack scalar code
   set front pos
   pack chars start front back
   return ok
@@ -192,7 +182,7 @@ proc utf8_char_indices_next_back in text:ref<Utf8String> chars:Utf8Chars@text in
   call utf8_string_byte text pos byte else empty
   lt byte 128 -> ascii multibyte
 ascii:
-  pack scalar byte
+  call utf8_scalar_from_word byte scalar else empty
   jump finish
 multibyte:
   set acc 0
@@ -215,7 +205,7 @@ lead:
   call utf8_lead byte high tails else empty
   shl high high shift
   or acc acc high
-  pack scalar acc
+  call utf8_scalar_from_word acc scalar else empty
 finish:
   sub index pos start
   set back pos
@@ -309,5 +299,17 @@ viewed:
   drop view
 failed:
   drop held
+  return err
+end
+
+proc utf8_string_push_str in text:Utf8String source:ref<Utf8String> view:Utf8Str@source ok = err =
+  locals first:word stop:word
+  unpack view first stop
+  call utf8_string_append_range text source first stop -> done refused
+done:
+  pack view first stop
+  return ok
+refused:
+  pack view first stop
   return err
 end

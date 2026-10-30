@@ -4,6 +4,17 @@ import packed_bytes.vive
 # is live. Shrinking the prefix therefore preserves the original allocation.
 private record ByteVector storage:PackedBytes size:word
 
+proc byte_vector_with_capacity in val capacity:word vec?:ByteVector ok = vec err =
+  locals storage:PackedBytes size:word
+  le capacity 9223372036854775807 else refused
+  call packed_zeroed capacity storage ?
+  set size 0
+  pack vec storage size
+  return ok
+refused:
+  return err
+end
+
 proc byte_vector_from_bytes in src:bytes vec?:ByteVector ok = vec err =
   locals size:word zero:word storage:PackedBytes
   bytes.len size src
@@ -95,32 +106,106 @@ proc byte_vector_truncate in vec:ByteVector length:word ok = err =
   return ok
 end
 
-proc byte_vector_push in vec:ByteVector byte:word ok = err =
-  locals storage:PackedBytes size:word view:ref<PackedBytes> cap:word next:word
-  le byte 255 else refused
+# Additional capacity is measured in bytes. Exact reserve adds only the
+# requested space. Geometric growth starts at eight, as for Rust Vec<u8>.
+private proc reserve_bytes in vec:ByteVector val additional:word val exact:word ok = err =
+  locals storage:PackedBytes size:word view:ref<PackedBytes> cap:word next:word room:word needed:word
   unpack vec storage size
+  sub room 9223372036854775807 size
+  le additional room else restore
+  add needed size additional
   ref.local view storage
   call packed_len view cap else held
   drop view
-  lt size cap -> append grow
-grow:
-  lt size 18446744073709551615 else restore
+  le needed cap -> done choose
+choose:
+  eq exact 1 -> exact_size geometric
+exact_size:
+  set next needed
+  jump grow
+geometric:
   add next cap cap
-  le cap next -> minimum maximum
-maximum:
-  set next 18446744073709551615
-minimum:
+  select.lt next next needed needed next
   select.lt next next 8 8 next
+  le next 9223372036854775807 else restore
+grow:
   call packed_grow storage next else restore
-append:
-  call packed_set storage size byte else restore
-  add size size 1
+done:
   pack vec storage size
   return ok
 held:
   drop view
 restore:
   pack vec storage size
+  return err
+end
+
+proc byte_vector_reserve in vec:ByteVector val additional:word ok = err =
+  call reserve_bytes vec additional 0 ?
+  return ok
+end
+
+proc byte_vector_reserve_exact in vec:ByteVector val additional:word ok = err =
+  call reserve_bytes vec additional 1 ?
+  return ok
+end
+
+# The leading count bytes of wire are appended together. Capacity is
+# secured before writing any of them, including when they span two words.
+proc byte_vector_append_word in vec:ByteVector val wire:word val count:word ok = err =
+  locals storage:PackedBytes size:word
+  le count 8 else refused
+  call byte_vector_reserve vec count ?
+  unpack vec storage size
+  call packed_store_prefix storage size wire count else restore
+  add size size count
+  pack vec storage size
+  return ok
+restore:
+  pack vec storage size
 refused:
+  return err
+end
+
+proc byte_vector_push in vec:ByteVector byte:word ok = err =
+  locals wire:word
+  le byte 255 else refused
+  shl wire byte 56
+  call byte_vector_append_word vec wire 1 ?
+  return ok
+refused:
+  return err
+end
+
+# Secure the entire destination before writing. Only the selected bytes
+# of the last source word are made live in the destination.
+proc byte_vector_extend_range in vec:ByteVector source:ref<ByteVector> val start:word val count:word ok = err =
+  locals length:word room:word data:PackedBytes size:word pos:word dest:word left:word step:word wire:word
+  call byte_vector_len source length ?
+  le start length else invalid
+  sub room length start
+  le count room else invalid
+  call byte_vector_reserve vec count ?
+  unpack vec data size
+  set pos start
+  set dest size
+  set left count
+copy:
+  eq left 0 -> done part
+part:
+  select.lt step left 8 left 8
+  call byte_vector_prefix_word source pos wire else restore
+  call packed_store_prefix data dest wire step else restore
+  drop wire
+  add dest dest step
+  add pos pos step
+  sub left left step
+  jump copy
+done:
+  pack vec data dest
+  return ok
+restore:
+  pack vec data size
+invalid:
   return err
 end
