@@ -70,7 +70,7 @@ def prepare(issued,original,out):
         command([cxx,'-std=c++20',*flags,*extra,'-c',HERE/'cached_clock.cpp','-o',obj])
     # Coverage instruments the already-issued C so the original timed ELF remains exact.
     checkout=out/'profile-source';checkout.mkdir()
-    archive=subprocess.check_output(['git','-C',CORE,'archive',provider['source'],'core/std','core/bench/slice-bound-sort/host.vive'])
+    archive=subprocess.check_output(['git','-C',CORE.parent,'archive',provider['source'],'core/std','core/bench/slice-bound-sort/host.vive'])
     with tarfile.open(fileobj=io.BytesIO(archive)) as source:source.extractall(checkout,filter='data')
     symbol=command(['lean','--run',HERE/'CachedProjection.lean',checkout/'core/bench/slice-bound-sort/host.vive']).strip()
     (out/'projection-symbol.txt').write_text(symbol+'\n')
