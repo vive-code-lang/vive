@@ -20,6 +20,19 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
+## Local unpublished admission candidate
+
+The working source now admits the bounded private-module scope profile through
+normal loading; the published checkpoint `a6db753b` still has its closed gate.
+This candidate is **not ready to push**: paired notes and actual normal-command,
+editor and runtime qualification are pending. Do not rerun historical closed-gate
+receivers as if they described this candidate. Their retained receipts remain at
+their original revisions. Sixteen focused loader/module checks pass; the normal
+and internal routes emit identical Core/maps with distinct admission labels.
+Core owns shared specs/locks. Keep public-resource, privacy, caller-custody,
+retaining-finalizer, freshness and budget refusals intact. Continue qualification
+and hand the exact source/history to Core for paired composition before release.
+
 ## Current checkpoint
 
 The provider-bound `./surface/vive edit inspect|apply` route is published with

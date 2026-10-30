@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "module-failure-scopes-qualified-internal-admission-review-next",
-    "summary": "Separate internal module scope gate22f91ecb preserves normal/old-flag refusals. Actual dbc24cc0 source/tools pass147 Reference/441 native observations across both policies, emitters and manual Core; separate5822 wrong policies detected4/12. Full811 units pass, including2edfc612 caller-custody holdout. Paired607-source checks pass. Opus consultation timed out without evidence. AV1 portea4e8c76 preserved; compiler trees unchanged.",
+    "status": "local-normal-module-candidate-qualifying-unpublished",
+    "summary": "Published a6db753b remains internal-only. Local candidate admits bounded private module scopes through existing linking/expansion/custody, with16 targeted loader/module checks passing and identical normal/internal Core/maps. Normal process/editor/native qualification and paired notes pending; do not push candidate before composition.",
     "paths": [
       "surface/compiler/modules.py",
       "surface/compiler/failure_scopes.py",
@@ -308,14 +308,14 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish the focused internal module implementation, independent receipts and recovery checkpoint; retain the mandatory board receipt and continue.",
-      "Freeze normal module scope admission/API/context/editor/CLI expectations and companion compatibility notes before changing any default gate.",
-      "Coordinate the paired-spec slot with Core and request independent review of canonical linking, finalizer selection, hygiene, both-exit cleanup and source freshness.",
-      "Measure complete reusable-library authoring cost against equally concise Core controls; no paid cohort restart, inferred token win, async cleanup or native proof."
+      "Run complete unit and actual normal source/API/context/export/editor gates against the frozen public cases.",
+      "Extend the existing runtime receiver with a genuine normal CLI emission arm and rerun the unchanged147/441 plus wrong-policy controls.",
+      "Send the qualified exact source/history and compatibility note to Core for paired composition; no default-route push before paired notes.",
+      "Retain closed9/36 command baselines, original runtime pins, all unsupported resource profiles and whole-agent minimum gate."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "6df2d238f031ade7d372220403e5f7e122362310",
+    "published_checkpoint": "a6db753be9965f843b90b2a389151af751869421",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -3010,6 +3010,7 @@
     "focused_module_tests": 9,
     "atlas_pages": 378,
     "atlas_links": 66355,
-    "focused_chromium_layouts": 24
+    "focused_chromium_layouts": 24,
+    "local_normal_candidate": "Implemented locally, unpublished; paired composition and normal qualification pending"
   }
 }

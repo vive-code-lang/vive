@@ -49,12 +49,16 @@ class ModuleFailureScopes(unittest.TestCase):
                     self.assertNotIn('call worker.close_choice ', core)
                     self.assertTrue(any(row.get('source') in ('worker.vive','mirror.vive') for row in mapping))
 
-    def test_normal_and_old_standalone_flag_keep_imported_markers_closed(self):
+    def test_normal_module_admission_reuses_the_internal_checker_and_emitter(self):
+        internal=self.load()
         for options in ({}, {'experimental_failure_scopes':True}):
-            with self.subTest(options=options), self.assertRaises(Diagnostic) as caught:
-                load(self.entry, library(), **options)
-            self.assertEqual(caught.exception.code, 'S_SCOPE')
-            self.assertEqual(caught.exception.token.source, 'worker.vive')
+            with self.subTest(options=options):
+                normal=load(self.entry, library(), **options)
+                self.assertTrue(normal.failure_scope_report['public_admission'])
+                self.assertFalse(normal.failure_scope_report['experimental'])
+                self.assertEqual(normal.api(),internal.api())
+                self.assertEqual(Emitter(normal).program_export('run'),Emitter(internal).program_export('run'))
+                self.assertEqual(emit_shared(normal,'run'),emit_shared(internal,'run'))
 
     def test_privacy_nominality_mixed_policy_and_unused_invalid_body_refuse(self):
         cases = [
@@ -92,8 +96,7 @@ extra(edit parent:HeldChoice,a:Arm,x:Value)->Result[Total,Code] {
         checked=self.load(source=replacement)
         self.assertTrue(checked.failure_scope_report['module_scope'])
         self.assertEqual(checked.source,replacement); self.assertEqual(self.entry.read_text(),original)
-        with self.assertRaises(Diagnostic) as caught: load(self.entry,library())
-        self.assertEqual(caught.exception.code,'S_SCOPE')
+        self.assertTrue(load(self.entry,library()).failure_scope_report['public_admission'])
 
     def test_imported_marked_helper_cannot_hide_acquisition_from_live_caller(self):
         text=self.entry.read_text().replace('close_choice()->Bool { return true; }','''
