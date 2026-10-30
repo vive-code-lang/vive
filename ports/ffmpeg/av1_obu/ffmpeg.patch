@@ -306,3 +306,69 @@
 +
 +    return write_config_obus(pb, buf, size, write_seq_header);
 +}
+--- a/libavformat/av1dec.c
++++ b/libavformat/av1dec.c
+@@ -40,6 +40,7 @@
+ } AV1DemuxContext;
+ 
+ //return < 0 if we need more data
++#if !CONFIG_LIBVIVE_AV1_OBU
+ static int get_score(int type, int *seq)
+ {
+     switch (type) {
+@@ -57,6 +58,7 @@
+     }
+     return 0;
+ }
++#endif
+ 
+ static int av1_read_header(AVFormatContext *s)
+ {
+@@ -147,6 +149,7 @@
+     return i;
+ }
+ 
++#if !CONFIG_LIBVIVE_AV1_OBU
+ static int read_obu(const uint8_t *buf, int size, int64_t *obu_size, int *type)
+ {
+     int start_pos, temporal_id, spatial_id;
+@@ -159,9 +162,13 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ static int annexb_probe(const AVProbeData *p)
+ {
++#if CONFIG_LIBVIVE_AV1_OBU
++    return vive_av1_annexb_probe(p->buf, p->buf_size) ? AVPROBE_SCORE_EXTENSION + 1 : 0;
++#else
+     FFIOContext ctx;
+     AVIOContext *const pb = &ctx.pub;
+     int64_t obu_size;
+@@ -219,6 +226,7 @@
+     } while (frame_unit_size);
+ 
+     return 0;
++#endif
+ }
+ 
+ static int annexb_read_packet(AVFormatContext *s, AVPacket *pkt)
+@@ -350,6 +358,9 @@
+ 
+ static int obu_probe(const AVProbeData *p)
+ {
++#if CONFIG_LIBVIVE_AV1_OBU
++    return vive_av1_obu_probe(p->buf, p->buf_size) ? AVPROBE_SCORE_EXTENSION + 1 : 0;
++#else
+     int64_t obu_size;
+     int seq = 0;
+     int ret, type, cnt;
+@@ -370,6 +381,7 @@
+             return ret;
+     }
+     return 0;
++#endif
+ }
+ 
+ static int obu_get_packet(AVFormatContext *s, AVPacket *pkt)

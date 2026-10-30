@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ./header.vive
+
+# A sequence header followed by a frame identifies the stream. Metadata and
+# padding may occur between them.
+private proc probe_kind in kind:word sequence:word found:word ok = err =
+  eq kind 1 -> header check_frame
+header:
+  set sequence 1
+  jump more
+check_frame:
+  eq kind 3 -> frame full_frame
+full_frame:
+  eq kind 6 -> frame metadata
+frame:
+  eq sequence 1 ?
+  set found 1
+  return ok
+metadata:
+  eq kind 5 -> more padding
+padding:
+  eq kind 15 ?
+more:
+  set found 0
+  return ok
+end
+
+# Raw OBU probing may recognize a frame from its complete header even when
+# the probe buffer ends before its payload.
+private proc probe_sized_obu in input:bytes at:word end:word size:word kind:word ok = err =
+  locals header?:word flags:word pos:word start?:word body?:word span:word
+  bytes.load header input at ?
+  and flags header 0x82
+  eq flags 2 ?
+  and flags header 4
+  add pos at 1
+  eq flags 0 -> length extension
+extension:
+  add pos pos 1
+length:
+  call av1_obu_payload_size input pos body start ?
+  sub span start at
+  add span span body
+  le span 0x7fffffff ?
+  add end start body
+  set size body
+  shr kind header 3
+  and kind kind 15
+  return ok
+end
+
+proc av1_obu_probe in input:bytes ok = err =
+  locals n:word pos:word next:word size:word kind:word sequence:word found:word
+  set pos 0
+  set next 0
+  set size 0
+  set kind 0
+  set found 0
+  call probe_sized_obu input 0 pos size kind ?
+  eq kind 2 ?
+  eq size 0 ?
+  set sequence 0
+  bytes.len n input
+loop:
+  lt pos n ?
+  call probe_sized_obu input pos next size kind ?
+  set pos next
+  lt 0 size ?
+  call probe_kind kind sequence found ?
+  eq found 1 -> matched loop
+matched:
+  return ok
+end
+
+# Annex B has an outer, strictly terminated 32-bit length in addition to the
+# optional payload size inside the OBU.
+private proc annex_length in input:bytes at:word value:word next:word ok = err =
+  locals last:word octet?:word length?:word after?:word
+  call av1_obu_payload_size input at length after ?
+  le length 0xffffffff ?
+  sub last after 1
+  bytes.load octet input last ?
+  lt octet 0x80 ?
+  set value length
+  set next after
+  return ok
+end
+
+private proc annex_unit in input:bytes kind:word size:word ok = err =
+  locals total?:word start?:word body?:word tag?:word temporal?:word spatial?:word
+  call av1_obu_header input total start body tag temporal spatial ?
+  set kind tag
+  set size body
+  return ok
+end
+
+proc av1_annexb_probe in input:bytes ok = err =
+  locals temporal:word frame:word unit:word pos:word next:word count:word kind:word size:word sequence:word found:word
+  set temporal 0
+  set frame 0
+  set unit 0
+  set pos 0
+  set next 0
+  set found 0
+  call annex_length input 0 temporal pos ?
+  call annex_length input pos frame next ?
+  sub count next pos
+  add count count frame
+  le count temporal ?
+  set pos next
+  call annex_length input pos unit next ?
+  sub count next pos
+  add count count unit
+  lt count frame ?
+  sub frame frame count
+  set kind 0
+  set size 0
+  call annex_unit input[next,unit] kind size ?
+  eq kind 2 ?
+  eq size 0 ?
+  add pos next unit
+  set sequence 0
+loop:
+  call annex_length input pos unit next ?
+  sub count next pos
+  add count count unit
+  le count frame ?
+  call annex_unit input[next,unit] kind size ?
+  call probe_kind kind sequence found ?
+  eq found 1 -> matched more
+more:
+  add pos next unit
+  # The upstream scanner subtracts the unit length plus its -1 continuation result.
+  sub frame frame unit
+  add frame frame 1
+  jump loop
+matched:
+  return ok
+end
