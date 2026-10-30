@@ -56,8 +56,8 @@ root = "HostOwnMain"
 name = "declarations"
 srcDir = "tools"
 root = "CompiledDeclarations"
-# The interpreted query reads the public declaration module.
-needs = ["+Vive.Values.Declarations:olean"]
+# Build the interpreted facade through the same module jobs as the executable.
+needs = ["DeclarationAPI"]
 
 [[lean_exe]]
 name = "wordNarrowReference"
@@ -68,3 +68,7 @@ root = "«word-narrow».Reference"
 name = "optimizerBufferReference"
 srcDir = "bench/optimizer"
 root = "BufferReference"
+
+[[lean_lib]]
+name = "DeclarationAPI"
+roots = ["Vive.Values.Declarations"]
