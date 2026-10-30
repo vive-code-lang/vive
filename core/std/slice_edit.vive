@@ -46,15 +46,13 @@ done:
 end
 
 proc slice_iter_mut_rev<P,T> in child:mutslice<T> state:P ok = err =
-  locals n:word visited:word i:word
-  slice.len n child
-  set visited 0
+  locals i:word
+  slice.len i child
 next:
-  lt visited n else done
-  sub i n visited
+  eq i 0 -> done edit
+edit:
   sub i i 1
   edit.call edit_resident<P,T> child i state ?
-  add visited visited 1
   jump next
 done:
   return ok
