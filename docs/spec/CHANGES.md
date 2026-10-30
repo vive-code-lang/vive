@@ -2,6 +2,8 @@
 
 ## 0.1-draft.70 - contract revision 72
 
+Core VC-007 accepts an explicit division refusal edge with a known nonzero literal when an already populated result would make a real refusal ill-typed. Dynamic and zero divisors retain their usual failure behavior. Surface uses its existing syntax and scalar boundary. Counting modular word maps changes native loop rendering only.
+
 Surface S-OWNER-012 admits standalone `using keep` and `using replace` bindings
 through ordinary check, API, context and callable emission. Ordinary failures
 settle at most two marked synchronous owners in reverse acquisition order, with
@@ -1362,3 +1364,7 @@ Interface review at `b5413455ade604132125d76b737c4f16a7c77bea`: Reviewed residen
 Interface review at `ed3895abf1195c780b08ed4d3b5387dfb9c735dd`: Reviewed the final e7d54c45 resident callback, the dynamic same-spelling regression and the external owning Rust client on public 5dcdcdfe. The checked worker resolves the ordinary handler in its final defining-module scope. Child bounds, both ordinary exits, live owner settlement and fault unwinding retain their existing semantics. Surface grammar and lowering remain unchanged.
 
 Interface review at `198e36c6ae86d6083e4bd65b2d3548c3024758e7`: Review the joined resident edit, bound mutable-child targets and occupied sparse rotation on the published owner-header and word-update compiler.
+
+Interface review at `c9b09ee00c275b90c4168db21409efa1f9c732eb`: Review positive literal divisor successors, Rust refusal labels and the bounded forward word-map renderer against the unchanged Surface interface.
+
+Interface review at `c9b09ee00c275b90c4168db21409efa1f9c732eb`: Review positive literal divisor successors, Rust refusal labels and the bounded forward word-map renderer against the unchanged Surface interface.

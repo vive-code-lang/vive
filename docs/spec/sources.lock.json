@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "198e36c6ae86d6083e4bd65b2d3548c3024758e7",
+  "reviewed_commit": "c9b09ee00c275b90c4168db21409efa1f9c732eb",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1289,7 +1289,19 @@
     },
     {
       "path": "core/spec/examples/storage-chunk-resident-edit.vive"
+    },
+    {
+      "path": "core/Vive/Values/KeyLower/Clone.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/CountedMap.lean"
+    },
+    {
+      "path": "core/bench/word-division/divide.vive"
+    },
+    {
+      "path": "core/bench/word-division/check.py"
     }
   ],
-  "review_reason": "Review the joined resident edit, bound mutable-child targets and occupied sparse rotation on the published owner-header and word-update compiler."
+  "review_reason": "Review positive literal divisor successors, Rust refusal labels and the bounded forward word-map renderer against the unchanged Surface interface."
 }
