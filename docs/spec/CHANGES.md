@@ -1381,3 +1381,5 @@ Interface review at `8c23a4997415b62211aed0913bbb2ad9fd9a47e2`: Reviewed the che
 Interface review at `b975ca3210583eb4bd374e3d5321185e549ca709`: Review the integrated library's mutable deque, slice, splice and policy methods with checked sibling reads, the reachable nonzero literal division successor and the native modular map renderer. The reviewed Core operations implement these library APIs on the existing custody and Surface interface.
 
 Interface review at `b13473051925ad5d81d90db2159247f0a9ddfebd`: Review checked two-range loans with the integrated sibling and arithmetic compiler, the indexed-row API, and the transfer of a typed row vector backing.
+
+Interface review at `02c9bbff099218465eba33e4a18f10c866c3615a`: Review the owning byte vector and UTF-8 transfer, bounds, active view exclusion, and packed validation proof under the existing private-record and ordinary-refusal rules.

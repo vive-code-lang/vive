@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b13473051925ad5d81d90db2159247f0a9ddfebd",
+  "reviewed_commit": "02c9bbff099218465eba33e4a18f10c866c3615a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1369,5 +1369,5 @@
       "path": "core/bench/utf8-owned-bytes/PackedUtf8.lean"
     }
   ],
-  "review_reason": "Review checked two-range loans with the integrated sibling and arithmetic compiler, the indexed-row API, and the transfer of a typed row vector backing."
+  "review_reason": "Review the owning byte vector and UTF-8 transfer, bounds, active view exclusion, and packed validation proof under the existing private-record and ordinary-refusal rules."
 }
