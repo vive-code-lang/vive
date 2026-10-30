@@ -3,6 +3,8 @@ from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -38,6 +40,20 @@ class BodyEditCommand(unittest.TestCase):
         self.assertEqual((code, err), (0, '')); reply = json.loads(out)
         self.assertEqual(reply['revision'], edit.inspect(self.source, 'choose')['revision'])
         self.assertEqual(self.source.read_text(), SOURCE.replace('{ return n; }', '{ return 3; }'))
+
+    def test_frontend_dispatch_keeps_json_success_and_rejection_channels(self):
+        command = [sys.executable, str(edit_command.ROOT/'surface/vive'), 'edit']
+        result = subprocess.run([*command, 'inspect', str(self.source), '--entry', 'choose'],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual((result.returncode, result.stderr), (0, ''))
+        self.assertEqual(json.loads(result.stdout), edit.inspect(self.source, 'choose'))
+        self.body.write_text('{ return missing; }')
+        result = subprocess.run([*command, 'apply', str(self.source), '--entry', 'choose',
+            '--expect', json.loads(result.stdout)['revision'], '--body-file', str(self.body)],
+            capture_output=True, text=True, timeout=30)
+        self.assertEqual((result.returncode, result.stdout), (2, ''))
+        self.assertEqual(json.loads(result.stderr)['status'], 'rejected')
+        self.assertEqual(self.source.read_text(), SOURCE)
 
     def test_provider_query_selection_is_explicit_and_preserves_reply(self):
         provider = self.root/'provider.vive'
