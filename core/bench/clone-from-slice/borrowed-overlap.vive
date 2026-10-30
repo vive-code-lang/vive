@@ -1,0 +1,52 @@
+import storage
+import ../../std/slice_clone_by.vive
+
+record Cloner count:word
+private proc clone_word in policy:Cloner src:ref<word> dst:word ok = err =
+  locals count:word
+  unpack policy count
+  add count count 1
+  ref.word dst src
+  pack policy count
+  return ok
+end
+bind clone_resident_from<Cloner,word> clone_word
+
+private proc siblings in left:mutslice<word> right:mutslice<word> policy:Cloner ok = err =
+  locals src:slice<word>
+  slice.view src right ?
+  call slice_clone_from_by right src policy else held
+  drop src
+  return ok
+held:
+  drop src
+  return err
+end
+
+proc run in answer?:word ok answer err -
+  locals data:buffer<word> cloner:Cloner n:word value:word last:word
+  buffer.init data 4 ?
+  set value 9
+  buffer.put data value else release
+  set value 11
+  buffer.put data value else release
+  set value 3
+  buffer.put data value else release
+  set value 4
+  buffer.put data value else release
+  set n 0
+  pack cloner n
+  split.call siblings data 2 cloner else held_policy
+  drop cloner
+  buffer.take data last else release
+  buffer.take data value else release
+  mul value value 100
+  add answer value last
+  drop data
+  return ok
+held_policy:
+  drop cloner
+release:
+  drop data
+  return err
+end

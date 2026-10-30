@@ -103,6 +103,13 @@ for name,(reason,body) in negatives.items():
         p=subprocess.run(argv,capture_output=True,text=True)
         assert p.returncode==1 and reason in p.stderr,(name,check,p.stderr)
         errors[name+'/'+check]=p.stderr.strip()
+if options.borrowed:
+    overlap = here / 'borrowed-overlap.vive'
+    for name, argv in [('check', [bins/'vive', 'check', overlap]),
+                       ('export', [bins/'nativeC', 'export', overlap, 'run', 'abi_overlap'])]:
+        result = subprocess.run(argv,capture_output=True,text=True)
+        assert result.returncode == 1 and 'has a live read span or reference' in result.stderr, result.stderr
+        errors['borrowed-overlap/'+name] = result.stderr.strip()
 report=dict(borrowed=options.borrowed,source=run(['git','-C',here,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
             checked=checked,rust=rust,normal=len(normal),physical_denials=len(denied),totals=summary,reference=reference,refusals=errors)
 (out/'qualification.json').write_text(json.dumps(report,indent=2)+'\n')

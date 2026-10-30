@@ -25,3 +25,15 @@ The following counts cover one clone into an existing destination, with construc
 | 65,536 words | 57,544 | 524,288 | 525,139 |
 | Reuse 4,096 boxes | 110,632 | 18,463 | 20,504 |
 | Replace 4,096 boxes | 717,827 | 676,004 | 693,944 |
+
+## Clone directly into a mutable child
+
+`slice_clone_from_by<P,T>` checks equal lengths before calling the provider. It lends each source item and gives the provider the original destination slot. The provider can reuse an allocation or replace it. On refusal, the slot still contains the item returned by the provider. A source in separate storage works with both whole and interior destinations. The checker rejects an overlapping loan. On compiler `8cb65a78`, it also rejects cloning from one split child into its disjoint sibling. [Implementation](../../std/slice_clone_by.vive) · [Overlapping receiver](borrowed-overlap.vive)
+
+Source `24cfc718` produced the same nine complete case, result and Reference tapes through both interfaces, including 14,837 original releases. Using the mutable child reduced instructions on each of the nine nonempty cases. The empty word case tied. The two empty boxed cases rose from 27 to 31 instructions. Each benchmark preflights the full destination digest with Rust and Clang++. [Replay with `--borrowed`](check.py) · [Instruction measurements with `--borrowed --instructions`](perf.py)
+
+| Full destination | Vector cursor | Mutable child | Rust |
+| --- | ---: | ---: | ---: |
+| 65,536 words | 57,544 | 45,213 | 524,288 |
+| Reuse 4,096 boxes | 110,632 | 77,865 | 18,463 |
+| Replace 4,096 boxes | 717,827 | 652,294 | 676,004 |
