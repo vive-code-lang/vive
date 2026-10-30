@@ -373,7 +373,9 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
     | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. => BytePredicateRun.find? e.proc pc
     | _ => none
   let recordWords := e.recordWords
-  let records := if sites.isEmpty && e.recordFields.isEmpty then
+  -- The joined site's reserved PCs are calls. A record lap only reads bytes,
+  -- assigns words and jumps, so it never consumes a worker call or dispatch.
+  let records := if e.recordFields.isEmpty then
     RecordValidation.plans e.proc (fun _ => recordWords) else {}
   let cycles := CounterCycles.analyze e.proc
   let counted := (CountedAccess.select e.proc e.storedWords).filter fun loop =>

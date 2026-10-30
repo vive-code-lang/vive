@@ -41,3 +41,36 @@ done: return ok
 failed: return err
 unstarted: return err
 end
+
+# Each join outcome reaches the same checked record loop with its own status.
+proc joined_tail in left:bytes right:bytes data:bytes a:word b:word limit:word code?:word last?:word ok = code last err =
+  locals pos:word value:word status:word
+  set pos 0
+  set value 177
+  parallel starts_with left a | starts_with right b -> both left_only right_only neither unstarted
+both:
+  set status 3
+  jump scan
+left_only:
+  set status 1
+  jump scan
+right_only:
+  set status 2
+  jump scan
+neither:
+  set status 0
+  jump scan
+unstarted:
+  set status 255
+scan:
+  lt pos limit else done
+  bytes.read value data pos u16be else done
+  add pos pos 2
+  bytes.read value data pos u32le else done
+  add pos pos 4
+  jump scan
+done:
+  set code status
+  set last value
+  return ok
+end
