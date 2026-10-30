@@ -4,6 +4,10 @@
 
 Core storage can split a checked mutable child again with the existing `split.call` form. Both descendants stay within the parent. A cut outside the parent refuses before callback entry. A live shared view still prevents a mutable call on the same backing. Surface scalar-0 retains its current grammar. [Core rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Owning endpoint examples](../../core/bench/typed-slice-loans/lexical/end_exchanges.vive)
 
+### Core cached-key slice sorting
+
+The ordinary Core library adds cached-key sorting and a separate entry for explicit key settlement before any resident moves. Projection, scratch-allocation and settlement refusal retain the original child order. These helpers use the existing static method, borrow and outcome rules; Core language admission, ABI and Surface grammar stay unchanged. Existing programs need no migration. [Core methods](../../core/spec/SPEC.md#static-procedure-bindings) · [Finite Rust and ownership checks](../../core/bench/slice-bound-sort/README.md)
+
 ## 0.1-draft.68 - contract revision 70
 
 A Core storage callback can lend one mutable child’s initialized range to an ordinary shared-slice helper with `slice.view dst child`. The loan belongs to the backing buffer. End the view and its derived references before writing to either child. Existing callers keep their source and ABI. The Surface scalar connector keeps its current grammar. [Core storage rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Positive example](../../core/spec/examples/storage-mutable-child-view.vive)
@@ -1308,3 +1312,6 @@ Interface review at `0b390b71d89507b954f26fabd3c015162931a733`: Reviewed the lit
 Interface review at `035a6eb2de633a6a071b53da3ed9d535c45a66c0`: Reviewed child-relative split lowering and its bounds proof alongside the published key-kind definitions. The existing root-backed view and the typed Surface boundary are preserved.
 
 Interface review at `49c518b3e164d6d39df6b1287327f590ad218f78`: Reviewed the literal move of procName, Emitter.place/arg and Instructions.label/go into Native.Operands and the three importer changes. Core and Surface syntax, admission, custody and ABI are unchanged. Runtime and timing remain original a2a/ca8 observations.
+
+
+Interface review at `b69890b9c212fb784ec9e9aca221b25a079d8784`: Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions.

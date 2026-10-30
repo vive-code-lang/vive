@@ -5,9 +5,9 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 15 |
-| Limited by input type, output type or failure behavior | 47 |
+| Limited by input type, output type or failure behavior | 48 |
 | Composable from existing operations | 6 |
-| Missing | 28 |
+| Missing | 27 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
@@ -38,3 +38,5 @@ Rank selection places the pivot at its requested child-relative index. The check
 A stable sort of the child also accepts a nominal comparator. It recognizes ascending and strictly descending runs, merges original indices, then applies the permutation after comparison finishes. If either scratch allocation fails, it merges the original residents in place. Equal keys retain encounter order on ordinary comparator refusal as well as success. [Stable implementation](../slice_stable_by.vive) · [Rust and ownership comparisons](../../bench/slice-bound-sort/README.md#stable-comparator-sorting)
 
 A mutable child can be split again at a relative cut. Splitting at one or at length minus one lends a singleton endpoint and the remainder for the same callback. The endpoint receiver exchanges both original residents with supplied owning values. A child can also rotate left or right in place. [Checked endpoint exchanges](../../bench/typed-slice-loans/lexical/end_exchanges.vive) · [Rotation and measurements](../../bench/typed-slice-loans/lexical/README.md#nested-splits-and-rotation)
+
+A cached projection runs at most once per resident. A separate entry accepts keys that must be explicitly settled. It settles every acquired key on success or refusal, including after a settlement declines. The original child stays in encounter order until projection, scratch allocation and settlement finish. [Cached-key implementation](../slice_stable_by.vive) · [Rust, ownership and allocation comparison](../../bench/slice-bound-sort/check_cached_owners.py)

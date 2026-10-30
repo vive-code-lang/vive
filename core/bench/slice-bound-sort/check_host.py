@@ -45,8 +45,16 @@ def qualify(issuer, out):
                        check=True, env=dict(os.environ, VIVE_HOST_OWNED_API=str(api)))
         results[flavor] = run([client]).strip()
     assert results["release"] == results["fatal"]
+    rejected = HERE/"cached-key-rejection.vive"
+    diagnostics = {}
+    for name, args in [("checker", ["vive","check",rejected]),
+                       ("exporter", ["nativeC","export",rejected,"run","vive_resource_key"])]:
+        result = subprocess.run([issuer/".lake/build/bin"/args[0], *args[1:]], text=True, capture_output=True)
+        assert result.returncode == 1 and "'Ticket' has no implicit disposer" in result.stderr, result.stderr
+        diagnostics[name] = result.stderr.strip()
+        (out/(name+"-rejected.stderr")).write_text(result.stderr)
     summary = dict(source=run(["git", "-C", CORE, "rev-parse", "HEAD"]).strip(), rust=version,
-                   geometry=geometry.read_text().splitlines(), results=results)
+                   geometry=geometry.read_text().splitlines(), results=results, mandatory_key_rejection=diagnostics)
     (out / "qualification.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary), flush=True)
 

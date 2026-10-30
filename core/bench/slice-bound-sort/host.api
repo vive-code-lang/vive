@@ -4,4 +4,5 @@ method Words push words_push data
 method Words sort_child words_sort_child data
 method Words select_child words_select_child data
 method Words stable_child words_stable_child data
+method Words cached_child words_cached_child data
 method Words pop words_pop data
