@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ./header.vive
+
+private proc obu_span in input:bytes width:word lead:word body:word kind:word ok = err =
+  locals span?:word start?:word size?:word tag?:word temporal?:word spatial?:word
+  call av1_obu_header input span start size tag temporal spatial ?
+  set width span
+  set lead start
+  set body size
+  set kind tag
+  return ok
+end
+
+# Find the first requested configuration OBU. An empty payload or a
+# forbidden kind is invalid. Exhaustion returns the input length in both positions.
+proc av1_select_config_obu in input:bytes kinds:word forbidden:word end?:word begin?:word payload_at?:word payload_bytes?:word tag?:word ok = end begin payload_at payload_bytes tag err =
+  locals n:word pos:word room:word width:word lead:word body:word kind:word flag:word keep:word
+  bytes.len n input
+  set pos 0
+  set width 0
+  set lead 0
+  set body 0
+  set kind 0
+scan:
+  eq pos n -> empty unit
+unit:
+  sub room n pos
+  call obu_span input[pos,room] width lead body kind ?
+  shl flag 1 kind
+  and keep kinds flag
+  eq keep 0 -> skipped found
+skipped:
+  add pos pos width
+  jump scan
+found:
+  and keep forbidden flag
+  eq keep 0 ?
+  lt 0 body ?
+  set begin pos
+  add end pos width
+  add payload_at pos lead
+  set payload_bytes body
+  set tag kind
+  return ok
+empty:
+  set end n
+  set begin n
+  set payload_at n
+  set payload_bytes 0
+  set tag 0
+  return ok
+end
+
+proc av1_sequence_unit in input:bytes payload_at?:word payload_bytes?:word ok = payload_at payload_bytes err =
+  locals end?:word begin?:word kind?:word
+  call av1_select_config_obu input 0x2 0 end begin payload_at payload_bytes kind ?
+  return ok
+end

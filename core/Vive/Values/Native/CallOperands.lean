@@ -1,5 +1,5 @@
 import Vive.Values.Check.CallAccess
-import Vive.Values.Parallel
+import Vive.Values.Parallel.Site
 import Vive.Values.Native.Operands
 
 /-! Render operands for ordinary and joined native calls. -/

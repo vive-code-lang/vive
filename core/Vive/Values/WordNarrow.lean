@@ -1,5 +1,6 @@
 import Vive.Values.RangeReference
 import Vive.Values.ReferenceHistory
+import Vive.Values.WordNarrow.Shift
 
 /-! Keep a word in the native 32-bit datapath when every write preserves its
     upper zero bits. Loops use the same invariant on every incoming edge. -/
@@ -435,16 +436,6 @@ private def plan (p : Checked) (proc : CheckedProc) : Plan p proc := Id.run do
     split at picked <;> simp_all <;> omega)
 
 def select (p : Checked) (proc : CheckedProc) := (plan p proc).slots
-
-inductive Shift where
-  | word32 (amount : Nat)
-  | zero
-
-def shift? (slots : List Nat) (i : Nat) (k : UInt64) : Option Shift :=
-  if slots.contains i then
-    let n := k.toNat % 64
-    some (if n < 32 then .word32 n else .zero)
-  else none
 
 /-- On every reachable interpreter prefix, the selected C expression has the
     exact Core word value. Every emitted 32-bit shift has a defined count. -/

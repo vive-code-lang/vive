@@ -1,7 +1,7 @@
 import Vive.Values.Native.WordBlocks
 import Vive.Values.CLayout.Types
 import Vive.Values.Native.Emitter
-import Vive.Values.Parallel
+import Vive.Values.Parallel.Site
 import Vive.Values.Native.Instructions
 import Vive.Values.Native.RecordValidation
 import Vive.Values.Native.LinearByteFold
@@ -21,7 +21,6 @@ import Vive.Values.StoredWordPlan
 import Vive.Values.Optimize.CountedAccess
 import Vive.Values.SignedProductPlan
 import Vive.Values.StripLoop
-import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.ByteMoveRuns
 import Vive.Values.Optimize.RepeatedStores

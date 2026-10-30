@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "54408fcf21d5a2da7fc6a7efb5124b5107301a77",
+  "reviewed_commit": "575a47b22ca935dcd3fe61fa55f94dc5f8bb9323",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1916,7 +1916,16 @@
     },
     {
       "path": "core/spec/examples/projected-owned-value.vive"
+    },
+    {
+      "path": "core/Vive/Values/IndexedBuffer/Operations.lean"
+    },
+    {
+      "path": "core/Vive/Values/Parallel/Site.lean"
+    },
+    {
+      "path": "core/Vive/Values/WordNarrow/Shift.lean"
     }
   ],
-  "review_reason": "Review text iterators, collection clearing and positions on the same immutable owner while retaining the canonical provider editor, Surface evidence and native package graph."
+  "review_reason": "Review the checked MSB prefix helper and its AV1 caller with shared OBU selection and FLAC stereo output. Strict reader cursor refusal and the Core admission/transport ABI are preserved; the new adapter export is port-local and Surface remains compatible. Retain all 641 source rows, 212 fixture objects and contract revision 77."
 }

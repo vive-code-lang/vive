@@ -1546,3 +1546,7 @@ Interface review at `00fdfe2fa3abfdc2a8d3421d32b0959f948b4987`: Review the VC-00
 Interface review at `8f6d23ce424ea68bbd0d31e53f00e0c46923c3a1`: Review the VC-005 identical immutable owner rule, ordered projections, split and trim traversal, list clearing and shared emptiness while retaining the public VC-012 and VC-013 interfaces.
 
 Interface review at `54408fcf21d5a2da7fc6a7efb5124b5107301a77`: Review text iterators, collection clearing and positions on the same immutable owner while retaining the canonical provider editor, Surface evidence and native package graph.
+
+Interface review at `1602e5f1175539bc658ec10801620d65de65e1b9`: Review the original R17 indexed-buffer operations, R18 parallel-site metadata and R19 narrow-shift imports together on f434 main; retain the three new source modules, existing admission and ABI behavior, all 20 contracts, revision 77 and the 212 fixture objects.
+
+Interface review at `575a47b22ca935dcd3fe61fa55f94dc5f8bb9323`: Review the checked MSB prefix helper and its AV1 caller with shared OBU selection and FLAC stereo output. Strict reader cursor refusal and the Core admission/transport ABI are preserved; the new adapter export is port-local and Surface remains compatible. Retain all 641 source rows, 212 fixture objects and contract revision 77.

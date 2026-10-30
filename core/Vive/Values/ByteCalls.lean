@@ -1,6 +1,6 @@
 import Vive.Values.Check.Resolve
 import Vive.Values.ByteRanges
-import Vive.Values.Parallel
+import Vive.Values.Parallel.Site
 
 /-! A synchronous call inherits a compatible set of byte loans from its caller.
     Other argument types may occur anywhere in the complete argument list. -/

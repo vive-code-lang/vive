@@ -1,4 +1,5 @@
 import Vive.Memory
+import Vive.Values.IndexedBuffer
 import Vive.Values.Compaction
 import Vive.Values.Reference.Operations
 

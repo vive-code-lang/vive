@@ -1,0 +1,64 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Values.IR.Program
+
+/-! Checked joined-worker calls and their control-flow edges. -/
+namespace Vive.Values.Parallel
+
+structure Arm where
+  name : String
+  slots : List Nat
+  types : List Ty := []
+
+structure Site where
+  gate : Nat
+  left : Arm
+  right : Arm
+  leftPC : Nat
+  rightYes : Nat
+  rightNo : Nat
+  both : Nat
+  leftOnly : Nat
+  rightOnly : Nat
+  neither : Nat
+  unstarted : Nat
+  separate : (left.slots ++ right.slots).Nodup
+
+def Site.inside (s : Site) (pc : Nat) : Bool :=
+  pc == s.leftPC || pc == s.rightYes || pc == s.rightNo
+
+def Site.continuation (s : Site) (left right : Bool) : Nat :=
+  if left then (if right then s.both else s.leftOnly) else (if right then s.rightOnly else s.neither)
+
+private def callAt (q : CheckedProc) (pc : Nat) : Result (String × List Ty × List Nat × Nat × Nat) := do
+  let some (.step (.call name types slots []) yes no) := q.code[pc]?
+    | throw "parallel workers must be named procedures with whole, exclusive arguments"
+  return (name, types, slots, yes, no)
+
+/-- Read the ordinary call checker’s four worker exit edges and the separate dispatch edge. -/
+def site (q : CheckedProc) (pc : Nat) : Result Site := do
+  let some (.step .joinStart leftPC unstarted) := q.code[pc]? | throw "expected parallel dispatch"
+  let (left, ls, xs, ry, rn) ← callAt q leftPC
+  let (right, ts, ys, both, leftOnly) ← callAt q ry
+  let (again, us, zs, rightOnly, neither) ← callAt q rn
+  unless right == again && ts == us && ys == zs do throw "parallel exits disagree on the right worker"
+  unless [pc, leftPC, ry, rn].Nodup do throw "parallel dispatch overlaps a worker entry"
+  if [leftPC, ry, rn].contains 0 then throw "parallel worker call overlaps procedure entry"
+  let s : Site ← if h : (xs ++ ys).Nodup then
+    pure ⟨pc, ⟨left, xs, ls⟩, ⟨right, ys, ts⟩, leftPC, ry, rn, both, leftOnly, rightOnly, neither, unstarted, h⟩
+    else throw "parallel workers require disjoint actual slots"
+  if [both,leftOnly,rightOnly,neither,unstarted].any s.inside then throw "parallel exit reenters a private worker call"
+  for (ins, i) in q.code.toList.zipIdx do
+    if i != pc && i != leftPC && (ins.mapEdges () (fun _ _ => ())).any (fun edge => s.inside edge.1) then
+      throw "parallel worker call has an outside predecessor"
+  return s
+
+def hasGate (q : CheckedProc) : Bool := q.code.any fun
+  | .step .joinStart .. => true
+  | _ => false
+
+def gates (q : CheckedProc) : List Nat := if !hasGate q then [] else
+  q.code.toList.zipIdx.filterMap fun (ins,pc) => match ins with
+    | .step .joinStart .. => some pc
+    | _ => none
+
+end Vive.Values.Parallel

@@ -1,4 +1,4 @@
-import Vive.Values.Parallel
+import Vive.Values.Parallel.Site
 import Vive.Values.RangeReference
 import Vive.Values.Reference.Machine
 
