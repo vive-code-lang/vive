@@ -2,6 +2,8 @@
 
 ## 0.1-draft.70 - contract revision 73
 
+A joined procedure may now take a literal or repeat a scalar actual when both worker calls preserve the corresponding formals. Thread-start refusal leaves the caller frame untouched. The worker mobility and disjoint-argument rules still apply.
+
 Core storage can now lend two disjoint mutable ranges of a buffer or a live child. The four endpoints are checked before either child is granted. The original parent and earlier edits survive both outcomes. The Surface reference records the lowering obligations; the scalar connector has no new spelling. The indexed row views use the same scoped loans for the full-row region and remainder. Width-typed vectors flatten by transferring their private contiguous backing. [Core rule](../../core/spec/SPEC.md#validity-and-references)
 
 ## 0.1-draft.70 - contract revision 72
@@ -1379,3 +1381,5 @@ Interface review at `8c23a4997415b62211aed0913bbb2ad9fd9a47e2`: Reviewed the che
 Interface review at `b975ca3210583eb4bd374e3d5321185e549ca709`: Review the integrated library's mutable deque, slice, splice and policy methods with checked sibling reads, the reachable nonzero literal division successor and the native modular map renderer. The reviewed Core operations implement these library APIs on the existing custody and Surface interface.
 
 Interface review at `b13473051925ad5d81d90db2159247f0a9ddfebd`: Review checked two-range loans with the integrated sibling and arithmetic compiler, the indexed-row API, and the transfer of a typed row vector backing.
+
+Interface review at `1cff383bc8b7d8cc19916f2abd042bc24ffc1bc3`: Review read-only scalar forwarding through joined dispatch on the typed-range source. The primitive preserves every caller slot on admission and launch refusal; worker calls determine their own writes. VC-007 scalar certification and VC-008 worker mobility use their existing rules.

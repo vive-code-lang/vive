@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b13473051925ad5d81d90db2159247f0a9ddfebd",
+  "reviewed_commit": "1cff383bc8b7d8cc19916f2abd042bc24ffc1bc3",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1357,5 +1357,5 @@
       "path": "core/std/fixed_rows.vive"
     }
   ],
-  "review_reason": "Review checked two-range loans with the integrated sibling and arithmetic compiler, the indexed-row API, and the transfer of a typed row vector backing."
+  "review_reason": "Review read-only scalar forwarding through joined dispatch on the typed-range source. The primitive preserves every caller slot on admission and launch refusal; worker calls determine their own writes. VC-007 scalar certification and VC-008 worker mobility use their existing rules."
 }
