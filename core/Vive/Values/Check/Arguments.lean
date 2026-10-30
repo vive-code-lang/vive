@@ -1,6 +1,6 @@
 import Vive.Values.Aliases
 import Vive.Values.Check.CallAccess
-import Vive.Values.LiteralTable
+import Vive.Values.WordLiteral
 import Vive.Values.ScopedRecords
 import Vive.Values.SourceScope
 
