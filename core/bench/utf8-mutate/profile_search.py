@@ -26,7 +26,19 @@ def cases(two_byte_only=False):
             yield f'{method}-{kind}-{n}-{m}',[kind,n,m,h,p,op]
 
 
-def profile(issuer,out,subject_core=None,two_byte_only=False):
+def iterator_cases():
+    variants = [
+        ('empty',4096,0,3,1), ('unicode-empty',4090,0,5,2),
+        ('periodic-hit',8192,1,3,1), ('periodic-hit',8192,8,5,2),
+        ('overlap',8192,3,3,1), ('periodic-both-present',16384,127,1,5),
+        ('late',65536,2,3,1), ('absent',65536,2,7,4), ('late',65536,32,3,1),
+    ]
+    for op, method in [(5,'match-indices'),(6,'rmatch-indices')]:
+        for kind,n,m,h,p in variants:
+            yield f'{method}-{kind}-{n}-{m}',[kind,n,m,h,p,op]
+
+
+def profile(issuer,out,subject_core=None,two_byte_only=False,iterators_only=False):
     out.mkdir()
     cc=os.environ['CC'];cpp=os.environ.get('CXX','clang++-18');rust=os.environ['RUSTC']
     subject=subject_core/'bench/utf8-mutate' if subject_core else HERE
@@ -41,7 +53,8 @@ def profile(issuer,out,subject_core=None,two_byte_only=False):
     run([rust,'--edition=2021','-C','opt-level=3','-C','target-cpu=x86-64-v3',HERE/'search_regions.rs',
          '-L',out,'-l','static=search','-l','stdc++','-o',exe])
     rows=[]
-    for case,args in cases(two_byte_only):
+    selected=iterator_cases() if iterators_only else cases(two_byte_only)
+    for case,args in selected:
         row=dict(case=case,args=args);images=set()
         for arm in ('vive','cpp','rust'):
             name=case+'-'+arm;trace=out/(name+'.callgrind')
@@ -63,5 +76,8 @@ def profile(issuer,out,subject_core=None,two_byte_only=False):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('issuer',type=Path);parser.add_argument('out',type=Path)
-    parser.add_argument('--subject-core',type=Path);parser.add_argument('--two-byte-only',action='store_true')
+    parser.add_argument('--subject-core',type=Path)
+    group=parser.add_mutually_exclusive_group()
+    group.add_argument('--two-byte-only',action='store_true')
+    group.add_argument('--iterators-only',action='store_true')
     profile(**vars(parser.parse_args()))

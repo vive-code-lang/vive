@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b59974c6392592d3868943af4e39ca088f76ae72`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e1e4539a9d41f0eee3c0e2a328601c177f545ba6`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1159,6 +1159,8 @@ An imported Core collection can move an occupied run inside an exclusive sparse 
 A Core provider can replace an initialized word, f32 or f64 buffer interval from a shared slice of the same scalar type. The interval must be in bounds and have the same length as the slice. A source borrowed from the destination prevents the required exclusive access. Refusal leaves the destination intact. [Core scalar slice copy](../../core/spec/SPEC.md#scalar-buffer-copy-from)
 
 A Core provider may compare two shared word slices, including overlapping views. Both remain tied to their original owners. This operation uses Core typed storage. The Surface scalar connector has no spelling for passing these views. [Core word-slice equality](../../core/spec/SPEC.md#shared-word-slice-equality)
+
+Core literal match iterators retain both ordered inputs, while each yielded string view retains only its haystack. A Surface provider for this operation must preserve the two iterator loans and the separate result lifetime. [Core result lifetime](../../core/spec/examples/utf8-match-outlives-pattern.vive)
 
 A library caller can also lend a logical byte range from initialized words. The projected bytes retain their source slice, and their byte order is most significant first within each word. A Surface provider would have to preserve these origins and bounds to pass such a view. [Core packed byte windows](../../core/spec/SPEC.md#packed-word-byte-windows)
 

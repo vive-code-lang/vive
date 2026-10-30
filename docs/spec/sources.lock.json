@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b59974c6392592d3868943af4e39ca088f76ae72",
+  "reviewed_commit": "e1e4539a9d41f0eee3c0e2a328601c177f545ba6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1475,7 +1475,31 @@
     },
     {
       "path": "core/bench/utf8-mutate/window_fixture.vive"
+    },
+    {
+      "path": "core/std/utf8_matches.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches_case.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_matches.py"
+    },
+    {
+      "path": "core/spec/examples/utf8-match-outlives-pattern.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches-reversed-roots.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/matches-live-pattern.vive"
     }
   ],
-  "review_reason": "Review adjacent byte searches, overlapping immutable word spans, matched instruction counts and kernel-checked library proofs."
+  "review_reason": "Review four borrowed match iterators and their ownership fixtures on the authenticated c6afea87 pair-search source."
 }

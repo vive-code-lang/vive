@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 73,
-  "core_reviewed_commit": "b59974c6392592d3868943af4e39ca088f76ae72",
+  "core_reviewed_commit": "e1e4539a9d41f0eee3c0e2a328601c177f545ba6",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -2955,6 +2955,51 @@
         "VC-007"
       ],
       "diagnostic": "must stay in its parameter on both exits"
+    },
+    {
+      "id": "utf8-match-outlives-pattern",
+      "path": "core/spec/examples/utf8-match-outlives-pattern.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 102,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-match-wrong-owner",
+      "path": "core/bench/utf8-mutate/matches-wrong-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-match-reversed-roots",
+      "path": "core/bench/utf8-mutate/matches-reversed-roots.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "different ordered pair of views",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf8-match-live-pattern",
+      "path": "core/bench/utf8-mutate/matches-live-pattern.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "live read span or reference",
+      "contracts": [
+        "VC-005"
+      ]
     }
   ],
   "surface_development_profile": {

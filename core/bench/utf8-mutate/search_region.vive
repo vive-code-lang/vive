@@ -1,6 +1,63 @@
 import search_case.vive
+import ../../std/utf8_matches.vive
 
 private foreign trusted nounwind proc search_meter c text_meter in active:word sample:word ok = err =
+
+# A second pass outside the marker writes every index and length so the
+# caller can compare the complete sequence and its untouched output tail.
+private proc visit_matches in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val reverse:word val emit:word sample?:word ok = sample err =
+  locals iter:Utf8Matches@text&pattern item:Utf8Str@text pos:word n:word index:word total:word
+  eq reverse 0 -> forward backward
+forward:
+  call utf8_str_match_indices text view pattern needle iter ?
+  jump opened
+backward:
+  call utf8_str_rmatch_indices text view pattern needle iter ?
+opened:
+  set pos 0
+  set total 0
+next:
+  call utf8_match_indices_next text pattern iter index item -> hit done
+hit:
+  call utf8_str_len text item n else held
+  mul total total 257
+  add total total index
+  mul total total 257
+  add total total n
+  add total total 1
+  eq emit 0 -> advance write
+write:
+  bytes.write out pos u64le index else held
+  add pos pos 8
+  bytes.write out pos u64le n else held
+  add pos pos 8
+advance:
+  drop item
+  drop n
+  drop index
+  jump next
+done:
+  drop iter
+  set sample total
+  return ok
+held:
+  drop item
+  drop iter
+  return err
+end
+
+private proc marked_matches in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word sample?:word ok = sample err =
+  locals reverse:word replay:word
+  sub reverse op 5
+  call search_meter 1 0 ?
+  call visit_matches text view pattern needle out reverse 0 sample ?
+  call search_meter 0 sample else failed
+  call visit_matches text view pattern needle out reverse 1 replay else failed
+  return ok
+failed:
+  drop sample
+  return err
+end
 
 private proc marked_search in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word sample?:word ok = sample err =
   locals at:word left:Utf8Str@text right:Utf8Str@text n:word size:word room:word
@@ -63,6 +120,10 @@ proc search_region in raw:bytes other:bytes out:mutbytes first:word stop:word fr
   ref.local b pattern
   call edge_subview a first stop view else held
   call edge_subview b from last needle else held_view
+  lt op 5 -> ordinary matches
+matches:
+  call marked_matches a view b needle out op result -> done held_both
+ordinary:
   call marked_search a view b needle out op result -> done held_both
 done:
   drop needle

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b59974c6392592d3868943af4e39ca088f76ae72`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e1e4539a9d41f0eee3c0e2a328601c177f545ba6`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -304,6 +304,8 @@ A private ordinary record may instead declare two scoped-field roles with `paire
 A slot `pos:PairPos@a&b` depends on the exact ordered pair of live shared views. Packing and unpacking associate each named role with its corresponding view, while field operands retain physical declaration order. Movement, calls and returns MUST preserve both view identities and their order. Each view of a paired formal is an incoming shared reference or immutable byte descriptor retained on both ordinary exits. Two distinct live views of the same owner are permitted; equal root types or common backing do not permit substituting one view for another. The view associations occupy no runtime fields.
 
 Closing a paired position releases its owned fields and their disposal duties. An item declared `ref<T>@a|b` may outlive that position while its possible origins remain live. The `|` annotation is an alternative-origin loan, not an ordered pair, and cannot replace `@a&b`; an ordinary reference cannot use `&`. The [paired-position client](../bench/paired-positions/walk.vive) and [substitution controls](../bench/paired-positions/check.py) exercise the distinction. These static dependency rules do not establish foreign lifetime or native-renderer refinement.
+
+A literal match iterator retains its two exact shared string views in a paired record. Each result belongs to the haystack alone and may be used after the iterator and the pattern are released. Forward and reverse iteration independently choose disjoint matches and report offsets relative to the original haystack view. An empty literal visits every Unicode scalar boundary once. Once exhausted, the iterator stays exhausted while it retains its two input loans. [Runnable result lifetime](examples/utf8-match-outlives-pattern.vive)
 
 ### Quoted byte arguments
 
@@ -1857,4 +1859,12 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/utf8-mutate/search_case.vive](../bench/utf8-mutate/search_case.vive) |
 | [core/bench/utf8-mutate/view_fixture.vive](../bench/utf8-mutate/view_fixture.vive) |
 | [core/bench/utf8-mutate/window_fixture.vive](../bench/utf8-mutate/window_fixture.vive) |
+| [core/std/utf8_matches.vive](../std/utf8_matches.vive) |
+| [core/bench/utf8-mutate/matches_case.vive](../bench/utf8-mutate/matches_case.vive) |
+| [core/bench/utf8-mutate/matches.rs](../bench/utf8-mutate/matches.rs) |
+| [core/bench/utf8-mutate/check_matches.py](../bench/utf8-mutate/check_matches.py) |
+| [core/spec/examples/utf8-match-outlives-pattern.vive](examples/utf8-match-outlives-pattern.vive) |
+| [core/bench/utf8-mutate/matches-wrong-owner.vive](../bench/utf8-mutate/matches-wrong-owner.vive) |
+| [core/bench/utf8-mutate/matches-reversed-roots.vive](../bench/utf8-mutate/matches-reversed-roots.vive) |
+| [core/bench/utf8-mutate/matches-live-pattern.vive](../bench/utf8-mutate/matches-live-pattern.vive) |
 <!-- sources:end -->
