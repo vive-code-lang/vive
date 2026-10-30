@@ -10,6 +10,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[5]
 sys.path.insert(0,str(ROOT))
 fixtures=importlib.import_module('surface.tests.resources.failure-scope.modules.fixtures')
+scopes=importlib.import_module('surface.tests.resources.failure-scope.check')
 HERE=Path(__file__).resolve().parent
 
 
@@ -21,7 +22,8 @@ def main():
     lake=args.lake.absolute();pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',
         'surface/tools',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
-    provider=ROOT/'surface/tests/resources/stored-choice/lossless/provider.vive'
+    provider=out/'provider.vive'
+    provider.write_text(scopes.moved_imports((scopes.BASE/'provider.vive').read_text(),scopes.BASE,out))
     contract=json.loads((HERE/'public-cases.json').read_text())
     data=dict(status='running',source_revision=pin,source_dirty=False,commands=[],public_admission=True,
         scope='Normal-process candidate qualification: source/API/contexts/exports and provider-bound root editing. Core exports are admitted, not executed by this receiver; native/reference behavior is separate.')
@@ -87,9 +89,27 @@ def main():
                 failed=run(policy+'-'+engine+'-stale-retry',[*edit,'apply',*base,
                     '--expect',before['revision'],'--body-file',body],2)
                 assert failed['code']=='E_STALE'
+                current=run(policy+'-'+engine+'-current',[*edit,'inspect',*base])
+                unchanged=entry.read_bytes()
+                def stale(label,revision):
+                    refused=run(policy+'-'+engine+'-'+label,[*edit,'apply',*base,
+                        '--expect',revision,'--body-file',body],2)
+                    assert refused['code']=='E_STALE' and entry.read_bytes()==unchanged
+                for dependency,contents in dependencies.items():
+                    dependency.write_bytes(contents+b'\n// private source changed\n')
+                    stale('changed-'+dependency.stem,current['revision']);dependency.write_bytes(contents)
+                worker=directory/'worker.vive';contents=worker.read_bytes()
+                for name in ('left.vive','right.vive'):(directory/name).write_bytes(contents)
+                worker.unlink();worker.symlink_to('left.vive')
+                linked=run(policy+'-'+engine+'-linked',[*edit,'inspect',*base])
+                worker.unlink();worker.symlink_to('right.vive')
+                stale('equal-byte-retarget',linked['revision'])
+                worker.unlink();worker.write_bytes(contents)
+                original_provider=provider.read_bytes();provider.write_bytes(original_provider+b'\n# private provider edit\n')
+                stale('changed-provider',current['revision']);provider.write_bytes(original_provider)
                 assert all(p.read_bytes()==contents for p,contents in dependencies.items())
-        assert len(data['commands'])==48
-        data['status']='passed';save();print('PASS: 48 normal command/Core admission results, root edits and stale refusals')
+        assert len(data['commands'])==72
+        data['status']='passed';save();print('PASS: 72 normal command/Core admission results, root edits and dependency/provider refusals')
     except BaseException:
         data['status']='failed';save();raise
 
