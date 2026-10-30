@@ -1,0 +1,12 @@
+import storage
+
+proc write_while_borrowed<T> in child:mutslice<T> position:word ok = err =
+  locals view:slice<T>
+  slice.view view child ?
+  slice.swap child position position else close
+  drop view
+  return ok
+close:
+  drop view
+  return err
+end

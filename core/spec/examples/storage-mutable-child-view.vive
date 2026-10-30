@@ -1,0 +1,40 @@
+import storage
+
+# Read the right child's two-element window, then end its loan before swapping.
+private proc inspect in left:mutslice<word> right:mutslice<word> seen?:word ok left right seen err left right
+  locals view:slice<word> width:word item:ref<word>
+  slice.view view right ?
+  slice.len width view
+  eq width 2 else wrong
+  slice.get item view 1 else wrong
+  ref.word seen item
+  drop item
+  drop view
+  slice.swap right 0 1 else failed
+  return ok
+wrong:
+  drop view
+  return err
+failed:
+  drop seen
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals root:buffer<word> item:word seen:word
+  buffer.init root 3 ?
+  set item 7
+  buffer.put root item else failed
+  set item 11
+  buffer.put root item else failed
+  set item 13
+  buffer.put root item else failed
+  split.call inspect root 1 seen else failed
+  buffer.take root item else failed
+  add result seen item
+  drop root
+  return ok
+failed:
+  drop root
+  return err
+end

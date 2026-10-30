@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.68 - contract revision 70
+
+A Core storage callback can lend one mutable child’s initialized range to an ordinary shared-slice helper with `slice.view dst child`. The loan belongs to the backing buffer. End the view and its derived references before writing to either child. Existing callers keep their source and ABI. The Surface scalar connector keeps its current grammar. [Core storage rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Positive example](../../core/spec/examples/storage-mutable-child-view.vive)
+
 ## 0.1-draft.67 - contract revision 69
 
 The optional Core slice comparator now returns the library-owned `Ordering` type. An external module can construct less, equal or greater through the library. Migrate a `compare_by` implementation by changing its output from `word` to `Ordering` and replacing `set order 0`, `1` or `2` with the corresponding constructor. `order_words` and `order_refs` compare two words or borrowed ordered values directly. The binding still uses ordinary type inference, and a refused comparator still leaves the result vacant. A Surface provider may keep Ordering inside its implementation. [Core rule](../../core/spec/SPEC.md#static-procedure-bindings) · [Ordering](../../core/std/ordering.vive)
@@ -1292,3 +1296,5 @@ Interface review at `d9cffebdd188b865b1db621ca1100e8023288f41`: Reviewed the fin
 Interface review at `0473353f693749db00d5016f54981a09fd0615f9`: Reviewed concrete method selection, the retained-formal proof, nominal ownership of bindings, private declarations, returned loans, worker effects and the generic slice consumer.
 
 Interface review at `2f342e31daba3517105e5716a06c772a11ed2f4b`: Reviewed the private Ordering result, structural and word constructors, external module boundary and migration of the slice comparator on the issued Core compiler.
+
+Interface review at `7f1edb362f24fc654aa6bbd1a6e4de3dcc3df68d`: Reviewed the scoped child read-view lowering, root-backed loan lifetime, callback boundary and unchanged Surface scalar profile on the joined compiler and library source.

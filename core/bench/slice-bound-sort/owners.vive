@@ -1,0 +1,178 @@
+import ../../std/slice_unstable_by.vive
+import ../../std/slice_stable_by.vive
+import ../../std/owned_vector.vive
+
+resource SortResident rank:word id:word payload:owner
+private record ResidentOrder reverse:word forbidden:word
+private foreign trusted nounwind proc phase c sort_owner_phase in point:word ok = err =
+
+private proc resident_order in policy:ref<ResidentOrder> left:ref<SortResident> right:ref<SortResident> order?:Ordering ok = order err =
+  locals flags:ref<word> x:ref<word> y:ref<word> forbidden:word id:word reverse:word
+  ref.field flags policy forbidden
+  ref.word forbidden flags
+  drop flags
+  ref.field x left id
+  ref.word id x
+  drop x
+  eq id forbidden -> refused check_right
+check_right:
+  ref.field y right id
+  ref.word id y
+  drop y
+  eq id forbidden -> refused compare
+compare:
+  ref.field flags policy reverse
+  ref.word reverse flags
+  drop flags
+  ref.field x left rank
+  ref.field y right rank
+  eq reverse 0 -> forward backward
+forward:
+  call order_refs<word> x y order -> complete invalid
+backward:
+  call order_refs<word> y x order -> complete invalid
+complete:
+  drop y
+  drop x
+  return ok
+refused:
+  return err
+invalid:
+  drop y
+  drop x
+  return err
+end
+bind compare_by<ResidentOrder,SortResident> resident_order
+
+private proc visit_child in child:mutslice<SortResident> policy:ref<ResidentOrder> operation:word rank:word ok = err =
+  eq operation 0 -> sort choose
+choose:
+  eq operation 1 -> select stable
+stable:
+  call slice_sort_by<ResidentOrder,SortResident> child policy ?
+  return ok
+sort:
+  call slice_sort_unstable_by<ResidentOrder,SortResident> child policy ?
+  return ok
+select:
+  call slice_select_nth_unstable_by<ResidentOrder,SortResident> child policy rank ?
+  return ok
+end
+
+private proc selected_half in left:mutslice<SortResident> right:mutslice<SortResident> policy:ref<ResidentOrder> which:word operation:word rank:word ok = err =
+  eq which 0 -> first second
+first:
+  call visit_child left policy operation rank ?
+  return ok
+second:
+  call visit_child right policy operation rank ?
+  return ok
+end
+
+private proc new_resident in n:word i:word shape:word item?:SortResident ok = item err =
+  locals rank:word id:word tail:word raw:word quotient:word box:owner
+  add id i 1
+  xor tail id 90
+  owner.from box id tail ?
+  eq shape 0 -> ascending choose
+ascending:
+  set rank i
+  jump pack_item
+choose:
+  eq shape 1 -> descending other
+descending:
+  sub rank n i
+  jump pack_item
+other:
+  eq shape 2 -> scattered other_shape
+scattered:
+  mul raw i 11939
+  add raw raw 17
+  divmod quotient rank raw 23 else invalid
+  jump pack_item
+other_shape:
+  eq shape 3 -> tied mountain
+mountain:
+  sub raw n i
+  select.lt rank i raw i raw
+  jump pack_item
+tied:
+  set rank 1
+pack_item:
+  pack item rank id box
+  return ok
+invalid:
+  drop box
+  return err
+end
+
+private proc drain_residents in vec:Vector<SortResident> h:word ok h err h
+  locals item:SortResident rank:word id:word payload:owner
+next:
+  call vector_pop<SortResident> vec item else empty
+  unpack item rank id payload
+  drop payload
+  mul h h 33
+  add h h id
+  jump next
+empty:
+  call vector_release_empty<SortResident> vec else next
+  return ok
+end
+
+private proc resident_history in n:word cut:word which:word shape:word reverse:word forbidden:word operation:word rank:word result?:word ok = result err =
+  locals vec:Vector<SortResident> item:SortResident order:ResidentOrder policy:ref<ResidentOrder> i:word rev:word block:word h:word result_payload:owner
+  call vector_init<SortResident> vec n ?
+  set i 0
+fill:
+  lt i n else ready
+  call new_resident n i shape item else failed
+  call vector_push<SortResident> vec item else failed_item
+  add i i 1
+  jump fill
+ready:
+  set rev reverse
+  set block forbidden
+  pack order rev block
+  ref.local policy order
+  call phase 1 -> sort sort
+sort:
+  split.call selected_half vec cut policy which operation rank -> sorted refused
+sorted:
+  set h 8
+  jump output
+refused:
+  set h 7
+output:
+  drop policy
+  drop order
+  call phase 2 -> drain drain
+drain:
+  call drain_residents vec h -> done done
+done:
+  set result h
+  return ok
+failed_item:
+  unpack item rev block result_payload
+  drop result_payload
+failed:
+  set h 0
+  call drain_residents vec h -> aborted aborted
+aborted:
+  return err
+end
+
+proc sort_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
+  call resident_history n cut which shape reverse forbidden 0 0 result ?
+  return ok
+end
+
+proc select_residents in n:word cut:word which:word shape:word reverse:word forbidden:word rank:word result?:word ok = result err =
+  call resident_history n cut which shape reverse forbidden 1 rank result ?
+  return ok
+end
+
+proc stable_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
+  call resident_history n cut which shape reverse forbidden 2 0 result ?
+  return ok
+end
