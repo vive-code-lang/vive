@@ -9,7 +9,7 @@ import subprocess
 from check import HERE, MAX, run
 
 
-def profile(core, out, groups):
+def profile(core, out, groups, edges):
     out.mkdir()
     source = HERE/'measure.vive'
     cpp = out/'split.c'
@@ -27,6 +27,10 @@ def profile(core, out, groups):
     if groups:
         shapes = [(mask, 5, alternate, MAX) for mask in (0, 7, 127, MAX) for alternate in (0, 1)]
         shapes += [(mask, kind, interior, MAX) for mask in (0, 7, MAX) for kind in (6, 7) for interior in (0, 1)]
+    if edges:
+        shapes = [(width, kind, 0, limit) for width, kind, limit in (
+            (1,8,MAX), (8,8,MAX), (128,8,MAX), (8,9,MAX), (8,10,MAX),
+            (1,11,MAX), (1,12,MAX), (1,13,MAX), (8,8,1), (8,10,1))]
     rows = []
     for n in (4096,65536):
         for mask,kind,alternate,limit in shapes:
@@ -58,6 +62,8 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('core', type=Path)
     parser.add_argument('out', type=Path)
-    parser.add_argument('--groups', action='store_true')
+    method = parser.add_mutually_exclusive_group()
+    method.add_argument('--groups', action='store_true')
+    method.add_argument('--edges', action='store_true')
     args = parser.parse_args()
-    profile(args.core, args.out, args.groups)
+    profile(args.core, args.out, args.groups, args.edges)

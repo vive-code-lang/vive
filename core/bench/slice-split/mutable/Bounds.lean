@@ -38,3 +38,23 @@ theorem group_ranges (lo hi count : Nat) (back : Bool)
   cases back <;> simp <;> omega
 
 end Vive.Std.MutableAdjacentGroups
+
+namespace Vive.Std.MutableSliceTakes
+
+/-- One-sided splitting partitions the remaining interval even when the taken
+    side is empty. An inclusive endpoint is converted before applying this cut. -/
+theorem take_partition (lo hi index : Nat) (suffix : Bool) (fits : lo + index ≤ hi) :
+    let cut := lo + index
+    let taken := if suffix then (cut, hi) else (lo, cut)
+    let rest := if suffix then (lo, cut) else (cut, hi)
+    lo ≤ taken.1 ∧ taken.1 ≤ taken.2 ∧ taken.2 ≤ hi ∧
+    lo ≤ rest.1 ∧ rest.1 ≤ rest.2 ∧ rest.2 ≤ hi ∧
+    (if suffix then rest.2 = taken.1 else taken.2 = rest.1) ∧
+    (taken.2 - taken.1) + (rest.2 - rest.1) = hi - lo := by
+  cases suffix <;> simp <;> omega
+
+theorem inclusive_index_fits (lo hi at_ : Nat) (valid : at_ < hi - lo)
+    (word : hi < 2^64) : at_ + 1 < 2^64 ∧ lo + (at_ + 1) ≤ hi := by
+  omega
+
+end Vive.Std.MutableSliceTakes

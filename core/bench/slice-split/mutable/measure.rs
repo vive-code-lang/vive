@@ -57,6 +57,27 @@ fn main() {
                     bounded(iter.rev())
                 }
             }
+            8..=13 => {
+                let mut rest = &mut data[..];
+                let mut count = 0u64;
+                while !rest.is_empty() && count < limit {
+                    let take = rest.len().min(mask as usize);
+                    match kind {
+                        8 => rest.split_off_mut(..take).unwrap().reverse(),
+                        9 => rest.split_off_mut(..=take-1).unwrap().reverse(),
+                        10 => {
+                            let start = rest.len()-take;
+                            rest.split_off_mut(start..).unwrap().reverse();
+                        }
+                        11 => *rest.split_off_first_mut().unwrap() += 1,
+                        12 => *rest.split_off_last_mut().unwrap() += 1,
+                        _ if count & 1 == 0 => *rest.split_off_first_mut().unwrap() += 1,
+                        _ => *rest.split_off_last_mut().unwrap() += 1,
+                    }
+                    count += 1;
+                }
+                count
+            }
             _ => unreachable!(),
         };
         black_box(&*data);
