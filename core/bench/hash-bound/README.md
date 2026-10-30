@@ -44,3 +44,22 @@ Clang 18.1.3 compiled all three arms at `-O3 -march=x86-64-v3`, using Boost 1.83
 | Set, 4,096 dispersed | 4,096 | 3,456,188 | 4,435,244 | 1,535,108 |
 | Set, 256 / one digest | 0 | 1,643,447 | 342,375 | 899,902 |
 | Set, 256 / one digest | 256 | 1,636,623 | 309,793 | 811,685 |
+
+## Dense policy chains
+
+The opt-in implementation stores original keys, values and cached digests in one slot arena. Its directory holds chain heads, next links and a free list. Growing preserves the relative order of colliding keys. The ordinary map, set and compiler sources are unchanged. Source `e69aebe3` supplies the library and `62100895` adds the owning growth histories.
+
+The normal 3b8 compiler issued all four Vive entry points. All 672 complete ordinary histories agreed with both Clang++ containers. The constructor, two-policy, owner and churn receivers also passed. There were 48 forced constructor refusals/retries, 24 physical insert refusals returning the original offers, and 240 reserved churn histories with zero allocations during churn.
+
+Clang 18.1.3 compiled all arms at `-O3 -march=x86-64-v3` on an Intel Xeon Platinum 8573C. Each of 12 balanced blocks ran all eight workloads and all four providers, for 384 processes and 18,432 timed histories. Entries below are median microseconds per whole history.
+
+| Collection and keys | Initial capacity | Earlier Vive | Dense Vive | GNU std | Boost flat |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Map, 4,096 dispersed | 0 | 908.0 | 401.4 | 707.3 | 486.5 |
+| Map, 4,096 dispersed | 4,096 | 681.0 | 426.0 | 624.1 | 317.8 |
+| Map, 256 / one digest | 0 | 200.0 | 155.3 | 92.1 | 98.8 |
+| Map, 256 / one digest | 256 | 198.0 | 153.6 | 77.2 | 88.1 |
+| Set, 4,096 dispersed | 0 | 766.9 | 396.1 | 540.1 | 250.2 |
+| Set, 4,096 dispersed | 4,096 | 618.3 | 353.3 | 462.4 | 177.4 |
+| Set, 256 / one digest | 0 | 185.3 | 142.8 | 73.0 | 78.7 |
+| Set, 256 / one digest | 256 | 184.5 | 141.4 | 64.6 | 68.9 |
