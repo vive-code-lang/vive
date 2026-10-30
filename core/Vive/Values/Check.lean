@@ -22,11 +22,15 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
       if d.floatFamily then pure d
       else pure (spec.elaborate d.name d.origin d.location d.isPrivate)
     | none => atSource d.location (ValueInputs.expand d)
-  let (p, workers, authored, residentEdits) ← ExclusiveSlices.lower {p with procs := sources}
+  let (p, workers, authored, residents) ← ExclusiveSlices.lower {p with procs := sources}
   let scope ← ProcedureScope.bind p.procs
   -- Generated names are fresh across every input declaration and call token.
   -- Expose only these private workers while resolving the synthesized bodies.
   let bodyCalls := {scope with publics := workers.foldl (fun names d => names.insert d.name d) scope.publics}
+  -- Private names are assigned after all generated workers enter the program.
+  let residentEdits ← residents.mapM fun (worker, edit) => do
+    let target ← bodyCalls.resolve worker.origin edit.target
+    pure (worker.name, {edit with target := target.name})
   let mut bodies := []
   for d in scope.procs do
     if d.floatFamily then

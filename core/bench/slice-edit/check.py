@@ -11,6 +11,22 @@ sys.path.insert(0,str(SHARED))
 from replay import run, tape, unpack
 
 
+def check_private_callback(bins, runtime, out):
+    root = out / "private-callback.vive"
+    sibling = out / "sibling.vive"
+    probe = os.path.relpath(HERE / "probe.vive", out)
+    root.write_text(f"import {probe}\nimport sibling.vive\n")
+    objects = []
+    for name in ("unused_resident", "edit_resident"):
+        sibling.write_text(f"import storage\nprivate proc {name} in value:word ok = err =\n"
+                           "  add value value 7\n  return ok\nend\n")
+        unit = run([bins / "nativeC", "export", root, "visit_probe", "vive_private_probe"])
+        obj = out / (name + ".o")
+        run([os.environ["CC"], "-O3", "-std=c11", "-I", runtime, "-x", "c", "-", "-c", "-o", obj], unit)
+        objects.append(obj.read_bytes())
+    assert objects[0] == objects[1], "A sibling's private name changed the compiled slice visitor"
+
+
 def check(issuer,out):
     out.mkdir()
     bins=issuer/".lake/build/bin"
@@ -105,6 +121,7 @@ def check(issuer,out):
         fault_rows.append(run([exe]).splitlines())
     assert fault_rows[0]==fault_rows[1]
     stats["native_fault_and_both_ordinary_exits"]=fault_rows[0]
+    check_private_callback(bins, issuer / "runtime", out)
     errors={}
     expected_errors={"discard":"stay live on both exits","foreign":"ordinary checked resident procedure",
                      "outside":"expected an exclusive slice parameter","shared":"has a live read span or reference"}
