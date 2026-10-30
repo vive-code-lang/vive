@@ -1508,3 +1508,7 @@ Interface review at `cceffbcb2f3007041e852f33fbb501764c1a7aac`: Review cloned do
 Interface review at `06bbbe12a45612af14ef9ee16517a8dbfbc38386`: Review Unicode whitespace splitting, both-ended trimming, original owner bounds, scalar and range comparisons, and measured text coverage.
 
 Interface review at `4f7f835dbf4a0ae35bd6e93123349206a6769d3b`: Review Unicode whitespace splitting and trim ranges on the published line and heap sources, including all scalar and original range comparisons.
+
+Interface review at `bc696ba9d69b2db92b7a757bf9f5e407fcfd7e15`: Review the buffered delimiter scan, the closed original-byte range and actual paired performance while keeping every published API and fixture.
+
+Interface review at `6c65765d717ed9c8aa23f551963a2cf174eb9edc`: Review the checked buffered delimiter mask and measured split traversal while retaining the full public line, heap and Surface records.
