@@ -1,6 +1,6 @@
 # Word-only structured library results
 
-**Internal prototype implemented; runtime qualification pending.** The real AV1 caller needs
+**Internal prototype qualified; normal admission remains closed.** The real AV1 caller needs
 three scalar success words and no refusal payload. Separate this ordinary outcome
 problem from borrowed byte arguments before widening the source profile.
 
@@ -38,6 +38,20 @@ pass; inline/shared output for the first client and the independent
 [manual control](control.vive) admit through actual Core. Normal source still
 rejects the new prototypes. Per-exit active outputs are captured together before
 temporary cleanup; selected guards and inactive padding remain explicit.
+
+At source `ac184c72` with Core tools `8341a339`, the actual receiver passes
+**160 Reference and 480 native observations**: 25 frozen histories through six
+storage/call combinations, plus ten independent manual-Core controls. Native
+modes are Clang 18 O0, O2 and fatal ASan/UBSan. This qualifies the tested three-word
+success/empty-refusal shape; the other zero-to-three arity pairs currently have
+plan-level checks, not this runtime result.
+
+The [retained receipts](../../../../docs/research/results/structured-word-calls/qualification.json)
+preserve every command, source, mapping, declared interface and observation.
+`evidence.py` reconstructs exact repeated fields and checks the complete matrix;
+corruption tests reject missing runs, forged admission, changed literals,
+altered source, missing sanitizers, added foreign authority and wrong outputs.
+Admitted semantic mutations and borrowed byte/window integration remain next.
 
 Paired C78 review: S-LIBRARY-001 still excludes structured library prototypes in
 normal loading; no normal grammar, transport or host authority changed. Core's

@@ -1,0 +1,66 @@
+"""Structured-call evidence must retain every receiver and actual command."""
+from copy import deepcopy
+import importlib
+import json
+from pathlib import Path
+import unittest
+
+evidence = importlib.import_module('surface.tests.libraries.multi-output.evidence')
+REPORT = Path(__file__).resolve().parents[2] / 'docs/research/results/structured-word-calls/qualification.json'
+
+
+class StructuredWordEvidence(unittest.TestCase):
+    def test_complete_independent_reference_and_native_receipts(self):
+        evidence.validate(json.loads(REPORT.read_text()))
+
+    def test_lossless_archive_retains_all_command_and_source_fields(self):
+        archived = json.loads(REPORT.read_text())
+        raw = evidence.expand(archived)
+        self.assertEqual(len(raw['commands']), 742)
+        self.assertEqual(len(raw['surface']), 36)
+        self.assertEqual(len(raw['runs']), 148)
+        self.assertEqual(evidence.expand(evidence.archive(raw)), raw)
+
+    def test_missing_or_forged_receiver_source_authority_and_sanitizer_receipts_refuse(self):
+        raw = evidence.expand(json.loads(REPORT.read_text()))
+        for defect in ('run', 'command', 'duplicate', 'word', 'literal', 'timeout',
+                       'flags', 'check', 'grant', 'declarations', 'source', 'public', 'mapping', 'counts'):
+            data = deepcopy(raw)
+            commands = {c['label']:c for c in data['commands']}
+            if defect == 'run':
+                data['runs'].pop()
+            elif defect == 'command':
+                data['commands'].pop()
+            elif defect == 'duplicate':
+                data['runs'].append(deepcopy(data['runs'][0]))
+            elif defect == 'word':
+                commands['ordinary-inline-direct-O2-4']['stdout'] = '{"inputs":[8,1],"ok":true,"words":[1,8,10,9],"fault":null}'
+            elif defect == 'literal':
+                data['runs'][0]['cases'][0]['words'][0] = 1
+            elif defect == 'timeout':
+                commands['ordinary-inline-direct-reference']['outcome'] = 'timeout'
+            elif defect == 'flags':
+                commands['ordinary-inline-direct-sanitized-build']['argv'].remove('-fno-sanitize-recover=all')
+            elif defect == 'check':
+                commands['ordinary-inline-direct-check']['argv'][0] = 'pretend-checker'
+            elif defect == 'grant':
+                commands['ordinary-inline-direct-export']['argv'] += ['--trust-foreign-module','anything']
+            elif defect == 'declarations':
+                row = commands['declarations']
+                interface = json.loads(row['stdout'])
+                interface['procedures'][0]['formals'][-1]['err'] = True
+                row['stdout'] = json.dumps(interface)
+            elif defect == 'source':
+                data['surface'][0]['source'] += '\n# different source\n'
+            elif defect == 'public':
+                data['surface'][0]['public_admission'] = True
+            elif defect == 'mapping':
+                data['surface'][0]['mappings'][0]['line'] = 999999
+            else:
+                data['native_observations'] -= 1
+            with self.subTest(defect=defect), self.assertRaises((AssertionError,KeyError)):
+                evidence.validate(data)
+
+
+if __name__ == '__main__':
+    unittest.main()

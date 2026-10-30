@@ -31,12 +31,16 @@ Do not substitute the older full-OBU parser or add a payload-containment rule.
 
 The internal word-only multi-output prototype is implemented behind
 `CoreLibrary(experimental_word_outcomes=True)`: 25 frozen literal cases, seven
-focused groups and 840 total units pass; the first direct client and independent
-manual Core control admit. Full actual Reference/native replay is next, before
+focused groups and 840 total units pass. Actual source `ac184c72` with Core tools
+`8341a339` passes 160 Reference / 480 native observations, including the independent
+manual Core control, both call strategies and all three storage forms. Complete
+receipts and three corruption/round-trip test groups are retained. Admitted
+semantic mutations are next, before
 the byte-view/window contract and actual packet loop. Normal named-outcome Core prototypes remain rejected, and borrowed byte arguments
 remain unimplemented.
-The exact portable 4,381-header tape and packet-loop case paths were requested
-from Core; preserve endpoint/port ownership and the current normal gate.
+The exact portable 4,381-header tape, packet-loop caller, 18 media inputs and two
+72-row original result tables were received privately from Core. They have not
+been replayed locally. Preserve endpoint/port ownership and the normal gate.
 Keep new broad boundary research in `docs/research/` and Surface fixtures here.
 
 The qualified loop work below remains intact. Its frozen terminal-sharing

@@ -1,6 +1,6 @@
 # Borrowed bytes and structured library outcomes
 
-**Contract investigation; no new Surface connector implemented.** Core's real
+**Contract investigation; internal word-only slice qualified.** Core's real
 AV1 packet reader supplies the next bounded caller. This crosses source typing,
 borrow lifetime, ordinary outcomes and host publication; the endpoint alone is
 not evidence that Surface can already call it.
@@ -31,15 +31,19 @@ remain those of the checked endpoint, including unusual accepted bit patterns.
 Header validity, currently available extent and caller progress are separate facts.
 
 Core reported 4,381 portable header decisions, including 2,807 refusals, across
-its C/value interfaces and architectures. The exact tape and runner were
-requested; these remain peer-reported until local replay. No Surface parity,
+its C/value interfaces and architectures. The exact tape and runner, 18 packet
+inputs and both original 72-row tables were received from Core; those observations
+remain peer-reported until local replay. No Surface parity,
 cross-architecture execution or performance result follows from this source review.
 
 ## Gap and bounded sequence
 
 Surface already has closed named outcomes with zero to three scalar payloads.
-Its plain library binder still accepts ordinary words and one Result payload
-per exit; borrowed bytes and multi-payload library results are excluded. Its
+Its normal library binder accepts ordinary words and one Result payload
+per exit. The opt-in word-only structured binder now passes 160 Reference and
+480 native observations at `ac184c72`, with tools `8341a339`; see the
+[qualification](../../surface/tests/libraries/multi-output/PLAN.md).
+Borrowed bytes and normal multi-payload library results remain excluded. Its
 private operation units use a distinct word-view/dependent-duty contract. Do
 not manufacture a pending duty or erase a view to a word to reuse that route.
 

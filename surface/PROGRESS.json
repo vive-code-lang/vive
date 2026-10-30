@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-structured-word-prototype-runtime-pending",
-    "summary": "Internal structured word calls implemented behindCoreLibrary.experimental_word_outcomes;25 frozen literals, seven focused groups and840 total units pass. Both emitters for the first direct client and the independent manual Core control admit. Normal CLI/prototype admission remains closed; real full pipeline replay next. Borrowed bytes/AV1 packet integration remains later; header-only span semantics retained.",
+    "status": "structured-word-runtime-qualified",
+    "summary": "Internal structured-word runtime qualified at ac184c72/tools8341a339:160 Reference/480 native observations across all storage/call forms and independent Core controls. Complete receipts retained; admitted mutations next. Original AV1 tape/callers/media received privately but not replayed. Normal prototype and byte-view admission unchanged.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -306,10 +306,10 @@
       "docs/research/borrowed-byte-calls.md"
     ],
     "next": [
-      "Freeze an independent word-only three-output/empty-refusal corpus before an internal binder/emitter experiment; preserve all legacy Result calls.",
-      "Agree the real read-only byte/window lifetime, field order, header-only extent and portable case contract with Core before integration.",
-      "Keep normal profile/specs unchanged until independently qualified paired admission; Core/port edits remain owner-held.",
-      "Return to the frozen terminal-sharing size experiment after the library connector slice; do not erase its regressions or five holdouts."
+      "Run admitted field-order/refusal/ignored-guard/stale-output mutations against the frozen oracle.",
+      "Agree a read-only byte/window contract, then replay the original AV1 header/packet receivers.",
+      "Keep normal admission closed until paired review and independent qualification.",
+      "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -3128,11 +3128,11 @@
     "input": "One read-only bytes formal retained on both ordinary exits",
     "outputs": "Declaration order span,payload,kind on success; no outputs on ordinary refusal",
     "extent": "span includes declared payload and may exceed available bytes; payload length, not a start offset; span bounded byINT_MAX",
-    "portable_cases": "Exact4381-case tape/runner requested from Core; not locally qualified",
+    "portable_cases": "Exact4381-case tape, original callers,18 media files and two72-row original tables received privately; not locally replayed",
     "source_profile": "No new multiword/byte-view binding or packet-loop admission yet"
   },
   "structured_word_calls": {
-    "status": "internal-implemented-runtime-pending",
+    "status": "internal-runtime-qualified-mutations-pending",
     "flag": "CoreLibrary(experimental_word_outcomes=True)",
     "freeze": "58534d0b",
     "plan": "surface/tests/libraries/multi-output/PLAN.md",
@@ -3140,6 +3140,12 @@
     "focused_groups": 7,
     "full_units": 840,
     "normal_gate": "unchanged-rejected",
-    "limits": "Only ordinary-word private nongeneric prototypes, named Ok/Err arities0..3; no borrowed arguments, normal admission, native runtime result or token claim."
+    "limits": "Only the three-success/zero-refusal shape is runtime qualified; other arities have plan tests only. Normal prototypes and borrowed byte gate remain closed. No native proof or token/deployment result.",
+    "qualification": "docs/research/results/structured-word-calls/qualification.json",
+    "qualification_source": "ac184c72",
+    "core_tools": "8341a339",
+    "reference_observations": 160,
+    "native_observations": 480,
+    "evidence_groups": 3
   }
 }
