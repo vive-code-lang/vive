@@ -1,0 +1,56 @@
+import text.vive
+
+private foreign trusted nounwind proc meter c text_meter in active:word sample:word ok = err =
+
+private proc append_region in dest:OctetText src:ref<OctetText> view:OctetStr@src sample?:word ok = sample err =
+  locals owned:ref<OctetText> size:word cap:word
+  call meter 1 0 ?
+  call octet_text_append dest src view else failed
+  ref.local owned dest
+  call octet_text_len owned size else held
+  call octet_text_capacity owned cap else held
+  drop owned
+  mul sample size 33
+  add sample sample cap
+  call meter 0 sample else sampled
+  return ok
+sampled:
+  drop sample
+  return err
+held:
+  drop owned
+failed:
+  call meter 0 18446744073709551615 ?
+  return err
+end
+
+proc measure_mutation in raw:bytes dst:mutbytes cap:word prefix:word first:word stop:word op:word arg:word result?:word ok = result err =
+  locals dest:OctetText source:OctetText src:ref<OctetText> view:OctetStr@src owned:ref<OctetText> sample:word
+  eq op 0 else failed
+  call octet_text_prefix cap prefix dest ?
+  call octet_text_new raw 0 source else held_dest
+  ref.local src source
+  call octet_text_range src first stop view else held_source
+  call append_region dest src view sample else held_view
+  drop view
+  drop src
+  drop source
+  ref.local owned dest
+  call octet_text_write owned dst else held_owned
+  drop owned
+  drop dest
+  set result sample
+  return ok
+held_owned:
+  drop owned
+  jump held_dest
+held_view:
+  drop view
+held_source:
+  drop src
+  drop source
+held_dest:
+  drop dest
+failed:
+  return err
+end

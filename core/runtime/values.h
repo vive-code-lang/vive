@@ -247,6 +247,28 @@ static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
     return true;
 }
 
+/* Return the view length when no octet matches. The backward search uses
+   bounded memchr blocks, then selects the last hit in the matching block. */
+static inline size_t vv_octet_find(const vv_slice *view, uint8_t needle, bool reverse) {
+    const uint8_t *data = view->data;
+    size_t remaining = view->len;
+    while (remaining) {
+        size_t maximum = reverse ? 2048 : (size_t)PTRDIFF_MAX;
+        size_t width = remaining < maximum ? remaining : maximum;
+        size_t start = reverse ? remaining - width : view->len - remaining;
+        if (reverse && data[start + width - 1] == needle) return start + width - 1;
+        const uint8_t *hit = memchr(data + start, needle, width);
+        if (hit) {
+            if (!reverse) return start + (size_t)(hit - (data + start));
+            size_t at = start + width;
+            do { --at; } while (data[at] != needle);
+            return at;
+        }
+        remaining -= width;
+    }
+    return view->len;
+}
+
 /* Both views contain initialized uint64_t elements and may overlap. */
 static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *right) {
     return left->len == right->len &&

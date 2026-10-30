@@ -1,0 +1,35 @@
+import ../../std/utf8_view.vive
+
+# The borrowed subview is x y x. Both positions are relative to its first x.
+proc main in result?:word ok result err -
+  locals string:Utf8String root:ref<Utf8String> whole:Utf8Str@root view:Utf8Str@root part:slice<u8> needle:u8 first:word last:word pair:word
+  call utf8_string_from_bytes "AAéxyx!" string ?
+  ref.local root string
+  call utf8_as_str root whole else held
+  call utf8_str_get root whole 4 7 view else held_whole
+  drop whole
+  call utf8_str_as_bytes root view part else held_view
+  drop view
+  u8.from_word needle 120 else held_part
+  slice.find_byte first part needle else held_part
+  slice.rfind_byte last part needle else held_part
+  slice.read pair part 0 u16be else held_part
+  add result pair last
+  add result result first
+  drop part
+  drop root
+  drop string
+  return ok
+held_part:
+  drop part
+  jump held
+held_view:
+  drop view
+  jump held
+held_whole:
+  drop whole
+held:
+  drop root
+  drop string
+  return err
+end

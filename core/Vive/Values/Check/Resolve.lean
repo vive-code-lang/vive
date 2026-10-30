@@ -112,6 +112,9 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     let src ← i b
     let (index, ty) ← FieldProjection.field p.records d.origin (← refElem d src) field
     return .borrowField (← localRef d a ty) src index
+  | ["u8.from_word", a, b] => return .scalar (← typedSlot d a .octet) (.octetOfWord (← w b))
+  | ["u8.to_word", a, b] => return .scalar (← dst a) (.wordOfOctet (← typedSlot d b .octet))
+  | ["ref.u8", a, b] => return .scalar (← typedSlot d a .octet) (.readOctet (← typedSlot d b (.ref .octet)))
   | ["ref.word", a, b] => return .readRef (← dst a) (← typedSlot d b (.ref .word))
   | ["ref.len", a, b] => return .len (← dst a) (← typedSlot d b (.ref .owner))
   | ["ref.load", a, b, index] => return .load (← dst a) (← typedSlot d b (.ref .owner)) (← w index)
@@ -134,6 +137,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
   | ["bytes.store", a, b, c] => return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c) .u8
   | ["bytes.write", a, b, layout, c] =>
     return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c) (← ByteLayout.parse layout)
+  | ["slice.find_byte", a, b, needle] | ["slice.rfind_byte", a, b, needle] =>
+    return .octetFind (← dst a) (← typedSlot d b (.slice .octet)) (← typedSlot d needle .octet)
+      (words.head? == some "slice.rfind_byte")
+  | ["slice.read", a, b, index, layout] =>
+    return .octetLoad (← dst a) (← typedSlot d b (.slice .octet)) (← w index) (← ByteLayout.parse layout)
   | ["slice.open", a, b, start, count] =>
     let src ← i b
     let elem ← match (slotAt d src).ty with

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8bf7acd7b3bc88f549f2ae08e4c827761fdbc412`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a9e2979b997ab55418113f52a8720765966dc0a4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1163,6 +1163,12 @@ A Core provider may compare two shared word slices, including overlapping views.
 Core ordered map and set iterators borrow one tree across reads from either end and across a checked clone. A Surface provider that exposes these iterators must retain the tree with every yielded key or pair, even after the iterator closes. [Core bounded set clone](../../core/spec/examples/ordered-iterator-clone.vive)
 
 Core ASCII whitespace iterators and trims return views tied to the original string. A Surface provider that exposes either operation must carry that owner through every returned substring. [Checked Core traversal](../../core/spec/examples/utf8-ascii-whitespace.vive)
+
+Core providers can own contiguous octets and borrow a typed slice from that owner. Converting a word into an octet can refuse; widening an octet preserves its value. Ordinary hash and ordered maps accept octet keys. The Surface scalar spelling and general Surface lowering remain open. [Core octet example](../../core/spec/examples/owned-octet-cell.vive)
+
+Core can search the original octets of a borrowed string range without creating another byte buffer. Both scan directions keep positions relative to the selected range. The Core checker requires a typed octet needle. [Core subrange example](../../core/spec/examples/utf8-octet-search.vive)
+
+Core’s owning UTF-8 string exposes a shared octet slice of the whole string or a validated subrange. Each slice keeps its original owner borrowed until its last use. [Checked Core example](../../core/spec/examples/utf8-owned-octets.vive)
 
 Core literal match iterators retain both ordered inputs, while each yielded string view retains only its haystack. A Surface provider for this operation must preserve the two iterator loans and the separate result lifetime. [Core result lifetime](../../core/spec/examples/utf8-match-outlives-pattern.vive)
 

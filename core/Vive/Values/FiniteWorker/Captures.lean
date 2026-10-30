@@ -8,7 +8,7 @@ namespace Vive.Values.FiniteWorker.Captures
     Ordinary records expose their actual instantiated fields, including fields
     behind owning stores. Opaque values and borrowed views cannot be inspected. -/
 def contents (records : List Record) (transparent : Record → Bool) : Ty → Option (List Ty)
-  | .word | .fp _ | .owner => some []
+  | .word | .octet | .fp _ | .owner => some []
   | .buf t | .slots t | .compact t => some [t]
   | .named name args => do
     let r ← records.find? (·.name == name)

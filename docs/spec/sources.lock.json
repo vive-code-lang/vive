@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8bf7acd7b3bc88f549f2ae08e4c827761fdbc412",
+  "reviewed_commit": "a9e2979b997ab55418113f52a8720765966dc0a4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1649,7 +1649,124 @@
     },
     {
       "path": "core/bench/btree-iteration/README.md"
+    },
+    {
+      "path": "core/Vive/Values/FiniteWorker/Captures.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/Collections.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/README.md"
+    },
+    {
+      "path": "core/bench/owned-octets/Reference.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/caller.c"
+    },
+    {
+      "path": "core/bench/owned-octets/check.py"
+    },
+    {
+      "path": "core/bench/owned-octets/check_collections.py"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_history.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_region.c"
+    },
+    {
+      "path": "core/bench/owned-octets/collection_regions.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.c"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/collections.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/empty-owner.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/measure.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/observer.h"
+    },
+    {
+      "path": "core/bench/owned-octets/oracle.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/profile_append.py"
+    },
+    {
+      "path": "core/bench/owned-octets/profile_collections.py"
+    },
+    {
+      "path": "core/bench/owned-octets/text.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/word-is-not-u8.vive"
+    },
+    {
+      "path": "core/spec/examples/owned-octet-cell.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/joined-ref.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/joined-slice.vive"
+    },
+    {
+      "path": "core/spec/examples/utf8-owned-octets.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/real_string.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/empty-string-owner.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/view_fixture.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/FieldReference.lean"
+    },
+    {
+      "path": "core/bench/owned-octets/check_fields.py"
+    },
+    {
+      "path": "core/bench/owned-octets/field.c"
+    },
+    {
+      "path": "core/bench/owned-octets/field.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/fields.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/word-slice-field.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/seek.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/seek.rs"
+    },
+    {
+      "path": "core/bench/owned-octets/non-octet-search.vive"
+    },
+    {
+      "path": "core/bench/owned-octets/word-needle.vive"
+    },
+    {
+      "path": "core/spec/examples/utf8-octet-search.vive"
     }
   ],
-  "review_reason": "Review the measured shared ordered iterators while retaining the published bounded inference proof, C value interface and existing paired fixtures."
+  "review_reason": "Review checked original-byte storage and bounded octet search while retaining the published ordered iterator, host value and principal joined-reader records."
 }

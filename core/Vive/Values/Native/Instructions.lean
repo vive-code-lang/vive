@@ -113,6 +113,9 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
     "vv_ieee_bits" ++ toString p.width ++ "(" ++ value ++ ")"
   let cast := fun (p : IEEE.Precision) value => (if p == .binary32 then "(float)" else "(double)") ++ value
   match op with
+  | .octetOfWord a => return "(uint8_t)(" ++ e.arg a ++ ")"
+  | .wordOfOctet i => return "(uint64_t)" ++ e.place i
+  | .readOctet i => return "*" ++ e.place i
   | .fromBits _ a => return e.arg a
   | .ofWord p a => return bits p (cast p (e.arg a))
   | .bits _ i => return r i
@@ -202,6 +205,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
   match op with
   | .scalar i instr =>
     let assign := r i ++ " = " ++ scalarExpression e instr ++ ";"
+    if let .octetOfWord x := instr then return guarded (a x ++ " <= UINT8_MAX") assign
     if let .fromBits .binary32 x := instr then return guarded (a x ++ " <= UINT32_MAX") assign
     return success assign
   | .set i x =>
@@ -287,12 +291,19 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
       | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
       | _ => precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
-  | .byteLoad dst i idx layout =>
+  | .octetFind dst src needle reverse =>
+    let view := r src
+    let direction := if reverse then "true" else "false"
+    return "{ size_t at = vv_octet_find(&" ++ view ++ ", " ++ r needle ++ ", " ++ direction ++ "); " ++
+      guarded ("at != " ++ view ++ ".len") (r dst ++ " = at;") ++ " }"
+  | .byteLoad dst i idx layout | .octetLoad dst i idx layout =>
     let src := r i
+    let octets := match op with | .octetLoad .. => true | _ => false
+    let address := if octets then "((const uint8_t *)" ++ src ++ ".data + offset)" else src ++ ".data + offset"
     let some short := shortByteRange src layout idx | return go no
-    let guard := if precheckedByte || e.byteFits pc i idx layout.bytes then [] else ["  if (" ++ short ++ ") " ++ go no]
+    let guard := if !octets && (precheckedByte || e.byteFits pc i idx layout.bytes) then [] else ["  if (" ++ short ++ ") " ++ go no]
     return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";"] : List Statement) ++ guard ++
-      (readElement layout (src ++ ".data + offset")).map Statement.text ++ ["  " ++ success (r dst ++ " = value;"), "}"]
+      (readElement layout address).map Statement.text ++ ["  " ++ success (r dst ++ " = value;"), "}"]
   | .byteStore i idx val .u8 =>
     let inside := precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
     let valueFits := e.storedWords.admits pc val .u8

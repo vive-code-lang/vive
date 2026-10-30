@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8bf7acd7b3bc88f549f2ae08e4c827761fdbc412`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 74.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a9e2979b997ab55418113f52a8720765966dc0a4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -308,6 +308,12 @@ Closing a paired position releases its owned fields and their disposal duties. A
 A shared ordered map or set iterator reports its exact remaining length across reads from either end. A checked clone copies its position while both iterators borrow the same tree. Returned keys and pairs stay live after either iterator closes while the tree view remains live. A refused clone leaves its original position usable. [Bounded set clone](examples/ordered-iterator-clone.vive)
 
 An ASCII whitespace cursor skips 0x09, 0x0a, 0x0c, 0x0d and 0x20 in both directions. Its items and the three ASCII trim operations return validated subranges of the original string. Vertical tab and non-ASCII whitespace stay in those ranges. [Checked traversal](examples/utf8-ascii-whitespace.vive)
+
+The checked `u8` scalar stores an octet. `u8.from_word` accepts 0 through 255 and takes its refusal edge for larger words. `u8.to_word` preserves the value. `buffer<u8>` stores one byte per live element; a shared `slice<u8>` retains the same owner, including when empty. Structural keys compare octets in unsigned order and widen them into the existing word hash. Joined incoming reference and slice readers remain limited to word, binary32 and binary64. [Octet cell](examples/owned-octet-cell.vive) · [Owning views and collection evidence](../bench/owned-octets/README.md)
+
+A shared octet slice supports `slice.read` with the eleven byte layouts, plus `slice.find_byte` and `slice.rfind_byte` with an octet needle. Results are relative to the selected slice. Reads beyond its end and searches with no match take the refusal edge without changing the destination. [Checked field and search example](examples/utf8-octet-search.vive)
+
+An owning UTF-8 string stores a contiguous sequence of initialized octets. Its byte view is a shared slice into that same allocation. A valid string subrange returns the corresponding byte subrange, and an empty slice still retains the string. Growth and mutation require the exclusive owner. [Checked string slice](examples/utf8-owned-octets.vive)
 
 A literal match iterator retains its two exact shared string views in a paired record. Each result belongs to the haystack alone and may be used after the iterator and the pattern are released. Forward and reverse iteration independently choose disjoint matches and report offsets relative to the original haystack view. An empty literal visits every Unicode scalar boundary once. Once exhausted, the iterator stays exhausted while it retains its two input loans. [Runnable result lifetime](examples/utf8-match-outlives-pattern.vive)
 
@@ -1935,4 +1941,43 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/btree-iteration/profile.py](../bench/btree-iteration/profile.py) |
 | [core/bench/btree-iteration/incompatible-owner.vive](../bench/btree-iteration/incompatible-owner.vive) |
 | [core/bench/btree-iteration/README.md](../bench/btree-iteration/README.md) |
+| [core/Vive/Values/FiniteWorker/Captures.lean](../Vive/Values/FiniteWorker/Captures.lean) |
+| [core/bench/owned-octets/Collections.lean](../bench/owned-octets/Collections.lean) |
+| [core/bench/owned-octets/README.md](../bench/owned-octets/README.md) |
+| [core/bench/owned-octets/Reference.lean](../bench/owned-octets/Reference.lean) |
+| [core/bench/owned-octets/caller.c](../bench/owned-octets/caller.c) |
+| [core/bench/owned-octets/check.py](../bench/owned-octets/check.py) |
+| [core/bench/owned-octets/check_collections.py](../bench/owned-octets/check_collections.py) |
+| [core/bench/owned-octets/collection_history.rs](../bench/owned-octets/collection_history.rs) |
+| [core/bench/owned-octets/collection_region.c](../bench/owned-octets/collection_region.c) |
+| [core/bench/owned-octets/collection_regions.rs](../bench/owned-octets/collection_regions.rs) |
+| [core/bench/owned-octets/collections.c](../bench/owned-octets/collections.c) |
+| [core/bench/owned-octets/collections.rs](../bench/owned-octets/collections.rs) |
+| [core/bench/owned-octets/collections.vive](../bench/owned-octets/collections.vive) |
+| [core/bench/owned-octets/empty-owner.vive](../bench/owned-octets/empty-owner.vive) |
+| [core/bench/owned-octets/measure.vive](../bench/owned-octets/measure.vive) |
+| [core/bench/owned-octets/observer.h](../bench/owned-octets/observer.h) |
+| [core/bench/owned-octets/oracle.rs](../bench/owned-octets/oracle.rs) |
+| [core/bench/owned-octets/profile_append.py](../bench/owned-octets/profile_append.py) |
+| [core/bench/owned-octets/profile_collections.py](../bench/owned-octets/profile_collections.py) |
+| [core/bench/owned-octets/text.vive](../bench/owned-octets/text.vive) |
+| [core/bench/owned-octets/word-is-not-u8.vive](../bench/owned-octets/word-is-not-u8.vive) |
+| [core/spec/examples/owned-octet-cell.vive](examples/owned-octet-cell.vive) |
+| [core/bench/owned-octets/joined-ref.vive](../bench/owned-octets/joined-ref.vive) |
+| [core/bench/owned-octets/joined-slice.vive](../bench/owned-octets/joined-slice.vive) |
+| [core/spec/examples/utf8-owned-octets.vive](examples/utf8-owned-octets.vive) |
+| [core/bench/owned-octets/real_string.vive](../bench/owned-octets/real_string.vive) |
+| [core/bench/owned-octets/empty-string-owner.vive](../bench/owned-octets/empty-string-owner.vive) |
+| [core/bench/owned-octets/view_fixture.vive](../bench/owned-octets/view_fixture.vive) |
+| [core/bench/owned-octets/FieldReference.lean](../bench/owned-octets/FieldReference.lean) |
+| [core/bench/owned-octets/check_fields.py](../bench/owned-octets/check_fields.py) |
+| [core/bench/owned-octets/field.c](../bench/owned-octets/field.c) |
+| [core/bench/owned-octets/field.vive](../bench/owned-octets/field.vive) |
+| [core/bench/owned-octets/fields.rs](../bench/owned-octets/fields.rs) |
+| [core/bench/owned-octets/word-slice-field.vive](../bench/owned-octets/word-slice-field.vive) |
+| [core/bench/owned-octets/seek.vive](../bench/owned-octets/seek.vive) |
+| [core/bench/owned-octets/seek.rs](../bench/owned-octets/seek.rs) |
+| [core/bench/owned-octets/non-octet-search.vive](../bench/owned-octets/non-octet-search.vive) |
+| [core/bench/owned-octets/word-needle.vive](../bench/owned-octets/word-needle.vive) |
+| [core/spec/examples/utf8-octet-search.vive](examples/utf8-octet-search.vive) |
 <!-- sources:end -->
