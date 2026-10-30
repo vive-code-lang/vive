@@ -10,6 +10,7 @@
 #include "value-results/vive_av1_obu_filter_next.h"
 #include "value-results/vive_av1_obu_filter_plan.h"
 #include "value-results/vive_av1_config_record.h"
+#include "value-results/vive_av1_sequence_payload.h"
 #endif
 
 static inline int parse_obu_header(const uint8_t *data, int length,

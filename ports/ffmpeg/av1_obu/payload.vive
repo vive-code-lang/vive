@@ -1,0 +1,313 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# FFmpeg's sequence reader advances at most eight bits past the logical end.
+# A containing packet may already hold another OBU after this one.
+private proc av1_advance in pos:word cap:word width:word ok = err =
+  add pos pos width
+  select.lt pos pos cap pos cap
+  return ok
+end
+
+# Sequence fields use one to eight bits. Read at most two octets and supply
+# zeroes beyond the physical view, as FFmpeg does for its input padding.
+private proc av1_field in src:bytes pos:word cap:word width:word value:word ok = err =
+  locals at:word offset:word window:word shift:word mask:word
+  shr at pos 3
+  and offset pos 7
+  eq width 1 -> bit field
+bit:
+  bytes.load window src at else zero
+  sub shift 7 offset
+  shr value window shift
+  and value value 1
+  jump advance
+field:
+  bytes.read window src at u16be else last
+  jump extract
+last:
+  bytes.load window src at else zero
+  shl window window 8
+extract:
+  sub shift 16 offset
+  sub shift shift width
+  shr value window shift
+  shl mask 1 width
+  sub mask mask 1
+  and value value mask
+  jump advance
+zero:
+  set value 0
+advance:
+  call av1_advance pos cap width ?
+  return ok
+end
+
+# The AV1 color syntax changes at 12-bit professional, monochrome and RGB.
+private proc av1_color in src:bytes pos:word cap:word profile:word depth?:word mono?:word chroma_x?:word chroma_y?:word position?:word description?:word primaries?:word transfer?:word matrix?:word range?:word ok = depth mono chroma_x chroma_y position description primaries transfer matrix range err =
+  locals parsed_depth:word parsed_mono:word parsed_chroma_x:word parsed_chroma_y:word parsed_position:word parsed_description:word parsed_primaries:word parsed_transfer:word parsed_matrix:word parsed_range:word high:word twelve:word
+  set high 0
+  set parsed_description 0
+  set parsed_matrix 0
+  set parsed_primaries 0
+  set parsed_transfer 0
+  set twelve 0
+  set parsed_mono 0
+  set parsed_chroma_x 0
+  set parsed_chroma_y 0
+  set parsed_position 0
+  set parsed_range 0
+  call av1_field src pos cap 1 high ?
+  eq profile 2 -> professional depth_value
+professional:
+  eq high 0 -> depth_value twelve_bit
+twelve_bit:
+  call av1_field src pos cap 1 twelve ?
+depth_value:
+  add parsed_depth high twelve
+  shl parsed_depth parsed_depth 1
+  add parsed_depth parsed_depth 8
+  eq profile 1 -> describe mono_flag
+mono_flag:
+  call av1_field src pos cap 1 parsed_mono ?
+describe:
+  call av1_field src pos cap 1 parsed_description ?
+  eq parsed_description 0 -> unspecified explicit_color
+explicit_color:
+  call av1_field src pos cap 8 parsed_primaries ?
+  call av1_field src pos cap 8 parsed_transfer ?
+  call av1_field src pos cap 8 parsed_matrix ?
+  jump layout
+unspecified:
+  set parsed_primaries 2
+  set parsed_transfer 2
+  set parsed_matrix 2
+layout:
+  eq parsed_mono 1 -> gray colors
+gray:
+  call av1_field src pos cap 1 parsed_range ?
+  set parsed_chroma_x 1
+  set parsed_chroma_y 1
+  jump done
+colors:
+  eq parsed_primaries 1 -> rgb_transfer color_range
+rgb_transfer:
+  eq parsed_transfer 13 -> rgb_matrix color_range
+rgb_matrix:
+  eq parsed_matrix 0 -> uv_delta color_range
+color_range:
+  call av1_field src pos cap 1 parsed_range ?
+  eq profile 0 -> subsample_420 other_profile
+subsample_420:
+  set parsed_chroma_x 1
+  set parsed_chroma_y 1
+  jump chroma_position
+other_profile:
+  eq profile 1 -> uv_delta professional_chroma
+professional_chroma:
+  eq twelve 0 -> subsample_422 subsample_x
+subsample_422:
+  set parsed_chroma_x 1
+  jump uv_delta
+subsample_x:
+  call av1_field src pos cap 1 parsed_chroma_x ?
+  eq parsed_chroma_x 0 -> uv_delta subsample_y
+subsample_y:
+  call av1_field src pos cap 1 parsed_chroma_y ?
+  eq parsed_chroma_y 0 -> uv_delta chroma_position
+chroma_position:
+  call av1_field src pos cap 2 parsed_position ?
+uv_delta:
+  call av1_advance pos cap 1 ?
+done:
+  set depth parsed_depth
+  set mono parsed_mono
+  set chroma_x parsed_chroma_x
+  set chroma_y parsed_chroma_y
+  set position parsed_position
+  set description parsed_description
+  set primaries parsed_primaries
+  set transfer parsed_transfer
+  set matrix parsed_matrix
+  set range parsed_range
+  return ok
+end
+
+private proc av1_uvlc in src:bytes pos:word limit:word cap:word ok = err =
+  locals zeros:word bit:word before:word
+  set bit 0
+  set zeros 0
+scan:
+  eq pos limit -> suffix read
+read:
+  set before pos
+  call av1_field src pos cap 1 bit ?
+  eq bit 1 -> suffix zero
+zero:
+  add zeros zeros 1
+  lt before pos -> scan suffix
+suffix:
+  lt zeros 32 -> skip done
+skip:
+  call av1_advance pos cap zeros ?
+done:
+  return ok
+end
+
+private proc av1_operating_points in src:bytes pos:word limit:word cap:word level:word tier:word ok = err =
+  locals parsed_level:word parsed_tier:word model:word delay_width:word initial_display:word last:word i:word flag:word n:word op_level:word op_tier:word
+  set flag 0
+  set initial_display 0
+  set last 0
+  set op_level 0
+  set op_tier 0
+  set parsed_level 0
+  set parsed_tier 0
+  set model 0
+  set delay_width 0
+  call av1_field src pos cap 1 flag ?
+  eq flag 0 -> display timing
+timing:
+  call av1_advance pos cap 64 ?
+  call av1_field src pos cap 1 flag ?
+  eq flag 0 -> decoder_model interval
+interval:
+  call av1_uvlc src pos limit cap ?
+decoder_model:
+  call av1_field src pos cap 1 model ?
+  eq model 0 -> display model_fields
+model_fields:
+  call av1_field src pos cap 5 delay_width ?
+  add delay_width delay_width 1
+  call av1_advance pos cap 42 ?
+display:
+  call av1_field src pos cap 1 initial_display ?
+  call av1_field src pos cap 5 last ?
+  set i 0
+point:
+  call av1_advance pos cap 12 ?
+  call av1_field src pos cap 5 op_level ?
+  set op_tier 0
+  lt 7 op_level -> read_tier delay
+read_tier:
+  call av1_field src pos cap 1 op_tier ?
+delay:
+  eq model 0 -> display_flag delay_flag
+delay_flag:
+  call av1_field src pos cap 1 flag ?
+  eq flag 0 -> display_flag delays
+delays:
+  shl n delay_width 1
+  add n n 1
+  call av1_advance pos cap n ?
+display_flag:
+  eq initial_display 0 -> keep read_display
+read_display:
+  call av1_field src pos cap 1 flag ?
+  eq flag 0 -> keep display_delay
+display_delay:
+  call av1_advance pos cap 4 ?
+keep:
+  eq i 0 -> first next
+first:
+  set parsed_level op_level
+  set parsed_tier op_tier
+next:
+  eq i last -> done advance
+advance:
+  add i i 1
+  jump point
+done:
+  set level parsed_level
+  set tier parsed_tier
+  return ok
+end
+
+private proc av1_sequence_tools in src:bytes pos:word cap:word reduced:word ok = err =
+  locals width:word height:word n:word flag:word order_hint:word screen:word
+  set flag 0
+  set height 0
+  set order_hint 0
+  set screen 0
+  set width 0
+  call av1_field src pos cap 4 width ?
+  call av1_field src pos cap 4 height ?
+  add n width height
+  add n n 2
+  call av1_advance pos cap n ?
+  eq reduced 1 -> intra frame_id
+frame_id:
+  call av1_field src pos cap 1 flag ?
+  eq flag 0 -> intra frame_id_lengths
+frame_id_lengths:
+  call av1_advance pos cap 7 ?
+intra:
+  call av1_advance pos cap 3 ?
+  eq reduced 1 -> restoration inter
+inter:
+  call av1_advance pos cap 4 ?
+  call av1_field src pos cap 1 order_hint ?
+  eq order_hint 0 -> choose_screen order_flags
+order_flags:
+  call av1_advance pos cap 2 ?
+choose_screen:
+  call av1_field src pos cap 1 screen ?
+  eq screen 1 -> choose_integer force_screen
+force_screen:
+  call av1_field src pos cap 1 screen ?
+  eq screen 0 -> order_width choose_integer
+choose_integer:
+  call av1_field src pos cap 1 flag ?
+  eq flag 0 -> force_integer order_width
+force_integer:
+  call av1_advance pos cap 1 ?
+order_width:
+  eq order_hint 0 -> restoration order_bits
+order_bits:
+  call av1_advance pos cap 3 ?
+restoration:
+  call av1_advance pos cap 3 ?
+  return ok
+end
+
+# A truncated sequence still publishes its parsed parameters. Keep the final
+# logical length status separate from the thirteen fields.
+proc av1_sequence_payload in src:bytes limit:word profile?:word level?:word tier?:word depth?:word mono?:word chroma_x?:word chroma_y?:word position?:word description?:word primaries?:word transfer?:word matrix?:word range?:word valid?:word ok = profile level tier depth mono chroma_x chroma_y position description primaries transfer matrix range valid err =
+  locals parsed_profile:word parsed_level:word parsed_tier:word parsed_depth:word parsed_mono:word parsed_chroma_x:word parsed_chroma_y:word parsed_position:word parsed_description:word parsed_primaries:word parsed_transfer:word parsed_matrix:word parsed_range:word parsed_valid:word pos:word cap:word reduced:word
+  set parsed_level 0
+  set parsed_profile 0
+  set parsed_tier 0
+  set reduced 0
+  set pos 0
+  add cap limit 8
+  call av1_field src pos cap 3 parsed_profile ?
+  call av1_advance pos cap 1 ?
+  call av1_field src pos cap 1 reduced ?
+  eq reduced 1 -> still operating
+still:
+  call av1_field src pos cap 5 parsed_level ?
+  set parsed_tier 0
+  jump tools
+operating:
+  call av1_operating_points src pos limit cap parsed_level parsed_tier ?
+tools:
+  call av1_sequence_tools src pos cap reduced ?
+  call av1_color src pos cap parsed_profile parsed_depth parsed_mono parsed_chroma_x parsed_chroma_y parsed_position parsed_description parsed_primaries parsed_transfer parsed_matrix parsed_range ?
+  call av1_advance pos cap 1 ?
+  select.eq parsed_valid pos limit 1 0
+  set profile parsed_profile
+  set level parsed_level
+  set tier parsed_tier
+  set depth parsed_depth
+  set mono parsed_mono
+  set chroma_x parsed_chroma_x
+  set chroma_y parsed_chroma_y
+  set position parsed_position
+  set description parsed_description
+  set primaries parsed_primaries
+  set transfer parsed_transfer
+  set matrix parsed_matrix
+  set range parsed_range
+  set valid parsed_valid
+  return ok
+end

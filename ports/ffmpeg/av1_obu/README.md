@@ -23,3 +23,5 @@ The compiler returns each result as a typed C value. It emits C declarations for
 The buffered filter borrows the input when the retained units are contiguous. Otherwise FFmpeg allocates a destination and writes the selected ranges. The streaming filter writes each retained unit in its original order, including units emitted before a later parse error.
 
 The configuration-record reader decodes the fixed four-byte AV1CodecConfigurationRecord prefix. The registered FFmpeg reader continues through any appended OBUs.
+
+The sequence payload reader handles operating points, timing, frame tools and color configuration. MOV and RTP receive the thirteen parsed fields and the original final-length status. Truncated sequences retain their partially decoded fields. The physical view ends at the end of the containing packet, including any following OBU.
