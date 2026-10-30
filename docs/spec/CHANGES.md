@@ -1488,3 +1488,5 @@ Interface review at `f3b1fa3fc3f37e79067e19f8033fe8eb27791802`: Review opt-in C1
 Interface review at `a8c404ae46c116f86facdfef6f1d09a213e5d60d`: Joined inference accepts precisely when the recorded calls have a satisfying assignment of mobility and sharing requirements. Lean proves that the returned requirements are least and the actual iteration bound suffices. Core and Surface interfaces stay the same.
 
 Interface review at `8bf7acd7b3bc88f549f2ae08e4c827761fdbc412`: Review the measured shared ordered iterators while retaining the published bounded inference proof, C value interface and existing paired fixtures.
+
+Interface review at `b31858b57f7fb288bf5eaf8e34a3a8062b9d7606`: Verify that the enabled disposal checker admits an implicit disposer for recorded direct drops and retained caller unwind slots. The verification module shares the actual site and inference definitions while preserving the language, native entry and host contracts.
