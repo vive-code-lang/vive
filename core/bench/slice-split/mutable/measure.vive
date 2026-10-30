@@ -1,5 +1,5 @@
 import ../../../std/slice_split_mut.vive
-import ../../../std/slice_chunk_by_mut.vive
+import borrowed_groups.vive
 
 private foreign trusted nounwind proc meter c rotation_meter in active:word ok = err =
 private record Every mask:word probes:word
@@ -91,30 +91,14 @@ refused:
   return err
 end
 
-private proc measured_child in child:mutslice<word> suffix:mutslice<word> policy:Every state:Counter back:word ok = err =
-  eq back 0 -> forward reverse
-forward:
-  call slice_chunk_by_mut_visit child policy state ?
-  return ok
-reverse:
-  call slice_chunk_by_mut_visit_back child policy state ?
-  return ok
-end
-
-private proc measured_tail in prefix:mutslice<word> tail:mutslice<word> size:word policy:Every state:Counter back:word ok = err =
-  split.call measured_child tail size policy state back ?
-  return ok
-end
-
 private proc walk_child in data:buffer<word> policy:Every state:Counter kind:word interior:word ok = err =
-  locals n:word edge:word size:word back:word
+  locals n:word edge:word end:word back:word
   buffer.len n data
   shr edge n 2
   select.eq edge interior 0 0 edge
-  sub size n edge
-  sub size size edge
+  sub end n edge
   sub back kind 6
-  split.call measured_tail data edge size policy state back ?
+  call visit_group_window data policy state edge end back ?
   return ok
 end
 

@@ -1,5 +1,5 @@
 import ../../../std/slice_split_mut.vive
-import ../../../std/slice_chunk_by_mut.vive
+import borrowed_groups.vive
 
 record PredicateTrace history:buffer<word> calls:word mask:word fail:word stateful:word
 record VisitTrace history:buffer<word> calls:word fail:word
@@ -134,26 +134,10 @@ release:
   return err
 end
 
-private proc visit_window in selected:mutslice<word> suffix:mutslice<word> policy:PredicateTrace visitor:VisitTrace back:word ok = err =
-  eq back 0 -> front rear
-front:
-  call slice_chunk_by_mut_visit selected policy visitor ?
-  return ok
-rear:
-  call slice_chunk_by_mut_visit_back selected policy visitor ?
-  return ok
-end
-
-private proc window_tail in prefix:mutslice<word> tail:mutslice<word> size:word policy:PredicateTrace visitor:VisitTrace back:word ok = err =
-  split.call visit_window tail size policy visitor back ?
-  return ok
-end
-
 private proc borrowed_groups in out:mutbytes data:buffer<word> policy:PredicateTrace visitor:VisitTrace first:word end:word kind:word ok = err =
-  locals size:word back:word
-  sub size end first
+  locals back:word
   sub back kind 6
-  split.call window_tail data first size policy visitor back -> visited refused
+  call visit_group_window data policy visitor first end back -> visited refused
 visited:
   call event out 0 1 ?
   return ok

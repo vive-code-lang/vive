@@ -81,6 +81,7 @@ def check(core, output):
     reference.write_text('\n'.join(refs)+'\n')
     run(['lean', '--run', HERE/'Reference.lean', source, reference])
     report = dict(source=run(['git', '-C', HERE, 'rev-parse', 'HEAD']).strip(), checked=checked,
+                  issuer=run(['git','-C',core,'rev-parse','HEAD']).strip(),
                   rust=run([rust, '--version']).strip(), cases=len(cases), predicate_calls=probes,
                   visitor_calls=visits, predicate_refusals=pred_refusals, visitor_refusals=visit_refusals,
                   physical_setup_refusals=setup_denials, reference=len(refs), controls=controls)

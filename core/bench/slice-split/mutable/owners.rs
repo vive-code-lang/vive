@@ -68,12 +68,27 @@ fn compare(args: &[u64]) -> (u64, u64, u64, Vec<(u64,u64)>) {
             2 => double!(words.split_inclusive_mut(pred)),
             3 => bounded!(words.splitn_mut(limit as usize, pred)),
             4 => bounded!(words.rsplitn_mut(limit as usize, pred)),
-            5 => double!(words.chunk_by_mut(|left, right| {
-                calls += 1;
-                *gate.tag = calls;
-                if calls == pf { panic!("predicate refused"); }
-                left.tag <= right.tag
-            })),
+            5..=7 => {
+                let edge = if kind == 5 || back == 0 { 0 } else { n as usize / 4 };
+                let selected = &mut words[edge..n as usize-edge];
+                let mut iter = selected.chunk_by_mut(|left, right| {
+                    calls += 1;
+                    *gate.tag = calls;
+                    if calls == pf { panic!("predicate refused"); }
+                    left.tag <= right.tag
+                });
+                if kind == 5 {
+                    double!(iter);
+                } else {
+                    code = u64::from(catch_unwind(AssertUnwindSafe(|| loop {
+                        let part = if kind == 6 { iter.next() } else { iter.next_back() };
+                        match part {
+                            None => return true,
+                            Some(group) => { if !visit(group) { return false; } }
+                        }
+                    })).unwrap_or(false));
+                }
+            }
             _ => unreachable!(),
         }
         drop(spare);

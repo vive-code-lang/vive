@@ -1,5 +1,5 @@
 import ../../../std/slice_split_mut.vive
-import ../../../std/slice_chunk_by_mut.vive
+import borrowed_groups.vive
 
 resource SplitTicket box:owner
 resource SplitSwap spare:SplitTicket entries:word halt:word
@@ -132,6 +132,22 @@ failed:
   return err
 end
 
+private proc borrowed_tickets in data:buffer<SplitTicket> pred:SplitGate visitor:SplitSwap kind:word interior:word code:word ok = err =
+  locals n:word edge:word end:word back:word
+  buffer.len n data
+  shr edge n 2
+  select.eq edge interior 0 0 edge
+  sub end n edge
+  sub back kind 6
+  call visit_group_window data pred visitor edge end back -> success refusal
+success:
+  set code 1
+  return ok
+refusal:
+  set code 0
+  return ok
+end
+
 private proc visit_bounded in data:buffer<SplitTicket> pred:SplitGate visitor:SplitSwap kind:word limit:word code:word ok = err =
   locals iter:SliceSplitMut<SplitGate,SplitTicket,MutableSplitLimit> i:word
   eq kind 3 -> forward reverse
@@ -196,6 +212,10 @@ spare:
   set vf visit_fail
   pack visitor item entries vf
   set code 0
+  lt kind 6 -> cursor borrowed
+borrowed:
+  call borrowed_tickets data pred visitor kind back code -> finish finish
+cursor:
   eq kind 5 -> groups split
 groups:
   call visit_groups data pred visitor back code -> finish finish

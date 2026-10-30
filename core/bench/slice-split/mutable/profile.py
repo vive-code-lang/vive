@@ -48,6 +48,7 @@ def profile(core, out, groups):
             rows.append(row)
             print(row,flush=True)
     evidence=dict(source=run(['git','-C',HERE,'rev-parse','HEAD']).strip(),
+                  issuer=run(['git','-C',core,'rev-parse','HEAD']).strip(),
                   rust=run([os.environ['RUSTC'],'--version']).strip(),
                   metric='Callgrind guest instructions for cursor construction, predicate searches, chunk reversals and close',rows=rows)
     (out/'qualification.json').write_text(json.dumps(evidence,indent=2)+'\n')

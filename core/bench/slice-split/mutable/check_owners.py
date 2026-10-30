@@ -18,10 +18,10 @@ def check(core, out):
     for name, flags in [('release', ['-O3']), ('fatal', ['-O2', '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])]:
         run([os.environ['CC'], *flags, '-std=c11', '-I', out, '-I', core/'runtime', HERE/'owners.c', '-o', out/name])
     cases = set()
-    for n, kind, pf, vf in product((0, 1, 2, 5, 9, 16), range(6), (1, 2, MAX), (1, 2, MAX)):
-        for back, limit in (product((0,1), (MAX,)) if kind < 3 or kind == 5 else product((0,), (0,1,2,MAX))):
+    for n, kind, pf, vf in product((0, 1, 2, 5, 9, 16), range(8), (1, 2, MAX), (1, 2, MAX)):
+        for back, limit in (product((0,1), (MAX,)) if kind < 3 or kind >= 5 else product((0,), (0,1,2,MAX))):
             cases.add((n, kind, back, limit, pf, vf, MAX))
-    for n, kind in product((0, 4, 9), range(6)):
+    for n, kind in product((0, 4, 9), range(8)):
         for denial in range(n+3):
             cases.add((n, kind, 1, 2, 2, 1, denial))
     cases = sorted(cases)
@@ -46,6 +46,7 @@ def check(core, out):
                 references += 1
     result = dict(cases=len(cases), original_releases=releases, physical_setup_refusals=setups,
                   reference=references, checked=checked, source=run(['git','-C',HERE,'rev-parse','HEAD']).strip(),
+                  issuer=run(['git','-C',core,'rev-parse','HEAD']).strip(),
                   rust=run([os.environ['RUSTC'],'--version']).strip())
     (out/'qualification.json').write_text(json.dumps(result,indent=2)+'\n')
     print(result)
