@@ -76,7 +76,58 @@ An isolated [provider-bound edit experiment](tests/editing/provider-snapshot/REA
 now captures the actual Core source closure and checks resource edits through
 Reference/native execution. It is an internal API, not a new option on this CLI.
 Its source identity, costs and concurrency limits differ from the source-only
-editor described here; do not interchange their revisions.
+editor described here; do not interchange their revisions. The qualified
+provider-aware command is described below; paired tooling-note publication is
+being coordinated before the new public entry is released.
+
+## Explicit provider-bound command
+
+The experimental frontend route reuses the scalar writer without a provider,
+and selects the checked resource writer only with an explicit Core library:
+
+```sh
+./surface/vive edit inspect client.vive --entry choose \
+  --core-library provider.vive --lake /path/to/pinned/lake
+./surface/vive edit apply client.vive --entry choose \
+  --core-library provider.vive --lake /path/to/pinned/lake \
+  --expect REVISION --body-file body.txt
+```
+
+`--core-query compiled` explicitly selects the existing optional declaration
+executable for repeated queries. Interpreted queries and full checked rechecks
+remain default. First-build and disk costs still apply; see the
+[complete workflow measurements](authoring/provider-edits/COMPILED.md).
+
+| Selection | Freshness scope |
+| --- | --- |
+| No `--core-library` | Original scalar file/module-graph revision |
+| Explicit `--core-library` | Complete Surface graph plus Core's ordered canonical provider paths and exact loaded texts |
+
+The provider-bound revision includes private bodies and unused loaded imports;
+API fingerprints or ordinary source-only revisions cannot authorize this mode.
+Each accepted edit checks the complete new Surface graph and rechecks both
+source closures before replacing one root file. Bodyless/imported selectors,
+declaration injection, owner leaks and stale dependencies refuse. The existing
+single-file lock, permissions, fsync and uncertain-durability behavior remain.
+The complete UTF-8 source retains its 64 KiB development limit.
+
+Inspection can return a parseable semantic error for repair. Its exit 0 means
+inspection succeeded; check `validation` before treating the source as valid.
+Successful application reports `surface-check-passed` and `core_admission: not-run`.
+No provider operation, native compilation/execution or foreign grant occurs.
+Compiler, foreign implementations, tests and intent remain outside the revision.
+Multi-file capture is not atomic; noncooperating writers can race final checks.
+
+The new route writes successful JSON to stdout. Source/edit refusals write
+`status: rejected` to stderr and exit 2; Core rejection retains `S_CORE_REJECTED`
+and the dependency path. Refresh, I/O, UTF-8, malformed-envelope and old-tool
+failures write `status: tool-error` and exit 3, without stale fallback. The old
+standalone `surface/tools/edit.py` command keeps its historical exit convention.
+
+The [frozen command contract](tests/editing/provider-snapshot/PUBLIC.md) and its
+actual subprocess/native receivers qualify this bounded route. Complete selected
+context is a separate follow-up; the command does not infer an effect or pending
+resource-duty summary or certify user intent.
 
 For pure modules, `--dependencies` retrieves each reachable body from its actual
 source file. Function records identify that relative `source` and retain
