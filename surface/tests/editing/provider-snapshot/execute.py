@@ -148,7 +148,8 @@ def main():
         report.update(status='passed', limitations=[
             'Finite pure-record owner fixture, not physical resource release or general compiler correctness.',
             'Independent explicit outcomes; no whole-agent token or compilation performance claim.',
-            'Internal edit API only; ordinary editor remains unchanged.',
+            'Accepted edits use actual experimental CLI; old standalone editor unchanged.' if args.via_cli
+                else 'Internal edit API only; ordinary editor remains unchanged.',
             'No atomic multi-file snapshot or protection against noncooperating writers after final checks.'])
         save(); print('PASS: 48 Reference / 144 native edit observations')
     except BaseException:

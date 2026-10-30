@@ -153,7 +153,8 @@ def main():
         report.update(status='passed', limitations=[
             'Independent finite Linux tmpfile histories; foreign C leaves remain trusted.',
             'Reference observes scripted provider call events, not physical file effects.',
-            'Internal editor with cooperative-lock and final-check limits; normal editor unchanged.',
+            'Accepted edits use actual experimental CLI; cooperative-lock/final-check limits remain.' if args.via_cli
+                else 'Internal editor with cooperative-lock and final-check limits; normal editor unchanged.',
             'No performance, token-efficiency or general asynchronous-resource guarantee.'])
         save(); print('PASS: 72 Reference / 216 native; 144 real opens and closes')
     except BaseException:
