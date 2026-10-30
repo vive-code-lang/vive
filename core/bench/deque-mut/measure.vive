@@ -1,0 +1,71 @@
+import ../../std/deque_iter_mut.vive
+
+private foreign trusted nounwind proc mark c deque_mark in active:word ok = err =
+
+proc walk_words in n:word wrapped:word interior:word direction:word result?:word ok = result err =
+  locals deq:Deque<word> iter:DequeIterMut<word> held:DequeIterMutVisit<word> item:word i:word odd:word first:word stop:word gate:word h:word
+  call deque_init<word> deq n ?
+  set i 0
+fill:
+  lt i n else bounds
+  add i i 1
+  set item i
+  eq wrapped 0 -> back choose
+choose:
+  and odd i 1
+  eq odd 0 -> front back
+front:
+  call deque_push_front<word> deq item -> fill failed
+back:
+  call deque_push_back<word> deq item -> fill failed
+bounds:
+  shr first n 2
+  sub stop n first
+  set i 0
+  set gate 1
+  call mark gate -> open open
+open:
+  eq interior 0 -> whole bounded
+whole:
+  call deque_iter_mut<word> deq iter -> next marked_failure
+bounded:
+  call deque_range_mut<word> deq first stop iter else marked_failure
+next:
+  eq direction 0 -> from_front possibly_back
+possibly_back:
+  eq direction 1 -> from_back alternate
+alternate:
+  and odd i 1
+  eq odd 0 -> from_front from_back
+from_front:
+  call deque_iter_mut_next<word> iter held item -> edit close
+from_back:
+  call deque_iter_mut_next_back<word> iter held item else close
+edit:
+  add i i 1
+  add item item i
+put:
+  call deque_iter_mut_put<word> held item iter -> next put
+close:
+  call deque_iter_mut_close<word> iter deq -> stopped close
+stopped:
+  set gate 0
+  call mark gate -> fold fold
+fold:
+  set h 7
+drain:
+  call deque_pop_front<word> deq item else empty
+  mul h h 33
+  add h h item
+  jump drain
+empty:
+  drop deq
+  move h result
+  return ok
+marked_failure:
+  set gate 0
+  call mark gate -> failed failed
+failed:
+  drop deq
+  return err
+end
