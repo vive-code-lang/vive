@@ -154,5 +154,24 @@ class ResourceEdits(unittest.TestCase):
             target.write_bytes(original)
 
 
+class SourceRecheckedResourceEdits(ResourceEdits):
+    """The same transaction/refusal corpus under identity-only final reloads."""
+    def setUp(self):
+        def sources(path, **kwargs):
+            checked = provider_snapshot.capture(path, **kwargs)
+            return provider_snapshot.SourceClosure(checked.requested, checked.entry,
+                                                   checked.sources, checked.revision)
+        source_patch = patch.object(provider_snapshot, 'capture_sources', side_effect=sources)
+        source_patch.start(); self.addCleanup(source_patch.stop)
+        super().setUp()
+
+    def inspect(self, entry='choose'):
+        return resource_edit.inspect(self.path, entry, self.provider, recheck='sources')
+
+    def apply(self, body='{ return Seed(3); }', entry='choose', expected=None):
+        return resource_edit.apply(self.path, entry, expected or self.before['revision'], body,
+                                   self.provider, recheck='sources')
+
+
 if __name__ == '__main__':
     unittest.main()

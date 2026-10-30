@@ -85,6 +85,51 @@ class ProviderSnapshots(unittest.TestCase):
                 snapshot.capture(self.path, lake=sys.executable)
             self.assertEqual(run.call_count, 1)
 
+    def test_source_only_identity_carries_no_declaration_authority(self):
+        envelope = deepcopy(self.envelope); del envelope['interface']
+        closure = snapshot.decode_sources(self.path, envelope)
+        self.assertEqual(closure.revision, self.decode().revision)
+        self.assertFalse(hasattr(closure, 'interface'))
+        with self.assertRaises(RuntimeError):
+            snapshot.decode(self.path, envelope)
+        with patch.object(snapshot, 'capture_sources', return_value=closure) as read:
+            self.assertIs(self.decode().require_current(mode='sources', lake='pinned'), closure)
+            read.assert_called_once_with(self.path, lake='pinned')
+
+    def test_source_only_recheck_rejects_retargeted_closure(self):
+        before = self.decode()
+        second = self.path.parent/'second.vive'; second.write_bytes(self.path.read_bytes())
+        envelope = dict(version=1, entry=str(second), sources=[[str(second), self.envelope['sources'][0][1]]])
+        after = snapshot.decode_sources(second, envelope)
+        before.check_bytes()
+        with patch.object(snapshot, 'capture_sources', return_value=after):
+            with self.assertRaises(EditError) as error:
+                before.require_current(mode='sources')
+            self.assertEqual(error.exception.code, 'E_STALE')
+
+    def test_source_only_transport_refreshes_loader_dependency(self):
+        envelope = deepcopy(self.envelope); del envelope['interface']
+        with patch.object(snapshot, '_run_query', return_value=envelope) as run:
+            self.assertEqual(snapshot.capture_sources(self.path, lake='pinned').revision, self.decode().revision)
+            run.assert_called_once_with(self.path.absolute(), lake='pinned', script=snapshot.SOURCE_SCRIPT,
+                                        dependency='Vive.Values.Syntax')
+
+    def test_source_only_envelopes_preserve_bounds_and_exact_bytes(self):
+        for changed in (dict(sources=[]), dict(version=True),
+                        dict(sources=self.envelope['sources']*2),
+                        dict(sources=[[str(self.path), 'exact source\n']])):
+            with self.subTest(changed=changed), self.assertRaises((EditError, ValueError)):
+                snapshot.decode_sources(self.path, {**self.envelope, **changed})
+        for key in ('MAX_FILES', 'MAX_BYTES'):
+            with patch.object(snapshot, key, 0), self.assertRaises(ValueError):
+                snapshot.decode_sources(self.path, self.envelope)
+
+    def test_unknown_recheck_mode_never_uses_either_transport(self):
+        with patch.object(snapshot, 'capture') as checked, patch.object(snapshot, 'capture_sources') as sources:
+            with self.assertRaises(ValueError):
+                self.decode().require_current(mode='cached')
+            checked.assert_not_called(); sources.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

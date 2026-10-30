@@ -90,7 +90,8 @@ def select_declarations(interface, names):
     return result
 
 
-def _run_query(source, *, within=False, lake=None, engine='interpreted', script=None):
+def _run_query(source, *, within=False, lake=None, engine='interpreted', script=None,
+               dependency='Vive.Values.Declarations'):
     """Refresh and serialize one query; callers validate their own reply schema."""
     if engine not in ('interpreted', 'compiled'):
         raise ValueError('Core declaration engine must be interpreted or compiled')
@@ -110,7 +111,6 @@ def _run_query(source, *, within=False, lake=None, engine='interpreted', script=
     if within:
         arguments += ['--', '--within']
     arguments.append(source)
-    dependency = 'Vive.Values.Declarations'
     if engine == 'compiled':
         dependency = 'declarations'
         arguments = [CORE / '.lake/build/bin/declarations']

@@ -7,16 +7,16 @@ from surface.compiler.core_interface import _run_query, _validate_interface
 from surface.tools.edit import EditError, revision
 
 SCRIPT = Path(__file__).with_suffix('.lean')
+SOURCE_SCRIPT = Path(__file__).with_name('provider_sources.lean')
 MAX_FILES = 128
 MAX_BYTES = 4 * 1024 * 1024
 
 
 @dataclass(frozen=True)
-class ProviderSnapshot:
+class SourceClosure:
     requested: Path
     entry: str
     sources: tuple
-    interface: dict
     revision: str
 
     def check_bytes(self):
@@ -33,16 +33,25 @@ class ProviderSnapshot:
         except OSError as error:
             raise EditError('E_STALE', 'Core provider source changed during validation') from error
 
-    def require_current(self, *, lake=None):
+@dataclass(frozen=True)
+class ProviderSnapshot(SourceClosure):
+    interface: dict
+
+    def require_current(self, *, lake=None, mode='checked'):
         # Re-run Core's loader too: a symlinked import can change while the old
         # target and its bytes still exist. A bytes-only check would miss that.
-        current = capture(self.requested, lake=lake)
+        if mode == 'checked':
+            current = capture(self.requested, lake=lake)
+        elif mode == 'sources':
+            current = capture_sources(self.requested, lake=lake)
+        else:
+            raise ValueError('provider recheck must be checked or sources')
         if current.revision != self.revision:
             raise EditError('E_STALE', 'Core provider closure changed; inspect again')
         return current
 
 
-def decode(requested, envelope):
+def decode_sources(requested, envelope):
     if (not isinstance(envelope, dict) or type(envelope.get('version')) is not int
             or envelope['version'] != 1):
         raise ValueError('unsupported provider snapshot envelope')
@@ -65,15 +74,26 @@ def decode(requested, envelope):
         files[name] = text
     if rows[0][0] != entry:
         raise ValueError('provider snapshot entry must be the first loaded source')
-    interface = _validate_interface(envelope.get('interface'))
     manifest = json.dumps(dict(entry=entry, sources=rows), ensure_ascii=False,
                           sort_keys=True, separators=(',', ':')).encode('utf-8')
-    result = ProviderSnapshot(Path(requested).absolute(), entry, tuple(files.items()), interface,
-                              revision(b'vive-core-provider-source-v1\0' + manifest))
+    result = SourceClosure(Path(requested).absolute(), entry, tuple(files.items()),
+                           revision(b'vive-core-provider-source-v1\0' + manifest))
     result.check_bytes()
     return result
+
+
+def decode(requested, envelope):
+    closure = decode_sources(requested, envelope)
+    return ProviderSnapshot(**vars(closure), interface=_validate_interface(envelope.get('interface')))
 
 
 def capture(source, *, lake=None):
     requested = Path(source).absolute()
     return decode(requested, _run_query(requested, lake=lake, script=SCRIPT))
+
+
+def capture_sources(source, *, lake=None):
+    """Identity evidence only; this result carries no checked declarations."""
+    requested = Path(source).absolute()
+    return decode_sources(requested, _run_query(requested, lake=lake, script=SOURCE_SCRIPT,
+                                               dependency='Vive.Values.Syntax'))
