@@ -118,7 +118,7 @@ instance : Encode Interface := ⟨fun i => object <|
 private def procedure (name : String) (d : Proc) (methods : MethodTable) : Procedure :=
   { name, params := d.params, keyParams := d.keyParams, orderParams := d.orderParams
     floatParam? := if d.floatFamily then d.params.head? else none
-    methodBindings? := (methods.lookup d.name).map fun targets => targets.reverse.map (·.1)
+    methodBindings? := if d.isMethod then (methods.lookup d.name).map fun b => b.targets.reverse.map (·.1) else none
     formals := d.args.map fun a =>
       let choices := if a.otherOrigins.isEmpty then none else some (a.loanFrom.toList ++ a.otherOrigins)
       let pair := do return (← a.loanFrom, ← a.secondView)

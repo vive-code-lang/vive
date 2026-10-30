@@ -6,6 +6,7 @@ import Vive.Values.ScalarInputs
 import Vive.Values.Parallel
 import Vive.Values.TableCheck
 import Vive.Values.Methods
+import Vive.Values.AdmissionInstances
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
     fallible move carries its own ownership state; a caller applies exactly the
@@ -53,11 +54,17 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
     let unwind ← Check.flow p body code
     pure { decl := d, code := code, unwind : CheckedProc }
   let checked := ByteLiterals.intern { records, procs, methods }
-  ScalarInputs.checkCalls checked p.procs
+  let specialized := methods.any (·.2.hasDefault)
+  unless specialized do ScalarInputs.checkCalls checked p.procs
   finiteNativeInstantiations checked
   let instances ← checked.methodInstances
-  checkDisposal checked instances
-  Parallel.check checked instances
+  let (safety, instances) ← if specialized then do
+    let (safety, visits, sources) ← AdmissionInstances.prepare checked instances p.procs
+    ScalarInputs.checkCalls safety sources
+    pure (safety, visits)
+  else pure (checked, instances)
+  checkDisposal safety instances
+  Parallel.check safety instances
   checkTables checked
   return finish (authored.getD scope) checked
 

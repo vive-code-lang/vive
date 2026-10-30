@@ -70,10 +70,10 @@ def ProcInstance.atSites (sites : List (String × List Ty)) (bindings : List (St
 
 /-- For a plain procedure the existing instance is already the concrete target. -/
 def MethodTable.select (methods : MethodTable) (inst : ProcInstance) : Result ProcInstance := do
-  let some targets := methods.lookup inst.name | return inst
-  let some target := targets.lookup inst.types |
-    throw s!"no implementation for '{inst.name}<{String.intercalate "," (inst.types.map Ty.spelling)}>'"
-  return ⟨target, []⟩
+  let some bindings := methods.lookup inst.name | return inst
+  if let some target := bindings.targets.lookup inst.types then return ⟨target, []⟩
+  if bindings.hasDefault then return inst
+  throw s!"no implementation for '{inst.name}<{String.intercalate "," (inst.types.map Ty.spelling)}>'"
 
 def Checked.selectMethod (p : Checked) (inst : ProcInstance) := MethodTable.select p.methods inst
 

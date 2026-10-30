@@ -300,8 +300,8 @@ def Check.resolveCall (p : Program) (scope : ProcedureScope) (methods : MethodTa
     return .call (callee.floatInstanceName precision) [] indices windows
   -- Binding tuples are concrete. A known implementation gives flow and fault
   -- checking its exact effects; open calls are resolved at reachable instances.
-  if callee.isMethod then
-    if let some target := (methods.lookup callee.name).bind (·.lookup types) then
+  if callee.isMethod || !callee.params.isEmpty then
+    if let some target := methods.target? callee.name types then
       return .call target [] indices windows
   return .call callee.name types indices windows
 

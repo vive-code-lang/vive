@@ -24,11 +24,21 @@ CASES = {
         ((1, 9, 2, 3), 0), ((1, 9, 1, 9), 1), ((1, 9, 1, 3), 2)],
     ("ordering", "constant_order"): [((0,), 0), ((1,), 1), ((2,), 2)],
     ("effects", "worker_sum"): [((0, 35), 42), ((1, MAX_WORD), 6)],
+    ("default_client", "word_score_entry"): [((0, 9), None), ((7, 9), 14), ((MAX_WORD, 0), MAX_WORD)],
+    ("default_client", "stamp_score_entry"): [((0, 9), 9), ((7, 9), 9), ((0, MAX_WORD), MAX_WORD)],
+    ("duties", "ticket_id"): [((0,), 0), ((31,), 31), ((MAX_WORD,), MAX_WORD)],
+    ("scalar", "scalar_word"): [((0,), None), ((63,), 100), ((MAX_WORD,), MAX_WORD ^ 91)],
+    ("scalar", "scalar_other"): [((0,), 0), ((63,), 63), ((MAX_WORD,), MAX_WORD)],
 }
 
 
 def run(*args):
     return subprocess.check_output(args, text=True)
+
+
+def refused(tools, path, diagnostic):
+    result = subprocess.run([tools / "vive", "check", path], text=True, capture_output=True)
+    assert result.returncode == 1 and diagnostic in result.stderr, result.stderr
 
 
 def main():
@@ -41,6 +51,8 @@ def main():
     assert "rank" not in visible
     assert [(policy["name"], element["kind"]) for policy, element in
             visible["compare_by"]["methodBindings"]] == [("Ascending", "word"), ("Descending", "word")]
+    library = json.loads(run(tools / "declarations", HERE / "default_client.vive"))
+    assert "methodBindings" not in next(p for p in library["procedures"] if p["name"] == "score")
 
     with TemporaryDirectory() as directory:
         temp = Path(directory)
@@ -65,15 +77,77 @@ def main():
                 assert f(*inputs, ctypes.byref(out)) == (want is not None)
                 assert out.value == (0xFEED if want is None else want)
 
+        for proc in ("scalar_word", "scalar_other"):
+            source = temp / (proc + ".rs")
+            checks = []
+            for (value,), expected in CASES[("scalar", proc)]:
+                result = "None" if expected is None else f"Some({expected})"
+                checks.append(f"assert_eq!(evaluate({value}), {result});")
+            source.write_text(run(tools / "nativeRust", "export", HERE / "scalar.vive", proc)
+                              + "\nfn main() {\n" + "\n".join(checks) + "\n}\n")
+            binary = temp / proc
+            run(os.environ.get("RUSTC", "rustc"), "-O", source, "-o", binary)
+            run(binary)
+
         effects = (HERE / "effects.vive").read_text()
+        fallback = effects.replace("method digest", "proc digest").replace(
+            "\n\nprivate proc fast", "\n  set out 7\n  return ok\nend\n\nprivate proc fast", 1
+        ).replace("bind digest<Fast> fast\n", "")
+        safe = temp / "safe.vive"
+        safe.write_text(fallback)
+        run(tools / "vive", "check", safe)
         for before, after, diagnostic in [
             ("ticket:Ticket policy:ref<Fast>", "ticket:Ticket policy:ref<Risk>", "has no implicit disposer"),
             ("p:Fast borrow:ref<Fast>", "p:Risk borrow:ref<Risk>", "parallel worker 'worker' can fault"),
         ]:
-            source = temp / "refusal.vive"
-            source.write_text(effects.replace(before, after))
-            result = subprocess.run([tools / "vive", "check", source], text=True, capture_output=True)
-            assert result.returncode == 1 and diagnostic in result.stderr, result.stderr
+            for program in (effects, fallback):
+                source = temp / "refusal.vive"
+                source.write_text(program.replace(before, after))
+                refused(tools, source, diagnostic)
+        duties = (HERE / "duties.vive").read_text()
+        for binding, diagnostic in [("bind finish<Ticket> settle", "has no implicit disposer"),
+                                    ("bind visit<Ticket> local_visit", "is not mobile")]:
+            source.write_text(duties.replace(binding, ""))
+            refused(tools, source, diagnostic)
+
+        ordinary = (HERE / "default.vive").read_text()
+        # A mutable word formal is legal, but only an implementation that keeps
+        # it read-only can receive a literal through a generic helper.
+        mutable = ordinary.replace("  xor out value salt", "  set salt 13\n  xor out value salt")
+        literal = ("proc constant in key:ref<Stamp> out?:word ok = out err =\n"
+                   "  call via key 17 out ?\n  return ok\nend\n")
+        source.write_text(mutable + "\nrecord Stamp rank:word\n" + literal)
+        run(tools / "vive", "check", source)
+        for header in ("constant in key:ref<word>", "constant<T:ord> in key:ref<T>"):
+            source.write_text(mutable + "\n" + literal.replace("constant in key:ref<Stamp>", header))
+            refused(tools, source, "may write back")
+        for program, diagnostic in [
+            (ordinary + "\nbind score<word> word_score\n", "duplicate binding"),
+            (ordinary.replace("key:ref<word> salt:word", "key:ref<word> val salt:word"), "does not match"),
+            (ordinary.replace("key:ref<word> salt:word out?:word ok = out err =",
+                              "key:ref<word> salt:word out?:word ok = out err = out"), "does not match"),
+        ]:
+            source.write_text(program)
+            refused(tools, source, diagnostic)
+        library = temp / "owner.vive"
+        library.write_text(ordinary)
+        source.write_text("import owner.vive\nbind score<word> outside\n")
+        refused(tools, source, "only the defining module")
+        outside = temp / "implementation.vive"
+        outside.write_text("import storage\nproc external in key:ref<word> salt:word out?:word ok = out err =\n"
+                           "  set out salt\n  return ok\nend\n")
+        source.write_text("import implementation.vive\n" + ordinary.replace("score<word> word_score", "score<word> external"))
+        refused(tools, source, "must be defined in its module")
+        loan = ("import storage\nproc pick<T> in left:ref<T> right:ref<T> view?:ref<T>@left ok = view err =\n"
+                "  return err\nend\nproc first in a:ref<word> b:ref<word> view?:ref<word>@a ok = view err =\n"
+                "  return err\nend\nbind pick<word> first\n")
+        source.write_text(loan)
+        run(tools / "vive", "check", source)
+        source.write_text(loan.replace("ref<word>@a", "ref<word>@b"))
+        refused(tools, source, "does not match")
+        source.write_text(ordinary + "\nrecord Free\nmethod required<P> in x:ref<P> ok = err =\n"
+                          "proc missing in x:ref<Free> ok = err =\n  call required x ?\n  return ok\nend\n")
+        refused(tools, source, "no implementation for 'required<Free>'")
         source = temp / "outside.vive"
         ordering = os.path.relpath(CORE / "std/ordering.vive", temp)
         source.write_text(f"import {ordering}\nproc fabricate in tag:word out?:Ordering ok out err tag\n"

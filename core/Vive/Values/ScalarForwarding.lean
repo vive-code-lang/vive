@@ -178,7 +178,7 @@ theorem preserves_slot (found : p.procs.find? (·.decl.name == name) = some proc
   have resolved : proc.decl.name = name := beq_iff_eq.mp named
   subst name
   rcases Bool.or_eq_true_iff.mp accepted with leaf | forwarded
-  · exact WordInputs.readOnly_reference_slot leaf (Range.history_visit path)
+  · exact WordInputs.readOnly_reference_slot (Bool.and_eq_true_iff.mp leaf).2 (Range.history_visit path)
   · let formals := forwardingPlan p (proc.decl.name,i)
     change (formals.contains (proc.decl.name,i) && formals.all (validates p formals)) = true at forwarded
     obtain ⟨member,closed⟩ := Bool.and_eq_true_iff.mp forwarded
