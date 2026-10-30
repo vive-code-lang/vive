@@ -81,6 +81,10 @@ def transfer (facts : Bounds) (op : Op) (ok : Bool) : Bounds :=
   | some (dst,cap) => kept.setIfInBounds dst (encode cap)
   | none => kept
 
+/-- Propagate caller-provided bounds through successful operations to the returned word. -/
+def resultBound (facts : Bounds) (ops : List Op) : Nat :=
+  argBound (ops.foldl (fun bounds op => transfer bounds op true) facts) (.reg 0)
+
 /-- Widen at backedges so an unknown counter cannot grow one unit per lap. -/
 def loopBound (cap : Nat) : Nat :=
   if cap = 0 then 0 else if cap ≤ 1 then 1 else if cap ≤ 3 then 3

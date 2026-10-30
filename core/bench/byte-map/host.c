@@ -14,6 +14,8 @@ bool vive_lookup_words(uint8_t *, size_t, const uint8_t *, size_t, uint64_t *);
 bool vive_exercise_inplace(uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
 bool vive_captured_output(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
 bool vive_inplace_unary(uint8_t *, size_t, uint64_t *);
+bool vive_toggle32(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
+bool vive_cancel32(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
 
 struct map_case {
     uint64_t mode;
@@ -43,6 +45,17 @@ int main(void) {
     uint64_t length;
     assert(vive_map_u24be_u24le(packed, sizeof packed, little, sizeof little, &length));
     assert(length == 3 && little[0] == 4 && little[1] == 2 && little[2] == 1);
+
+    const uint8_t one[] = {1,0,0,0};
+    uint8_t word[] = {9,8,7,6};
+    const uint64_t high = UINT64_C(1) << 32;
+    assert(vive_toggle32(one, 0, word, 0, high, &length) && length == 0);
+    assert(!vive_toggle32(one, 4, word, 4, high, &length) && length == 0);
+    assert(memcmp(word, (const uint8_t[]){9,8,7,6}, 4) == 0);
+    assert(vive_toggle32(one, 4, word, 4, UINT32_C(0x80000000), &length));
+    assert(length == 4 && memcmp(word, (const uint8_t[]){128,0,0,1}, 4) == 0);
+    assert(vive_cancel32(one, 4, word, 4, high, &length));
+    assert(length == 4 && memcmp(word, (const uint8_t[]){0,0,0,1}, 4) == 0);
 
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         const struct map_case *c = &cases[i];
