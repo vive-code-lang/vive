@@ -112,3 +112,20 @@ def main (args : List String) : IO Unit := do
       throw (IO.userError s!"window mismatch {line}: {repr result}")
     count := count + 1
   IO.println s!"{count} checked packed byte windows"
+
+private def asciiSpaceLanes (word : BitVec 64) : BitVec 64 :=
+  equalLanes word 9 ||| equalLanes word 10 ||| equalLanes word 12 |||
+    equalLanes word 13 ||| equalLanes word 32
+
+private theorem bitOrOne : ∀ (a b : BitVec 1), a ||| b = 1 ↔ a = 1 ∨ b = 1 := by decide
+
+/-- All eight lanes classify the five whitespace octets exactly; each lane
+    covers arbitrary neighboring byte values. -/
+theorem ascii_space_lane (word : BitVec 64) (k : Nat) (hk : k < 8) :
+    (asciiSpaceLanes word).extractLsb' (8*k+7) 1 = 1 ↔
+      word.extractLsb' (8*k) 8 = 9 ∨ word.extractLsb' (8*k) 8 = 10 ∨
+      word.extractLsb' (8*k) 8 = 12 ∨ word.extractLsb' (8*k) 8 = 13 ∨
+      word.extractLsb' (8*k) 8 = 32 := by
+  simp only [asciiSpaceLanes, BitVec.extractLsb'_or, bitOrOne, window_equal_lane _ _ k hk, or_assoc]
+
+#print axioms ascii_space_lane

@@ -1,0 +1,107 @@
+import view_fixture.vive
+
+private foreign trusted nounwind proc ascii_meter c text_meter in active:word sample:word ok = err =
+
+private proc write_ascii_item in text:ref<Utf8String> item:Utf8Str@text out:mutbytes pos:word val n:word ok = err =
+  locals i:word value:word
+  bytes.write out pos u64le n ?
+  add pos pos 8
+  set i 0
+next:
+  eq i n -> done copy
+copy:
+  call utf8_str_byte text item i value ?
+  bytes.store out pos value ?
+  drop value
+  add i i 1
+  add pos pos 1
+  jump next
+done:
+  return ok
+end
+
+private proc visit_ascii in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val op:word val emit:word sample?:word ok = sample err =
+  locals iter:Utf8AsciiWords@text item:Utf8Str@text pos:word n:word count:word total:word backwards:word
+  set pos 0
+  set total 0
+  lt op 3 -> words trims
+words:
+  call utf8_str_split_ascii_whitespace text view iter ?
+  set count 0
+next:
+  and backwards count 1
+  select.eq backwards op 2 backwards op
+  eq backwards 0 -> front back
+front:
+  call utf8_ascii_words_next text iter item -> yielded ended
+back:
+  call utf8_ascii_words_next_back text iter item -> yielded ended
+yielded:
+  call utf8_str_len text item n else held_item
+  mul total total 257
+  add total total n
+  add total total 1
+  eq emit 0 -> advance write
+write:
+  call write_ascii_item text item out pos n else held_item
+advance:
+  drop n
+  drop item
+  add count count 1
+  jump next
+ended:
+  drop iter
+  set sample total
+  return ok
+held_item:
+  drop item
+  drop iter
+  return err
+trims:
+  eq op 3 -> left other
+left:
+  call utf8_str_trim_ascii_start text view item ?
+  jump single
+other:
+  eq op 4 -> right both
+right:
+  call utf8_str_trim_ascii_end text view item ?
+  jump single
+both:
+  call utf8_str_trim_ascii text view item ?
+single:
+  call utf8_str_len text item n else held_single
+  eq emit 0 -> finish record
+record:
+  call write_ascii_item text item out pos n else held_single
+finish:
+  add sample n 1
+  drop item
+  return ok
+held_single:
+  drop item
+  return err
+end
+
+proc ascii_region in raw:bytes out:mutbytes lo:word hi:word op:word sample?:word ok = sample err =
+  locals owner:Utf8String text:ref<Utf8String> view:Utf8Str@text replay:word
+  call utf8_string_from_bytes raw owner ?
+  ref.local text owner
+  call edge_subview text lo hi view else held
+  call ascii_meter 1 0 else held_view
+  call visit_ascii text view out op 0 sample else held_view
+  call ascii_meter 0 sample else held_sample
+  call visit_ascii text view out op 1 replay else held_sample
+  drop view
+  drop text
+  drop owner
+  return ok
+held_sample:
+  drop sample
+held_view:
+  drop view
+held:
+  drop text
+  drop owner
+  return err
+end

@@ -13,6 +13,21 @@ private proc equal_lanes in val value:word val repeated:word mask?:word ok = mas
   return ok
 end
 
+# Each set high bit identifies exactly one of the five ASCII whitespace bytes.
+proc word_ascii_space_lanes in val value:word mask?:word ok = mask err =
+  locals tab:word lf:word ff:word cr:word space:word
+  call equal_lanes value 0x0909090909090909 tab ?
+  call equal_lanes value 0x0a0a0a0a0a0a0a0a lf ?
+  call equal_lanes value 0x0c0c0c0c0c0c0c0c ff ?
+  call equal_lanes value 0x0d0d0d0d0d0d0d0d cr ?
+  call equal_lanes value 0x2020202020202020 space ?
+  or tab tab lf
+  or ff ff cr
+  or tab tab ff
+  or mask tab space
+  return ok
+end
+
 private proc scan_edge in words:slice<word> view:WordByteWindow@words val first:word val count:word val wanted:word val reverse:word at?:word ok = at err =
   locals i:word index:word value:word
   set i 0
