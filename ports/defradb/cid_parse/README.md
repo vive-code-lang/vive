@@ -17,8 +17,8 @@ The C entry returns a record by value. Its `ok` field is true for all seven sema
 The reader decodes the first two numeric varints before testing for implicit CIDv0 or interpreting the version. It follows the pinned unsigned-varint decoder's 64-bit shift behavior even for a nonzero terminating tenth octet whose upper bits are discarded. The borrowed offset and consumed extent therefore refer to the bytes actually read, which can exceed the canonical header size.
 
 ```sh
-core/.lake/build/bin/nativeC export-many ports/defradb/cid_parse/decode.vive out \
+core/.lake/build/bin/nativeC export-many --rust-bindings ports/defradb/cid_parse/decode.vive out \
     decode vive_cid_parse --value-root vive_cid_parse
 ```
 
-The compiler writes the C unit and its declaration to `out/vive_cid_parse.{c,h}`. The [status names](cid_parse.h) include that generated header.
+The compiler writes the C unit, its declaration and the Rust binding to `out/vive_cid_parse.{c,h,rs}`. The storage adapter calls `vive_cid_parse::call` with its input slice. The [status names](cid_parse.h) include the generated C header.

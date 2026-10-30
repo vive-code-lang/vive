@@ -18,7 +18,8 @@ def compile_checked_archive(crate: Path, core: Path, module: Path, procedure: st
     source = native / f"{symbol}.c"
     compiler = core / ".lake/build/bin/nativeC"
     if value_result:
-        subprocess.run([compiler, "export-many", module, native, procedure, symbol, "--value-root", symbol], check=True)
+        subprocess.run([compiler, "export-many", "--rust-bindings", module, native,
+                        procedure, symbol, "--value-root", symbol], check=True)
     else:
         with source.open("w") as output:
             subprocess.run([compiler, "export", module, procedure, symbol], stdout=output, check=True)
