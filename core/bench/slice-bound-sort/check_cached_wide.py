@@ -10,25 +10,25 @@ HERE=Path(__file__).resolve().parent
 def output(*args):
     return subprocess.check_output(args,text=True)
 
-def check(issuer,out):
+def check(issuer,out,*,prefix="cached_wide",unit="wide",entry="wide_rows"):
     out.mkdir()
     cc,rust=os.environ["CC"],os.environ["RUSTC"]
     version=output(rust,"--version").strip()
     assert version.startswith("rustc 1.88.0 ")
-    src=HERE/"cached_wide.vive"
-    (out/"wide.c").write_text(output(issuer/".lake/build/bin/nativeC","export",src,"wide_rows",
-                                     "vive_wide_rows","--trust-foreign-module",src))
+    src=HERE/(prefix+".vive")
+    (out/(unit+".c")).write_text(output(issuer/".lake/build/bin/nativeC","export",src,entry,
+                                       "vive_"+entry,"--trust-foreign-module",src))
     result={}
     for name,flags in [("release",["-O3"]),("fatal",["-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all"])]:
         build=out/name
         build.mkdir()
-        obj=build/"wide.o"
-        output(cc,*flags,"-std=c11","-I",issuer/"runtime","-I",out,"-c",HERE/"cached_wide_host.c","-o",obj)
-        output("ar","rcs",build/"libwide.a",obj)
+        obj=build/(unit+".o")
+        output(cc,*flags,"-std=c11","-I",issuer/"runtime","-I",out,"-c",HERE/(prefix+"_host.c"),"-o",obj)
+        output("ar","rcs",build/("lib"+unit+".a"),obj)
         link=["-Clinker="+cc]
         if name=="fatal": link+=["-Clink-arg=-fsanitize=address,undefined","-Clink-arg=-no-pie"]
-        output(rust,"--edition=2024","-O",*link,HERE/"cached_wide.rs","-L","native="+str(build),
-               "-l","static=wide","-o",build/"client")
+        output(rust,"--edition=2024","-O",*link,HERE/(prefix+".rs"),"-L","native="+str(build),
+               "-l","static="+unit,"-o",build/"client")
         result[name]=output(build/"client",build/"report").strip()
     assert result["release"]==result["fatal"]
     assert (out/"release/report.tsv").read_bytes()==(out/"fatal/report.tsv").read_bytes()
