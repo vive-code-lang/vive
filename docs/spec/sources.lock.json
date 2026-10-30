@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d57fdeef2b1df77f3c2300e48aa556ff4d16ea4c",
+  "reviewed_commit": "bc696ba9d69b2db92b7a757bf9f5e407fcfd7e15",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1774,5 +1774,5 @@
       "path": "core/Vive/Values/WrittenSlots.lean"
     }
   ],
-  "review_reason": "Review the unchanged slot-write definitions and proofs in their IR-only module. Core admission, ownership, native interfaces and Surface contracts remain unchanged; the measured e9d1/3776 edit-loop results keep their original scope."
+  "review_reason": "Review the buffered delimiter scan, the closed original-byte range and actual paired performance while keeping every published API and fixture."
 }
