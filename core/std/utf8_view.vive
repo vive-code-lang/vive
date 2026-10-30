@@ -855,6 +855,7 @@ backward:
   call utf8_string_byte text last byte else empty
   select.eq terminated byte 10 1 0
   select.eq end byte 10 last back
+  drop byte
   sub count end front
   call utf8_string_find_byte text front count 10 1 offset -> previous only
 previous:
