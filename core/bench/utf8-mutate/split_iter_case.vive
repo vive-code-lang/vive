@@ -1,0 +1,97 @@
+import view_fixture.vive
+import ../../std/utf8_split.vive
+
+private proc select_split in text:ref<Utf8String> hay:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat val method:word val limit:word iter?:Utf8Split@text&pat ok = iter err =
+  eq method 0 -> split not_split
+split:
+  call utf8_str_split text hay pat needle iter ?
+  return ok
+not_split:
+  eq method 1 -> reverse not_reverse
+reverse:
+  call utf8_str_rsplit text hay pat needle iter ?
+  return ok
+not_reverse:
+  eq method 2 -> limited not_limited
+limited:
+  call utf8_str_splitn text hay pat needle limit iter ?
+  return ok
+not_limited:
+  eq method 3 -> reverse_limited terminators
+reverse_limited:
+  call utf8_str_rsplitn text hay pat needle limit iter ?
+  return ok
+terminators:
+  eq method 4 -> term not_term
+term:
+  call utf8_str_split_terminator text hay pat needle iter ?
+  return ok
+not_term:
+  eq method 5 -> reverse_term inclusive
+reverse_term:
+  call utf8_str_rsplit_terminator text hay pat needle iter ?
+  return ok
+inclusive:
+  call utf8_str_split_inclusive text hay pat needle iter ?
+  return ok
+end
+
+proc measure_split_iter in text:ref<Utf8String> pat:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
+  locals lo:word hi:word view:Utf8Str@text needle:Utf8Str@pat iter:Utf8Split@text&pat item:Utf8Str@text method:word limit:word target:word count:word n:word tag:word
+  and lo packed 65535
+  shr hi packed 16
+  and hi hi 65535
+  call edge_subview text lo hi view ?
+  shr lo packed 32
+  and lo lo 65535
+  shr hi packed 48
+  call edge_subview pat lo hi needle else held_view
+  shr method mode 2
+  and method method 7
+  shr limit mode 5
+  and limit limit 255
+  select.eq limit limit 255 18446744073709551615 limit
+  call select_split text view pat needle method limit iter else held_both
+  drop needle
+  drop view
+  and target mode 0x7fffffffffffffff
+  shr target target 13
+  set count 0
+  set n 0
+  set tag 1
+next:
+  call utf8_split_next text pat iter item -> yielded ended
+yielded:
+  eq count target -> selected advance
+selected:
+  drop n
+  call edge_emit_view text item out n else held_item
+  set tag 0
+advance:
+  drop item
+  add count count 1
+  jump next
+ended:
+  call utf8_split_next text pat iter item -> held_item fused
+fused:
+  drop iter
+  bytes.write out 0 u64le tag ?
+  bytes.write out 8 u64le method ?
+  bytes.write out 16 u64le limit ?
+  bytes.write out 24 u64le count ?
+  bytes.write out 32 u64le 1 ?
+  bytes.write out 40 u64le n ?
+  bytes.write out 48 u64le mode ?
+  bytes.write out 56 u64le packed ?
+  set result tag
+  return ok
+held_item:
+  drop item
+  drop iter
+  return err
+held_both:
+  drop needle
+held_view:
+  drop view
+  return err
+end

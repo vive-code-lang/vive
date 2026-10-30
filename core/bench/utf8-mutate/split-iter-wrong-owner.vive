@@ -1,0 +1,13 @@
+import ../../std/utf8_split.vive
+
+proc wrong in text:ref<Utf8String> pat:ref<Utf8String> iter:Utf8Split@text&pat size?:word ok = size err =
+  locals item:Utf8Str@text
+  call utf8_split_next text pat iter item ?
+  call utf8_str_len pat item size -> done held
+done:
+  drop item
+  return ok
+held:
+  drop item
+  return err
+end
