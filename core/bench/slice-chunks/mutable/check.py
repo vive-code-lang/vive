@@ -28,9 +28,15 @@ def histories():
 def check(core, output):
     output.mkdir()
     bins = core/'.lake/build/bin'
+    declarations = json.loads(run([bins/'declarations', HERE/'binding.vive']))
+    method = next(proc for proc in declarations['procedures'] if proc['name'] == 'visit_mut_chunk')
+    assert method['formals'][0]['ty']['kind'] == 'mutslice'
+    assert {(policy['name'], elem['kind']) for policy, elem in method['methodBindings']} == {
+        ('ReplaceAt', 'word'), ('ReverseChunk', 'word')}
     controls = {}
     for fixture, reason in [('forged-root', 'does not match the types'),
-                            ('abandon', 'no implicit disposer'), ('reuse', 'not definitely live')]:
+                            ('abandon', 'no implicit disposer'), ('reuse', 'not definitely live'),
+                            ('repeated-child', 'cannot lend the same exclusive child')]:
         for tool, command in [('vive', ['check']), ('nativeC', ['export'])]:
             argv = [bins/tool, *command, HERE/(fixture+'.vive')]
             if tool == 'nativeC':
@@ -38,6 +44,38 @@ def check(core, output):
             proc = subprocess.run(argv, text=True, capture_output=True)
             assert proc.returncode == 1 and reason in proc.stderr, (fixture, tool, proc.stderr)
             controls[fixture+'/'+tool] = proc.stderr.strip()
+    pair = HERE/'pair-binding.vive'
+    (output/'pair.c').write_text(run([bins/'nativeC','export',pair,'siblings_case','vive_sibling_case']))
+    (output/'siblings.c').write_text('''#include <stdio.h>
+#include <inttypes.h>
+#include "pair.c"
+int main(void) {
+    uint64_t cut, result;
+    while (scanf("%" SCNu64, &cut) == 1) {
+        if (!vive_sibling_case(cut, &result)) return 1;
+        printf("%" PRIu64 "\\n", result);
+    }
+    return 0;
+}''')
+    inputs = [0, 1, 2, 3, 4, MAX]
+    expected = []
+    for cut in inputs:
+        words, spare = [11, 22, 33], 77
+        entered = cut <= len(words)
+        if entered and cut:
+            words[0], spare = spare, words[0]
+            if cut < len(words):
+                words[cut], spare = spare, words[cut]
+        ok = 0 < cut < len(words)
+        value = ((1 if ok else 2)*10 + int(entered))*100 + spare
+        for word in reversed(words):
+            value = 100*value + word
+        expected.append(value)
+        ref = json.loads(run([bins/'nativeC', 'reference', pair, 'siblings_case', str(cut)]))
+        assert ref == dict(status='ok', result=value)
+    run([os.environ['CC'], '-O3', '-std=c11', '-I', core/'runtime', output/'siblings.c', '-o', output/'siblings'])
+    actual = run([output/'siblings'], ''.join(f'{i}\n' for i in inputs))
+    assert list(map(int, actual.split())) == expected
     src = HERE/'probe.vive'
     accepted = run([bins/'vive', 'check', src])
     (output/'unit.c').write_text(run([bins/'nativeC', 'export', src, 'chunk_history', 'vive_chunks']))
@@ -73,7 +111,7 @@ def check(core, output):
     run(['lean', '--run', HERE/'Reference.lean', src, tape])
     report=dict(cases=len(cases), callbacks=visitors, histories_with_callback_refusal=refusals,
                 physically_denied_setup=setups, edited_final_words=retained, reference=len(reference),
-                controls=controls, checked=accepted.strip(), source=run(['git','-C',HERE,'rev-parse','HEAD']).strip(),
+                controls=controls, sibling_cases=len(inputs), checked=accepted.strip(), source=run(['git','-C',HERE,'rev-parse','HEAD']).strip(),
                 rust=run([rust,'--version']).strip())
     (output/'qualification.json').write_text(json.dumps(report,indent=2)+'\n')
     print(report)

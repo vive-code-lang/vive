@@ -14,8 +14,8 @@ namespace Vive.Values
 
 open Check
 
-/-- Use the source name bindings and checked program from the same check. -/
-def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α := do
+/-- Keep the method table of the source declarations alongside the checked worker program. -/
+def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable → Checked → α) : Result α := do
   -- A map's definition is its canonical loop, even for programmatic clients.
   let sources ← p.procs.mapM fun d => match d.byteMap with
     | some spec =>
@@ -38,9 +38,11 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
       bodies := d :: bodies
   let p : Program := { p with procs := bodies.reverse }
   let records ← Check.checkDeclarations p
+  let sourceScope := (authored.map (·.scope)).getD scope
+  let sourceMethods ← Methods.link p sourceScope
   let methods ← match authored with
-    | none => Methods.link p scope
-    | some source => source.linkMethods scope (← Methods.link p source.scope)
+    | none => pure sourceMethods
+    | some source => source.linkMethods scope sourceMethods
   let procs ← p.procs.mapM fun d => do
     if d.foreignSymbol.isSome || d.isMethod then
       return { decl := d, code := #[], unwind := #[] : CheckedProc }
@@ -61,7 +63,11 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
   checkDisposal checked instances
   Parallel.check checked instances
   checkTables checked
-  return finish ((authored.map (·.scope)).getD scope) checked
+  return finish sourceScope sourceMethods checked
+
+/-- Use the source name bindings and checked program from the same check. -/
+def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=
+  withCheckedBindings p fun scope _ checked => finish scope checked
 
 /-- Check source programs before native specialization. Primitive move/failure
     semantics and explicitly declared foreign ABI/exit/no-unwind summaries
