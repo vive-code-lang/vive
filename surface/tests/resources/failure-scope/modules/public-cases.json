@@ -1,24 +1,159 @@
 {
   "status": "prospective-normal-admission-not-implemented",
   "profile": "bounded-private-module-failure-scopes",
-  "engines": ["interpreted", "compiled"],
-  "policies": ["replace", "keep"],
-  "source_commands": ["check", "api", "context-structured", "context-source", "context-auto", "inline-export", "shared-export"],
-  "context_boundaries": {"signatures":"not behavior summaries","custody":"no flow-sensitive obligation map","core_admission":"not-run"},
-  "api_run": {
-    "parameters": [["a","worker.Arm"],["b","worker.Arm"],["x","worker.Value"],["y","worker.Value"],["flow","worker.Flow"]],
-    "result": {"Result":["worker.Total","worker.Code"]}
+  "engines": [
+    "interpreted",
+    "compiled"
+  ],
+  "policies": [
+    "replace",
+    "keep"
+  ],
+  "source_commands": [
+    "check",
+    "api",
+    "context-structured",
+    "context-source",
+    "context-auto",
+    "inline-export",
+    "shared-export"
+  ],
+  "context_boundaries": {
+    "signatures": "not behavior summaries",
+    "custody": "no flow-sensitive obligation map",
+    "core_admission": "not-run"
   },
-  "forbidden_api_names": ["HeldChoice", "make_choice", "take_choice", "close_choice"],
+  "api_run": {
+    "parameters": [
+      [
+        "a",
+        "worker.Arm"
+      ],
+      [
+        "b",
+        "worker.Arm"
+      ],
+      [
+        "x",
+        "worker.Value"
+      ],
+      [
+        "y",
+        "worker.Value"
+      ],
+      [
+        "flow",
+        "worker.Flow"
+      ]
+    ],
+    "result": {
+      "Result": [
+        "worker.Total",
+        "worker.Code"
+      ]
+    }
+  },
+  "forbidden_api_names": [
+    "HeldChoice",
+    "make_choice",
+    "take_choice",
+    "close_choice"
+  ],
   "root_edit": {
     "entry": "run",
     "body": "{ if x == 255 { return Err(0); } return w.run(a,b,x,y,flow); }",
-    "input": [0,1,255,11,0],
-    "native_after": {"kind":"err","payload":0,"allocation_and_io":[0,0,0,0,0,0,0,0,0],"events":[]},
-    "reference_after": {"kind":"err","payload":0,"allocation_attempts":0,"held_bytes":0,"events":[]},
-    "obligations": ["one-root-body-only", "stale-retry-refused", "private-unused-dependency-invalidates", "equal-byte-retarget-invalidates", "provider-change-invalidates", "core-admission-not-run-in-edit-reply"]
+    "input": [
+      0,
+      1,
+      255,
+      11,
+      0
+    ],
+    "native_after": {
+      "kind": "err",
+      "payload": 0,
+      "allocation_and_io": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "events": []
+    },
+    "reference_after": {
+      "kind": "err",
+      "payload": 0,
+      "allocation_attempts": 0,
+      "held_bytes": 0,
+      "events": []
+    },
+    "obligations": [
+      "one-root-body-only",
+      "stale-retry-refused",
+      "private-unused-dependency-invalidates",
+      "equal-byte-retarget-invalidates",
+      "provider-change-invalidates",
+      "core-admission-not-run-in-edit-reply"
+    ],
+    "native_before": {
+      "kind": "ok",
+      "payload": 65546,
+      "allocation_and_io": [
+        2,
+        2,
+        8,
+        16,
+        3,
+        3,
+        231,
+        2,
+        2
+      ],
+      "events": [
+        "open:1:ok",
+        "open:2:ok",
+        "release:2:11:ok",
+        "release:1:255:ok"
+      ]
+    },
+    "reference_before": {
+      "kind": "ok",
+      "payload": 65546,
+      "allocation_attempts": 2,
+      "held_bytes": 0,
+      "events": [
+        "open:1:ok",
+        "open:2:ok",
+        "release:2:11:ok",
+        "release:1:255:ok"
+      ]
+    },
+    "execution_counts": {
+      "reference": 8,
+      "native": 24
+    },
+    "oracle_basis": "Before:255*257+11; existing arm0/arm1 descriptor/allocation shape and literal provider events. After:ordinary Err(0) before acquisition. Authored before this edit receiver executes."
   },
-  "rejections": ["public-resource-graph", "private-member-access", "cross-module-nominal-mismatch", "retaining-finalizer", "incoming-owner-marked-function", "mixed-policy", "unused-invalid-body", "hidden-acquisition-from-live-caller", "source-drift", "retarget", "source-budget", "expansion-budget"],
+  "rejections": [
+    "public-resource-graph",
+    "private-member-access",
+    "cross-module-nominal-mismatch",
+    "retaining-finalizer",
+    "incoming-owner-marked-function",
+    "mixed-policy",
+    "unused-invalid-body",
+    "hidden-acquisition-from-live-caller",
+    "source-drift",
+    "retarget",
+    "source-budget",
+    "expansion-budget"
+  ],
   "runtime_replay": "Unchanged internal qualification histories, both policies and emitters plus manual Core:147 Reference/441 native; separate admitted policy mutations:4/12.",
-  "limits": "Expectations only, no normal admission or new execution result. Paired compatibility review and actual process/native evidence precede changing the default."
+  "limits": "Expectations only, no normal admission or new execution result. Paired compatibility review and actual process/native evidence precede changing the default.",
+  "context_dependencies": true
 }
