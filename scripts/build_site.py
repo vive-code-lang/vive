@@ -165,6 +165,13 @@ def build():
     sources += [ROOT / 'docs/README.md']
     sources += sorted((ROOT / 'docs/research').rglob('*.md'))
     sources += sorted((ROOT / 'docs/design').rglob('*.md'))
+    # Authored experiments and receivers acquire new guides as they grow.
+    # Register them systematically so links cannot point at unbuilt pages.
+    # Dedicated spec readers keep their separate generation path above.
+    sources += sorted(path for path in SURFACE.rglob('*.md')
+                      if path.relative_to(SURFACE).parts[0] != 'spec'
+                      and not any(part.startswith('.') for part in path.relative_to(SURFACE).parts))
+    sources = list(dict.fromkeys(sources))
 
     def relative_document(source):
         if source.is_relative_to(SURFACE):
@@ -222,7 +229,7 @@ def build():
                         if destination.suffix == '.md': destination = destination.with_suffix('.html')
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
-                    elif target.is_relative_to(ROOT / 'docs/research/results') and target.suffix == '.json':
+                    elif target.is_relative_to(ROOT / 'docs/research/results') and (target.suffix == '.json' or target.is_dir()):
                         destination = target.relative_to(ROOT)
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
@@ -238,7 +245,7 @@ def build():
                             shutil.copy(target, SITE / destination)
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
-                    elif target.is_relative_to(SURFACE) and target.suffix in ('.py', '.vive', '.txt', '.inc'):
+                    elif target.is_relative_to(SURFACE) and target.is_file():
                         repository_path = target.relative_to(ROOT).as_posix()
                         link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
                     elif target.is_relative_to(ROOT / 'tests') and target.suffix == '.json' and target.is_file():
