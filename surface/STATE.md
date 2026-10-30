@@ -43,6 +43,14 @@ remain unimplemented.
 The exact portable 4,381-header tape, packet-loop caller, 18 media inputs and two
 72-row original result tables were received privately from Core. They have not
 been replayed locally. Preserve endpoint/port ownership and the normal gate.
+
+Core's source-admission review `57f3374e` is preserved at merge `4fd3233b`.
+Fresh tools at that merge and receiver `e1468577` pass 61 Core admissions,
+61 byte-identical C exports and two identical declarations for the complete
+structured-call ordinary/mutation corpus. These are reconciliation checks;
+the original `ac184c72` / `a73a9e57` runtime pins remain unchanged. Paired C78
+checks pass with 654 reviewed sources. The full suite passes 846 units before
+the additional reconciliation evidence group, which passes separately.
 Keep new broad boundary research in `docs/research/` and Surface fixtures here.
 
 The qualified loop work below remains intact. Its frozen terminal-sharing

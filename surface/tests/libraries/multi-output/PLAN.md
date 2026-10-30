@@ -60,6 +60,12 @@ both call strategies and all three storage forms. Its exact changed Core and
 are retained, with separate corruption checks. Borrowed byte/window integration
 and execution coverage of the other arity pairs remain next.
 
+After the Core source-admission proof update `57f3374e`, fresh selected tools
+built at merge `4fd3233b` re-admit all **61** ordinary/mutation programs,
+produce **61 byte-identical C exports**, and preserve both declaration queries
+at receiver `e1468577`. The [reconciliation](../../../../docs/research/results/structured-word-calls/core-reconciliation.json)
+does not reexecute or relabel the original runtime observations.
+
 Paired C78 review: S-LIBRARY-001 still excludes structured library prototypes in
 normal loading; no normal grammar, transport or host authority changed. Core's
 existing word calls/multiword exports carry this private experiment. Do not edit

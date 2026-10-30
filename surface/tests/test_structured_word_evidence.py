@@ -93,6 +93,22 @@ class StructuredWordEvidence(unittest.TestCase):
             with self.subTest(defect=defect), self.assertRaises((AssertionError,KeyError)):
                 evidence.validate_mutations(data)
 
+    def test_fresh_core_reconciliation_keeps_old_runtime_pins(self):
+        data=json.loads(REPORT.with_name('core-reconciliation.json').read_text())
+        evidence.validate_reconciliation(data)
+        for defect in ('missing','c','declaration','runtime'):
+            changed=deepcopy(data)
+            if defect=='missing':
+                changed['commands'].pop()
+            elif defect=='c':
+                next(c for c in changed['commands'] if c['label'].endswith('-export'))['exact_original_c']=False
+            elif defect=='declaration':
+                next(c for c in changed['commands'] if c['label'].endswith('-declarations'))['stdout']='{}'
+            else:
+                changed['runtime_reexecuted']=True
+            with self.subTest(defect=defect),self.assertRaises((AssertionError,KeyError)):
+                evidence.validate_reconciliation(changed)
+
 
 if __name__ == '__main__':
     unittest.main()

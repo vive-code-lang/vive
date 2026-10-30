@@ -214,3 +214,40 @@ def validate_mutations(data):
                         assert json.loads(commands[command]['stdout']) == row['observed']
     assert set(programs)==wanted_programs and set(runs)==wanted_runs and set(commands)==wanted_commands
     assert data['reference_observations']==24 and data['native_observations']==72
+
+
+def validate_reconciliation(data):
+    assert data['status']=='passed' and data['source_dirty'] is False
+    assert data['route']=='structured-word-core-reconciliation-v1' and data['runtime_reexecuted'] is False
+    for key in ('source_revision','core_tools_built_from'):
+        assert re.fullmatch('[0-9a-f]{40}',data[key])
+    reports=HERE.parents[3]/'docs/research/results/structured-word-calls'
+    commands={row['label']:row for row in data['commands']}
+    assert len(commands)==len(data['commands'])
+    wanted,priors=set(),[]
+    counts=dict(admissions=0,exact_c=0,declaration_snapshots=0)
+    for kind,filename,validator in [('baseline','qualification',validate),
+            ('mutations','admitted-mutations',validate_mutations)]:
+        prior=expand(json.loads((reports/(filename+'.json')).read_text()));validator(prior)
+        priors.append(dict(kind=kind,source=prior['source_revision'],core_tools=prior['core_tools_built_from']))
+        for row in prior['commands']:
+            argv=row['argv']
+            if argv[0] not in ('$VIVE_ROOT/core/.lake/build/bin/vive',
+                    '$VIVE_ROOT/core/.lake/build/bin/nativeC','$VIVE_ROOT/core/.lake/build/bin/declarations'):
+                continue
+            label=kind+'-'+row['label'];wanted.add(label)
+            current=commands[label]
+            assert current['exit_code']==0 and not current['stderr'] and 'outcome' not in current
+            assert current['argv']==[v.replace('$RUNS','$'+kind.upper()+'_RUNS') for v in argv]
+            if argv[0].endswith('/declarations'):
+                assert json.loads(current['stdout'])==json.loads(row['stdout'])
+                counts['declaration_snapshots']+=1
+            elif argv[0].endswith('/nativeC'):
+                assert current['stdout_bytes']==row['stdout_bytes'] and current['exact_original_c'] is True
+                counts['exact_c']+=1
+            else:
+                assert current['stdout']==row['stdout']
+                counts['admissions']+=1
+    assert set(commands)==wanted and data['prior']==priors
+    assert counts==dict(admissions=61,exact_c=61,declaration_snapshots=2)
+    assert all(data[k]==v for k,v in counts.items())
