@@ -4,4 +4,7 @@ import Vive.Values.Foreign
 #print axioms Vive.Values.Foreign.descriptor_output_publication
 #print axioms Vive.Values.Parallel.collected_mobile
 #print axioms Vive.Values.Parallel.required_actual_mobile
+#print axioms Vive.Values.Parallel.resolved_scalar_forms
+#print axioms Vive.Values.Parallel.required_forwarded_scalar
+#print axioms Vive.Values.Parallel.fixed_call_scalar
 #print axioms Vive.Values.Disposal.close_fixed

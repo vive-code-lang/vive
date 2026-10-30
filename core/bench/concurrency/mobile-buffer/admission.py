@@ -65,6 +65,29 @@ def main():
              'proc root in x:ELT data:bytes ok = err =\n  call launch<ELT> x data ?\n  return ok\nend\n')
     check('generic-mobile-capture', types + spawn.replace('ELT', 'Box<Mobile>'))
     check('generic-affine-capture', types + spawn.replace('ELT', 'Box<Affine>'), "'launch' requires mobile type argument")
+    joined_views = """import storage
+private proc occupied<T> in data:slice<T> ok = err =
+  locals item:ref<T>
+  slice.get item data 0 ?
+  drop item
+  return ok
+end
+private proc joined<T> in left:slice<T> right:slice<T> ok = err =
+  parallel occupied<T> left | occupied<T> right -> done done done done done
+done: return ok
+end
+private proc relay<U,Unused> in left:slice<U> right:slice<U> ok = err =
+  call joined<U> left right ?
+  return ok
+end
+proc read_pair in left:slice<ELT> right:slice<ELT> ok = err =
+  call relay<ELT,owner> left right ?
+  return ok
+end
+"""
+    check('forwarded-scalar-views', joined_views.replace('ELT', 'word'))
+    check('mobile-owner-is-not-a-scalar-view', joined_views.replace('ELT', 'owner'),
+          "'relay' requires scalar type argument 'owner'")
     check('nongeneric-transfer', types + 'private foreign trusted transfer nounwind proc get c give in d?:buffer<Mobile> ok d err -\n')
     check('nongeneric-affine-transfer', types + 'private foreign trusted transfer nounwind proc get c give in d?:buffer<Affine> ok d err -\n', 'is not mobile')
     check('unmarked-generic-foreign', types + transport.replace('trusted transfer', 'trusted threadsafe'), 'non-generic declarations')
