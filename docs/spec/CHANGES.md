@@ -1420,3 +1420,5 @@ Interface review at `1d6f8ec380f377d62ae7027fb1f7ef8f805ec242`: Reviewed logical
 Interface review at `edb56259b1359e4718ef54014b678c5aa67f927f`: The native export diagnostic at 16505b5 names the input file and explains the storage import and flag alternatives. Instantiation at 9e184e5 imports only the program IR. The reviewed source preserves the typed export admission, published word and byte interfaces, and library behavior. The 491 reviewed files and the Surface scalar profile still apply.
 
 Interface review at `9ec87d7dd8e99e93768309dd0179b0dc7e55f71e`: The proof of window_equal_lane now derives byte independence from carry-free word addition. Lean 4.19 checks the original statement with propext, Classical.choice and Quot.sound. The byte mask, source program, runner, and Surface lowering are unchanged.
+
+Interface review at `b59974c6392592d3868943af4e39ca088f76ae72`: Review adjacent byte searches, overlapping immutable word spans, matched instruction counts and kernel-checked library proofs.
