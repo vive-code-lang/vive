@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "fe361843c24e49f1be0ec68382dcb1259055db25",
+  "reviewed_commit": "d7b0b3545a6e8bf0d5d6afc4327c8aef9b09052a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1582,5 +1582,5 @@
       "path": "core/bench/byte-map/native.py"
     }
   ],
-  "review_reason": "Review captured modular word bounds before counted native loops; preserve exact fallback/call order and original-study attribution, with unchanged Surface and host ABI."
+  "review_reason": "Review proof-only scalar demand paths at a successful fixed point, preserving declared represented-path hypotheses and separate fuel/elaboration/native limits; no executable or Surface admission change."
 }
