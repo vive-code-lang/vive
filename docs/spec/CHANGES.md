@@ -4,6 +4,8 @@
 
 Core storage can now lend two disjoint mutable ranges of a buffer or a live child. The four endpoints are checked before either child is granted. The original parent and earlier edits survive both outcomes. The Surface reference records the lowering obligations; the scalar connector has no new spelling. The indexed row views use the same scoped loans for the full-row region and remainder. Width-typed vectors flatten by transferring their private contiguous backing. [Core rule](../../core/spec/SPEC.md#validity-and-references)
 
+The library also validates an owning byte vector in place. Success transfers the allocation to a string. Malformed UTF-8 returns that vector together with the valid prefix and error length. Truncate, pop and clear keep the same capacity; a live view prevents the owner from being edited. These procedures use the existing private-record, synchronous-borrow and ordinary-refusal rules. [Library source](../../core/std/utf8.vive) · [Ownership and byte-validation evidence](../../core/bench/utf8-owned-bytes/README.md)
+
 ## 0.1-draft.70 - contract revision 72
 
 The standard library uses existing Core resource, storage, method and call rules for mutable deque and slice visitors, clone into a borrowed range, policy-based hashing and vector splicing. Chunk endpoint widths are runtime words. Splice takes a finite replacement vector. A clone visitor can read a checked sibling or a separate owner while it edits the destination. A read of an overlapping child or of the whole backing still prevents that edit. These procedures use the recorded Core/Surface interface.

@@ -1355,6 +1355,18 @@
     },
     {
       "path": "core/std/fixed_rows.vive"
+    },
+    {
+      "path": "core/std/byte_vector.vive"
+    },
+    {
+      "path": "core/std/utf8.vive"
+    },
+    {
+      "path": "core/std/utf8_view.vive"
+    },
+    {
+      "path": "core/bench/utf8-owned-bytes/PackedUtf8.lean"
     }
   ],
   "review_reason": "Review checked two-range loans with the integrated sibling and arithmetic compiler, the indexed-row API, and the transfer of a typed row vector backing."
