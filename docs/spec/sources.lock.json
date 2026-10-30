@@ -1799,6 +1799,27 @@
     },
     {
       "path": "core/spec/examples/shared-heap-resident.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_space.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_space.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_unicode_space.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_unicode_domain.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_domain.c"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode-space-wrong-owner.vive"
+    },
+    {
+      "path": "core/spec/examples/unicode-whitespace.vive"
     }
   ],
   "review_reason": "Review the shared heap and line APIs, original byte and owner evidence, and measured traversal reports while retaining the published ordered and checked scalar records."

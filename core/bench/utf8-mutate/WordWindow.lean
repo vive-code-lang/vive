@@ -158,3 +158,42 @@ theorem line_reverse_lane (word : BitVec 64) (count width fromBack : Nat)
 
 #print axioms line_forward_lane
 #print axioms line_reverse_lane
+
+private def unicodeAsciiWhite (word : BitVec 64) : BitVec 64 :=
+  asciiSpaceLanes word ||| equalLanes word 11
+
+private def unicodeAsciiWhiteByte (b : BitVec 8) : Prop :=
+  (b = 9 ∨ b = 10 ∨ b = 12 ∨ b = 13 ∨ b = 32) ∨ b = 11
+
+private abbrev byteHighs : BitVec 64 := 0x8080808080808080
+
+private theorem byteHighs_lane : ∀ (k : Fin 8),
+    byteHighs.extractLsb' (8*k.val+7) 1 = 1 := by decide
+
+private theorem singleXorOne : ∀ (x : BitVec 1), x ^^^ 1 = 1 ↔ ¬ x = 1 := by decide
+
+private theorem unicode_ascii_white_lane (word : BitVec 64) (k : Fin 8) :
+    (unicodeAsciiWhite word).extractLsb' (8*k.val+7) 1 = 1 ↔
+    unicodeAsciiWhiteByte (word.extractLsb' (8*k.val) 8) := by
+  simp only [unicodeAsciiWhite, unicodeAsciiWhiteByte, BitVec.extractLsb'_or, bitOrOne,
+    ascii_space_lane _ _ k.isLt, window_equal_lane _ _ _ k.isLt]
+
+/-- The scan must stop on every byte except the six ASCII Unicode whitespace bytes. -/
+theorem unicode_trim_stop_lane (word : BitVec 64) (k : Fin 8) :
+    (unicodeAsciiWhite word ^^^ byteHighs).extractLsb' (8*k.val+7) 1 = 1 ↔
+    ¬ unicodeAsciiWhiteByte (word.extractLsb' (8*k.val) 8) := by
+  rw [BitVec.extractLsb'_xor, byteHighs_lane, singleXorOne]
+  exact not_congr (unicode_ascii_white_lane word k)
+
+/-- Every byte of a multibyte UTF-8 scalar stays on the scalar decoding path. -/
+theorem unicode_trim_stops_on_non_ascii (word : BitVec 64) (k : Fin 8)
+    (nonAscii : 128 ≤ (word.extractLsb' (8*k.val) 8).toNat) :
+    (unicodeAsciiWhite word ^^^ byteHighs).extractLsb' (8*k.val+7) 1 = 1 := by
+  apply (unicode_trim_stop_lane word k).mpr
+  have ascii : ∀ b : BitVec 8, unicodeAsciiWhiteByte b → b.toNat < 128 := by
+    intro b h
+    rcases h with (h | h | h | h | h) | h <;> subst b <;> decide
+  exact fun hit => (Nat.not_lt_of_ge nonAscii) (ascii _ hit)
+
+#print axioms unicode_trim_stop_lane
+#print axioms unicode_trim_stops_on_non_ascii

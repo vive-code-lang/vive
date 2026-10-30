@@ -311,6 +311,8 @@ A line cursor borrows its original checked string. LF and CRLF terminate lines, 
 
 A shared binary heap iterator retains its heap across either traversal direction, cloning and returned element references. Its length is exact, and opening or cloning requires no new backing storage. [Retained heap item](examples/shared-heap-resident.vive)
 
+A Unicode whitespace cursor can be cloned and read from either end. It yields borrowed subranges of the original checked string and treats vertical tab, NEL and nonbreaking space as whitespace. The five trim spellings preserve the original byte positions, including the empty result of trimming an all-whitespace view. [Retained Unicode words](examples/unicode-whitespace.vive)
+
 An ASCII whitespace cursor skips 0x09, 0x0a, 0x0c, 0x0d and 0x20 in both directions. Its items and the three ASCII trim operations return validated subranges of the original string. Vertical tab and non-ASCII whitespace stay in those ranges. [Checked traversal](examples/utf8-ascii-whitespace.vive)
 
 The checked `u8` scalar stores an octet. `u8.from_word` accepts 0 through 255 and takes its refusal edge for larger words. `u8.to_word` preserves the value. `buffer<u8>` stores one byte per live element; a shared `slice<u8>` retains the same owner, including when empty. Structural keys compare octets in unsigned order and widen them into the existing word hash. Joined incoming reference and slice readers remain limited to word, binary32 and binary64. [Octet cell](examples/owned-octet-cell.vive) · [Owning views and collection evidence](../bench/owned-octets/README.md)
