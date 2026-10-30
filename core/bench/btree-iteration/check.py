@@ -56,7 +56,7 @@ def grade(core, out):
         checks.append(run([bins/"vive","check",source]).strip())
         entry = kind+"_trace"
         unit = out/(entry+".c")
-        unit.write_text(run([bins/"nativeC","export",source,entry,entry]))
+        unit.write_text(run([bins/"nativeC","export",source,entry,"vive_"+entry]))
         units.append(unit)
     for label, flags in [("release",["-O3"]),("fatal",["-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all"])]:
         run([os.environ["CC"],*flags,"-std=c11","-I",core/"runtime","-include",HERE/"trace.h",

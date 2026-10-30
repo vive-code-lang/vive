@@ -36,7 +36,7 @@ void tree_free(void *p) {
 
 typedef bool trace_fn(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t,
                       uint8_t *, size_t, uint64_t *);
-extern trace_fn map_trace, set_trace;
+extern trace_fn vive_map_trace, vive_set_trace;
 
 static size_t decode(const char *hex, uint8_t *bytes) {
     size_t n = hex[0] == '-' ? 0 : strlen(hex)/2;
@@ -58,7 +58,7 @@ int main(void) {
         memset(output,0xa5,capacity+2);
         uint64_t written = UINT64_MAX;
         attempts = 0;
-        bool ok = (mode ? set_trace : map_trace)(keys,size,plan,n,fork,output+1,capacity,&written);
+        bool ok = (mode ? vive_set_trace : vive_map_trace)(keys,size,plan,n,fork,output+1,capacity,&written);
         assert(!live && output[0] == 0xa5 && output[capacity+1] == 0xa5);
         printf("%u %" PRIu64 " %zu ",ok,written,attempts);
         for (size_t i=0; i<capacity; ++i) printf("%02x",output[i+1]);
