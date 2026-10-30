@@ -1,4 +1,4 @@
-use std::io::{self,BufRead};
+mod text_cases;
 
 fn split(input:&[u8],extra:usize,cut:usize,denied:usize)->(usize,Option<Vec<u8>>) {
     let Ok(source)=std::str::from_utf8(input) else {return (0,None)};
@@ -27,18 +27,5 @@ fn split(input:&[u8],extra:usize,cut:usize,denied:usize)->(usize,Option<Vec<u8>>
 }
 
 fn main() {
-    for line in io::stdin().lock().lines() {
-        let line=line.unwrap();
-        let fields:Vec<_>=line.split_whitespace().collect();
-        let hex=fields[4];
-        let raw=if hex=="-" {vec![]} else {
-            hex.as_bytes().chunks_exact(2)
-                .map(|p|u8::from_str_radix(std::str::from_utf8(p).unwrap(),16).unwrap()).collect()
-        };
-        let (tries,frame)=split(&raw,fields[0].parse().unwrap(),fields[2].parse().unwrap(),fields[3].parse().unwrap());
-        match frame {
-            None=>println!("0 {tries}"),
-            Some(data)=>{print!("1 {tries} ");for b in data {print!("{b:02x}");}println!();}
-        }
-    }
+    text_cases::run(|[extra,_,cut,denied],raw|split(raw,extra as usize,cut as usize,denied as usize));
 }

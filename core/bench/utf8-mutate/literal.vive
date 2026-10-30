@@ -1,0 +1,122 @@
+import ../../std/utf8_view.vive
+
+private proc subview in text:ref<Utf8String> val first:word val stop:word part?:Utf8Str@text ok = part err =
+  locals whole:Utf8Str@text
+  call utf8_as_str text whole ?
+  call utf8_str_get text whole first stop part -> found absent
+found:
+  drop whole
+  return ok
+absent:
+  drop whole
+  return err
+end
+
+private proc emit_view in text:ref<Utf8String> view:Utf8Str@text out:mutbytes n?:word ok = n err =
+  locals i:word pos:word octet:word
+  call utf8_str_len text view n ?
+  set i 0
+write:
+  eq i n -> done one
+one:
+  call utf8_str_byte text view i octet else failed
+  add pos i 64
+  bytes.store out pos octet else failed
+  drop octet
+  add i i 1
+  jump write
+done:
+  return ok
+failed:
+  drop n
+  return err
+end
+
+private proc measure_edges in text:ref<Utf8String> pattern:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
+  locals first:word stop:word view:Utf8Str@text needle:Utf8Str@pattern rest:Utf8Str@text prefix:word suffix:word side:word tag:word used:word
+  and first packed 65535
+  shr stop packed 16
+  and stop stop 65535
+  call subview text first stop view ?
+  shr first packed 32
+  and first first 65535
+  shr stop packed 48
+  call subview pattern first stop needle else held_view
+  call utf8_str_starts_with text view pattern needle prefix else held_both
+  call utf8_str_ends_with text view pattern needle suffix else held_both
+  and side mode 1
+  eq side 0 -> beginning ending
+beginning:
+  call utf8_str_strip_prefix text view pattern needle rest -> match absent
+ending:
+  call utf8_str_strip_suffix text view pattern needle rest -> match absent
+match:
+  call emit_view text rest out used else held_rest
+  drop rest
+  set tag 0
+  jump write
+absent:
+  set used 0
+  set tag 1
+write:
+  bytes.write out 0 u64le tag else held_both
+  bytes.write out 8 u64le prefix else held_both
+  bytes.write out 16 u64le suffix else held_both
+  bytes.write out 24 u64le side else held_both
+  bytes.write out 32 u64le packed else held_both
+  bytes.write out 40 u64le used else held_both
+  bytes.write out 48 u64le mode else held_both
+  bytes.write out 56 u64le 0 else held_both
+  set result tag
+  drop needle
+  drop view
+  return ok
+held_rest:
+  drop rest
+held_both:
+  drop needle
+held_view:
+  drop view
+  return err
+end
+
+proc string_history in raw:bytes out:mutbytes split:word packed:word mode:word result?:word ok = result err =
+  locals n:word rest:word text:Utf8String pattern:Utf8String left:ref<Utf8String> right:ref<Utf8String>
+  bytes.len n raw
+  le split n else invalid
+  call utf8_string_from_bytes raw[0,split] text ?
+  lt mode 2 -> separate same
+same:
+  ref.local left text
+  ref.local right text
+  call measure_edges left right out packed mode result -> same_done same_failed
+same_done:
+  drop right
+  drop left
+  drop text
+  return ok
+same_failed:
+  drop right
+  drop left
+  jump text_failed
+separate:
+  sub rest n split
+  call utf8_string_from_bytes raw[split,rest] pattern else text_failed
+  ref.local left text
+  ref.local right pattern
+  call measure_edges left right out packed mode result -> done failed
+done:
+  drop right
+  drop left
+  drop pattern
+  drop text
+  return ok
+failed:
+  drop right
+  drop left
+  drop pattern
+text_failed:
+  drop text
+invalid:
+  return err
+end
