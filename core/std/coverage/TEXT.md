@@ -14,7 +14,7 @@ Strings can be created empty or with capacity, reserve additional bytes and appe
 
 A string can split off a suffix at a checked character boundary. Its original allocation survives on both exits. Borrowed string patterns can match or strip a prefix or suffix without allocation. The returned view stays tied to the original text, including when the pattern was borrowed from a different string. [Rust ownership and pattern comparisons](../../bench/utf8-mutate/README.md#split-and-literal-edges)
 
-Reserved byte capacity can include uninitialized words. A checked buffer tracks its initialized prefix separately, so truncating keeps the allocation while subsequent appends overwrite live words or initialize spare slots. [Implementation](../byte_vector.vive) · [Truncation histories and offset measurements](../../bench/utf8-mutate/README.md#reserving-space-without-initializing-it)
+Reserved byte capacity can include uninitialized octets. The checked buffer tracks its initialized prefix, so truncation retains the allocation and later appends can initialize its spare slots. [Implementation](../byte_vector.vive) · [Truncation histories and offset measurements](../../bench/utf8-mutate/README.md#reserving-space-without-initializing-it)
 
 Borrowed UTF-8 views can find a literal in either direction, test whether it occurs, or split on its first or last occurrence. Indices are relative byte offsets. The two split results remain tied to the haystack, and a missing match takes the ordinary failure exit. An empty needle matches the beginning in forward search and the end in reverse search. These entries cover string literals. [Literal search](../utf8_search.vive) · [Rust comparisons](../../bench/utf8-mutate/README.md)
 

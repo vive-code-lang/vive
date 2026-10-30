@@ -44,3 +44,21 @@ The combined compiler at `e1b33184` preserves the published scalar-sharing bound
 The existing `Utf8String` at `a669c13c`, using ordinary compiler `e1b33184`, took 1,504 and 1,510 ns to append 64 KiB from a shifted source into reserved space. The matched Clang++ `std::string` medians were 1,631 and 1,639 ns. Growth took 1,642/1,856 ns in Vive and 1,751/1,818 ns in Clang++. These are two link layouts on Xeon Platinum 8573C, with eight admitted pairs per cell. The earlier `OctetText` table measures a separate program.
 
 On `0ee5cebe` and compiler `3120fa8c`, the 64 KiB late and absent two-byte full split took 7,242 and 7,069 marked guest instructions. The scalar contiguous baseline took 393,609 and 393,474. In the dense one-byte case Vive took 884,953, compared with 876,757 for the published packed short-pattern study and 893,178 for Rust. The program compares the full output separately from the marked traversal. [Measurement and stock controls](../utf8-mutate/profile_search.py)
+
+### Comparison with the published packed string
+
+The ordinary compiler and original-byte library at `b6a4c8ce` ran the same 118 marked operations as the packed string at `525e9b8c`. Both arms produced every Rust 1.88 result frame. The table counts guest instructions for the marked operation. Each program checks the full output separately. String construction and destruction are outside the marker.
+
+| Operation | Packed Vive | Original bytes | Rust 1.88 |
+| --- | ---: | ---: | ---: |
+| 64 KiB forward find, late pair | 14,300 | 6,893 | 360,725 |
+| 64 KiB forward find, absent pair | 14,288 | 6,870 | 360,690 |
+| 64 KiB reverse find, absent pair | 15,025 | 8,917 | 393,455 |
+| 64 KiB split, late pair | 14,625 | 7,242 | 360,834 |
+| 64 KiB split, absent pair | 14,466 | 7,069 | 360,739 |
+| 8 KiB split, dense single byte | 876,757 | 884,953 | 893,178 |
+| 8 KiB split, overlapping three-byte pattern | 452,860 | 354,701 | 338,296 |
+
+The reverse primitive searches bounded two-KiB blocks. A search with no matching byte returns through the reference model’s ordinary refusal edge. The extended corpus compared 29,772 nested-slice searches with Rust, including 25,272 misses, and checked 324 full Reference frames. Both directions stayed within subranges cut through block boundaries. The original-byte library also reproduced 60,133 split histories, 21,163 match histories and 89,282 ASCII whitespace histories. [Typed search and Rust control](check_fields.py)
+
+The earlier growing-block trial measured 8,168 instructions for the reverse miss but increased the dense split to 917,730. Keeping the fixed bound preserves the 884,953-instruction dense case. The previously published append timings above use their recorded string and compiler revisions.
