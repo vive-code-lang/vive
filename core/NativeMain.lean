@@ -3,6 +3,7 @@ import Vive.Native
 import Vive.LowLevelRun
 import Vive.Values.CLI.LocalExports
 import Vive.Values.CLI.TableExports
+import Vive.Values.Native.RustBindings
 
 open Vive
 
@@ -33,16 +34,16 @@ private def withExports (path : String) (symbols flags : List String)
     return 0
   catch e => IO.eprintln (toString e); return 1
 
-private def writeExportHeader (path : System.FilePath) (unit : Values.RenderedExport) : IO Unit := do
-  if let some header := unit.header then
-    IO.FS.writeFile path header
+private def writeCompanion (path : System.FilePath) (opening : String) (contents : Option String) : IO Unit := do
+  if let some source := contents then
+    IO.FS.writeFile path source
   else if ← path.pathExists then
     if (← path.metadata).type == .file then
-      let start := (Values.Native.HostABI.resultHeaderStart unit.symbol).toUTF8
+      let start := opening.toUTF8
       let bytes ← IO.FS.withFile path .read fun handle => handle.read start.size.toUSize
       if bytes.data == start.data then IO.FS.removeFile path
 
-private def exportMany (path : String) (out : System.FilePath) (args : List String) : IO UInt32 := do
+private def exportMany (path : String) (out : System.FilePath) (args : List String) (rust := false) : IO UInt32 := do
   let (entries, flags) := args.span (!·.startsWith "--")
   let .ok pairs := Values.CLI.exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
   if pairs.isEmpty then IO.eprintln "expected at least one export"; return 2
@@ -57,7 +58,9 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
     IO.FS.createDirAll out
     for (file, unit) in units do
       IO.FS.writeFile file (unit.code ++ "\n")
-      writeExportHeader (file.withExtension "h") unit
+      writeCompanion (file.withExtension "h") (Values.Native.HostABI.resultHeaderStart unit.symbol) unit.header
+      let binding := if rust then unit.valueSignature.map (Values.Native.RustBindings.render unit.symbol) else none
+      writeCompanion (file.withExtension "rs") (Values.Native.RustBindings.opening unit.symbol) binding
 
 def main : List String → IO UInt32
   | "export-local" :: args => Values.CLI.exportLocal args
@@ -74,5 +77,6 @@ def main : List String → IO UInt32
     process path input.texts fun p => do LowLevel.runProgram p (← LowLevel.RunOptions.parse {} flags)
   | "export" :: path :: proc :: symbol :: flags => do
     withExports path [symbol] flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol).code
+  | "export-many" :: "--rust-bindings" :: path :: out :: args => exportMany path out args true
   | "export-many" :: path :: out :: args => exportMany path out args
-  | _ => do IO.eprintln "usage: nativeC FILE | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nexport flags: --trust-foreign-module FILE | --value-root C_SYMBOL"; return 2
+  | _ => do IO.eprintln "usage: nativeC FILE | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nexport flags: --trust-foreign-module FILE | --value-root C_SYMBOL"; return 2

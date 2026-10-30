@@ -14,6 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin-dir", type=Path, default=CORE / ".lake/build/bin")
     parser.add_argument("--sanitize", action="store_true")
+    parser.add_argument("--rustc", help="also build the Rust caller with this compiler")
     args = parser.parse_args()
     native, vive = args.bin_dir / "nativeC", args.bin_dir / "vive"
     fixture = HERE / "results.vive"
@@ -26,7 +27,8 @@ def main():
             with unit.open("w") as stream:
                 subprocess.run([native, "export", fixture, name, "vive_" + name], stdout=stream, check=True)
             units.append(unit)
-        subprocess.run([native, "export-many", fixture, temp, "frame_shape", "vive_frame_value",
+        bindings = ["--rust-bindings"] if args.rustc else []
+        subprocess.run([native, "export-many", *bindings, fixture, temp, "frame_shape", "vive_frame_value",
                         "three", "vive_three_value", "named", "vive_named_value",
                         "--value-root", "vive_frame_value", "--value-root", "vive_three_value",
                         "--value-root", "vive_named_value"], check=True)
@@ -36,10 +38,24 @@ def main():
         subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", *flags, "-I", CORE / "runtime", "-I", temp,
                         *units, HERE / "host.c", "-o", host], check=True)
         subprocess.run([host], check=True)
+        if args.rustc:
+            objects = []
+            cc = os.environ.get("CC", "cc")
+            for symbol in ("vive_frame_value", "vive_named_value"):
+                obj = temp / (symbol + ".o")
+                subprocess.run([cc, "-std=c11", "-O2", "-I", CORE / "runtime", "-c",
+                                temp / (symbol + ".c"), "-o", obj], check=True)
+                objects.extend(["-C", f"link-arg={obj}"])
+            rust_host = temp / "rust-host"
+            subprocess.run([args.rustc, "--edition=2024", HERE / "host.rs", "-C", f"linker={cc}",
+                            *objects, "-o", rust_host], env=os.environ | {"VIVE_RESULT_DIR": str(temp)}, check=True)
+            subprocess.run([rust_host], check=True)
         reused = temp / "vive_three_value.h"
         pointer = [native, "export-many", fixture, temp, "three", "vive_three_value"]
         subprocess.run(pointer, check=True)
         assert not reused.exists()
+        if args.rustc:
+            assert not (temp / "vive_three_value.rs").exists()
         authored = ("#include <stdbool.h>\n#include <stdint.h>\n"
                     "bool vive_three_value(uint64_t, uint64_t *, uint64_t *, uint64_t *);\n")
         reused.write_text(authored)
