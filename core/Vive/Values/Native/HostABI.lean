@@ -1,3 +1,4 @@
+import Vive.Identifier
 import Vive.Values.ByteLayout
 import Vive.Values.ByteRanges.Guards
 import Vive.Values.CLayout.Types
@@ -25,12 +26,12 @@ private def hostParam (s : Slot) (i : Nat) : List String :=
 /-- The caller owns the supplied storage. Each result is a writable word,
     so it must be disjoint from every other result and every nonempty view. -/
 private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
-    (fixedReads : Bool) (minimum : Option (LoadRuns.EntryMinimum proc)) : List String := Id.run do
+    (fixedReads : Bool) (minimum : Option (LoadRuns.EntryMinimum proc)) (failure : String) : List String := Id.run do
   if views.isEmpty && results.length == 1 then return []
   let wordRange := fun n => n ++ ", sizeof *" ++ n
   let invalid := fun r => "!vv_byte_range_valid(" ++ r ++ ")"
   let overlaps := fun a b => "vv_byte_ranges_overlap(" ++ a ++ ", " ++ b ++ ")"
-  let reject := fun test => "  if (" ++ test ++ ") return false;"
+  let reject := fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";"
   let resultRows := ByteRanges.guardRows (fun _ => true) results
   let guards := resultRows.flatMap fun (n, rest) =>
     reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
@@ -87,9 +88,21 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
     (viewGuards [group]).map ("  " ++ ·) ++ ["  } else", "#endif", "  {"] ++
     separate.map ("  " ++ ·) ++ ["  }"]
 
+structure Wrapper where
+  code : String
+  header : Option String := none
+
+private def resultTypeStart (symbol : String) : String :=
+  let guard := "VV_RESULT_TYPE_" ++ symbol
+  String.intercalate "\n" ["#ifndef " ++ guard, "#define " ++ guard, "struct " ++ symbol ++ "_result {", "  bool ok;", ""]
+
+private def resultIncludes := "#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n"
+
+def resultHeaderStart (symbol : String) : String := resultIncludes ++ resultTypeStart symbol
+
 /-- Emit the host checks and publish result words after a successful call. -/
 def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String)
-    (mayFault fixedReads fpEnvironment : Bool) (valueInputs : List Nat) (protectCancellation : Bool := false) : Result String := do
+    (mayFault fixedReads fpEnvironment : Bool) (valueInputs : List Nat) (protectCancellation embedded byValue : Bool) : Result Wrapper := do
   let entry := proc.decl
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
   let outputs ← entry.hostEntryResults
@@ -106,15 +119,33 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
   let invocation := target ++ "(" ++ String.intercalate ", " passed ++ ")"
   let failed := if mayFault then invocation ++ " != 1" else "!" ++ invocation
   let locals := outputs.map fun (_,i) => "  uint64_t x" ++ toString i ++ ";"
-  let stores := (outputs.zip results).map fun ((_,i), n) => "  *" ++ n ++ " = x" ++ toString i ++ ";"
+  let pointers := if byValue then [] else results
+  let stores := (outputs.zip pointers).map fun ((_,i), n) => "  *" ++ n ++ " = x" ++ toString i ++ ";"
+  let fields := if byValue then outputs.zipIdx.map (fun ((s, _), i) =>
+    if Identifier.valid s.name then "out_" ++ s.name else "out" ++ toString i) else []
+  let ret := if byValue then "struct " ++ symbol ++ "_result" else "bool"
+  let signature := ret ++ " " ++ symbol ++ "(" ++ cParameters (inputs ++ pointers.map ("uint64_t *" ++ ·)) ++ ")"
+  let typeDecl := if byValue then
+    resultTypeStart symbol ++ String.intercalate "\n" (fields.map (fun f => "  uint64_t " ++ f ++ ";") ++ ["};", "#endif", ""])
+    else ""
+  let failure := if byValue then "(" ++ ret ++ "){0}" else "false"
+  let success := if byValue then
+    "(" ++ ret ++ "){ " ++ String.intercalate ", " (".ok = true" :: (fields.zip outputs).map
+      (fun (f, (_, i)) => "." ++ f ++ " = x" ++ toString i)) ++ " }" else "true"
   let finish := if protectCancellation then
-    String.intercalate "\n" (["  int prior;", "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &prior)) return false;",
-      "  bool ok = !(" ++ failed ++ ");", "  if (ok) {"] ++ stores.map ("  " ++ ·) ++
-      ["  }", "  if (pthread_setcancelstate(prior, NULL)) abort();", "  return ok;", "}"])
-    else "  if (" ++ failed ++ ") return false;\n" ++ String.intercalate "\n" stores ++ "\n  return true;\n}"
-  return "bool " ++ symbol ++ "(" ++ cParameters (inputs ++ results.map ("uint64_t *" ++ ·)) ++ ") {\n" ++
-    String.intercalate "\n" ((if fpEnvironment then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ guardHostRanges views results fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) ++ descriptors ++ locals) ++ "\n" ++
-    finish
+    let publish := if byValue then [] else ["  if (ok) {"] ++ stores.map ("  " ++ ·) ++ ["  }"]
+    String.intercalate "\n" (["  int prior;", "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &prior)) return " ++ failure ++ ";",
+      "  bool ok = !(" ++ failed ++ ");"] ++ publish ++
+      ["  if (pthread_setcancelstate(prior, NULL)) abort();",
+       "  return " ++ (if byValue then "ok ? " ++ success ++ " : " ++ failure else "ok") ++ ";", "}"])
+    else "  if (" ++ failed ++ ") return " ++ failure ++ ";\n" ++ String.intercalate "\n" stores ++ "\n  return " ++ success ++ ";\n}"
+  let guards := (if fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []) ++
+    guardHostRanges views pointers fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) failure
+  let code := typeDecl ++ (if embedded then "static inline " else "") ++ signature ++ " {\n" ++
+    String.intercalate "\n" (guards ++ descriptors ++ locals) ++ "\n" ++ finish
+  let header := if byValue && !embedded then some (resultIncludes ++
+      typeDecl ++ signature ++ ";\n") else none
+  return { code, header }
 
 end HostABI
 

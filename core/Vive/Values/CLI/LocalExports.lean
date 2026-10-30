@@ -20,10 +20,10 @@ private def localGroup (inlineRoots : List String) : List String → IO (List (T
     let (entries, flags) := args.span (!·.startsWith "--")
     let pairs ← IO.ofExcept <| exportPairs entries
     if pairs.isEmpty then throw <| IO.userError s!"{path}: expected at least one export"
-    let trusted ← trustedModulePaths flags
+    let (trusted, valueRoots) ← exportOptions (pairs.map (·.2)) flags
     let input ← readInput path
     unless input.usesStorage do throw <| IO.userError s!"{path}: export-local requires a typed-storage module"
-    let prepared := parseForCheck input.texts >>= fun p => prepareSourceExports p trusted (pairs.length > 1)
+    let prepared := parseForCheck input.texts >>= fun p => prepareSourceExports p trusted (pairs.length > 1) valueRoots
     let emit ← IO.ofExcept <| prepared.mapError fun msg => s!"{path}: {msg}"
     return pairs.map fun (proc, symbol) => Task.spawn fun _ =>
       (emit proc symbol (.embedded (inlineRoots.contains symbol))).mapError fun msg => s!"{path}: {msg}"
