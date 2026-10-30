@@ -79,3 +79,21 @@ The following Callgrind counts cover the generated owning call on 65,536 tagged 
 | Full-width shuffle | 30.68 | 22.55 | 20.68 |
 | Rising then falling | 23.92 | 18.07 | 24.84 |
 | All equal | 1.61 | 0.98 | 2.92 |
+
+### Cached word projections
+
+`slice_sort_by_cached_word_key<P,T>` specializes stable cached-key sorting for a word projection. It projects each resident once on a successful sort of at least two elements, in encounter order. Equal keys keep their original order. Projection or scratch-allocation refusal occurs before rearranging residents. The general cached-key operation still accepts other ordered types and supports explicit settlement. [Library entry](../../std/slice_stable_by.vive) · [Full-width keys and refused scratch](check_cached_wide.py)
+
+The word path accepts a monotone input directly, merges two natural runs when they span the complete input, and otherwise uses stable byte passes over indices. A strictly decreasing run may reverse without reversing equal keys. The final permutation moves the original elements. The word-key receiver at `56673881`, built with the Core sources from public `571193195`, passed 780 normal histories and 494 physical denials in both Clang release and fatal ASan/UBSan builds. Rust, Clang++ and Vive also agreed on all 33 complete output arrays and projection counts across 11 cases, including the untouched prefix of an interior sort. [Full-output driver](prepare_cached_clang.py) · [Owning Rust checks](check_host.py)
+
+The elapsed comparison uses three actual binaries produced by public Core issuer `a2a2968b`. The timed source pins are adaptive `014ce9f9`, radix-only `df0556fd`, and generic `4de33870`. Each cell has eight accepted pairs on one physical Xeon 8573C core with its sibling parked. Input construction and the complete result check are outside the measured sort. These are per-sort medians in milliseconds for two link layouts.
+
+| Input | Adaptive / public generic, first layout | Adaptive / public generic, padded layout |
+| --- | ---: | ---: |
+| 65,536 shuffled words | 2.110 / 8.307 | 2.055 / 7.881 |
+| 65,536 words with 97 keys | 1.225 / 2.657 | 1.228 / 2.610 |
+| 65,536 rising then falling | 1.155 / 2.100 | 1.160 / 2.119 |
+| Interior shuffled suffix, descending key | 0.943 / 3.853 | 0.949 / 3.591 |
+| 4,096 shuffled words | 0.082 / 0.350 | 0.082 / 0.320 |
+
+For the rising/falling input, adaptive versus radix-only measured 1.152 / 2.296 ms and 1.159 / 2.278 ms. Both retained essentially the same throughput on the 97-key and 65,536-word shuffled inputs. At 4,096 shuffled words the paired adaptive/radix-only median ratios were 1.020 and 1.025. Presorted and reverse inputs retained the monotone path. The cohort reached 224 accepted pairs across 28 cells, with 72 pilot processes, 404 pair attempts, minimum admitted CPU/wall 0.9933, and no admitted sibling ticks.

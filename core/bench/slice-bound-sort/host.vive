@@ -88,10 +88,10 @@ end
 private proc cached_words in left:mutslice<word> right:mutslice<word> policy:ref<TaggedOrder> which:word ok = err =
   eq which 0 -> first second
 first:
-  call slice_sort_by_cached_key<TaggedOrder,word,word> left policy ?
+  call slice_sort_by_cached_word_key<TaggedOrder,word> left policy ?
   return ok
 second:
-  call slice_sort_by_cached_key<TaggedOrder,word,word> right policy ?
+  call slice_sort_by_cached_word_key<TaggedOrder,word> right policy ?
   return ok
 end
 
