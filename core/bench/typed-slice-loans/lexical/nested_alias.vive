@@ -1,0 +1,17 @@
+import nested_splits.vive
+
+# A nested callback cannot forward one exclusive grandchild twice.
+private proc alias<T> in first:mutslice<T> rest:mutslice<T> cut:word j:word mode:word status:word ok = err =
+  call nested_halves<T> first first cut j mode status ?
+  return ok
+end
+
+private proc descend<T> in left:mutslice<T> right:mutslice<T> cut:word j:word mode:word status:word ok = err =
+  split.call alias<T> right cut cut j mode status ?
+  return ok
+end
+
+proc wrong_nested in root:buffer<word> cut:word j:word mode:word status:word ok = err =
+  split.call descend<word> root cut cut j mode status ?
+  return ok
+end

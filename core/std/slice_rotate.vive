@@ -1,0 +1,33 @@
+import mutable_slice.vive
+
+private proc reverse_rotation_halves<T> in left:mutslice<T> right:mutslice<T> ok = err =
+  slice.reverse left ?
+  slice.reverse right ?
+  return ok
+end
+
+# Both outer bounds belong to the current child, even inside another split.
+# An invalid amount refuses before an original resident moves.
+proc slice_rotate_left_mut<T> in child:mutslice<T> val amount:word ok = err =
+  locals n:word
+  eq amount 0 -> done extent
+extent:
+  slice.len n child
+  eq amount n -> done rotate
+rotate:
+  split.call reverse_rotation_halves<T> child amount ?
+  slice.reverse child ?
+done:
+  return ok
+end
+
+proc slice_rotate_right_mut<T> in child:mutslice<T> val amount:word ok = err =
+  locals n:word cut:word
+  slice.len n child
+  le amount n else refused
+  sub cut n amount
+  call slice_rotate_left_mut<T> child cut ?
+  return ok
+refused:
+  return err
+end

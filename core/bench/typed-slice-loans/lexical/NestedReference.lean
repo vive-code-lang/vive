@@ -1,0 +1,16 @@
+import Vive.Values.Run
+open Vive.Values
+
+def main (args : List String) : IO Unit := do
+  let [source,rows] := args | throw (IO.userError "expected nested source and cases")
+  let p ← IO.ofExcept (check (← readProgram source))
+  let entry ← IO.ofExcept (prepareHostEntry p "nested_witness")
+  let mut count := 0
+  for line in (← IO.FS.readFile rows).trim.splitOn "\n" do
+    let nums ← (line.splitOn " ").mapM fun s => IO.ofExcept (s.toNat?.elim (.error s) Except.ok)
+    let expected::reversed := nums.reverse | throw (IO.userError "missing nested result")
+    let (r,_) ← IO.ofExcept (entry.runObserved (reversed.reverse.map fun x => HostInput.word x.toUInt64) 100000)
+    unless r.ok && r.fault.isNone && r.word == some expected.toUInt64 && r.elementsHeld == 0 &&
+        r.ownersCreated == r.ownersReleased.size do throw (IO.userError s!"{nums}: {repr r}")
+    count := count+1
+  IO.println s!"{count} checked nested histories"
