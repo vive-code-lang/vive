@@ -3,7 +3,7 @@
 @@ -267,4 +267,5 @@
    --enable-libpulse        enable Pulseaudio input via libpulse [no]
    --enable-libqrencode     enable QR encode generation via libqrencode [no]
-+  --enable-libvive-av1-obu use checked AV1 OBU headers [no]
++  --enable-libvive-av1-obu use checked AV1 OBU headers and bit lengths [no]
    --enable-libquirc        enable QR decoding via libquirc [no]
    --enable-librabbitmq     enable RabbitMQ library [no]
 @@ -2009,4 +2010,5 @@
@@ -18,26 +18,20 @@
 +enabled libvive_av1_obu && require libvive_av1_obu av1_obu_vive.h vive_av1_obu_header -lvive_av1_obu
  enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
  enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
---- a/libavcodec/av1_parse.c
-+++ b/libavcodec/av1_parse.c
-@@ -27,4 +27,8 @@
- #include "bytestream.h"
+--- a/libavcodec/av1_parse.h
++++ b/libavcodec/av1_parse.h
+@@ -90,4 +90,7 @@
+ void ff_av1_packet_uninit(AV1Packet *pkt);
  
 +#if CONFIG_LIBVIVE_AV1_OBU
 +#include "av1_obu_adapter.h"
++#else
+ static inline int parse_obu_header(const uint8_t *buf, int buf_size,
+                                    int64_t *obu_size, int *start_pos, int *type,
+@@ -167,4 +170,6 @@
+ }
+ 
 +#endif
 +
- int ff_av1_extract_obu(AV1OBU *obu, const uint8_t *buf, int length, void *logctx)
- {
-@@ -33,6 +37,11 @@
-     int len;
- 
-+#if CONFIG_LIBVIVE_AV1_OBU
-+    len = ff_vive_parse_obu_header(buf, length, &obu_size, &start_pos,
-+                                   &type, &temporal_id, &spatial_id);
-+#else
-     len = parse_obu_header(buf, length, &obu_size, &start_pos,
-                            &type, &temporal_id, &spatial_id);
-+#endif
-     if (len < 0)
-         return len;
+ AVRational ff_av1_framerate(int64_t ticks_per_frame, int64_t units_per_tick,
+                             int64_t time_scale);

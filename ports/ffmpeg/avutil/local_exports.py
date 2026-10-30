@@ -2,27 +2,33 @@
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 
-from native_exports import export_sources
+from native_exports import export_arguments, export_sources
 
 
 def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
-                    library: str, groups, flags=()):
+                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
     """Build the external roots using exactly the declaring modules granted by each group."""
     objects = []
     for source, names, grants in groups:
         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
-        for c in export_sources(native, directory, [(source, names)], grants=trust):
+        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+                                value_roots=value_roots, grants=trust):
             obj = c.with_suffix('.o')
             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
                             directory / header, '-c', c, '-o', obj], check=True)
             objects.append(obj)
     archive = directory / library
-    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+    with tempfile.TemporaryDirectory(dir=directory) as staging:
+        fresh = Path(staging) / library
+        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+        fresh.replace(archive)
     return archive
 
 
-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+                  *, procedures=None, value_roots=()):
     directory = adapter.parent / (adapter.stem + '_exports')
     directory.mkdir(exist_ok=True)
     for name in ('values.h', 'allocation.h'):
@@ -33,8 +39,7 @@ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str
         if index:
             command.append('--from')
         command.append(source)
-        for name in names:
-            command.extend((name, 'vive_' + name))
+        command.extend(export_arguments(names, procedures or {}, value_roots))
         grants = (source,) if trusted is True else trusted or ()
         for module in grants:
             command.extend(('--trust-foreign-module', module))
