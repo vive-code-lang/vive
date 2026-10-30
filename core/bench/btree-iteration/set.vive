@@ -1,0 +1,121 @@
+import ../../std/btree_set.vive
+
+private proc build in keys:bytes tree?:BTreeSet<word> ok = tree err =
+  locals capacity:word i:word key:word
+  bytes.len capacity keys
+  call btree_set_init<word> tree capacity ?
+  set i 0
+fill:
+  lt i capacity else ready
+  bytes.load key keys i else failed
+  call btree_set_try_insert<word> tree key else failed
+  add i i 1
+  jump fill
+ready:
+  return ok
+failed:
+  drop tree
+  return err
+end
+
+private proc take in root:ref<BTreeSet<word>> iter:BTreeSetIter<word>@root val op:word frame?:word ok = frame err =
+  locals reverse:word item:ref<word> key:word value:word present:word n:word
+  and reverse op 1
+  eq reverse 0 -> front back
+front:
+  call btree_set_iter_next<word> root iter item -> found empty
+back:
+  call btree_set_iter_next_back<word> root iter item -> found empty
+found:
+  ref.word key item
+  set value 0
+  drop item
+  set present 0x8000000000000000
+  jump ready
+empty:
+  set key 0
+  set value 0
+  set present 0
+ready:
+  call btree_set_iter_len<word> root iter n ?
+  shl key key 16
+  shl value value 32
+  or frame present value
+  or frame frame key
+  or frame frame n
+  return ok
+end
+
+# Every command writes the selected item, its presence and the exact length
+# after the read. A refused clone continues the suffix on the original.
+proc set_trace in keys:bytes plan:bytes val fork:word out:mutbytes written?:word ok = written err =
+  locals tree:BTreeSet<word> root:ref<BTreeSet<word>> original:BTreeSetIter<word>@root copy:BTreeSetIter<word>@root i:word count:word op:word target:word frame:word offset:word
+  call build keys tree ?
+  ref.local root tree
+  call btree_set_iter<word> root original else held_tree
+  bytes.len count plan
+  set i 0
+prefix:
+  lt i fork else clone
+  bytes.load op plan i else held
+  call take root original op frame else held
+  drop op
+  shl offset i 3
+  add offset offset 8
+  bytes.write out offset u64le frame else held
+  drop frame
+  add i i 1
+  jump prefix
+clone:
+  call btree_set_iter_try_clone<word> root original copy -> both single
+both:
+  bytes.write out 0 u64le 1 else held_copy
+next:
+  lt i count else done_copy
+  bytes.load op plan i else held_copy
+  and target op 2
+  eq target 0 -> from_original from_copy
+from_original:
+  call take root original op frame else held_copy
+  jump write
+from_copy:
+  call take root copy op frame else held_copy
+write:
+  drop op
+  shl offset i 3
+  add offset offset 8
+  bytes.write out offset u64le frame else held_copy
+  drop frame
+  add i i 1
+  jump next
+single:
+  bytes.write out 0 u64le 0 else held
+recover:
+  lt i count else done
+  bytes.load op plan i else held
+  call take root original op frame else held
+  drop op
+  shl offset i 3
+  add offset offset 8
+  bytes.write out offset u64le frame else held
+  drop frame
+  add i i 1
+  jump recover
+done_copy:
+  drop copy
+done:
+  add written count 1
+  shl written written 3
+  drop original
+  drop root
+  drop tree
+  return ok
+held_copy:
+  drop copy
+held:
+  drop original
+held_tree:
+  drop root
+  drop tree
+  return err
+end

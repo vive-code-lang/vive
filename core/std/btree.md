@@ -21,6 +21,12 @@ The set wraps the same tree. Its operations are `btree_set_init`, `btree_set_len
 
 A visit lends its resident key with `btree_visit_key`. Occupied and vacant entries lend their respective keys with `btree_occupied_key` and `btree_vacant_key`. Each result keeps its ticket view alive until the loan is released.
 
+## Shared iteration
+
+`btree_iter` and `btree_set_iter` open at both ends. `*_iter_next` and `*_iter_next_back` consume from the same remaining interval. `*_iter_len` reads its exact size. A map yields references to its resident pairs and a set yields references to its resident keys. These references stay usable after the iterator closes while the original tree view remains live.
+
+`*_iter_try_clone` copies both traversal paths and the remaining length. Either iterator can then advance without moving the other. Bounded ranges also support `*_range_try_clone`. A copy of a nonempty position can refuse allocation. Its source remains usable on either exit. Empty positions need no path allocation. [Bounded set example](../spec/examples/ordered-iterator-clone.vive) · [Rust comparison](../bench/btree-iteration/README.md)
+
 ## Shared set ranges
 
 Open a shared set range with `btree_set_range_all`, `btree_set_range_from`, `btree_set_range_to`, or `btree_set_range`. Each bounded endpoint accepts a strictness flag. A zero flag includes the endpoint. Alternate `btree_set_range_next` and `btree_set_range_next_back` to borrow keys in either order. The two ends share one unvisited interval and stay empty after meeting. A retained key remains valid after closing the range while the same shared set view is live.
