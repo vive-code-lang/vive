@@ -73,8 +73,8 @@ private def opCode (op : Op) (yes no : String) (shared : Option String := none) 
     return "if let Some(b) = " ++ load ++ " { " ++ next s!"v{dst} = {decoded layout};" ++ " } " ++ no
   | .divmod q rem a b =>
     let x := arg a; let y := arg b
-    return "if " ++ y ++ " == 0 { " ++ no ++ " } " ++
-      s!"let (q, r) = ({x} / {y}, {x} % {y}); " ++ next s!"v{q} = q; v{rem} = r;"
+    let refuse := if op.canTakeFailure then "if " ++ y ++ " == 0 { " ++ no ++ " } " else ""
+    return refuse ++ s!"let (q, r) = ({x} / {y}, {x} % {y}); " ++ next s!"v{q} = q; v{rem} = r;"
   | _ => throw "borrowed Rust export needs read-only byte and word operations"
 
 /-- Compare checked slices directly. A partial view or limit follows the scalar edge. -/
