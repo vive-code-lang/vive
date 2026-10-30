@@ -1512,3 +1512,15 @@ Interface review at `f2afbac826b82304c5de78ad7e7293d812d802c0`: Document opt-in 
 Interface review at `2eb1fb19f76f2a6e87c1f2b6c3b090a652d640b6`: Review generated Rust bindings for checked C value results: call-scoped byte/word slices, fresh word outputs, unsafe reachable-provider calls and required module grants. Preserve octet declaration projections, shared line/heap traversal, existing pointer exports and Surface scalar lowering.
 
 Interface review at `8f579a5bfa87684662c201562ae4bb2b1ae81c71`: Prove that selected drop and fault-unwind slots have no finite owned path to a declared resource. Check actual type substitution on recursive and phantom resource arguments.
+
+Interface review at `06bbbe12a45612af14ef9ee16517a8dbfbc38386`: Review Unicode whitespace splitting, both-ended trimming, original owner bounds, scalar and range comparisons, and measured text coverage.
+
+Interface review at `4f7f835dbf4a0ae35bd6e93123349206a6769d3b`: Review Unicode whitespace splitting and trim ranges on the published line and heap sources, including all scalar and original range comparisons.
+
+Interface review at `bc696ba9d69b2db92b7a757bf9f5e407fcfd7e15`: Review the buffered delimiter scan, the closed original-byte range and actual paired performance while keeping every published API and fixture.
+
+Interface review at `6c65765d717ed9c8aa23f551963a2cf174eb9edc`: Review the checked buffered delimiter mask and measured split traversal while retaining the full public line, heap and Surface records.
+
+Interface review at `a5015d37abcf50b755526dd22ab87adae4e128f8`: Review the combined checked Unicode and buffered delimiter paths with all public source and fixture records.
+
+Interface review at `e087d87e5a8432b0b8378ab936a630609ea32ee6`: Review buffered splits and Unicode text on public VC-013 revision 75 and preserve the two Rust source records.

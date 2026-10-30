@@ -1820,6 +1820,27 @@
     },
     {
       "path": "core/bench/resource/escaping-choice/Nested.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_space.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_space.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_unicode_space.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_unicode_domain.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_domain.c"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode-space-wrong-owner.vive"
+    },
+    {
+      "path": "core/spec/examples/unicode-whitespace.vive"
     }
   ],
   "review_reason": "Prove that selected drop and fault-unwind slots have no finite owned path to a declared resource. Check actual type substitution on recursive and phantom resource arguments."

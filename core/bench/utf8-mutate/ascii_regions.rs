@@ -5,6 +5,16 @@ extern "C" {
                          lo: u64, hi: u64, op: u64, result: *mut u64) -> bool;
 }
 
+fn visit_words<'a>(mut words: impl DoubleEndedIterator<Item=&'a str>, direction: u64, mut take: impl FnMut(&str)) {
+    let mut count=0;
+    loop {
+        let back=direction==1 || (direction==2 && count&1!=0);
+        let Some(word)=(if back {words.next_back()} else {words.next()}) else {break};
+        take(word);
+        count+=1;
+    }
+}
+
 fn visit(text: &str, op: u64, mut out: Option<&mut [u8]>) -> u64 {
     let (mut sample, mut pos) = (0u64, 0usize);
     let mut take = |item: &str| {
@@ -16,7 +26,11 @@ fn visit(text: &str, op: u64, mut out: Option<&mut [u8]>) -> u64 {
             pos += 8+n;
         }
     };
-    if op >= 6 {
+    if op >= 12 {
+        take(match op {12 => text.trim_start(), 13 => text.trim_end(), 14 => text.trim(), _ => unreachable!()});
+    } else if op >= 9 {
+        visit_words(text.split_whitespace(), op-9, &mut take);
+    } else if op >= 6 {
         let mut lines = text.lines();
         let mut count = 0;
         loop {
@@ -26,14 +40,7 @@ fn visit(text: &str, op: u64, mut out: Option<&mut [u8]>) -> u64 {
             count += 1;
         }
     } else if op < 3 {
-        let mut words = text.split_ascii_whitespace();
-        let mut count = 0;
-        loop {
-            let back = if op == 2 { count & 1 != 0 } else { op == 1 };
-            let Some(item) = (if back {words.next_back()} else {words.next()}) else {break};
-            take(item);
-            count += 1;
-        }
+        visit_words(text.split_ascii_whitespace(), op, &mut take);
     } else {
         take(match op {3 => text.trim_ascii_start(), 4 => text.trim_ascii_end(),
                        5 => text.trim_ascii(), _ => unreachable!()});
@@ -48,7 +55,7 @@ fn main() {
     let pattern = match args[2].as_str() {
         "spaces" => " \t\r\n\u{c}", "solid" => "a", "dense" => "x ",
         "unicode" => "é\u{a0} x\u{b}中\t", "vertical" => "\u{b}x\u{b}\t",
-        "edges" => " ",
+        "edges" => " ", "wide-space" => "中\u{1680}é\u{2003}ß\u{2028}🙂\u{3000}",
         "lf" => "x\n", "crlf" => "x\r\n", "blank" => "\n", "long-line" => "q",
         "unicode-lines" => "é🙂\r\n中\u{2028}\n", "stray-cr" => "a\rb\n\r\n",
         _ => unreachable!(),
