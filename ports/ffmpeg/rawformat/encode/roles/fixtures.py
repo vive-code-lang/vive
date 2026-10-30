@@ -55,6 +55,14 @@ def prepare(stock, system, samples, work, extra):
     cases['rawvideo'] = dict(path=str(video.resolve()), demux='rawvideo',
                             options={'video_size': '13x7', 'pixel_format': 'rgb24', 'framerate': '19'},
                             source='five packed RGB frames')
+    for name in ('h261', 'mjpeg'):
+        encoded = work / ('motion.' + name)
+        args = [stock, '-nostdin', '-v', 'error', '-y', '-f', 'rawvideo', '-video_size', '13x7',
+                '-pixel_format', 'rgb24', '-framerate', '25', '-i', video, '-vf', 'scale=176:144',
+                '-threads:v', '1', '-c:v', name, '-f', name, encoded]
+        subprocess.run(args, check=True)
+        cases[name] = dict(path=str(encoded.resolve()), demux=name, options={}, source=str(video),
+                           encode_command=list(map(str, args)))
     (work/'cases.json').write_text(json.dumps(cases,indent=2)+'\n')
     return cases
 

@@ -10,7 +10,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 from avutil.rational.build import recipe
 from upstream.avclient import client_link
-from upstream.registration import write_word_initializer
+from upstream.registration import write_table_initializers
+
+
+DEFAULT_CODEC_CONTROLS = {"default-codec": ("rawvideo", 13), "h261-default": ("h261", 3),
+                          "mjpeg-default": ("mjpeg", 7)}
 
 
 def library(out, core, cc, source=None, registration=None):
@@ -21,11 +25,9 @@ def library(out, core, cc, source=None, registration=None):
     names = ("rawenc_packet", "rawenc_write_range")
     exports = [arg for name in names for arg in (name, "vive_" + name)]
     native = core / ".lake/build/bin/nativeC"
-    write_word_initializer(out / "vive_rawvideo_fields.h", native, registration or HERE / "registration.vive", (
-        ("rawvideo_video_codec", ("p.video_codec",)),
-        ("rawvideo_other_codec", ("p.audio_codec", "p.subtitle_codec")),
-        ("rawvideo_format_flags", ("p.flags",)),
-    ))
+    write_table_initializers(out / "vive_raw_fields.h", native, registration or HERE / "registration.vive",
+                             "VIVE_RAW_", 32, ("p.audio_codec", "p.video_codec", "p.subtitle_codec",
+                                               "p.flags", "flags_internal"))
     subprocess.run([native, "export-many", module, out, *exports,
                     "--trust-foreign-module", module], check=True,
                    env=os.environ | {"VIVE_STDLIB": str(core / "std")})
@@ -113,14 +115,16 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--stock-build", type=Path)
     p.add_argument("--cc", default=os.environ.get("CC", "cc"))
-    p.add_argument("--control", choices=("default-codec",))
+    p.add_argument("--control", choices=DEFAULT_CODEC_CONTROLS)
     args = p.parse_args()
     registration = None
     if args.control:
         args.out.mkdir(parents=True, exist_ok=True)
         registration = args.out / "registration.vive"
         source = (HERE / "registration.vive").read_text()
-        registration.write_text(source.replace("set codec 13", "set codec 33"))
+        name, codec = DEFAULT_CODEC_CONTROLS[args.control]
+        prefix = f"table {name} u32\n  0 "
+        registration.write_text(source.replace(f"{prefix}{codec} ", f"{prefix}33 "))
     if args.stock_build:
         programs(args.stock_build.resolve(), args.out.resolve(), args.core.resolve(), args.cc, registration)
     else:
