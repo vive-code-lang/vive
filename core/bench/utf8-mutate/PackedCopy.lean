@@ -24,3 +24,26 @@ theorem packed_join_bytes (hi lo : BitVec 64) (k : Nat) (below : k < 8) :
       (((hi ++ lo) >>> (64-8*k)).setWidth 64) := by
   have cases : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 := by omega
   rcases cases with h|h|h|h|h|h|h|h <;> subst k <;> bv_decide
+
+/-- A partial word at the logical end is already initialized. -/
+theorem packed_partial_slot (size live : Nat) (initialized : (size + 7) / 8 ≤ live)
+    (partialWord : size % 8 ≠ 0) : size / 8 < live := by omega
+
+/-- The middle begins at or before the first uninitialized word. -/
+theorem packed_middle_start (size first live : Nat) (short : first < 8)
+    (initialized : (size + 7) / 8 ≤ live) : (size + first) / 8 ≤ live := by omega
+
+/-- Overwrites stay inside the live prefix. When an append follows, it
+    begins exactly at that prefix's end. Both parts fit the reservation. -/
+theorem packed_live_split (start live count capacity : Nat)
+    (within : start ≤ live) (reserved : live ≤ capacity) (fits : start + count ≤ capacity) :
+    let used := min (live - start) count
+    let added := count - used
+    start + used ≤ live ∧ (0 < added → start + used = live) ∧
+      live + added = max live (start + count) ∧ live + added ≤ capacity := by
+  by_cases overwrite : count ≤ live - start
+  · have inside : start + count ≤ live := by omega
+    simp [Nat.min_eq_right overwrite, Nat.max_eq_left inside, *]
+  · have shorter : live - start ≤ count := by omega
+    have past : live ≤ start + count := by omega
+    simp [Nat.min_eq_left shorter, Nat.max_eq_right past] <;> omega

@@ -19,4 +19,24 @@ Each Callgrind region covers one operation and its final public length and capac
 | Unaligned, reserved | 811,085 | 131,282 | 65,552 |
 | Unaligned, growing | 877,037 | 197,238 | 65,812 |
 
-A reserved ASCII scalar push used 98 Vive / 36 Rust instructions. A reserved U+10FFFF push used 174 / 59. A reserve already covered by existing capacity used 37 / 27. Growing from eight to 4,096 bytes used 4,526 / 286. The current packed-word owner zeroes new capacity on growth. All 46 previous owned text and raw-validator instruction cases retained their earlier results.
+A reserved ASCII scalar push used 98 Vive / 36 Rust instructions. A reserved U+10FFFF push used 174 / 59. A reserve already covered by existing capacity used 37 / 27. Growing from eight to 4,096 bytes used 4,526 / 286. This implementation used a packed-word owner that zeroed new capacity on growth. All 46 earlier owned-text and raw-validator instruction cases retained their previous counts.
+
+## Reserving space without initializing it
+
+The byte vector now keeps its logical byte length and capacity over a checked word buffer. Its initialized prefix may include words retained by a previous truncate. An append overwrites the part that is already initialized and extends the buffer into reserved space. No operation reads uninitialized words. The Lean proof establishes where the two portions meet and that both fit the reservation. [Byte vector](../../std/byte_vector.vive) · [Proof](PackedCopy.lean)
+
+The expanded suite matched Rust on 17,732 ordinary histories, including 8,568 truncate-and-append histories, and 4,977 histories with an injected allocation failure. Optimized and fatal-sanitizer builds checked every byte, capacity and allocation attempt. The interpreter matched 257 complete frames. All 10,642 refused edits that reached the observer retained the address, physical size and allocation ordinal. The consuming-transfer suite still matched all 16,887 histories and both native arms matched the separate 1,362,076-entry UTF-8 corpus. [Caller](workload.vive) · [Rust oracle](stock.rs) · [Ownership receiver](check.py)
+
+| Operation | Earlier checked range | Checked word buffer | Rust |
+|---|---:|---:|---:|
+| 65,536-byte aligned append, reserved | 90,210 | 65,682 | 65,553 |
+| 65,536-byte aligned append, growing | 156,015 | 65,918 | 65,828 |
+| Unaligned append, reserved | 131,282 | 16,336 | 65,552 |
+| Unaligned append, growing | 197,238 | 16,723 | 65,806 |
+| Reserve from 8 to 4,096 bytes | 4,526 | 410 | 280 |
+| Reserved ASCII scalar push | 98 | 103 | 37 |
+| Reserved U+10FFFF push | 174 | 182 | 59 |
+
+These are Callgrind guest instructions. The benchmark checks the complete expected bytes, untouched output suffix, length and capacity after the measured operation. For a 65,528-byte append, all eight equal source/destination offsets used 65,685–65,790 instructions. The other 56 offset pairs used 16,223–16,331. Rust used 65,545–65,552 across the matrix. The shifted loop compiled to AVX2 shifts and stores. Run the driver with `--alignments` for the full matrix. [Driver](profile.py) · [Complete-output control](measure.rs)
+
+The 65,536-byte owned UTF-8 validation counts stayed at 67,656 for ASCII and 385,072 for repeated two-byte scalars. Mixed text rose from 1,318,979 to 1,351,747. Rust used 28,736, 688,179 and 704,563 respectively. The borrowed raw scanner kept its previous counts. [Owned and raw validation workloads](../utf8-owned-bytes/README.md)
