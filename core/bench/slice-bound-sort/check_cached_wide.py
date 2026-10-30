@@ -17,7 +17,7 @@ def check(issuer,out):
     assert version.startswith("rustc 1.88.0 ")
     src=HERE/"cached_wide.vive"
     (out/"wide.c").write_text(output(issuer/".lake/build/bin/nativeC","export",src,"wide_rows",
-                                     "wide_rows","--trust-foreign-module",src))
+                                     "vive_wide_rows","--trust-foreign-module",src))
     result={}
     for name,flags in [("release",["-O3"]),("fatal",["-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all"])]:
         build=out/name

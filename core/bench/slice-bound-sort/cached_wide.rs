@@ -1,7 +1,7 @@
 use std::{env, fs};
 
 unsafe extern "C" {
-    fn wide_rows(data: *const u8, nbytes: usize, out: *mut u8, obytes: usize,
+    fn vive_wide_rows(data: *const u8, nbytes: usize, out: *mut u8, obytes: usize,
                  n: u64, cut: u64, fail: u64, result: *mut u64) -> bool;
     fn wide_begin(denial: i32);
     fn wide_attempts() -> u32;
@@ -30,7 +30,7 @@ fn trial(input: &[u64], cut: usize, fail: u64, denial: i32) -> (u32,u32) {
     let mut result = u64::MAX;
     let mut actual = vec![[u64::MAX;2]; n];
     unsafe { wide_begin(denial); }
-    let ok = unsafe { wide_rows(input.as_ptr().cast(), n*8, actual.as_mut_ptr().cast(),
+    let ok = unsafe { vive_wide_rows(input.as_ptr().cast(), n*8, actual.as_mut_ptr().cast(),
                                 n*16, n as u64, cut as u64, fail, &mut result) };
     let attempts = unsafe { wide_attempts() };
     let calls = unsafe { wide_calls() };
