@@ -69,16 +69,16 @@ proc visit_case in out:mutbytes n:word layout:word start:word stop:word tape:wor
   eq start 18446744073709551615 -> whole bounded
 whole:
   set left n
-  call deque_iter_mut<Ticket> deq iter else broken
+  call deque_iter_mut<Ticket> deq iter else bad_deq
   jump next
 bounded:
   call deque_range_mut<Ticket> deq start stop iter else invalid
   sub left stop start
 next:
   ref.local view iter
-  call deque_iter_mut_len<Ticket> view len else broken
+  call deque_iter_mut_len<Ticket> view len else bad_view
   drop view
-  eq len left else broken
+  eq len left else bad_iter
   drop len
   and op tape 15
   eq op 0 -> close visit
@@ -92,7 +92,7 @@ back:
   call deque_iter_mut_next_back<Ticket> iter held item else exhausted
 edit:
   unpack item box
-  owner.load tag box 0 else broken
+  owner.load tag box 0 else bad_box
   add value tag 256
   add value value i
   le op 2 -> inplace replace
@@ -102,40 +102,52 @@ replace:
   move new box
   jump changed
 inplace:
-  owner.store box 0 value else broken
+  owner.store box 0 value else bad_box
 changed:
   pack item box
-  call deque_iter_mut_put<Ticket> held item iter else broken
-  call emit out pos 1 tag else broken
+  call deque_iter_mut_put<Ticket> held item iter else bad_held
+  call emit out pos 1 tag else bad_iter
   add i i 1
   sub left left 1
   jump next
 restore:
   pack item box
-  call deque_iter_mut_put<Ticket> held item iter else broken
+  call deque_iter_mut_put<Ticket> held item iter else bad_held
   jump close
 exhausted:
-  eq left 0 else broken
-  call deque_iter_mut_next<Ticket> iter held item -> broken another
+  eq left 0 else bad_iter
+  call deque_iter_mut_next<Ticket> iter held item -> bad_held another
 another:
-  call deque_iter_mut_next_back<Ticket> iter held item -> broken close
+  call deque_iter_mut_next_back<Ticket> iter held item -> bad_held close
 close:
-  call deque_iter_mut_close<Ticket> iter deq else broken
-  call emit out pos 2 left else broken
+  call deque_iter_mut_close<Ticket> iter deq else bad_iter
+  call emit out pos 2 left else bad_deq
   jump drain
 invalid:
-  call emit out pos 3 0 else broken
+  call emit out pos 3 0 else bad_deq
 drain:
   call deque_pop_front<Ticket> deq item else empty
   unpack item box
-  owner.load tag box 0 else broken
-  call emit out pos 4 tag else broken
+  owner.load tag box 0 else bad_drain_box
+  call emit out pos 4 tag else bad_drain_box
   drop box
   jump drain
 empty:
-  call deque_release_empty<Ticket> deq else broken
+  call deque_release_empty<Ticket> deq else bad_deq
   set result pos
   return ok
-broken:
-  fault
+bad_view:
+  drop view
+bad_iter:
+  call deque_iter_mut_close<Ticket> iter deq -> bad_deq bad_iter
+bad_box:
+  pack item box
+bad_held:
+  call deque_iter_mut_put<Ticket> held item iter -> bad_iter bad_held
+bad_drain_box:
+  drop box
+bad_deq:
+  call settle_deque deq -> failed failed
+failed:
+  return err
 end
