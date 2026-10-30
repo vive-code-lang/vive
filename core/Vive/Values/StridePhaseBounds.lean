@@ -1,10 +1,76 @@
 import Vive.Values.StridePairBounds
-import Std.Tactic.BVDecide
+import Init.Data.BitVec.Bitblast
 
 /-! Proofs for finite merges of two strided cursors. The word lemmas cover the
     wrapping mask shortcut, while the integer proofs track bounded cursors,
     counts and the last write on all original scalar paths. -/
 namespace Vive.Values.StridePairs
+
+/-- Locate the first set bit, using the word width when the word is zero. -/
+private theorem firstBit (x : BitVec w) (n : Nat) :
+    ∃ k, k ≤ n ∧ (∀ j < k, x.getLsbD j = false) ∧ (k = n ∨ x.getLsbD k = true) := by
+  induction n with
+  | zero => exact ⟨0, Nat.le_refl _, by omega, Or.inl rfl⟩
+  | succ n ih =>
+    obtain ⟨k, le, lower, last⟩ := ih
+    rcases last with rfl | set
+    · cases bit : x.getLsbD k with
+      | false =>
+        refine ⟨k+1, Nat.le_refl _, ?_, Or.inl rfl⟩
+        intro j hj
+        by_cases eq : j = k
+        · simpa [eq] using bit
+        · exact lower j (by omega)
+      | true => exact ⟨k, by omega, lower, Or.inr bit⟩
+    · exact ⟨k, by omega, lower, Or.inr set⟩
+
+/-- A word and its negation share only their lowest set bit. -/
+private theorem lowUnit (x : BitVec w) (lower : ∀ j < k, x.getLsbD j = false)
+    (last : k = w ∨ x.getLsbD k = true) :
+    x &&& -x = BitVec.twoPow w k := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  rw [BitVec.getLsbD_and,BitVec.getLsbD_neg,BitVec.getLsbD_twoPow]
+  by_cases before : i < k
+  · simp [lower i before, show k ≠ i by omega]
+  by_cases same : i = k
+  · subst i
+    have set := last.resolve_left (by omega)
+    have noLower : ¬ ∃ j < k, x.getLsbD j = true := by
+      rintro ⟨j,hj,v⟩
+      simp [lower j hj] at v
+    simp [hi,set,noLower]
+  · have below : k < i := by omega
+    have set := last.resolve_left (by omega)
+    have hit : ∃ j < i, x.getLsbD j = true := ⟨k,below,set⟩
+    simp [hi,hit,Ne.symm same]
+
+/-- The corresponding low bits of both pitches are zero. -/
+private theorem maskWidth (p q : BitVec 64) :
+    ∃ k, k ≤ 64 ∧ ((p ||| q) &&& -(p ||| q)) = BitVec.twoPow 64 k ∧
+      p.setWidth k = 0 ∧ q.setWidth k = 0 := by
+  obtain ⟨k,hk,low,last⟩ := firstBit (p ||| q) 64
+  refine ⟨k,hk,lowUnit _ low last,?_,?_⟩ <;>
+    apply BitVec.eq_of_getLsbD_eq <;> intro j hj <;>
+    have bits := low j hj <;>
+    simp only [BitVec.getLsbD_or,Bool.or_eq_false_iff] at bits <;>
+    simp [hj,bits.1,bits.2]
+
+/-- Masking reads the same low bits as truncating the word to that width. -/
+private theorem maskedNat (x : BitVec 64) (h : k ≤ 64) :
+    (x &&& (BitVec.twoPow 64 k - 1)).toNat = (x.setWidth k).toNat := by
+  have le : 2^k ≤ 2^64 := Nat.pow_le_pow_right (by decide) h
+  have pos := Nat.two_pow_pos k
+  have mask : (BitVec.twoPow 64 k - 1).toNat = 2^k-1 := by
+    rw [BitVec.toNat_sub,BitVec.toNat_twoPow]
+    change (2^64 - 1 + 2^k % 2^64) % 2^64 = 2^k-1
+    omega
+  rw [BitVec.toNat_and,mask,Nat.and_two_pow_sub_one_eq_mod,BitVec.toNat_setWidth]
+
+private theorem lowSub (x y : BitVec 64) (h : k ≤ 64) :
+    (x-y).setWidth k = x.setWidth k - y.setWidth k := by
+  rw [←BitVec.add_neg_eq_sub,BitVec.setWidth_add _ _ h,BitVec.BitVec.setWidth_neg_of_le h,
+    BitVec.add_neg_eq_sub]
 
 /-- Advancing either word preserves the gap under the emitted low-bit mask. -/
 theorem mask_invariant (a b p q : BitVec 64) :
@@ -12,7 +78,12 @@ theorem mask_invariant (a b p q : BitVec 64) :
     let mask := (step &&& -step) - 1
     ((b - (a+p)) &&& mask) = ((b-a) &&& mask) ∧
     (((b+q) - a) &&& mask) = ((b-a) &&& mask) := by
-  bv_decide (config := { timeout := 60 })
+  obtain ⟨k,h,unit,p0,q0⟩ := maskWidth p q
+  dsimp only
+  rw [unit]
+  constructor <;> apply BitVec.eq_of_toNat_eq <;>
+    rw [maskedNat _ h,maskedNat _ h] <;>
+    simp only [lowSub _ _ h,BitVec.setWidth_add _ _ h,p0,q0] <;> simp
 
 theorem mask_reverse (a b p q : BitVec 64) :
     let step := p ||| q
@@ -20,7 +91,31 @@ theorem mask_reverse (a b p q : BitVec 64) :
     let mask := unit - 1
     let dist := (b-a) &&& mask
     dist ≠ 0 → ((a-b) &&& mask) = unit - dist := by
-  bv_decide (config := { timeout := 60 })
+  obtain ⟨k,h,unit,_,_⟩ := maskWidth p q
+  dsimp only
+  rw [unit]
+  intro nonzero
+  let d := (b-a).setWidth k
+  have dist := maskedNat (b-a) h
+  have pos : 0#k < d := by
+    change 0 < d.toNat
+    by_cases zero : d.toNat = 0
+    · exfalso
+      apply nonzero
+      apply BitVec.eq_of_toNat_eq
+      rw [dist]
+      exact zero
+    · omega
+  have rev : a-b = -(b-a) := by
+    rw [BitVec.neg_sub,BitVec.add_comm,BitVec.add_neg_eq_sub]
+  apply BitVec.eq_of_toNat_eq
+  rw [maskedNat _ h,rev,BitVec.BitVec.setWidth_neg_of_le h,BitVec.toNat_neg_of_pos pos,
+    BitVec.toNat_sub,BitVec.toNat_twoPow,dist]
+  have limit : 2^k ≤ 2^64 := Nat.pow_le_pow_right (by decide) h
+  have below := d.isLt
+  change 2^k-d.toNat = (2^64-d.toNat+(2^k%2^64))%2^64
+  change 0 < d.toNat at pos
+  omega
 
 private theorem bounded_mask_guard (a b w mask : BitVec 64) (head : a ≤ b) :
     (w ≤ (b-a) &&& mask → a+w ≤ b) ∧ (w < (b-a) &&& mask → a+w < b) := by
