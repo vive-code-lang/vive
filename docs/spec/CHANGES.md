@@ -1432,3 +1432,5 @@ Interface review at `223a8bbe594a22df42f7c6bd83dcdfceb3baf008`: VC-005 and VC-00
 Interface review at `3b3d87e4199e8e8f022f1cb5cc186303d55ff2db`: Add checked borrowed literal splits, their bounded remainder and exact haystack-only results. Retain the existing pattern, input, storage and Surface provider boundaries.
 
 Interface review at `78aaf6bc5906269daeb9a4aded1d2e7b959d4228`: Review the seven borrowed split iterators, exact remaining slices, the Rust 1.88 corpus and segment costs on the published 8406416a match-iterator source.
+
+Interface review at `6efd9ef6e846d5383c60a1569cf987d69cdcf69f`: Integrate the seven checked borrowed literal split iterators on public d198 while preserving the VC-005 and VC-008 incoming word-span and byte-view rules, all existing fixtures and the new Rust receiver.

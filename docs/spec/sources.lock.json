@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "223a8bbe594a22df42f7c6bd83dcdfceb3baf008",
+  "reviewed_commit": "6efd9ef6e846d5383c60a1569cf987d69cdcf69f",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1522,5 +1522,5 @@
       "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
     }
   ],
-  "review_reason": "VC-005 and VC-008 agree on joined borrows of incoming read-only word spans and compatible byte views. The worker rule, nested backing proof, 499-path library register and 180 fixtures retain their source qualifications. The Surface scalar profile keeps the same interface."
+  "review_reason": "Integrate the seven checked borrowed literal split iterators on public d198 while preserving the VC-005 and VC-008 incoming word-span and byte-view rules, all existing fixtures and the new Rust receiver."
 }
