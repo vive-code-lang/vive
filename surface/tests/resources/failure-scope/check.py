@@ -99,7 +99,10 @@ def main():
     p.add_argument('--core-tools-built-from', required=True)
     p.add_argument('--source-suite', choices=('original','admission-neighbors'), default='original')
     p.add_argument('--normal', action='store_true', help='exercise ordinary CLI admission and emission')
+    p.add_argument('--temporary-outputs', action='store_true', help='opt-in Python emitter; requires --normal source admission')
     args = p.parse_args()
+    if args.temporary_outputs and not args.normal:
+        p.error('--temporary-outputs requires --normal')
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute()
@@ -117,7 +120,10 @@ def main():
         source_files=[str(path.relative_to(ROOT)) for path in sorted(HERE.iterdir()) if path.is_file()],
         oracle_freezes=dict(original='5372a473', keep='cdf7bb2c', malformed='ca73fe1b'))
     if args.normal:
-        report['qualification_route'] = 'normal-cli-v1'
+        report['qualification_route'] = 'temporary-words-v1' if args.temporary_outputs else 'normal-cli-v1'
+    if args.temporary_outputs:
+        report['experimental_emission'] = True
+        report['scope'] = 'Experimental temporary-word emitter with normal source admission; unchanged independent resource histories; no default-emitter or deployment claim.'
     if args.source_suite != 'original':
         report['source_suite'] = args.source_suite
 
@@ -160,6 +166,13 @@ def main():
         return path
 
     def emit(label, client, provider, interface, destination, strategy):
+        if args.temporary_outputs:
+            value = json.loads(run(label + '-emit', [sys.executable, HERE.parents[1] / 'temporary-words/emit.py',
+                client, '--entry', 'run', '--provider', provider, '--interface', interface,
+                '--calls', strategy, '--output', destination]))
+            assert value['status'] == 'experimental-emission' and value['temporary_outputs']
+            assert destination.read_text()
+            return
         if args.normal:
             run(label + '-emit', [ROOT / 'surface/vive', 'emit-core-export', client,
                 '--entry', 'run', '--core-library', provider, '--core-query', 'compiled',

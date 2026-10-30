@@ -18,12 +18,13 @@ def main():
     p.add_argument('--lake',required=True,type=Path)
     p.add_argument('--core-tools-built-from',required=True)
     p.add_argument('--emitter',choices=('baseline','temporary'),default='baseline')
+    p.add_argument('--suite',choices=('loops','consumed-ok','consumed-err','consumed-both','singletons'),default='loops')
     args=p.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     assert pin==subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     lake=args.lake.absolute();tools=ROOT/'core/.lake/build/bin'
-    report=dict(status='running',source_revision=pin,core_tools_built_from=pin,working_changes=[],emitter=args.emitter,
+    report=dict(suite=args.suite,status='running',source_revision=pin,core_tools_built_from=pin,working_changes=[],emitter=args.emitter,
                 oracle_freeze='e80a1b94',commands=[],runs=[],reference_observations=0,native_observations=0)
     def save():(out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     def norm(text):return text.replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
@@ -35,8 +36,26 @@ def main():
         report['commands'].append(row);save();assert result.returncode==0 and not result.stderr,(label,result.stdout,result.stderr)
         return result.stdout
     try:
-        corpus=json.loads((HERE/'cases.json').read_text());assert len(corpus['cases'])==25
-        provider=HERE/'provider.vive'
+        source_program=HERE/'program.vive'
+        case_file=HERE/'cases.json';provider=HERE/'provider.vive';count=25
+        if args.suite.startswith('consumed-'):
+            source_program=HERE.parent/'libraries/writeback/program.vive'
+            case_file=source_program.with_name('cases.json');count=32
+            provider=HERE.parent/'libraries/consumed-words'/(args.suite.removeprefix('consumed-')+'.vive')
+            report['oracle_freeze']='a1f42e43'
+        elif args.suite=='singletons':
+            source_program=HERE.parent/'libraries/singletons/program.vive'
+            case_file=source_program.with_name('cases.json');count=12
+            provider=source_program.with_name('library.vive')
+            report['oracle_freeze']='retained-preimplementation-singleton-corpus'
+        corpus=json.loads(case_file.read_text());assert len(corpus['cases'])==count
+        report['oracle_path']=str(case_file.relative_to(ROOT))
+        if args.suite!='loops':
+            corpus['cases']=[dict(entry=c['entry'],inputs=c['inputs'],ok=c['expected']['status']=='returned',
+                words=c['expected'].get('words',[]),fault=False) for c in corpus['cases']]
+        if args.suite=='singletons':
+            corpus['dimensions']={entry:(1,2) for entry in ('none','finish','success_only','repeat')}
+
         run('provider-check',[tools/'vive','check',provider])
         interface=out/'provider.json';interface.write_text(run('declarations',[tools/'declarations',provider]))
         run('clang-version',['clang-18','--version'])
@@ -45,10 +64,10 @@ def main():
                 label=strategy+'-'+entry;directory=out/label;directory.mkdir();source=directory/'emitted.vive'
                 selected=[c for c in corpus['cases'] if c['entry']==entry]
                 if args.emitter=='baseline':
-                    run(label+'-emit',[ROOT/'surface/vive','emit-core-export',HERE/'program.vive','--entry',entry,
+                    run(label+'-emit',[ROOT/'surface/vive','emit-core-export',source_program,'--entry',entry,
                         '--calls',strategy,'--output',source,'--core-library',provider,'--core-query','compiled','--lake',lake])
                 else:
-                    run(label+'-emit',[sys.executable,HERE/'emit.py',HERE/'program.vive','--entry',entry,'--calls',strategy,
+                    run(label+'-emit',[sys.executable,HERE/'emit.py',source_program,'--entry',entry,'--calls',strategy,
                         '--output',source,'--provider',provider,'--interface',interface])
                 run(label+'-admit',[tools/'vive','check',source])
                 inputs=[','.join(map(str,c['inputs'])) for c in selected]
@@ -68,8 +87,8 @@ def main():
                     sizes[mode]=dict(file_bytes=binary.stat().st_size,text_bytes=next(int(s.split()[1]) for s in sections.splitlines() if s.startswith('.text ')))
                 report['runs'].append(dict(entry=entry,strategy=strategy,core_bytes=source.stat().st_size,c_bytes=c.stat().st_size,sizes=sizes))
                 save()
-        assert report['reference_observations']==50 and report['native_observations']==150
-        report['status']='passed';save();print('PASS: 50 Reference and 150 native loop/branch observations')
+        assert report['reference_observations']==count*2 and report['native_observations']==count*6
+        report['status']='passed';save();print(f'PASS {args.suite}: {count*2} Reference and {count*6} native observations')
     except BaseException:
         report['status']='failed';save();raise
 
