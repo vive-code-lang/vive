@@ -1,5 +1,11 @@
 # Failure scopes in private resource modules
 
+**Local normal-admission candidate qualified; paired publication pending.**
+The published `a6db753b` checkpoint keeps the internal gate. The local candidate
+extends normal loading under the [explicit admission proposal](ADMISSION.md).
+Do not interpret the historical closed-gate controls below as current candidate
+behavior, or publish the default change before paired composition.
+
 This is a qualified **internal experiment**, not normal module admission. Preserve
 S-OWNER-012's standalone public rule and every existing imported-marker refusal.
 Use a separate `experimental_module_failure_scopes` loader option; the older
@@ -109,3 +115,41 @@ experiment has no token-efficiency, general native-proof or async claim.
 Build Core's `declarations`, `vive` and `nativeC` first. Qualification requires
 the recorded source/tool revision and clean relevant source. Historical records
 keep their original pins; a later rebuild does not refresh their results.
+
+## Normal candidate qualification
+
+The local normal profile uses the same linked expansion and complete ordinary
+checker as the internal route. No Core instruction, word ABI or foreign grant
+changes. Public-resource graphs, incoming owners, mixed policies and loops remain
+outside this bounded profile. The paired rule/fixture update remains pending.
+
+| Evidence | Scope |
+| --- | --- |
+| [Normal runtime](../../../../../docs/research/results/module-failure-scopes/normal-qualification.json) | 147 Reference / 441 native observations; both policies/emitters and manual Core, with real normal CLI emission |
+| [Root edit](../../../../../docs/research/results/module-failure-scopes/normal-edit-runtime.json) | 8 Reference / 24 native before/after observations; actual provider-bound inspect/apply/export |
+| [Wrong policies](../../../../../docs/research/results/module-failure-scopes/normal-wrong-policies.json) | 4 Reference / 12 native observations detect admitted mistakes through normal emission |
+| [Normal tools](../../../../../docs/research/results/module-failure-scopes/normal-tools.json) | 72 command/admission results, both query engines, root editing and private/unused/retarget/provider freshness |
+| [Provider restoration](../../../../../docs/research/results/module-failure-scopes/normal-provider-snapshots.json) | 87 Core/tool results; a valid retaining finalizer refuses between accepted original/restored providers |
+
+The root edit's literal input `[0,1,255,11,0]` changes a successful result of
+65,546 with ordered settlement into ordinary error zero before any acquisition.
+Native observations verify zero allocations, opens, releases and events after
+the edit. The scripted Reference provider checks its own frame/event model.
+These are distinct finite observations, not a native-refinement theorem.
+
+The first retaining-finalizer fixture reversed a Core move and failed Core
+admission before reaching Surface. The corrected fixture at `5c61b605` passes
+Core, then produces the intended `S_LIBRARY` refusal at `close_choice` without
+overwriting exports. The failed attempt is not counted as a qualifying run.
+
+The [independent relay packet](peer-relay/README.md) is Mogball's unchanged source,
+eight-input tape, original Clang/GCC streams and portable receiver. It rejects
+an acquiring helper behind a live owner through an alias and on one branch.
+Closing the caller owner first admits; the success value is 775 with four
+physical descriptors closed. Local normal replay matches both original streams.
+The packet's original closed/default observations remain at `a6db753b`.
+
+Existing qualification pins remain in each record. Later Core checker/stdlib
+and import refactors require separate admission/artifact reconciliation, never
+silent relabeling of old native results. Complete task-token, application-size,
+async cleanup and production guarantees remain open.
