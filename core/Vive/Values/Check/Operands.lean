@@ -31,8 +31,8 @@ partial def Check.validTy (p : Program) (params : List String) (scopedSlot : Boo
 /-- Structural keys observe contents. A record may instead choose fields for
     shared ordering alone, leaving the other fields outside the comparison. -/
 private partial def eligible (p : Program) (bounded : List String) (ordering : Bool) : Ty → Bool
-  | .word | .owner => true
-  | .octet | .fp _ | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ | .slice _ => false
+  | .word | .octet | .owner => true
+  | .fp _ | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ | .slice _ => false
   | .var n => bounded.contains n
   | .named n args =>
     match p.records.find? (·.name == n) with
