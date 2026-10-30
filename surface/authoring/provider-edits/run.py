@@ -26,6 +26,7 @@ def main():
     parser.add_argument('--artifacts', required=True, type=Path)
     parser.add_argument('--rounds', default=11, type=int)
     parser.add_argument('--preflight-only', action='store_true')
+    parser.add_argument('--compare-rechecks', action='store_true')
     args = parser.parse_args(); assert args.rounds == 11
     import tiktoken
     assert tiktoken.__version__ == '0.12.0'
@@ -44,7 +45,8 @@ def main():
     report = dict(format='complete-provider-edit-cost-v1', status='running',
         source_revision=git('rev-parse', 'HEAD'), core_tools_built_from=built,
         tokenizer='tiktoken '+tiktoken.__version__, cpu=cpu, rounds=args.rounds,
-        ordering_seed=48107, tasks=tasks, commands={}, payloads={}, output_sizes={},
+        ordering_seed=48107, tasks=tasks, compare_rechecks=args.compare_rechecks,
+        commands={}, payloads={}, output_sizes={},
         preflight=[], samples=[], summary={}, conditions=[
             'Warm dependencies; fresh Python editor/export processes; one allowed CPU.',
             'Existing 15-second REST board collector remains active; no unrelated local builds/tests.',
@@ -75,8 +77,11 @@ def main():
             ['clang-18', '-std=c11', '-O2', '-I', ROOT/'core/runtime', '-c', c, '-o', obj]]
         if task['trusted_foreign']:
             commands[3] += ['--trust-foreign-module', directory/'provider.vive']
-        jobs[name] = directory, commands
-        report['commands'][name] = [[norm(a) for a in cmd] for cmd in commands]
+        for mode in (('checked', 'sources') if args.compare_rechecks else ('checked',)):
+            key = name+'-'+mode if args.compare_rechecks else name
+            selected = [commands[0]+[mode], *commands[1:]]
+            jobs[key] = name, mode, directory, selected
+            report['commands'][key] = [[norm(a) for a in cmd] for cmd in selected]
 
     def count_payload(data):
         # Counts are sums of distinct actual messages/contexts, with their
@@ -99,7 +104,7 @@ def main():
 
     baseline = {}
     def execute(name, round_index):
-        directory, commands = jobs[name]; task = tasks[name]
+        fixture, mode, directory, commands = jobs[name]; task = tasks[fixture]
         for source, destination in task['files'].items():
             shutil.copyfile(ROOT/task['directory']/source, directory/destination)
         row = dict(id=name, round=round_index, stages=[])
@@ -128,10 +133,12 @@ def main():
         files = {n:(directory/n).read_bytes() for n in
                  ('emitted.vive', 'emitted.map.json', 'generated.c', 'generated.o')}
         if round_index < 0:
-            baseline[name] = files
+            if fixture in baseline:
+                assert files == baseline[fixture], (name, 'recheck artifact difference')
+            baseline[fixture] = files
             report['output_sizes'][name] = {n:len(b) for n,b in files.items()}
         else:
-            assert files == baseline[name], (name, 'artifact drift')
+            assert files == baseline[fixture], (name, 'artifact drift')
         row.update(elapsed_ns=time.perf_counter_ns()-started,
             child_cpu_seconds=sum(s['child_cpu_seconds'] for s in row['stages']),
             max_stage_rss_kib=max(s['peak_rss_kib'] for s in row['stages']))
