@@ -21,7 +21,7 @@ private partial def typeJson (t : Ty) : Value := Id.run do
   | .compact e => return unary "compact" e
   | .ref e => return unary "ref" e
   | .slice e => return unary "slice" e
-  | .word | .fp _ | .owner | .span | .bytes | .mutbytes =>
+  | .word | .octet | .fp _ | .owner | .span | .bytes | .mutbytes =>
     return object [("kind", encode t.spelling)]
 
 private instance : Encode Ty := ⟨typeJson⟩
