@@ -1,0 +1,551 @@
+{
+  "status": "passed",
+  "source_revision": "5f343b57f4e0ca3e6325883f3153e6ee9dda40aa",
+  "source_dirty": false,
+  "protocol": "surface/tests/editing/provider-snapshot/PUBLIC.md",
+  "commands": [
+    {
+      "label": "scalar-profile",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/scalar.vive",
+        "--entry",
+        "choose"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"entry\":\"choose\",\"revision\":\"b8725fd0b8ca62f31a788893170898be7b41df3c\",\"body\":\"{ return n; }\",\"core_admission\":\"not-run\",\"validation\":\"surface-check-passed\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "provider-inspect-interpreted",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"entry\":\"choose\",\"revision\":\"9eb26450f5bcd699ffa14d6846b66dcb9c62390a\",\"body\":\"{ return seed; }\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"1a5b6c7b4a0684b16669f659867aa7e0a84c8691\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "provider-inspect-compiled",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"entry\":\"choose\",\"revision\":\"9eb26450f5bcd699ffa14d6846b66dcb9c62390a\",\"body\":\"{ return seed; }\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"1a5b6c7b4a0684b16669f659867aa7e0a84c8691\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "source-only-token",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--expect",
+        "f1bfa1ff39479ae2397ea8ada12ea85c3624ac61",
+        "--body-file",
+        "$RUNS/body.txt"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"code\":\"E_STALE\",\"message\":\"Surface or Core source changed; inspect again\"}\n"
+    },
+    {
+      "label": "apply-one-body",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--expect",
+        "9eb26450f5bcd699ffa14d6846b66dcb9c62390a",
+        "--body-file",
+        "$RUNS/body.txt"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\":\"applied\",\"revision\":\"8ba48cb778114ad043934ea4c6425ca5986cf737\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"1a5b6c7b4a0684b16669f659867aa7e0a84c8691\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "fresh-after-application",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"entry\":\"choose\",\"revision\":\"8ba48cb778114ad043934ea4c6425ca5986cf737\",\"body\":\"{ return Seed(3); }\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"1a5b6c7b4a0684b16669f659867aa7e0a84c8691\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-passed\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "stale-retry",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--expect",
+        "9eb26450f5bcd699ffa14d6846b66dcb9c62390a",
+        "--body-file",
+        "$RUNS/body.txt"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"code\":\"E_STALE\",\"message\":\"Surface or Core source changed; inspect again\"}\n"
+    },
+    {
+      "label": "changed-provider.vive",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--expect",
+        "8ba48cb778114ad043934ea4c6425ca5986cf737",
+        "--body-file",
+        "$RUNS/body.txt"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"code\":\"E_STALE\",\"message\":\"Surface or Core source changed; inspect again\"}\n"
+    },
+    {
+      "label": "changed-unused.vive",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--expect",
+        "8ba48cb778114ad043934ea4c6425ca5986cf737",
+        "--body-file",
+        "$RUNS/body.txt"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"code\":\"E_STALE\",\"message\":\"Surface or Core source changed; inspect again\"}\n"
+    },
+    {
+      "label": "not-editable-acquire",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/client.vive",
+        "--entry",
+        "acquire",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--expect",
+        "8ba48cb778114ad043934ea4c6425ca5986cf737",
+        "--body-file",
+        "$RUNS/body.txt"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"code\":\"E_ENTRY\",\"message\":\"select a root Surface function with a brace-delimited body\"}\n"
+    },
+    {
+      "label": "not-editable-missing.choose",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/client.vive",
+        "--entry",
+        "missing.choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--expect",
+        "8ba48cb778114ad043934ea4c6425ca5986cf737",
+        "--body-file",
+        "$RUNS/body.txt"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"code\":\"E_ENTRY\",\"message\":\"select a root Surface function with a brace-delimited body\"}\n"
+    },
+    {
+      "label": "injection",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--expect",
+        "8ba48cb778114ad043934ea4c6425ca5986cf737",
+        "--body-file",
+        "$RUNS/body.txt"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"diagnostic\":{\"code\":\"S_SYNTAX\",\"message\":\"expected <eof>, found pub\",\"line\":1,\"column\":21}}\n"
+    },
+    {
+      "label": "leak",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--expect",
+        "8ba48cb778114ad043934ea4c6425ca5986cf737",
+        "--body-file",
+        "$RUNS/body.txt"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"diagnostic\":{\"code\":\"S_RESOURCE\",\"message\":\"ordinary return must consume the live owner\",\"line\":9,\"column\":109}}\n"
+    },
+    {
+      "label": "invalid-Core-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"diagnostic\":{\"code\":\"S_CORE_REJECTED\",\"source\":\"$RUNS/provider.vive\",\"phase\":\"core-declarations\",\"message\":\"stderr:\\n$RUNS/provider.vive:8: unknown slot 'missing'\"}}\n"
+    },
+    {
+      "label": "missing-provider",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/missing.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\":\"tool-error\",\"message\":\"[Errno 2] No such file or directory: '$RUNS/missing.vive'\"}\n"
+    },
+    {
+      "label": "failed-refresh",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$RUNS/fake-lake",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\":\"tool-error\",\"message\":\"Core declaration query dependency build failed:\\nstdout:\\ninjected failed refresh\"}\n"
+    },
+    {
+      "label": "missing-snapshot-envelope",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$RUNS/fake-lake",
+        "--core-query",
+        "interpreted"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\":\"tool-error\",\"message\":\"unsupported provider snapshot envelope\"}\n"
+    },
+    {
+      "label": "arguments-inspect",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--expect",
+        "old"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"code\":\"E_ARGUMENT\",\"message\":\"inspect does not accept edit arguments\"}\n"
+    },
+    {
+      "label": "arguments-apply",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"code\":\"E_ARGUMENT\",\"message\":\"apply requires --expect and --body-file\"}\n"
+    },
+    {
+      "label": "inspect-semantic-error",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "inspect",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"entry\":\"choose\",\"revision\":\"7ba5d95761bfd520890a2fc523ca4d680e4d943c\",\"body\":\"{ return missing; }\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"1a5b6c7b4a0684b16669f659867aa7e0a84c8691\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"validation\":\"surface-check-failed\",\"diagnostic\":{\"code\":\"S_NAME\",\"message\":\"unbound name missing\",\"line\":8,\"column\":36}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "repair-semantic-error",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/vive",
+        "edit",
+        "apply",
+        "$RUNS/client.vive",
+        "--entry",
+        "choose",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--expect",
+        "7ba5d95761bfd520890a2fc523ca4d680e4d943c",
+        "--body-file",
+        "$RUNS/body.txt"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\":\"applied\",\"revision\":\"8ba48cb778114ad043934ea4c6425ca5986cf737\",\"validation\":\"surface-check-passed\",\"profile\":\"scalar-0\",\"experiment\":\"provider-bound-edit-v1\",\"revision_scope\":\"surface-source-graph-and-core-provider-closure\",\"provider_revision\":\"1a5b6c7b4a0684b16669f659867aa7e0a84c8691\",\"core_admission\":\"not-run\",\"boundaries\":{\"public_editor\":\"unchanged\",\"source\":\"one root body only\",\"provider\":\"checked source declarations; no provider operation executed\",\"unbound\":\"compiler, foreign implementations, tests and intent\",\"publication\":\"single-file replace; noncooperating writers may race final checks\"},\"durability\":\"fsync-completed\"}\n",
+      "stderr": ""
+    }
+  ],
+  "cases": [
+    {
+      "id": "ordinary-scalar-profile-unchanged",
+      "status": "pass"
+    },
+    {
+      "id": "engine-replies-identical",
+      "status": "pass",
+      "interpreted_default": true
+    },
+    {
+      "id": "source-only-token-refused",
+      "status": "pass"
+    },
+    {
+      "id": "one-body-permissions-and-next-revision",
+      "status": "pass",
+      "native_admission": false
+    },
+    {
+      "id": "stale-retry-refused",
+      "status": "pass"
+    },
+    {
+      "id": "private-and-unused-source-stale",
+      "status": "pass",
+      "refusals": 2
+    },
+    {
+      "id": "bodyless-and-nonroot-selection-refused",
+      "status": "pass",
+      "refusals": 2
+    },
+    {
+      "id": "injection-and-owner-leak-refused",
+      "status": "pass",
+      "refusals": 2
+    },
+    {
+      "id": "Core-source-refusal-retains-category",
+      "status": "pass"
+    },
+    {
+      "id": "missing-provider-is-tool-failure",
+      "status": "pass"
+    },
+    {
+      "id": "failed-refresh-never-queries-or-falls-back",
+      "status": "pass"
+    },
+    {
+      "id": "old-interface-envelope-cannot-authorize",
+      "status": "pass"
+    },
+    {
+      "id": "invalid-edit-arguments-refused",
+      "status": "pass"
+    },
+    {
+      "id": "parseable-semantic-error-inspected-and-repaired",
+      "status": "pass"
+    }
+  ],
+  "public_admission": "awaiting-paired-note",
+  "limitations": [
+    "Finite command transport; independent runtime histories are separate.",
+    "No native admission, whole-agent token or noncooperating-writer guarantee."
+  ]
+}
