@@ -1,4 +1,6 @@
 import Vive.Values.IdentityMap.Plan
+import Vive.Values.LowWordPlan
+import Vive.Values.StoredWordPlan
 import Vive.Values.Native.Instructions
 
 namespace Vive.Values.Native.CountedMap
@@ -32,6 +34,23 @@ private def callAt? (proc : CheckedProc) (pc : Nat) : Option Call := do
   let .ret false ← proc.code[oversized]? | none
   return ⟨pc,op,sample,argument,success,refusal,oversized⟩
 
+/-- A straight-line modular calculation has no wide comparisons or per-element
+    effects. Its final word must fit the store for every incoming value. -/
+private def fitsLane (mapper : CheckedProc) (output : ByteLayout) : Bool := Id.run do
+  let mut bounds := StoredWord.entry mapper
+  for pc in [:mapper.code.size] do
+    match mapper.code[pc]! with
+    | .ret ok => return ok && StoredWord.argBound bounds (.reg 0) ≤ output.maxValue.toNat
+    | .step op next _ =>
+      if next != pc + 1 then return false
+      match op with
+      | .set .. => pure ()
+      | .bin fn .. => if !LowWord.modular fn then return false
+      | _ => return false
+      bounds := StoredWord.transfer bounds op true
+    | _ => return false
+  return false
+
 open Instructions
 
 /-- Keep the scalar CFG for unmatched shapes and ranges. Inside the counted
@@ -41,6 +60,8 @@ def render? (p : Checked) (e : Emitter) (plans : List (List Nat))
     Option (Nat × Statement) := do
   let spec ← e.proc.decl.byteMap
   guard (!spec.reverseInput && spec.capture == some .word)
+  let mapper ← p.findProc? spec.mapper
+  guard (fitsLane mapper spec.output)
   let args : List Ty := if spec.inPlace then [.mutbytes,.word,.word] else [.bytes,.mutbytes,.word,.word]
   guard (e.proc.decl.args.map (·.ty) == args)
   let (head,b) ← (List.range e.proc.code.size).findSome? fun pc =>
