@@ -15,7 +15,7 @@ def read(name):return json.loads((REPORTS/(name+'.json')).read_text())
 
 class TemporaryWordEvidence(unittest.TestCase):
     def test_scalar_receipts_replay_frozen_histories(self):
-        for name in ('baseline','candidate','consumed-ok','consumed-err','consumed-both','singletons'):
+        for name in ('baseline','candidate','postmerge-loops','consumed-ok','consumed-err','consumed-both','singletons'):
             with self.subTest(suite=name):e.validate_scalar(read(name))
 
     def test_experimental_resource_receipts_cannot_claim_normal_emission(self):

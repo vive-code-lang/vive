@@ -29,7 +29,10 @@ retain allocations, finalizations, event order and unchanged output sentinels.
 Core Fault stays distinct from a modeled Surface trap in Reference; the native
 boolean transport does not recover that distinction. Actual source/tool revisions
 remain in the [receipts](../../../docs/research/results/temporary-words/).
-The older normal-emitter loop baseline has another 50/150 observations.
+The older normal-emitter loop baseline has another 50/150 observations. After
+merging Core through `a94d52e6`, rebuilt `4bbdcf56` tools pass a fresh 50/150
+loop run and 40 resource Core rechecks with byte-identical C exports. This
+reconciliation does not relabel the earlier runtime receipts.
 
 Mutation controls remove snapshots, drops, input restoration and payload guards.
 Both strategies reject a missing drop on a repeated call and a missing restoration

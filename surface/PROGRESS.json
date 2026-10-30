@@ -1118,7 +1118,8 @@
       "owner_native": 300,
       "mutations": "Both strategies: two Core refusals, two admitted wrong-code detections, one equivalent guard-order boundary control",
       "unit_tests": 715,
-      "measurement": "Resource O2 text replace 4553\u21924505, keep 4569\u21924537; both ELF files remain 21680 B. Four scalar O2 text/file sizes unchanged. Remaining text gaps 112/128 B versus manual Core."
+      "measurement": "Resource O2 text replace 4553\u21924505, keep 4569\u21924537; both ELF files remain 21680 B. Four scalar O2 text/file sizes unchanged. Remaining text gaps 112/128 B versus manual Core.",
+      "postmerge": "Tools rebuilt at4bbdcf56 after Core structured-loop extraction:40 resource Core rechecks and identical C exports; fresh50 Reference/150 native scalar loop observations pass. Historical results retain their actual revisions."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
