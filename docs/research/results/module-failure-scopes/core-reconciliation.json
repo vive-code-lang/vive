@@ -1,0 +1,1879 @@
+{
+  "status": "passed",
+  "source_revision": "941e81a7402f40aef16502a198b37cf2921ea579",
+  "core_tools_built_from": "941e81a7402f40aef16502a198b37cf2921ea579",
+  "source_dirty": false,
+  "scope": "Fresh Core admission and byte-identical retained C after reviewed checker/stdlib changes. Historical native executions keep their original pins; this receiver does not execute them.",
+  "commands": [
+    {
+      "label": "qualification-original-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-second-finalizer-error-5-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-original-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/native/replace-inline-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-second-finalizer-error-5-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/native/replace-inline-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-0-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-0-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-0-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-0-0-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-0-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-0-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-0-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-0-1-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-1-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-1-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-1-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-1-0-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-1-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-1-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-1-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-1-1-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-1-0-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-1-0-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-1-0-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-1-0-0-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-2-0-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-2-0-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-2-0-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-2-0-0-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-2-1-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-2-1-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-2-1-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-2-1-1-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-0-0-1-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-0-0-1/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-0-0-1-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-0-0-1/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-1-0-1-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-1-0-1/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-1-0-1-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-1-0-1/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-0-0-2-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-0-0-2/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-0-0-2-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-0-0-2/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-0-1-0-bad-error-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-0-1-0-bad-error/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-0-1-0-bad-error-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-0-1-0-bad-error/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-1-1-0-bad-error-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-1-1-0-bad-error/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-0-1-1-0-bad-error-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-inline-0-1-1-0-bad-error/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-original-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/native/replace-shared-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-second-finalizer-error-5-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/native/replace-shared-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-0-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-0-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-0-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-0-0-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-0-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-0-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-0-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-0-1-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-1-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-1-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-1-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-1-0-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-1-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-1-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-1-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-1-1-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-1-0-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-1-0-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-1-0-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-1-0-0-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-2-0-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-2-0-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-2-0-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-2-0-0-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-2-1-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-2-1-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-2-1-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-2-1-1-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-0-0-1-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-0-0-1/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-0-0-1-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-0-0-1/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-1-0-1-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-1-0-1/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-1-0-1-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-1-0-1/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-0-0-2-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-0-0-2/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-0-0-2-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-0-0-2/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-0-1-0-bad-error-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-0-1-0-bad-error/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-0-1-0-bad-error-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-0-1-0-bad-error/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-1-1-0-bad-error-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-1-1-0-bad-error/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-0-1-1-0-bad-error-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-shared-0-1-1-0-bad-error/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-original-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/native/replace-core-original/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-second-finalizer-error-5-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/native/replace-core-second-finalizer-error-5/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-0-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-0-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-0-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-0-0-0/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-0-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-0-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-0-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-0-1-0/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-1-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-1-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-1-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-1-0-0/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-1-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-1-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-1-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-1-1-0/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-1-0-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-1-0-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-1-0-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-1-0-0-0/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-2-0-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-2-0-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-2-0-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-2-0-0-0/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-2-1-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-2-1-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-2-1-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-2-1-1-0/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-0-0-1-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-0-0-1/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-0-0-1-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-0-0-1/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-1-0-1-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-1-0-1/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-1-0-1-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-1-0-1/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-0-0-2-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-0-0-2/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-0-0-2-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-0-0-2/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-0-1-0-bad-error-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-0-1-0-bad-error/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-0-1-0-bad-error-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-0-1-0-bad-error/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-1-1-0-bad-error-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-1-1-0-bad-error/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-0-1-1-0-bad-error-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/replace-core-0-1-1-0-bad-error/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-original-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/native/keep-inline-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-second-finalizer-error-5-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/native/keep-inline-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-0-0-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-0-0-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-0-0-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-0-0-0-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-0-0-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-0-0-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-0-0-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-0-0-1-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-0-1-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-0-1-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-0-1-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-0-1-0-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-0-1-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-0-1-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-0-1-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-0-1-1-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-2-1-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-2-1-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-2-1-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-2-1-1-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-0-0-1-0-bad-error-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-0-0-1-0-bad-error/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-0-0-1-0-bad-error-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-0-0-1-0-bad-error/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-0-1-1-0-bad-error-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-0-1-1-0-bad-error/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-0-1-1-0-bad-error-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-inline-0-1-1-0-bad-error/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-original-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/native/keep-shared-original/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-second-finalizer-error-5-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/native/keep-shared-second-finalizer-error-5/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-0-0-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-0-0-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-0-0-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-0-0-0-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-0-0-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-0-0-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-0-0-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-0-0-1-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-0-1-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-0-1-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-0-1-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-0-1-0-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-0-1-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-0-1-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-0-1-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-0-1-1-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-2-1-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-2-1-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-2-1-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-2-1-1-0/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-0-0-1-0-bad-error-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-0-0-1-0-bad-error/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-0-0-1-0-bad-error-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-0-0-1-0-bad-error/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-0-1-1-0-bad-error-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-0-1-1-0-bad-error/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-0-1-1-0-bad-error-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-shared-0-1-1-0-bad-error/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-original-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/native/keep-core-original/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-second-finalizer-error-5-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/native/keep-core-second-finalizer-error-5/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-0-0-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-0-0-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-0-0-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-0-0-0-0/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-0-0-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-0-0-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-0-0-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-0-0-1-0/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-0-1-0-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-0-1-0-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-0-1-0-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-0-1-0-0/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-0-1-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-0-1-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-0-1-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-0-1-1-0/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-2-1-1-0-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-2-1-1-0/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-2-1-1-0-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-2-1-1-0/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-0-0-1-0-bad-error-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-0-0-1-0-bad-error/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-0-0-1-0-bad-error-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-0-0-1-0-bad-error/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-0-1-1-0-bad-error-provider-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-0-1-1-0-bad-error/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-0-1-1-0-bad-error-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$QUALIFICATION_RUNS/reference/keep-core-0-1-1-0-bad-error/manual.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFICATION_RUNS/native/replace-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$QUALIFICATION_RUNS/providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 29913,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-inline-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFICATION_RUNS/native/replace-inline-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$QUALIFICATION_RUNS/providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 30010,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFICATION_RUNS/native/replace-shared-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$QUALIFICATION_RUNS/providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 30224,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-shared-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFICATION_RUNS/native/replace-shared-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$QUALIFICATION_RUNS/providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 30321,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFICATION_RUNS/native/replace-core-original/manual.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$QUALIFICATION_RUNS/providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12625,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-replace-core-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFICATION_RUNS/native/replace-core-second-finalizer-error-5/manual.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$QUALIFICATION_RUNS/providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12722,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFICATION_RUNS/native/keep-inline-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$QUALIFICATION_RUNS/providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 29513,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-inline-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFICATION_RUNS/native/keep-inline-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$QUALIFICATION_RUNS/providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 29610,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFICATION_RUNS/native/keep-shared-original/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$QUALIFICATION_RUNS/providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 29824,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-shared-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFICATION_RUNS/native/keep-shared-second-finalizer-error-5/emitted.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$QUALIFICATION_RUNS/providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 29921,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-original-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFICATION_RUNS/native/keep-core-original/manual.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$QUALIFICATION_RUNS/providers/original/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12701,
+      "stderr": ""
+    },
+    {
+      "label": "qualification-keep-core-second-finalizer-error-5-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFICATION_RUNS/native/keep-core-second-finalizer-error-5/manual.vive",
+        "observe",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$QUALIFICATION_RUNS/providers/second-finalizer-error-5/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12798,
+      "stderr": ""
+    },
+    {
+      "label": "edits-replace-inline-native-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/replace-inline-native/before.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-replace-inline-native-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/replace-inline-native/after.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-replace-inline-reference-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/replace-inline-reference/before.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-replace-inline-reference-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/replace-inline-reference/after.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-replace-shared-native-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/replace-shared-native/before.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-replace-shared-native-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/replace-shared-native/after.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-replace-shared-reference-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/replace-shared-reference/before.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-replace-shared-reference-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/replace-shared-reference/after.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-keep-inline-native-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/keep-inline-native/before.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-keep-inline-native-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/keep-inline-native/after.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-keep-inline-reference-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/keep-inline-reference/before.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-keep-inline-reference-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/keep-inline-reference/after.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-keep-shared-native-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/keep-shared-native/before.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-keep-shared-native-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/keep-shared-native/after.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-keep-shared-reference-before-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/keep-shared-reference/before.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-keep-shared-reference-after-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$EDIT_RUNS/keep-shared-reference/after.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": ""
+    },
+    {
+      "label": "edits-replace-inline-native-after-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$EDIT_RUNS/replace-inline-native/after.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$EDIT_RUNS/replace-inline-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 30427,
+      "stderr": ""
+    },
+    {
+      "label": "edits-replace-shared-native-after-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$EDIT_RUNS/replace-shared-native/after.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$EDIT_RUNS/replace-shared-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 30704,
+      "stderr": ""
+    },
+    {
+      "label": "edits-keep-inline-native-after-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$EDIT_RUNS/keep-inline-native/after.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$EDIT_RUNS/keep-inline-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 30027,
+      "stderr": ""
+    },
+    {
+      "label": "edits-keep-shared-native-after-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$EDIT_RUNS/keep-shared-native/after.vive",
+        "surface_export",
+        "vive_observe",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/core/bench/resource/escaping-choice/handles.vive",
+        "--trust-foreign-module",
+        "$EDIT_RUNS/keep-shared-native/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 30304,
+      "stderr": ""
+    }
+  ],
+  "admissions": 144,
+  "exact_c": 16,
+  "prior": [
+    {
+      "kind": "qualification",
+      "source": "70cee17c1b98a5556c3dd24e11d88e973946de5f",
+      "core_tools": "70cee17c1b98a5556c3dd24e11d88e973946de5f"
+    },
+    {
+      "kind": "edits",
+      "source": "78b3d99316bd0252ef415e1d3ea58600b7c90d13",
+      "core_tools": "70cee17c1b98a5556c3dd24e11d88e973946de5f"
+    }
+  ]
+}

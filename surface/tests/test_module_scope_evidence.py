@@ -63,6 +63,17 @@ class ModuleScopeEvidence(unittest.TestCase):
         changed['commands']=[c for c in changed['commands'] if not c['label'].endswith('-normal-emit')]
         with self.assertRaises(KeyError):evidence.validate_controls(changed,normal=True)
 
+    def test_independent_peer_relay_keeps_source_and_physical_observations(self):
+        data=json.loads((ROOT/'docs/research/results/module-failure-scopes/peer-relay.json').read_text())
+        evidence.validate_peer(data)
+        for mutation in ('refusal','scope','history','sanitizer'):
+            changed=deepcopy(data)
+            if mutation=='refusal':changed['source_checks'].pop(0)
+            elif mutation=='scope':changed['source_checks'][-1]['scope']['public_admission']=False
+            elif mutation=='history':changed['observations']['gcc']=''
+            else:changed['commands'][5]['argv'].remove('-fsanitize=address,undefined')
+            with self.subTest(mutation=mutation),self.assertRaises(AssertionError):evidence.validate_peer(changed)
+
     def test_actual_root_edit_has_independent_before_and_after_behavior(self):
         data=json.loads((ROOT/'docs/research/results/module-failure-scopes/normal-edit-runtime.json').read_text())
         evidence.validate_edit_runtime(data)

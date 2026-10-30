@@ -2,6 +2,7 @@
 from copy import deepcopy
 import importlib
 import json
+from pathlib import Path
 import re
 
 from .check import HERE, ROOT, native, reference, scopes
@@ -193,3 +194,26 @@ def validate_edit_runtime(record):
         assert row['inspection']['revision']!=row['application']['revision']
     assert edits=={(p,s,k) for p in ('replace','keep') for s in ('inline','shared') for k in totals}
     for k in totals:assert totals[k]==record[k+'_observations']==case['execution_counts'][k]
+
+
+def validate_peer(record):
+    assert record['status']=='passed' and record['source_dirty'] is False
+    for key in ('source_revision','core_tools_built_from'):assert re.fullmatch('[0-9a-f]{40}',record[key])
+    checks=record['source_checks']
+    assert [r['case'] for r in checks]==['live-through-alias','conditional-live-through-alias','close-before-alias']
+    for row in checks[:2]:
+        assert row['diagnostic']['code']=='S_RESOURCE'
+        assert 'acquiring another owner' in row['diagnostic']['message']
+    assert checks[-1]['scope']['ordinary_custody_rechecked'] and checks[-1]['scope']['public_admission']
+    assert not checks[-1]['scope']['experimental']
+    commands=record['commands'];assert all(c['exit_code']==0 and not c['stderr'] for c in commands)
+    assert len(commands)==7
+    assert Path(commands[0]['argv'][0]).name=='declarations'
+    assert Path(commands[1]['argv'][0]).name=='vive' and commands[1]['argv'][1]=='check'
+    assert Path(commands[2]['argv'][0]).name=='nativeC' and commands[2]['stdout_bytes']>0
+    for index,compiler,required in [(3,'clang',['-O3','-flto','-fuse-ld=gold']),
+                                     (5,'gcc',['-fsanitize=address,undefined'])]:
+        assert all(flag in commands[index]['argv'] for flag in required)
+        actual=commands[index+1]['stdout']
+        assert actual==record['observations'][compiler]==(HERE/'peer-relay/observed'/(compiler+'-physical.log')).read_text()
+        assert len(actual.splitlines())==8
