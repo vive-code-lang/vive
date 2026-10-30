@@ -400,6 +400,11 @@ def check():
     grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
     for case in read_json(ROOT / development['operation_body_corpus'])['positive']:
         grammar.accepts(case['source'])
+    scope_runtime = importlib.import_module('surface.tests.resources.failure-scope.evidence')
+    scope_tools = importlib.import_module('surface.tests.resources.failure-scope.loader_evidence')
+    scope_tools.validate_normal(read_json(ROOT / manifest['surface_development_profile']['failure_scope_tools_evidence']))
+    for key in ('failure_scope_runtime_evidence', 'failure_scope_neighbors_evidence'):
+        scope_runtime.validate_normal(read_json(ROOT / manifest['surface_development_profile'][key]))
     unit = manifest['surface_development_profile']
     for key in ('private_unit_guide', 'private_unit_receiver', 'private_unit_peer_receiver'):
         assert (ROOT / unit[key]).is_file(), key

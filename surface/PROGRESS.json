@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "checked-failure-scope-qualification",
+  "phase": "normal-failure-scope-admission",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -45,7 +45,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "0b390b71d89507b954f26fabd3c015162931a733",
+  "reviewed_core_revision": "b69890b9c212fb784ec9e9aca221b25a079d8784",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Experimental ordinary opaque synchronous owners support explicit finalization and modeled Surface-trap cleanup. Core owning-host, richer typed storage, Rust-host views and traversal retain separate profiles; their Surface connectors remain pending. No general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
@@ -215,15 +215,15 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.68",
-    "contract_revision": 70,
+    "edition": "0.1-draft.70",
+    "contract_revision": 72,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage",
-    "reviewed_core_revision": "0b390b71d89507b954f26fabd3c015162931a733",
+    "reviewed_core_revision": "b69890b9c212fb784ec9e9aca221b25a079d8784",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "failure-scope-qualified-costs-recorded-normal-admission-open",
-    "summary": "Both layer plans include the Bend findings. Matching draft.66 merged source/tools at 534f9b25 pass 945 native/315 Reference scope cases, legacy 279/93 controls, and all 72 GCC/Clang plus 36 Reference independent holdouts. All 24 scope and three legacy C artifacts are byte-identical; 689 Surface tests and paired spec checks pass. Complete costs and admission review are retained. Normal syntax and the whole-agent gate remain open.",
+    "status": "normal-failure-scope-qualified",
+    "summary": "Normal standalone failure bindings are implemented and qualified at matching 2d304fab source/tools:108 public tool commands, original945/315 and neighbor651/217 native/Reference observations. Paired draft70/contract72, Core conformance and browser checks pass. Retain the b69890b9 review and 409 sources; no deployment or whole-agent cost win claimed.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -307,14 +307,13 @@
       "surface/tests/resources/failure-scope"
     ],
     "next": [
-      "Execute positive admission-neighbor bodies and qualify normal standalone loader/API/context behavior against the paired contracts",
-      "Coordinate paired spec/grammar/manifest updates and normal standalone loader/API/context qualification with Core; normal using remains closed until then",
-      "Extend fresh independent resource cases and translation obligations without weakening existing guards or custody",
-      "Measure matched closed-interface retrieval/edit tasks and investigate a bounded numeric-fact translation rule with independent overflow/provider/resource controls"
+      "Receive independent Core review of the ordinary switch and paired wording; preserve current bounded scope",
+      "Continue matched closed-interface retrieval/edit tasks; containment pilot passes but O2 native text is unchanged",
+      "Extend independent resource histories before widening imported, pending or asynchronous cleanup"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "dfebf86f5d324702ca8a5006b6cb354b432c756b",
+    "published_checkpoint": "7956a363",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1033,7 +1032,64 @@
       "core_work": "Jeff team: obligations, phase costs, retention attribution, refusal-preserving optimization, bounded native disposal and optional runtime trials",
       "surface_work": "Shahzad team: complete independent failure-scope cases, isolated checked implementation, full-flow qualification and complete authoring costs"
     },
-    "previous_admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md"
+    "previous_admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
+    "admission_neighbors": {
+      "status": "finite-runtime-qualified-normal-admission-closed",
+      "cases": "surface/tests/resources/failure-scope/admission-cases.json",
+      "source_cases": 6,
+      "positive_forms": 3,
+      "required_native_observations": 651,
+      "required_reference_observations": 217,
+      "public_admission": false,
+      "source_and_tools": "0e946b28bb2e58166687d4264ef6054cdbc8d23a",
+      "evidence": "docs/research/results/failure-scope-admission-neighbors.json",
+      "native_observations": 651,
+      "reference_observations": 217
+    },
+    "scope_loader": {
+      "status": "internal-qualified-normal-closed",
+      "source_and_tools": "74e942a65bf64375e8c227a65ac4d3f398541c9c",
+      "evidence": "docs/research/results/failure-scope-loader.json",
+      "positive_source_forms": 8,
+      "core_admissions": 16,
+      "source_refusals": 4,
+      "provider_snapshot_commands": 15,
+      "source_span_reparse": false,
+      "public_admission": false
+    },
+    "normal_failure_scope": {
+      "source_and_tools": "2d304fab8a7915f3b093618b7868e34a757e9795",
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
+    },
+    "conversion_guard_pilot": {
+      "status": "qualified-static-containment",
+      "oracle_freeze": "e1bb6ae1",
+      "baseline_source": "29b461a9",
+      "baseline_reference": 58,
+      "baseline_native": 174,
+      "guide": "surface/tests/conversions/README.md",
+      "next": "Investigate remaining native gap with matched contracts and continue independent retrieval/edit tasks; no whole-agent or deployment win",
+      "source_and_tools": "11389f23",
+      "reference_observations": 58,
+      "native_observations": 174,
+      "resource_original": "945 native /315 Reference",
+      "resource_neighbors": "651 native /217 Reference",
+      "core_bytes_before": 8616,
+      "core_bytes_after": 8254,
+      "c_bytes_before": 17956,
+      "c_bytes_after": 17114,
+      "optimized_text": "unchanged",
+      "evidence": "docs/research/results/conversion-guards"
+    },
+    "native_followup": {
+      "status": "inspection-only",
+      "source_and_tools": "11389f23",
+      "observation": "O2 replace entry symbol: Surface828 bytes versus manual660; whole fixture text gap160 includes layout effects. Surface entry retains four zero stores absent from the manual entry, plus different control flow. Causality and removable bytes are unproved.",
+      "next": "Study ordinary scalar temporary lifetimes and joining cleanup paths; freeze branch/loop/call-fault/provider-output controls before changing slot initialization. Do not remove resource/domain guards or edit Core without coordination."
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

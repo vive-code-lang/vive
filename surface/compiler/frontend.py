@@ -185,6 +185,7 @@ class Function:
     core_target: CoreTarget | None = None
     module_only: bool = False
     lexical: object | None = None
+    body_span: tuple[Token, Token] | None = None
 
 
 RESERVED = set('module import pub domain type record sum resource interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
@@ -361,6 +362,7 @@ class Parser:
                         fail('S_UNSUPPORTED', 'an explicit return contract is required', self.token)
                     self.take('->'); result = self.type_name()
                     core_target = None
+                    body_span = None
                     if self.accept('='):
                         target = self.name(); arguments = []
                         if self.accept('['):
@@ -372,11 +374,17 @@ class Parser:
                         core_target = CoreTarget(target, tuple(arguments))
                         body = None
                     else:
-                        body = None if self.accept(';') else self.block()
+                        if self.accept(';'):
+                            body = None
+                        else:
+                            opening = self.token
+                            body = self.block()
+                            body_span = (opening, self.tokens[self.pos-1])
                     obj = Function(name.text, name, public, params, result, body)
                     obj.modes = modes
                     obj.annotations = annotations
                     obj.core_target = core_target
+                    obj.body_span = body_span
                 target = functions
             if name.text in declared:
                 fail('S_DUPLICATE', f'duplicate declaration {name.text}', name)
@@ -1194,7 +1202,14 @@ class Emitter:
         elif node.kind == 'convert':
             value = self.expression(node.children[0], env)
             self.emit(f'set {result} {value}', token)
-            self.guard(result, node.type.root().name, token)
+            source_bounds = self.checked.domains.get(node.children[0].type.root().name)
+            target = node.type.root().name
+            low, high = self.checked.domains[target]
+            # The operand has already run, including its entry/provider,
+            # arithmetic and narrowing guards. Containment proves only this
+            # final conversion; it must never bypass evaluation of the operand.
+            if source_bounds is None or not (low <= source_bounds[0] and source_bounds[1] <= high):
+                self.guard(result, target, token)
         elif node.kind == 'not':
             value = self.expression(node.children[0], env)
             self.emit(f'xor {result} {value} 1', token)

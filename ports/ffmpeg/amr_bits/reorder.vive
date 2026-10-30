@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Lookup-table unpacking from FFmpeg libavcodec/amr.h.
+# Copyright (c) 2010 Marcelo Galvao Povoa.
+import ../../../core/std/byte_ranges.vive
+
+private proc map_entry in map:bytes at:word width:word big:word value?:word ok = value err =
+  eq width 1 -> byte word
+byte:
+  bytes.load value map at ?
+  return ok
+word:
+  eq big 0 -> little network
+little:
+  bytes.read value map at u16le ?
+  return ok
+network:
+  bytes.read value map at u16be ?
+  return ok
+end
+
+# The per-mode map stores a bit count, destination field offset and that
+# field's source-bit positions. Its zero bit count ends the map.
+proc amr_unpack in src:bytes map:bytes frame:mutbytes width:word big:word ok = err =
+  locals size:word at:word count:word field:word value:word position:word octet:word shift:word selected:word
+  bytes.len size frame
+  call byte_fill frame 0 size 0 ?
+  set at 0
+field:
+  call map_entry map at width big count ?
+  eq count 0 -> done offset
+offset:
+  add at at width
+  call map_entry map at width big field ?
+  add at at width
+  set value 0
+gather:
+  call map_entry map at width big position ?
+  add at at width
+  shr octet position 3
+  and shift position 7
+  bytes.load selected src octet ?
+  shr selected selected shift
+  and selected selected 1
+  shl value value 1
+  or value value selected
+  sub count count 1
+  drop position
+  eq count 0 -> store gather
+store:
+  and field field 0xfffffffffffffffe
+  and value value 0xffff
+  eq big 0 -> little network
+little:
+  bytes.write frame field u16le value ?
+  jump next
+network:
+  bytes.write frame field u16be value ?
+next:
+  drop count
+  drop field
+  jump field
+done:
+  return ok
+end

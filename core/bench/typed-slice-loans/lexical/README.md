@@ -32,3 +32,20 @@ The checked single-interval implementation at `58edecec` verifies the start and 
 A separately compiled control gives Rust a boxed slice and Clang++ a pointer and length. All three implementations move the two-word descriptors, use lengths one through four and consume each original allocation's last word after reversal. Across two link layouts the full-owner case took 44.37–44.55 µs in Vive, 26.89–27.01 µs in Rust and 44.58–44.68 µs in Clang++. All 240 paired samples passed across 30 cells. The controls used source `d6ffd0ed` and the single-check compiler `58edecec`. [Equal-width original-owner timings](results/child-reverse-descriptor-elapsed.tsv)
 
 The preserving source `be52343a` built 619 targets and audited 7,791 public declarations. The checked child wrapper passed 3,500 Rust/native histories with 14,000 original owning releases. Direct `buffer.reverse_range` passed 320 histories and 1,280 original releases. The reference probes observed 45 child results and 36 direct results. A live root loan refuses the direct operation in both the checker and native exporter.
+
+## Nested splits and rotation
+
+A live child can lend two smaller children with `split.call`. A cut counts from that child's start, including when it came from the right side of an earlier split. The callee regains its parent on return or refusal and can then continue to use it. A cut that fits the backing but exceeds the selected parent refuses before callback entry. A live shared view of the same backing prevents the nested mutable call. [Core rule and example](../../../spec/SPEC.md#two-mutable-children-of-one-buffer) · [Arithmetic proof](../../../Vive/Values/ExclusiveSliceBounds.lean)
+
+The receiver at `d7cd7edb` compared both outer halves, cuts at both endpoints, three nested levels and left/right rotation with Rust 1.88. It made 24,010 optimized and sanitized receiver calls across 4,802 distinct operation inputs and recorded 96,040 releases of original owning values. The Reference machine replayed 304 calls. In 476 distinct inputs an earlier edit survived a later refusal. The checker and native exporter both rejected forwarding one grandchild twice. The same outcomes passed with the integrated shared-view compiler. [Nested callers](nested_splits.vive) · [Rust oracle](swap_stock.rs) · [Checked replay](check_swap.py)
+
+A singleton child and its remainder can also exchange original owners with the caller. At `192cd81e`, 1,176 observations compared all four backing positions, both displaced or unconsumed replacements and the operation status. All 7,056 original releases matched. In 72 of 168 distinct inputs, the endpoint exchange succeeded before the remainder index refused. The Reference machine replayed 38 observations. [Checked endpoints](end_exchanges.vive) · [Rust endpoint and remainder loans](end_exchange_stock.rs) · [Physical owner checks](check_end_exchanges.py)
+
+The rotation counters cover the outer split and selected rotation of the right child, excluding construction, drain and output verification. The backing has 65,536 residents, and the selected suffix has 49,152. A word is 64 bits. The owning form holds one separate allocation per resident. The source compares an optimized checked provider with optimized Rust 1.88 on x86-64-v3. Each executable validated the complete result digest against an independently constructed rotation after stopping the counter. [Measured entry](rotation_cost.vive.in) · [Rust receiver](rotation_meter.rs) · [Counter driver](profile_rotation.py)
+
+| Rotate left by | Vive words | Rust words | Vive owners | Rust owners |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 23 | 44 | 24 | 34 |
+| 1 | 86,170 | 393,290 | 184,460 | 786,499 |
+| 24,576 | 86,130 | 33,873 | 184,439 | 67,673 |
+| 49,151 | 86,178 | 36,979 | 184,460 | 73,845 |

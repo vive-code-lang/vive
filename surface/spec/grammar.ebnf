@@ -44,8 +44,9 @@ constant = "const", IDENT, ":", type, "=", expression, ";" ;
 interface-decl = "interface", IDENT, [ parameters ], "{", { function }, "}" ;
 implementation = "impl", type, "for", type, "{", { function }, "}" ;
 block = "{", { statement }, "}" ;
-statement = binding | assignment | return | conditional | loop | iteration | match | scope
+statement = failure-binding | binding | assignment | return | conditional | loop | iteration | match | scope
           | "break", ";" | "continue", ";" | "unsafe", block | expression, ";" ;
+failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" ;
 binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
 assignment = place, "=", expression, ";" ;
 place = IDENT, { ".", IDENT | "[", expression, "]" } ;

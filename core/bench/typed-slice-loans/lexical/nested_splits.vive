@@ -1,0 +1,101 @@
+import ../../../std/slice_rotate.vive
+
+private proc reverse_parts<T> in left:mutslice<T> right:mutslice<T> ok = err =
+  slice.reverse left ?
+  slice.reverse right ?
+  return ok
+end
+
+private proc swap_after_reverse<T> in left:mutslice<T> right:mutslice<T> j:word status:word ok = err =
+  slice.reverse left ?
+  slice.swap right 0 j else refused
+  set status 0
+  return ok
+refused:
+  set status 3
+  return err
+end
+
+private proc split_right_again<T> in left:mutslice<T> right:mutslice<T> j:word status:word ok = err =
+  slice.reverse left ?
+  split.call reverse_parts<T> right j else refused
+  set status 0
+  return ok
+refused:
+  set status 4
+  return err
+end
+
+private proc keep_first<T> in first:mutslice<T> rest:mutslice<T> j:word status:word ok = err =
+  slice.reverse rest ?
+  slice.swap first 0 j else refused
+  set status 0
+  return ok
+refused:
+  set status 5
+  return err
+end
+
+private proc keep_last<T> in rest:mutslice<T> last:mutslice<T> j:word status:word ok = err =
+  call keep_first<T> last rest j status ?
+  return ok
+end
+
+private proc nested_parent<T> in child:mutslice<T> cut:word j:word action:word status:word ok = err =
+  locals n:word end:word
+  set status 2
+  eq action 0 -> parts partial
+parts:
+  split.call reverse_parts<T> child cut ?
+  jump done
+partial:
+  eq action 1 -> exchange depth
+exchange:
+  split.call swap_after_reverse<T> child cut j status ?
+  return ok
+depth:
+  eq action 2 -> deeper rotate
+deeper:
+  split.call split_right_again<T> child cut j status ?
+  return ok
+rotate:
+  eq action 3 -> rotate_left choose_right
+rotate_left:
+  call slice_rotate_left_mut<T> child cut ?
+  jump done
+choose_right:
+  eq action 4 -> rotate_right ends
+rotate_right:
+  call slice_rotate_right_mut<T> child cut ?
+  jump done
+ends:
+  eq action 5 -> first last
+first:
+  split.call keep_first<T> child 1 j status ?
+  return ok
+last:
+  slice.len n child
+  eq n 0 -> refused nonempty
+nonempty:
+  sub end n 1
+  split.call keep_last<T> child end j status ?
+  return ok
+done:
+  set status 0
+  return ok
+refused:
+  return err
+end
+
+proc nested_halves<T> in left:mutslice<T> right:mutslice<T> cut:word j:word mode:word status:word ok = err =
+  locals chosen:word action:word
+  and chosen mode 1
+  shr action mode 1
+  eq chosen 0 -> first last
+first:
+  call nested_parent<T> left cut j action status ?
+  return ok
+last:
+  call nested_parent<T> right cut j action status ?
+  return ok
+end

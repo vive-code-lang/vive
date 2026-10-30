@@ -1,0 +1,1087 @@
+{
+  "status": "passed",
+  "source_revision": "74e942a65bf64375e8c227a65ac4d3f398541c9c",
+  "core_tools_built_from": "74e942a65bf64375e8c227a65ac4d3f398541c9c",
+  "working_changes": [],
+  "scope": "Internal standalone loader/API/context qualification; emitted Core equals the isolated control. No normal syntax admission, new native execution or provider-behavior proof.",
+  "public_admission": false,
+  "commands": [
+    {
+      "label": "base-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "base-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"SocketPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/explicit-replacement/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"378f0f035b5bdf488ef79d769093586ebbc3d781\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": true, \"public_admission\": false}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"378f0f035b5bdf488ef79d769093586ebbc3d781\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"378f0f035b5bdf488ef79d769093586ebbc3d781\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}}, \"emitted\": {\"inline\": {\"core_lines\": 675, \"mappings\": 276}, \"shared\": {\"core_lines\": 675, \"mappings\": 276}}, \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-replacement/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-replacement/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-normal-closed",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/explicit-replacement/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_UNSUPPORTED\", \"message\": \"statement is outside scalar-0\", \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "explicit-preservation-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/explicit-preservation/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"e80988f307c0f042e3d0a55bde1e13ff48213e4c\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": true, \"public_admission\": false}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"e80988f307c0f042e3d0a55bde1e13ff48213e4c\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"e80988f307c0f042e3d0a55bde1e13ff48213e4c\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}}, \"emitted\": {\"inline\": {\"core_lines\": 665, \"mappings\": 266}, \"shared\": {\"core_lines\": 665, \"mappings\": 266}}, \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-preservation/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-preservation/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-normal-closed",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/explicit-preservation/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_UNSUPPORTED\", \"message\": \"statement is outside scalar-0\", \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "authored-temporary-name-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/authored-temporary-name/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"cd746fc9e8d33d628a31b857c50465417696a288\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  __vive_scope_0:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(__vive_scope_0));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": true, \"public_admission\": false}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"cd746fc9e8d33d628a31b857c50465417696a288\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  __vive_scope_0:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(__vive_scope_0));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"cd746fc9e8d33d628a31b857c50465417696a288\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  __vive_scope_0:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(__vive_scope_0));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}}, \"emitted\": {\"inline\": {\"core_lines\": 690, \"mappings\": 282}, \"shared\": {\"core_lines\": 690, \"mappings\": 282}}, \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/authored-temporary-name/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/authored-temporary-name/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-normal-closed",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/authored-temporary-name/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_UNSUPPORTED\", \"message\": \"statement is outside scalar-0\", \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "explicit-return-replace-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/explicit-return-replace/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"ccdb01c308b6398afeac53e65e191df8dfcb03d2\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": true, \"public_admission\": false}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"ccdb01c308b6398afeac53e65e191df8dfcb03d2\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"ccdb01c308b6398afeac53e65e191df8dfcb03d2\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}}, \"emitted\": {\"inline\": {\"core_lines\": 680, \"mappings\": 278}, \"shared\": {\"core_lines\": 680, \"mappings\": 278}}, \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-return-replace/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-return-replace/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-normal-closed",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/explicit-return-replace/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_UNSUPPORTED\", \"message\": \"statement is outside scalar-0\", \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "explicit-return-keep-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/explicit-return-keep/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"3219e61d3879a49a67b20813820794b3b03941c7\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": true, \"public_admission\": false}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"3219e61d3879a49a67b20813820794b3b03941c7\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"3219e61d3879a49a67b20813820794b3b03941c7\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}}, \"emitted\": {\"inline\": {\"core_lines\": 670, \"mappings\": 268}, \"shared\": {\"core_lines\": 670, \"mappings\": 268}}, \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-return-keep/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-return-keep/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-normal-closed",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/explicit-return-keep/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_UNSUPPORTED\", \"message\": \"statement is outside scalar-0\", \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "contextual-policy-identifiers-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/contextual-policy-identifiers/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"a2e2170355e8d323f5cfdb3b9cec88467ace78d5\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  keep:Done := 0;\\n  replace:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(keep)+Total(replace));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": true, \"public_admission\": false}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"a2e2170355e8d323f5cfdb3b9cec88467ace78d5\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  keep:Done := 0;\\n  replace:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(keep)+Total(replace));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"a2e2170355e8d323f5cfdb3b9cec88467ace78d5\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  keep:Done := 0;\\n  replace:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(keep)+Total(replace));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}}, \"emitted\": {\"inline\": {\"core_lines\": 705, \"mappings\": 288}, \"shared\": {\"core_lines\": 705, \"mappings\": 288}}, \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 135, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/contextual-policy-identifiers/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/contextual-policy-identifiers/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-normal-closed",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/contextual-policy-identifiers/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_UNSUPPORTED\", \"message\": \"statement is outside scalar-0\", \"line\": 17, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "scalar-shadow-replace-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/scalar-shadow-replace/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"519c374837bb77bd0d9f368a062d94e9fd02eb9b\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": true, \"public_admission\": false}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"519c374837bb77bd0d9f368a062d94e9fd02eb9b\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"519c374837bb77bd0d9f368a062d94e9fd02eb9b\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}}, \"emitted\": {\"inline\": {\"core_lines\": 685, \"mappings\": 280}, \"shared\": {\"core_lines\": 685, \"mappings\": 280}}, \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 129, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/scalar-shadow-replace/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/scalar-shadow-replace/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-normal-closed",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/scalar-shadow-replace/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_UNSUPPORTED\", \"message\": \"statement is outside scalar-0\", \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "scalar-shadow-keep-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/scalar-shadow-keep/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"d70d6da55536e14af1f61d0993ebf0a922988394\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": true, \"public_admission\": false}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"d70d6da55536e14af1f61d0993ebf0a922988394\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"d70d6da55536e14af1f61d0993ebf0a922988394\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": true, \"public_admission\": false}}, \"emitted\": {\"inline\": {\"core_lines\": 675, \"mappings\": 270}, \"shared\": {\"core_lines\": 675, \"mappings\": 270}}, \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 119, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/scalar-shadow-keep/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/scalar-shadow-keep/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-normal-closed",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/scalar-shadow-keep/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_UNSUPPORTED\", \"message\": \"statement is outside scalar-0\", \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "imported-marker-body",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/imported-marker-body/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "check"
+      ],
+      "exit_code": 2,
+      "stdout": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SCOPE\", \"message\": \"failure scopes require standalone private resource bindings\", \"line\": 15, \"column\": 3, \"source\": \"worker.vive\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "root-marker-with-import",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/root-marker-with-import/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "check"
+      ],
+      "exit_code": 2,
+      "stdout": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SCOPE\", \"message\": \"failure scopes require standalone private resource bindings\", \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "public-resource-marker",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/public-resource-marker/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "check"
+      ],
+      "exit_code": 2,
+      "stdout": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SCOPE\", \"message\": \"failure scopes require standalone private resource bindings\", \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "mixed-private-operation",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/mixed-private-operation/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "check"
+      ],
+      "exit_code": 2,
+      "stdout": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SCOPE\", \"message\": \"failure scopes cannot mix with private operation units\", \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "source-boundaries",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/boundaries/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "boundaries"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"boundaries-checked\", \"stale\": {\"code\": \"S_STALE\", \"message\": \"source changed during checking\", \"line\": 30, \"column\": 1, \"source\": \"client.vive\"}, \"override_api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"editor_refusal\": \"S_UNSUPPORTED\", \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/snapshot/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/snapshot/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"SocketPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-check",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "check"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-checked\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-api",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "api"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-context",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "context"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\": \"scalar-0\", \"revision\": \"378f0f035b5bdf488ef79d769093586ebbc3d781\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": true, \"public_admission\": false}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-inline",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "inline"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-emitted\", \"mappings\": [{\"core_line\": 97, \"line\": 14, \"column\": 9, \"source\": \"client.vive\"}, {\"core_line\": 98, \"line\": 14, \"column\": 9, \"source\": \"client.vive\"}, {\"core_line\": 99, \"line\": 14, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 100, \"line\": 14, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 101, \"line\": 14, \"column\": 23, \"source\": \"client.vive\"}, {\"core_line\": 102, \"line\": 14, \"column\": 23, \"source\": \"client.vive\"}, {\"core_line\": 103, \"line\": 14, \"column\": 32, \"source\": \"client.vive\"}, {\"core_line\": 104, \"line\": 14, \"column\": 32, \"source\": \"client.vive\"}, {\"core_line\": 105, \"line\": 14, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 106, \"line\": 14, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 107, \"line\": 15, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 108, \"line\": 15, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 109, \"line\": 15, \"column\": 40, \"source\": \"client.vive\"}, {\"core_line\": 110, \"line\": 15, \"column\": 40, \"source\": \"client.vive\"}, {\"core_line\": 111, \"line\": 15, \"column\": 42, \"source\": \"client.vive\"}, {\"core_line\": 112, \"line\": 15, \"column\": 42, \"source\": \"client.vive\"}, {\"core_line\": 113, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 114, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 116, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 117, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 118, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 119, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 120, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 121, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 123, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 124, \"line\": 16, \"column\": 39, \"source\": \"client.vive\"}, {\"core_line\": 125, \"line\": 16, \"column\": 39, \"source\": \"client.vive\"}, {\"core_line\": 126, \"line\": 16, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 127, \"line\": 16, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 128, \"line\": 16, \"column\": 43, \"source\": \"client.vive\"}, {\"core_line\": 129, \"line\": 16, \"column\": 43, \"source\": \"client.vive\"}, {\"core_line\": 130, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 131, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 133, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 134, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 135, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 136, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 137, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 138, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 139, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 141, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 142, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 143, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 144, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 145, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 147, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 148, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 149, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 150, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 151, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 153, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 157, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 158, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 159, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 162, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 163, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 164, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 165, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 167, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 168, \"line\": 17, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 176, \"line\": 17, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 177, \"line\": 17, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 179, \"line\": 17, \"column\": 24, \"source\": \"client.vive\"}, {\"core_line\": 187, \"line\": 17, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 190, \"line\": 17, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 192, \"line\": 18, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 193, \"line\": 18, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 194, \"line\": 19, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 202, \"line\": 19, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 204, \"line\": 19, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 205, \"line\": 19, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 210, \"line\": 20, \"column\": 23, \"source\": \"client.vive\"}, {\"core_line\": 211, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 212, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 213, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 215, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 216, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 217, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 218, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 220, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 221, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 222, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 223, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 225, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 227, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 228, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 229, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 230, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 232, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 233, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 234, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 235, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 236, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 238, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 239, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 240, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 241, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 242, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 244, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 248, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 249, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 250, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 253, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 254, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 255, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 257, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 258, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 259, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 260, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 261, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 263, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 264, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 265, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 266, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 267, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 269, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 273, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 274, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 275, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 278, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 279, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 280, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 281, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 283, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 284, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 285, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 286, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 288, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 289, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 290, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 291, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 292, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 294, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 295, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 296, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 297, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 298, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 300, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 302, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 303, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 304, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 305, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 307, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 308, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 309, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 310, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 311, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 313, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 314, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 315, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 316, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 317, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 319, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 323, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 324, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 325, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 328, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 329, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 330, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 331, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 333, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 334, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 335, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 336, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 338, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 339, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 340, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 341, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 342, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 344, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 345, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 346, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 347, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 348, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 350, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 352, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 353, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 354, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 356, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 357, \"line\": 22, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 358, \"line\": 22, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 359, \"line\": 23, \"column\": 15, \"source\": \"client.vive\"}, {\"core_line\": 360, \"line\": 23, \"column\": 15, \"source\": \"client.vive\"}, {\"core_line\": 361, \"line\": 23, \"column\": 15, \"source\": \"client.vive\"}, {\"core_line\": 362, \"line\": 23, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 363, \"line\": 23, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 364, \"line\": 23, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 368, \"line\": 25, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 376, \"line\": 25, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 378, \"line\": 25, \"column\": 27, \"source\": \"client.vive\"}, {\"core_line\": 379, \"line\": 25, \"column\": 27, \"source\": \"client.vive\"}, {\"core_line\": 380, \"line\": 25, \"column\": 18, \"source\": \"client.vive\"}, {\"core_line\": 381, \"line\": 25, \"column\": 18, \"source\": \"client.vive\"}, {\"core_line\": 386, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 387, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 388, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 390, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 391, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 392, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 393, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 394, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 396, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 397, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 398, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 399, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 400, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 402, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 404, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 405, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 406, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 407, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 409, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 410, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 411, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 412, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 413, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 415, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 416, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 417, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 418, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 419, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 421, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 425, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 426, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 427, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 430, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 431, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 432, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 433, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 435, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 436, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 437, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 438, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 440, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 441, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 442, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 443, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 444, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 446, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 447, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 448, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 449, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 450, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 452, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 454, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 455, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 456, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 458, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 459, \"line\": 27, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 460, \"line\": 27, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 461, \"line\": 28, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 462, \"line\": 28, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 463, \"line\": 28, \"column\": 24, \"source\": \"client.vive\"}, {\"core_line\": 464, \"line\": 28, \"column\": 24, \"source\": \"client.vive\"}, {\"core_line\": 465, \"line\": 28, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 466, \"line\": 28, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 467, \"line\": 28, \"column\": 28, \"source\": \"client.vive\"}, {\"core_line\": 468, \"line\": 28, \"column\": 28, \"source\": \"client.vive\"}, {\"core_line\": 469, \"line\": 28, \"column\": 28, \"source\": \"client.vive\"}, {\"core_line\": 470, \"line\": 28, \"column\": 10, \"source\": \"client.vive\"}, {\"core_line\": 471, \"line\": 28, \"column\": 10, \"source\": \"client.vive\"}, {\"core_line\": 472, \"line\": 28, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 474, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 475, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 476, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 478, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 479, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 481, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 482, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 484, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 485, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 486, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 488, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 489, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 491, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 492, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-shared",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "shared"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-emitted\", \"mappings\": [{\"core_line\": 97, \"line\": 14, \"column\": 9, \"source\": \"client.vive\"}, {\"core_line\": 98, \"line\": 14, \"column\": 9, \"source\": \"client.vive\"}, {\"core_line\": 99, \"line\": 14, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 100, \"line\": 14, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 101, \"line\": 14, \"column\": 23, \"source\": \"client.vive\"}, {\"core_line\": 102, \"line\": 14, \"column\": 23, \"source\": \"client.vive\"}, {\"core_line\": 103, \"line\": 14, \"column\": 32, \"source\": \"client.vive\"}, {\"core_line\": 104, \"line\": 14, \"column\": 32, \"source\": \"client.vive\"}, {\"core_line\": 105, \"line\": 14, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 106, \"line\": 14, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 107, \"line\": 15, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 108, \"line\": 15, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 109, \"line\": 15, \"column\": 40, \"source\": \"client.vive\"}, {\"core_line\": 110, \"line\": 15, \"column\": 40, \"source\": \"client.vive\"}, {\"core_line\": 111, \"line\": 15, \"column\": 42, \"source\": \"client.vive\"}, {\"core_line\": 112, \"line\": 15, \"column\": 42, \"source\": \"client.vive\"}, {\"core_line\": 113, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 114, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 116, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 117, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 118, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 119, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 120, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 121, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 123, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 124, \"line\": 16, \"column\": 39, \"source\": \"client.vive\"}, {\"core_line\": 125, \"line\": 16, \"column\": 39, \"source\": \"client.vive\"}, {\"core_line\": 126, \"line\": 16, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 127, \"line\": 16, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 128, \"line\": 16, \"column\": 43, \"source\": \"client.vive\"}, {\"core_line\": 129, \"line\": 16, \"column\": 43, \"source\": \"client.vive\"}, {\"core_line\": 130, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 131, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 133, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 134, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 135, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 136, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 137, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 138, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 139, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 141, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 142, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 143, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 144, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 145, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 147, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 148, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 149, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 150, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 151, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 153, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 157, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 158, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 159, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 162, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 163, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 164, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 165, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 167, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 168, \"line\": 17, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 176, \"line\": 17, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 177, \"line\": 17, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 179, \"line\": 17, \"column\": 24, \"source\": \"client.vive\"}, {\"core_line\": 187, \"line\": 17, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 190, \"line\": 17, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 192, \"line\": 18, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 193, \"line\": 18, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 194, \"line\": 19, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 202, \"line\": 19, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 204, \"line\": 19, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 205, \"line\": 19, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 210, \"line\": 20, \"column\": 23, \"source\": \"client.vive\"}, {\"core_line\": 211, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 212, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 213, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 215, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 216, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 217, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 218, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 220, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 221, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 222, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 223, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 225, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 227, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 228, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 229, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 230, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 232, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 233, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 234, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 235, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 236, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 238, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 239, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 240, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 241, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 242, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 244, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 248, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 249, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 250, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 253, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 254, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 255, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 257, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 258, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 259, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 260, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 261, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 263, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 264, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 265, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 266, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 267, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 269, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 273, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 274, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 275, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 278, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 279, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 280, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 281, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 283, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 284, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 285, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 286, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 288, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 289, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 290, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 291, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 292, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 294, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 295, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 296, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 297, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 298, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 300, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 302, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 303, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 304, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 305, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 307, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 308, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 309, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 310, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 311, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 313, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 314, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 315, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 316, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 317, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 319, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 323, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 324, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 325, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 328, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 329, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 330, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 331, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 333, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 334, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 335, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 336, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 338, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 339, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 340, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 341, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 342, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 344, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 345, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 346, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 347, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 348, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 350, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 352, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 353, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 354, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 356, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 357, \"line\": 22, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 358, \"line\": 22, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 359, \"line\": 23, \"column\": 15, \"source\": \"client.vive\"}, {\"core_line\": 360, \"line\": 23, \"column\": 15, \"source\": \"client.vive\"}, {\"core_line\": 361, \"line\": 23, \"column\": 15, \"source\": \"client.vive\"}, {\"core_line\": 362, \"line\": 23, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 363, \"line\": 23, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 364, \"line\": 23, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 368, \"line\": 25, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 376, \"line\": 25, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 378, \"line\": 25, \"column\": 27, \"source\": \"client.vive\"}, {\"core_line\": 379, \"line\": 25, \"column\": 27, \"source\": \"client.vive\"}, {\"core_line\": 380, \"line\": 25, \"column\": 18, \"source\": \"client.vive\"}, {\"core_line\": 381, \"line\": 25, \"column\": 18, \"source\": \"client.vive\"}, {\"core_line\": 386, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 387, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 388, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 390, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 391, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 392, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 393, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 394, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 396, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 397, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 398, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 399, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 400, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 402, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 404, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 405, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 406, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 407, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 409, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 410, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 411, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 412, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 413, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 415, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 416, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 417, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 418, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 419, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 421, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 425, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 426, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 427, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 430, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 431, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 432, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 433, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 435, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 436, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 437, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 438, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 440, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 441, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 442, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 443, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 444, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 446, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 447, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 448, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 449, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 450, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 452, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 454, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 455, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 456, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 458, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 459, \"line\": 27, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 460, \"line\": 27, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 461, \"line\": 28, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 462, \"line\": 28, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 463, \"line\": 28, \"column\": 24, \"source\": \"client.vive\"}, {\"core_line\": 464, \"line\": 28, \"column\": 24, \"source\": \"client.vive\"}, {\"core_line\": 465, \"line\": 28, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 466, \"line\": 28, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 467, \"line\": 28, \"column\": 28, \"source\": \"client.vive\"}, {\"core_line\": 468, \"line\": 28, \"column\": 28, \"source\": \"client.vive\"}, {\"core_line\": 469, \"line\": 28, \"column\": 28, \"source\": \"client.vive\"}, {\"core_line\": 470, \"line\": 28, \"column\": 10, \"source\": \"client.vive\"}, {\"core_line\": 471, \"line\": 28, \"column\": 10, \"source\": \"client.vive\"}, {\"core_line\": 472, \"line\": 28, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 474, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 475, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 476, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 478, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 479, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 481, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 482, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 484, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 485, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 486, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 488, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 489, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 491, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 492, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-retaining-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/snapshot/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-retaining-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/snapshot/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"SocketPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-retaining-check",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "check"
+      ],
+      "exit_code": 2,
+      "stdout": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"close_choice: owner occupancy does not match take\", \"line\": 12, \"column\": 1, \"source\": \"client.vive\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-retaining-api",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "api"
+      ],
+      "exit_code": 2,
+      "stdout": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"close_choice: owner occupancy does not match take\", \"line\": 12, \"column\": 1, \"source\": \"client.vive\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-retaining-context",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "context"
+      ],
+      "exit_code": 2,
+      "stdout": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"close_choice: owner occupancy does not match take\", \"line\": 12, \"column\": 1, \"source\": \"client.vive\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-retaining-inline",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "inline"
+      ],
+      "exit_code": 2,
+      "stdout": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"close_choice: owner occupancy does not match take\", \"line\": 12, \"column\": 1, \"source\": \"client.vive\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-retaining-shared",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "shared"
+      ],
+      "exit_code": 2,
+      "stdout": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"close_choice: owner occupancy does not match take\", \"line\": 12, \"column\": 1, \"source\": \"client.vive\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/snapshot/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/snapshot/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"SocketPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-check",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "check"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-checked\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-api",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "api"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-context",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "context"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\": \"scalar-0\", \"revision\": \"378f0f035b5bdf488ef79d769093586ebbc3d781\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": true, \"public_admission\": false}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-inline",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "inline"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-emitted\", \"mappings\": [{\"core_line\": 97, \"line\": 14, \"column\": 9, \"source\": \"client.vive\"}, {\"core_line\": 98, \"line\": 14, \"column\": 9, \"source\": \"client.vive\"}, {\"core_line\": 99, \"line\": 14, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 100, \"line\": 14, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 101, \"line\": 14, \"column\": 23, \"source\": \"client.vive\"}, {\"core_line\": 102, \"line\": 14, \"column\": 23, \"source\": \"client.vive\"}, {\"core_line\": 103, \"line\": 14, \"column\": 32, \"source\": \"client.vive\"}, {\"core_line\": 104, \"line\": 14, \"column\": 32, \"source\": \"client.vive\"}, {\"core_line\": 105, \"line\": 14, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 106, \"line\": 14, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 107, \"line\": 15, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 108, \"line\": 15, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 109, \"line\": 15, \"column\": 40, \"source\": \"client.vive\"}, {\"core_line\": 110, \"line\": 15, \"column\": 40, \"source\": \"client.vive\"}, {\"core_line\": 111, \"line\": 15, \"column\": 42, \"source\": \"client.vive\"}, {\"core_line\": 112, \"line\": 15, \"column\": 42, \"source\": \"client.vive\"}, {\"core_line\": 113, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 114, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 116, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 117, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 118, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 119, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 120, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 121, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 123, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 124, \"line\": 16, \"column\": 39, \"source\": \"client.vive\"}, {\"core_line\": 125, \"line\": 16, \"column\": 39, \"source\": \"client.vive\"}, {\"core_line\": 126, \"line\": 16, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 127, \"line\": 16, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 128, \"line\": 16, \"column\": 43, \"source\": \"client.vive\"}, {\"core_line\": 129, \"line\": 16, \"column\": 43, \"source\": \"client.vive\"}, {\"core_line\": 130, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 131, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 133, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 134, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 135, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 136, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 137, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 138, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 139, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 141, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 142, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 143, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 144, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 145, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 147, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 148, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 149, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 150, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 151, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 153, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 157, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 158, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 159, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 162, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 163, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 164, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 165, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 167, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 168, \"line\": 17, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 176, \"line\": 17, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 177, \"line\": 17, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 179, \"line\": 17, \"column\": 24, \"source\": \"client.vive\"}, {\"core_line\": 187, \"line\": 17, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 190, \"line\": 17, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 192, \"line\": 18, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 193, \"line\": 18, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 194, \"line\": 19, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 202, \"line\": 19, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 204, \"line\": 19, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 205, \"line\": 19, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 210, \"line\": 20, \"column\": 23, \"source\": \"client.vive\"}, {\"core_line\": 211, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 212, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 213, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 215, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 216, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 217, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 218, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 220, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 221, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 222, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 223, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 225, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 227, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 228, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 229, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 230, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 232, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 233, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 234, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 235, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 236, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 238, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 239, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 240, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 241, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 242, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 244, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 248, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 249, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 250, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 253, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 254, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 255, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 257, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 258, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 259, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 260, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 261, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 263, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 264, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 265, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 266, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 267, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 269, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 273, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 274, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 275, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 278, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 279, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 280, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 281, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 283, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 284, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 285, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 286, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 288, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 289, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 290, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 291, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 292, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 294, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 295, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 296, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 297, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 298, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 300, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 302, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 303, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 304, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 305, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 307, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 308, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 309, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 310, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 311, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 313, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 314, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 315, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 316, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 317, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 319, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 323, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 324, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 325, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 328, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 329, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 330, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 331, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 333, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 334, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 335, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 336, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 338, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 339, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 340, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 341, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 342, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 344, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 345, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 346, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 347, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 348, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 350, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 352, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 353, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 354, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 356, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 357, \"line\": 22, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 358, \"line\": 22, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 359, \"line\": 23, \"column\": 15, \"source\": \"client.vive\"}, {\"core_line\": 360, \"line\": 23, \"column\": 15, \"source\": \"client.vive\"}, {\"core_line\": 361, \"line\": 23, \"column\": 15, \"source\": \"client.vive\"}, {\"core_line\": 362, \"line\": 23, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 363, \"line\": 23, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 364, \"line\": 23, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 368, \"line\": 25, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 376, \"line\": 25, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 378, \"line\": 25, \"column\": 27, \"source\": \"client.vive\"}, {\"core_line\": 379, \"line\": 25, \"column\": 27, \"source\": \"client.vive\"}, {\"core_line\": 380, \"line\": 25, \"column\": 18, \"source\": \"client.vive\"}, {\"core_line\": 381, \"line\": 25, \"column\": 18, \"source\": \"client.vive\"}, {\"core_line\": 386, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 387, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 388, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 390, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 391, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 392, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 393, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 394, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 396, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 397, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 398, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 399, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 400, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 402, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 404, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 405, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 406, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 407, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 409, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 410, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 411, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 412, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 413, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 415, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 416, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 417, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 418, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 419, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 421, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 425, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 426, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 427, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 430, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 431, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 432, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 433, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 435, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 436, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 437, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 438, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 440, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 441, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 442, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 443, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 444, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 446, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 447, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 448, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 449, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 450, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 452, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 454, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 455, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 456, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 458, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 459, \"line\": 27, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 460, \"line\": 27, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 461, \"line\": 28, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 462, \"line\": 28, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 463, \"line\": 28, \"column\": 24, \"source\": \"client.vive\"}, {\"core_line\": 464, \"line\": 28, \"column\": 24, \"source\": \"client.vive\"}, {\"core_line\": 465, \"line\": 28, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 466, \"line\": 28, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 467, \"line\": 28, \"column\": 28, \"source\": \"client.vive\"}, {\"core_line\": 468, \"line\": 28, \"column\": 28, \"source\": \"client.vive\"}, {\"core_line\": 469, \"line\": 28, \"column\": 28, \"source\": \"client.vive\"}, {\"core_line\": 470, \"line\": 28, \"column\": 10, \"source\": \"client.vive\"}, {\"core_line\": 471, \"line\": 28, \"column\": 10, \"source\": \"client.vive\"}, {\"core_line\": 472, \"line\": 28, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 474, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 475, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 476, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 478, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 479, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 481, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 482, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 484, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 485, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 486, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 488, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 489, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 491, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 492, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-shared",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/snapshot/client.vive",
+        "--provider",
+        "$RUNS/snapshot/provider.vive",
+        "--interface",
+        "$RUNS/snapshot/provider.json",
+        "--action",
+        "shared"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-emitted\", \"mappings\": [{\"core_line\": 97, \"line\": 14, \"column\": 9, \"source\": \"client.vive\"}, {\"core_line\": 98, \"line\": 14, \"column\": 9, \"source\": \"client.vive\"}, {\"core_line\": 99, \"line\": 14, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 100, \"line\": 14, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 101, \"line\": 14, \"column\": 23, \"source\": \"client.vive\"}, {\"core_line\": 102, \"line\": 14, \"column\": 23, \"source\": \"client.vive\"}, {\"core_line\": 103, \"line\": 14, \"column\": 32, \"source\": \"client.vive\"}, {\"core_line\": 104, \"line\": 14, \"column\": 32, \"source\": \"client.vive\"}, {\"core_line\": 105, \"line\": 14, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 106, \"line\": 14, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 107, \"line\": 15, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 108, \"line\": 15, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 109, \"line\": 15, \"column\": 40, \"source\": \"client.vive\"}, {\"core_line\": 110, \"line\": 15, \"column\": 40, \"source\": \"client.vive\"}, {\"core_line\": 111, \"line\": 15, \"column\": 42, \"source\": \"client.vive\"}, {\"core_line\": 112, \"line\": 15, \"column\": 42, \"source\": \"client.vive\"}, {\"core_line\": 113, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 114, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 116, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 117, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 118, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 119, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 120, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 121, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 123, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 124, \"line\": 16, \"column\": 39, \"source\": \"client.vive\"}, {\"core_line\": 125, \"line\": 16, \"column\": 39, \"source\": \"client.vive\"}, {\"core_line\": 126, \"line\": 16, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 127, \"line\": 16, \"column\": 41, \"source\": \"client.vive\"}, {\"core_line\": 128, \"line\": 16, \"column\": 43, \"source\": \"client.vive\"}, {\"core_line\": 129, \"line\": 16, \"column\": 43, \"source\": \"client.vive\"}, {\"core_line\": 130, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 131, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 133, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 134, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 135, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 136, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 137, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 138, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 139, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 141, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 142, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 143, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 144, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 145, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 147, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 148, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 149, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 150, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 151, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 153, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 157, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 158, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 159, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 162, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 163, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 164, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 165, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 167, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 168, \"line\": 17, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 176, \"line\": 17, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 177, \"line\": 17, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 179, \"line\": 17, \"column\": 24, \"source\": \"client.vive\"}, {\"core_line\": 187, \"line\": 17, \"column\": 16, \"source\": \"client.vive\"}, {\"core_line\": 190, \"line\": 17, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 192, \"line\": 18, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 193, \"line\": 18, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 194, \"line\": 19, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 202, \"line\": 19, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 204, \"line\": 19, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 205, \"line\": 19, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 210, \"line\": 20, \"column\": 23, \"source\": \"client.vive\"}, {\"core_line\": 211, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 212, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 213, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 215, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 216, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 217, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 218, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 220, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 221, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 222, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 223, \"line\": 20, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 225, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 227, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 228, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 229, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 230, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 232, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 233, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 234, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 235, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 236, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 238, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 239, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 240, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 241, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 242, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 244, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 248, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 249, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 250, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 253, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 254, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 255, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 257, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 258, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 259, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 260, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 261, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 263, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 264, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 265, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 266, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 267, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 269, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 273, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 274, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 275, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 278, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 279, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 280, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 281, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 283, \"line\": 20, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 284, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 285, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 286, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 288, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 289, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 290, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 291, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 292, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 294, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 295, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 296, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 297, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 298, \"line\": 21, \"column\": 20, \"source\": \"client.vive\"}, {\"core_line\": 300, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 302, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 303, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 304, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 305, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 307, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 308, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 309, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 310, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 311, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 313, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 314, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 315, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 316, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 317, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 319, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 323, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 324, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 325, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 328, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 329, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 330, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 331, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 333, \"line\": 21, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 334, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 335, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 336, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 338, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 339, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 340, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 341, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 342, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 344, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 345, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 346, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 347, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 348, \"line\": 22, \"column\": 19, \"source\": \"client.vive\"}, {\"core_line\": 350, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 352, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 353, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 354, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 356, \"line\": 22, \"column\": 38, \"source\": \"client.vive\"}, {\"core_line\": 357, \"line\": 22, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 358, \"line\": 22, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 359, \"line\": 23, \"column\": 15, \"source\": \"client.vive\"}, {\"core_line\": 360, \"line\": 23, \"column\": 15, \"source\": \"client.vive\"}, {\"core_line\": 361, \"line\": 23, \"column\": 15, \"source\": \"client.vive\"}, {\"core_line\": 362, \"line\": 23, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 363, \"line\": 23, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 364, \"line\": 23, \"column\": 5, \"source\": \"client.vive\"}, {\"core_line\": 368, \"line\": 25, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 376, \"line\": 25, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 378, \"line\": 25, \"column\": 27, \"source\": \"client.vive\"}, {\"core_line\": 379, \"line\": 25, \"column\": 27, \"source\": \"client.vive\"}, {\"core_line\": 380, \"line\": 25, \"column\": 18, \"source\": \"client.vive\"}, {\"core_line\": 381, \"line\": 25, \"column\": 18, \"source\": \"client.vive\"}, {\"core_line\": 386, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 387, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 388, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 390, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 391, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 392, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 393, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 394, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 396, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 397, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 398, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 399, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 400, \"line\": 26, \"column\": 12, \"source\": \"client.vive\"}, {\"core_line\": 402, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 404, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 405, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 406, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 407, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 409, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 410, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 411, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 412, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 413, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 415, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 416, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 417, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 418, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 419, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 421, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 425, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 426, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 427, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 430, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 431, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 432, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 433, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 435, \"line\": 26, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 436, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 437, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 438, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 440, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 441, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 442, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 443, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 444, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 446, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 447, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 448, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 449, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 450, \"line\": 27, \"column\": 11, \"source\": \"client.vive\"}, {\"core_line\": 452, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 454, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 455, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 456, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 458, \"line\": 27, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 459, \"line\": 27, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 460, \"line\": 27, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 461, \"line\": 28, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 462, \"line\": 28, \"column\": 13, \"source\": \"client.vive\"}, {\"core_line\": 463, \"line\": 28, \"column\": 24, \"source\": \"client.vive\"}, {\"core_line\": 464, \"line\": 28, \"column\": 24, \"source\": \"client.vive\"}, {\"core_line\": 465, \"line\": 28, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 466, \"line\": 28, \"column\": 29, \"source\": \"client.vive\"}, {\"core_line\": 467, \"line\": 28, \"column\": 28, \"source\": \"client.vive\"}, {\"core_line\": 468, \"line\": 28, \"column\": 28, \"source\": \"client.vive\"}, {\"core_line\": 469, \"line\": 28, \"column\": 28, \"source\": \"client.vive\"}, {\"core_line\": 470, \"line\": 28, \"column\": 10, \"source\": \"client.vive\"}, {\"core_line\": 471, \"line\": 28, \"column\": 10, \"source\": \"client.vive\"}, {\"core_line\": 472, \"line\": 28, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 474, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 475, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 476, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 478, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 479, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 481, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 482, \"line\": 16, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 484, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 485, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 486, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 488, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 489, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 491, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}, {\"core_line\": 492, \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}]}\n",
+      "stderr": ""
+    }
+  ],
+  "positive": [
+    {
+      "id": "explicit-replacement",
+      "receipt": "explicit-replacement-loader"
+    },
+    {
+      "id": "explicit-preservation",
+      "receipt": "explicit-preservation-loader"
+    },
+    {
+      "id": "authored-temporary-name",
+      "receipt": "authored-temporary-name-loader"
+    },
+    {
+      "id": "explicit-return-replace",
+      "receipt": "explicit-return-replace-loader"
+    },
+    {
+      "id": "explicit-return-keep",
+      "receipt": "explicit-return-keep-loader"
+    },
+    {
+      "id": "contextual-policy-identifiers",
+      "receipt": "contextual-policy-identifiers-loader"
+    },
+    {
+      "id": "scalar-shadow-replace",
+      "receipt": "scalar-shadow-replace-loader"
+    },
+    {
+      "id": "scalar-shadow-keep",
+      "receipt": "scalar-shadow-keep-loader"
+    }
+  ],
+  "negative": [
+    {
+      "id": "imported-marker-body",
+      "receipt": "imported-marker-body"
+    },
+    {
+      "id": "root-marker-with-import",
+      "receipt": "root-marker-with-import"
+    },
+    {
+      "id": "public-resource-marker",
+      "receipt": "public-resource-marker"
+    },
+    {
+      "id": "mixed-private-operation",
+      "receipt": "mixed-private-operation"
+    }
+  ],
+  "snapshots": [
+    {
+      "state": "consuming",
+      "action": "check",
+      "receipt": "snapshot-consuming-check"
+    },
+    {
+      "state": "consuming",
+      "action": "api",
+      "receipt": "snapshot-consuming-api"
+    },
+    {
+      "state": "consuming",
+      "action": "context",
+      "receipt": "snapshot-consuming-context"
+    },
+    {
+      "state": "consuming",
+      "action": "inline",
+      "receipt": "snapshot-consuming-inline"
+    },
+    {
+      "state": "consuming",
+      "action": "shared",
+      "receipt": "snapshot-consuming-shared"
+    },
+    {
+      "state": "retaining",
+      "action": "check",
+      "receipt": "snapshot-retaining-check"
+    },
+    {
+      "state": "retaining",
+      "action": "api",
+      "receipt": "snapshot-retaining-api"
+    },
+    {
+      "state": "retaining",
+      "action": "context",
+      "receipt": "snapshot-retaining-context"
+    },
+    {
+      "state": "retaining",
+      "action": "inline",
+      "receipt": "snapshot-retaining-inline"
+    },
+    {
+      "state": "retaining",
+      "action": "shared",
+      "receipt": "snapshot-retaining-shared"
+    },
+    {
+      "state": "restored",
+      "action": "check",
+      "receipt": "snapshot-restored-check"
+    },
+    {
+      "state": "restored",
+      "action": "api",
+      "receipt": "snapshot-restored-api"
+    },
+    {
+      "state": "restored",
+      "action": "context",
+      "receipt": "snapshot-restored-context"
+    },
+    {
+      "state": "restored",
+      "action": "inline",
+      "receipt": "snapshot-restored-inline"
+    },
+    {
+      "state": "restored",
+      "action": "shared",
+      "receipt": "snapshot-restored-shared"
+    }
+  ],
+  "boundaries": {
+    "status": "boundaries-checked",
+    "stale": {
+      "code": "S_STALE",
+      "message": "source changed during checking",
+      "line": 30,
+      "column": 1,
+      "source": "client.vive"
+    },
+    "override_api": {
+      "profile": "scalar-0",
+      "module": "failure_scope_candidate",
+      "domains": {
+        "Arm": [
+          0,
+          1
+        ],
+        "Code": [
+          0,
+          4
+        ],
+        "Flow": [
+          0,
+          3
+        ],
+        "Total": [
+          0,
+          65790
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "a",
+              "Arm"
+            ],
+            [
+              "b",
+              "Arm"
+            ],
+            [
+              "x",
+              "Value"
+            ],
+            [
+              "y",
+              "Value"
+            ],
+            [
+              "flow",
+              "Flow"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Total",
+              "Code"
+            ]
+          }
+        }
+      },
+      "fingerprint": "af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90"
+    },
+    "editor_refusal": "S_UNSUPPORTED",
+    "source_unchanged": true
+  },
+  "positive_source_forms": 8,
+  "source_refusals": 4,
+  "core_emissions_admitted": 16,
+  "provider_snapshot_commands": 15,
+  "source_boundaries_checked": true
+}

@@ -9,6 +9,17 @@ def resident_rank(n, shape, tag):
     return (i,n-i,(i*11939+17)%23,1,min(i,n-i))[shape]
 
 
+def reference_fixture(src, out):
+    lines=[]
+    for line in src.read_text().splitlines():
+        if line.startswith('import '):line='import '+os.path.relpath(HERE/line[7:],out)
+        elif line.startswith('private foreign trusted nounwind proc phase '):line='private proc phase in point:word ok = err =\n  return ok\nend'
+        lines.append(line)
+    plain=out/'reference.vive'
+    plain.write_text('\n'.join(lines)+'\n')
+    return plain
+
+
 def qualify(issuer,out,stable=False):
     out.mkdir();src=HERE/'owners.vive';bind=issuer/'.lake/build/bin';cc=os.environ['CC'];rust=os.environ['RUSTC']
     version=run([rust,'--version']).strip();assert version.startswith('rustc 1.88.0 ')
@@ -97,12 +108,7 @@ def qualify(issuer,out,stable=False):
                 if n==33 and cut==n and half==0 and block in (0,n//2+1,n):
                     denied_refs.append((entry,*case,denied_at,1,h))
         assert stats['denied_two_run_sorts'] and stats['fallback_comparator_refusals']
-    lines=[]
-    for line in src.read_text().splitlines():
-        if line.startswith('import '):line='import '+os.path.relpath(HERE/line[7:],out)
-        elif line.startswith('private foreign trusted nounwind proc phase '):line='private proc phase in point:word ok = err =\n  return ok\nend'
-        lines.append(line)
-    plain=out/'reference.vive';plain.write_text('\n'.join(lines)+'\n');t=out/'reference.tsv';t.write_text(''.join(' '.join(map(str,row))+'\n' for row in refs));stats['reference']=run(['lean','--run',HERE/'Reference.lean',plain,t]).strip()
+    plain=reference_fixture(src,out);t=out/'reference.tsv';t.write_text(''.join(' '.join(map(str,row))+'\n' for row in refs));stats['reference']=run(['lean','--run',HERE/'Reference.lean',plain,t]).strip()
     if stable:
         tape=out/'reference-fallback.tsv'
         tape.write_text(''.join(' '.join(map(str,row))+'\n' for row in denied_refs))

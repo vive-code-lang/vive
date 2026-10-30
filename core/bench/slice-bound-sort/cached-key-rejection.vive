@@ -1,0 +1,43 @@
+import ../../std/slice_stable_by.vive
+
+private record Projection
+resource Ticket order rank:word receipt:owner
+private proc make_ticket in policy:ref<Projection> item:ref<word> key?:Ticket ok = key err =
+  locals rank:word receipt:owner
+  ref.word rank item
+  owner.from receipt rank ?
+  pack key rank receipt
+  return ok
+end
+bind cache_key<Projection,word,Ticket> make_ticket
+private proc operate in left:mutslice<word> right:mutslice<word> policy:ref<Projection> ok = err =
+  call slice_sort_by_cached_key<Projection,word,Ticket> left policy ?
+  return ok
+end
+proc run in n:word result?:word ok = result err =
+  locals data:buffer<word> policy:Projection loan:ref<Projection> item:word i:word
+  buffer.init data n ?
+  set i 0
+fill:
+  lt i n else ready
+  set item i
+  buffer.put data item else failed
+  add i i 1
+  jump fill
+ready:
+  pack policy
+  ref.local loan policy
+  split.call operate data n loan -> good bad
+good:
+  drop loan
+  drop policy
+  drop data
+  set result n
+  return ok
+bad:
+  drop loan
+  drop policy
+failed:
+  drop data
+  return err
+end

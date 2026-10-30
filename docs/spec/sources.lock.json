@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0b390b71d89507b954f26fabd3c015162931a733",
+  "reviewed_commit": "b69890b9c212fb784ec9e9aca221b25a079d8784",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -209,6 +209,9 @@
     },
     {
       "path": "core/std/stable_sort.vive"
+    },
+    {
+      "path": "core/std/slice_stable_by.vive"
     },
     {
       "path": "core/std/binary_heap.vive"
@@ -1012,6 +1015,9 @@
       "path": "core/Vive/Values/Native/Instructions.lean"
     },
     {
+      "path": "core/Vive/Values/Native/Operands.lean"
+    },
+    {
       "path": "core/Vive/Values/Native/WorkerEmission.lean"
     },
     {
@@ -1208,7 +1214,22 @@
     },
     {
       "path": "core/Vive/Values/ScalarInputs/Preservation.lean"
+    },
+    {
+      "path": "core/spec/examples/storage-nested-split.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-nested-live-view.vive"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/nested_alias.vive"
+    },
+    {
+      "path": "core/std/slice_rotate.vive"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/end_exchanges.vive"
     }
   ],
-  "review_reason": "Reviewed the literal relocation of eight key kinds, derived instances and both RefRelation cases into Keys.Kind. Core and Surface syntax, admission, custody and ABI are unchanged. Runtime validation and timing remain the original 16c0/0ecd observations."
+  "review_reason": "Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions."
 }

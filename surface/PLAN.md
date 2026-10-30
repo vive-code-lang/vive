@@ -20,10 +20,15 @@ the minimum 2x whole-agent gate; no new backend or mandatory runtime is selected
 | Next bounded proof step | Validate one lowering rule against its intended statement and both ownership exits | Translation evidence identifies its assumptions; proof-only changes preserve the selected native artifact; no proof runtime in deployment |
 | Later | Broader resources, richer layouts and optional pure fork/join trials | Independent RP-family and protocol tests; refusal/partial-effect/alias behavior preserved; full deployment, skew and fallback costs justify expansion |
 
-The first finite gate is now qualified: five isolated source forms pass 945
-native and 315 Reference observations, and the shared-join follow-up preserves
-the entire matrix. The normal loader remains closed. The
-[complete cost inventory](tests/resources/failure-scope/COSTS.md) gives about
+The normal standalone gate is now qualified in draft.70 / contract72 at
+`2d304fab`: 108 public tool commands, 945 native/315 Reference observations for
+the original histories and 651/217 for the additional source forms. Both public
+emission strategies and the separate provider snapshots pass. The
+[normal receipts](../docs/spec/results/failure-scopes/tools.json) preserve scope
+and source provenance. Imported markers, general async cleanup and resource-aware
+editing remain outside this connector.
+
+The [complete cost inventory](tests/resources/failure-scope/COSTS.md) gives about
 2.09–2.18x comment-free client compression, but only about 9–10% fewer tokens
 when all common fixture source is charged. Actual agent retrieval/edit cost and
 compiler phase timing remain unmeasured; the whole-agent minimum is open.

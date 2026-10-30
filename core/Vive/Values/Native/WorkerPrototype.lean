@@ -1,7 +1,6 @@
 import Vive.Values.Native.CSignatures
-import Vive.Values.Native.Instructions
+import Vive.Values.Native.Operands
 import Vive.Values.Native.Target
-import Vive.Values.Native.Emitter
 
 /-! C worker prototypes and the target-specific inlining conditions used in them. -/
 namespace Vive.Values.Native

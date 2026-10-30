@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AMR frame splitting from FFmpeg libavcodec/amr_parser.c.
+# Copyright (c) 2021 Paul B Mahol.
+import ../amr/frames.vive
+
+# Carry is zero before a new channel. Otherwise it is one plus the number
+# of bytes still needed, including the zero-byte carry at an exact boundary.
+private proc amr_frame_plan in src:bytes wide:word channels:word start:word saved:word complete:word missing:word next?:word channel?:word carry?:word duration?:word ok = next channel carry duration err =
+  locals n:word at:word width:word toc:word mode:word base:word quotient:word cursor:word remaining:word offset:word
+  bytes.len n src
+  set cursor start
+  set remaining saved
+  eq complete 0 -> split whole
+whole:
+  set offset n
+  jump done
+split:
+  set at 0
+  shl base wide 4
+scan:
+  lt cursor channels else frame
+  eq remaining 0 -> header resume
+resume:
+  sub width remaining 1
+  jump block
+header:
+  # The public parser supplies zero padding even for an empty input at EOF.
+  bytes.load toc src at else padding
+  jump mode
+padding:
+  set toc 0
+mode:
+  shr mode toc 3
+  and mode mode 15
+  add width base mode
+  call amr_frame_bytes width ?
+block:
+  add at at width
+  lt at n else partial
+  set remaining 0
+  add cursor cursor 1
+  jump scan
+partial:
+  sub remaining at n
+  add remaining remaining 1
+  set offset missing
+  jump done
+frame:
+  # A smaller channel layout can skip the loop while a fragment is pending.
+  select.eq offset remaining 0 at missing
+  eq cursor channels -> wrap layout_changed
+wrap:
+  set cursor 0
+  jump done
+layout_changed:
+  divmod quotient cursor cursor channels else wrap
+  jump done
+done:
+  set next offset
+  set channel cursor
+  set carry remaining
+  select.eq duration wide 0 160 320
+  return ok
+end
+
+private proc amr_running_rate in size:word total:word count:word sum?:word blocks?:word rate?:word ok = sum blocks rate err =
+  locals room:word bytes:word frames:word average:word remainder:word
+  sub room 0xffffffffffffffff size
+  lt total room else full
+  add bytes total size
+  add frames count 1
+  divmod average remainder bytes frames ?
+  mul rate average 400
+  set sum bytes
+  set blocks frames
+  return ok
+full:
+  return err
+end
+
+# The first three little-endian words return the offset, duration and bitrate.
+# The remaining four belong to Vive: channel, carry, accumulated bytes, frames.
+proc amr_packet in src:bytes wide:word channels:word complete:word missing:word rate:word state:mutbytes ok = err =
+  locals capacity:word cursor:word saved:word next:word channel:word carry:word duration:word total:word count:word sum:word blocks:word updated:word
+  bytes.len capacity state
+  le 56 capacity else short
+  bytes.read cursor state 24 u64le ?
+  bytes.read saved state 32 u64le ?
+  call amr_frame_plan src wide channels cursor saved complete missing next channel carry duration ?
+  eq complete 0 else write
+  eq next missing -> write update
+update:
+  bytes.read total state 40 u64le ?
+  bytes.read count state 48 u64le ?
+  call amr_running_rate next total count sum blocks updated -> changed write
+changed:
+  set rate updated
+  bytes.write state 40 u64le sum ?
+  bytes.write state 48 u64le blocks ?
+write:
+  bytes.write state 0 u64le next ?
+  bytes.write state 8 u64le duration ?
+  bytes.write state 16 u64le rate ?
+  bytes.write state 24 u64le channel ?
+  bytes.write state 32 u64le carry ?
+  return ok
+short:
+  return err
+end

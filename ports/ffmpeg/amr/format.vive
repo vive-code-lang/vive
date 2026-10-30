@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AMR storage format and raw-frame scoring from FFmpeg libavformat/amr.c.
+# Copyright (c) 2001 FFmpeg project.
+import ../../../core/std/ascii_prefix.vive
+import frames.vive
+
+proc amr_probe in src:bytes score?:word ok = score err =
+  locals matched:word
+  set matched 0
+  call ascii_prefix src 0 "#!AMR" 0 matched ?
+  mul score matched 100
+  return ok
+end
+
+private proc raw_probe in src:bytes wide:word score?:word ok = score err =
+  locals n:word pos:word at:word next:word toc:word flags:word mode:word limit:word base:word size:word current:word repeated:word room:word valid:word invalid:word scaled:word
+  bytes.len n src
+  add limit 9 wide
+  shl base wide 4
+  set pos 0
+  set valid 0
+  set invalid 0
+frame:
+  lt pos n else tally
+  bytes.load toc src pos ?
+  and flags toc 7
+  eq flags 4 else bad
+  shr mode toc 3
+  and mode mode 15
+  lt mode limit else bad
+  add size base mode
+  call amr_frame_bytes size ?
+  add next pos size
+  add at pos 1
+  # The first byte beyond the probe is zero in AVProbeData, and a valid TOC
+  # always has bit 2 set. A missing payload byte therefore differs from it.
+  bytes.load current src at else count
+  eq current toc else count
+  add at at 1
+  mul repeated toc 0x0101010101010101
+words:
+  sub room next at
+  le 8 room else tail
+  bytes.read current src at u64le else count
+  eq current repeated else count
+  add at at 8
+  jump words
+tail:
+  lt at next else advance
+  bytes.load current src at else count
+  eq current toc else count
+  add at at 1
+  jump tail
+count:
+  add valid valid 1
+advance:
+  set pos next
+  jump frame
+bad:
+  set valid 0
+  add invalid invalid 1
+  add pos pos 1
+  jump frame
+tally:
+  lt 100 valid else no
+  shr scaled valid 4
+  lt invalid scaled else no
+  set score 26
+  return ok
+no:
+  set score 0
+  return ok
+end
+
+proc amrnb_probe in src:bytes score?:word ok = score err =
+  call raw_probe src 0 score ?
+  return ok
+end
+
+proc amrwb_probe in src:bytes score?:word ok = score err =
+  call raw_probe src 1 score ?
+  return ok
+end
+
+proc amr_stream_info in kind:word wide?:word rate?:word tag?:word mono?:word ok = wide rate tag mono err =
+  and wide kind 1
+  select.eq rate wide 0 8000 16000
+  # The tag bytes in stream order are "samr" or "sawb".
+  select.eq tag wide 0 0x726d6173 0x62776173
+  select.lt mono kind 2 1 0
+  return ok
+end
+
+# AVIO supplies a zero-initialized 19-byte window and its actual read count.
+# Modes 0/1 are mono NB/WB, 2/3 carry the original channel bits.
+proc amr_header in src:bytes read:word kind?:word channels?:word back?:word valid?:word ok = kind channels back valid err =
+  locals matched:word used:word
+  set matched 0
+  call ascii_prefix src 0 "#!AMR\n" 0 matched ?
+  eq matched 1 -> nb check_wb
+check_wb:
+  call ascii_prefix src 0 "#!AMR-WB\n" 0 matched ?
+  eq matched 1 -> wb check_mc
+check_mc:
+  call ascii_prefix src 0 "#!AMR_MC1.0\n" 0 matched ?
+  eq matched 1 -> nb_multi check_wb_mc
+check_wb_mc:
+  call ascii_prefix src 0 "#!AMR-WB_MC1.0\n" 0 matched ?
+  eq matched 1 -> wb_multi unknown
+nb:
+  set kind 0
+  set used 6
+  jump mono
+wb:
+  set kind 1
+  set used 9
+mono:
+  set channels 1
+  set valid 1
+  jump rewind
+nb_multi:
+  bytes.read channels src 12 u32le else unknown
+  set kind 2
+  set used 16
+  jump count
+wb_multi:
+  bytes.read channels src 15 u32le else unknown
+  set kind 3
+  set used 19
+count:
+  set valid 0
+  eq channels 0 -> rewind positive
+positive:
+  select.lt valid channels 2147483648 1 0
+rewind:
+  set back 0
+  lt used read else done
+  sub back read used
+done:
+  return ok
+unknown:
+  return err
+end
+
+private proc write_magic in dst:mutbytes magic:bytes length?:word ok = length err =
+  locals limit:word n:word i:word byte:word
+  bytes.len limit dst
+  bytes.len n magic
+  le n limit else short
+  set i 0
+copy:
+  lt i n else done
+  bytes.load byte magic i ?
+  bytes.store dst i byte ?
+  add i i 1
+  jump copy
+done:
+  set length n
+  return ok
+short:
+  return err
+end
+
+proc amr_write_magic in kind:word dst:mutbytes length?:word ok = length err =
+  eq kind 0 -> nb check_wb
+check_wb:
+  eq kind 1 -> wb unknown
+nb:
+  call write_magic dst "#!AMR\n" length ?
+  return ok
+wb:
+  call write_magic dst "#!AMR-WB\n" length ?
+  return ok
+unknown:
+  return err
+end

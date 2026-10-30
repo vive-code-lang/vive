@@ -1,33 +1,57 @@
 {
   "schema_version": 1,
   "status": "Additional source admission review cases; separate from the original runtime corpus",
-  "runtime_qualified": false,
+  "runtime_qualified": true,
   "cases": [
     {
       "id": "contextual-policy-identifiers",
       "base": "explicit-replacement",
-      "edits": [["  using replace first", "  keep:Done := 0;\n  replace:Done := 0;\n  using replace first"], ["Total(left)*257+Total(right)", "Total(left)*257+Total(right)+Total(keep)+Total(replace)"]],
+      "edits": [
+        [
+          "  using replace first",
+          "  keep:Done := 0;\n  replace:Done := 0;\n  using replace first"
+        ],
+        [
+          "Total(left)*257+Total(right)",
+          "Total(left)*257+Total(right)+Total(keep)+Total(replace)"
+        ]
+      ],
       "isolated": "admit",
       "reason": "Policy words remain ordinary scalar identifiers outside the marker position"
     },
     {
       "id": "scalar-shadow-replace",
       "base": "explicit-return-replace",
-      "edits": [["Err(e) => { return Err(e); }", "Err(e) => { first:Code := e; return Err(first); }"]],
+      "edits": [
+        [
+          "Err(e) => { return Err(e); }",
+          "Err(e) => { first:Code := e; return Err(first); }"
+        ]
+      ],
       "isolated": "admit",
       "reason": "A scalar shadow does not change the outer owner's cleanup identity"
     },
     {
       "id": "scalar-shadow-keep",
       "base": "explicit-return-keep",
-      "edits": [["Err(e) => { return Err(e); }", "Err(e) => { first:Code := e; return Err(first); }"]],
+      "edits": [
+        [
+          "Err(e) => { return Err(e); }",
+          "Err(e) => { first:Code := e; return Err(first); }"
+        ]
+      ],
       "isolated": "admit",
       "reason": "Error preservation also uses the selected binding, not an owner spelling"
     },
     {
       "id": "third-owner",
       "base": "explicit-replacement",
-      "edits": [["using replace second := make_choice(b,y,4);", "using replace second := make_choice(b,y,4);\n  using replace third := make_choice(a,x,3);"]],
+      "edits": [
+        [
+          "using replace second := make_choice(b,y,4);",
+          "using replace second := make_choice(b,y,4);\n  using replace third := make_choice(a,x,3);"
+        ]
+      ],
       "isolated": "refuse",
       "code": "S_RESOURCE",
       "reason": "The experiment may not widen the two-live-owner budget"
@@ -35,7 +59,12 @@
     {
       "id": "unresolved-import",
       "base": "explicit-replacement",
-      "edits": [["module failure_scope_candidate;", "module failure_scope_candidate;\nimport missing as dep;"]],
+      "edits": [
+        [
+          "module failure_scope_candidate;",
+          "module failure_scope_candidate;\nimport missing as dep;"
+        ]
+      ],
       "isolated": "refuse",
       "code": "S_UNSUPPORTED",
       "reason": "The isolated parser cannot silently ignore or grant unresolved module imports"
@@ -43,10 +72,22 @@
     {
       "id": "pure-loop-before-markers",
       "base": "explicit-replacement",
-      "edits": [["  using replace first", "  while false { }\n  using replace first"]],
+      "edits": [
+        [
+          "  using replace first",
+          "  while false { }\n  using replace first"
+        ]
+      ],
       "isolated": "refuse",
       "code": "S_SCOPE",
       "reason": "The bounded marker profile excludes loops even before acquisition"
     }
-  ]
+  ],
+  "qualification": {
+    "source_and_tools": "0e946b28bb2e58166687d4264ef6054cdbc8d23a",
+    "evidence": "docs/research/results/failure-scope-admission-neighbors.json",
+    "native_observations": 651,
+    "reference_observations": 217,
+    "normal_admission": false
+  }
 }

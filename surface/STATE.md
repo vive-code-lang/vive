@@ -22,27 +22,38 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-The latest integrated Core is draft.66 / contract 68. Matching `534f9b25`
-source/tools pass 945 native and 315 scripted Reference scope observations,
-the legacy 279/93 control observations, and all 72 GCC/Clang plus 36 Reference
-independent holdouts. All 24 scope and three legacy emitted C artifacts remain
-byte-identical. All 689 Surface tests and paired static spec checks pass.
+Normal standalone failure bindings are implemented in draft.70 / contract72.
+Matching `2d304fab` source/tools pass 108 public command checks, the original
+945 native/315 Reference observations and the additional 651/217 observations.
+Both inline and shared emission use the ordinary CLI. Provider consuming →
+retaining → restored snapshots, authored contexts, stale source and imported
+marker refusals are checked. Core conformance and 16 reader theme/viewport cases
+pass. The Core review pin remains `b69890b9` with all 409 entries unchanged.
 
-The isolated `keep`/`replace` experiment and shared cleanup joins are qualified
-for those finite histories. Normal source admission remains closed. The complete
-cost inventory records about 2.09–2.18x comment-free main-client compression,
-while charging shared fixture source leaves ratios around 0.90. Whole-agent
-cost, compiler timing and general resource guarantees remain open.
+[Normal receipts](../docs/spec/results/failure-scopes/tools.json),
+[original histories](../docs/spec/results/failure-scopes/original.json) and
+[additional histories](../docs/spec/results/failure-scopes/neighbors.json) retain
+the actual source revision. Historical isolated/internal records remain distinct.
+Next receive the independent normal-switch review, then continue closed-interface
+retrieval/edit and bounded numeric-fact pilots without discarding provider guards.
 
-Next execute the positive admission-neighbor bodies, then coordinate the paired
-standalone loader/API/context admission with Core. Continue matched closed
-retrieval/edit measurements and the bounded numeric-fact pilot; never remove
-provider guards or change frozen expectations to improve a ratio.
+Main-client source compression is about 2.09–2.18x; charging shared fixture source
+leaves ratios around 0.90. Whole-agent cost, compiler timing and complete
+deployment improvements remain open. General resource and async scope handling
+remain outside this bounded synchronous connector.
 
 - [Qualified experiment and receipts](tests/resources/failure-scope/README.md)
 - [Complete cost inventory](tests/resources/failure-scope/COSTS.md)
 - [Admission review](tests/resources/failure-scope/ADMISSION.md)
 - [Independent holdouts](tests/resources/failure-scope/peer-holdouts/README.md)
+
+The next conversion pilot is also qualified at `11389f23`: 58 Reference/174
+native scalar observations and both complete resource matrices pass. Static
+interval containment removes only redundant conversion guards after evaluation.
+Across 18 scalar exports, Core output falls 4.2% and C output 4.7%; O2 text is
+unchanged. The resource fixtures retain their 160-byte text gap. Evidence is in
+`docs/research/results/conversion-guards/`; the minimum whole-agent gate remains
+open. Continue the independent review and matched retrieval/edit work.
 
 ## Checkpoint lineage
 
