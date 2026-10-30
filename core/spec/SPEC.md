@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 75.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2eb1fb19f76f2a6e87c1f2b6c3b090a652d640b6`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 75.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0f5384d2cd80a4e7c57c6c27b0e2d9610ac61e5e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -2004,4 +2004,19 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/spec/examples/shared-heap-resident.vive](examples/shared-heap-resident.vive) |
 | [core/Vive/Values/Native/RustBindings.lean](../Vive/Values/Native/RustBindings.lean) |
 | [core/bench/host-results/host.rs](../bench/host-results/host.rs) |
+| [core/bench/linked-list/clear.vive](../bench/linked-list/clear.vive) |
+| [core/bench/linked-list/clear.rs](../bench/linked-list/clear.rs) |
+| [core/bench/linked-list/clear-mandatory.vive](../bench/linked-list/clear-mandatory.vive) |
+| [core/bench/linked-list/check_clear.py](../bench/linked-list/check_clear.py) |
+| [core/bench/linked-list/clear_cost.vive](../bench/linked-list/clear_cost.vive) |
+| [core/bench/linked-list/clear_cost.rs](../bench/linked-list/clear_cost.rs) |
+| [core/bench/linked-list/profile_clear.py](../bench/linked-list/profile_clear.py) |
+| [core/bench/linked-list/payload.vive](../bench/linked-list/payload.vive) |
+| [core/bench/hash-storage/words.vive.in](../bench/hash-storage/words.vive.in) |
+| [core/bench/hash-storage/client.py](../bench/hash-storage/client.py) |
+| [core/bench/hash-storage/stock.rs](../bench/hash-storage/stock.rs) |
+| [core/bench/hash-storage/check.py](../bench/hash-storage/check.py) |
+| [core/bench/hash-storage/audit.c](../bench/hash-storage/audit.c) |
+| [core/bench/owned-vector/owner_trace.h](../bench/owned-vector/owner_trace.h) |
+| [core/bench/utf8-owned-bytes/meter.c](../bench/utf8-owned-bytes/meter.c) |
 <!-- sources:end -->

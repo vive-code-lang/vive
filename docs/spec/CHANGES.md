@@ -1514,3 +1514,5 @@ Interface review at `2eb1fb19f76f2a6e87c1f2b6c3b090a652d640b6`: Review generated
 Interface review at `c06dab8d7e936c5d078ffc2809f238d3ae334471`: Review original list clear and reuse, shared list and hash emptiness, and mandatory disposal refusal.
 
 Interface review at `a019ff0c5f6b31972bff684673b830bf8b37ea68`: Review list clearing and shared emptiness with the published line, heap and Surface records.
+
+Interface review at `0f5384d2cd80a4e7c57c6c27b0e2d9610ac61e5e`: Review ordered list disposal and shared collection emptiness on public VC-013 revision 75.
