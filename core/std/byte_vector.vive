@@ -336,6 +336,8 @@ keep:
   shr old old shift
   shl old old shift
   or value value old
+  buffer.exchange data slot value ?
+  return ok
 store:
   call store_word data slot value ?
   return ok
