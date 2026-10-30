@@ -41,6 +41,19 @@ def validate_normal(data):
     _validate(data, profile, normal=True)
 
 
+def archive_temporary(report):
+    return _archive(report, 'failure-scope-temporary-words-v1', validate_temporary)
+
+
+def validate_temporary(data):
+    assert data['format'] == 'failure-scope-temporary-words-v1'
+    assert data['qualification_route'] == 'temporary-words-v1'
+    assert data['experimental_emission'] is True
+    profile = data.get('source_suite', 'original')
+    assert profile in ('original', 'admission-neighbors')
+    _validate(data, profile, normal=True, temporary=True)
+
+
 def _archive(report, format_name, validator):
     data = deepcopy(report)
     data['format'] = format_name
@@ -80,13 +93,17 @@ def validate_admission(data):
     _validate(data, 'admission-neighbors')
 
 
-def _validate(data, profile, normal=False):
+def _validate(data, profile, normal=False, temporary=False):
     contract = profile_contract(profile)
     assert data['status'] == 'passed' and data['working_changes'] == []
     assert data['source_revision'] == data['core_tools_built_from']
     assert re.fullmatch('[0-9a-f]{40}', data['source_revision'])
     assert data['public_admission'] is normal
-    assert data['scope'] == ('Normal CLI qualification against frozen policy histories; finite evidence only.' if normal else contract['scope'])
+    scope = ('Experimental temporary-word emitter with normal source admission; unchanged independent resource histories; no default-emitter or deployment claim.'
+             if temporary else 'Normal CLI qualification against frozen policy histories; finite evidence only.' if normal else contract['scope'])
+    assert data['scope'] == scope
+    if not temporary:
+        assert not data.get('experimental_emission', False)
     assert data['oracle_freezes'] == dict(original='5372a473', keep='cdf7bb2c', malformed='ca73fe1b')
     assert data['native_observations'] == contract['native'] and data['reference_observations'] == contract['reference']
     assert data['admitted_source_forms'] == contract['admitted'] and data['normal_source_refusals'] == (contract['refused'] if normal else contract['normal'])
@@ -200,7 +217,12 @@ def _validate(data, profile, normal=False):
             assert actual == [reference.expected_reference(case) for case in cases]
         if strategy != 'core':
             emit = commands[prefix + '-emit']
-            if normal:
+            if temporary:
+                assert emit['argv'][1:3]==['$VIVE_ROOT/surface/tests/temporary-words/emit.py','$RUNS/clients/'+subject+'.vive']
+                result=json.loads(emit['stdout'])
+                assert result['status']=='experimental-emission' and result['temporary_outputs'] is True
+                assert result['source_admission']=='normal' and result['calls']==strategy and result['entry']=='run'
+            elif normal:
                 assert emit['argv'][:3]==['$VIVE_ROOT/surface/vive','emit-core-export','$RUNS/clients/'+subject+'.vive']
                 assert emit['argv'][emit['argv'].index('--core-query')+1]=='compiled'
                 assert emit['stdout']==''
