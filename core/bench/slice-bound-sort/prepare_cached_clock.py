@@ -46,7 +46,7 @@ def prepare(issued,out):
             addresses.add(symbol.split()[0]);subjects[key]=str(exe)
             bindings[key]=dict(link=list(map(str,link)),entry=symbol)
             for index,(label,*fields) in enumerate(CASES):
-                answer=list(map(int,run([exe,*map(str,fields),1]).split()))
+                answer=list(map(int,run([exe,*map(str,fields),"1"]).split()))
                 assert answer[1]>0 and golds.setdefault(str(index),answer[0])==answer[0]
                 controls[key+'/'+label]=answer
         assert len(addresses)==2,addresses
