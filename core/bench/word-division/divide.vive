@@ -48,3 +48,12 @@ emit_b:
 refused:
   return err
 end
+
+# AMR’s base-five fields keep the first output live across the second division.
+proc split_digits in a:word result?:word ok = result err =
+  locals rest:word digit:word
+  divmod result rest a 25 ?
+  divmod digit rest rest 5 ?
+  add result result digit
+  return ok
+end

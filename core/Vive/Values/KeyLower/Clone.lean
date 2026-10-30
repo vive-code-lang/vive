@@ -39,7 +39,8 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
       | .fault => pure ([["fault"]], none)
       | .jump target => pure ([["jump", blockName target]], none)
       | .step op yes no => do
-        let targets := ["->", blockName yes, blockName no]
+        -- An explicit source edge still needs a label after unreachable blocks are dropped.
+        let targets := ["->", blockName yes, blockName (if op.canTakeFailure then no else yes)]
         match op with
         | .call name types args windows =>
           let target ← p.selectMethod (ProcInstance.ofCall name types bindings)

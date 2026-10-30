@@ -126,10 +126,11 @@ def Op.mayFail : Op → Bool
   | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .srotate .. | .equal .. | .call .. => true
   | _ => false
 
-/-- A reflexive key comparison lowers directly to its success edge. The
-    operand must still be live when the source instruction is checked. -/
+/-- Failure is unreachable for a reflexive key comparison or division by a
+    nonzero literal. Checking still requires the source operands to be live. -/
 def Op.canTakeFailure (op : Op) : Bool := match op with
   | .equal a b => a != b
+  | .divmod _ _ _ (.lit divisor) => divisor == 0
   | _ => op.mayFail
 
 inductive Instr where
