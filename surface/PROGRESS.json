@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "admission-neighbor-runtime-receiver-ready",
-    "summary": "Synced public a2a2968b/draft.68. A separate receiver now exercises the six frozen admission neighbors, including all three positive bodies through both strategies and independent manual Core controls. Required 651 native/217 Reference matrix is pending. Original corpus/receipts and normal admission remain unchanged.",
+    "status": "admission-neighbors-qualified-loader-path-next",
+    "summary": "The three frozen positive neighbors and independent controls pass 651 native/217 Reference observations at matching 0e946b28 tools. All six source cases also pass their closed-normal/isolated admission gates. Original 945/315 receiver repeats unchanged on draft.68. Next qualify an internal standalone loader/API/context path, preserving imported-marker refusal, staleness, scopes and existing limits.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -1035,13 +1035,17 @@
     },
     "previous_admission_proposal": "surface/tests/operations/settlement/nested/source/integration/ADMISSION.md",
     "admission_neighbors": {
-      "status": "receiver-ready-runtime-pending",
+      "status": "finite-runtime-qualified-normal-admission-closed",
       "cases": "surface/tests/resources/failure-scope/admission-cases.json",
       "source_cases": 6,
       "positive_forms": 3,
       "required_native_observations": 651,
       "required_reference_observations": 217,
-      "public_admission": false
+      "public_admission": false,
+      "source_and_tools": "0e946b28bb2e58166687d4264ef6054cdbc8d23a",
+      "evidence": "docs/research/results/failure-scope-admission-neighbors.json",
+      "native_observations": 651,
+      "reference_observations": 217
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

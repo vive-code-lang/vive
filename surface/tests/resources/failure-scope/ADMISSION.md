@@ -78,17 +78,17 @@ fields agree with their literal expectations. This does not establish arbitrary
 provider equivalence, native fault recovery, general resource protocols or
 whole-agent savings. The shared-join follow-up must repeat that exact matrix.
 
-The separate [six source neighbors](admission-cases.json) now pass unit checks:
-ordinary identifiers named `keep`/`replace`, scalar shadowing under both policies,
-third-owner refusal, unresolved-import refusal and a pure loop before acquisition.
-They have not been added to the native/Reference matrix. Before normal admission,
-execute the positive bodies and test marker-bearing imported-body refusal and
-unchanged unmarked behavior through the intended loader.
-The test receiver now provides a separate `--source-suite admission-neighbors`
-route for the three positive bodies and three source refusals. Its required
-matrix is 651 native and 217 scripted Reference observations, including the
-unchanged manual controls and malformed-error cases. Execution is pending;
-the original 945/315 corpus, evidence format and expectations remain intact.
+The separate [six source neighbors](admission-cases.json) now pass actual source
+checks, and all three positive bodies pass 651 native/217 scripted Reference
+observations at matching `0e946b28` tools through both lowerings and independent
+manual controls. This covers policy identifiers and scalar shadowing under both
+policies, with the unchanged literal histories and malformed provider errors.
+The original 945/315 receiver also repeats unchanged on that pin. The new
+[evidence format](../../../../docs/research/results/failure-scope-admission-neighbors.json)
+remains separate from the original closed-loader evidence.
+
+Before normal admission, test marker-bearing imported-body refusal and unchanged
+unmarked behavior through the intended loader.
 Run normal `check`, API/context and both callable lowerings against the intended
 profile, including stale edits and exact foreign grants. Do not promote an
 experimental result label into admission or silently alter the original closed
