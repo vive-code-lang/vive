@@ -1,0 +1,92 @@
+import vector_into_iter.vive
+import vector_transfer.vive
+
+# The removed interval and replacement owners stay in the splice until
+# the caller returns the original vector. Its final length is reserved once.
+resource VectorSplice<T> removed:VectorDrain<T> replacement:Vector<T> first:word
+
+proc vector_splice<T> in vec:Vector<T> val first:word val stop:word replacement:Vector<T> splice?:VectorSplice<T> ok splice err vec replacement
+  locals length:word removed:word added:word growth:word begin:word end:word drain:VectorDrain<T>
+  buffer.len length vec
+  le first stop else refused
+  le stop length else refused
+  sub removed stop first
+  buffer.len added replacement
+  le added removed -> open reserve
+reserve:
+  sub growth added removed
+  call vector_reserve<T> vec growth else refused
+open:
+  set begin first
+  set end stop
+  call vector_drain<T> vec begin end drain else refused
+  pack splice drain replacement begin
+  return ok
+refused:
+  return err
+end
+
+proc vector_splice_len<T> in splice:ref<VectorSplice<T>> count?:word ok = count err =
+  locals drain:ref<VectorDrain<T>>
+  ref.field drain splice removed
+  call vector_drain_len<T> drain count else refused
+  drop drain
+  return ok
+refused:
+  drop drain
+  return err
+end
+
+proc vector_splice_next<T> in splice:VectorSplice<T> item?:T ok splice item err splice
+  locals drain:VectorDrain<T> replacement:Vector<T> first:word
+  unpack splice drain replacement first
+  call vector_drain_next<T> drain item else empty
+  pack splice drain replacement first
+  return ok
+empty:
+  pack splice drain replacement first
+  return err
+end
+
+proc vector_splice_next_back<T> in splice:VectorSplice<T> item?:T ok splice item err splice
+  locals drain:VectorDrain<T> replacement:Vector<T> first:word
+  unpack splice drain replacement first
+  call vector_drain_next_back<T> drain item else empty
+  pack splice drain replacement first
+  return ok
+empty:
+  pack splice drain replacement first
+  return err
+end
+
+proc vector_splice_finish_empty<T> in splice:VectorSplice<T> vec?:Vector<T> ok vec err splice
+  locals drain:VectorDrain<T> replacement:Vector<T> first:word middle:word end:word
+  unpack splice drain replacement first
+  call vector_drain_finish_empty<T> drain vec else remaining
+  buffer.len middle vec
+  # All replacements fit the reserved vector. Appending leaves the donor
+  # empty, and rotating its new tail puts the replacements at the original cut.
+append:
+  call vector_append<T> vec replacement else append
+  buffer.len end vec
+rotate:
+  call vector_rotate<T> vec first middle end else rotate
+release:
+  buffer.release_empty replacement else release
+  return ok
+remaining:
+  pack splice drain replacement first
+  return err
+end
+
+# A caller with mandatory elements must consume the removed owners itself.
+proc vector_splice_close<T> in splice:VectorSplice<T> vec?:Vector<T> ok vec err splice
+  locals item:T
+next:
+  call vector_splice_next<T> splice item else empty
+  drop item
+  jump next
+empty:
+  call vector_splice_finish_empty<T> splice vec ?
+  return ok
+end
