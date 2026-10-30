@@ -1,6 +1,6 @@
 # Failure scopes in private resource modules
 
-This is the next **internal experiment**, not normal module admission. Preserve
+This is a qualified **internal experiment**, not normal module admission. Preserve
 S-OWNER-012's standalone public rule and every existing imported-marker refusal.
 Use a separate `experimental_module_failure_scopes` loader option; the older
 standalone experiment flag must not gain this authority.
@@ -57,4 +57,55 @@ both policies, private finalizers, names from every module, source origins,
 normal/old-flag refusal, private access, nominal mismatch, unused invalid bodies,
 retaining providers, incoming owners, source drift/retarget, prospective override
 and global expansion/source limits. Actual Core/native execution is still the
-next qualification step; these checks do not fulfill the prospective counts.
+qualification step at that source; those unit checks alone do not fulfill the
+prospective execution counts.
+
+## Executed qualification
+
+Source/tools `dbc24cc0` pass all **147 Reference / 441 native observations**
+through the actual module loader, generated Core, Core admission and both
+emitters, alongside the independent manual Core control. Native runs use Clang
+18 at O0, O2 and fatal ASan/UBSan. They retain exact physical allocations,
+descriptor settlement, events and unpublished trap outputs. Reference uses the
+existing finite scripted leaves, not the native OS provider.
+
+The [complete record](../../../../../docs/research/results/module-failure-scopes/qualification.json)
+losslessly interns repeated declarations and source/mapping views, reducing
+2,618,892 bytes to 620,576 while reconstructing every recorded field. The
+validator compares all histories with the original literal expectations, checks
+every source view and rejects missing runs, hidden bodies, wrong events,
+weakened sanitizers and false public-admission labels. Compiler output remains
+in the ignored artifact directory; export byte counts and actual command results
+are retained in the record.
+
+At `5822a51c`, two deliberately wrong authored policies also pass Core admission.
+The [mutation record](../../../../../docs/research/results/module-failure-scopes/wrong-policies.json)
+checks both error zero and ordinary error two under failing cleanup. All four
+scripted Reference and twelve native observations match the wrong policy's
+existing literal oracle and disagree with the intended policy. Resource/event
+observations remain exact. This demonstrates a behavioral distinction that
+typing alone cannot establish. These extra controls are separate from 147/441.
+
+A later ninth module holdout rejects an acquiring imported helper behind a
+live caller owner. The current full suite passes 811 tests; paired-spec checks
+retain 607 reviewed sources. The local atlas passes 378 pages / 66,355 links
+and 24 focused Chromium theme/viewport layouts. These are selected reader
+checks, not complete accessibility verification.
+
+The optional read-only Opus 5.5 maximum-effort consultation timed out without
+output; it supplies no review evidence. Public admission still needs its own
+paired review and actual normal API/context/CLI qualification. The module
+experiment has no token-efficiency, general native-proof or async claim.
+
+```sh
+.venv/bin/python surface/tests/resources/failure-scope/modules/check.py \
+  --lake /path/to/pinned/lake --core-tools-built-from REVIEWED_REVISION \
+  --artifacts .local/module-failure-scopes/fresh-qualification
+.venv/bin/python surface/tests/resources/failure-scope/modules/controls.py \
+  --lake /path/to/pinned/lake --core-tools-built-from REVIEWED_CORE_BUILD \
+  --artifacts .local/module-failure-scopes/fresh-controls
+```
+
+Build Core's `declarations`, `vive` and `nativeC` first. Qualification requires
+the recorded source/tool revision and clean relevant source. Historical records
+keep their original pins; a later rebuild does not refresh their results.

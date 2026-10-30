@@ -49,15 +49,17 @@ its first [complete disclosure screen](authoring/provider-edits/CONTEXT.md#first
 costs about 5% more. No source identity
 can substitute for behavior tests or make unrelated writers transactional.
 
-Next extend reusable private resource modules with an isolated failure-scope
-experiment. Canonical linking must precede expansion, with defining-module
-finalizers, closed nominal contracts, all authored-name collision checks and
-ordinary custody rechecking preserved. Use a separate internal gate; normal
-imported marker bodies stay refused. Freeze and execute both cleanup policies,
-private/unused dependency changes, same-spelled resources/finalizers in separate
-modules, modeled traps and retained-refusal providers before proposing public
-admission. This extends S2 coverage; it is not a new Core instruction or a token
-claim. Broader resource, concurrency and host profiles remain separate.
+The isolated [private-module failure-scope profile](tests/resources/failure-scope/modules/README.md)
+now qualifies both policies and emitters plus a manual Core control: 147 Reference /
+441 native observations, with separate admitted wrong-policy controls at 4/12.
+Canonical linking precedes existing scope expansion and ordinary custody recheck.
+Private finalizers, nominal contracts, all-source hygiene, caller custody,
+source maps, budgets and stale/retarget refusals remain checked. Normal imported
+markers stay closed. Next freeze normal API/context/editor/CLI expectations,
+request independent source review and coordinate paired admission before changing
+that gate. Complete reusable-library/task costs remain unmeasured. This extends
+S2 coverage; it is not a new Core instruction or a token claim. Broader resource,
+concurrency and host profiles remain separate.
 
 Next attack those total costs with matched closed-interface retrieval and one
 small interval-fact translation pilot. Preserve foreign/output guards and use

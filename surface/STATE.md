@@ -41,16 +41,31 @@ including 144 real opens/closes. The later command replay is in
 `docs/research/results/provider-bound-edits/public-cli/reconciled-controls.json`;
 it does not relabel those historical runtime runs.
 
-## Continue with reusable resource modules
+## Continue from qualified private resource modules
 
-Next freeze an internal module failure-scope profile and its independent tests.
-Use a **separate opt-in flag**: preserve the existing experimental standalone
-flag and all normal imported-marker refusals. Reuse canonical module linking,
-the existing scope expansion and a final ordinary custody recheck. Preserve
-private finalizers, nominal identities, both cleanup policies, authored spans,
-name hygiene, source budgets and stale-graph refusals. Core instructions/ABI and
-public grammar remain unchanged. Full-flow qualification precedes admission.
-Do not restart the stopped paid authoring cohort.
+The separate `experimental_module_failure_scopes` loader is implemented at
+`22f91ecb`. Normal and old standalone flags keep imported markers closed. It
+links canonical module declarations before the existing expansion and complete
+ordinary custody recheck. Defining-module finalizers, nominal identity, private
+APIs, authored spans, all-source name hygiene, source/expansion budgets and final
+source/retarget checks are retained.
+
+At source/tools `dbc24cc0`, both policies and emitters plus the independent
+manual Core control pass 147 Reference/441 native observations. Separate admitted
+wrong policies at `5822a51c` are detected in 4 Reference/12 native observations.
+The [guide and lossless receipts](tests/resources/failure-scope/modules/README.md#executed-qualification)
+retain exact pins and limitations. A later focused holdout `2edfc612` also rejects
+an imported marked helper acquiring behind a live caller owner. The full suite now passes 811 tests, including that holdout. No new native
+result is inferred from the source test.
+
+Next prepare the public-admission proposal and frozen normal-tool expectations,
+coordinate paired-spec ownership with Core, and request independent source review.
+Public API/context/editor/CLI admission needs its own actual command gate before
+promotion. Preserve all old receipts rather than relabeling them as public runs.
+The optional Opus consultation timed out without output and supplies no review
+evidence. Core's AV1 writer `ea4e8c76` is merged; it changes ports only, with no
+Core/Surface compiler difference. Do not restart the stopped paid authoring
+cohort. Continue after publication.
 
 The same-snapshot context implementation `20e095d8` stays internal/default off.
 Its four actual inspections at `3093ac22` pass the frozen descriptor examples,
@@ -67,7 +82,7 @@ and no-deployment-win limits remain. Core's exact named-library fix `08b2ff6c`
 and canonical release `29a40011` preserve fresh combined builds.
 
 The atlas registration repair is retained. The latest selected reader run passed
-20 Chromium theme/viewport layouts. Static checks pass 377 pages / 66,180 links.
+24 Chromium theme/viewport layouts. Static checks pass 378 pages / 66,355 links.
 Never delete the site during browser checks. No complete WCAG or Safari audit is
 claimed. Preserve native/tool evidence at its recorded source, and continue
 after each focused checkpoint.

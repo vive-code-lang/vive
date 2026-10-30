@@ -294,32 +294,28 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "provider-editor-published-module-failure-scopes-next",
-    "summary": "Paired editor note f6b89aea and dispatch repair12f27b27 preserved; reconciliation47a51365 restores omitted qualified files. Reconciled5f343b57 passes799 units,14 actual command controls and paired checks607 sources. Optional same-snapshot context remains internal/default off: four actual inspections cost5.0/5.2 percent more disclosed tokens. Next freeze and implement a separate internal module failure-scope profile; normal imported markers stay closed.",
+    "status": "module-failure-scopes-qualified-internal-admission-review-next",
+    "summary": "Separate internal module scope gate22f91ecb preserves normal/old-flag refusals. Actual dbc24cc0 source/tools pass147 Reference/441 native observations across both policies, emitters and manual Core; separate5822 wrong policies detected4/12. Full811 units pass, including2edfc612 caller-custody holdout. Paired607-source checks pass. Opus consultation timed out without evidence. AV1 portea4e8c76 preserved; compiler trees unchanged.",
     "paths": [
-      "surface/tools/provider_snapshot.py",
-      "surface/tools/provider_snapshot.lean",
-      "surface/tools/resource_edit.py",
-      "surface/tools/edit.py",
-      "surface/tests/editing/provider-snapshot/",
-      "docs/research/results/provider-bound-edits/",
-      "surface/tools/provider_sources.lean",
-      "surface/authoring/provider-edits/",
-      "surface/tools/edit_command.py",
-      "surface/tests/test_edit_command.py",
-      "surface/tests/editing/provider-snapshot/public_command.py",
-      "surface/EDITING.md",
-      "surface/tests/resources/failure-scope/modules/"
+      "surface/compiler/modules.py",
+      "surface/compiler/failure_scopes.py",
+      "surface/tests/test_module_failure_scopes.py",
+      "surface/tests/resources/failure-scope/modules/",
+      "surface/tests/test_module_scope_evidence.py",
+      "docs/research/results/module-failure-scopes/",
+      "surface/STATE.md",
+      "surface/PLAN.md",
+      "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish the reconciled source/evidence checkpoint and retain the mandatory board receipt; continue after publication.",
-      "Freeze private-module failure-scope examples and independent privacy, nominal, finalizer, hygiene, freshness and both-policy controls before code.",
-      "Use a separate internal module flag and the existing canonical linker/expander/custody checker; qualify actual Surface-to-Core-to-native behavior before admission.",
-      "Keep interpreted/full checked editor defaults, source/provider revision separation, whole-agent minimum gate and all resource profiles including SSH intact."
+      "Publish the focused internal module implementation, independent receipts and recovery checkpoint; retain the mandatory board receipt and continue.",
+      "Freeze normal module scope admission/API/context/editor/CLI expectations and companion compatibility notes before changing any default gate.",
+      "Coordinate the paired-spec slot with Core and request independent review of canonical linking, finalizer selection, hygiene, both-exit cleanup and source freshness.",
+      "Measure complete reusable-library authoring cost against equally concise Core controls; no paid cohort restart, inferred token win, async cleanup or native proof."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "8e8037181147bd2054a5e430616ca45f59fc1ef5",
+    "published_checkpoint": "6df2d238f031ade7d372220403e5f7e122362310",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -329,11 +325,11 @@
       "chromium_layouts": 16,
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
-      "atlas_html_pages": 377,
-      "atlas_local_links": 66180,
+      "atlas_html_pages": 378,
+      "atlas_local_links": 66355,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
-      "focused_chromium_layouts": 20
+      "focused_chromium_layouts": 24
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -2989,5 +2985,31 @@
       "reconciled_source_and_tools": "188608591cd3ccf203da2617c8151f7fde268119",
       "reconciled_runtime_report": "docs/spec/results/surface-operation-body-reconciled.json"
     }
+  },
+  "module_failure_scopes": {
+    "status": "qualified-internal-normal-gate-closed",
+    "implementation": "22f91ecb",
+    "freeze": "3640551e",
+    "flag": "experimental_module_failure_scopes",
+    "qualification_source": "dbc24cc0e6d837b050328457468ffbcdb0ad72fc",
+    "core_tools_built_from": "dbc24cc0e6d837b050328457468ffbcdb0ad72fc",
+    "qualification": "docs/research/results/module-failure-scopes/qualification.json",
+    "reference_observations": 147,
+    "native_observations": 441,
+    "mutation_source": "5822a51c5069d1da528520cb1df47745541d9431",
+    "mutations": "docs/research/results/module-failure-scopes/wrong-policies.json",
+    "mutation_reference_observations": 4,
+    "mutation_native_observations": 12,
+    "normal_admission": false,
+    "full_units": 811,
+    "later_passing_holdout": "2edfc612",
+    "core_contract": "Existing checked calls, custody and callable word ABI unchanged; paired admission review pending",
+    "opus_review": "Timed out after240s without output; no review evidence",
+    "whole_agent_gate": false,
+    "full_unit_source": "2edfc612",
+    "focused_module_tests": 9,
+    "atlas_pages": 378,
+    "atlas_links": 66355,
+    "focused_chromium_layouts": 24
   }
 }
