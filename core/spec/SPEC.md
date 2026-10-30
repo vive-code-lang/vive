@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fb6fc864d72a3e762b003f9893b1bf7cf29c4f2f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4fc0fe36f72713be7a04716827df35d71b305f5c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1920,4 +1920,43 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/utf8-mutate/profile_ascii.py](../bench/utf8-mutate/profile_ascii.py) |
 | [core/spec/examples/utf8-ascii-whitespace.vive](examples/utf8-ascii-whitespace.vive) |
 | [core/bench/utf8-mutate/ascii-words-wrong-owner.vive](../bench/utf8-mutate/ascii-words-wrong-owner.vive) |
+| [core/Vive/Values/FiniteWorker/Captures.lean](../Vive/Values/FiniteWorker/Captures.lean) |
+| [core/bench/owned-octets/Collections.lean](../bench/owned-octets/Collections.lean) |
+| [core/bench/owned-octets/README.md](../bench/owned-octets/README.md) |
+| [core/bench/owned-octets/Reference.lean](../bench/owned-octets/Reference.lean) |
+| [core/bench/owned-octets/caller.c](../bench/owned-octets/caller.c) |
+| [core/bench/owned-octets/check.py](../bench/owned-octets/check.py) |
+| [core/bench/owned-octets/check_collections.py](../bench/owned-octets/check_collections.py) |
+| [core/bench/owned-octets/collection_history.rs](../bench/owned-octets/collection_history.rs) |
+| [core/bench/owned-octets/collection_region.c](../bench/owned-octets/collection_region.c) |
+| [core/bench/owned-octets/collection_regions.rs](../bench/owned-octets/collection_regions.rs) |
+| [core/bench/owned-octets/collections.c](../bench/owned-octets/collections.c) |
+| [core/bench/owned-octets/collections.rs](../bench/owned-octets/collections.rs) |
+| [core/bench/owned-octets/collections.vive](../bench/owned-octets/collections.vive) |
+| [core/bench/owned-octets/empty-owner.vive](../bench/owned-octets/empty-owner.vive) |
+| [core/bench/owned-octets/measure.vive](../bench/owned-octets/measure.vive) |
+| [core/bench/owned-octets/observer.h](../bench/owned-octets/observer.h) |
+| [core/bench/owned-octets/oracle.rs](../bench/owned-octets/oracle.rs) |
+| [core/bench/owned-octets/profile_append.py](../bench/owned-octets/profile_append.py) |
+| [core/bench/owned-octets/profile_collections.py](../bench/owned-octets/profile_collections.py) |
+| [core/bench/owned-octets/text.vive](../bench/owned-octets/text.vive) |
+| [core/bench/owned-octets/word-is-not-u8.vive](../bench/owned-octets/word-is-not-u8.vive) |
+| [core/spec/examples/owned-octet-cell.vive](examples/owned-octet-cell.vive) |
+| [core/bench/owned-octets/joined-ref.vive](../bench/owned-octets/joined-ref.vive) |
+| [core/bench/owned-octets/joined-slice.vive](../bench/owned-octets/joined-slice.vive) |
+| [core/spec/examples/utf8-owned-octets.vive](examples/utf8-owned-octets.vive) |
+| [core/bench/owned-octets/real_string.vive](../bench/owned-octets/real_string.vive) |
+| [core/bench/owned-octets/empty-string-owner.vive](../bench/owned-octets/empty-string-owner.vive) |
+| [core/bench/owned-octets/view_fixture.vive](../bench/owned-octets/view_fixture.vive) |
+| [core/bench/owned-octets/FieldReference.lean](../bench/owned-octets/FieldReference.lean) |
+| [core/bench/owned-octets/check_fields.py](../bench/owned-octets/check_fields.py) |
+| [core/bench/owned-octets/field.c](../bench/owned-octets/field.c) |
+| [core/bench/owned-octets/field.vive](../bench/owned-octets/field.vive) |
+| [core/bench/owned-octets/fields.rs](../bench/owned-octets/fields.rs) |
+| [core/bench/owned-octets/word-slice-field.vive](../bench/owned-octets/word-slice-field.vive) |
+| [core/bench/owned-octets/seek.vive](../bench/owned-octets/seek.vive) |
+| [core/bench/owned-octets/seek.rs](../bench/owned-octets/seek.rs) |
+| [core/bench/owned-octets/non-octet-search.vive](../bench/owned-octets/non-octet-search.vive) |
+| [core/bench/owned-octets/word-needle.vive](../bench/owned-octets/word-needle.vive) |
+| [core/spec/examples/utf8-octet-search.vive](examples/utf8-octet-search.vive) |
 <!-- sources:end -->

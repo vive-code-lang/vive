@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "fb6fc864d72a3e762b003f9893b1bf7cf29c4f2f",
+  "reviewed_commit": "4fc0fe36f72713be7a04716827df35d71b305f5c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1723,5 +1723,5 @@
       "path": "core/spec/examples/utf8-octet-search.vive"
     }
   ],
-  "review_reason": "Review four Rust ASCII whitespace methods, mixed cursor directions, exact original string ownership and the lane proof."
+  "review_reason": "Review original-byte storage, checked bounded search and preserved ASCII whitespace methods on the measured packed public base."
 }
