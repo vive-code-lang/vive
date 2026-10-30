@@ -1,5 +1,5 @@
-"""Register checked field unpacking in both AMR decoders."""
-from amr_bits.build import ENTRIES, FLAGS, library as build_library
+"""Register checked speech field unpacking and wideband pitch reconstruction."""
+from amr_bits.build import FLAGS, PITCH, UNPACK, library as build_library
 from . import Package
 
 
@@ -9,6 +9,6 @@ def library(link, compiler, cc, runtime):
 
 package = Package(
     feature='amr-bits', patch='amr_bits/ffmpeg.patch', caller='libavcodec/amrnbdec',
-    additional_callers=(('libavcodec/amrwbdec', ENTRIES),), roots=ENTRIES,
+    additional_callers=(('libavcodec/amrwbdec', UNPACK + PITCH),), roots=UNPACK,
     library=library, native_options=tuple(FLAGS),
 )
