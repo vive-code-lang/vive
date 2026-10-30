@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c9fb9722e8169464269868aa55b605b10098267b",
+  "reviewed_commit": "82dfc33202fe54e93eea9f3974e4189d3e99a98a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1507,5 +1507,5 @@
       "path": "core/Vive/Values/Optimize/BytePredicates.lean"
     }
   ],
-  "review_reason": "The borrowed Rust backend groups checked immutable byte scans and preserves short reads and distinct mismatch exits. The public integration reserves plain equality searches and keeps the current library, application sources, Core and Surface contracts. The two original studies retain their measured issuers and adverse short-input rows."
+  "review_reason": "The borrowed byte scanner keeps an existing first-equality search on its source path when a miss advances, including when a hit tests the byte again. The opposite equality edge remains eligible. The published word-span review, 501 source records, 180 fixtures and original timing issuers carry through."
 }
