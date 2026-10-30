@@ -194,3 +194,26 @@ done: set result stop
   return ok
 short: return err
 end
+
+proc paired_stride in a:word b:word ap:word bp:word na:word nb:word ae:word be:word x?:word y?:word left?:word right?:word last_a?:word last_b?:word ok = x y left right last_a last_b err =
+head: le a b -> left_first right_first
+left_first: add ae a 2
+  le ae b else done
+  sub na na 1
+  eq na 0 -> done advance_a
+advance_a: add a a ap
+  jump head
+right_first: add be b 2
+  le be a else done
+  sub nb nb 1
+  eq nb 0 -> done advance_b
+advance_b: add b b bp
+  jump head
+done: set x a
+  set y b
+  set left na
+  set right nb
+  set last_a ae
+  set last_b be
+  return ok
+end

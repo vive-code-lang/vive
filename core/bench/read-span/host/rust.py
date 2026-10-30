@@ -11,8 +11,9 @@ with TemporaryDirectory() as tmp:
                "recover": CORE / "bench/optimizer/entry-spans/frames.vive",
                "partial_words": HERE / "calls.vive",
                "observe": CORE / "bench/optimizer/strip-loops/prefix.vive"}
-    for entry in ("gather", "mixed_fields", "redirected", "recovered_prefix", "before_short", "guarded_fields", "side_entry", "byte_prefix", "search_then_test"):
+    for entry in ("gather", "mixed_fields", "redirected", "recovered_prefix", "before_short", "guarded_fields", "side_entry", "byte_prefix", "search_then_test", "paired_stride"):
         sources[entry] = HERE / "calls.vive"
+    sources["byte_rows_relation"] = CORE / "std/strided_disjoint.vive"
     for entry, source in sources.items():
         with (run / f"{entry}.rs").open("w") as stream:
             subprocess.run([CORE / ".lake/build/bin/nativeRust", "export", source, entry],
@@ -31,12 +32,20 @@ mod guarded_fields;
 mod side_entry;
 mod byte_prefix;
 mod search_then_test;
+mod paired_stride;
+mod byte_rows_relation;
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("short-loop") {
         println!("entered");
         println!("{:?}", before_short::evaluate(&[1], 0, 1));
         return;
     }
+    assert_eq!(paired_stride::evaluate(0, 64, 512, 768, 48, 47, 999, 777),
+               Some((24064, 24640, 0, 15, 24066, 23874)));
+    assert_eq!(paired_stride::evaluate(u64::MAX-255, u64::MAX-191, 512, 768, 48, 47, 999, 777),
+               Some((23808, u64::MAX-191, 0, 47, 23810, 777)));
+    assert_eq!(byte_rows_relation::evaluate(0, 4, 4096, 512, 64, 3, 4096, 768), Some(1));
+    assert_eq!(byte_rows_relation::evaluate(0, 4, 4096, 512, 256, 3, 4096, 768), Some(2));
     let input = [11, 17, 192, 8];
     for (start,stop,bound,want) in [
         (1,2,128,(2,17,0)), (1,4,128,(2,192,1)), (3,8,128,(4,8,2)),
