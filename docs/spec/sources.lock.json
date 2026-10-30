@@ -1511,6 +1511,27 @@
     },
     {
       "path": "core/bench/concurrency/joined-scalar-views/vector.vive"
+    },
+    {
+      "path": "core/std/utf8_split.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split_iter.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split_iter_case.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_split_iter.py"
+    },
+    {
+      "path": "core/spec/examples/utf8-split-outlives-pattern.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split-iter-wrong-owner.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
     }
   ],
   "review_reason": "VC-005 and VC-008 cover joined shared references and slices of word, f32 and f64. The normal Vector example borrows a slice and one of its cells. The checker proof excludes reserving a retained buffer, replacing an element, or copying into the buffer from a read-only slice. The Surface connector and raw host interface keep their existing scope."
