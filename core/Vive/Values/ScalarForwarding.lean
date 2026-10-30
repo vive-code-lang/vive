@@ -44,6 +44,14 @@ private theorem reference_writes (raw : runOp policy s m op = .ok out)
     obtain ⟨v,_,done⟩ := bind_ok raw
     split at done <;> try contradiction
     cases done; cases known; exact Range.set_other dst _
+  case openSlice dst source start count =>
+    obtain ⟨_,_,next⟩ := bind_ok raw
+    obtain ⟨_,_,next⟩ := bind_ok next
+    obtain ⟨_,_,next⟩ := bind_ok next
+    obtain ⟨_,_,done⟩ := bind_ok next
+    dsimp only at done
+    split at done <;> cases done <;> cases known
+    all_goals first | exact fun _ _ => rfl | exact Range.set_other dst _ _
   case relateRefs => cases raw
 
 /-- The caller's saved byte descriptor replaces the narrowed child on

@@ -1,0 +1,29 @@
+import slice_order_by.vive
+
+proc slice_view_order_code_at<P,T> in data:slice<T> policy:ref<P> val a:word val b:word order?:word ok = order err =
+  locals left:ref<T> right:ref<T> compared:Ordering
+  slice.get left data a ?
+  slice.get right data b else release_left
+  call compare_by policy left right compared else release_right
+  drop right
+  drop left
+  call order_code compared order ?
+  return ok
+release_right:
+  drop right
+release_left:
+  drop left
+  return err
+end
+
+# The read view ends on both comparator exits, before the caller can swap.
+proc slice_order_code_at<P,T> in child:mutslice<T> policy:ref<P> val a:word val b:word order?:word ok = order err =
+  locals data:slice<T>
+  slice.view data child ?
+  call slice_view_order_code_at<P,T> data policy a b order else refused
+  drop data
+  return ok
+refused:
+  drop data
+  return err
+end
