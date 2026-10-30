@@ -1,5 +1,6 @@
 import Vive.Values.SourceScope
 import Vive.Values.Aliases
+import Vive.Values.ExclusiveSlices.Lines
 import Vive.Values.IR.ResidentCall
 import Vive.Values.ValueInputs
 
@@ -8,18 +9,6 @@ import Vive.Values.ValueInputs
     owner's slot and two scalar bounds. Only checked child operations can access
     the backing, and ordinary call return/refusal restores the single owner. -/
 namespace Vive.Values.ExclusiveSlices
-
-private def element? : Ty → Option Ty
-  | .named "mutslice" [t] => some t
-  | _ => none
-
-private def children (d : Proc) := d.args.takeWhile fun s => (element? s.ty).isSome
-
-private structure Child where
-  name : String
-  first : String
-  count : String
-  elem : Ty
 
 private def slot (name : String) (ty : Ty) : Slot := {name,ty,live := true}
 private def loc (d : Proc) (words : List String) : Line := {location := d.location, words}
@@ -48,17 +37,6 @@ private def swap (name : String) : Proc :=
       ["add","left","first","i"],["add","right","first","j"],
       ["buffer.swap","root","left","right","else","refused"],["return","ok"],["return","err"]]
 
-private structure Names where
-  root : String
-  first : String
-  count : String
-  cut : String
-  size : String
-  right : String
-  refusal : String
-  exchange : String
-  swap : String
-
 private def names (stem : String) : Names :=
   ⟨stem++"root",stem++"first",stem++"count",stem++"cut",stem++"size",stem++"right",
    stem++"refused",stem++"exchange",stem++"swap"⟩
@@ -66,11 +44,6 @@ private def names (stem : String) : Names :=
 private partial def freshPrefix (words : List String) (n := 0) : String :=
   let stem := s!"vive_exclusive_{n}_"
   if words.any fun w => (w.splitOn stem).length > 1 then freshPrefix words (n+1) else stem
-
-private def calleeName (target name : String) : String :=
-  match target.splitOn "<" with
-  | _ :: args@(_ :: _) => name ++ "<" ++ String.intercalate "<" args
-  | _ => name
 
 -- Park the owner in a compaction cursor while the checked callee edits its
 -- resident. Keeping the item refills exactly the slot that was taken. The
@@ -140,65 +113,6 @@ private def pairTargets (scope : ProcedureScope) (procs : List Proc) : Result Pa
           else if !targets.ranges.contains callee.name then
             targets := {targets with ranges := callee.name :: targets.ranges}
   return targets
-
-private def lowerLine (scope : ProcedureScope) (ids edits : List (String × String)) (n : Names)
-    (d : Proc) (spans : List Child) (line : Line) : Result Line := do
-  let get := fun name => (spans.find? (·.name == name)).elim
-    (throw s!"expected an exclusive slice parameter, found '{name}'") pure
-  match line.words with
-  | "edit.call" :: target :: parent :: index :: tail =>
-    let c ← get parent
-    let (name,_) ← nameArg target
-    let callee ← scope.resolve d.origin name
-    let some worker := edits.lookup callee.name | throw "missing resident edit procedure"
-    return {line with words := ["call",calleeName target worker,n.root,c.first,c.count,index] ++ tail}
-  | "slice.view" :: dst :: name :: edge =>
-    let c ← get name
-    return {line with words := ["slice.open",dst,n.root,c.first,c.count] ++ edge}
-  | "slice.exchange" :: name :: i :: item :: edge =>
-    let c ← get name
-    return {line with words := ["call",n.exchange++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,item] ++ edge,
-                       resolvedCall := some [c.elem]}
-  | "slice.swap" :: name :: i :: j :: edge =>
-    let c ← get name
-    return {line with words := ["call",n.swap++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,j] ++ edge,
-                       resolvedCall := some [c.elem]}
-  | "slice.reverse" :: name :: edge =>
-    let c ← get name
-    return {line with words := ["buffer.reverse_range",n.root,c.first,c.count] ++ edge}
-  | "slice.len" :: dst :: name :: edge =>
-    if let some c := spans.find? (·.name == name) then
-      return {line with words := ["set",dst,c.count] ++ edge}
-    return line
-  | command :: target :: args =>
-    if command != "call" && command != "split.call" && command != "ranges.call" then return line
-    let (name,_) ← nameArg target
-    let callee ← scope.resolve d.origin name
-    let some internal := ids.lookup callee.name | do
-      if command != "call" then throw s!"'{name}' must take two exclusive children"
-      return line
-    match command, children callee, args with
-    | "call", [_], actual :: tail =>
-      let c ← get actual
-      return {line with words := ["call",calleeName target internal,n.root,c.first,c.count] ++ tail}
-    | "call", [_,_], left :: right :: tail =>
-      let a ← get left
-      let b ← get right
-      if a.name == b.name then throw s!"cannot lend the same exclusive child '{left}' twice"
-      return {line with words := ["call",calleeName target internal,n.root,a.first,a.count,b.first,b.count] ++ tail}
-    | "split.call", [_,_], root :: cut :: tail =>
-      if let some c := spans.find? (·.name == root) then
-        return {line with words := ["call",calleeName target (internal++"_split_child"),
-          n.root,c.first,c.count,cut] ++ tail}
-      return {line with words := ["call",calleeName target (internal++"_split"),root,cut] ++ tail}
-    | "ranges.call", [_,_], root :: a :: b :: c :: e :: tail =>
-      let bounds := [a,b,c,e]
-      if let some parent := spans.find? (·.name == root) then
-        return {line with words := ["call",calleeName target (internal++"_ranges_child"),
-          n.root,parent.first,parent.count] ++ bounds ++ tail}
-      return {line with words := ["call",calleeName target (internal++"_ranges"),root] ++ bounds ++ tail}
-    | _, _, _ => throw s!"exclusive children of '{name}' must come from one split or a live child parameter"
-  | _ => return line
 
 -- Endpoints belong to the current parent. Only a successful bounds and separation
 -- check can call the worker with the two new child windows, in the caller's order.
