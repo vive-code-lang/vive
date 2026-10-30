@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `afdf101e059afcedc7ff604d3640c41683e862cd`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3f3cbb85da313c48d7b0f742b6201354c1f98afd`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1804,4 +1804,11 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/utf8-owned-bytes/PackedUtf8.lean](../bench/utf8-owned-bytes/PackedUtf8.lean) |
 | [core/std/utf8_scalar.vive](../std/utf8_scalar.vive) |
 | [core/bench/utf8-mutate/PackedCopy.lean](../bench/utf8-mutate/PackedCopy.lean) |
+| [core/bench/utf8-mutate/word_equal.vive](../bench/utf8-mutate/word_equal.vive) |
+| [core/bench/utf8-mutate/word-equal-float.vive](../bench/utf8-mutate/word-equal-float.vive) |
+| [core/bench/utf8-mutate/word-equal-loan.vive](../bench/utf8-mutate/word-equal-loan.vive) |
+| [core/bench/utf8-mutate/WordEqual.lean](../bench/utf8-mutate/WordEqual.lean) |
+| [core/bench/utf8-mutate/literal.vive](../bench/utf8-mutate/literal.vive) |
+| [core/bench/utf8-mutate/split.vive](../bench/utf8-mutate/split.vive) |
+| [core/bench/utf8-mutate/literal-wrong-owner.vive](../bench/utf8-mutate/literal-wrong-owner.vive) |
 <!-- sources:end -->

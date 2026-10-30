@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "afdf101e059afcedc7ff604d3640c41683e862cd",
+  "reviewed_commit": "3f3cbb85da313c48d7b0f742b6201354c1f98afd",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1396,5 +1396,5 @@
       "path": "core/bench/utf8-mutate/literal-wrong-owner.vive"
     }
   ],
-  "review_reason": "Review the initialized word prefix, fallible capacity growth, and typed aligned or shifted copies of owned byte ranges."
+  "review_reason": "Review the shared word-slice comparison, its unchanged loans and allocator frame, typed UTF-8 split and literal matching, and checked negative and native fixtures."
 }

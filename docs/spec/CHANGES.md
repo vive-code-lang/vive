@@ -1396,3 +1396,5 @@ Interface review at `1b637e2f63f6e59be1c5e43d26fc6157d3259330`: Review scalar co
 Interface review at `60c75510fa5b59c96da9db4201f73821d02bd9f0`: Review the owned UTF-8 vector and checked scalar or substring append on the preserved joined-worker compiler and both ordinary worker outcomes.
 
 Interface review at `afdf101e059afcedc7ff604d3640c41683e862cd`: Review the initialized word prefix, fallible capacity growth, and typed aligned or shifted copies of owned byte ranges.
+
+Interface review at `3f3cbb85da313c48d7b0f742b6201354c1f98afd`: Review the shared word-slice comparison, its unchanged loans and allocator frame, typed UTF-8 split and literal matching, and checked negative and native fixtures.
