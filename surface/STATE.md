@@ -48,8 +48,10 @@ Surface cleanup, while the shared early entries save 32 and full ELF length is
 unchanged. This is a source/size screen against **Surface** controls, not Core,
 whole-agent savings or a deployment result. Preserve complete outcomes and every
 guard/finalizer while reducing emitted code; do not promote public loops yet.
-Finish readers/atlas, publish this qualified internal checkpoint and retain
-the board receipt. Then implement the opt-in terminal-sharing plan frozen at
+Both paired readers pass 16 Chromium theme/viewport cases plus keyboard, motion
+and offline flows; the affected docs pass 40 selected layouts at `a883e238`.
+The atlas passes 383 pages / 67,247 links. Publish this qualified internal
+checkpoint and retain the board receipt. Then implement the opt-in terminal-sharing plan frozen at
 `a07b9a09`, preserving binding identity, nested-loop control, narrowing order
 and both origins. Continue through its actual execution and size gates.
 
