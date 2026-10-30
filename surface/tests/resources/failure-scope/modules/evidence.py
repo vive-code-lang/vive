@@ -114,9 +114,12 @@ def validate(record, *, normal=False):
             assert commands[label]['argv'][-2:]==['--output',directory+'/emitted.vive']
 
 
-def validate_controls(record):
+def validate_controls(record, *, normal=False):
     contract=json.loads((HERE/'cases.json').read_text())['admitted_mutation_controls']
     assert record['status']=='passed' and record['source_dirty'] is False
+    if normal:
+        assert record['public_admission'] is True
+        assert record['qualification_route']=='normal-module-policy-controls-v1'
     for key in ('source_revision','core_tools_built_from'):assert re.fullmatch('[0-9a-f]{40}',record[key])
     receipts=standalone.receipts(record)
     assert all(c['exit_code']==0 and not c['stderr'] for c in receipts.values())
@@ -134,6 +137,7 @@ def validate_controls(record):
         assert row['intended_observations']==observed(intended)
         assert all(a!=b for a,b in zip(row['observations'],row['intended_observations']))
         prefix=intended+'-as-'+authored+'-'+kind
+        if normal:assert receipts[prefix+'-normal-emit']['argv'][1]=='emit-core-export'
         assert receipts[prefix+'-admit']['argv'][1]=='check'
         if kind=='native':
             assert mode in native.MODES
