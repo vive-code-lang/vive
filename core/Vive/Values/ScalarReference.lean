@@ -38,6 +38,21 @@ theorem high_bits_refuse {s : Slots} {a : Arg} {w : UInt64}
   have bound : ¬ w.toNat < 2^IEEE.Precision.binary32.width := Nat.not_lt.mpr high
   simp [runOp,scalarResult,read,bound,bind,Except.bind,pure,Except.pure]
 
+/-- Checked narrowing accepts exactly the values representable by one octet. -/
+theorem octet_of_word {s : Slots} {a : Arg} {w : UInt64} (read : readArg s a = .ok w)
+    (policy : RunPolicy) (mem : Memory) (dst : Nat) :
+    runOp policy s mem (.scalar dst (.octetOfWord a)) =
+      .ok (if w.toNat < 256 then ⟨true, s.set! dst (some (.octet w.toUInt8)), mem⟩
+           else ⟨false, s, mem⟩) := by
+  by_cases fits : w.toNat < 256 <;> simp [runOp, scalarResult, read, fits, bind, Except.bind, pure, Except.pure]
+
+/-- Widening preserves the value of every initialized octet. -/
+theorem word_of_octet {s : Slots} {src : Nat} {b : UInt8} (read : liveAt s src = .ok (.octet b))
+    (policy : RunPolicy) (mem : Memory) (dst : Nat) :
+    runOp policy s mem (.scalar dst (.wordOfOctet src)) =
+      .ok ⟨true, s.set! dst (some (.word b.toUInt64)), mem⟩ := by
+  simp [runOp, scalarResult, read, bind, Except.bind, pure, Except.pure]
+
 namespace Machine
 
 /-- Extend the actual control-flow machine with the one locally permitted

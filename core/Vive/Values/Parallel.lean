@@ -55,7 +55,7 @@ def site (q : CheckedProc) (pc : Nat) : Result Site := do
     field blocks transit; marker-only phantom arguments carry no runtime value to move. -/
 def mobileParams (rs : List Record) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
-    | .word | .fp _ | .owner => some (.done [])
+    | .word | .octet | .fp _ | .owner => some (.done [])
     | .var name => some (.done [name])
     | .buf t | .slots t => some (.element t)
     | .named name args => do
@@ -129,9 +129,17 @@ theorem required_actual_mobile (accepted : collectMobile rs (calledDemands label
   apply collected_mobile accepted (label := label)
   exact List.mem_filterMap.mpr ⟨(param,t), arg, by simp [List.contains_iff_mem, used]⟩
 
-/-- A scalar cell has no mutable interior or custody to transfer through a shared view. -/
+/-- Incoming joined readers admit the element types covered by the scalar-view rules. -/
+def joinedScalarElement : Ty → Bool
+  | .word | .fp _ => true
+  | _ => false
+
+theorem joinedScalarElement_iff (t : Ty) : joinedScalarElement t = true ↔
+    t = .word ∨ t = .fp .binary32 ∨ t = .fp .binary64 := by
+  cases t <;> simp [joinedScalarElement] <;> rename_i p <;> cases p <;> simp
+
 private def joinedBorrow : Ty → Bool
-  | .ref element | .slice element => element.isScalar
+  | .ref element | .slice element => joinedScalarElement element
   | t => t.isHostView
 
 private def node (p : Checked) (excluded : CallRestrictions) (q : CheckedProc) : Result DemandNode := do
