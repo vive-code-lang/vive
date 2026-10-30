@@ -149,6 +149,12 @@ def main():
         report['tools'] = {name:subprocess.check_output(cmd, text=True).strip() for name, cmd in {
             'lake':[str(lake), '--version'], 'clang':['clang-18', '--version']}.items()}
         for name in jobs: execute(name, -1)
+        if args.compare_rechecks:
+            for fixture in tasks:
+                left, right = [report['payloads'][fixture+'-'+m]['parts'] for m in ('checked', 'sources')]
+                for field in ('replies', 'surface_source', 'provider_source', 'foreign_test_adapter'):
+                    assert left[field] == right[field], (fixture, field, 'recheck payload difference')
+            report['recheck_public_replies_and_context_equal'] = True
         if args.preflight_only:
             report['status'] = 'preflight-passed'; save(); return
         rng = random.Random(48107)
