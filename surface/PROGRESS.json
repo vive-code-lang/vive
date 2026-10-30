@@ -294,25 +294,26 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-loop-qualified-core-reconciled-size-investigation",
-    "summary": "Internal loops qualify at5a33470d:80/240 original and16/48 malformed Reference/native, wrong-breakd037196f detected4/12. Latest Coredadec057 preserved at06c87849 with645 reviewed sources/1469b92c;116 admissions/116 exact declarations/16 exact retained C still pass. Last full833 units and latest seven evidence groups pass. Size inventory retains main O2 regression; typed terminal-sharing plan is frozen, not implemented.",
+    "status": "av1-library-connector-contract-scoping",
+    "summary": "Published internal loop/cost checkpoint1d962454 is notified. Core requested a real AV1 packet caller; current a255992e now contains av1_sized_obu_header (three success words, no refusal payload) and read-only bytes. Source inspection distinguishes declared span from available bytes. Scope the connector in small stages: internal word-only multi-output, borrowed bytes/window, then exact packet-loop integration. No new connector is implemented; original loop and terminal-sharing work retained.",
     "paths": [
-      "surface/compiler/failure_scopes.py",
-      "surface/tests/resources/failure-scope/loops/",
-      "surface/tests/test_loop_failure_scopes.py",
-      "surface/tests/test_loop_scope_controls.py",
-      "docs/research/results/module-failure-loops/",
+      "surface/compiler/core_calls.py",
+      "surface/compiler/frontend.py",
+      "surface/tests/libraries/multi-output/",
+      "surface/PLAN.md",
       "surface/STATE.md",
-      "surface/PROGRESS.json"
+      "surface/PROGRESS.json",
+      "docs/research/borrowed-byte-calls.md"
     ],
     "next": [
-      "Publish the verified internal-loop/cost checkpoint and retain the mandatory push receipt, then continue the frozen terminal-sharing experiment.",
-      "Implement the frozen typed same-terminal-to-break experiment behind a separate internal flag; preserve both source origins and complete ordinary rechecking.",
-      "Repeat all original, malformed, mutation and five new literal cases through actual Core/Reference/native; compare every matched size row and retain losses."
+      "Freeze an independent word-only three-output/empty-refusal corpus before an internal binder/emitter experiment; preserve all legacy Result calls.",
+      "Agree the real read-only byte/window lifetime, field order, header-only extent and portable case contract with Core before integration.",
+      "Keep normal profile/specs unchanged until independently qualified paired admission; Core/port edits remain owner-held.",
+      "Return to the frozen terminal-sharing size experiment after the library connector slice; do not erase its regressions or five holdouts."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "99cec276783542456f87f11b4a26e252c6e06d24",
+    "published_checkpoint": "1d962454c21920a103d51a19400ddfb2f02dcbe4",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -3117,5 +3118,17 @@
     "cases": 5,
     "default": "unchanged-off",
     "limits": "Typed same-owner/same-binding tail sharing only; no normal loop admission, guard removal, ABI change, proof or size win yet."
+  },
+  "borrowed_av1_connector": {
+    "status": "source-reviewed-contract-scoping-not-implemented",
+    "core_publication": "73cc91b3",
+    "integrated_main": "a255992e",
+    "endpoint": "ports/ffmpeg/av1_obu/header.vive:av1_sized_obu_header",
+    "caller": "ports/ffmpeg/av1_obu/probe.vive:probe_sized_obu",
+    "input": "One read-only bytes formal retained on both ordinary exits",
+    "outputs": "Declaration order span,payload,kind on success; no outputs on ordinary refusal",
+    "extent": "span includes declared payload and may exceed available bytes; payload length, not a start offset; span bounded byINT_MAX",
+    "portable_cases": "Exact4381-case tape/runner requested from Core; not locally qualified",
+    "source_profile": "No new multiword/byte-view binding or packet-loop admission yet"
   }
 }

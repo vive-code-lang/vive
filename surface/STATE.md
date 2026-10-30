@@ -20,6 +20,26 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
+## Current: scope the real borrowed-byte AV1 connector
+
+Published loop checkpoint `1d962454` is pushed and notified. Core requested a
+Surface caller for `av1_sized_obu_header`, now public in `73cc91b3`; `a255992e`
+is fast-forwarded locally. The endpoint takes one read-only byte view retained
+on both exits, produces `span,payload,kind` on success and no refusal words.
+Its declared span may exceed available bytes: it accepts header-only input.
+Do not substitute the older full-OBU parser or add a payload-containment rule.
+
+Next freeze and implement an internal word-only multi-output binding first,
+then the byte-view/window contract and the actual packet loop. Existing named
+outcomes do not yet admit multi-output Core prototypes or borrowed byte arguments.
+The exact portable 4,381-header tape and packet-loop case paths were requested
+from Core; preserve endpoint/port ownership and the current normal gate.
+Keep new broad boundary research in `docs/research/` and Surface fixtures here.
+
+The qualified loop work below remains intact. Its frozen terminal-sharing
+experiment has five independent holdouts and is still unimplemented; resume it
+after the bounded library connector, without hiding the measured code-size loss.
+
 ## Current: internal loop cleanup qualified; investigate native code size
 
 Implementation `709dc9ed` and matching receiver/Core tools `5a33470d` pass all
