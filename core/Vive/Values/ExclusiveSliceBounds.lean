@@ -2,6 +2,7 @@ import Vive.Memory
 import Vive.Values.IndexedBuffer
 import Vive.Values.Compaction
 import Vive.Values.Reference.Operations
+import Vive.Values.Span
 
 namespace Vive.Values.ExclusiveSlices
 open Vive.Memory Reference
