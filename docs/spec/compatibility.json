@@ -3252,6 +3252,29 @@
       "contracts": [
         "VC-005"
       ]
+    },
+    {
+      "id": "unicode-whitespace-clone",
+      "path": "core/spec/examples/unicode-whitespace.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 42,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "unicode-whitespace-origin",
+      "path": "core/bench/utf8-mutate/unicode-space-wrong-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
     }
   ],
   "surface_development_profile": {

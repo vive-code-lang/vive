@@ -1808,6 +1808,27 @@
     },
     {
       "path": "core/spec/examples/shared-heap-resident.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_space.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_space.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_unicode_space.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_unicode_domain.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_domain.c"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode-space-wrong-owner.vive"
+    },
+    {
+      "path": "core/spec/examples/unicode-whitespace.vive"
     }
   ],
   "review_reason": "Review cloned double-ended line cursors and heap iterators that retain their original owners. LF/CRLF clipping, exact remaining lengths, retained residents and owner-origin refusals use the existing storage contract. Preserve the original 58d98/600bb runtime and marked-cost evidence; Core native interfaces and the pending Surface connectors remain unchanged."
