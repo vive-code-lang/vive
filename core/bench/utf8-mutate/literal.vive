@@ -1,7 +1,13 @@
 import search_case.vive
+import matches_case.vive
 
 private proc measure_edges in text:ref<Utf8String> pattern:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
   locals first:word stop:word view:Utf8Str@text needle:Utf8Str@pattern rest:Utf8Str@text prefix:word suffix:word side:word tag:word used:word
+  lt mode 8 -> edge_or_search matches
+matches:
+  call measure_matches text pattern out packed mode result ?
+  return ok
+edge_or_search:
   lt mode 4 -> edges search
 search:
   call measure_search text pattern out packed mode result ?
