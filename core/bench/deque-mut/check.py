@@ -97,6 +97,16 @@ def check(issuer, out):
         path=out/(name+'.tsv');path.write_text(tape(rows))
         reply=run(['lean','--run',SHARED/'Reference.lean',src,path,'visit_case']).strip()
         counts[name]=int(reply.split()[0]);assert counts[name]==len(rows)
+    diagnostics = {}
+    for entry, reason in [('discard','no implicit disposer'), ('reuse','not definitely live'),
+                          ('live_read','live read span or reference')]:
+        source = HERE/'rejected'/(entry+'.vive')
+        for tool, args in [('vive',['check',source]),('nativeC',['export',source,entry,'rejected'])]:
+            job=subprocess.run([bins/tool,*args],capture_output=True,text=True)
+            assert job.returncode == 1 and reason in job.stderr,(entry,tool,job.stderr)
+            (out/(entry+'-'+tool+'.stderr')).write_text(job.stderr)
+            diagnostics[entry+'/'+tool]=job.stderr.strip()
+    counts['rejections']=diagnostics
     counts.update(source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),
                   issuer_checkout=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),rust=rust,checker=checked)
     (out/'qualification.json').write_text(json.dumps(counts,indent=2)+'\n')
