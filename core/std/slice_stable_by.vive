@@ -513,3 +513,155 @@ failed_plan:
   drop plan
   return err
 end
+
+# A word key has a known unsigned order. Unequal bytes are sufficient to
+# distinguish it, and a stable scatter keeps ties in original index order.
+private proc cached_word_at in keys:Vector<KeyValue<word,CacheUnit>> val i:word value?:word ok = value err =
+  locals pair:ref<KeyValue<word,CacheUnit>> key:ref<word>
+  buffer.borrow pair keys i ?
+  ref.field key pair key
+  ref.word value key
+  drop key
+  drop pair
+  return ok
+end
+
+private proc cached_word_indices in keys:Vector<KeyValue<word,CacheUnit>> p?:owner ok = p err =
+  locals n:word size:word bins:word i:word seed:word key:word variation:word differing:word shift:word digit:word bucket:word count:word prefix:word src:word dst:word at:word index:word
+  buffer.len n keys
+  le n 9223372036854775679 else refused
+  add bins n n
+  add size bins 256
+  call cached_word_at keys 0 seed ?
+  owner.new p size ?
+  set i 0
+  set variation 0
+identity:
+  lt i n else begin
+  owner.store p i i else release
+  call cached_word_at keys i key else release
+  xor differing key seed
+  or variation variation differing
+  add i i 1
+  jump identity
+begin:
+  set src 0
+  set dst n
+  set shift 0
+pass:
+  lt shift 64 else finish
+  shr digit variation shift
+  and digit digit 255
+  eq digit 0 -> advance clear
+clear:
+  set digit 0
+clear_next:
+  add bucket bins digit
+  owner.store p bucket 0 else release
+  add digit digit 1
+  lt digit 256 -> clear_next count_all
+count_all:
+  set i 0
+frequency:
+  lt i n else offsets
+  call cached_word_at keys i key else release
+  shr digit key shift
+  and digit digit 255
+  add bucket bins digit
+  owner.load count p bucket else release
+  add count count 1
+  owner.store p bucket count else release
+  add i i 1
+  jump frequency
+offsets:
+  set digit 0
+  set prefix 0
+offset:
+  add bucket bins digit
+  owner.load count p bucket else release
+  owner.store p bucket prefix else release
+  add prefix prefix count
+  add digit digit 1
+  lt digit 256 -> offset scatter
+scatter:
+  set i 0
+place:
+  lt i n else swap
+  add at src i
+  owner.load index p at else release
+  call cached_word_at keys index key else release
+  shr digit key shift
+  and digit digit 255
+  add bucket bins digit
+  owner.load prefix p bucket else release
+  add at dst prefix
+  owner.store p at index else release
+  add prefix prefix 1
+  owner.store p bucket prefix else release
+  add i i 1
+  jump place
+swap:
+  set at dst
+  set dst src
+  set src at
+advance:
+  add shift shift 8
+  jump pass
+finish:
+  eq src 0 -> done copy
+copy:
+  set i 0
+copy_next:
+  lt i n else done
+  add at src i
+  owner.load index p at else release
+  owner.store p i index else release
+  add i i 1
+  jump copy_next
+done:
+  return ok
+release:
+  drop p
+refused:
+  return err
+end
+
+private proc cached_word_plan in keys:Vector<KeyValue<word,CacheUnit>> plan?:CachedPlan ok = plan err =
+  locals direction:word indices:owner
+  call vector_key_run_direction<word,CacheUnit> keys direction ?
+  eq direction 2 -> mixed monotone
+mixed:
+  call cached_word_indices keys indices ?
+  jump ready
+monotone:
+  owner.new indices 0 ?
+ready:
+  pack plan direction indices
+  return ok
+end
+
+proc slice_sort_by_cached_word_key<P,T> in child:mutslice<T> policy:ref<P> ok = err =
+  locals data:slice<T> n:word complete:word pending:KeyValue<word,CacheUnit> keys:Vector<KeyValue<word,CacheUnit>> plan:CachedPlan
+  slice.len n child
+  le n 1 -> done open
+open:
+  slice.view data child ?
+  buffer.init keys n else close_view
+  call cache_project_all<P,T,word> data policy keys n complete pending else unplaced
+  drop data
+  eq complete 1 else release_keys
+  call cached_word_plan keys plan else release_keys
+  drop keys
+  call apply_cached_plan<T> child plan ?
+done:
+  return ok
+unplaced:
+  drop pending
+  drop keys
+close_view:
+  drop data
+  return err
+release_keys:
+  drop keys
+  return err
+end
