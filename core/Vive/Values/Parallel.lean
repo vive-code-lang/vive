@@ -84,42 +84,74 @@ private structure DemandCall where
   name : String
   bindings : List (String × Ty)
 
+private structure Demands where
+  mobile : List String := []
+  scalar : List String := []
+  deriving DecidableEq, Inhabited
+
+private def Demands.parameters (d : Demands) (parameters : List String) : Demands :=
+  ⟨parameters.filter d.mobile.contains, parameters.filter d.scalar.contains⟩
+
 private structure DemandNode where
   proc : Proc
-  direct : List String
+  direct : Demands
   calls : List DemandCall
 
-private def needs (rs : List Record) (label : String) (t : Ty) : Result (List String) :=
-  (mobileParams rs t).elim (.error s!"{label} '{t.spelling}' is not mobile") .ok
+/-- An open element must become a plain scalar at each concrete call. -/
+def scalarParams : Ty → Option (List String)
+  | .word | .fp _ => some []
+  | .var name => some [name]
+  | _ => none
+
+/-- The current closed admission covers a word or an IEEE scalar at either precision. -/
+theorem resolved_scalar_forms (accepted : scalarParams t = some []) :
+    t = .word ∨ ∃ precision, t = .fp precision := by
+  cases t <;> simp_all [scalarParams, Ty.isScalar]
+
+/-- An accepted nonvariable element has exactly the scalar representation used at a join. -/
+theorem concrete_scalar (accepted : scalarParams t = some params) (concrete : ∀ n, t ≠ .var n) :
+    t.isScalar = true := by
+  cases t <;> simp_all [scalarParams, Ty.isScalar]
+
+private def needs (params : Ty → Option (List String)) (kind label : String) (t : Ty) : Result (List String) :=
+  (params t).elim (.error s!"{label} '{t.spelling}' is not {kind}") .ok
 
 /-- Ordinary calls transmit the requirements of their used parameters only. -/
 def calledDemands (label : String) (wanted : List String) (bindings : List (String × Ty)) : List (String × Ty) :=
   bindings.filterMap fun (param,t) => if wanted.contains param then some (label,t) else none
 
-def collectMobile (rs : List Record) : List (String × Ty) → Result (List String)
+private def collectParams (params : Ty → Option (List String)) (kind : String) : List (String × Ty) → Result (List String)
   | [] => .ok []
-  | (label,t) :: rest => do return (← needs rs label t) ++ (← collectMobile rs rest)
+  | (label,t) :: rest => do return (← needs params kind label t) ++ (← collectParams params kind rest)
 
-theorem collected_mobile (accepted : collectMobile rs sites = .ok permitted) (selected : (label,t) ∈ sites) :
-    ∃ needed, mobileParams rs t = some needed ∧ ∀ n ∈ needed, n ∈ permitted := by
+private theorem collected_params (accepted : collectParams params kind sites = .ok permitted) (selected : (label,t) ∈ sites) :
+    ∃ needed, params t = some needed ∧ ∀ n ∈ needed, n ∈ permitted := by
   induction sites generalizing permitted with
   | nil => simp at selected
   | cons site rest ih =>
     obtain ⟨loc,ty⟩ := site
-    cases head : mobileParams rs ty with
-    | none => simp [collectMobile, needs, head, bind, Except.bind] at accepted
+    cases head : params ty with
+    | none => simp [collectParams, needs, head, bind, Except.bind] at accepted
     | some first =>
-      cases tail : collectMobile rs rest with
-      | error msg => simp [collectMobile, needs, head, tail, bind, Except.bind] at accepted
+      cases tail : collectParams params kind rest with
+      | error msg => simp [collectParams, needs, head, tail, bind, Except.bind] at accepted
       | ok later =>
         have same : first ++ later = permitted := by
-          simpa [collectMobile, needs, head, tail, bind, Except.bind, pure, Except.pure] using accepted
+          simpa [collectParams, needs, head, tail, bind, Except.bind, pure, Except.pure] using accepted
         subst permitted
         rcases List.mem_cons.mp selected with here | there
         · cases here
           exact ⟨first, head, fun _ hn => List.mem_append.mpr (.inl hn)⟩
         · obtain ⟨more, valid, included⟩ := ih tail there
           exact ⟨more, valid, fun _ hn => List.mem_append.mpr (.inr (included _ hn))⟩
+
+def collectMobile (rs : List Record) := collectParams (mobileParams rs) "mobile"
+
+def collectScalar := collectParams scalarParams "scalar"
+
+theorem collected_mobile (accepted : collectMobile rs sites = .ok permitted) (selected : (label,t) ∈ sites) :
+    ∃ needed, mobileParams rs t = some needed ∧ ∀ n ∈ needed, n ∈ permitted :=
+  collected_params accepted selected
 
 /-- Every used actual has a mobile representation under precisely the type-parameter
     obligations retained by the real call-graph pass. Unused phantom arguments need no permission. -/
@@ -129,17 +161,40 @@ theorem required_actual_mobile (accepted : collectMobile rs (calledDemands label
   apply collected_mobile accepted (label := label)
   exact List.mem_filterMap.mpr ⟨(param,t), arg, by simp [List.contains_iff_mem, used]⟩
 
+/-- The same call-graph pass transmits a joined reader's scalar requirement. -/
+theorem required_actual_scalar
+    (accepted : collectScalar (calledDemands label wanted bindings) = .ok permitted)
+    (arg : (param,t) ∈ bindings) (used : param ∈ wanted) :
+    ∃ needed, scalarParams t = some needed ∧ ∀ n ∈ needed, n ∈ permitted := by
+  apply collected_params accepted (label := label)
+  exact List.mem_filterMap.mpr ⟨(param,t), arg, by simp [List.contains_iff_mem, used]⟩
+
+/-- A concrete caller of a generic joined reader can supply only a plain scalar. -/
+theorem required_concrete_scalar (accepted : collectScalar (calledDemands label wanted bindings) = .ok permitted)
+    (arg : (param,t) ∈ bindings) (used : param ∈ wanted) (concrete : ∀ n, t ≠ .var n) :
+    t.isScalar = true := by
+  obtain ⟨_,valid,_⟩ := required_actual_scalar accepted arg used
+  exact concrete_scalar valid concrete
+
+/-- Forwarding through an open caller keeps the obligation on its actual type parameter. -/
+theorem required_forwarded_scalar (accepted : collectScalar (calledDemands label wanted bindings) = .ok permitted)
+    (arg : (param,.var name) ∈ bindings) (used : param ∈ wanted) : name ∈ permitted := by
+  obtain ⟨needed,valid,retained⟩ := required_actual_scalar accepted arg used
+  have singleton : needed = [name] := by simpa [scalarParams] using valid.symm
+  exact retained name (by simp [singleton])
+
 /-- A scalar cell has no mutable interior or custody to transfer through a shared view. -/
-private def joinedBorrow : Ty → Bool
-  | .ref element | .slice element => element.isScalar
-  | t => t.isHostView
+private def joinedBorrow : Ty → Option (List String)
+  | .ref element | .slice element => scalarParams element
+  | t => if t.isHostView then some [] else none
 
 private def node (p : Checked) (excluded : CallRestrictions) (q : CheckedProc) : Result DemandNode := do
-  let mut direct := []
+  let mut mobile := []
+  let mut scalar := []
   if q.decl.foreignMode == .transport then
     for a in q.decl.args do
       if let .buf t := a.ty then
-        direct := direct ++ (← needs p.records s!"{q.decl.location}: transported element" t)
+        mobile := mobile ++ (← needs (mobileParams p.records) "mobile" s!"{q.decl.location}: transported element" t)
   for pc in gates q do
     let location := (q.decl.body[pc]?.map (·.location)).getD q.decl.location
     let s ← (site q pc).mapError fun message => s!"{location}: {message}"
@@ -148,35 +203,102 @@ private def node (p : Checked) (excluded : CallRestrictions) (q : CheckedProc) :
       for i in arm.slots do
         let some a := q.decl.slots[i]? | throw "parallel slot outside caller frame"
         -- Only incoming views borrow the enclosing frame until both workers join.
-        if i < q.decl.args.length && a.live && joinedBorrow a.ty then continue
-        direct := direct ++ (← needs p.records s!"{location}: parallel slot '{a.name}' of type" a.ty)
+        if i < q.decl.args.length && a.live then
+          if let some params := joinedBorrow a.ty then
+            scalar := scalar ++ params
+            continue
+        mobile := mobile ++ (← needs (mobileParams p.records) "mobile" s!"{location}: parallel slot '{a.name}' of type" a.ty)
   let mut calls := []
   for (ins,pc) in ← q.reachable do
     if let .step (.call name types ..) .. := ins then
       if !types.isEmpty then
         let some child := p.findProc? name | throw s!"unknown procedure '{name}'"
         calls := ⟨q.decl.body[pc]!.location, name, child.decl.params.zip types⟩ :: calls
-  return ⟨q.decl, direct.eraseDups, calls.reverse⟩
+  return ⟨q.decl, ⟨mobile.eraseDups, scalar.eraseDups⟩, calls.reverse⟩
 
-private abbrev Requirements := List (String × List String)
+private abbrev Requirements := List (String × Demands)
 
-private def forward (rs : List Record) (known : Requirements) (n : DemandNode) : Result (String × List String) := do
-  let mut required := n.direct
-  for c in n.calls do
-    let wanted := (known.lookup c.name).getD []
-    let label := s!"{c.location}: '{c.name}' requires mobile type argument"
-    required := required ++ (← collectMobile rs (calledDemands label wanted c.bindings))
-  return (n.proc.name, n.proc.params.filter required.contains)
+private def callNeeds (rs : List Record) (known : Requirements) (c : DemandCall) : Result Demands := do
+  let wanted := (known.lookup c.name).getD {}
+  let label := s!"{c.location}: '{c.name}' requires"
+  let mobile ← collectMobile rs (calledDemands (label ++ " mobile type argument") wanted.mobile c.bindings)
+  let scalar ← collectScalar (calledDemands (label ++ " scalar type argument") wanted.scalar c.bindings)
+  return ⟨mobile, scalar⟩
 
-/-- A mobility requirement is introduced at each worker capture and at each parametric transport
-    boundary, even in a purely synchronous caller. Ordinary calls propagate only those requirements. -/
+private def propagate (rs : List Record) (known : Requirements) (required : Demands) : List DemandCall → Result Demands
+  | [] => .ok required
+  | c :: rest => do
+    let d ← callNeeds rs known c
+    propagate rs known ⟨required.mobile ++ d.mobile, required.scalar ++ d.scalar⟩ rest
+
+private def forward (rs : List Record) (known : Requirements) (n : DemandNode) : Result (String × Demands) := do
+  let required ← propagate rs known n.direct n.calls
+  return (n.proc.name, required.parameters n.proc.params)
+
+private theorem selected_call (accepted : propagate rs known initial calls = .ok final) (member : c ∈ calls) :
+    ∃ d, callNeeds rs known c = .ok d := by
+  induction calls generalizing initial with
+  | nil => simp at member
+  | cons head tail ih =>
+    cases step : callNeeds rs known head with
+    | error msg => simp [propagate, step, Bind.bind, Except.bind] at accepted
+    | ok d =>
+      rcases List.mem_cons.mp member with rfl | later
+      · exact ⟨d,step⟩
+      · exact ih (by simpa [propagate, step, Bind.bind, Except.bind] using accepted) later
+
+private theorem selected_map {nodes : List α} {f : α → Result β} {values : List β}
+    (accepted : nodes.mapM f = .ok values) (member : n ∈ nodes) :
+    ∃ value, f n = .ok value := by
+  induction nodes generalizing values with
+  | nil => simp at member
+  | cons first tail ih =>
+    cases step : f first with
+    | error msg => simp [List.mapM_cons, step, Bind.bind, Except.bind] at accepted
+    | ok value =>
+      rcases List.mem_cons.mp member with rfl | later
+      · exact ⟨value,step⟩
+      · cases rest : tail.mapM f with
+        | error msg => simp [List.mapM_cons, step, rest, Bind.bind, Except.bind] at accepted
+        | ok vs => exact ih rest later
+
+/-- At the fixed point returned by the checker, every concrete caller satisfies each
+    scalar requirement of its callee. This includes edges within recursive components. -/
+theorem fixed_call_scalar {nodes : List DemandNode} {rs : List Record} {seed final : Requirements}
+    {fuel : Nat} {n : DemandNode} {c : DemandCall} {param : String} {t : Ty}
+    (settled : Disposal.close (fun known => nodes.mapM (forward rs known)) fuel seed = .ok final)
+    (caller : n ∈ nodes) (called : c ∈ n.calls) (binding : (param,t) ∈ c.bindings)
+    (used : param ∈ ((final.lookup c.name).getD {}).scalar) (concrete : ∀ name, t ≠ .var name) :
+    t.isScalar = true := by
+  have closed : nodes.mapM (forward rs final) = .ok final :=
+    Disposal.close_fixed (step := fun known => nodes.mapM (forward rs known)) settled
+  obtain ⟨value,checked⟩ := selected_map (f := forward rs final) closed caller
+  cases requests : propagate rs final n.direct n.calls with
+  | error msg => simp [forward, requests, Bind.bind, Except.bind] at checked
+  | ok d =>
+    obtain ⟨_,admitted⟩ := selected_call requests called
+    let wanted := (final.lookup c.name).getD {}
+    let label := s!"{c.location}: '{c.name}' requires"
+    cases moved : collectMobile rs (calledDemands (label ++ " mobile type argument") wanted.mobile c.bindings) with
+    | error msg =>
+      dsimp only [wanted, label] at moved
+      simp [callNeeds, moved, Bind.bind, Except.bind] at admitted
+    | ok movedVars =>
+      cases shared : collectScalar (calledDemands (label ++ " scalar type argument") wanted.scalar c.bindings) with
+      | error msg =>
+        dsimp only [wanted, label] at moved shared
+        simp [callNeeds, moved, shared, Bind.bind, Except.bind] at admitted
+      | ok sharedVars => exact required_concrete_scalar shared binding used concrete
+
+/-- A custody transfer requires a mobile actual. A joined shared reference or slice
+    requires a scalar element. Ordinary calls propagate the requirements they use. -/
 def check (p : Checked) (instances : List ProcInstance := []) : Result Unit := do
   unless p.procs.any (fun q => hasGate q || q.decl.foreignMode == .transport) do return ()
   let excluded ← p.callRestrictions instances true
   let nodes ← p.procs.mapM (node p excluded)
-  if nodes.all (·.direct.isEmpty) then return ()
-  let size := p.procs.foldl (fun n q => n + q.decl.params.length) 1
-  let seed := nodes.map fun n => (n.proc.name, n.proc.params.filter n.direct.contains)
+  if nodes.all (fun n => n.direct.mobile.isEmpty && n.direct.scalar.isEmpty) then return ()
+  let size := p.procs.foldl (fun n q => n + 2 * q.decl.params.length) 1
+  let seed := nodes.map fun n => (n.proc.name, n.direct.parameters n.proc.params)
   discard <| Disposal.close (fun known => nodes.mapM (forward p.records known)) size seed
 
 end Vive.Values.Parallel
