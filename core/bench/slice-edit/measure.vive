@@ -18,11 +18,14 @@ private proc add_owner in state:Counter item:owner ok = err =
   locals i:word value:word
   unpack state i
   add i i 1
-  pack state i
-  owner.load value item 0 ?
+  owner.load value item 0 else restore
   add value value i
-  owner.store item 0 value ?
+  owner.store item 0 value else restore
+  pack state i
   return ok
+restore:
+  pack state i
+  return err
 end
 bind edit_mut_item<Counter,owner> add_owner
 
