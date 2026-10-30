@@ -1,8 +1,9 @@
 # Failure cleanup across a custody-preserving loop
 
-**Prospective experiment.** The normal module admission candidate still rejects
-loops in marked functions. Finish that paired release first; this proposal does
-not change its source, specification, default gate or qualified observations.
+**Internal experiment; runtime qualification pending.** Paired contract78 admits
+private-module failure scopes and still rejects marked loops. The internal
+standalone `probe(..., experimental_loops=True)` composes existing scope
+expansion with ordinary loop custody checking; no CLI/module gate changes.
 
 The existing [retained-reader loop corpus](../../loops/README.md) already admits
 ordinary loops whose continuing edges preserve the same live owner bindings.
@@ -62,6 +63,19 @@ Reuse the existing loop custody walk and scope expansion, then run complete
 ordinary typing/custody again. Preserve per-iteration scalar lifetimes, each
 branch's original owner stack, evaluation order and zero-iteration trap cleanup.
 Do not derive expectations from emitted code or change an oracle to fit it.
+
+The first implementation allows one marked acquisition per loop-bearing
+function, before the loop. Markers inside loops remain refused. Both parsed
+planning and complete ordinary rechecking use the existing custody walk; no
+planning callback survives in the result. Public resources and imports are
+outside this standalone probe. This deliberately narrow experiment leaves the
+existing two-owner non-loop profile and all module admission unchanged.
+
+Review conclusion for paired contract78: Surface S-OWNER-012 continues to
+exclude marked loops in normal loading, and Core's existing calls/control flow
+carry the experimental emission without new instructions or ABI changes. No
+normative spec/manifest/source-lock change is justified by this internal probe;
+public promotion still requires the paired review and execution gates below.
 
 Both paired specifications and VC-003/004/011/015/018/019 need review before
 public admission. Existing Core calls/control flow should suffice; an apparent

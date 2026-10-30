@@ -64,13 +64,17 @@ Chromium light/dark/mobile/desktop layouts, including images, overflow, keyboard
 access and mobile navigation. This is not a complete accessibility audit.
 
 Both paired readers pass 16 Chromium theme/viewport cases plus motion, offline
-and keyboard flows at `6c4b8879`. Publish the supplemental checkpoint and
-immediately notify. Then continue the retained-owner loop
+and keyboard flows at `6c4b8879`. Supplemental checkpoint `99cec276` is pushed
+and notified. Continue the retained-owner loop
 experiment in `tests/resources/failure-scope/loops/PROPOSAL.md`. Its explicit
 ordinary controls already pass 80 Reference/240 native observations at
 `506bcb17`; four malformed-error holdouts separately pass 16/48 at `05acd334`.
 Both use tools built at `941e81a7`. They qualify controls, not loop expansion.
-Implement only behind a separate internal entry and preserve public loop refusal.
+The internal standalone probe is now implemented with eight focused source
+checks and 829 passing units. It allows one marker per loop-bearing function
+before the loop, reuses ordinary custody checking and leaves public/module
+loops refused. Actual Core/Reference/native qualification of the new expansion
+is next; the earlier 80/240 and 16/48 runs remain explicit-control evidence.
 Do not rerun old closed-gate receivers as current behavior; their 9/36-command
 records retain pre-admission pins. No token, async or native-proof claim is added.
 
