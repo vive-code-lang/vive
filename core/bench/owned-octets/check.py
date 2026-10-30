@@ -10,7 +10,10 @@ HERE=Path(__file__).resolve().parent
 MAX=(1<<64)-1
 
 def run(args,data=None):
-    return subprocess.run(list(map(str,args)),input=data,text=True,capture_output=True,check=True).stdout
+    result=subprocess.run(list(map(str,args)),input=data,text=True,capture_output=True)
+    if result.returncode:
+        raise RuntimeError(f"{args}\n{result.stderr[-1800:]}\n{result.stdout[-500:]}")
+    return result.stdout
 
 def cases():
     rows=set()
@@ -43,7 +46,7 @@ def grade(issuer,out):
     assert len(rows)==len(gold)
     (out/'rust.txt').write_text('\n'.join(gold)+'\n')
     c_files=[]
-    for entry,symbol in [('project','project_text'),('project_raw','project_raw'),('convert','convert_octet')]:
+    for entry,symbol in [('project','vive_octet_text'),('project_raw','vive_octet_raw'),('convert','vive_octet_convert')]:
         unit=out/(entry+'.c');unit.write_text(run([bins/'nativeC','export',src,entry,symbol]));c_files.append(unit)
     observed={}
     for label,flags in [('release',['-O3']),('observed',['-O3','-DOBSERVE_SLICES']),
@@ -75,7 +78,7 @@ def grade(issuer,out):
     for name,needle in [('empty-owner.vive','live'),('word-is-not-u8.vive','u8')]:
         target=HERE/name;denied[name]={}
         for route,argv in [('check',[bins/'vive','check',target]),('reference',[bins/'nativeC','reference',target,'wrong']),
-                           ('export',[bins/'nativeC','export',target,'wrong','forbidden'])]:
+                           ('export',[bins/'nativeC','export',target,'wrong','vive_forbidden_octet'])]:
             result=subprocess.run(argv,text=True,capture_output=True); diagnostic=(result.stderr or result.stdout).strip()
             assert result.returncode==1 and needle in diagnostic,(route,name,diagnostic)
             denied[name][route]=diagnostic

@@ -5,9 +5,9 @@
 #undef vv_slice_open
 #define LIMIT 300
 
-extern bool project_text(const uint8_t *, size_t, uint64_t, uint64_t, uint8_t *, size_t, uint64_t *);
-extern bool project_raw(const uint8_t *, size_t, uint64_t, uint64_t, uint8_t *, size_t, uint64_t *);
-extern bool convert_octet(uint64_t, uint64_t *);
+extern bool vive_octet_text(const uint8_t *, size_t, uint64_t, uint64_t, uint8_t *, size_t, uint64_t *);
+extern bool vive_octet_raw(const uint8_t *, size_t, uint64_t, uint64_t, uint8_t *, size_t, uint64_t *);
+extern bool vive_octet_convert(uint64_t, uint64_t *);
 
 static uint8_t source[LIMIT], output[LIMIT + 2];
 static uint8_t *owned;
@@ -55,9 +55,9 @@ int main(void) {
         memset(output, 0xa5, cap+2);
         attempts = opened = empty = released = 0;
         uint64_t written = UINT64_MAX;
-        bool ok = mode == 2 ? convert_octet(lo, &written)
-            : mode == 1 ? project_raw(source, length, lo, hi, output+1, cap, &written)
-            : project_text(source, length, lo, hi, output+1, cap, &written);
+        bool ok = mode == 2 ? vive_octet_convert(lo, &written)
+            : mode == 1 ? vive_octet_raw(source, length, lo, hi, output+1, cap, &written)
+            : vive_octet_text(source, length, lo, hi, output+1, cap, &written);
         if (owned) abort();
         printf("%u %" PRIu64 " ", ok, written);
         for (size_t i = 0; i < cap+2; ++i) printf("%02x", output[i]);
