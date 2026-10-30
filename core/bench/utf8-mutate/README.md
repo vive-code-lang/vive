@@ -112,3 +112,18 @@ All 75 three-language traversals returned the same complete segment stream. The 
 | Absent two-byte pattern over 65,536 bytes | 14,453 | 6,879 | 360,739 |
 
 The initial version used 2,441,986 instructions on the dense one-byte workload. The unconsumed-view version reduced counts in 71 of 75 cases. Its four increases were reverse empty-pattern traversals. The full reverse Unicode split rose from 251,360 to 283,279 instructions. [Marked regions and controls](profile_search.py)
+
+## Short literals in a borrowed cursor
+
+Opening a split or match cursor packs patterns three to eight bytes long into a word. The cursor keeps the original pattern loan. One checked haystack read tests its first two possible alignments, or one alignment for an eight-byte pattern. Other positions use the ordinary literal search. A matched ASCII byte is a complete scalar, so its checked position supplies both boundaries without reading them again. Zero- and one-result splits keep the pattern loan and skip packing. [Search](../../std/utf8_search.vive) · [UTF-8 view operations](../../std/utf8_view.vive) · [Scalar boundaries and adjacent packed windows](ShortPattern.lean)
+
+On `cb180d953` with the normal `bb4a5909` issuer, all 75 split and 18 match traces retained their complete Rust and C++ results. The expanded Rust corpora exercised both near-edge alignments, all short pattern widths, interior offsets and Unicode.
+
+| Traversal over 8,192 bytes | Earlier Vive | Cached Vive | C++ | Rust |
+|---|---:|---:|---:|---:|
+| Split, one-byte periodic match | 1,097,903 | 876,757 | 1,098,184 | 893,178 |
+| Split, overlapping three-byte pattern | 1,686,321 | 452,860 | 293,668 | 338,296 |
+| Match indices, one-byte periodic match | 729,170 | 548,971 | 606,580 | 917,733 |
+| Match indices, overlapping three-byte pattern | 1,589,963 | 370,839 | 170,708 | 344,419 |
+
+These are guest instruction counts for the marked traversal. The longest rise across the 75 split cases was 15 instructions. The Rust receiver matched 52,620 ordinary and 7,513 allocation-denial split histories, with 391 full Reference frames. The match receiver matched 18,292 ordinary and 2,871 denial histories, with 139 Reference frames. [Split receiver](check_split_iter.py) · [Match receiver](check_matches.py)
