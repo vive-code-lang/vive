@@ -1,0 +1,20 @@
+module lazy_scalar_controls;
+domain N=0..7;
+domain Count=0..3;
+bump(n:N)->N { return n+1; }
+pub assign(n:N, steps:Count, select:Bool)->N {
+  value := n;
+  i:Count := 0;
+  while i < steps {
+    if select { value = bump(value); }
+    else { value = value; }
+    i = i+1;
+  }
+  return value;
+}
+pub short(n:N, select:Bool)->Bool { return select && bump(n)==1; }
+pub branch(n:N, select:Bool)->Result[N,N] {
+  if select { return Ok(bump(n)); }
+  return Err(n);
+}
+pub overwrite(n:N)->N { n = bump(n); return n; }
