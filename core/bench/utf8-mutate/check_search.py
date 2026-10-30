@@ -2,9 +2,10 @@
 from itertools import product
 from pathlib import Path
 import json
+import subprocess
 import sys
 
-from check import MAX
+from check import HERE, MAX
 from text_history import compare
 
 
@@ -44,6 +45,12 @@ def qualify(issuer,out):
     q.update(matches=sum(word(f,0)==0 for f in frames),absent=sum(word(f,0)==1 for f in frames),
              different_forward_reverse=sum(word(f,1)!=word(f,2) for f in frames),
              same_owner_frames=sum(word(f,6)&2!=0 for f in frames))
+    src=HERE/'search-wrong-owner.vive';bins=issuer/'.lake/build/bin';q['wrong_owner']={}
+    for route,cmd in [('check',[bins/'vive','check',src]),('reference',[bins/'nativeC','reference',src,'other_root']),
+                      ('export',[bins/'nativeC','export',src,'other_root','vive_bad'])]:
+        row=subprocess.run(cmd,capture_output=True,text=True)
+        assert row.returncode==1 and 'scoped record belongs to a different view' in row.stderr,(route,row.stderr)
+        q['wrong_owner'][route]=row.stderr.strip()
     (out/'qualification.json').write_text(json.dumps(q,indent=2)+'\n')
     print(q)
 

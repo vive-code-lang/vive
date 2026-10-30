@@ -54,3 +54,25 @@ The middle of an aligned byte comparison uses two shared slices of initialized w
 At `9dc5b7a9`, the Rust 1.88 oracle and both native builds agreed on 14,884 ordinary histories and 1,431 denied allocations. The interpreter checked 194 of them. All three compiler entry points rejected float slices and mutation of a still-borrowed owner after comparison. [Rust oracle](word_equal.rs) · [Allocation and result checks](check_word_equal.py)
 
 For an equal 65,536-byte prefix, the grouped library loop took 31,498 instructions at `47d56afb`. Checked aligned equality took 8,940 at `d8a1d71d`, against 8,758 in Rust. With different byte alignments it took 49,584 against 8,763. Splitting a 65,536-byte string at zero took 65,891 against 65,813. All 35 result frames agreed. The counts cover the named operation; input preparation and result copying are outside the measured interval. [Workload and method](profile_edges.py)
+
+## Literal substring search
+
+`utf8_search.vive` searches two borrowed UTF-8 views. It provides `find`, `rfind`, `contains`, `split_once` and `rsplit_once` for literal string patterns. One-byte search runs over initialized word groups. Longer patterns first try the appropriate edge, then use a necessary pattern byte to rule out earlier starting positions. The remaining scan uses a Two-Way critical factorization. Reverse search indexes the same bytes in the other direction. The procedures allocate no search table or reversed string. Both split results keep the haystack's exact origin. [Vive implementation](../../std/utf8_search.vive) · [Pinned Rust pattern implementation](https://github.com/rust-lang/rust/blob/1.88.0/library/core/src/str/pattern.rs)
+
+At `ea88a162`, Rust 1.88 and both native builds agreed on 38,592 ordinary and 5,112 allocation-denial histories. The complete frames include both byte indices, the boolean result and all bytes of both split parts. First and last positions differed in 9,868 completed histories. The interpreter replayed 281 complete frames. The range proofs cover reverse indices, factor steps and the lower bound from a required pattern byte. [Rust oracle](search.rs) · [Corpus](check_search.py) · [Range proofs](LiteralSearch.lean)
+
+The following guest instruction counts cover the operation and its scalar result. The same executable checks the full output against Rust outside the marker. All 70 marked frames agreed across Vive, Clang++ 18.1.3 `std::string_view` and Rust 1.88. These counts use the normal Core built at `4cb9dfb4`. [Workload](search_region.vive) · [Clang++ control](search_cpp.cc) · [Shared driver](search_regions.rs) · [Collection script](profile_search.py)
+
+| Operation and input | Vive | Clang++ | Rust |
+| --- | ---: | ---: | ---: |
+| Find a one-byte match at the end of 65,536 bytes | 14,190 | 6,772 | 983,268 |
+| Find a 32-byte match at the end of 65,536 bytes | 14,784 | 6,774 | 33,013 |
+| Reverse search for an absent byte in 65,536 bytes | 14,929 | 1,245,217 | 852,172 |
+| Find a 127-byte pattern with an absent last byte in 16,384 repeated bytes | 4,725 | 1,219,853 | 493,348 |
+| Find a missing 127-byte pattern when both symbols occur in 16,384 alternating bytes | 1,775,803 | 504,288 | 377,156 |
+
+## Projected byte windows
+
+A window over a shared `slice<word>` takes the logical byte length and a checked start/count. Reads use most-significant-byte-first word order. Nested windows retain the original slice. A window can lend only the complete initialized words wholly inside its extent. Leading and trailing bytes remain bounded even when an owner retains nonzero data after its logical end. Prefix comparison uses this rule for partial fragments. Forward and reverse byte search use the same underlying view. [Window](../../std/word_byte_window.vive) · [Search policy](../../std/word_byte_search.vive)
+
+The Rust byte-slice oracle, optimized C and fatal sanitizers agreed on 83,680 nested reads and 9,168 searches. The interpreter replayed 238 and 26 cases, respectively. The checker rejected substitution of a different slice descriptor and early release of the source of an empty window. Lean proved the nested extent, the second word of a straddling read and the per-byte comparison mask in both scan directions. The stable Core issuer is `4cb9dfb4`. [Direct receiver](check_word_window.py) · [Rust oracle](word_window.rs) · [Model and proofs](WordWindow.lean)
