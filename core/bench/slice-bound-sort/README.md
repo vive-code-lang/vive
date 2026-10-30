@@ -69,7 +69,7 @@ At `6f3b6d8b`, both key paths matched Rust 1.88 in 3,080 original owning histori
 
 The explicit path also refused settlement at selected positions in 270 further histories. It released all 11,970 acquired keys and accounted for all 15,030 original residents. In 180 histories other keys still needed settlement after the refusal. Those cases exercise Vive’s ordinary error semantics. The safe owning Rust client also matched all 780 tagged word histories on release and fatal-sanitizer providers. [Stock Rust key drops](owner_stock.rs) · [Safe client](host_client.rs)
 
-The following Callgrind counts cover the generated owning call on 65,536 tagged words, in millions. The first implementation sorted a cache of key/index records, rebuilt a permutation and then rearranged the originals. The current implementation avoids the second sort of records and recognizes monotone keys. [Measurement](profile_select.py) · [Compared intervals](stable_meter.rs)
+The following Callgrind counts cover the generated owning call on 65,536 tagged words, in millions. The first implementation sorted a cache of key/index records, rebuilt a permutation and then rearranged the originals. The current implementation applies the index permutation directly, without first reordering the key records. It also recognizes monotone keys. [Measurement](profile_select.py) · [Compared intervals](stable_meter.rs)
 
 | Input | First Vive | Current Vive | Rust 1.88 |
 | --- | ---: | ---: | ---: |
