@@ -105,3 +105,60 @@
  }
  
  static int dnxhd_parse(AVCodecParserContext *s,
+--- a/libavcodec/dnxhdenc.c
++++ b/libavcodec/dnxhdenc.c
+@@ -459,6 +459,15 @@
+ 
+     ctx->m.c.mb_num = ctx->m.c.mb_height * ctx->m.c.mb_width;
+ 
++#if CONFIG_LIBVIVE_DNXHD
++    struct vive_dnxhd_encoder_layout_result layout =
++        vive_dnxhd_encoder_layout(ctx->cid, avctx->width, avctx->height, ctx->m.c.mb_height);
++    if (!layout.ok)
++        return AVERROR_INVALIDDATA;
++    ctx->frame_size = layout.out_frame;
++    ctx->coding_unit_size = layout.out_unit;
++    ctx->data_offset = layout.out_header;
++#else
+     if (ctx->cid_table->frame_size == DNXHD_VARIABLE) {
+         ctx->frame_size = ff_dnxhd_get_hr_frame_size(ctx->cid,
+                                                      avctx->width, avctx->height);
+@@ -473,6 +482,7 @@
+         ctx->data_offset = 0x170 + (ctx->m.c.mb_height << 2);
+     else
+         ctx->data_offset = 0x280;
++#endif
+ 
+     // XXX tune lbias/cbias
+     if ((ret = dnxhd_init_qmat(ctx, ctx->intra_quant_bias, 0)) < 0)
+@@ -522,6 +532,12 @@
+ {
+     DNXHDEncContext *ctx = avctx->priv_data;
+ 
++#if CONFIG_LIBVIVE_DNXHD
++    if (!vive_dnxhd_write_header(buf, ctx->data_offset, ctx->cid, avctx->width, avctx->height,
++                                 ctx->m.c.mb_height, ctx->interlaced, ctx->cur_field,
++                                 ctx->bit_depth, ctx->is_444, avctx->pix_fmt == AV_PIX_FMT_YUV444P10))
++        return AVERROR_INVALIDDATA;
++#else
+     memset(buf, 0, ctx->data_offset);
+ 
+     // * write prefix */
+@@ -550,6 +566,7 @@
+     AV_WB16(buf + 0x16c, ctx->m.c.mb_height); // Ns
+     buf[0x16f] = 0x10; // reserved
+ 
++#endif
+     ctx->msip = buf + 0x170;
+     return 0;
+ }
+@@ -1263,7 +1280,8 @@
+             ctx->src[i] += frame->linesize[i];
+     }
+ 
+-    dnxhd_write_header(avctx, buf);
++    if ((ret = dnxhd_write_header(avctx, buf)) < 0)
++        return ret;
+ 
+     if (avctx->mb_decision == FF_MB_DECISION_RD)
+         ret = dnxhd_encode_rdo(avctx, ctx);
