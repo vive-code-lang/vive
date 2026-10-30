@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d7b0b3545a6e8bf0d5d6afc4327c8aef9b09052a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fb6fc864d72a3e762b003f9893b1bf7cf29c4f2f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1906,4 +1906,12 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/Native/Emitter.lean](../Vive/Values/Native/Emitter.lean) |
 | [core/bench/byte-map/host.c](../bench/byte-map/host.c) |
 | [core/bench/byte-map/native.py](../bench/byte-map/native.py) |
+| [core/bench/utf8-mutate/ascii_region.vive](../bench/utf8-mutate/ascii_region.vive) |
+| [core/bench/utf8-mutate/ascii_regions.rs](../bench/utf8-mutate/ascii_regions.rs) |
+| [core/bench/utf8-mutate/ascii_words.rs](../bench/utf8-mutate/ascii_words.rs) |
+| [core/bench/utf8-mutate/ascii_words.vive](../bench/utf8-mutate/ascii_words.vive) |
+| [core/bench/utf8-mutate/check_ascii_words.py](../bench/utf8-mutate/check_ascii_words.py) |
+| [core/bench/utf8-mutate/profile_ascii.py](../bench/utf8-mutate/profile_ascii.py) |
+| [core/spec/examples/utf8-ascii-whitespace.vive](examples/utf8-ascii-whitespace.vive) |
+| [core/bench/utf8-mutate/ascii-words-wrong-owner.vive](../bench/utf8-mutate/ascii-words-wrong-owner.vive) |
 <!-- sources:end -->
