@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "00080fe0656f652f347be2c4a211a4fa802b4aa7",
+  "reviewed_commit": "de6ce486fac7b5d4e381658841be66b3995733eb",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1501,5 +1501,5 @@
       "path": "core/bench/utf8-mutate/matches-live-pattern.vive"
     }
   ],
-  "review_reason": "Review nested typed packed-word byte windows, complete-word origin and byte bounds, scalar mask and reverse search, literal substring methods and their checked fixtures."
+  "review_reason": "Review borrowed forward and reverse literal matches, ordered cursor loans, haystack-only results and the four Rust iterator entries."
 }

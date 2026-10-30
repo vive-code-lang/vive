@@ -1410,3 +1410,5 @@ Interface review at `1046e9e7845b4bb8222ce5a81076ceee05cf9578`: Review nativeC p
 Interface review at `2666e185ff73583bdf90098a5c7dfcc8c2cc2b3c`: Reviewed direct closed-callee custody, fault versus ordinary or preflight refusal, joined incoming byte reborrows, bounded stored minima, final-record observations and the preserved parser/operand interfaces. Surface retains its existing source grammar and connector scope.
 
 Interface review at `00080fe0656f652f347be2c4a211a4fa802b4aa7`: Review nested typed packed-word byte windows, complete-word origin and byte bounds, scalar mask and reverse search, literal substring methods and their checked fixtures.
+
+Interface review at `de6ce486fac7b5d4e381658841be66b3995733eb`: Review borrowed forward and reverse literal matches, ordered cursor loans, haystack-only results and the four Rust iterator entries.
