@@ -61,7 +61,8 @@ fn one(raw:&[u8],args:[u64;7])->(usize,Option<Vec<u8>>) {
                 }
             },
             1|2=>{if !reserve(&mut text,arg,op==2,&mut alloc) {tag=4;}},
-            3=>{
+            3|4=>{
+                if op==4 {text.truncate(arg);}
                 let valid=std::str::from_utf8(raw).is_ok();
                 if !valid || (!raw.is_empty() && !alloc.take()) {tag=5;}
                 else {

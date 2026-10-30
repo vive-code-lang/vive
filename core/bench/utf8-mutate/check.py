@@ -30,6 +30,15 @@ def cases():
             ends={0,lo,(lo+1)&MAX,(lo+7)&MAX,(lo+8)&MAX,(lo+16)&MAX,n,n+1,MAX}
             for hi in ends:result.add((cap,fill,3,0,lo,hi,MAX,src))
     for cap in (1<<63,MAX):result.add((cap,0,0,0,0,0,MAX,b''))
+    ascii_source=bytes(33+i%90 for i in range(97))
+    mixed_source=('A¢中🙂πB'*11).encode()
+    for cap,fill in ((0,9),(23,23),(48,33),(72,64)):
+        for keep in (*range(8),8,12,16,17,23,32,fill,fill+1):
+            for lo in range(8):
+                for width in (0,1,7,8,9,15,16,17,24,31,33,49,65):
+                    result.add((cap,fill,4,keep,lo,lo+width,MAX,ascii_source))
+                    if width in (1,8,17,33):
+                        result.add((cap,fill,4,keep,lo,lo+width,MAX,mixed_source))
     return sorted(result)
 
 def wire(rows):
@@ -76,11 +85,21 @@ def qualify(issuer,out):
             held,kept,grown=map(int,native.stderr.split())
             snapshots[label]=dict(refusals=held,kept=kept,grew=grown)
     assert snapshots['observed']==snapshots['fatal']
-    tags=Counter();setup=0;refs=0
+    tags=Counter();reuse=Counter();setup=0;refs=0
     with (out/'reference.tsv').open('w') as f:
         for i,(row,line) in enumerate(zip(histories,expected.splitlines(),strict=True)):
             fields=line.split();ok,attempts=map(int,fields[:2]);frame=bytes.fromhex(fields[2]) if ok else b''
-            if ok:tags[int.from_bytes(frame[:8],'little')]+=1
+            if ok:
+                tag=int.from_bytes(frame[:8],'little');tags[tag]+=1
+                if row[2]==4 and tag==0:
+                    _,fill,_,cut,lo,hi,_,_=row
+                    start=min(fill,cut);n=hi-lo
+                    prefix=min(n,(-start)%8);words=(n-prefix)//8
+                    if words:
+                        old=min(words,(fill+7)//8-(start+prefix)//8)
+                        path='overwrite' if old==words else ('extend' if old==0 else 'both')
+                        alignment='aligned' if (lo+prefix)%8==0 else 'shifted'
+                        reuse[alignment+'-'+path]+=1
             else:setup+=1
             if i%139==0 or (i>=len(normal) and i%53==0):
                 print(*row[:7],ok,attempts,len(row[7]),*row[7],*frame,file=f);refs+=1
@@ -95,7 +114,8 @@ def qualify(issuer,out):
             controls[file+'/'+tool]=result.stderr.strip()
     report=dict(source=run(['git','-C',HERE,'rev-parse','HEAD']).stdout.strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).stdout.strip(),
                 checked=checked,rust=version,scalar_cases=1114115,valid_scalars=1112064,scalar_results=scalar_results,ordinary=len(normal),
-                physical_denials=len(denied),setup_refusals=setup,outcome_tags=dict(tags),snapshot=snapshots['observed'],reference=reference,controls=controls)
+                physical_denials=len(denied),setup_refusals=setup,outcome_tags=dict(tags),snapshot=snapshots['observed'],reference=reference,controls=controls,
+                truncate_then_append=sum(row[2]==4 for row in normal),successful_middle_copies=dict(reuse))
     (out/'qualification.json').write_text(json.dumps(report,indent=2)+'\n');print(report)
 if __name__=='__main__':
     qualify(*map(Path,sys.argv[1:]))
